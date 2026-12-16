@@ -994,13 +994,15 @@ section.board > .board-head {
   border-radius: var(--radius) var(--radius) 0 0;
 }
 /* A focused control scrolls into view below the header and not under it
-   (WCAG 2.4.11). */
-html {
-  scroll-padding-top: 6rem;
+   (WCAG 2.4.11). SectionHeader sets --board-head-h to the header's measured
+   height while it sticks; 6rem is the room until that first measure. Only a
+   page with a card keeps the room, the others keep the browser's default. */
+html:has(section.board) {
+  scroll-padding-top: calc(var(--board-head-h, 6rem) + 8px);
 }
 /* A short viewport, which is what 400% text leaves, so enlarged text reflows. */
 @media (height <= 480px) {
-  html {
+  html:has(section.board) {
     scroll-padding-top: 0;
   }
   section.board > .board-head {
