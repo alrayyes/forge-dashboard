@@ -6589,6 +6589,29 @@ footer a[aria-current="page"] {
   text-transform: uppercase;
   color: var(--ink-2);
 }
+/* A group that takes several choices says so under its label, with a count
+   of what is chosen beside it (#7611). */
+.filter-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 56px;
+}
+.filter-group-hint {
+  flex-basis: 100%;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+.filter-group-badge {
+  min-width: 1.25rem;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 999px;
+}
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
@@ -6663,6 +6686,9 @@ footer a[aria-current="page"] {
   }
   .filter-pills {
     row-gap: 12px;
+  }
+  .filter-group-hint {
+    flex-basis: auto;
   }
   .filter-pill {
     min-width: 44px;

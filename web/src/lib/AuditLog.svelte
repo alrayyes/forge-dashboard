@@ -785,7 +785,12 @@
     {/each}
   </FilterGroup>
   {#if view.tab === "actions"}
-    <FilterGroup label="Event" id="audit-action">
+    <FilterGroup
+      label="Event"
+      id="audit-action"
+      hint="Choose one or more"
+      chosen={f.groups.length}
+    >
       <FilterPill
         pressed={f.groups.length === 0}
         onclick={() => setGroups(f, [], live)}
