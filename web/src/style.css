@@ -4022,6 +4022,10 @@ footer a.mono:focus-visible {
      (#7108). A chip too wide for what is left starts the next line. */
   .row:not(.issue-row) .status-cell > .status-flags {
     flex: 1 1 0;
+    /* The box's floor is its widest chip, so one that doesn't fit beside the
+       Approve link starts the next line instead of running out of the box
+       (#7578). */
+    min-width: min-content;
     flex-flow: row wrap;
     justify-content: flex-start;
   }

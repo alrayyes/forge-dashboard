@@ -684,3 +684,42 @@ test('a pull request milestone without counts draws no fill, not an empty one', 
   expect(chip?.style.getPropertyValue('--fill')).toBe('');
   expect(row.querySelector('.milestone-count')).toBeNull();
 });
+
+// #7578: the Blocked chip beside "Approve on GitHub" kept its right edge at
+// 368px on every phone width, past the reason block's edge and off the screen.
+// The page's scrollWidth never shows it, so the edges are compared.
+test.each([320, 360, 375, 390, 412])(
+  'the Blocked chip of a row waiting for approval stays in its reason block at %ipx (#7578)',
+  async (width) => {
+    await page.viewport(width, 900);
+    const { row } = draw(
+      {
+        item: { ...item, runAwaitingApproval: 'waiting' },
+        ci: {
+          model: ciPillModel({
+            cls: 'none',
+            glyph: 'none',
+            word: 'No checks',
+            awaiting: true,
+          }),
+          id: 'pipeline-trigger-x',
+          onopen: () => {},
+        },
+        merge: { status: 'blocked', ci: 'none', conflict: {}, earlier: '' },
+        chips: [],
+        status: {
+          ...status,
+          message: 'Workflow runs are waiting for approval',
+          next: '',
+        },
+      },
+      {},
+      phone,
+    );
+    const chip = at(row, '.status-flags .merge-pill');
+    expect(chip.textContent).toContain('Blocked');
+    expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(
+      at(row, '.status-area').getBoundingClientRect().right,
+    );
+  },
+);
