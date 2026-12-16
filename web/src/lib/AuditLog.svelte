@@ -275,10 +275,10 @@
   );
 
   const bys = [
-    ["anyone", "Anyone"],
-    ["you", "You"],
-    ["automation", "Automation"],
-    ["server", "Server"],
+    ["anyone", "Anyone", null],
+    ["you", "You", "user"],
+    ["automation", "Automation", "bot"],
+    ["server", "Server", "server"],
   ] as const;
 
   const groupIcon = (group: string) =>
@@ -779,6 +779,19 @@
       {/each}
     </FilterGroup>
   {/if}
+  {#if view.tab === "actions"}
+    <FilterGroup label="By" id="audit-by">
+      {#each bys as [value, name, icon] (value)}
+        <FilterPill
+          pressed={f.by === value}
+          onclick={() => setBy(f, value, live)}
+        >
+          {#if icon}<AuditIcon name={icon} />{/if}
+          {name}
+        </FilterPill>
+      {/each}
+    </FilterGroup>
+  {/if}
   <FilterGroup label="When" id="audit-when">
     {#each [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["custom", "Custom…"]] as const as [value, name] (value)}
       <FilterPill
@@ -818,18 +831,6 @@
         <p role="alert" id="audit-range-error">{err}</p>
       {/if}
     </div>
-  {/if}
-  {#if view.tab === "actions"}
-    <FilterGroup label="By" id="audit-by">
-      {#each bys as [value, name] (value)}
-        <FilterPill
-          pressed={f.by === value}
-          onclick={() => setBy(f, value, live)}
-        >
-          {name}
-        </FilterPill>
-      {/each}
-    </FilterGroup>
   {/if}
 {/snippet}
 

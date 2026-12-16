@@ -620,10 +620,10 @@ on either forge. There is no index for either: the store reads the attributes
 while it scans in time order, and the row limit bounds that scan.
 
 The audit log page's **By** filter, on the Forge actions tab only, sends
-`initiator`: **You** is `user`, **Automation** is the four automation values
-(`auto_merge`, `auto_update_branch`, `queued_action`, `merge_stack`), **Server**
-is `none` and **Anyone** sends nothing. It is kept in the address as `by`, and
-the API requests tab has no such row.
+`initiator`. The choice "Anyone" sends nothing, "You" sends `user`, "Automation"
+sends the four automation values (`auto_merge`, `auto_update_branch`,
+`queued_action`, `merge_stack`) and "Server" sends `none`. It is kept in the
+address as `by`, and the API requests tab has no such row.
 
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was

@@ -294,7 +294,7 @@ test('By is a grey pill: You, Automation or Server', async () => {
   await expect.element(by.filter({ hasText: 'Server' })).toBeVisible();
 });
 
-test('the filters run Outcome, Event, When, By', async () => {
+test('the filters run Outcome, Event, By, When', async () => {
   serve({
     events: [event(1, { attrs: { repo: 'acme/widgets' } })],
     cut: false,
@@ -304,7 +304,7 @@ test('the filters run Outcome, Event, When, By', async () => {
   const heads = [
     ...document.querySelectorAll('[role="group"] > .filter-group-label'),
   ].map((l) => l.textContent?.trim());
-  expect(heads).toEqual(['Outcome', 'Event', 'When', 'By']);
+  expect(heads).toEqual(['Outcome', 'Event', 'By', 'When']);
 });
 
 const initiatorsOf = (url: string | undefined) =>
