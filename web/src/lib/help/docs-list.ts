@@ -103,6 +103,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-a-run-is-held-or-doesnt-start',
+    title: "When a run is held or doesn't start",
+    description: 'Runs waiting for approval, and runs that end before a job.',
+    group: 'fix',
+  },
+  {
     slug: 'queue-an-update-for-the-rate-limit',
     title: 'Queue an update for the rate limit',
     description: 'Run Update branch when the forge budget comes back.',
@@ -192,6 +198,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
       'when-an-action-is-refused',
+      'when-a-run-is-held-or-doesnt-start',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
       'queue-an-update-for-the-rate-limit',
