@@ -123,7 +123,7 @@ describe('what a row reads from a pull request', () => {
   test('the chip goes where the row draws the Auto-update switch', () => {
     const own = pr({ autoUpdate: { source: 'pullRequest', enabled: true } });
     const chips = [
-      { name: 'draft', icon: 'draft', label: 'Draft' },
+      { name: 'draft', icon: 'draft', label: 'Draft' } as const,
       autoUpdateChip(own),
     ].filter((c) => c !== null);
     expect(withoutAutoUpdateChip(chips, true).map((c) => c.name)).toEqual([
