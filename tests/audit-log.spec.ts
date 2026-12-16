@@ -626,6 +626,32 @@ test.describe('the Target filter (#7570)', () => {
       });
     }
   }
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`axe finds nothing when no repository matches (${scheme}, ${size.width}px)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page);
+        await page.goto('/audit-log.html');
+        if (size.width < 500) {
+          await page.getByRole('button', { name: /^Filters/ }).click();
+        }
+        await target(page).click();
+        await page.keyboard.type('zzz-no-such-repo');
+        await expect(page.getByText('No repository matches')).toBeVisible();
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
 });
 
 test.describe('the Event hint and count (#7611)', () => {

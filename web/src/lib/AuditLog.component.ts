@@ -911,6 +911,49 @@ test('the keyboard picks a repository: arrows and Enter', async () => {
   await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/docs');
 });
 
+test('the option the arrows highlight is the selected one', async () => {
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+  const active = document.getElementById(
+    target().element().getAttribute('aria-activedescendant') ?? '',
+  );
+  expect(active?.textContent?.trim()).toBe('acme/docs');
+  const selected = [...document.querySelectorAll('[role="option"]')].filter(
+    (o) => o.getAttribute('aria-selected') === 'true',
+  );
+  expect(selected).toEqual([active]);
+});
+
+test('with no match the listbox is hidden and the message sits outside it', async () => {
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await userEvent.keyboard('zzz');
+  const list = document.getElementById(
+    target().element().getAttribute('aria-controls') ?? '',
+  );
+  expect(list?.hidden).toBe(true);
+  expect(list?.children.length).toBe(0);
+  expect(target().element().getAttribute('aria-expanded')).toBe('false');
+  const status = list?.parentElement?.querySelector('[role="status"]');
+  expect(status?.textContent?.trim()).toBe('No repository matches');
+  expect(status && list?.contains(status)).toBe(false);
+  await expect.element(page.getByText('No repository matches')).toBeVisible();
+});
+
+test('reopening with a chosen repository marks it selected', async () => {
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await userEvent.click(page.getByRole('option', { name: 'acme/docs' }));
+  await userEvent.click(target());
+  await expect
+    .element(page.getByRole('option', { name: 'acme/docs' }))
+    .toHaveAttribute('aria-selected', 'true');
+});
+
 test('Target never offers a #number', async () => {
   serveTargets();
   render(AuditLog);
