@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.40.0](https://github.com/alrayyes/forge-dashboard/compare/v18.39.2...v18.40.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show a forge mark before the name on Main branches rows ([#7629](https://github.com/alrayyes/forge-dashboard/issues/7629)) ([7895782](https://github.com/alrayyes/forge-dashboard/commit/7895782e402f776e2248329e411c2bba7bf120c5))
+
 ## [18.39.2](https://github.com/alrayyes/forge-dashboard/compare/v18.39.1...v18.39.2) (2026-12-16)
 
 
