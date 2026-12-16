@@ -9,6 +9,8 @@ Find the words you see on the pull request's row.
 Main has changes this pull request doesn't have yet. Press **Update branch**. On
 a Renovate or Dependabot pull request, press its rebase button.
 
+![Behind main label and Update branch button](pictures/behind-main.webp)
+
 If your branch isn't called main, the label shows its name instead.
 
 ### Conflict

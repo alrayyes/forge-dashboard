@@ -540,7 +540,8 @@ run it again.
 A Help page answers one task for one reader, in 500 words or fewer.
 
 1. Write `docs/<slug>.md`. Start with `# Title`, then plain sentences. No source
-   paths, no ticket numbers.
+   paths, no ticket numbers. A picture is `![alt](pictures/<name>.webp)`, see
+   "Help pictures" below.
 2. Add it to `USER_DOCS` in `web/src/lib/help/docs-list.ts` with a `title`, a
    `description` and its `group`: `connect`, `merge`, `fix` or `understand`. The
    index shows the page under that group, and shows the group once it has a
@@ -548,8 +549,8 @@ A Help page answers one task for one reader, in 500 words or fewer.
 3. Run `bun run lint:help`. It fails on a page over 500 words and names it: split
    the page instead of raising the limit.
 
-A picture is embedded in the binary, as WebP, with alt text. The way pictures
-are made is described where the script lives.
+A picture is embedded in the binary, as WebP, with alt text. "Help pictures"
+below says how they are made.
 
 When pages replace a long one, write all of them first. Then delete the long
 file, take it out of `LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with
@@ -557,6 +558,32 @@ the slugs that replace it. That address then opens a short page listing them,
 and is not in the index. Until every one is written, the long page stays in
 `LEGACY_DOCS`: the word cap skips it, it keeps its address, and the index lists
 it under "More help", so nothing it said goes missing.
+
+### Help pictures
+
+A Help page can show the part of the screen it describes. A picture is a WebP
+in `docs/pictures/`, written `![alt text](pictures/<name>.webp)` with alt text,
+plus a dark twin beside it, `<name>-dark.webp`. The build copies both to
+`/help/pictures/`, so they ship inside the binary and load from the server
+itself. The page shows one by the system theme, or by the in-app theme when the
+reader has chosen one.
+
+Don't draw them by hand. `scripts/help-pictures.ts` crops the real row out of
+the running app, in both themes, from the made-up facts in
+`scripts/help-pictures-facts.ts`. Those facts are shaped as the server sends
+them, and `bun test scripts` fails when one no longer matches the API schema or
+the words the page uses. To add a picture, add an entry to `PICTURES` there,
+start an empty server as under "The README screenshots", and run:
+
+```bash
+BASE_URL=http://localhost:8080 bun run help-pictures
+```
+
+It needs the `cwebp` command, from your package manager's WebP tools. Open
+each file before you commit it: it must be legible and show no real name.
+`bun run lint:help` fails on a picture over 40 KB, on one with no dark twin or
+no alt text, and on a file no page shows. A picture stays in git history for
+good, so crop it to the part it is about.
 
 ## Which tier a test goes in
 

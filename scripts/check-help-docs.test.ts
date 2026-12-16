@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { checkHelpDocs, countWords } from './check-help-docs.ts';
+import {
+  checkHelpDocs,
+  countWords,
+  MAX_PICTURE_BYTES,
+} from './check-help-docs.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -52,11 +56,13 @@ describe('check-help-docs', () => {
     ).toEqual(['docs/a.md is on both lists']);
   });
 
-  // Help ships no images yet, so one would show as bare alt text.
-  test('fails on an image in a listed doc', () => {
+  // Only a picture of docs/pictures/ ships, so any other would show as bare
+  // alt text.
+  test('fails on an image that is not a picture of docs/pictures', () => {
     const root = repo({ ...good, 'docs/a.md': '![x](screenshots/x.png)' });
     expect(checkHelpDocs(root, lists)).toEqual([
-      'docs/a.md has an image, which Help cannot show yet',
+      'docs/a.md has an image, which Help cannot show: only ' +
+        'pictures/<name>.webp ships',
     ]);
   });
 
@@ -287,5 +293,84 @@ describe('check-help-docs', () => {
 
   test('passes on this repository', () => {
     expect(checkHelpDocs(path.join(import.meta.dir, '..'))).toEqual([]);
+  });
+});
+
+describe('pictures', () => {
+  const bytes = (n: number) => Buffer.alloc(n, 1).toString('latin1');
+  const withPicture = (over: Record<string, string> = {}) =>
+    repo({
+      ...good,
+      'docs/a.md': '# A\n\n![Alt text](pictures/row.webp)\n',
+      'docs/pictures/row.webp': bytes(1000),
+      'docs/pictures/row-dark.webp': bytes(1000),
+      ...over,
+    });
+
+  test('pass when the file and its dark twin are there and small', () => {
+    expect(checkHelpDocs(withPicture(), lists)).toEqual([]);
+  });
+
+  test('a file under docs/pictures is not a doc that needs a list', () => {
+    const root = withPicture();
+    expect(checkHelpDocs(root, lists)).not.toContain(
+      'docs/pictures/row.webp is on neither list',
+    );
+  });
+
+  test('fail over the size budget, naming the file and its size', () => {
+    const root = withPicture({
+      'docs/pictures/row-dark.webp': bytes(MAX_PICTURE_BYTES + 1),
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      `docs/pictures/row-dark.webp is ${MAX_PICTURE_BYTES + 1} bytes ` +
+        `(limit ${MAX_PICTURE_BYTES}): crop it tighter or compress it`,
+    ]);
+  });
+
+  test('fail on a picture with no file', () => {
+    const root = repo({
+      ...good,
+      'docs/a.md': '# A\n\n![Alt text](pictures/gone.webp)\n',
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/a.md shows pictures/gone.webp and its dark twin ' +
+        'pictures/gone-dark.webp, but one is missing',
+    ]);
+  });
+
+  test('fail on a missing dark twin', () => {
+    const root = withPicture();
+    rmSync(path.join(root, 'docs/pictures/row-dark.webp'));
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/a.md shows pictures/row.webp and its dark twin ' +
+        'pictures/row-dark.webp, but one is missing',
+    ]);
+  });
+
+  test('fail on a picture with no alt text', () => {
+    const root = withPicture({
+      'docs/a.md': '# A\n\n![](pictures/row.webp)\n',
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/a.md has a picture with no alt text: pictures/row.webp',
+    ]);
+  });
+
+  test('fail on a file in the folder that is not a WebP', () => {
+    const root = withPicture({ 'docs/pictures/row.png': bytes(10) });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/pictures/row.png is not a .webp: Help ships only WebP pictures',
+    ]);
+  });
+
+  test('fail on a picture no doc shows', () => {
+    const root = withPicture({
+      'docs/pictures/lost.webp': bytes(10),
+      'docs/pictures/lost-dark.webp': bytes(10),
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/pictures/lost.webp is shown by no doc: delete it',
+    ]);
   });
 });
