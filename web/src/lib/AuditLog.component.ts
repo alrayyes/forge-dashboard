@@ -110,6 +110,49 @@ test('Any clears the selected groups', async () => {
   await expect.poll(() => subjectsOf(urls.at(-1))).toEqual([]);
 });
 
+test('the Event group says to choose one or more and counts what is chosen', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  const group = page.getByRole('group', { name: 'Event' });
+  await expect.element(group).toHaveAccessibleDescription('Choose one or more');
+  expect(document.querySelector('.filter-group-badge')).toBeNull();
+  await userEvent.click(pill('Event', 'Merging'));
+  await userEvent.click(pill('Event', 'Close and reopen'));
+  await expect
+    .element(group)
+    .toHaveAccessibleDescription('Choose one or more 2 chosen');
+  expect(document.querySelector('.filter-group-badge')?.textContent).toContain(
+    '2',
+  );
+  await userEvent.click(pill('Event', 'Any'));
+  expect(document.querySelector('.filter-group-badge')).toBeNull();
+  await expect.element(group).toHaveAccessibleDescription('Choose one or more');
+});
+
+test('only the Event group carries the hint', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Event', 'Any')).toBeVisible();
+  for (const name of ['Outcome', 'Target', 'By', 'When']) {
+    const g = page.getByRole('group', { name }).query();
+    if (g) expect(g.hasAttribute('aria-describedby')).toBe(false);
+  }
+  expect(document.querySelectorAll('.filter-group-hint')).toHaveLength(1);
+});
+
+test('the sheet copy of the Event group has the hint and the badge too', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await userEvent.click(filtersButton());
+  await userEvent.click(pill('Event', 'Merging'));
+  const sheet = sheetEl();
+  expect(sheet?.querySelectorAll('.filter-group-hint')).toHaveLength(1);
+  expect(sheet?.querySelector('.filter-group-badge')?.textContent).toContain(
+    '1',
+  );
+});
+
 test('the Action filter is hidden for API requests', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
@@ -302,7 +345,7 @@ test('the filters run Outcome, Event, Target, By, When', async () => {
   await page.viewport(1280, 900);
   render(AuditLog);
   const heads = [
-    ...document.querySelectorAll('[role="group"] > .filter-group-label'),
+    ...document.querySelectorAll('[role="group"] .filter-group-label'),
   ].map((l) => l.textContent?.trim());
   expect(heads).toEqual(['Outcome', 'Event', 'Target', 'By', 'When']);
 });
