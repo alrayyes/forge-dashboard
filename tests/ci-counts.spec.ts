@@ -244,6 +244,39 @@ test.describe('check counts on a list', () => {
       await scan(page);
     });
 
+    // Counts hung flush on the pill's edge read as part of its border
+    // (#7676): a gap, and centred under the pill, for one count to four.
+    test(`at ${width}px the counts hang 4px under the pill, centred on it`, async ({
+      page,
+    }) => {
+      if (width < 768) return;
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      for (const name of ['Failing', 'Failed', 'Passed']) {
+        const one = row(page, name);
+        const pill = await one.locator('button.ci-pill').boundingBox();
+        const counts = await one.locator('.ci-tally').boundingBox();
+        if (!pill || !counts) throw new Error(`${name}: nothing drawn`);
+
+        expect(counts.y - (pill.y + pill.height), name).toBeGreaterThanOrEqual(
+          4,
+        );
+        expect(
+          Math.abs(counts.x + counts.width / 2 - (pill.x + pill.width / 2)),
+          name,
+        ).toBeLessThanOrEqual(1);
+      }
+    });
+
+    test(`at ${width}px the counts under the pill pass axe in the dark theme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      await scan(page);
+    });
+
     test(`at ${width}px the counts overlap nothing on rows with more to say`, async ({
       page,
     }) => {
