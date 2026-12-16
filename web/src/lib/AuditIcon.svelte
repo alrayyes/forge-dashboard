@@ -50,6 +50,10 @@
       rx="1"
     />
     <path d="M5 4.75h.01M5 11.25h.01" />
+  {:else if name === "user"}
+    <circle cx="8" cy="5.5" r="2.5" /><path
+      d="M3 13.5c0-3 2.2-4.5 5-4.5s5 1.5 5 4.5"
+    />
   {:else if name === "code"}
     <path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />
   {:else}

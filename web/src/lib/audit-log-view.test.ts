@@ -105,22 +105,29 @@ describe('byOf', () => {
   test('the owner asking is You', () => {
     expect(byOf({ type: 'forge_call', attrs: { initiator: 'user' } })).toEqual({
       text: 'You',
-      server: false,
+      kind: 'user',
     });
   });
-  test('an initiator the page knows is in words, any other is made readable', () => {
-    expect(
-      byOf({ type: 'forge_call', attrs: { initiator: 'auto_update_branch' } })
-        .text,
-    ).toBe('Auto-update');
+  test.each([
+    'auto_merge',
+    'auto_update_branch',
+    'queued_action',
+    'merge_stack',
+  ])('%s is Automation', (initiator) => {
+    expect(byOf({ type: 'forge_call', attrs: { initiator } })).toEqual({
+      text: 'Automation',
+      kind: 'automation',
+    });
+  });
+  test('an initiator the page does not know is still Automation', () => {
     expect(
       byOf({ type: 'forge_call', attrs: { initiator: 'nightly_sweep' } }).text,
-    ).toBe('Nightly sweep');
+    ).toBe('Automation');
   });
   test('a forge call with no initiator was the server', () => {
     expect(byOf({ type: 'forge_call' })).toEqual({
       text: 'Server',
-      server: true,
+      kind: 'server',
     });
   });
   test('a request shows its actor, or anonymous', () => {
