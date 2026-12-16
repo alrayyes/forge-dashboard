@@ -225,7 +225,7 @@ export function summaryOf(repos: string[]): string {
   return repos.length === 1 ? repos[0] : `${repos.length} repositories`;
 }
 
-/** The sentence under a group's list: how many are shown of how many. */
+/** The count at the end of the list: how many are shown of how many. */
 export function footerText(shown: number, total: number): string {
-  return shown < total ? `Showing ${shown} of ${total}` : `${shown} shown`;
+  return shown < total ? `${shown} of ${total} shown` : `${shown} shown`;
 }

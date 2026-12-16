@@ -357,7 +357,7 @@ test('with no issue in progress there is no section for it', async () => {
 });
 
 test('while more open issues wait, the section count says at least', async () => {
-  // A full first page, so the next one is left for Load more.
+  // A full first page, so the next one is left for Show more.
   const many = Array.from({ length: 30 }, (_, i) =>
     i === 1 ? open[1] : fullMilestoneIssue({ number: 100 + i }),
   );
@@ -456,7 +456,7 @@ test('a milestone with no issues says so', async () => {
     .toBeVisible();
 });
 
-test('more issues than shown: the footer says how many, offers the forge and Load more', async () => {
+test('more issues than shown: the end of the list says how many, offers the forge and Show more', async () => {
   const more = reply({
     openCount: 40,
     closedCount: 0,
@@ -469,22 +469,22 @@ test('more issues than shown: the footer says how many, offers the forge and Loa
   const { dialog } = await openIt();
 
   await expect
-    .element(page.getByText('Showing 30 of 40', { exact: false }))
+    .element(page.getByText('30 of 40 shown', { exact: false }))
     .toBeVisible();
-  const link = dialog.querySelector('.ms-footer a') as HTMLAnchorElement;
+  const link = dialog.querySelector('.ms-end a') as HTMLAnchorElement;
   expect(link.textContent).toContain('More on the forge');
   expect(link.href).toBe('https://forge.example/o/api/milestone/1');
   await expect
-    .element(page.getByRole('button', { name: 'Load more' }))
+    .element(page.getByRole('button', { name: /^Show \d+ more$/ }))
     .toBeVisible();
 });
 
-test('everything shown: the footer says how many are shown, with no Load more', async () => {
+test('everything shown: the end of the list says how many are shown, with no Show more', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog } = await openIt();
 
   await expect.element(page.getByText('3 shown')).toBeVisible();
-  expect(dialog.textContent).not.toContain('Load more');
+  expect(dialog.textContent).not.toMatch(/Show \d+ more/);
 });
 
 // Answers a request carrying a cursor with `answer`, and the rest as serve() does.
@@ -512,18 +512,18 @@ const shifted = () =>
 // A guard on the server contract (#6764): the handler test is the red-first
 // one. The server answers a cursor past the end with 200, no items and a null
 // nextCursor, and the dialog ends its list on that.
-test('Load more past a shifted list ends it: the 200 empty page shows no error and no Load more', async () => {
+test('Show more past a shifted list ends it: the 200 empty page shows no error and no Show more', async () => {
   const first = shifted();
   serve({ kept: first, live: first });
   answerCursorWith(() =>
     json({ ...(first as object), items: [], nextCursor: null }),
   );
   const { dialog } = await openIt();
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
 
   await expect.poll(() => calls.some((u) => u.includes('cursor='))).toBe(true);
   await expect
-    .poll(() => dialog.textContent?.includes('Load more'))
+    .poll(() => /Show \d+ more/.test(dialog.textContent ?? ''))
     .toBe(false);
   expect(dialog.textContent).not.toContain('Could not load more');
   expect(dialog.textContent).not.toContain('Retry');
@@ -532,20 +532,20 @@ test('Load more past a shifted list ends it: the 200 empty page shows no error a
   );
 });
 
-test('Load more answered with a 400 says it could not load more and keeps the button, so the 200 is what ends the list', async () => {
+test('Show more answered with a 400 says it could not load more and keeps the button, so the 200 is what ends the list', async () => {
   const first = shifted();
   serve({ kept: first, live: first });
   answerCursorWith(() => json({ error: 'bad cursor' }, 400));
   const { dialog } = await openIt();
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
 
   await expect.poll(() => calls.some((u) => u.includes('cursor='))).toBe(true);
   await expect
     .element(page.getByRole('alert').filter({ hasText: 'Could not load more' }))
     .toBeVisible();
-  // The button stays, so Load more is what a person retries with.
+  // The button stays, so Show more is what a person retries with.
   await expect
-    .element(page.getByRole('button', { name: 'Load more' }))
+    .element(page.getByRole('button', { name: /^Show \d+ more$/ }))
     .toBeVisible();
   expect(dialog.textContent).toContain('Could not load more');
 });
@@ -572,7 +572,7 @@ test('several repositories: one call each, one summary, no forge link', async ()
     calls.filter((u) => u.includes('/o/api/1/issues')).length,
   ).toBeGreaterThan(0);
   await expect.element(page.getByText(/\d+ shown/)).toBeVisible();
-  expect(dialog.querySelector('.ms-footer a')).toBeNull();
+  expect(dialog.querySelector('.ms-end a')).toBeNull();
 });
 
 test('an open milestone says Open beside the title, a closed one says Closed, and none before the first read', async () => {
@@ -636,11 +636,11 @@ test('one repository: the header link is noopener noreferrer', async () => {
   expect(headerLink(dialog)?.rel).toBe('noopener noreferrer');
 });
 
-test('one repository: the footer has Close and no Open on button', async () => {
+test('one repository: the end of the list has no Open on button', async () => {
   serve({ kept: reply() });
   const { dialog } = await openIt();
   await expect.element(repoLink()).toBeVisible();
-  expect(dialog.querySelector('.ms-footer-actions a')).toBeNull();
+  expect(dialog.querySelector('.ms-end-actions a')).toBeNull();
 });
 
 test('one repository: the header link carries the forge mark', async () => {
@@ -664,7 +664,7 @@ test('one repository: the header link ends in the external-link arrow', async ()
   expect(headerLink(dialog)?.querySelector('svg.external-icon')).not.toBeNull();
 });
 
-test('several repositories: no footer button, each repository name links to its milestone', async () => {
+test('several repositories: no Open on button, each repository name links to its milestone', async () => {
   window.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     const web = url.includes('/o/web/');
@@ -685,7 +685,7 @@ test('several repositories: no footer button, each repository name links to its 
   await expect
     .element(page.getByRole('link', { name: /o\/web/ }))
     .toBeVisible();
-  expect(dialog.querySelector('.ms-footer-actions a')).toBeNull();
+  expect(dialog.querySelector('.ms-end-actions a')).toBeNull();
   const links = [...dialog.querySelectorAll<HTMLAnchorElement>('.ms-repos a')];
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
     'https://forge.example/o/api/milestone',
@@ -913,7 +913,7 @@ test('closed while a page is being read, the next opening can load more', async 
         })
       : answer(input, init)) as typeof fetch;
   const { dialog, reopen } = await openIt();
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
   await expect
     .element(page.getByRole('button', { name: 'Loading' }))
     .toHaveAttribute('aria-disabled', 'true');
@@ -929,7 +929,7 @@ test('closed while a page is being read, the next opening can load more', async 
   reopen();
 
   await expect
-    .element(page.getByRole('button', { name: 'Load more' }))
+    .element(page.getByRole('button', { name: /^Show \d+ more$/ }))
     .not.toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -953,7 +953,7 @@ test('open issues all loaded so far are in progress: Open still says how many wa
     .toBeVisible();
 });
 
-test('after Load more, focus goes to the first new row in progress', async () => {
+test('after Show more, focus goes to the first new row in progress', async () => {
   const first = reply({
     openCount: 32,
     closedCount: 0,
@@ -985,7 +985,7 @@ test('after Load more, focus goes to the first new row in progress', async () =>
         ? Promise.resolve(json(last as object))
         : answer(input, init)) as typeof fetch;
   const { dialog } = await openIt();
-  const button = page.getByRole('button', { name: 'Load more' });
+  const button = page.getByRole('button', { name: /^Show \d+ more$/ });
   await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
   const el = button.element() as HTMLButtonElement;
   el.focus();
@@ -998,10 +998,10 @@ test('after Load more, focus goes to the first new row in progress', async () =>
         ?.slice(-4),
     )
     .toBe('#201');
-  expect(dialog.textContent).not.toContain('Load more');
+  expect(dialog.textContent).not.toMatch(/Show \d+ more/);
 });
 
-test('Load more stays in the keyboard path while loading, and focus lands on the first new row when it goes away', async () => {
+test('Show more stays in the keyboard path while loading, and focus lands on the first new row when it goes away', async () => {
   const first = reply({
     openCount: 33,
     closedCount: 0,
@@ -1033,7 +1033,7 @@ test('Load more stays in the keyboard path while loading, and focus lands on the
           })
         : answer(input, init)) as typeof fetch;
   const { dialog } = await openIt();
-  const button = page.getByRole('button', { name: 'Load more' });
+  const button = page.getByRole('button', { name: /^Show \d+ more$/ });
   await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
   const el = button.element() as HTMLButtonElement;
   el.focus();
@@ -1051,7 +1051,7 @@ test('Load more stays in the keyboard path while loading, and focus lands on the
       () => dialog.querySelector('[data-testid="ms-announce"]')?.textContent,
     )
     .toBe('3 more loaded, 33 shown');
-  expect(dialog.textContent).not.toContain('Load more');
+  expect(dialog.textContent).not.toMatch(/Show \d+ more/);
   const row = dialog.querySelector('[data-milestone-issue-key$="#200"]');
   expect(row).not.toBeNull();
   await expect.poll(() => row?.contains(document.activeElement)).toBe(true);
@@ -1149,11 +1149,11 @@ test('each page announces its own count, so a second page of the same size is he
   const said = () =>
     dialog.querySelector('[data-testid="ms-announce"]')?.textContent;
 
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
   await expect.poll(said).toBe('30 more loaded, 60 shown');
   const firstSaid = said();
 
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
   await expect.poll(said).toBe('30 more loaded, 90 shown');
   expect(said()).not.toBe(firstSaid);
 });
@@ -1175,10 +1175,10 @@ for (const width of WIDTHS) {
         .element(page.getByRole('button', { name: /Export is slow/ }))
         .toBeVisible();
       await page.getByRole('button', { name: 'Show more' }).click();
-      // The expanded text scrolls in its own box: the footer stays on screen.
-      expect(
-        dialog.querySelector('.ms-footer')?.getBoundingClientRect().bottom,
-      ).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
+      // The expanded text scrolls in its own box: the dialog stays on screen.
+      expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        window.innerHeight,
+      );
 
       expect(opened).not.toHaveBeenCalled();
       expect(dialog.open).toBe(true);
@@ -1729,4 +1729,68 @@ test('an issue reopening does not fold Closed under the reader', async () => {
   await expect
     .element(toggle('Closed 1'))
     .toHaveAttribute('aria-expanded', 'true');
+});
+
+test('there is no footer: the count and the Close button live in the header and the list', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('3 shown')).toBeVisible();
+  expect(dialog.querySelector('.ms-footer')).toBeNull();
+  // The count is the last thing in the scrolling body.
+  const body = dialog.querySelector('.ms-body') as HTMLElement;
+  expect(body.lastElementChild?.textContent).toContain('3 shown');
+});
+
+test('a heading and every row carry a state icon of their own shape, with a coloured edge on the heading', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('3 shown')).toBeVisible();
+  for (const group of ['progress', 'open', 'closed']) {
+    const heading = dialog.querySelector(`#ms-${group}-heading`) as HTMLElement;
+    expect(heading.querySelector('svg.ms-state-icon')).not.toBeNull();
+    expect(heading.dataset.state).toBe(group);
+    expect(getComputedStyle(heading).borderLeftWidth).toBe('3px');
+  }
+  const states = (key: string) =>
+    dialog
+      .querySelector(`[data-milestone-issue-key$="#${key}"] .row-state`)
+      ?.getAttribute('data-state');
+  expect(states('1')).toBe('open');
+  expect(states('2')).toBe('progress');
+  expect(states('3')).toBe('closed');
+  const shapes = new Set(
+    [...dialog.querySelectorAll('.row-state')].map((el) => el.innerHTML),
+  );
+  expect(shapes.size).toBe(3);
+});
+
+test('one repository: rows drop the repository name; several keep it', async () => {
+  serve({ kept: reply(), live: reply() });
+  const one = await openIt();
+  await expect.element(page.getByText('3 shown')).toBeVisible();
+  expect(one.dialog.querySelectorAll('.row .repo-name')).toHaveLength(0);
+});
+
+test('several repositories: rows keep the repository name', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt([api, web]);
+  await expect
+    .poll(() => dialog.querySelectorAll('.row').length)
+    .toBeGreaterThan(0);
+  expect(dialog.querySelectorAll('.row .repo-name').length).toBeGreaterThan(0);
+});
+
+test('on a phone the dialog is a full-screen sheet', async () => {
+  await page.viewport(390, 800);
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('3 shown')).toBeVisible();
+  const box = dialog.getBoundingClientRect();
+  expect(box.left).toBe(0);
+  expect(box.top).toBe(0);
+  expect(box.width).toBe(window.innerWidth);
+  expect(box.height).toBe(window.innerHeight);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+    window.innerWidth,
+  );
 });

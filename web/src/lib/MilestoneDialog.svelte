@@ -49,6 +49,7 @@
   } from "#lib/features/rows/index.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import StateIcon from "#lib/features/rows/StateIcon.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import MilestoneDescription from "#lib/MilestoneDescription.svelte";
   import {
@@ -143,6 +144,17 @@
   // Null until every reply is the forge's read: the closed ones are unknown.
   const closedKnown = $derived(view?.closedCount != null);
   const closedCount = $derived(view?.closedCount ?? 0);
+  // What the next press adds: a page, or what is left of the total.
+  const moreCount = $derived(
+    Math.max(
+      1,
+      Math.min(
+        PAGE,
+        (closedKnown ? (view?.openCount ?? 0) + closedCount : 0) -
+          (view?.items.length ?? 0),
+      ),
+    ),
+  );
   const total = $derived(view ? view.openCount + closedCount : 0);
   const due = $derived(view ? dueFacts(view.dueOn, view.state) : null);
   // As the pipeline dialog folds its passed checks: the closed issues are
@@ -167,7 +179,11 @@
       milestonePart(
         item,
         view?.pullRequests ?? {},
-        { forge: new Set(view?.items.map((i) => i.forge)).size > 1 },
+        {
+          forge: new Set(view?.items.map((i) => i.forge)).size > 1,
+          // One repository: its name is in the header, not on every row.
+          repo: (view?.repos.length ?? 2) !== 1,
+        },
         handlers,
       ),
     );
@@ -411,7 +427,7 @@
 </script>
 
 {#snippet heading(group: Group, name: string, count: number | string | null)}
-  <h3 class="ms-group" id="ms-{group}-heading">
+  <h3 class="ms-group" id="ms-{group}-heading" data-state={group}>
     <button
       type="button"
       class="ms-group-toggle"
@@ -419,6 +435,7 @@
       onclick={() => (chosen[group] = !unfolded[group])}
     >
       <span aria-hidden="true">{unfolded[group] ? "▾" : "▸"}</span>
+      <StateIcon state={group} />
       {name}
       {#if count === null}
         <span class="group-count ms-count-pending" aria-hidden="true">
@@ -630,41 +647,38 @@
         </div>
       {/if}
     </section>
-  </div>
-
-  <div class="ms-footer">
-    {#if phase === "ready" && view}
-      <p class="ms-footer-text" tabindex="-1" bind:this={footerStatus}>
-        {footerText(
-          view.items.length,
-          closedKnown ? total : view.items.length,
-        )}{#if view.hasMore && view.moreUrl}.
-          <a href={view.moreUrl} target="_blank" rel="noopener noreferrer">
-            More on the forge<span class="sr-only"> (opens in a new tab)</span>
-          </a>{/if}
-        {#if moreFailed}<span class="ms-more-error" role="alert">
-            Could not load more.
-          </span>{/if}
-      </p>
-    {/if}
-    <p class="sr-only" role="status" data-testid="ms-announce">
-      {announcement}
-    </p>
-    <div class="ms-footer-actions">
-      {#if phase === "ready" && view?.hasMore}
-        <button
-          type="button"
-          class="ms-btn primary"
-          bind:this={moreButton}
-          aria-disabled={loadingMore || refreshing}
-          onclick={more}
-        >
-          {loadingMore ? "Loading" : "Load more"}
-        </button>
+    <div class="ms-end">
+      {#if phase === "ready" && view}
+        <p class="ms-end-text" tabindex="-1" bind:this={footerStatus}>
+          {footerText(
+            view.items.length,
+            closedKnown ? total : view.items.length,
+          )}{#if view.hasMore && view.moreUrl}.
+            <a href={view.moreUrl} target="_blank" rel="noopener noreferrer">
+              More on the forge<span class="sr-only">
+                (opens in a new tab)
+              </span>
+            </a>{/if}
+          {#if view.hasMore}
+            &middot;
+            <button
+              type="button"
+              class="ms-more"
+              bind:this={moreButton}
+              aria-disabled={loadingMore || refreshing}
+              onclick={more}
+            >
+              {loadingMore ? "Loading" : `Show ${moreCount} more`}
+            </button>
+          {/if}
+          {#if moreFailed}<span class="ms-more-error" role="alert">
+              Could not load more.
+            </span>{/if}
+        </p>
       {/if}
-      <button type="button" class="ms-btn" onclick={() => dialog.close()}>
-        Close
-      </button>
+      <p class="sr-only" role="status" data-testid="ms-announce">
+        {announcement}
+      </p>
     </div>
   </div>
 </dialog>
@@ -961,35 +975,56 @@
     font-size: 0.84375rem;
     font-weight: 500;
   }
-  .ms-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 18px;
+  .ms-end {
+    padding: 12px 18px;
     border-top: 1px solid var(--border);
-    flex: none;
   }
-  .ms-footer-text {
-    margin: 0 auto 0 0;
-    min-width: 0;
+  .ms-end-text {
+    margin: 0;
     font-size: 0.8125rem;
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
-  .ms-footer-text a {
+  .ms-end-text a,
+  .ms-more {
     color: var(--accent);
     text-underline-offset: 2px;
+  }
+  .ms-more {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .ms-more[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.7;
   }
   .ms-more-error {
     color: var(--critical);
   }
-  .ms-footer-actions {
-    display: flex;
-    gap: 8px;
-    flex: none;
-    margin-left: auto;
+  .ms-group {
+    border-left: 3px solid var(--ink-3);
+  }
+  .ms-group[data-state="progress"] {
+    border-left-color: var(--warning);
+  }
+  .ms-group[data-state="open"] {
+    border-left-color: var(--good);
+  }
+  .ms-group[data-state="closed"] {
+    border-left-color: var(--merged);
+  }
+  .ms-list :global(.row) {
+    position: relative;
+    padding-inline-start: 44px;
+  }
+  .ms-list :global(.row-state) {
+    position: absolute;
+    inset-inline-start: 18px;
+    top: 14px;
+    display: inline-flex;
   }
   .ms-btn {
     display: inline-flex;
@@ -1004,29 +1039,23 @@
     font-size: 0.8125rem;
     cursor: pointer;
   }
-  .ms-btn.primary {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
-  }
-  .ms-btn[aria-disabled="true"] {
-    cursor: default;
-    opacity: 0.7;
-  }
   @media (width <= 760px) {
-    .ms-footer-actions .ms-btn,
     .ms-group-toggle,
+    .ms-more,
     .ms-repos a {
       min-height: 44px;
     }
     .ms-dialog {
-      inset: auto 0 0 0;
+      inset: 0;
       margin: 0 auto;
       width: calc(
         100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
       );
-      height: 92vh;
-      border-radius: 14px 14px 0 0;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border: 0;
+      border-radius: 0;
     }
   }
 </style>

@@ -12,6 +12,7 @@
   import ClosedTag from "./ClosedTag.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
+  import StateIcon from "./StateIcon.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -33,6 +34,7 @@
     milestoneOpens,
     closed = false,
     closedBy,
+    state,
     keyAttr = "data-issue-key",
     ...title
   }: Omit<TitleProps, "item"> & {
@@ -64,6 +66,8 @@
     closed?: boolean;
     /** The pull request that closed it, a link, with no pipeline. */
     closedBy?: LinkPillModel;
+    /** The state icon at the row's start (the milestone dialog). */
+    state?: "progress" | "open" | "closed";
     /** The attribute the key is written to. A second list on the page names
      * its own, so the board never finds a row that is not its own. */
     keyAttr?: string;
@@ -74,7 +78,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}>{#if state}<span class="row-state" data-state={state}><StateIcon {state} /></span>{/if}<RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}

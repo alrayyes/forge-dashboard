@@ -95,7 +95,7 @@ export const MILESTONE_KEY_ATTR = 'data-milestone-issue-key';
 export function milestonePart(
   item: MilestoneIssue,
   pullRequests: MilestoneIssuesReply['pullRequests'],
-  fields: { forge: boolean },
+  fields: { forge: boolean; repo: boolean },
   handlers: MilestoneHandlers,
 ) {
   const key = rowKeyOf(item);
@@ -107,7 +107,12 @@ export function milestonePart(
     rowKey: key,
     keyAttr: MILESTONE_KEY_ATTR,
     item: item as never,
-    fields: { forge: fields.forge, repo: true, author: true, milestone: false },
+    fields: {
+      forge: fields.forge,
+      repo: fields.repo,
+      author: true,
+      milestone: false,
+    },
     logoUrl: undefined,
     // Not the page row's ids: the same issue may be listed behind the dialog.
     triggerId: `milestone-trigger-${domSafeId(key)}`,
@@ -119,6 +124,11 @@ export function milestonePart(
       number: item.number,
     },
     closed,
+    state: closed
+      ? ('closed' as const)
+      : inProgress(item)
+        ? ('progress' as const)
+        : ('open' as const),
     closedBy:
       closed && item.closedBy
         ? closedByPill(item.closedBy, item.repo)
