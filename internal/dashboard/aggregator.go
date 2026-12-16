@@ -1312,6 +1312,8 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 		}
 		for _, rl := range [2]*RateLimit{h.RateLimitGraphQL, h.RateLimitREST} {
 			if rl != nil && rl.Limit > 0 && rl.Remaining == 0 && rl.ResetsAt.After(now) {
+				h.RefreshHeldUntil = nil
+
 				return h, true
 			}
 		}
