@@ -35,13 +35,14 @@ function record(): Seen {
     // Keyed by type, handler and capture, as the browser matches them.
     const attached = new Set<string>();
     const ids = new WeakMap<object, number>();
+    let next = 0;
     const key = (type: string, fn: unknown, options: unknown) => {
       const capture =
         typeof options === 'boolean'
           ? options
           : !!(options as AddEventListenerOptions)?.capture;
       const obj = fn as object;
-      if (!ids.has(obj)) ids.set(obj, ids.size + 1);
+      if (!ids.has(obj)) ids.set(obj, ++next);
       return `${type}|${ids.get(obj)}|${capture}`;
     };
     vi.spyOn(target, 'addEventListener').mockImplementation(
