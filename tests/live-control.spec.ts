@@ -90,7 +90,7 @@ for (const c of CARDS) {
       await mockDashboard(page);
       await page.goto(c.path);
       await expect(control(page)).toHaveCount(1);
-      await expect(control(page)).toContainText(/updated \d+s ago/);
+      await expect(control(page)).toContainText(/\d+s ago/);
       // First in the right-hand group of the card header.
       const first = page.locator(
         `section[aria-label="${c.card}"] .board-head-controls > :first-child`,
@@ -110,7 +110,7 @@ for (const c of CARDS) {
       await toggle.press('Space');
       await expect(toggle).not.toBeChecked();
       await expect(control(page)).toContainText('Paused');
-      await expect(control(page)).toContainText(/updated \d+s ago/);
+      await expect(control(page)).toContainText(/\d+s ago/);
       await expect(page.getByText('Refreshed', { exact: false })).toHaveCount(
         0,
       );
@@ -245,14 +245,14 @@ for (const c of CARDS) {
       await mockDashboard(page, ago(7200));
       await page.goto(c.path);
       const live = control(page);
-      await expect(live).toContainText('updated 2h ago');
+      await expect(live).toContainText('2h ago');
       await live.getByRole('switch', { name: 'Live updates' }).click();
       await pushSnapshot(page, ago(5));
       // Give a wrongly advanced time a moment to show.
       await page.waitForTimeout(400);
-      await expect(live).toContainText('updated 2h ago');
+      await expect(live).toContainText('2h ago');
       await live.getByRole('switch', { name: 'Live updates' }).click();
-      await expect(live).toContainText(/updated \d+s ago/);
+      await expect(live).toContainText(/\d+s ago/);
     });
 
     test('keeps counting from the old time when a refresh fails', async ({
@@ -264,10 +264,10 @@ for (const c of CARDS) {
       );
       await page.goto(c.path);
       const live = control(page);
-      await expect(live).toContainText('updated 2h ago');
+      await expect(live).toContainText('2h ago');
       await live.getByRole('button', { name: 'Refresh now' }).click();
       await expect(page.getByText(/Could not refresh/).first()).toBeVisible();
-      await expect(live).toContainText('updated 2h ago');
+      await expect(live).toContainText('2h ago');
     });
   });
 }
@@ -319,7 +319,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
       'Main branches',
     );
     await expect(
-      page.locator('.mb-header-controls > :first-child'),
+      page.locator('.board-head-controls > :first-child'),
     ).toHaveClass(/live-control/);
   });
 
@@ -328,7 +328,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
   }) => {
     await open(page);
     const live = control(page);
-    await expect(live).toContainText('updated 1h ago');
+    await expect(live).toContainText('1h ago');
     await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(page.locator('#list-updates-status')).toHaveText(
       'Live updates paused',
@@ -336,10 +336,10 @@ test.describe('Branches pause and refresh (#3699)', () => {
     await pushPage(page, pageOf(['passed', 'failed', 'running'], ago(5)));
     await page.waitForTimeout(400);
     await expect(rows(page)).toHaveCount(2);
-    await expect(live).toContainText('updated 1h ago');
+    await expect(live).toContainText('1h ago');
     await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(rows(page)).toHaveCount(3);
-    await expect(live).toContainText(/updated \d+s ago/);
+    await expect(live).toContainText(/\d+s ago/);
   });
 
   test('a refresh the user asks for draws at once, even paused', async ({
@@ -392,7 +392,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
       page.getByRole('alert').filter({ hasText: 'Could not refresh' }),
     ).toBeVisible();
     await expect(rows(page)).toHaveCount(2);
-    await expect(control(page)).toContainText('updated 1h ago');
+    await expect(control(page)).toContainText('1h ago');
   });
 });
 
@@ -432,7 +432,7 @@ test.describe('Not updating (#6135)', () => {
     );
     await installFakeStream(page);
     await page.goto('/pull-requests.html');
-    await expect(control(page)).toContainText(/updated \d+s ago/);
+    await expect(control(page)).toContainText(/\d+s ago/);
     await expect(word(page)).toHaveText('Live');
 
     lost = true;
@@ -454,7 +454,7 @@ test.describe('Not updating (#6135)', () => {
       await mockBranches(page);
       await installFakeStream(page);
       await page.goto(path);
-      await expect(control(page)).toContainText(/updated \d+s ago/);
+      await expect(control(page)).toContainText(/\d+s ago/);
       await expect(word(page)).toHaveText('Live');
 
       await setStreamDown(page, true);
@@ -497,7 +497,7 @@ for (const [word, forges, lost] of [
     });
     await installFakeStream(page);
     await page.goto('/pull-requests.html');
-    await expect(control(page)).toContainText(/updated \d+s ago/);
+    await expect(control(page)).toContainText(/\d+s ago/);
     if (lost) {
       await setStreamDown(page, true);
       await page.clock.runFor(90_000);

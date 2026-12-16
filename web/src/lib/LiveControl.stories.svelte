@@ -72,7 +72,7 @@
     // The switch shows the state by its position, so there is no dot.
     await expect(live.querySelector(".live-dot")).toBeNull();
     await expect(live.querySelector(".live-updated")?.textContent).toMatch(
-      /^updated \d+s ago$/,
+      /^\d+s ago$/,
     );
     // Status, time, switch, refresh: in that order.
     await expect(
@@ -119,7 +119,7 @@
       "Paused",
     );
     await expect(live.querySelector(".live-updated")?.textContent).toBe(
-      "updated 2h ago",
+      "2h ago",
     );
     await expect(
       within(live)

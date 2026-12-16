@@ -274,7 +274,7 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
 
     answer = { done: true, readIntervalSeconds: 1 };
     await expect(refreshed).toBeVisible();
-    await expect(refreshed).toHaveText(/^updated \d+s ago$/);
+    await expect(refreshed).toHaveText(/^\d+s ago$/);
   });
 
   test(`pending at 360px in the light and dark scheme passes axe after the content assertions`, async ({
