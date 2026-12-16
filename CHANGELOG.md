@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.37.0](https://github.com/alrayyes/forge-dashboard/compare/v18.36.0...v18.37.0) (2026-12-16)
+
+
+### Features
+
+* **web:** draw release rows with the forge mark and the Main branches version link ([#7630](https://github.com/alrayyes/forge-dashboard/issues/7630)) ([d1bc248](https://github.com/alrayyes/forge-dashboard/commit/d1bc248a54212a937929aaf1d1376b7ab68c079b))
+
 ## [18.36.0](https://github.com/alrayyes/forge-dashboard/compare/v18.35.0...v18.36.0) (2026-12-16)
 
 
