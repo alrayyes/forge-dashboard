@@ -268,6 +268,15 @@ test.describe('check counts on a list', () => {
       }
     });
 
+    test(`at ${width}px the counts under the pill pass axe in the dark theme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      await scan(page);
+    });
+
     test(`at ${width}px the counts overlap nothing on rows with more to say`, async ({
       page,
     }) => {

@@ -47,7 +47,7 @@ changelog-reference-dialogs.spec.ts,11.072,8,7,A,,1.4
 changelog.spec.ts,33.305,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-references.test.ts,18.2
 checking-for-conflicts.spec.ts,6.852,2,1,A,,3.4
 checks-incomplete-pill.spec.ts,2.934,3,1,C,,2.0
-ci-counts.spec.ts,,6,6,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
+ci-counts.spec.ts,,8,8,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
 ci-pill-actions.spec.ts,3.352,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-fill.spec.ts,20.086,14,6,C,web/src/lib/ui/ci-pill-model.test.ts,11.5
 ci-pill-tap-opens.spec.ts,7.422,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
