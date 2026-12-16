@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.49.4](https://github.com/alrayyes/forge-dashboard/compare/v18.49.3...v18.49.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** tighten the dialog actions menu: 390px edge, double reason read-out, key tests ([#7701](https://github.com/alrayyes/forge-dashboard/issues/7701)) ([e39c4f6](https://github.com/alrayyes/forge-dashboard/commit/e39c4f625504c53a9c9bbb48a5667d7c035b5d13))
+
 ## [18.49.3](https://github.com/alrayyes/forge-dashboard/compare/v18.49.2...v18.49.3) (2026-12-16)
 
 
