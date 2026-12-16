@@ -53,6 +53,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Update a branch that is behind, or ask a bot to rebase it.',
     group: 'merge',
   },
+  {
+    slug: 'rerun-failed-checks',
+    title: 'Rerun failed checks',
+    description: "Start failed jobs again, and what to do when you can't.",
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
