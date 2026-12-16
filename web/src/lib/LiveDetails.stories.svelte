@@ -446,14 +446,19 @@
     const dialog = within(canvasElement).getByRole("dialog", {
       name: "Forge status",
     });
-    const box = dialog.getBoundingClientRect();
-    await expect(Math.round(box.bottom)).toBe(window.innerHeight);
-    await expect(Math.round(box.left)).toBe(0);
-    // Square at the bottom, as a sheet is, not a centred dialog.
-    await expect(getComputedStyle(dialog).borderBottomLeftRadius).toBe("0px");
-    await expect(
-      within(dialog).getByRole("button", { name: "Close" }).offsetHeight,
-    ).toBeGreaterThanOrEqual(44);
+    // The catalog scan draws every story at desktop width too, where the
+    // dialog is centred; the sheet's geometry holds only where the phone
+    // viewport applies (the test runner's), so it is asserted there.
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      const box = dialog.getBoundingClientRect();
+      await expect(Math.round(box.bottom)).toBe(window.innerHeight);
+      await expect(Math.round(box.left)).toBe(0);
+      // Square at the bottom, as a sheet is, not a centred dialog.
+      await expect(getComputedStyle(dialog).borderBottomLeftRadius).toBe("0px");
+      await expect(
+        within(dialog).getByRole("button", { name: "Close" }).offsetHeight,
+      ).toBeGreaterThanOrEqual(44);
+    }
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
     await userEvent.click(
