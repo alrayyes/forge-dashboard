@@ -48,7 +48,6 @@
   "checks-incomplete-pill.spec.ts": 2.934,
   "ci-pill-actions.spec.ts": 3.352,
   "ci-pill-fill.spec.ts": 20.086,
-  "ci-pill-popover.spec.ts": 11.054,
   "ci-pill-tap-opens.spec.ts": 7.422,
   "ci-status-pulldown-gone.spec.ts": 1.391,
   "client-side-navigation.spec.ts": 12.245,

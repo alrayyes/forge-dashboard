@@ -1,6 +1,6 @@
 <!--
 @component
-A pull request row's status cell: the CI pill, the attribute chip cluster, the
+A pull request row's status cell: the CI pill and its counts, the attribute chip cluster, the
 link that approves a held run, the merge-state chip (a stopped
 auto-merge's Stopped among them) and comment pill, the status block, the wait chip's slot, the action bar and
 the cue for a locked Close, and the queue button. Merge, Close, the Renovate and
@@ -18,6 +18,7 @@ values.
   import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import CiTally from "#lib/ui/CiTally.svelte";
   import MergeState from "#lib/ui/MergeState.svelte";
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
@@ -160,7 +161,7 @@ values.
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
-  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
+  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /><CiTally tally={ci.model.tally} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
       class="approve-link"
       href={approve.href}
       target="_blank"

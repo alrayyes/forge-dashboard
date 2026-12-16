@@ -1,7 +1,6 @@
 // Keeps an explanation inside the screen (#6402). The wait chip's tip and a
 // locked button's reason hang from their control's right edge, so beside a
-// control near the left of a phone they ran off it. The CI pill's popover
-// places itself with the same sum (ci-pill-tip.ts).
+// control near the left of a phone they ran off it.
 
 const MARGIN = 8;
 
