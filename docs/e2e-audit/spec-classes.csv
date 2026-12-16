@@ -148,6 +148,7 @@ issue-dialog.spec.ts,8.158,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.2
 issue-hide-title-regex.spec.ts,9.858,13,4,C,,6.8
 issue-milestone-chip.spec.ts,16.595,10,8,A,,3.3
 issue-rows-live.spec.ts,1.405,2,1,A,,0.7
+issue-rows-references.spec.ts,,2,1,A,,0.0
 issue-settings-effect.spec.ts,9.169,16,2,C,web/src/lib/issue-settings.test.ts,8.0
 issues-dialog-close-focus.spec.ts,10.94,11,9,A,,2.0
 issues-group-milestone.spec.ts,6.785,2,1,A,,3.4
@@ -163,7 +164,7 @@ label-in-name.spec.ts,2.066,7,6,A,,0.3
 label-multi-select.spec.ts,22.438,26,5,C,,18.1
 landscape-first-row.spec.ts,13.74,5,4,A,,2.7
 legal.spec.ts,23.166,13,6,C,web/src/lib/legal-back.test.ts,12.5
-linked-pill-progress.spec.ts,25.995,7,5,A,web/src/lib/linked-pill-model.test.ts,7.4
+linked-pill-progress.spec.ts,25.995,7,3,C,web/src/lib/linked-pill-model.test.ts,14.9
 linked-pull-request-pipeline.spec.ts,12.278,11,3,C,,8.9
 linked-pull-requests.spec.ts,8.674,14,5,C,web/src/lib/linked-pull-requests.test.ts,5.6
 list-column-tightness.spec.ts,19.833,7,4,A,,8.5
