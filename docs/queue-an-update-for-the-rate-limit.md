@@ -10,9 +10,12 @@ On a pull request that is behind its base branch, the button reads **Queue
 update for 14:32**, the time the budget resets. For a Dependabot or Renovate
 pull request it reads **Queue rebase for 14:32**.
 
-Press it and the row shows **Update branch queued for 14:32**, with the time
-left (**Resets in 8m**) and a **Cancel** button. Cancel takes it back, and the
-queue button returns.
+Press it and a notice says **Update branch queued for 14:32**. The row shows
+**Queued · 14:32**, with the time left (**Resets in 8m**) and a **Cancel**
+button. Cancel takes it back, and the queue button returns.
+
+On an armed pull request the row has no Cancel. Use **Cancel queued update** in
+the pull request dialog.
 
 ## What runs at the reset
 
@@ -24,13 +27,13 @@ applies. Otherwise it records why it did nothing:
 - the branch is already current
 - a conflict appeared
 - the same request is already waiting
+- the action is no longer offered
 
 If the forge is still limited, the update moves to the new reset time. If the
 forge doesn't answer, it tries again every five minutes. An hour after it came
 due, the update is recorded as failed.
 
-It uses your own saved credentials for that forge. If you removed them, it does
-nothing.
+It uses the forge's saved sign-in. If you removed it, the update is skipped.
 
 A queued update survives a page reload and a server restart. When the outcome
 arrives while the page is open, a toast says whether it was done, skipped with
