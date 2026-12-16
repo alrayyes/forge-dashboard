@@ -91,7 +91,7 @@
       placeholder="Any repository"
       aria-labelledby={labelledby}
       aria-autocomplete="list"
-      aria-expanded={open}
+      aria-expanded={open && matches.length > 0}
       aria-controls="{id}-list"
       aria-activedescendant={open && active >= 0
         ? `${id}-opt-${active}`
@@ -161,9 +161,9 @@
       </li>
     {/each}
   </ul>
-  {#if open && matches.length === 0}
-    <p class="none" role="status">No repository matches</p>
-  {/if}
+  <p class="none" class:quiet={!open || matches.length > 0} role="status">
+    {open && matches.length === 0 ? "No repository matches" : ""}
+  </p>
 </div>
 
 <style>
@@ -252,6 +252,18 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+  }
+  .none.quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    box-shadow: none;
   }
   .inline .none {
     position: static;

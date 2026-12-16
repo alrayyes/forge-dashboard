@@ -893,7 +893,22 @@ test('with no match the listbox is hidden and the message sits outside it', asyn
   );
   expect(list?.hidden).toBe(true);
   expect(list?.children.length).toBe(0);
+  expect(target().element().getAttribute('aria-expanded')).toBe('false');
+  const status = list?.parentElement?.querySelector('[role="status"]');
+  expect(status?.textContent?.trim()).toBe('No repository matches');
+  expect(status && list?.contains(status)).toBe(false);
   await expect.element(page.getByText('No repository matches')).toBeVisible();
+});
+
+test('reopening with a chosen repository marks it selected', async () => {
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await userEvent.click(page.getByRole('option', { name: 'acme/docs' }));
+  await userEvent.click(target());
+  await expect
+    .element(page.getByRole('option', { name: 'acme/docs' }))
+    .toHaveAttribute('aria-selected', 'true');
 });
 
 test('Target never offers a #number', async () => {
