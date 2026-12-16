@@ -436,10 +436,12 @@ test('every link in the audit log is handled as it should (#7205)', async ({
   const open = async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // The targets are text until the tracked repositories have been read.
+    // The targets are text until the tracked repositories have been read. The
+    // arrow at the end of a row opens the event now, so only the target links
+    // are left: one a row.
     await expect(
       page.getByRole('table').locator('a[href]:visible'),
-    ).toHaveCount(4);
+    ).toHaveCount(2);
   };
   await everyLink(
     page,

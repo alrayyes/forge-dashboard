@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  openActionsDialog,
+  openMoreActions,
+} from './actions-dialog-helper';
 import { factsOf } from './check-facts';
 import { serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -59,6 +63,9 @@ async function open(
   return page.locator('#pr-rows > .row').first();
 }
 
+// Actions the pop-up keeps in its ⋯ menu, not its footer (#7282).
+const menuItems = new Set(['Renovate: Rebase']);
+
 const cases = [
   {
     name: 'a person',
@@ -95,12 +102,18 @@ for (const { name, overrides, button, path } of cases) {
     ).toBeVisible();
     await expect(row.getByRole('button', { name: button })).toHaveCount(1);
 
-    // The pop-up keeps every action in its footer, so its status block
+    // The pop-up keeps its actions in the footer and the ⋯ menu, so its status block
     // doesn't repeat the button.
     const dialog = await openActionsDialog(row);
-    await expect(
-      actionsFooter(dialog).getByRole('button', { name: button }),
-    ).toBeVisible();
+    if (menuItems.has(button)) {
+      // The bot rebase sits in the ⋯ menu beside Close (#7282).
+      await openMoreActions(page);
+      await expect(page.getByRole('menuitem', { name: button })).toBeVisible();
+    } else {
+      await expect(
+        actionsFooter(dialog).getByRole('button', { name: button }),
+      ).toBeVisible();
+    }
     await expect(
       dialog.locator('.details-status-block').getByRole('button'),
     ).toHaveCount(0);

@@ -30,6 +30,7 @@ import type {
 } from '#lib/PullRequestDetailsDialog.svelte';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
+import { menuFromCells } from './actions-menu.js';
 import { closeSection } from './close-section.js';
 import { CLOSED_STATUS, reopenButtonId } from './dialog-values.js';
 import { holdFooterFocus } from './footer-focus.js';
@@ -61,6 +62,8 @@ export type BoardDialogPage = {
     primary: (item: PullRequestItem) => ActionName | undefined;
     // Past the named actions: queueing, cancelling a queued one, hiding.
     extras: (item: PullRequestItem) => HTMLElement[];
+    // The ⋯ menu's actions in groups: the bot rebase, then Hide (#7282).
+    menu: (item: PullRequestItem) => HTMLElement[][];
     close: Cell;
     dedupeRetryButtons: (holder: HTMLElement) => void;
   };
@@ -145,6 +148,9 @@ export function createBoardDialog(page: BoardDialogPage) {
       feedback: feedbackNode,
       option: page.chrome.option(item),
       autoMerge: page.chrome.autoMerge(item),
+      menu: menuFromCells(
+        page.footer.isSettled(item) ? [] : page.footer.menu(item),
+      ),
       actions: footerActionCells(item),
     };
   }
@@ -319,6 +325,17 @@ export function createBoardDialog(page: BoardDialogPage) {
       chrome.feedback?.outerHTML,
       chrome.option?.outerHTML,
       JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
+      // The ⋯ menu's items, so a queued or locked one redraws it.
+      JSON.stringify(
+        (chrome.menu ?? []).map((group) =>
+          group.map(({ id, label, pending, reason }) => [
+            id,
+            label,
+            pending,
+            reason,
+          ]),
+        ),
+      ),
       ...chrome.actions.map((a) => a.outerHTML),
     ].join('\n');
     if (chromeIsCurrent({ sig: lastSig, item: lastItem }, { sig, item })) {

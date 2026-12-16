@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { closeActionsDialog, openActionsDialog } from './actions-dialog-helper';
+import {
+  chooseFromMenu,
+  closeActionsDialog,
+  openActionsDialog,
+  openMoreActions,
+} from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -114,11 +119,13 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     await serve(page, { rebase: CANCEL, extra: { botRequest: BOT_REQUEST } });
     const dialog = await open(page);
 
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: CANCEL_NAME }),
+      page.getByRole('menuitem', { name: CANCEL_NAME }),
     ).toBeVisible();
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: REQUEST_NAME }),
+      page.getByRole('menuitem', { name: REQUEST_NAME }),
     ).toHaveCount(0);
     await expect(
       dialog.getByRole('button', { name: /Rebase requested/ }),
@@ -142,9 +149,9 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       },
     );
     await serve(page, state);
-    const dialog = await open(page);
+    await open(page);
 
-    await dialog.getByRole('button', { name: CANCEL_NAME }).click();
+    await chooseFromMenu(page, CANCEL_NAME);
 
     await expect
       .poll(() => posted)
@@ -154,10 +161,11 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         number: 77,
       });
     await settle(page);
+    await openMoreActions(page);
     await expect(
-      page.getByRole('button', { name: REQUEST_NAME }).first(),
+      page.getByRole('menuitem', { name: REQUEST_NAME }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: CANCEL_NAME })).toHaveCount(
+    await expect(page.getByRole('menuitem', { name: CANCEL_NAME })).toHaveCount(
       0,
     );
   });
@@ -272,8 +280,9 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     state.extra = {};
     await page.locator('#force-refresh-button').click();
     const dialog = await openActionsDialog(row);
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: REQUEST_NAME }),
+      page.getByRole('menuitem', { name: REQUEST_NAME }),
     ).toBeVisible();
     await closeActionsDialog(dialog);
     state.rebase = CANCEL;
@@ -315,10 +324,12 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     await serve(page, { rebase: null, extra: { botRequest: BOT_REQUEST } });
     const dialog = await open(page);
 
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: REQUEST_NAME }),
+      page.getByRole('menuitem', { name: REQUEST_NAME }),
     ).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: CANCEL_NAME })).toHaveCount(
+    await openMoreActions(page);
+    await expect(page.getByRole('menuitem', { name: CANCEL_NAME })).toHaveCount(
       0,
     );
     await expect(dialog.locator('.row-action-note-reason')).toHaveCount(0);
@@ -331,21 +342,24 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     const state: State = { rebase: CANCEL };
     await serve(page, state);
     const dialog = await open(page);
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: CANCEL_NAME }),
+      page.getByRole('menuitem', { name: CANCEL_NAME }),
     ).toBeVisible();
 
     state.rebase = REQUEST;
     await closeActionsDialog(dialog);
     await page.locator('#force-refresh-button').click();
-    const reopened = await openActionsDialog(rowOf(page));
+    await openActionsDialog(rowOf(page));
 
+    await openMoreActions(page);
     await expect(
-      reopened.getByRole('button', { name: REQUEST_NAME }),
+      page.getByRole('menuitem', { name: REQUEST_NAME }),
     ).toBeVisible();
-    await expect(
-      reopened.getByRole('button', { name: CANCEL_NAME }),
-    ).toHaveCount(0);
+    await openMoreActions(page);
+    await expect(page.getByRole('menuitem', { name: CANCEL_NAME })).toHaveCount(
+      0,
+    );
   });
 
   test('a rate-limited forge draws no Renovate control', async ({ page }) => {
@@ -375,9 +389,9 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       return route.fulfill({ status: 204 });
     });
     await serve(page, { rebase: REQUEST });
-    const dialog = await open(page);
+    await open(page);
 
-    await dialog.getByRole('button', { name: REQUEST_NAME }).click();
+    await chooseFromMenu(page, REQUEST_NAME);
 
     await expect
       .poll(() => posted)
@@ -553,10 +567,11 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
           extra: { botRequest: BOT_REQUEST },
         });
 
-        const dialog = await open(page);
+        await open(page);
 
+        await openMoreActions(page);
         await expect(
-          dialog.getByRole('button', { name: CANCEL_NAME }),
+          page.getByRole('menuitem', { name: CANCEL_NAME }),
         ).toBeVisible();
 
         expect(
@@ -573,9 +588,10 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
   test('has no axe violations with the cancel at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await serve(page, { rebase: CANCEL, extra: { botRequest: BOT_REQUEST } });
-    const dialog = await open(page);
+    await open(page);
+    await openMoreActions(page);
     await expect(
-      dialog.getByRole('button', { name: CANCEL_NAME }),
+      page.getByRole('menuitem', { name: CANCEL_NAME }),
     ).toBeVisible();
 
     expect(

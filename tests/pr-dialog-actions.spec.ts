@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { autoMergeSwitch, openActionsDialog } from './actions-dialog-helper';
+import {
+  autoMergeSwitch,
+  chooseFromMenu,
+  openActionsDialog,
+  openMoreActions,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -264,10 +269,13 @@ test.describe('the dialog footer offers every action of the row (every type)', (
         }),
       ]);
       const dialog = await openActionsDialog(row(page));
-      const button = footer(dialog).getByRole('button', {
-        name: c.button,
-        exact: true,
-      });
+      // The Renovate rebase sits in the ⋯ menu beside Close (#7282).
+      const inMenu = c.button === 'Renovate: Rebase';
+      if (inMenu) await openMoreActions(page);
+      const button = (inMenu ? page : footer(dialog)).getByRole(
+        inMenu ? 'menuitem' : 'button',
+        { name: c.button, exact: true },
+      );
       await expect(button).toBeVisible();
       await expect(button).toBeEnabled();
 
@@ -1040,9 +1048,7 @@ test.describe('what is said to a screen reader inside the dialog', () => {
     const dialog = await openActionsDialog(row(page));
     await listen(page);
     state.current = [];
-    await footer(dialog)
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(page, 'Hide this pull request');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
     await page.waitForTimeout(500);
@@ -1058,9 +1064,7 @@ test.describe('what is said to a screen reader inside the dialog', () => {
     });
     const dialog = await openActionsDialog(row(page));
     await listen(page);
-    await footer(dialog)
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(page, 'Hide this pull request');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.row-feedback-line')).toContainText(/hide/i);
     await expect.poll(() => said(page)).toHaveLength(1);

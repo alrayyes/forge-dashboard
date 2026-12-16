@@ -143,12 +143,22 @@
   :global(.ci-glyph) {
     display: inline-flex;
     align-items: center;
+    align-self: center;
     vertical-align: middle;
     color: var(--ink-2);
   }
   :global(.ci-glyph .check-glyph) {
     width: 14px;
     height: 14px;
+  }
+  /* The arc turns inside its own box, not the box itself: a turning square
+     swings its corners past the 14px the pill reserves (#7672). */
+  :global(.ci-glyph .check-glyph-arc) {
+    animation: none;
+  }
+  :global(.ci-glyph .check-glyph-arc path) {
+    transform-origin: 8px 8px;
+    animation: check-spin 1.2s linear infinite;
   }
   :global(.ci-glyph.success) {
     color: var(--good);

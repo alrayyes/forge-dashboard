@@ -60,6 +60,7 @@ const WATCH_URL = '/api/v1/dashboard/stream/watch';
 const DOWN = 'the live connection is down';
 const SILENT = 'no answer from the server';
 const OPEN = 1;
+const OPEN_WAIT = 3;
 const CLOSED = 2;
 
 type Held = { checks: Check[]; facts?: RunFacts };
@@ -129,6 +130,13 @@ export function createCheckFeed({
   let source: FeedSource | null = null;
   // Posts go one at a time, so a stale watch can't land after a newer one.
   let queue: Promise<unknown> = Promise.resolve();
+
+  // How long a watch waits for its list before it says nothing came. On an
+  // open stream the server lists a subject only after its forge call, which can
+  // run long right after a merge, so the wait is longer there (#7670).
+  function silenceWait() {
+    return open ? timeoutMs * OPEN_WAIT : timeoutMs;
+  }
 
   function settle(key: string) {
     clearTimeout(overdue.get(key));
@@ -324,7 +332,7 @@ export function createCheckFeed({
       const timer = setTimeout(() => {
         // A list in doubt has its own wait, and says more when it ends.
         if (!overdue.has(key)) follower({ error: SILENT });
-      }, timeoutMs);
+      }, silenceWait());
       const listener: Listener = (message) => {
         clearTimeout(timer);
         follower(message);
@@ -397,7 +405,10 @@ export function createCheckFeed({
           stop();
           resolve(message);
         };
-        const timer = setTimeout(() => finish({ error: SILENT }), timeoutMs);
+        const timer = setTimeout(
+          () => finish({ error: SILENT }),
+          silenceWait(),
+        );
         stop = this.watch(subject, finish, { fresh: true });
         // Already watched, so nothing new is sent unless asked for.
         if (watched) send(true);

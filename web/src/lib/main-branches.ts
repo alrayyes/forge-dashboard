@@ -31,7 +31,11 @@ import {
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
-import { type CiPillModel, ciPillModel } from './ui/ci-pill-model';
+import {
+  type CiPillModel,
+  ciPillModel,
+  isRechecking,
+} from './ui/ci-pill-model';
 
 // The response's shapes, from api/openapi.yaml, which describes the fields.
 export type MainBranchStatus = Schema<'MainBranchStatus'>;
@@ -87,6 +91,15 @@ function filedStatus(
   b: Pick<MainBranch, 'status' | 'queuedOnly'>,
 ): MainBranchStatus | 'queued' {
   return b.status === 'running' && b.queuedOnly === true ? 'queued' : b.status;
+}
+
+// Whether a row's pill may say Queued. A folded job list says so itself
+// (reportsQueued); until one is held the server's queuedOnly stands, so a pill
+// the moment after a merge doesn't read Running and then flip to Queued (#7667).
+export function pillReportsQueued(
+  b: Pick<MainBranch, 'reportsQueued' | 'queuedOnly'>,
+): boolean {
+  return b.reportsQueued ?? b.queuedOnly === true;
 }
 
 // The tally of the rows the page holds. The server sends rows and no counts, so
@@ -356,7 +369,12 @@ export type BranchRead = BranchPill & { failing: string[] };
 export function branchPill(
   row: Pick<
     MainBranch,
-    'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued'
+    | 'status'
+    | 'checks'
+    | 'failingJobs'
+    | 'runs'
+    | 'reportsQueued'
+    | 'queuedOnly'
   >,
   live: readonly Check[] | null,
 ): BranchRead {
@@ -365,7 +383,9 @@ export function branchPill(
       status: row.status,
       counts: row.checks,
       failing: row.failingJobs,
-      reportsQueued: row.reportsQueued,
+      // A held list's word stands; else the server's fact, as the row reads it.
+      reportsQueued:
+        row.reportsQueued ?? (pillReportsQueued(row) ? true : undefined),
     };
 
   const { status, counts, failing, reportsQueued } = foldNewestRuns(
@@ -399,6 +419,30 @@ export function branchPillModel(
     rechecking,
   });
 }
+
+type PillRow = Pick<
+  MainBranch,
+  'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued' | 'queuedOnly'
+> & { rechecking?: unknown };
+
+// The pill a Main branches row draws from the snapshot it holds.
+export const branchRowModel = (row: PillRow): CiPillModel | null =>
+  branchPillModel(
+    {
+      status: row.status,
+      counts: row.checks,
+      reportsQueued: pillReportsQueued(row),
+    },
+    isRechecking(row),
+  );
+
+// The pill the pipeline dialog's header draws for a row and the jobs it
+// lists: the row's own marks (a re-read in flight) carry over.
+export const branchDialogModel = (
+  row: PillRow,
+  checks: readonly Check[] | null,
+): CiPillModel | null =>
+  branchPillModel(branchPill(row, checks), isRechecking(row));
 
 // A row's identity on the page: the open dialog says which row its jobs are.
 export const branchKey = (b: Pick<MainBranch, 'forge' | 'fullName'>): string =>

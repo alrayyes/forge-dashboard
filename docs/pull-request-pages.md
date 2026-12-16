@@ -40,8 +40,10 @@ states on the row and in the footer: locked with the reason, queued, in flight
 and the two-step confirm for Merge and Close. A locked button stays on screen,
 greyed, with the reason printed as text beside it or in the status block under
 the header, and described to screen readers. A failure shows as a line on top of
-the footer, with room for several, and leaves the buttons usable. The footer
-also holds Hide this pull request and Hide for 7 days, and **Rerun failed
+the footer, with room for several, and leaves the buttons usable. Beside the close
+button, a **More actions** menu (the three dots) holds Hide this pull request and
+Hide for 7 days, and on a Renovate pull request its rebase or the cancel of
+one. The footer holds **Rerun failed
 checks** when CI is failing and the server offers it. Results are spoken
 through a status region inside the pop-up, since the page's own is out of reach
 while a modal is open. Escape first ends an armed confirm and a second press
@@ -699,8 +701,9 @@ open the page says there is nothing to review.
 
 ## Hiding one pull request
 
-A pull request you can't or won't act on yet can be hidden. The footer of the
-pop-up has **Hide this pull request** and **Hide for 7 days**. Hiding from the
+A pull request you can't or won't act on yet can be hidden. The **More actions**
+menu beside the pop-up's close button has **Hide this pull request** and
+**Hide for 7 days**. Hiding from the
 pop-up closes it, so the
 status message and its **Undo** below are within reach.
 A Dependabot or Renovate pull request has no Hide buttons, and the Bots view

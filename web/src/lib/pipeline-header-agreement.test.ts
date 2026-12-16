@@ -3,7 +3,12 @@ import { prKey } from './data/pull-key.js';
 import type { PullRequestItem } from './data/wire.js';
 import { createPullChecks } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
-import { branchPill, branchPillModel } from './main-branches.js';
+import {
+  branchDialogModel,
+  branchPill,
+  branchPillModel,
+  branchRowModel,
+} from './main-branches.js';
 import type { Check } from './pipeline-checks.js';
 import { foldPullRequest, parseRunAwaitingApproval } from './pr-fold.js';
 import { rowClaim } from './row-claim.js';
@@ -82,7 +87,7 @@ function pullPills(item: PullRequestItem, checks: Check[]) {
       paused: () => false,
       draw: () => {},
       folds: { setLive: () => false } as never,
-      pillFor: chips.pillFor,
+      pillFor: (item, fold) => chips.ciModel(item, fold).model,
       rerunState: {},
       rerunQueued: () => false,
       sendRerun: () => {},
@@ -138,34 +143,91 @@ describe('the pipeline dialog header and its pull request row', () => {
 });
 
 describe('the pipeline dialog header and its Main branches row', () => {
-  const row: Parameters<typeof branchPill>[0] = {
-    status: 'passed',
-    checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
-    failingJobs: [],
-    runs: [],
-  } as never;
+  // A row as the page holds it, its status read from the same jobs the dialog
+  // lists, so the row and the header start from one run.
+  const rowOf = (checks: Check[], over: Record<string, unknown> = {}) => {
+    const read = branchPill(
+      {
+        status: 'none',
+        checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+        failingJobs: [],
+        runs: [],
+      } as never,
+      checks,
+    );
+
+    return {
+      status: read.status,
+      checks: read.counts,
+      reportsQueued: read.reportsQueued,
+      failingJobs: [],
+      runs: [],
+      ...over,
+    } as never as Parameters<typeof branchDialogModel>[0];
+  };
 
   for (const [name, { checks, word }] of Object.entries(RUNS)) {
     test(`say the same for a ${name} run`, () => {
-      const read = branchPill(row, checks);
-      const model = branchPillModel(read, false);
+      const row = rowOf(checks);
 
-      expect(model?.word).toBe(word);
-      expect(model).toEqual(branchPillModel(branchPill(row, checks), false));
+      expect(branchDialogModel(row, checks)).toEqual(branchRowModel(row));
+      expect(branchDialogModel(row, checks)?.word).toBe(word);
     });
   }
 
-  test('say Unknown for a run nobody can grade', () => {
-    const read = branchPill(row, [
-      check('a', { status: 'mystery', conclusion: '' }),
-    ]);
+  test('keep a row being re-read marked as such in the header', () => {
+    const checks = RUNS.passed.checks;
+    const row = rowOf(checks, { rechecking: true });
 
-    expect(branchPillModel(read, false)?.word).toBe('Unknown');
+    expect(branchRowModel(row)).not.toEqual(branchRowModel(rowOf(checks)));
+    expect(branchDialogModel(row, checks)).toEqual(branchRowModel(row));
+  });
+
+  describe('right after a merge, before any job list', () => {
+    // Every check waits and the server says queuedOnly: the row says Queued, and
+    // the dialog opened now must say it too, until a list arrives (#7688).
+    const waiting = { passed: 0, running: 0, waiting: 2, failed: 0 };
+    const fresh = (over: Record<string, unknown> = {}) =>
+      ({
+        status: 'running',
+        checks: waiting,
+        failingJobs: [],
+        runs: [],
+        queuedOnly: true,
+        ...over,
+      }) as never as Parameters<typeof branchDialogModel>[0];
+
+    test('say Queued in the row and the header', () => {
+      const row = fresh();
+
+      expect(branchRowModel(row)?.word).toBe('Queued');
+      expect(branchDialogModel(row, null)).toEqual(branchRowModel(row));
+      expect(branchDialogModel(row, [])).toEqual(branchRowModel(row));
+    });
+
+    test('say Running when the server says the run started', () => {
+      const row = fresh({ queuedOnly: false });
+
+      expect(branchDialogModel(row, null)?.word).toBe('Running');
+    });
+
+    test('let the job list win once it arrives', () => {
+      const row = fresh();
+      const checks = [check('a', going), check('b', going)];
+
+      expect(branchDialogModel(row, checks)?.word).toBe('Running');
+    });
+  });
+
+  test('say Unknown for a run nobody can grade', () => {
+    const checks = [check('a', { status: 'mystery', conclusion: '' })];
+
+    expect(branchDialogModel(rowOf(checks), checks)?.word).toBe('Unknown');
   });
 
   test('draw nothing for a branch with no pipeline', () => {
     expect(
-      branchPillModel({ status: 'none', counts: row.checks }, false),
+      branchPillModel({ status: 'none', counts: rowOf([]).checks }, false),
     ).toBeNull();
   });
 });

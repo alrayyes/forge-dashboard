@@ -41,8 +41,6 @@ describe('board dialog footer cells', () => {
       ['update_branch', true],
       ['dependabot_rebase', true],
       ['dependabot_recreate', false],
-      ['renovate_rebase', true],
-      ['cancel_renovate_rebase', true],
       ['rerun_checks', true],
     ]);
   });
@@ -68,11 +66,7 @@ describe('board dialog footer cells', () => {
         hideCells: () => [node('hide')],
       }),
     );
-    expect(extras(item).map(nameOf)).toEqual([
-      'queue',
-      'Cancel queued update',
-      'hide',
-    ]);
+    expect(extras(item).map(nameOf)).toEqual(['queue', 'Cancel queued update']);
   });
 
   test('extras skip the queued cancel without a Cancel auto-merge action', () => {
@@ -80,5 +74,31 @@ describe('board dialog footer cells', () => {
       page({ liveQueued: () => queued }),
     );
     expect(extras(item)).toEqual([]);
+  });
+
+  test('the menu holds the rebase, then the hide cells, in two groups', () => {
+    const { menu } = createBoardFooterCells(
+      page({ hideCells: () => [node('hide'), node('hide7')] }),
+    );
+    expect(menu(item).map((group) => group.map(nameOf))).toEqual([
+      ['reno-rebase', 'reno-cancel'],
+      ['hide', 'hide7'],
+    ]);
+  });
+
+  test('a pending rebase shows its cancel in the menu, not the request', () => {
+    const { menu } = createBoardFooterCells(
+      page({ renovateRebase: () => null }),
+    );
+    expect(menu(item).map((group) => group.map(nameOf))[0]).toEqual([
+      'reno-cancel',
+    ]);
+  });
+
+  test('the menu leaves out an empty group', () => {
+    const { menu } = createBoardFooterCells(
+      page({ renovateRebase: () => null, cancelRenovateRebase: () => null }),
+    );
+    expect(menu(item)).toEqual([]);
   });
 });

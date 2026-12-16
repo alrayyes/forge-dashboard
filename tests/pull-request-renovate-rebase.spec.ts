@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  chooseFromMenu,
+  openActionsDialog,
+  openMoreActions,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -97,9 +102,10 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
+    await openFooter(row);
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: 'Renovate: Rebase' }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toBeVisible();
   });
 
@@ -114,9 +120,10 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
+    await openFooter(row);
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: 'Renovate: Rebase' }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toBeVisible();
   });
 
@@ -127,9 +134,10 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
+    await openFooter(row);
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: 'Renovate: Rebase' }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toBeVisible();
   });
 
@@ -145,9 +153,10 @@ test.describe('pull request Renovate rebase button', () => {
     await expect(row).toBeVisible();
     const rebase = row.getByRole('button', { name: 'Renovate: Rebase' });
     await expect(rebase).toHaveCount(0);
-    const footer = await openFooter(row);
+    await openFooter(row);
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: 'Renovate: Rebase' }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toHaveCount(0);
   });
 
@@ -163,8 +172,8 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
-    await footer.getByRole('button', { name: 'Renovate: Rebase' }).click();
+    await openFooter(row);
+    await chooseFromMenu(page, 'Renovate: Rebase');
 
     await expect
       .poll(() => requestBody)
@@ -190,8 +199,8 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
-    await footer.getByRole('button', { name: 'Renovate: Rebase' }).click();
+    await openFooter(row);
+    await chooseFromMenu(page, 'Renovate: Rebase');
 
     await expect(page.locator('#feedback-toasts')).toContainText(
       'alrayyes/forge-dashboard#42',
@@ -231,8 +240,8 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
-    await footer.getByRole('button', { name: 'Renovate: Rebase' }).click();
+    await openFooter(row);
+    await chooseFromMenu(page, 'Renovate: Rebase');
 
     await expect(page.locator('#feedback-toasts')).toContainText(
       'Rebase requested',
@@ -264,9 +273,10 @@ test.describe('pull request Renovate rebase button', () => {
         row.getByRole('button', { name: 'Renovate: Rebase' }),
       ).toHaveCount(0);
 
-      const footer = await openFooter(row);
+      await openFooter(row);
+      await openMoreActions(page);
       await expect(
-        footer.getByRole('button', { name: 'Renovate: Rebase' }),
+        page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
       ).toBeVisible();
     });
   });
@@ -290,10 +300,11 @@ test.describe('pull request Renovate rebase button', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = await openFooter(row);
-    await footer.getByRole('button', { name: 'Renovate: Rebase' }).click();
+    await openFooter(row);
+    await chooseFromMenu(page, 'Renovate: Rebase');
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: 'Renovate: Rebase' }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toHaveAttribute('aria-disabled', 'true');
 
     await page.keyboard.press('Tab');

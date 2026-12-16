@@ -1,5 +1,47 @@
 # Changelog
 
+## [18.49.2](https://github.com/alrayyes/forge-dashboard/compare/v18.49.1...v18.49.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** read the dialog pill of a fresh merge as Queued before its list arrives ([#7702](https://github.com/alrayyes/forge-dashboard/issues/7702)) ([6412885](https://github.com/alrayyes/forge-dashboard/commit/64128857fdc62b3b202c28f5c314a309b09fdbe2))
+
+## [18.49.1](https://github.com/alrayyes/forge-dashboard/compare/v18.49.0...v18.49.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** paint the check glyph itself so no container can draw it black ([#7684](https://github.com/alrayyes/forge-dashboard/issues/7684)) ([dc7ce78](https://github.com/alrayyes/forge-dashboard/commit/dc7ce782984208f9d311623450a0057d26d9dcab))
+* **web:** say Closed to a screen reader on every closed milestone row ([#7697](https://github.com/alrayyes/forge-dashboard/issues/7697)) ([240dc7f](https://github.com/alrayyes/forge-dashboard/commit/240dc7f3415dfff0c4243148c8d8023fca9b360d))
+* **web:** tighten the pipeline dialog header: one route to the pill, a real Main branches test ([#7698](https://github.com/alrayyes/forge-dashboard/issues/7698)) ([5c7d35b](https://github.com/alrayyes/forge-dashboard/commit/5c7d35bf82a56e9c850b412f96f9ff79117a68fe))
+
+## [18.49.0](https://github.com/alrayyes/forge-dashboard/compare/v18.48.0...v18.49.0) (2026-12-16)
+
+
+### Features
+
+* **web:** open an audit event with every field and copy it as JSON ([#7677](https://github.com/alrayyes/forge-dashboard/issues/7677)) ([7e99630](https://github.com/alrayyes/forge-dashboard/commit/7e9963071514673b692b9f9e37ec26dc7457c1ce))
+
+## [18.48.0](https://github.com/alrayyes/forge-dashboard/compare/v18.47.1...v18.48.0) (2026-12-16)
+
+
+### Features
+
+* **web:** move hide and the bot rebase into a menu beside the dialog's close button ([#7669](https://github.com/alrayyes/forge-dashboard/issues/7669)) ([0c595a0](https://github.com/alrayyes/forge-dashboard/commit/0c595a0f3a496cd4880f783daa997cc6bb7748d5))
+
+
+### Bug Fixes
+
+* **web:** drop out-of-range numbers before asking for struck states ([#7692](https://github.com/alrayyes/forge-dashboard/issues/7692)) ([1431fb9](https://github.com/alrayyes/forge-dashboard/commit/1431fb99f358de762e6f47e63bfa52e637d2f7d5))
+
+## [18.47.1](https://github.com/alrayyes/forge-dashboard/compare/v18.47.0...v18.47.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **api:** name the server event kind once so the Go SDK regenerates ([#7680](https://github.com/alrayyes/forge-dashboard/issues/7680)) ([18b6ae7](https://github.com/alrayyes/forge-dashboard/commit/18b6ae7c527effd22ccd1d6af7a9c547b6436331))
+
 ## [18.47.0](https://github.com/alrayyes/forge-dashboard/compare/v18.46.0...v18.47.0) (2026-12-16)
 
 

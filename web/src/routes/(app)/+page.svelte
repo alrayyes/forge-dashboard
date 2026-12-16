@@ -18,6 +18,7 @@
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import {
+    createAskLedger,
     readReferenceStates,
     referenceName,
     referenceStateKey,
@@ -29,7 +30,6 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { isRechecking } from "#lib/ui/ci-pill-model.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
@@ -146,8 +146,8 @@
     type BranchPill,
     countMainBranches,
     STATUS_LABEL,
-    branchPillModel,
-    branchPill,
+    branchDialogModel,
+    branchRowModel,
     type StatusPill,
     type ForgeFilter,
     rowsToWatch,
@@ -517,7 +517,7 @@
       // The header's pill is the row's own, read from the jobs the dialog lists.
       pill: (checks) => {
         const row = latest(b);
-        return branchPillModel(branchPill(row, checks), isRechecking(row));
+        return branchDialogModel(row, checks);
       },
       controls: (failed, checks) => {
         dialogChecks = checks;
@@ -888,7 +888,7 @@
   // request asks for the numbers of the page shown that no earlier request
   // asked for; an answer that does not come leaves them plain.
   let refStates = $state<Record<string, ReferenceStateName>>({});
-  const refAsked = new Set<string>();
+  const refLedger = createAskLedger();
   const refKey = (b: MainBranch, number: number) =>
     referenceStateKey({
       forge: b.forge,
@@ -896,27 +896,44 @@
       number,
     } as ReferenceAsk);
 
+  function askStates(asks: ReferenceAsk[]) {
+    if (asks.length === 0) return;
+    void readReferenceStates(asks).then((got) => {
+      refLedger.record(asks, got);
+      if (got.size > 0)
+        refStates = { ...refStates, ...Object.fromEntries(got) };
+    });
+  }
+
   $effect(() => {
-    const fresh: ReferenceAsk[] = [];
+    const seen: ReferenceAsk[] = [];
     for (const b of shown.rows) {
       if (!b.commit) continue;
       for (const part of splitRefs(b.commit.subject)) {
         if (!part.number || !itemUrl(b, part.number)) continue;
-        const key = refKey(b, part.number);
-        if (refAsked.has(key)) continue;
-        refAsked.add(key);
-        fresh.push({
+        seen.push({
           forge: b.forge,
           repo: b.fullName,
           number: part.number,
         } as ReferenceAsk);
       }
     }
-    if (fresh.length === 0) return;
-    void readReferenceStates(fresh).then((got) => {
-      if (got.size > 0)
-        refStates = { ...refStates, ...Object.fromEntries(got) };
-    });
+    askStates(refLedger.take(seen));
+  });
+
+  // A number that got no answer, or `unknown`, is asked once more after two
+  // minutes and when the tab becomes visible again (#7664).
+  $effect(() => {
+    const again = () => askStates(refLedger.retry());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    const timer = setTimeout(again, 120_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
 
   // A plain click opens the item here; a modified or middle one is the
@@ -1858,18 +1875,13 @@
         <ul class="mb-list" aria-label="Default branches">
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
-            {@const pill = {
-              status: b.status,
-              counts: b.checks,
-              reportsQueued: b.reportsQueued,
-            }}
-            {@const model = branchPillModel(pill, isRechecking(b))}
+            {@const model = branchRowModel(b)}
             <li
               class="mb-row"
               data-testid="main-branch-row"
-              data-status={pill.status}
+              data-status={b.status}
             >
-              <div class="ci-slot mb-status" data-status={pill.status}>
+              <div class="ci-slot mb-status" data-status={b.status}>
                 {#if model}
                   <!-- The pull request pages' own pill: a native button that
                        opens the pipeline panel, the visible word leading the
@@ -1889,7 +1901,7 @@
                   <AttrChip
                     name="mb-nopipe"
                     icon="no-pipeline"
-                    label={STATUS_LABEL[pill.status]}
+                    label={STATUS_LABEL[b.status]}
                   />
                 {/if}
               </div>
