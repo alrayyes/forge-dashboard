@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
+import { cdp } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import CiTally from './CiTally.svelte';
 import { ciPillModel } from './ci-pill-model.js';
@@ -38,4 +39,36 @@ test('draws nothing without a tally', async () => {
 
   expect(container.textContent?.trim()).toBe('');
   expect(container.querySelector('.ci-tally')).toBeNull();
+});
+
+test('keeps each glyph and number visible under forced colours', async () => {
+  const { container } = await render(CiTally, { tally });
+  const items = [...container.querySelectorAll('.ci-tally-item')];
+  const stateColours = items.map((e) => getComputedStyle(e).color);
+
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+    // The state colours give way to system ones, so colour is no cue here.
+    for (const [i, item] of items.entries()) {
+      expect(getComputedStyle(item).color).not.toBe(stateColours[i]);
+      const glyph = item.querySelector('svg') as SVGElement;
+      const box = glyph.getBoundingClientRect();
+      expect(getComputedStyle(glyph).display).not.toBe('none');
+      expect(box.width).toBeGreaterThan(0);
+      expect(item.textContent?.trim()).toMatch(/^\d+$/);
+    }
+    // Glyph and number still tell the states apart.
+    const seen = items.map(
+      (e) =>
+        `${e.querySelector('svg')?.getAttribute('data-glyph')}|${e.textContent?.trim()}`,
+    );
+    expect(new Set(seen).size).toBe(items.length);
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
 });
