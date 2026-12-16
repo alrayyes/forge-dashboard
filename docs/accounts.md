@@ -614,7 +614,7 @@ page with the reason in the URL, and no session starts.
 ### The issuer on the callback
 
 [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) lets an authorization server
-add an `iss` parameter to the callback, so a client that talks to more than one
+add the `iss` parameter to the callback, so a client that talks to more than one
 server can tell whose answer it got. The callback compares `iss` to the instance
 the sign-in began on, before it exchanges the code. A mismatch ends the attempt
 and lands on the login page as `not_linked`, the same sentence as any other
