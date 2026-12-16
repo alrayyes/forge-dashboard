@@ -25,6 +25,13 @@ If the forge can't answer (no access, a rate limit, missing), the dialog says so
 and its footer links to the item on the forge. Escape, the close button and the
 backdrop return focus to the link, and Enter on the focused link opens the
 dialog. A modified or middle click follows the link to the forge in a new tab.
+A number whose item is closed or merged is struck through, with its underline
+kept so it still reads as a link, and a screen reader says the number, then
+"merged" or "closed". The page asks the dashboard once for the numbers on the releases
+shown (and once more for those a later page or an expanded card adds), never one
+request for each number. The dashboard answers only from what it already holds,
+so an item it knows nothing about, an open one, and every number when the
+request fails are drawn plain, never as closed.
 A reference resolves against the repository it names, so `other/repo#9` is
 never read as the project's own. Every reference is read-only here, whether or
 not its repository is tracked. A release whose address isn't a GitHub release

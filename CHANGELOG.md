@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.45.1](https://github.com/alrayyes/forge-dashboard/compare/v18.45.0...v18.45.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** size the scroll padding to the measured card header ([#7660](https://github.com/alrayyes/forge-dashboard/issues/7660)) ([518f0ac](https://github.com/alrayyes/forge-dashboard/commit/518f0ac986f2fe42f428b3f65e6e877bdc801646))
+
 ## [18.45.0](https://github.com/alrayyes/forge-dashboard/compare/v18.44.0...v18.45.0) (2026-12-16)
 
 
