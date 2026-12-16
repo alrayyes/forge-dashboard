@@ -21,34 +21,33 @@ subject and author of the newest commit, how long ago the run finished and how
 long it ran. The short SHA links to the commit on its forge, in a new tab. The
 button beside it, named "Copy full commit hash" and the short SHA, copies the
 whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
-when it can't, on screen and to a screen reader. Both are at least 24 pixels, and
-on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123` in
-the subject links to that issue or pull request in the branch's repository, at
-the same sizes. A click, tap or Enter opens the same read-only details dialog as
-elsewhere, which reads the item then, not with the page, and says so if it can't
-be loaded; closing it puts focus back on the number. A modified or middle click
-opens the forge in a new tab. Another repository's `owner/repo#123` stays text.
-While any
-check is running or waiting, also after one has failed,
-the line says "Running, commit made" with the commit's age instead. That line is
-worded like the other lists' dates ("finished 12 min
-ago", then the run time): the age is a `<time>` element holding the exact value,
-and hovering it or tabbing to it shows a tip with the exact commit and finish
-times, which Escape hides. A GitHub repo with a published release also shows its
-tag (for example `v1.2.3`) as a button beside the forge badge. It opens the same
-details dialog as the Releases page, showing the release's title and notes, with
-an "Open on GitHub" link to the release itself. The notes are read when the
-dialog opens, not with the page. Escape or Close puts focus back on the tag. A
-screen reader hears it as "Latest release v1.2.3, open details", and on a phone
-it is 44 pixels tall. It is underlined like the repo name, and a tag too long
-for the row is cut to one line, with the whole tag on hover. A repo with no
-release, or only drafts and pre-releases, shows no tag, and so does every
-Forgejo repo for now. A GitHub repo with open Dependabot alerts on its default
-branch also shows a pill with the count and the highest severity in words, for
-example "3 advisories, critical". The pill is a button that opens a [dialog of
-the advisories](#advisories-dialog). The severity is the word, so the tint (red
-for high and critical, amber for medium, grey for low) is never the only signal.
-A repo with none open shows nothing. A repo whose alerts could not be read,
+when it can't, on screen and to a screen reader. Both are at least 24 pixels,
+and on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123`
+in the subject links to that issue or pull request in the branch's repository,
+at the same sizes. A click, tap or Enter opens the same read-only details dialog
+as elsewhere, which reads the item then, not with the page, and says so if it
+can't be loaded; closing it puts focus back on the number. A modified or middle
+click opens the forge in a new tab. Another repository's `owner/repo#123` stays
+text. While any check is running or waiting, also after one has failed, the line
+says "Running, commit made" with the commit's age instead. That line is worded
+like the other lists' dates ("finished 12 min ago", then the run time): the age
+is a `<time>` element holding the exact value, and hovering it or tabbing to it
+shows a tip with the exact commit and finish times, which Escape hides. A GitHub
+repo with a published release also shows its tag (for example `v1.2.3`) as a
+button beside the forge badge. It opens the same details dialog as the Releases
+page, showing the release's title and notes, with an "Open on GitHub" link to
+the release itself. The notes are read when the dialog opens, not with the page.
+Escape or Close puts focus back on the tag. A screen reader hears it as "Latest
+release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
+underlined like the repo name, and a tag too long for the row is cut to one
+line, with the whole tag on hover. A repo with no release, or only drafts and
+pre-releases, shows no tag, and so does every Forgejo repo for now. A GitHub
+repo with open Dependabot alerts on its default branch also shows a pill with
+the count and the highest severity in words, for example "3 advisories,
+critical". The pill is a button that opens a [dialog of the
+advisories](#advisories-dialog). The severity is the word, so the tint (red for
+high and critical, amber for medium, grey for low) is never the only signal. A
+repo with none open shows nothing. A repo whose alerts could not be read,
 because they are switched off or the credential lacks the permission, is never
 shown as zero: unknown is no answer. When every GitHub repo is unknown, one
 notice ahead of the list says so and links to [When advisories can't be
@@ -77,18 +76,18 @@ how long it took, a link to each job, and for a failed job the step that broke
 and an excerpt of its log around the failure. On Forgejo the list reads no log:
 a failed job's excerpt appears a moment after the panel opens, for the newest
 five failed jobs. The panel also links to the run on the forge, in a new tab;
-when the jobs
-belong to several runs, [the same rule as a pull request's
-panel](pull-request-actions.md) picks one, except that a failed branch with no
-failed run among them keeps the link to its failure. Escape, the close button or
-a click outside closes it and focus goes back to the pill, and a screen reader
-hears the pill as, for example, "Failed. Open pipeline". The jobs are read from
-the forge when the panel opens, not from the page's snapshot, so they are never
-older than the click, and a read that fails offers Retry. The pill has the pull
-request board's colours but is taller and larger, 32 pixels high on a desktop
-and 44 on a phone, because this page has room and the pill is the main control
-on the row. The "No pipeline" note is plain, not a button, since there is no
-pipeline to open.
+when the jobs belong to several runs, [the same rule as a pull request's
+panel](read-the-pipeline-panel.md) picks one (the newest failed run, else the
+newest running, else the newest waiting, else the newest), except that a failed
+branch with no failed run among them keeps the link to its failure. Escape, the
+close button or a click outside closes it and focus goes back to the pill, and a
+screen reader hears the pill as, for example, "Failed. Open pipeline". The jobs
+are read from the forge when the panel opens, not from the page's snapshot, so
+they are never older than the click, and a read that fails offers Retry. The
+pill has the pull request board's colours but is taller and larger, 32 pixels
+high on a desktop and 44 on a phone, because this page has room and the pill is
+the main control on the row. The "No pipeline" note is plain, not a button,
+since there is no pipeline to open.
 
 ## Order and paging
 
