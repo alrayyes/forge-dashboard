@@ -77,7 +77,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}>{#if state}<span class="row-state" data-state={state}><StateIcon {state} /></span>{/if}<RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}>{#if state}<span class="row-state" data-state={state}><StateIcon {state} /></span>{/if}{#if closed}<span class="sr-only closed-word">Closed</span>{/if}<RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
