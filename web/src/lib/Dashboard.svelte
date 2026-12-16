@@ -227,7 +227,7 @@
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
-  import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
+  import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
   import { rerunBlockedLock } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
@@ -2153,20 +2153,12 @@
         // the row states are consulted below, so a resolved row doesn't also
         // hold the board back.
         const botChanged = serverRequests.sync(pulls, startedSeq);
-        if (
-          Object.values(cancelRenovateRebaseState).some(
-            (e) => e.phase === "cancelled",
-          )
-        ) {
-          const listingCancel = new Set(
-            pulls
-              .filter((p) => findAction(p, "cancel_renovate_rebase"))
-              .map(prKey),
-          );
-          settleCancelled(cancelRenovateRebaseState, (key) =>
-            listingCancel.has(key),
-          );
-        }
+        settleCancelledIn(
+          cancelRenovateRebaseState,
+          pulls,
+          (p) => !!findAction(p, "cancel_renovate_rebase"),
+          prKey,
+        );
         return botChanged;
       },
       pullsStored() {
