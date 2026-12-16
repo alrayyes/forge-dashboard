@@ -5,6 +5,7 @@ import { mount } from 'svelte';
 import { autoUpdateControl } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import type { AutoUpdateOffer } from '#lib/offers.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
 import Switch from '#lib/ui/Switch.svelte';
 import { imposeChoice, postAutoUpdate } from './requests.js';
@@ -194,5 +195,24 @@ export function createAutoUpdate(page: {
     return wrap;
   }
 
-  return { option: autoUpdateOption, withChoices: withAutoUpdateChoices };
+  // The row's switch beside Auto-merge (#5886): the same state and write as
+  // the dialog's, drawn by the row's own component. It shows the press at once.
+  function autoUpdateRowOffer(item: PullRequestItem): AutoUpdateOffer | null {
+    if (page.isSettled(item)) return null;
+    const control = autoUpdateControl(item.autoUpdate);
+    if (!control) return null;
+    const saving = autoUpdateWrites[prKey(item)];
+    return {
+      on: saving && saving.latest !== null ? saving.latest : control.checked,
+      title: control.note,
+      unavailable: control.disabled ? control.note : undefined,
+      press: (to) => void doSetAutoUpdate(item, to),
+    };
+  }
+
+  return {
+    option: autoUpdateOption,
+    rowOffer: autoUpdateRowOffer,
+    withChoices: withAutoUpdateChoices,
+  };
 }

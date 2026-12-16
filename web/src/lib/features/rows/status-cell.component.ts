@@ -1,4 +1,4 @@
-import { type ComponentProps, mount, unmount } from 'svelte';
+import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
@@ -408,4 +408,63 @@ test('on a phone Resolve makes a 59px tier and is a 44px target', async () => {
   expect(Number.parseFloat(style.paddingTop)).toBe(10);
   expect(bar?.getBoundingClientRect().height).toBe(44 + 10 + 1);
   expect(Number.parseFloat(style.marginTop)).toBe(4);
+});
+
+// Auto-update is the second switch beside Auto-merge (#5886): the same switch
+// widget, a fixed name, and its state in aria-checked.
+test('Auto-update is a switch after Auto-merge, named by its fixed label', () => {
+  const press = () => {};
+  const { bar } = draw({
+    actions: true,
+    autoMerge: { on: true, busy: false, press },
+    autoUpdate: { on: false, press },
+  });
+  const switches = [...(bar?.querySelectorAll('[role="switch"]') ?? [])];
+
+  expect(switches.map((s) => s.textContent)).toEqual([
+    'Auto-merge',
+    'Auto-update',
+  ]);
+  expect(switches.map((s) => s.getAttribute('aria-checked'))).toEqual([
+    'true',
+    'false',
+  ]);
+  expect(switches[1]?.classList.contains('row-action-toggle')).toBe(true);
+  expect(switches[1]?.classList.contains('row-action-outlined')).toBe(false);
+});
+
+test('a press on Auto-update sends where it is going and shows it at once', async () => {
+  const presses: boolean[] = [];
+  const { bar } = draw({
+    autoMerge: { on: false, busy: false, press: () => {} },
+    autoUpdate: { on: false, press: (to) => presses.push(to) },
+  });
+  const toggle = bar?.querySelectorAll<HTMLButtonElement>(
+    '[role="switch"]',
+  )[1] as HTMLButtonElement;
+
+  toggle.click();
+  await tick();
+  expect(presses).toEqual([true]);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(toggle.textContent).toBe('Auto-update');
+});
+
+test('an unavailable Auto-update is aria-disabled, focusable, and presses nothing', () => {
+  const presses: boolean[] = [];
+  const { bar } = draw({
+    autoUpdate: {
+      on: false,
+      unavailable: 'Not allowed.',
+      title: 'Not allowed.',
+      press: (to) => presses.push(to),
+    },
+  });
+  const toggle = bar?.querySelector('[role="switch"]') as HTMLButtonElement;
+
+  toggle.click();
+  expect(presses).toEqual([]);
+  expect(toggle.getAttribute('aria-disabled')).toBe('true');
+  expect(toggle.disabled).toBe(false);
+  expect(toggle.title).toBe('Not allowed.');
 });

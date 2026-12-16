@@ -195,7 +195,7 @@ for (const width of WIDTHS) {
           ).toHaveCount(0);
         // At most one filled control, and the one the table names.
         expect(await solids(page, entry.state)).toEqual(entry.solid);
-        const toggle = row.getByRole('switch');
+        const toggle = row.getByRole('switch', { name: /^Auto-merge/ });
         if (entry.switchChecked) {
           await expect(toggle).toHaveCount(1);
           await expect(toggle).toHaveAttribute(

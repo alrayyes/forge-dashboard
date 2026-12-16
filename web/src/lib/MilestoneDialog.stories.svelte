@@ -202,7 +202,7 @@
   {@render opener()}
 </Story>
 
-<!-- More issues than the first page: the footer counts them and offers Load more. -->
+<!-- More issues than the first page: the end of the list counts them and offers Show more. -->
 <Story
   asChild
   name="More to load"
@@ -227,8 +227,8 @@
   play={async ({ canvasElement }) => {
     await opened(canvasElement);
     await rows(30);
-    await expect(document.querySelector(".ms-footer")?.textContent).toContain(
-      "Load more",
+    await expect(document.querySelector(".ms-end")?.textContent).toContain(
+      "Show 15 more",
     );
   }}
 >
