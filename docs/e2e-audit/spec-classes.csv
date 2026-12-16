@@ -319,6 +319,7 @@ row-feedback-persistence.spec.ts,1.445,2,0,C,,1.4
 row-layout-fractional-width.spec.ts,2.265,3,2,A,,0.8
 row-opens-dialog.spec.ts,8.203,14,9,A,,2.9
 row-rerun-primary.spec.ts,1.242,4,0,C,,1.2
+row-slot-table.spec.ts,,3,2,A,,0.0
 row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
 search-box-clear.spec.ts,19.427,6,5,A,,3.2
