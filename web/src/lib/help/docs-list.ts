@@ -96,6 +96,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'What to grant when the forge refuses an action.',
     group: 'merge',
   },
+  {
+    slug: 'queue-an-update-for-the-rate-limit',
+    title: 'Queue an update for the rate limit',
+    description: 'Run Update branch when the forge budget comes back.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -181,6 +187,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'fix-a-missing-token-permission',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
+      'queue-an-update-for-the-rate-limit',
     ],
   },
 };
