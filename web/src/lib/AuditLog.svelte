@@ -168,6 +168,11 @@
     if (live) filtersChanged();
   }
 
+  function setBy(f: AuditFilters, value: AuditFilters["by"], live: boolean) {
+    f.by = value;
+    if (live) filtersChanged();
+  }
+
   function setWhen(
     f: AuditFilters,
     value: "1h" | "24h" | "7d" | "custom",
@@ -198,6 +203,7 @@
   const activeCount = $derived(
     filters.groups.length +
       (filters.outcome === "any" ? 0 : 1) +
+      (filters.show === "actions" && filters.by !== "anyone" ? 1 : 0) +
       (filters.when === "24h" ? 0 : 1),
   );
 
@@ -267,6 +273,13 @@
           ["errors", "Errors only"],
         ] as const),
   );
+
+  const bys = [
+    ["anyone", "Anyone", null],
+    ["you", "You", "user"],
+    ["automation", "Automation", "bot"],
+    ["server", "Server", "server"],
+  ] as const;
 
   const groupIcon = (group: string) =>
     auditSubject(subjectsInGroup(group)[0] ?? "").icon;
@@ -762,6 +775,19 @@
         >
           <AuditIcon name={groupIcon(group)} />
           {group}
+        </FilterPill>
+      {/each}
+    </FilterGroup>
+  {/if}
+  {#if view.tab === "actions"}
+    <FilterGroup label="By" id="audit-by">
+      {#each bys as [value, name, icon] (value)}
+        <FilterPill
+          pressed={f.by === value}
+          onclick={() => setBy(f, value, live)}
+        >
+          {#if icon}<AuditIcon name={icon} />{/if}
+          {name}
         </FilterPill>
       {/each}
     </FilterGroup>
