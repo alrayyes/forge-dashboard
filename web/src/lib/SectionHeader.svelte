@@ -30,9 +30,33 @@
     controls?: Snippet;
     after?: Snippet;
   } = $props();
+
+  // While the header sticks to the top of the screen, a focused control must
+  // scroll in below it (WCAG 2.2 SC 2.4.11), so its measured height goes to
+  // the page's scroll padding (style.css). A released header lends nothing.
+  let head: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (!head) return;
+    const el = head;
+    const root = document.documentElement;
+    const publish = () => {
+      if (getComputedStyle(el).position === "sticky") {
+        root.style.setProperty("--board-head-h", `${el.offsetHeight}px`);
+      } else {
+        root.style.removeProperty("--board-head-h");
+      }
+    };
+    publish();
+    const watch = new ResizeObserver(publish);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--board-head-h");
+    };
+  });
 </script>
 
-<div class="board-head {extra}">
+<div class="board-head {extra}" bind:this={head}>
   <h1>{heading}</h1>
   <div class="board-head-controls">
     {@render controls?.()}
