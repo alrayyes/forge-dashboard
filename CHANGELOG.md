@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.41.0](https://github.com/alrayyes/forge-dashboard/compare/v18.40.0...v18.41.0) (2026-12-16)
+
+
+### Features
+
+* **web:** draw Issues rows with label chips, references, an Activity cell and a CI glyph ([#7640](https://github.com/alrayyes/forge-dashboard/issues/7640)) ([0c09bba](https://github.com/alrayyes/forge-dashboard/commit/0c09bba62bbcc84732ad36a1e18f3fab000fe6cc))
+
 ## [18.40.0](https://github.com/alrayyes/forge-dashboard/compare/v18.39.2...v18.40.0) (2026-12-16)
 
 
