@@ -102,6 +102,7 @@
   "ltex.disabledRules": {
     "en-GB": [
       "PASSIVE_VOICE",
+      "REPEATED_VERBS",
       "A_INSTALL",
       "A_INFINITIVE",
       "ENGLISH_WORD_REPEAT_BEGINNING_RULE",
