@@ -139,23 +139,31 @@
       </button>
     {/if}
   </div>
-  <ul id="{id}-list" role="listbox" aria-labelledby={labelledby} hidden={!open}>
+  <!-- With no match the list is empty and hidden, since a listbox with no
+       option trips axe's aria-required-children; the message sits beside it. -->
+  <ul
+    id="{id}-list"
+    role="listbox"
+    aria-labelledby={labelledby}
+    hidden={!open || matches.length === 0}
+  >
     {#each matches as name, i (name)}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li
         id="{id}-opt-{i}"
         role="option"
-        aria-selected={name === value}
+        aria-selected={active >= 0 ? i === active : name === value}
         class:active={i === active}
         onmousedown={(e) => e.preventDefault()}
         onclick={() => choose(name)}
       >
         {name}
       </li>
-    {:else}
-      <li class="none" role="presentation">No repository matches</li>
     {/each}
   </ul>
+  {#if open && matches.length === 0}
+    <p class="none" role="status">No repository matches</p>
+  {/if}
 </div>
 
 <style>
@@ -229,11 +237,24 @@
   li:hover {
     background: var(--accent-tint);
   }
-  li.none {
+  .none {
+    z-index: 5;
+    position: absolute;
+    inset-inline: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-height: var(--tap, 44px);
+    margin: 4px 0 0;
+    padding: 4px 14px;
     color: var(--ink-2);
-    cursor: default;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
   }
-  li.none:hover {
-    background: none;
+  .inline .none {
+    position: static;
+    box-shadow: none;
   }
 </style>
