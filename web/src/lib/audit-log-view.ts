@@ -119,9 +119,9 @@ export function auditAddress(state: AuditState): string {
 
 export interface OutcomeView {
   label: string;
-  tone: 'good' | 'warn' | 'bad';
+  tone: 'good' | 'warn' | 'bad' | 'neutral';
   // Each tone has its own shape, so colour never carries it alone.
-  shape: 'check' | 'triangle' | 'cross';
+  shape: 'check' | 'triangle' | 'cross' | 'tag';
 }
 
 const STATUS_WORDS: Record<number, string> = {
@@ -158,6 +158,14 @@ interface OutcomeEvent {
 
 /** What a row's Outcome pill says, and how it is drawn. */
 export function outcomeView(e: OutcomeEvent): OutcomeView {
+  // A severity from a newer server: its raw value, neutral, never blank.
+  if (!['info', 'warn', 'error'].includes(e.severity)) {
+    return {
+      label: e.severity || 'Unknown',
+      tone: 'neutral',
+      shape: 'tag',
+    };
+  }
   if (e.type === 'forge_call') {
     if (e.severity === 'info') return { label: 'Done', ...VIEWS.good };
     if (e.code === 'rate_limited')
