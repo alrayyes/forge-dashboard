@@ -114,6 +114,7 @@
     branchTimes,
     isStale,
     mainBranchClaim,
+    pillReportsQueued,
     sortMainBranches,
     MAIN_SORT_OPTIONS,
     mainSortFrom,
@@ -1861,7 +1862,7 @@
             {@const pill = {
               status: b.status,
               counts: b.checks,
-              reportsQueued: b.reportsQueued,
+              reportsQueued: pillReportsQueued(b),
             }}
             {@const model = branchPillModel(pill, isRechecking(b))}
             <li
