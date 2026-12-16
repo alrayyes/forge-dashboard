@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.27.0](https://github.com/alrayyes/forge-dashboard/compare/v18.26.0...v18.27.0) (2026-12-16)
+
+
+### Features
+
+* **api:** check the issuer on the forge sign-in callback ([#7555](https://github.com/alrayyes/forge-dashboard/issues/7555)) ([7748b47](https://github.com/alrayyes/forge-dashboard/commit/7748b475296a4e66fa1428f2571cdc9badf651d3))
+
 ## [18.26.0](https://github.com/alrayyes/forge-dashboard/compare/v18.25.0...v18.26.0) (2026-12-15)
 
 
