@@ -12,9 +12,9 @@
   let root = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
 
-  // An id is a label when the cell has none, and an id with a space is two
-  // names to aria-describedby.
-  const whyId = (id: string) => `${listId}-${id.replace(/\s+/g, "-")}-why`;
+  // A cell's id can be its label (spaces and all) or repeat, and a space is
+  // two names to aria-describedby, so the id is the place in the list.
+  const whyId = (group: number, at: number) => `${listId}-${group}-${at}-why`;
 
   const items = () => [
     ...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
@@ -130,13 +130,13 @@
             class="actions-menu-divider"
             role="separator"
           ></div>{/if}
-        {#each group as item (item.id)}
+        {#each group as item, place (place)}
           <button
             type="button"
             role="menuitem"
             tabindex="-1"
             aria-disabled={item.pending ? "true" : undefined}
-            aria-describedby={item.reason ? whyId(item.id) : undefined}
+            aria-describedby={item.reason ? whyId(at, place) : undefined}
             onclick={() => {
               if (item.pending) return;
               close();
@@ -146,7 +146,8 @@
             {item.label}
             {#if item.reason}<span
                 class="actions-menu-reason"
-                id={whyId(item.id)}
+                aria-hidden="true"
+                id={whyId(at, place)}
               >
                 {item.reason}
               </span>{/if}
@@ -184,7 +185,7 @@
     display: flex;
     flex-direction: column;
     width: max-content;
-    max-width: calc(100vw - 64px);
+    max-width: calc(100vw - 80px);
     padding: 4px;
     border: 1px solid var(--border);
     border-radius: 8px;
