@@ -14,9 +14,6 @@ Press it and the row shows **Update branch queued for 14:32**, with the time
 left (**Resets in 8m**) and a **Cancel** button. Cancel takes it back, and the
 queue button returns.
 
-An armed pull request has no Cancel on the row. Cancel the queued update from
-the pull request dialog.
-
 ## What runs at the reset
 
 A short while after the reset, the dashboard reads the board again and looks at
