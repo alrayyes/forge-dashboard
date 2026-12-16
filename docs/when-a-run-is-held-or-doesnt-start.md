@@ -8,7 +8,7 @@ starts any job. Neither is a red check, so the board words them differently.
 
 A pull request whose runs wait for approval doesn't read **Failed**. The CI
 pill says `Waiting for workflow approval` and still opens the pipeline panel.
-Beside it sits an **Approve on {forge}** link that opens the checks page in a
+Next to it is an **Approve on {forge}** link that opens the checks page in a
 new tab, where the forge's own button approves the runs. The dashboard
 doesn't approve anything itself.
 
