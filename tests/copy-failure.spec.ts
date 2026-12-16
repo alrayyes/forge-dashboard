@@ -1,7 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
-import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
+import {
+  autoMergeSwitch,
+  chooseFromMenu,
+  viaActionsDialog,
+} from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -134,9 +138,9 @@ const ACTIONS: {
     endpoint: 'bot-rebase',
     action: 'renovate',
     start: (row) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer.getByRole('button', { name: 'Renovate: Rebase' }).click();
-      }),
+      viaActionsDialog(row, () =>
+        chooseFromMenu(row.page(), 'Renovate: Rebase'),
+      ),
   },
 ];
 

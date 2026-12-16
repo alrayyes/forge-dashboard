@@ -4,7 +4,9 @@ import { actionError } from './action-error-helper';
 import {
   actionsFooter,
   autoMergeSwitch,
+  chooseFromMenu,
   openActionsDialog,
+  openMoreActions,
   viaActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -194,11 +196,15 @@ const drivers: Driver[] = [
     pr: { author: 'renovate[bot]' },
     button: 'Renovate: Rebase',
     act: (row) =>
-      viaActionsDialog(row, (footer) =>
-        footer.getByRole('button', { name: 'Renovate: Rebase' }).click(),
+      viaActionsDialog(row, () =>
+        chooseFromMenu(row.page(), 'Renovate: Rebase'),
       ),
-    find: async (row) =>
-      (await footerOf(row)).getByRole('button', { name: 'Renovate: Rebase' }),
+    // The bot rebase sits in the dialog's ⋯ menu (#7282), not its footer.
+    find: async (row) => {
+      await footerOf(row);
+      await openMoreActions(row.page());
+      return row.page().getByRole('menuitem', { name: 'Renovate: Rebase' });
+    },
     specific: actionError({
       code: 'label_missing',
       message:
