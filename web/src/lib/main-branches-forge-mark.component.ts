@@ -70,6 +70,7 @@ beforeEach(async () => {
       forge: 'forgejo',
       capabilities: { brandMark: 'forgejo', label: 'Forgejo' },
     },
+    { forge: 'plain', capabilities: { brandMark: null, label: 'Plainforge' } },
   ]);
   window.fetch = (() =>
     Promise.resolve(
@@ -118,4 +119,24 @@ test('with every row on one forge the mark is left off', async () => {
     document.querySelector('[data-testid="main-branch-forge-mark"]'),
   ).toBeNull();
   expect(document.querySelector('.mb-top .forge-badge')).toBeNull();
+});
+
+test('a forge with no mark keeps its tag, which names it once', async () => {
+  hold([row('github', 'acme/one'), row('plain', 'acme/two')]);
+  await render(Branches);
+  await expect.poll(() => rowOf('acme/two')).toBeTruthy();
+
+  const two = rowOf('acme/two') as HTMLElement;
+  const slot = two.querySelector('[data-testid="main-branch-forge-mark"]');
+  expect(slot?.querySelector('svg')).toBeNull();
+  expect(slot?.querySelector('.forge-badge')?.textContent?.trim()).toBe(
+    'Plainforge',
+  );
+  // The tag is the name, so no hidden copy reads it a second time.
+  expect(slot?.querySelector('.sr-only')).toBeNull();
+  expect(slot?.textContent?.match(/Plainforge/g)).toHaveLength(1);
+  // A forge with a mark still has its hidden name.
+  expect(
+    rowOf('acme/one')?.querySelector('.mb-forge .sr-only')?.textContent,
+  ).toBe('GitHub');
 });

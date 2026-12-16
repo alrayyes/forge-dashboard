@@ -132,6 +132,10 @@ for (const width of [1280, 1920, 390]) {
     expect(mark && name && mark.x + mark.width <= name.x + 1).toBe(true);
     expect(mark && name && Math.abs(mark.y - name.y) < 20).toBe(true);
 
+    // The version link keeps the name's line while the name is short.
+    const version = await shop.getByTestId('main-branch-release').boundingBox();
+    expect(version && name && Math.abs(version.y - name.y) < 20).toBe(true);
+
     // Nothing else moved: the rail is still the row's coloured left border,
     // and the version link is still drawn.
     await expect(shop).toHaveCSS('border-left-width', '4px');

@@ -1837,10 +1837,14 @@
                       forge cue; its name is the hidden text. A forge with no
                       logo keeps its tag. -->
                     <span class="mb-forge" data-testid="main-branch-forge-mark">
-                      <ForgeMark forge={b.forge} size={18} alone>
+                      <ForgeMark
+                        forge={b.forge}
+                        size={18}
+                        alone
+                        label={forgeLabelOf(b.forge)}
+                      >
                         <ForgeBadge forge={b.forge} />
                       </ForgeMark>
-                      <span class="sr-only">{forgeLabelOf(b.forge)}</span>
                     </span>
                   {/if}
                   <a

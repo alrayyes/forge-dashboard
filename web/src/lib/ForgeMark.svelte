@@ -20,11 +20,14 @@
     forge,
     size = 14,
     alone = false,
+    label,
     children,
   }: {
     forge: string | undefined;
     size?: number;
     alone?: boolean;
+    /** Hidden text naming the forge, drawn only with the mark: the fallback names itself. */
+    label?: string;
     children?: Snippet;
   } = $props();
 
@@ -46,7 +49,7 @@
     aria-hidden="true"
   >
     <path d={path} />
-  </svg>
+  </svg>{#if label}<span class="sr-only">{label}</span>{/if}
 {:else}
   {@render children?.()}
 {/if}
