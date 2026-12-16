@@ -15,3 +15,17 @@ export function settleCancelled(
       delete states[key];
   }
 }
+
+// The same, from a snapshot's pull requests: a cancel is listed by the pull
+// request whose `listsCancel` says so. Nothing is read unless an entry is
+// cancelled.
+export function settleCancelledIn<P>(
+  states: Record<string, CancelEntry>,
+  pulls: readonly P[],
+  listsCancel: (pull: P) => boolean,
+  keyOf: (pull: P) => string,
+): void {
+  if (!Object.values(states).some((e) => e.phase === 'cancelled')) return;
+  const listing = new Set(pulls.filter(listsCancel).map(keyOf));
+  settleCancelled(states, (key) => listing.has(key));
+}
