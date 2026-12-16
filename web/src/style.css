@@ -1309,6 +1309,10 @@ html:has(section.board) {
   .row .go {
     grid-column: 4;
   }
+  /* The counts hang 4px under the pill (#7676); the row keeps room for them. */
+  .row:has(.ci-tally) {
+    padding-bottom: 20px;
+  }
 }
 /* Only the narrow end needs a narrower status track. At 820px a label chip
    with a long name ran under the CI pill even with minmax(0, 1fr), so the
