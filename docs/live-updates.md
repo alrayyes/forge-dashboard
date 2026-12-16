@@ -26,7 +26,7 @@ when the list redraws. When rows land, one polite line tells a screen reader
 what changed ("List updated: 1 added, 2 removed"). One live control leads the
 right-hand controls in the header of every list card (Pull requests, Bots,
 Issues, Releases and Main branches): a status word reading "Live", "Paused",
-"Slow to answer", "Starting up" or "Not updating", "updated 12 seconds ago",
+"Slow to answer", "Starting up" or "Not updating", "12 seconds ago",
 a **Live updates** switch and a refresh button. The switch is your own control:
 turning it off stops every automatic update until you turn it on again, which
 applies what waited (Refresh now still works). The time is the snapshot's own:
@@ -857,7 +857,7 @@ loading line and a dash in the navigation, and a warm
 server that answers inside that time shows none of it. A failed first request
 drops the placeholders. The "Still loading" text appears 10 seconds after the
 page opens, and the page reads again after the interval the server advises
-(`readIntervalSeconds`, between 1 and 300 seconds). The "updated … ago" time
+(`readIntervalSeconds`, between 1 and 300 seconds). The "… ago" time
 stays hidden until a snapshot carries a real time.
 
 ## Navigation counts
