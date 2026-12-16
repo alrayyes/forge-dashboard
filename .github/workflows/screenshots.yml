@@ -76,7 +76,7 @@ jobs:
       # reduces the palette to 128 colours and strips metadata.
       - name: compress the images
         run: |
-          set -euo pipefail
+          set -eu
           cd screenshots-out
           before=$(du -sk . | cut -f1)
           mogrify -strip -dither None -colors 128 \
@@ -87,7 +87,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -eu
           # A fresh repository holding only the images, so the branch is one
           # commit with no history. The container's checkout belongs to another
           # user, hence the safe.directory-free fresh init.
@@ -96,7 +96,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "chore: screenshots for ${GITHUB_SHA::7}"
+          git commit -q -m "chore: screenshots for $(printf %s "$GITHUB_SHA" | cut -c1-7)"
           # The token goes in a header, never in the URL, and is masked.
           auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
