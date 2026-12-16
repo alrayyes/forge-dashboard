@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,7 @@ type serverEventFilter struct {
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
 	Number      *int     `json:"number,omitempty" jsonschema:"of repo's events, keep those naming this pull request or issue; needs repo"`
+	Initiator   []string `json:"initiator,omitempty" jsonschema:"keep events caused by any of these initiators, or none for an event with no initiator; the tool description lists them; not with type request"`
 	Since       string   `json:"since,omitempty" jsonschema:"RFC 3339 time"`
 	Until       string   `json:"until,omitempty" jsonschema:"RFC 3339 time"`
 	Limit       *int     `json:"limit,omitempty" jsonschema:"page size, at least 1"`
@@ -74,6 +76,9 @@ var (
 	errEventRepo     = errors.New("repo: not an owner/repo name")
 	errEventNumber   = errors.New("number: not a number of at least 1")
 	errEventNoRepo   = errors.New("number: needs repo")
+
+	errEventInitiator        = fmt.Errorf("initiator: not one of %s", initiatorList())
+	errEventInitiatorRequest = errors.New("initiator: request events record none")
 )
 
 // query checks the filter and turns it into the store's. An error names the
@@ -118,6 +123,9 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	if err := f.named(&q); err != nil {
 		return q, err
 	}
+	if err := f.initiators(&q); err != nil {
+		return q, err
+	}
 	if f.Before != "" {
 		cursor, err := decodeEventCursor(f.Before)
 		if err != nil {
@@ -145,6 +153,35 @@ func (f serverEventFilter) named(q *serverevent.Query) error {
 		return errEventNoRepo
 	}
 	q.Number = *f.Number
+
+	return nil
+}
+
+// initiatorList reads the accepted initiators as "a, b or c".
+func initiatorList() string {
+	v := serverevent.InitiatorValues()
+
+	return strings.Join(v[:len(v)-1], ", ") + " or " + v[len(v)-1]
+}
+
+// initiators checks initiator and puts it on q. A request event records no
+// initiator, so asking for one on type request is refused, not silently empty.
+func (f serverEventFilter) initiators(q *serverevent.Query) error {
+	if len(f.Initiator) == 0 {
+		// Nil and empty both mean no filter; an empty value in a query is a
+		// one-element slice holding "", which the loop refuses.
+		return nil
+	}
+	known := serverevent.InitiatorValues()
+	for _, v := range f.Initiator {
+		if !slices.Contains(known, v) {
+			return errEventInitiator
+		}
+	}
+	if q.Type == serverevent.TypeRequest {
+		return errEventInitiatorRequest
+	}
+	q.Initiators = f.Initiator
 
 	return nil
 }
@@ -200,7 +237,7 @@ func readServerEvents(ctx context.Context, deps Deps, q serverevent.Query) (serv
 func serverEventFilterFrom(params url.Values) (serverEventFilter, error) {
 	f := serverEventFilter{
 		Type: params.Get("type"), Subject: params["subject"], MinSeverity: params.Get("minSeverity"),
-		Repo: params.Get("repo"), Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
+		Repo: params.Get("repo"), Initiator: params["initiator"], Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
 	}
 	if raw := params.Get("limit"); raw != "" {
 		// Out of range comes back as the nearest int, which the cap then cuts.
@@ -249,6 +286,15 @@ func handleServerEvents(deps Deps) http.HandlerFunc {
 	}
 }
 
+// initiatorToolText is the tool description's sentence about initiator.
+func initiatorToolText() string {
+	v := serverevent.InitiatorValues()
+
+	return "initiator keeps the events caused by any of " + strings.Join(v[:len(v)-1], ", ") +
+		", or, as " + serverevent.InitiatorNone + ", those with no initiator, such as a refresh " +
+		"or a token renewal. It can be given several times, and is refused with type request."
+}
+
 // addServerEventsTool registers get_server_events, the MCP read of the same
 // page the API serves.
 func addServerEventsTool(server *mcp.Server, deps Deps) {
@@ -263,7 +309,7 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"back with before=nextBefore. repo keeps the webhook, forge_call, request, " +
 			"automation and scheduled_merge events naming that repository (owner/repo, " +
 			"the whole name, any case, either forge), and number, with repo, those of " +
-			"one pull request or issue. cut says the answer is not all that was asked for. " +
+			"one pull request or issue. " + initiatorToolText() + " cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
 			"or, with subject hook, a webhook the server couldn't check, create or update, " +
