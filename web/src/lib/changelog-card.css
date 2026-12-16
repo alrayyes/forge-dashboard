@@ -89,6 +89,11 @@
 .release-notes a {
   color: var(--accent);
 }
+/* A done item's number (#6151): struck through, and still underlined so it
+   reads as a link. The word is in its accessible name. */
+.release-notes a.ref-struck {
+  text-decoration-line: underline line-through;
+}
 .release-notes .mono {
   font-size: 0.75rem;
 }
