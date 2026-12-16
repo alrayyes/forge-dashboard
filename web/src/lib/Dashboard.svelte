@@ -35,6 +35,7 @@
   );
 
   import { type ComponentProps, onMount, tick } from "svelte";
+  import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
   import { createBoardReads } from "#lib/board-reads.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import {
@@ -2364,15 +2365,7 @@
 {/snippet}
 
 <svelte:head>
-  <title
-    >{view === "issues"
-      ? "Issues — Forge Board"
-      : view === "releases"
-        ? "Releases — Forge Board"
-        : view === "bots"
-          ? "Bots — Forge Board"
-          : "Pull requests — Forge Board"}</title
-  >
+  <title>{sectionHeading(view)} — Forge Board</title>
   <meta
     name="description"
     content={pageDescription(
@@ -2505,15 +2498,8 @@
 
   {#if pullsView}
     <section class="board" aria-label="Open pull requests">
-      <div class="board-head">
-        <h1>
-          {view === "releases"
-            ? "Releases"
-            : view === "bots"
-              ? "Bots"
-              : "Pull requests"}
-        </h1>
-        <div class="board-head-controls">
+      <SectionHeader heading={sectionHeading(view)}>
+        {#snippet controls()}
           {@render liveControl()}
           <HiddenToggle hidden={hiddenPulls} {view} />
           <BulkButtons
@@ -2521,8 +2507,8 @@
             {view}
             onpress={(kind) => bulk?.press(kind)}
           />
-        </div>
-      </div>
+        {/snippet}
+      </SectionHeader>
 
       <BulkDialogs bind:this={bulkDialogs} {view} />
 
@@ -2566,9 +2552,8 @@
     </section>
   {:else}
     <section class="board" aria-label="Open issues">
-      <div class="board-head">
-        <h1>Issues</h1>
-        <div class="board-head-controls">
+      <SectionHeader heading={sectionHeading(view)}>
+        {#snippet controls()}
           {@render liveControl()}
           <label
             class="checkbox-filter"
@@ -2599,21 +2584,23 @@
           </label>
           <p class="rule-error" id="issue-hide-title-regex-error" hidden></p>
           <span class="count" id="issue-count">&ndash;</span>
-        </div>
-        <p
-          class="rule-note"
-          id="issue-hide-title-note"
-          role="status"
-          hidden
-        ></p>
-        <p class="rule-note" id="issue-address-note" role="status" hidden></p>
-        {#if dashboard.settingsHiddenIssues > 0}
-          <p class="rule-note" id="issue-settings-note" role="status">
-            {dashboard.settingsHiddenIssues} hidden by your settings.
-            <a href="/settings.html#issue-settings">Settings</a>
-          </p>
-        {/if}
-      </div>
+        {/snippet}
+        {#snippet after()}
+          <p
+            class="rule-note"
+            id="issue-hide-title-note"
+            role="status"
+            hidden
+          ></p>
+          <p class="rule-note" id="issue-address-note" role="status" hidden></p>
+          {#if dashboard.settingsHiddenIssues > 0}
+            <p class="rule-note" id="issue-settings-note" role="status">
+              {dashboard.settingsHiddenIssues} hidden by your settings.
+              <a href="/settings.html#issue-settings">Settings</a>
+            </p>
+          {/if}
+        {/snippet}
+      </SectionHeader>
 
       <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
       <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>

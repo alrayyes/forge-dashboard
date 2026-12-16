@@ -27,9 +27,10 @@ export function agoText(iso: string | null, nowMs: number): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
+// How long ago the snapshot on screen was taken, as "24s ago". The control
+// carries no "updated" word: the switch beside it already says what it is.
 export function updatedText(iso: string | null, nowMs: number): string {
-  const ago = agoText(iso, nowMs);
-  return ago ? `updated ${ago}` : '';
+  return agoText(iso, nowMs);
 }
 
 // The forges' health as far as this control reads it.
