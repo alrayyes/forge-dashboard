@@ -29,8 +29,16 @@ in the subject links to that issue or pull request in the branch's repository,
 at the same sizes. A click, tap or Enter opens the same read-only details dialog
 as elsewhere, which reads the item then, not with the page, and says so if it
 can't be loaded; closing it puts focus back on the number. A modified or middle
-click opens the forge in a new tab. Another repository's `owner/repo#123` stays
-text. While any check is running or waiting, also after one has failed, the line
+click opens the forge in a new tab. A number whose item is closed or merged is
+struck through, with its underline kept, and a screen reader says the number,
+then "merged" or "closed", then the repository and "open details". The page asks
+the dashboard once for the numbers on the page shown, and once more for any a
+later page or a new commit adds, never one request for each. The dashboard
+answers only from what it already holds, so an item it knows nothing about, an
+open one, and every number when the request fails are drawn plain, never as
+closed. Most numbers in a squash-merge subject are the pull request that merged,
+so many read as struck. Another repository's `owner/repo#123` stays text. While
+any check is running or waiting, also after one has failed, the line
 says "Running, commit made" with the commit's age instead. That line is worded
 like the other lists' dates ("finished 12 min ago", then the run time): the age
 is a `<time>` element holding the exact value, and hovering it or tabbing to it

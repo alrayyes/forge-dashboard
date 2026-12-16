@@ -251,6 +251,7 @@ const singleUserSpecs = [
   '**/audit-log.spec.ts',
   '**/changelog.spec.ts',
   '**/changelog-reference-dialogs.spec.ts',
+  '**/struck-reference-numbers.spec.ts',
   '**/ci-pill-actions.spec.ts',
   '**/close-neutral.spec.ts',
   '**/copy-failure.spec.ts',

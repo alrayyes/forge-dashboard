@@ -372,6 +372,7 @@ stopped-blocked-reason.spec.ts,11.275,6,3,A,,5.6
 stopped-merge-chip.spec.ts,7,5,3,A,,2.8
 stream-after-first-poll.spec.ts,3.688,4,0,C,,3.7
 stream-subject-events.spec.ts,1.198,2,2,A,,0.0
+struck-reference-numbers.spec.ts,,6,2,C,,0.0
 timezone.spec.ts,13.801,10,0,C,,13.8
 tip-in-viewport.spec.ts,13.057,4,4,A,,0.0
 title-filter-clear.spec.ts,19.969,7,6,A,,2.9
