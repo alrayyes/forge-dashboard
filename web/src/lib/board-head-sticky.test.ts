@@ -21,7 +21,7 @@ function rulesFor(selector: string): string[] {
 }
 
 describe('card header stays in view', () => {
-  test('the card does not clip with overflow hidden, which would scroll it in place of the page', () => {
+  test('the card is not a scroll container, which would take the sticky header from the page', () => {
     expect(rulesFor('section.board').join(';')).not.toMatch(
       /overflow:\s*hidden/,
     );
@@ -39,9 +39,19 @@ describe('card header stays in view', () => {
     );
   });
 
+  test('the sticky header keeps its card corners where a popover lifts the clip', () => {
+    expect(rulesFor('section.board > .board-head').join(';')).toMatch(
+      /border-radius:\s*var\(--radius\) var\(--radius\) 0 0/,
+    );
+  });
+
+  test('a focused control scrolls into view below the header, not under it (WCAG 2.4.11)', () => {
+    expect(rulesFor('html').join(';')).toMatch(/scroll-padding-top:\s*6rem/);
+  });
+
   test('a short viewport releases it', () => {
     expect(css).toMatch(
-      /@media \(height <= 480px\)\s*\{\s*section\.board > \.board-head\s*\{\s*position:\s*static/,
+      /@media \(height <= 480px\)\s*\{[^@]*?section\.board > \.board-head\s*\{\s*position:\s*static/,
     );
   });
 

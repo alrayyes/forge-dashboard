@@ -995,9 +995,20 @@ section.board > .board-head {
   top: 0;
   z-index: 5;
   background: var(--surface);
+  /* Opaque and square, so keep the card's top corners where a popover lifts
+     the card's clip. */
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+/* A focused control scrolls into view below the header and not under it
+   (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 6rem;
 }
 /* A short viewport, which is what 400% text leaves, so enlarged text reflows. */
 @media (height <= 480px) {
+  html {
+    scroll-padding-top: 0;
+  }
   section.board > .board-head {
     position: static;
   }
