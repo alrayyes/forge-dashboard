@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.43.0](https://github.com/alrayyes/forge-dashboard/compare/v18.42.0...v18.43.0) (2026-12-16)
+
+
+### Features
+
+* **web:** keep the list card header in view while the list scrolls ([#7648](https://github.com/alrayyes/forge-dashboard/issues/7648)) ([e26b7f6](https://github.com/alrayyes/forge-dashboard/commit/e26b7f60e99c3412c7eef2e12abc6de566fb628d))
+
 ## [18.42.0](https://github.com/alrayyes/forge-dashboard/compare/v18.41.1...v18.42.0) (2026-12-16)
 
 
