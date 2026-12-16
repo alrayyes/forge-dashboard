@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.34.0](https://github.com/alrayyes/forge-dashboard/compare/v18.33.0...v18.34.0) (2026-12-16)
+
+
+### Features
+
+* **web:** say on the card when a linked sign-in was rejected ([#7603](https://github.com/alrayyes/forge-dashboard/issues/7603)) ([521bfa9](https://github.com/alrayyes/forge-dashboard/commit/521bfa9c387051a08e19b05d1a952767f90ca731))
+
 ## [18.33.0](https://github.com/alrayyes/forge-dashboard/compare/v18.32.0...v18.33.0) (2026-12-16)
 
 
