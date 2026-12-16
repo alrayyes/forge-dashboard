@@ -15,7 +15,7 @@ left (**Resets in 8m**) and a **Cancel** button. Cancel takes it back, and the
 queue button returns.
 
 An armed pull request has no Cancel on the row. Cancel the queued update from
-its details dialog.
+the pull request dialog.
 
 ## What runs at the reset
 
@@ -24,7 +24,7 @@ the pull request before it does anything. It runs the update only if it still
 applies. Otherwise it records why it did nothing:
 
 - the pull request was merged or closed
-- the branch is already up to date
+- the branch is already current
 - a conflict appeared
 - the same request is already waiting
 
