@@ -1,5 +1,14 @@
 # Changelog
 
+## [18.46.0](https://github.com/alrayyes/forge-dashboard/compare/v18.45.1...v18.46.0) (2026-12-16)
+
+
+### Features
+
+* **web:** add an Auto-update switch beside Auto-merge on the row ([#7649](https://github.com/alrayyes/forge-dashboard/issues/7649)) ([049c907](https://github.com/alrayyes/forge-dashboard/commit/049c907a4e250790a787111ea2677f9ecc5f7cbe))
+* **web:** show an unknown audit log severity raw, neutral, with a tag icon ([#7666](https://github.com/alrayyes/forge-dashboard/issues/7666)) ([d979709](https://github.com/alrayyes/forge-dashboard/commit/d979709d8ee1ca6ce6a726c2ca9b0adfd0d027f1))
+* **web:** show the run's pill and Updates live in the pipeline dialog header ([#7661](https://github.com/alrayyes/forge-dashboard/issues/7661)) ([8cb7478](https://github.com/alrayyes/forge-dashboard/commit/8cb7478ff8e1021a00ae7120958689c4282f4326))
+
 ## [18.45.1](https://github.com/alrayyes/forge-dashboard/compare/v18.45.0...v18.45.1) (2026-12-16)
 
 
