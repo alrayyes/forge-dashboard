@@ -990,6 +990,8 @@
         <path d="m3 8.5 3.5 3.5L13 4.5" />
       {:else if outcome.shape === "triangle"}
         <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
+      {:else if outcome.shape === "tag"}
+        <path d="M2.5 8.5V3a.5.5 0 0 1 .5-.5h5.5l5 5-5.5 5.5z" />
       {:else}
         <path d="m4 4 8 8M12 4l-8 8" />
       {/if}
@@ -1379,6 +1381,10 @@
   .pill.tone-bad {
     color: var(--critical);
     background: var(--critical-bg);
+  }
+  .pill.tone-neutral {
+    color: var(--ink-3);
+    background: transparent;
   }
   .by-pill {
     display: inline-flex;
