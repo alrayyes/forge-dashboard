@@ -38,16 +38,15 @@ export type CiPillInput = {
   reportsQueued?: boolean;
 };
 
-/** One line of the popover: a glyph, the number and the state, in words. */
-type CiTipRow = {
-  kind: CheckKind;
+/** One state of the counts drawn by the pill: a glyph and a number. */
+type CiTallyRow = {
+  kind: 'failed' | 'running' | 'waiting' | 'passed' | 'skipped';
   glyph: string;
   n: number;
-  text: string;
 };
 
-/** What the popover under a pill says. It only repeats the name's facts. */
-type CiTip = { summary: string; rows: CiTipRow[] };
+/** The counts beside the pill (CiTally.svelte), and their one label. */
+export type CiTally = { rows: CiTallyRow[]; label: string };
 
 export type CiPillModel = {
   classes: string;
@@ -70,8 +69,8 @@ export type CiPillModel = {
   hidden: string;
   // The accessible name, without the "Open pipeline" a button adds.
   name: string;
-  // The popover's text; undefined when it would only repeat the pill.
-  tip?: CiTip;
+  // The counts per state; undefined with none to show.
+  tally?: CiTally;
 };
 
 const COUNTING_NOTE = 'The list of checks is not complete yet.';
@@ -145,8 +144,6 @@ type Shape = Pick<
 > & {
   live: boolean;
   queued: boolean;
-  // The detail without the counts said after it: the popover's first line.
-  summary: string;
 };
 
 // Cancelled with a count says how far the run got; without one it is the word.
@@ -184,16 +181,13 @@ function plainShape(input: CiPillInput): Shape {
     fill: undefined,
     count: '',
     detail: '',
-    summary: '',
     live: false,
     queued: false,
   };
 }
 
 function cancelledShape(input: CiPillInput): Shape {
-  const detail = cancelledDetail(input);
-
-  return { ...plainShape(input), detail, summary: detail };
+  return { ...plainShape(input), detail: cancelledDetail(input) };
 }
 
 function asideAlone(input: CiPillInput): string {
@@ -201,9 +195,7 @@ function asideAlone(input: CiPillInput): string {
 }
 
 function unknownShape(input: CiPillInput): Shape {
-  const said = asideAlone(input);
-
-  return { ...plainShape(input), detail: said, summary: said };
+  return { ...plainShape(input), detail: asideAlone(input) };
 }
 
 // The list is not final, so there is no fill and no count. A failure with
@@ -221,7 +213,6 @@ function incompleteShape(input: CiPillInput): Shape {
     word: going ? 'Failing' : input.word,
     live: going,
     detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
-    summary: COUNTING_NOTE,
   };
 }
 
@@ -232,17 +223,16 @@ function skippedShape(input: CiPillInput): Shape | undefined {
   if (!onlySkipped('success', checkSegments(counts))) return undefined;
   const detail = `${checks(counts.passed)} skipped`;
 
-  return { ...plainShape(input), word: 'Skipped', detail, summary: detail };
+  return { ...plainShape(input), word: 'Skipped', detail };
 }
 
 type Filled = NonNullable<ReturnType<typeof ciFill>>;
 
 function passedShape(input: CiPillInput, counts: CheckCounts): Shape {
   const { ran, skipped } = splitPassed(counts);
-  const summary = `${checks(ran)} passed`;
-  const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;
+  const detail = `${checks(ran)} passed${alsoSkipped(skipped)}${aside(counts)}`;
 
-  return { ...plainShape(input), fill: 1, detail, summary };
+  return { ...plainShape(input), fill: 1, detail };
 }
 
 const doneOf = (fill: Filled) => `${fill.done} of ${fill.total} checks done`;
@@ -258,7 +248,7 @@ function failedShape(
     const { skipped } = splitPassed(counts);
     const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;
 
-    return { ...plainShape(input), fill: 1, detail, summary };
+    return { ...plainShape(input), fill: 1, detail };
   }
   const summary = `${doneOf(fill)}, ${failed} failed`;
 
@@ -268,7 +258,6 @@ function failedShape(
     fill: fill.fraction,
     count: `${fill.done}/${fill.total}`,
     detail: `${summary}${aside(counts)}`,
-    summary,
     live: true,
   };
 }
@@ -289,7 +278,6 @@ function pendingShape(
     fill: fill.fraction,
     count: running + waiting > 0 ? `${fill.done}/${fill.total}` : '',
     detail: `${done}${aside(counts)}`,
-    summary: done,
     queued,
   };
 }
@@ -318,41 +306,31 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   return skippedShape(input) ?? filledShape(input);
 }
 
-// The popover lists the states worst first and skipped last. Each is a check
-// kind with the glyph the pipeline dialog draws it with and the word it says.
-const TIP_ORDER: { kind: CheckKind; glyph: string; word: string }[] = [
-  { kind: 'failed', glyph: 'failure', word: 'failed' },
-  { kind: 'running', glyph: 'running', word: 'running' },
-  { kind: 'waiting', glyph: 'queued', word: 'queued' },
-  { kind: 'unreported', glyph: 'not_reported', word: 'not reported' },
-  { kind: 'notStarted', glyph: 'not_started', word: 'not started' },
-  { kind: 'held', glyph: 'awaiting_approval', word: 'held' },
-  { kind: 'unknown', glyph: 'unknown', word: 'unknown' },
-  { kind: 'cancelled', glyph: 'cancelled', word: 'cancelled' },
-  { kind: 'passed', glyph: 'success', word: 'passed' },
-  { kind: 'skipped', glyph: 'skipped', word: 'skipped' },
+// The counts are read worst first, then what is done.
+const TALLY_ORDER: Omit<CiTallyRow, 'n'>[] = [
+  { kind: 'failed', glyph: 'failure' },
+  { kind: 'running', glyph: 'running' },
+  { kind: 'waiting', glyph: 'queued' },
+  { kind: 'passed', glyph: 'success' },
+  { kind: 'skipped', glyph: 'skipped' },
 ];
 
-// A forge that cannot tell queued from running has only waiting checks.
-function tipOf(input: CiPillInput, summary: string): CiTip | undefined {
-  if (!summary || input.segmented === false) {
-    return undefined;
-  }
+function tallyOf(input: CiPillInput): CiTally | undefined {
+  if (input.segmented === false) return undefined;
   const segments = checkSegments(input.counts);
-  const rows = TIP_ORDER.flatMap(({ kind, glyph, word }) => {
-    const n = segments.find((s) => s.kind === kind)?.n;
-    if (n === undefined) return [];
-    const said =
-      kind === 'waiting' && input.reportsQueued !== true ? 'waiting' : word;
+  const count = (kind: CheckKind) =>
+    segments.find((s) => s.kind === kind)?.n ?? 0;
+  const rows = TALLY_ORDER.map((row) => ({
+    ...row,
+    // The page's fold draws the unreported apart; here they are waiting.
+    n: count(row.kind) + (row.kind === 'waiting' ? count('unreported') : 0),
+  })).filter((row) => row.n > 0);
+  if (rows.length === 0) return undefined;
 
-    return [{ kind, glyph, n, text: `${checks(n)} ${said}` }];
-  });
-  // One line that says what the summary says adds nothing to the pill.
-  if (rows.length === 0 || (rows.length === 1 && rows[0].text === summary)) {
-    return undefined;
-  }
-
-  return { summary, rows };
+  return {
+    rows,
+    label: `Checks: ${rows.map((r) => `${r.n} ${r.kind}`).join(', ')}`,
+  };
 }
 
 export function ciPillModel(input: CiPillInput): CiPillModel {
@@ -382,7 +360,7 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     rechecking,
     hidden: parts.slice(1).join(' '),
     name,
-    tip: tipOf(input, s.summary),
+    tally: tallyOf(input),
   };
 }
 

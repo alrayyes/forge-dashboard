@@ -14,6 +14,7 @@
   import CiPill from "#lib/ui/CiPill.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import { onReferenceClick } from "#lib/reference-links.js";
@@ -1838,6 +1839,7 @@
                       wire={(el) => intentOn(el, checkWarmer, () => rowKey(b))}
                     />
                   </span>
+                  <CiTally tally={model.tally} />
                 {:else}
                   <AttrChip
                     name="mb-nopipe"

@@ -939,25 +939,19 @@ section.board {
   margin-bottom: 22px;
   overflow: hidden;
 }
-/* The clip is for the rounded corners, and it also cut off the CI pill's
-   popover where it hangs past the last row (#6341). It is lifted only while a
-   popover is open; min-width stands in for what the clip gave a flex item.
-   A locked button's reason is cut off the same way (#6408). */
-section.board:has(
-  :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-) {
+/* The clip is for the rounded corners, and it would also cut off a locked
+   button's reason where it hangs past the last row (#6408). It is lifted only
+   while the reason shows; min-width stands in for what the clip gave a flex
+   item. */
+section.board:has(.row-action-locked:is(:hover, :focus-within)) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(
-    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-  )
+section.board:has(.row-action-locked:is(:hover, :focus-within))
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(
-    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-  )
+section.board:has(.row-action-locked:is(:hover, :focus-within))
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
@@ -1573,6 +1567,12 @@ section.board:has(
       row-gap: 4px;
       align-items: center;
     }
+    /* Lines under the counts (#6158) sit clear of them, in room taken from
+       the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      row-gap: 8px;
+      margin-block: -4px;
+    }
     .row:not(.issue-row) .status-cell > * {
       grid-column: 1 / -1;
     }
@@ -1866,6 +1866,14 @@ section.board:has(
     }
     .row:not(.issue-row) .status-cell .ci-pill {
       min-height: var(--pill-line);
+    }
+    /* The counts hang under the pill (#6158): the next line starts below
+       them, and the cell takes that room back from the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      margin-bottom: -6px;
+    }
+    .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
+      margin-bottom: 6px;
     }
     .row:not(.issue-row) .title {
       display: flex;
@@ -4033,6 +4041,13 @@ footer a.mono:focus-visible {
     flex-flow: row wrap;
     justify-content: flex-start;
   }
+  /* Beside the counts (#6158) less is left of the line: a chip that doesn't
+     fit takes the next one rather than running off the card. */
+  .row:not(.issue-row)
+    .status-cell:has(> .state-group .ci-tally)
+    > .status-flags {
+    min-width: min-content;
+  }
   /* The chip is shorter than the CI pill's 44px line, and sat flush with its
      top. The margin keeps it on that line's middle, also where the comment
      pill wraps under it (#7302). */
@@ -4552,6 +4567,7 @@ button.bottom-nav-link {
 }
 .pipeline-check-status .check-glyph,
 .ci-filter-pill .check-glyph,
+.ci-tally .check-glyph,
 .ci-pill .check-glyph {
   width: 14px;
   height: 14px;
@@ -4579,11 +4595,13 @@ button.bottom-nav-link {
    prefers-reduced-motion. Amber stays Running's colour; Queued is blue. */
 .pipeline-check-status .check-glyph-clock,
 .ci-filter-pill .check-glyph-clock,
+.ci-tally .check-glyph-clock,
 .ci-pill .check-glyph-clock {
   display: none;
 }
 .pipeline-check-status .check-glyph-arc,
 .ci-filter-pill .check-glyph-arc,
+.ci-tally .check-glyph-arc,
 .ci-pill .check-glyph-arc {
   animation: check-spin 1.2s linear infinite;
 }
@@ -4612,11 +4630,13 @@ button.bottom-nav-link {
 @media (prefers-reduced-motion: reduce) {
   .pipeline-check-status .check-glyph-arc,
   .ci-filter-pill .check-glyph-arc,
+  .ci-tally .check-glyph-arc,
   .ci-pill .check-glyph-arc {
     display: none;
   }
   .pipeline-check-status .check-glyph-clock,
   .ci-filter-pill .check-glyph-clock,
+  .ci-tally .check-glyph-clock,
   .ci-pill .check-glyph-clock {
     display: block;
   }
