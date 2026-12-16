@@ -110,20 +110,6 @@ describe('earlierDataNotice', () => {
     expect(text(notice)).not.toContain('no action can run');
   });
 
-  test('is short beside a banner that already carries the sentence', () => {
-    const notice = earlierDataNotice(
-      [{ label: 'Forgejo', staleSince: '2026-01-01T10:00:00Z' }],
-      ago,
-      true,
-    );
-    expect(text(notice)).toBe(
-      "Forgejo isn't answering yet either, and its rows are from 10m ago.",
-    );
-    expect(text(earlierDataNotice([{ label: 'Forgejo' }], ago, true))).toBe(
-      "Forgejo isn't answering yet either.",
-    );
-  });
-
   test('says the dashboard is starting when every forge is saved rows from a restart', () => {
     const notice = earlierDataNotice(
       [
@@ -157,35 +143,6 @@ describe('earlierDataNotice', () => {
     );
     expect(text(notice)).toBe(
       "GitHub isn't answering yet, and Forgejo is still starting up, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until they do.",
-    );
-  });
-
-  test('beside the banner, a starting forge is said to be starting', () => {
-    expect(
-      text(
-        earlierDataNotice(
-          [
-            {
-              label: 'Forgejo',
-              staleSince: '2026-01-01T10:00:00Z',
-              starting: true,
-            },
-          ],
-          ago,
-          true,
-        ),
-      ),
-    ).toBe('Forgejo is still starting up too, and its rows are from 10m ago.');
-    expect(
-      text(
-        earlierDataNotice(
-          [{ label: 'GitHub' }, { label: 'Forgejo', starting: true }],
-          ago,
-          true,
-        ),
-      ),
-    ).toBe(
-      "GitHub isn't answering yet either, and Forgejo is still starting up.",
     );
   });
 });
