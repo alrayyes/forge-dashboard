@@ -292,8 +292,13 @@ a line says when the milestone was created and, once closed, when it was
 closed, with the year when that is not this one. Both appear only once the
 forge has been read. Its issues are drawn as the same rows as this page, in
 sections each with its count: In progress, then Open, then Closed. Each
-heading folds its section. In progress and Open start open, and Closed starts
-folded while the milestone has open issues. A row keeps its pull request
+heading folds its section and has its own shape and colour: an amber half
+circle for In progress, a green ring with a dot for Open and a purple ring with
+a check for Closed, with a coloured edge on the heading. Each row starts with
+the same icon. When the milestone is in one repository, rows leave out the
+repository name, since the header has it. In progress and Open start open, and
+Closed starts folded while the milestone has open issues. On a phone the dialog
+fills the screen. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge
 says. The first page of 30 shows at once from what the server kept, and a live
@@ -303,12 +308,13 @@ delivery about its issues, pull requests or milestones has arrived. While the
 dialog is open, a dashboard update that adds, changes or removes an issue of
 that milestone reads it again, so the list doesn't go stale. An update with
 nothing new for the milestone reads nothing.
-When more issues wait, the footer says how many of the total
-are shown and offers Load more and a link to the milestone on the forge. Load
-more stays in the keyboard order while it reads. When the last page arrives,
+There is no footer. At the end of the list a line says how many of the total
+are shown, as "4 of 7 shown", and when more wait it offers "Show 3 more" and a
+link to the milestone on the forge. Show more stays in the keyboard order while
+it reads. When the last page arrives,
 focus moves to the first new row on show. Each page, a screen reader hears how
-many more were loaded and how many are shown. Escape, the close button, the
-Close button, and a click outside close the dialog, and focus returns to the
+many more were loaded and how many are shown. Escape, the close button and a
+click outside close the dialog, and focus returns to the
 chip. If a filter has hidden the chip's row since, focus goes to the title
 filter, or to the Filters button on a phone.
 
