@@ -155,3 +155,36 @@ describe('renderDoc links that leave the app', () => {
     ).toBe(true);
   });
 });
+
+describe('renderDoc pictures', () => {
+  const pic = async (md: string): Promise<string> =>
+    (await renderDoc(`# Title\n\n${md}\n`)).html;
+
+  test('a picture of the docs folder is two images, one per theme', async () => {
+    const html = await pic('![The Behind chip](pictures/behind-main.webp)');
+    expect(html).toContain('src="/help/pictures/behind-main.webp"');
+    expect(html).toContain('src="/help/pictures/behind-main-dark.webp"');
+    expect(html.match(/alt="The Behind chip"/g)).toHaveLength(2);
+    expect(html).toContain('help-pic-light');
+    expect(html).toContain('help-pic-dark');
+    expect(html).toContain('loading="lazy"');
+  });
+
+  test('stays on this server: no referrer, and no link to the file', async () => {
+    const html = await pic('![x](pictures/behind-main.webp)');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toMatch(/src="https?:/);
+  });
+
+  test.each([
+    'https://example.com/x.webp',
+    '/etc/passwd.webp',
+    'pictures/../x.webp',
+    'pictures/x.png',
+    'pictures/a/b.webp',
+  ])('%s is not loaded', async (src) => {
+    const html = await pic(`![alt text](${src})`);
+    expect(html).not.toContain('<img');
+    expect(html).toContain('alt text');
+  });
+});

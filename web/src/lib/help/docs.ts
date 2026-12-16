@@ -64,7 +64,25 @@ const NEW_TAB = '<span class="sr-only"> (opens in a new tab)</span>';
 const ICON =
   '<svg class="external-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5"/></svg>';
 
+// A picture is a file of docs/pictures/ with a dark twin beside it
+// (name-dark.webp), both shipped by the build at /help/pictures/. Anything else
+// is left to the shared image rule, which shows its alt text and loads nothing.
+const PICTURE = /^pictures\/([a-z0-9]+(?:-[a-z0-9]+)*)\.webp$/;
+
 function helpRenderer(md: Renderer): Renderer {
+  const image = md.renderer.rules.image;
+  md.renderer.rules.image = (tokens, idx, options, env, self) => {
+    const name = PICTURE.exec(String(tokens[idx].attrGet('src') ?? ''))?.[1];
+    if (!name || !image) return image?.(tokens, idx, options, env, self) ?? '';
+    const alt = md.utils.escapeHtml(
+      md.renderer.renderInlineAsText(tokens[idx].children ?? [], options, env),
+    );
+    // Both themes are in the page and the style sheet shows one, so the
+    // system theme and the in-app switch pick the same way the rest does.
+    const img = (suffix: string, theme: string) =>
+      `<img class="help-pic help-pic-${theme}" src="/help/pictures/${name}${suffix}.webp" alt="${alt}" loading="lazy" decoding="async">`;
+    return img('', 'light') + img('-dark', 'dark');
+  };
   // A doc's "running.md" is a file name, not a web address in Moldova.
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
   const web = md.renderer.rules.link_open;

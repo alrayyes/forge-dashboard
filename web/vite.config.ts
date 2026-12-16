@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { transform } from 'lightningcss';
@@ -60,9 +60,31 @@ function helpDocs(): Plugin {
   };
 }
 
+// The pictures Help's docs show, docs/pictures/*.webp, at /help/pictures/ in
+// the build, so they ship inside the binary and load from 'self'. Only .webp
+// files are read: nothing else in that folder can reach the build.
+function helpPictures(): Plugin {
+  return {
+    name: 'help-pictures',
+    apply: 'build',
+    generateBundle() {
+      if (this.environment.name !== 'client') return;
+      const dir = new URL('../docs/pictures/', import.meta.url);
+      for (const name of readdirSync(dir).filter((f) => f.endsWith('.webp'))) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `help/pictures/${name}`,
+          source: readFileSync(new URL(name, dir)),
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     helpDocs(),
+    helpPictures(),
     minifiedStyleCss(),
     sveltekit({
       compilerOptions: {
