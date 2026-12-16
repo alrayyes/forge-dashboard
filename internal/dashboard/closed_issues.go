@@ -106,6 +106,19 @@ func (c *ClosedIssues) Filling(forge Forge) {
 	c.filling[forge] = true
 }
 
+// StartedAt sets the forge's cursor to at when it has none, so a retry after a
+// partial first read asks the repos already read for what changed since the
+// first try began, even if they had no closes to set it from.
+func (c *ClosedIssues) StartedAt(forge Forge, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.init()
+	if _, ok := c.cursor[forge]; !ok {
+		c.cursor[forge] = at
+	}
+}
+
 // IsFilling reports whether any forge's first read of the window is running.
 func (c *ClosedIssues) IsFilling() bool {
 	c.mu.Lock()
@@ -249,6 +262,11 @@ type ClosedIssueReader interface {
 	ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]ClosedIssue, error)
 }
 
+// ClosedIssueFillChunk is how many repos a first read takes at once. Each
+// chunk is recorded and marked read as it returns, so a failure late in a long
+// list keeps what was read and the next try starts at the repos left (#7597).
+const ClosedIssueFillChunk = 10
+
 // FillClosedIssues reads one forge's closed issues into l. A repo whose window
 // was never read, the first fill or one added since, is read whole. The others
 // are read only for what changed since the last read. A failed read leaves the
@@ -264,10 +282,17 @@ func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader,
 	}
 	if len(fresh) > 0 || !l.hasCursor(forge) {
 		l.Filling(forge)
-		if err := readInto(ctx, l, r, forge, fresh, now.Add(-ClosedIssueWindow)); err != nil {
-			return err
+		chunks := slices.Collect(slices.Chunk(fresh, ClosedIssueFillChunk))
+		if len(chunks) == 0 {
+			chunks = [][]string{fresh}
 		}
-		l.MarkRead(forge, fresh)
+		for _, chunk := range chunks {
+			if err := readInto(ctx, l, r, forge, chunk, now.Add(-ClosedIssueWindow)); err != nil {
+				return err
+			}
+			l.MarkRead(forge, chunk)
+			l.StartedAt(forge, now)
+		}
 	}
 	l.Filled(forge, now)
 	l.Prune(now)
