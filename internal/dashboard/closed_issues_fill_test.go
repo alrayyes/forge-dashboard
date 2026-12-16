@@ -286,7 +286,7 @@ func manyRepos(n int) []string {
 	return out
 }
 
-func lateFailure(t *testing.T) (*dashboard.ClosedIssues, *failsFor, []string) {
+func lateFailure(t *testing.T) (*dashboard.ClosedIssues, []string) {
 	t.Helper()
 
 	var l dashboard.ClosedIssues
@@ -295,13 +295,13 @@ func lateFailure(t *testing.T) (*dashboard.ClosedIssues, *failsFor, []string) {
 	r.issues = []dashboard.ClosedIssue{closedIssue(dashboard.ForgeGitHub, 1, time.Hour)}
 	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
 
-	return &l, r, repos
+	return &l, repos
 }
 
 func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheReposAlreadyRead(t *testing.T) {
 	t.Parallel()
 
-	l, _, repos := lateFailure(t)
+	l, repos := lateFailure(t)
 
 	assert.Equal(t, repos[20:], l.Unread(dashboard.ForgeGitHub, repos))
 }
@@ -309,7 +309,7 @@ func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheReposAlreadyRead(t *
 func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheirIssues(t *testing.T) {
 	t.Parallel()
 
-	l, _, _ := lateFailure(t)
+	l, _ := lateFailure(t)
 
 	assert.Equal(t, []int{1}, closedNumbers(l.List(ledgerNow)))
 }
