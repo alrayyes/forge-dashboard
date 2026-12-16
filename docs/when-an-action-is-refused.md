@@ -43,5 +43,5 @@ sentence. Raw text, such as an address, a path or JSON, never reaches the row.
 In its place you see one of two lines:
 
 - **No reason given.** "The forge refused this action and gave no reason."
-- **A gateway answered 502, 503 or 504.** "The forge didn't answer. Try again
-  in a moment."
+- **A gateway answered 502, 503 or 504.** The row reads
+  `The forge didn't answer. Try again in a moment.`

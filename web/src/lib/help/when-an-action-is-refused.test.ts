@@ -75,7 +75,7 @@ const QUOTES: [string, string, string, string][] = [
     'the gateway sentence',
     ERROR,
     `"The forge didn't answer. Try again in a moment."`,
-    `"The forge didn't answer. Try again in a moment."`,
+    "`The forge didn't answer. Try again in a moment.`",
   ],
 ];
 
