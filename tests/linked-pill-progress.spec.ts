@@ -8,8 +8,9 @@ import {
 import { fullDashboard, fullPullRequest } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// The CI pill on an issue row carries the same progress as the pull request's
-// own row: its count and its fill. Mocks /api/v1/dashboard and the details
+// A linked pull request's pipeline on an issue row is a glyph in its state's
+// colour with the state in hidden text, not the full pill with its count and
+// fill. The dialog's Related band keeps the full pill. Mocks /api/v1/dashboard and the details
 // endpoints only and writes no saved state.
 
 const ago = (minutes: number) =>
@@ -133,7 +134,7 @@ async function mockBoard(page: Page) {
 const issuePill = (page: Page, number: number) =>
   page
     .locator('#issue-rows .row', { hasText: `Issue ${number}` })
-    .locator('.linked-pr .ci-pill');
+    .locator('.linked-pr .ci-glyph');
 const prPill = (page: Page, number: number) =>
   page
     .locator('#pr-rows .row', { hasText: `Pull request ${number}` })
@@ -145,25 +146,21 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
   test.describe(`at ${width}px, ${scheme}`, () => {
     test.use({ viewport: { width, height: 900 }, colorScheme: scheme });
 
-    test('the pill on an issue row shows the count and the fill of its pull request', async ({
+    test('the pill on an issue row draws a glyph, not the count and fill', async ({
       page,
     }) => {
       await mockBoard(page);
       await page.goto('/pull-requests.html');
-      const own = prPill(page, 12);
-      await expect(own.locator('.ci-count')).toHaveText('12/44');
+      await expect(prPill(page, 12).locator('.ci-count')).toHaveText('12/44');
       await page.goto('/issues.html');
 
-      const pill = issuePill(page, 1);
-      await expect(pill.locator('.ci-count')).toBeVisible();
-      await expect(pill.locator('.ci-count')).toHaveAttribute(
-        'data-count',
-        '12/44',
-      );
-      await expect(pill.locator('.ci-fill')).toBeVisible();
-      await expect(pill.locator('.ci-label-over')).toBeVisible();
-      const box = await pill.locator('.ci-fill').boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThan(0);
+      const glyph = issuePill(page, 1);
+      await expect(glyph).toBeVisible();
+      await expect(glyph).toHaveClass(/pending/);
+      await expect(glyph.locator('.sr-only')).toHaveText('Running');
+      const row = page.locator('#issue-rows .row', { hasText: 'Issue 1' });
+      await expect(row.locator('.ci-pill, .ci-fill, .ci-count')).toHaveCount(0);
+      await expect(row.locator('.linked-pr-lead')).toHaveText('Fixed by');
     });
 
     test('the issue dialog draws the pill of its pull request the same', async ({
@@ -203,30 +200,16 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       expect(results.violations).toEqual([]);
     });
 
-    test('a settled pill keeps no room for a count', async ({ page }) => {
+    test('a settled pipeline is a glyph in its own words', async ({ page }) => {
       await mockBoard(page);
       await page.goto('/issues.html');
-      for (const number of [3, 4]) {
-        const pill = issuePill(page, number);
-        await expect(pill).toBeVisible();
-        await expect(pill.locator('.ci-count')).toBeHidden();
-        const edge = await page.evaluate((n) => {
-          const host = [...document.querySelectorAll('#issue-rows .row')].find(
-            (r) => r.textContent?.includes(`Issue ${n}`),
-          );
-          const link = host
-            ?.querySelector('.linked-pr')
-            ?.getBoundingClientRect();
-          const track = host
-            ?.querySelector('.ci-track')
-            ?.getBoundingClientRect();
-          return (link?.right ?? 0) - (track?.right ?? 99);
-        }, number);
-        expect(Math.abs(edge)).toBeLessThanOrEqual(1);
-      }
+      await expect(issuePill(page, 3).locator('.sr-only')).toHaveText('Passed');
+      await expect(issuePill(page, 3)).toHaveClass(/success/);
+      await expect(issuePill(page, 4).locator('.sr-only')).toHaveText('Failed');
+      await expect(issuePill(page, 4)).toHaveClass(/failure/);
     });
 
-    test('a check fact that arrives moves the count on the row', async ({
+    test('a check fact that arrives changes the glyph on the row', async ({
       page,
     }) => {
       const subject = {
@@ -249,21 +232,19 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       ]);
       await mockBoard(page);
       await page.goto('/issues.html');
-      const count = issuePill(page, 1).locator('.ci-count');
-      await expect(count).toHaveAttribute('data-count', '1/4');
+      const word = issuePill(page, 1).locator('.sr-only');
+      await expect(word).toHaveText('Running');
 
       await pushChecks(page, subject, [
         job('a', 'completed', 'success'),
         job('b', 'completed', 'success'),
         job('c', 'completed', 'success'),
-        job('d', 'in_progress'),
+        job('d', 'completed', 'success'),
       ]);
-      await expect(count).toHaveAttribute('data-count', '3/4');
+      await expect(word).toHaveText('Passed');
     });
 
-    test('a pull request with no checks keeps the plain pill', async ({
-      page,
-    }) => {
+    test('a pull request with no checks has no glyph', async ({ page }) => {
       await mockBoard(page);
       await page.goto('/issues.html');
       await expect(issuePill(page, 2)).toHaveCount(0);
@@ -271,7 +252,7 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         page
           .locator('#issue-rows .row', { hasText: 'Issue 2' })
           .locator('.linked-pr'),
-      ).toHaveText('closes #13');
+      ).toHaveText('#13');
     });
 
     test('the row stays inside the screen and axe is clean', async ({

@@ -25,6 +25,9 @@ type PillContent = {
   closed?: string;
   /** A pipeline's CI pill, drawn after the text. */
   badge?: CiPillDraw;
+  /** A pipeline as a glyph in its colour, its state in hidden text: an issue
+   * row's, where a linked pull request has no room for the pill. */
+  glyph?: CiPillDraw;
 };
 
 /** A list row's pill: a button. */
@@ -49,6 +52,9 @@ export type PillRow<T> = {
   limit: number;
   /** Rows with one key share whether the reader opened the rest. */
   expandKey: string;
+  /** The relation said once before the pills ("Fixed by"), when they carry
+   * the number alone. */
+  lead?: string;
   pill: (item: T) => PillModel;
   moreName: (count: number) => string;
 };

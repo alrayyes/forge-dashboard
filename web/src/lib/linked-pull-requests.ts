@@ -162,8 +162,12 @@ export function linkedPillName(
   issueRepo: string,
   ci?: PillCi | null,
   relation: Relation = 'closes',
+  /** The word that leads the name in place of the relation's own ('Fixed by'). */
+  lead?: string,
 ) {
-  const head = worded(headOf(pr, issueRepo), relation);
+  const head = lead
+    ? `${lead} ${headOf(pr, issueRepo)}`
+    : worded(headOf(pr, issueRepo), relation);
   const says = relation === 'refs' ? 'references, does not close' : relation;
   const noun = stated(pr) ? '' : `${nounOf(pr).toLowerCase()}, `;
   const shown = ci ? `${head} ${ciSaid(ci)}` : head;
@@ -231,6 +235,13 @@ const OUTGOING_WORDING: Record<Relation, string> = {
   mentions: 'this issue mentions',
 };
 
+/** What an issue row says once before its pills. */
+const LEAD_WORDING: Record<Relation, string> = {
+  closes: 'Fixed by',
+  refs: 'Refs',
+  mentions: 'Mentions',
+};
+
 const MORE_WORDING: Record<Relation, string> = {
   closes: 'will close',
   refs: 'reference',
@@ -279,21 +290,26 @@ export function linkedRow(
   list: LinkedPullRequest[] | undefined,
   renderCi: PillCiRenderer,
   relation: Relation = 'closes',
+  /** An issue row's: the relation said once for the row, the pipeline a glyph. */
+  onIssueRow = false,
 ): PillRow<LinkedPullRequest> {
+  const lead = onIssueRow ? LEAD_WORDING[relation] : undefined;
   const pill = (pr: LinkedPullRequest): PillModel => {
     const ci = renderCi(pr);
     const className = linkedPillClass(pr, relation);
+    const name = linkedPillName(pr, issueRepo, ci, relation, lead);
     return {
       id: linkedPillId(issueKey, pr),
-      className: ci ? `${className} with-ci` : className,
-      name: linkedPillName(pr, issueRepo, ci, relation),
+      className: ci && !onIssueRow ? `${className} with-ci` : className,
+      name,
       title: linkedPillTitle(relation, 'issue', pr.title),
       tipped: linkedPillTipped(pr, relation),
-      ...linkedContent(pr, issueRepo, relation),
-      badge: ci?.badge,
+      ...linkedContent(pr, issueRepo, onIssueRow ? undefined : relation),
+      ...(onIssueRow ? { glyph: ci?.badge } : { badge: ci?.badge }),
     };
   };
   return {
+    lead,
     items: list ?? [],
     limit: SHOWN_PILLS,
     expandKey: `${issueKey}:${relation}`,

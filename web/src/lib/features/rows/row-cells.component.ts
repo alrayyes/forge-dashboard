@@ -1289,3 +1289,37 @@ test('a settled repo alone leaves the forge badge', () => {
   expect(el.querySelector('.forge-badge')).not.toBeNull();
   expect(el.querySelector('.repo-name, .repo-logo')).toBeNull();
 });
+
+test('an issue row says its relation once and draws the pipeline as a glyph with hidden words', async () => {
+  const el = host();
+  const badge = {
+    model: ciPillModel({ cls: 'failure', glyph: 'failure', word: 'Failed' }),
+  };
+  drawPills(
+    el,
+    linkedRow(
+      'issue-g',
+      REPO,
+      [pull(23), pull(27)],
+      (pr) =>
+        pr.number === 27 ? { badge, label: 'Failed', said: 'Failed' } : null,
+      'closes',
+      true,
+    ),
+    () => {},
+  );
+
+  expect(el.querySelectorAll('.linked-pr-lead')).toHaveLength(1);
+  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Fixed by');
+  const [first, second] = pillsIn(el);
+  expect(first.textContent).toBe('#23');
+  expect(second.querySelector('.ci-pill')).toBeNull();
+  const glyph = second.querySelector('.ci-glyph');
+  expect(glyph?.classList.contains('failure')).toBe(true);
+  expect(glyph?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  expect(glyph?.querySelector('.sr-only')?.textContent).toBe('Failed');
+  expect(second.getAttribute('aria-label')).toBe(
+    'Fixed by #27 Failed, pull request, closes this issue',
+  );
+  await Promise.all(mounted.splice(0).map((each) => unmount(each)));
+});

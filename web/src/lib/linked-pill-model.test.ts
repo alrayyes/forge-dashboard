@@ -319,3 +319,52 @@ describe('linkedDialogName for an external pill', () => {
     );
   });
 });
+
+describe('a pill on an issue row (glyph mode)', () => {
+  test('linkedPillName builds the name from an explicit lead word', () => {
+    const one = pr({ number: 9 });
+    for (const [relation, lead] of [
+      ['closes', 'Fixed by'],
+      ['refs', 'Refs'],
+      ['mentions', 'Mentions'],
+    ] as const) {
+      const name = linkedPillName(one, one.repo, null, relation, lead);
+      expect(name.startsWith(`${lead} #9`)).toBe(true);
+      expect(name).not.toContain(`${relation} #9`);
+    }
+  });
+
+  const on = (
+    p: LinkedPullRequest,
+    relation: 'closes' | 'refs' | 'mentions' = 'closes',
+    renderCi: PillCiRenderer = noCi,
+  ) => linkedRow('k', 'alrayyes/app', [p], renderCi, relation, true);
+
+  test('the row says the relation once and the pill carries the number alone', () => {
+    const row = on(pr());
+    const pill = row.pill(pr());
+    expect(row.lead).toBe('Fixed by');
+    expect(pill.word).toBeUndefined();
+    expect(pill.text).toBe('#12');
+  });
+
+  test('a refs row leads with Refs', () => {
+    expect(on(pr(), 'refs').lead).toBe('Refs');
+  });
+
+  test('the pipeline is a glyph, not a pill, and the name keeps the relation', () => {
+    const pill = on(pr(), 'closes', ci).pill(pr());
+    expect(pill.glyph).toBe(badge);
+    expect(pill.badge).toBeUndefined();
+    expect(pill.name).toBe(
+      'Fixed by #12 Running. 3 of 5 checks done, pull request, closes this issue',
+    );
+  });
+
+  test('the plain mode keeps the full pill and no lead', () => {
+    const row = linkedRow('k', 'alrayyes/app', [pr()], ci);
+    expect(row.lead).toBeUndefined();
+    expect(row.pill(pr()).badge).toBe(badge);
+    expect(row.pill(pr()).glyph).toBeUndefined();
+  });
+});

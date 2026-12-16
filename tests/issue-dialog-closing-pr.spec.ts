@@ -158,12 +158,12 @@ test('the dialog shows the closing pull request with the row pill text and its n
     'aria-label',
     `Closed by: ${(name ?? '')
       .replace(/, pull request, closes this issue$/, '')
-      .replace('closes #12', 'PR #12 · Open')}`,
+      .replace('Fixed by #12', 'PR #12 · Open')}`,
   );
   // The band says the state in words, and its row label names the relation.
   await expect(dialogPills(page)).toHaveText(
     ((await rowPills(page).textContent()) ?? '').replace(
-      'closes #12',
+      '#12',
       'PR #12 · Open',
     ),
   );
@@ -183,14 +183,17 @@ test('the dialog pill shows the same CI state as the row, failing and passing', 
   await openDialog(page);
   await expect(dialogPills(page)).toHaveCount(2);
 
+  // The row draws the pipeline as a glyph, the dialog as the full pill; both
+  // carry the same state class and the same text colour.
   const signature = (pill: Locator) =>
-    pill.evaluate((el) => ({
-      ci: [...el.querySelectorAll('.ci-pill, .ci-pill *')].map((n) => ({
-        cls: n.className,
-        color: getComputedStyle(n).color,
-        bg: getComputedStyle(n).backgroundColor,
-      })),
-    }));
+    pill.evaluate((el) => {
+      const node = el.querySelector('.ci-pill, .ci-glyph');
+      if (!node) return null;
+      const state = ['success', 'failure', 'pending', 'awaiting', 'none'].find(
+        (c) => node.classList.contains(c),
+      );
+      return { state, color: getComputedStyle(node).color };
+    });
   for (const i of [0, 1]) {
     await expect
       .poll(async () => {
@@ -198,9 +201,9 @@ test('the dialog pill shows the same CI state as the row, failing and passing', 
           await signature(dialogPills(page).nth(i)),
           await signature(rowPills(page).nth(i)),
         ];
-        return JSON.stringify(inDialog) === JSON.stringify(inRow);
+        return inDialog?.state === inRow?.state && inDialog?.state;
       })
-      .toBe(true);
+      .toBeTruthy();
   }
   // The two pipelines differ, so the comparison above is not vacuous.
   expect(await signature(dialogPills(page).nth(0))).not.toEqual(

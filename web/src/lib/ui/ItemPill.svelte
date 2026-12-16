@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { dismissPillTip, hidePillTip, showPillTip } from "../pill-tip.js";
+  import CheckGlyphs from "./CheckGlyphs.svelte";
   import CiPill from "./CiPill.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
   import type { LinkPillModel, PillModel } from "./pill-model.js";
@@ -41,6 +42,9 @@
     return shownBadge;
   });
 
+  // An issue row's pipeline: the state's glyph in its colour, the word hidden.
+  const glyph = $derived(pill.glyph);
+
   const wire: Attachment<HTMLAnchorElement> = (link) => {
     if ("wire" in first) untrack(() => first.wire?.(link));
   };
@@ -78,6 +82,16 @@
         announce={false}
       />{/key}{/if}{/snippet}
 
+<!-- The glyph is the pill's last node, after a space like the pill's. The
+     word is hidden text, so colour and shape are never the only cue. -->
+{#snippet state()}{#if glyph}{" "}<span
+      class="ci-glyph {glyph.model.classes.replace(/^ci-pill\s*/, '')}"
+    >
+      <CheckGlyphs state={glyph.model.glyph} /><span class="sr-only">
+        {glyph.model.word}
+      </span>
+    </span>{/if}{/snippet}
+
 <!-- The tip's listeners sit on the pill itself, so they answer a focus made
      in the turn the row is drawn. -->
 {#snippet control()}{#if "href" in pill}<a
@@ -93,7 +107,7 @@
       onkeydown={first.tipped ? dismiss : undefined}
       {@attach wire}
     >
-      {@render words()}{@render ci()}
+      {@render words()}{@render ci()}{@render state()}
     </a>{:else}<button
       type="button"
       class={pill.className}
@@ -106,7 +120,7 @@
       onblur={first.tipped ? hide : undefined}
       onkeydown={first.tipped ? dismiss : undefined}
     >
-      {@render words()}{@render ci()}
+      {@render words()}{@render ci()}{@render state()}
     </button>{/if}{/snippet}
 
 {#if first.tipped}<span class="pill-tip-host">
@@ -116,6 +130,42 @@
   </span>{:else}{@render control()}{/if}
 
 <style>
+  /* The relation, once, before an issue row's pills. */
+  :global(.linked-pr-lead) {
+    flex: none;
+    font-size: 0.65625rem;
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  /* The linked pull request's pipeline on an issue row: the state's own glyph
+     in its colour. The hidden word and the glyph's shape carry the state, so
+     colour is never the only cue. The inks are the CI pill's own. */
+  :global(.ci-glyph) {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    color: var(--ink-2);
+  }
+  :global(.ci-glyph .check-glyph) {
+    width: 14px;
+    height: 14px;
+  }
+  :global(.ci-glyph.success) {
+    color: var(--good);
+  }
+  :global(.ci-glyph.failure) {
+    color: var(--critical);
+  }
+  :global(.ci-glyph.pending),
+  :global(.ci-glyph.awaiting) {
+    color: var(--warning);
+  }
+  :global(.ci-glyph.pending.queued) {
+    color: var(--queued);
+  }
+  :global(.ci-glyph.none) {
+    color: var(--ink-3);
+  }
   /* Only a row says the relation in its own node. The :where() names that
      node, so no other element here takes a scoping class. */
   :global(.linked-pr-relation):where(span.linked-pr-relation) {

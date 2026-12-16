@@ -196,20 +196,18 @@ test.describe('the refs pill on an issue row', () => {
   }) => {
     await open(page, '/issues.html');
 
-    await expect(closePills(page, 'Fixed and referenced')).toHaveText(
-      /^closes #1/,
-    );
+    await expect(closePills(page, 'Fixed and referenced')).toHaveText(/^#1/);
     await expect(refPills(page, 'Fixed and referenced')).toHaveText([
-      /^refs #2/,
-      /^refs #3/,
+      /^#2/,
+      /^#3/,
     ]);
     await expect(
       refPills(page, 'Fixed and referenced').first(),
     ).toHaveAccessibleName(
-      /^refs #2.*, pull request, references, does not close this issue$/,
+      /^Refs #2.*, pull request, references, does not close this issue$/,
     );
     await expect(closePills(page, 'Fixed and referenced')).toHaveAccessibleName(
-      /^closes #1.*, pull request, closes this issue$/,
+      /^Fixed by #1.*, pull request, closes this issue$/,
     );
     await expect(refPills(page, 'Nobody on it')).toHaveCount(0);
     await expect(refPills(page, 'Has a fix coming')).toHaveCount(0);
@@ -226,15 +224,13 @@ test.describe('the refs pill on an issue row', () => {
     ]);
     const draft = refPills(page, 'Draft reference');
 
-    await expect(draft).toHaveText(/^refs #5 draft/);
-    for (const [pills, word] of [
-      [draft, 'refs'],
-      [closePills(page, 'Draft reference'), 'closes'],
-    ] as const) {
-      const relation = pills.first().locator('.linked-pr-relation');
-      await expect(relation).toHaveText(word);
-      await expect(relation).toHaveCSS('font-weight', '700');
-    }
+    await expect(draft).toHaveText(/^#5 draft/);
+    const lead = page
+      .locator('#issue-rows .row')
+      .filter({ hasText: 'Draft reference' })
+      .locator('.linked-pr-lead');
+    await expect(lead).toHaveText(['Fixed by', 'Refs']);
+    await expect(lead.first()).toHaveCSS('font-weight', '700');
     await expect(draft).toHaveCSS('border-top-style', 'dashed');
     await expect(closePills(page, 'Draft reference')).toHaveCSS(
       'border-top-style',
@@ -263,9 +259,9 @@ test.describe('the refs pill on an issue row', () => {
         const row = rowOf(page, 'Long reference');
         await expect(row.locator('.refs-pill')).toHaveCount(2);
         await expect(row.locator('.linked-pr')).toHaveText([
-          /^closes .*#4243 draft/,
-          /^refs .*#4242 draft/,
-          /^refs #2/,
+          /^acme\/a-very-long-repository-name.*#4243 draft Running$/,
+          /^acme\/a-very-long-repository-name.*#4242 draft Running$/,
+          /^#2 Passed$/,
         ]);
 
         const edges = await row.evaluate((el) => {
