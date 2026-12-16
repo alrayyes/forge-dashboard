@@ -625,6 +625,12 @@ sends the four automation values (`auto_merge`, `auto_update_branch`,
 `queued_action`, `merge_stack`) and "Server" sends `none`. It is kept in the
 address as `by`, and the API requests tab has no such row.
 
+Its **Target** filter, on both tabs, sends `repo`: a combobox of the tracked
+repositories and the ones in the events on screen, where only a listed full
+name can be chosen, so a partial name is never sent. It is kept in the address
+as `repo`, and as `r_repo` on the API requests tab. It does not search by pull
+request or issue number.
+
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
 open. Both carry the signed-in account and the stream's request id, and nothing
