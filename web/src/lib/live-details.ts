@@ -6,11 +6,12 @@ import {
   type CausedForges,
   faultWordsOf,
 } from './live-control.js';
+import type { LoadFailure } from './load-failure-text.js';
 import {
   budgetLabel,
-  budgetLeftText,
-  budgetResetText,
+  budgetNamed,
   isRateLimited,
+  type RateLimitBudget,
   rateLimitWhy,
 } from './rate-limit.js';
 
@@ -63,7 +64,14 @@ export type ForgeDetails = {
   docsUrl: string;
   // When the data on screen is from, for an outage that kept saved rows.
   age: string | null;
-  budgets: string[];
+  // One gauge per budget the forge reports, or a single one that says none is
+  // reported. None for a forge that is not reachable.
+  gauges: { kind: string; budget: RateLimitBudget | undefined }[];
+  // The state in words and how loudly to say it.
+  pill: { label: string; tone: 'ok' | 'warn' | 'bad' };
+  // Background refreshes held back to keep a budget for the person, only
+  // while the time is still ahead.
+  held: string | null;
   // What a spent budget is, so it isn't taken for a fault in the dashboard
   // (#735), and what still works while it is spent (#755).
   why: { text: string } | null;
@@ -240,16 +248,78 @@ function outageFacts(
   };
 }
 
+const NOT_REACHABLE_WORDS = 'not reachable';
+const BUDGETS: RateLimitBudget['name'][] = ['graphql', 'rest'];
+
+function gaugesOf(f: Caused, words: string | null): ForgeDetails['gauges'] {
+  const reported = BUDGETS.flatMap((name) => {
+    const budget = budgetNamed(f, name);
+    return budget ? [{ kind: budgetLabel(name), budget }] : [];
+  });
+  if (reported.length > 0) return reported;
+  // A forge that can't be reached has no budget to report, so it draws none.
+  return words === NOT_REACHABLE_WORDS
+    ? []
+    : [{ kind: 'API budget', budget: undefined }];
+}
+
+function pillOf(words: string | null): ForgeDetails['pill'] {
+  if (words === null) return { label: 'Answering', tone: 'ok' };
+  return {
+    label: words.charAt(0).toUpperCase() + words.slice(1),
+    tone: words === 'degraded' ? 'warn' : 'bad',
+  };
+}
+
+// A time already past promises nothing, so it says nothing.
+function heldOf(
+  until: string | undefined,
+  now: number,
+  time: (iso: string) => string,
+): string | null {
+  const at = until ? Date.parse(until) : Number.NaN;
+  if (!(at > now)) return null;
+  return `Background refreshes are held until ${time(until as string)} to keep some budget for you.`;
+}
+
+// Forges with a fault first, each group in the order it came.
+export function faultsFirst(rows: readonly ForgeDetails[]): ForgeDetails[] {
+  return [
+    ...rows.filter((r) => r.words !== null),
+    ...rows.filter((r) => r.words === null),
+  ];
+}
+
+// What Copy error details puts on the clipboard for one forge: its state and
+// the same facts the dialog shows. The caller's text goes through the load
+// failure scrub, so no address is copied.
+export function failureTextOf(
+  row: ForgeDetails,
+  shared?: Schema<'SharedFailure'>,
+): Omit<LoadFailure, 'version'> {
+  const note = sharedNoteOf(shared);
+  return {
+    error: `${forgeLabelOf(row.forge)}: ${row.pill.label}`,
+    facts: [
+      row.upstream,
+      row.incident,
+      row.age ? `${row.age}.` : null,
+      row.older,
+      row.failure?.what,
+      ...(row.failure?.facts.map((x) => `${x.term}: ${x.value}`) ?? []),
+      note?.text,
+      ...(note?.signals ?? []),
+    ].filter((x): x is string => Boolean(x)),
+  };
+}
+
 export function detailsOf(
   f: Caused,
   now: number,
   time: (iso: string) => string = isoTime,
 ): ForgeDetails {
   const words = faultWordsOf(f, now);
-  const budgets = (f.rateLimits ?? []).map(
-    (b) =>
-      `${budgetLabel(b.name)}: ${budgetLeftText(b)}, ${budgetResetText(b.resetsAt, now)}`,
-  );
+  const gauges = gaugesOf(f, words);
   const spent = words === 'budget spent';
   const forge = f.forge ?? '';
   // A spent budget is told whatever else is wrong with the forge.
@@ -273,7 +343,9 @@ export function detailsOf(
     statusUrl: outage ? statusPageUrlOf(forge) : '',
     docsUrl,
     age,
-    budgets,
+    gauges,
+    pill: pillOf(words),
+    held: heldOf(f.refreshHeldUntil, now, time),
     why: limited ? { text } : null,
     off,
     stillWorks: limited ? STILL_WORKS : [],
@@ -291,6 +363,6 @@ export function detailsOf(
 export function hasDetails(forges: CausedForges, now: number): boolean {
   return forges.some((f) => {
     const d = detailsOf(f, now);
-    return d.words !== null || d.budgets.length > 0;
+    return d.words !== null || (f.rateLimits ?? []).length > 0;
   });
 }

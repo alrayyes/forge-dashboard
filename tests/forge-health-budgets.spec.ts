@@ -59,7 +59,7 @@ test.describe('the budget text on the overview (#1433)', () => {
     await expect(page.locator('#forge-health')).not.toContainText('GH REST');
     // The status details and the pill describe the same budget.
     await expect(await openForgeStatus(page)).toContainText(
-      /GraphQL: 0 of 5,000 points left/,
+      /GraphQL\s*0 of 5,000 points left/,
     );
   });
 

@@ -760,7 +760,7 @@ test.describe('pull request merge button', () => {
         row.getByRole('button', { name: 'Merge', exact: true }),
       ).toHaveCount(0);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await expect(await openForgeStatus(page)).toContainText('budget spent');
+      await expect(await openForgeStatus(page)).toContainText('Budget spent');
     });
 
     test('a permission failure on one PR does not lock Merge for a different PR on the same forge (#918)', async ({
