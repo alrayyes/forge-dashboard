@@ -194,7 +194,9 @@ function reasonElement(doc: Document | undefined): void {
   reason.id = NO_MATCH_ID;
   reason.className = 'sr-only';
   reason.textContent = NO_MATCH_REASON;
-  doc.body.append(reason);
+  // Inside the page's landmark: a bare node on <body> is content outside every
+  // landmark, which axe's `region` rule flags on each page that dims a choice.
+  (doc.querySelector('main') ?? doc.body).append(reason);
 }
 
 // A choice that matches nothing is still drawn, dimmed, with its reason as a
