@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.47.1](https://github.com/alrayyes/forge-dashboard/compare/v18.47.0...v18.47.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **api:** name the server event kind once so the Go SDK regenerates ([#7680](https://github.com/alrayyes/forge-dashboard/issues/7680)) ([18b6ae7](https://github.com/alrayyes/forge-dashboard/commit/18b6ae7c527effd22ccd1d6af7a9c547b6436331))
+
 ## [18.47.0](https://github.com/alrayyes/forge-dashboard/compare/v18.46.0...v18.47.0) (2026-12-16)
 
 
