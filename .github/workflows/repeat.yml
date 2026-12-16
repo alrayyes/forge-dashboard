@@ -7,7 +7,7 @@ permissions:
 jobs:
   repeat:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     container:
       image: ghcr.io/alrayyes/ci-playwright:1.66.0@sha256:0d4b8b5734db045c71f169a51f4587332d127a02bfe1b38d524f96d334784cf8
       options: --ipc=host --init
@@ -22,4 +22,4 @@ jobs:
       - name: repeat the spec
         env:
           E2E_BINARY: "${{ github.workspace }}/forge-dashboard"
-        run: bunx playwright test tests/dialog-chain-close-focus.spec.ts --project=single-user --retries=0 --repeat-each=30 --grep "does not hold leaves nothing behind" --reporter=line
+        run: bunx playwright test tests/dialog-chain-close-focus.spec.ts --project=single-user --retries=0 --repeat-each=100 --grep "does not hold leaves nothing behind" --reporter=line
