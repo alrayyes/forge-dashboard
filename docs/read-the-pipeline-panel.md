@@ -6,7 +6,9 @@ on the forge. It is read fresh each time you open it.
 
 Under the title sits the same pill the row shows, with its done-over-total
 count, and "Updates live". The pill is only a reading: it isn't a button there.
-It follows the checks as they change.
+It follows the checks as they change. "Updates live" goes away while updates
+are paused, and after a refresh that failed, because the checks on screen may
+then be old. A note says why in its place.
 
 ## What the states mean
 
