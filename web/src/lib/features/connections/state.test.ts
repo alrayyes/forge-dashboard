@@ -133,6 +133,28 @@ describe('githubStatus', () => {
     );
     expect(githubStatus(signedIn, '').text).toBe('Connected');
   });
+
+  test('a link GitHub rejected says to sign in again, and stays connected', () => {
+    const stale = {
+      ...gh,
+      githubOAuthConnected: true,
+      githubOAuthNeedsSignIn: true,
+      githubLogin: 'octo-demo',
+    };
+    expect(githubStatus(stale, '')).toEqual({
+      connected: true,
+      text: 'Connected as octo-demo. GitHub rejected the saved sign-in, so the board cannot read with it. Use Sign in again.',
+    });
+  });
+
+  test('an unset or false flag adds nothing', () => {
+    const ok = {
+      ...gh,
+      githubOAuthConnected: true,
+      githubOAuthNeedsSignIn: false,
+    };
+    expect(githubStatus(ok, '').text).toBe('Connected');
+  });
 });
 
 describe('forgejoStatus', () => {

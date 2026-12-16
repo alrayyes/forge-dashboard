@@ -15,10 +15,16 @@ function signedOut(saved: string): ConnectionStatus {
   };
 }
 
+// The forge refused the saved sign-in (revoked, expired or access removed).
+// The link is still on file and the card still offers Sign in again.
+const rejected = (who: string) =>
+  `${who} rejected the saved sign-in, so the board cannot read with it. Use Sign in again.`;
+
 export function githubStatus(
   settings: Pick<
     Settings,
     | 'githubOAuthConnected'
+    | 'githubOAuthNeedsSignIn'
     | 'githubLogin'
     | 'githubTokenSet'
     | 'githubAppInstallationId'
@@ -28,9 +34,12 @@ export function githubStatus(
   if (settings.githubOAuthConnected) {
     // githubLogin is empty when GitHub could not be asked just now.
     const account = settings.githubLogin || setupAccount;
+    const text = account ? `Connected as ${account}` : 'Connected';
     return {
       connected: true,
-      text: account ? `Connected as ${account}` : 'Connected',
+      text: settings.githubOAuthNeedsSignIn
+        ? `${text}. ${rejected('GitHub')}`
+        : text,
     };
   }
   // An installation takes precedence over a token, so it is the one named.
@@ -51,6 +60,7 @@ export function forgejoStatus(
   settings: Pick<
     Settings,
     | 'forgejoOAuthConnected'
+    | 'forgejoOAuthNeedsSignIn'
     | 'forgejoUsername'
     | 'forgejoUrl'
     | 'forgejoTokenSet'
@@ -60,7 +70,14 @@ export function forgejoStatus(
     return signedOut(settings.forgejoTokenSet ? 'token' : '');
   const as = settings.forgejoUsername ? ` as ${settings.forgejoUsername}` : '';
   const on = settings.forgejoUrl ? ` on ${hostOf(settings.forgejoUrl)}` : '';
-  return { connected: true, text: `Connected${as}${on}` };
+  const text = `Connected${as}${on}`;
+  const host = settings.forgejoUrl ? hostOf(settings.forgejoUrl) : 'Forgejo';
+  return {
+    connected: true,
+    text: settings.forgejoOAuthNeedsSignIn
+      ? `${text}. ${rejected(host)}`
+      : text,
+  };
 }
 
 export type Forge = 'github' | 'forgejo';
