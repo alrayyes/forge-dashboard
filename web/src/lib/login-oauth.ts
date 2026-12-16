@@ -88,8 +88,6 @@ export function signInErrorMessage(
       return 'Sign-in timed out. Try again.';
     case 'access_denied':
       return `Sign-in was cancelled on ${forge}.`;
-    case 'needs_reconnect':
-      return `Reconnect ${forge} in Settings from a signed-in device.`;
     case 'no_account':
       return 'Register a passkey first.';
     case 'rate_limited':
