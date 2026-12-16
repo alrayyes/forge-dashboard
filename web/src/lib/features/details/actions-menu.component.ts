@@ -109,3 +109,44 @@ test('a held item is described by its reason, even when its id has spaces', asyn
     'Rate limit reached',
   );
 });
+
+const key = (target: Element | null, k: string) =>
+  target?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+  );
+
+test('Home and End jump to the first and last item', async () => {
+  const { button, items } = draw([
+    [item('a', 'One'), item('b', 'Two'), item('c', 'Three')],
+  ]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(3));
+  key(document.activeElement, 'End');
+  expect(document.activeElement).toBe(items()[2]);
+  key(document.activeElement, 'Home');
+  expect(document.activeElement).toBe(items()[0]);
+});
+
+test('Tab closes the menu and lets focus move on', async () => {
+  const { button, items } = draw([[item('a', 'One')]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+  const event = new KeyboardEvent('keydown', {
+    key: 'Tab',
+    bubbles: true,
+    cancelable: true,
+  });
+  document.activeElement?.dispatchEvent(event);
+  flushSync();
+  expect(items()).toHaveLength(0);
+  // Not stopped: the browser still moves focus on.
+  expect(event.defaultPrevented).toBe(false);
+});
+
+test('ArrowDown on the closed button opens the menu on the first item', async () => {
+  const { button, items } = draw([[item('a', 'One'), item('b', 'Two')]]);
+  button.focus();
+  key(button, 'ArrowDown');
+  await vi.waitFor(() => expect(items()).toHaveLength(2));
+  expect(document.activeElement).toBe(items()[0]);
+});
