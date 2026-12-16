@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.33.0](https://github.com/alrayyes/forge-dashboard/compare/v18.32.0...v18.33.0) (2026-12-16)
+
+
+### Features
+
+* **web:** a Target filter on the audit log, a combobox of repositories ([#7601](https://github.com/alrayyes/forge-dashboard/issues/7601)) ([17b43be](https://github.com/alrayyes/forge-dashboard/commit/17b43beb02c316b4bc55a4c74821d25b13fced19))
+
 ## [18.32.0](https://github.com/alrayyes/forge-dashboard/compare/v18.31.0...v18.32.0) (2026-12-16)
 
 
