@@ -23,9 +23,11 @@
   import { catchItemLinks } from "#lib/in-app-links.js";
   import {
     askedBy,
+    createAskLedger,
     markReferences,
     readReferenceStates,
     referenceStateKey,
+    type ReferenceAsk,
     type ReferenceStateName,
   } from "#lib/reference-states.js";
 
@@ -122,12 +124,20 @@
   // asked for, so a long history is never a request for each number. An
   // answer that does not come leaves the numbers plain.
   const refStates = new Map<string, ReferenceStateName>();
-  const refAsked = new Set<string>();
+  const refLedger = createAskLedger();
   const noteLinks = () => [
     ...document.querySelectorAll<HTMLAnchorElement>(
       ".release-notes a[data-ref-repo][data-ref-number]",
     ),
   ];
+  async function askStates(forge: string, asks: ReferenceAsk[]) {
+    if (asks.length === 0) return;
+    const got = await readReferenceStates(asks);
+    refLedger.record(asks, got);
+    for (const [key, state] of got) refStates.set(key, state);
+    markReferences(noteLinks(), forge, refStates);
+  }
+
   $effect(() => {
     void rendered;
     void cards;
@@ -135,15 +145,25 @@
     if (!forge) return;
     void tick().then(async () => {
       markReferences(noteLinks(), forge, refStates);
-      const fresh = askedBy(noteLinks(), forge).filter(
-        (a) => !refAsked.has(referenceStateKey(a)),
-      );
-      if (fresh.length === 0) return;
-      for (const a of fresh) refAsked.add(referenceStateKey(a));
-      for (const [key, state] of await readReferenceStates(fresh))
-        refStates.set(key, state);
-      markReferences(noteLinks(), forge, refStates);
+      await askStates(forge, refLedger.take(askedBy(noteLinks(), forge)));
     });
+  });
+
+  // A number that got no answer, or `unknown`, is asked once more after two
+  // minutes and when the tab becomes visible again (#7664).
+  $effect(() => {
+    const forge = project?.forge;
+    if (!forge) return;
+    const again = () => void askStates(forge, refLedger.retry());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    const timer = setTimeout(again, 120_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
 
   // A plain click or tap on a reference opens the item's read-only dialog at

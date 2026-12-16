@@ -13,6 +13,20 @@ export type ReferenceStateName = Schema<'ReferenceState'>['state'];
 // The API's own limit for one request.
 const CHUNK = 200;
 
+// The API's limits for one item: a number from 1 to 2147483647 and a repo
+// name of up to 200 characters. One item outside them makes the server refuse
+// the whole request, so such an item is dropped before it is sent (#7664).
+const MAX_NUMBER = 2147483647;
+const MAX_REPO = 200;
+
+/** Whether the API would take this item. */
+const isAskable = (a: Pick<ReferenceAsk, 'repo' | 'number'>) =>
+  Number.isInteger(a.number) &&
+  a.number >= 1 &&
+  a.number <= MAX_NUMBER &&
+  a.repo.length >= 1 &&
+  a.repo.length <= MAX_REPO;
+
 const STATES: readonly string[] = ['open', 'closed', 'merged', 'unknown'];
 
 export const referenceStateKey = (
@@ -76,6 +90,7 @@ export async function readReferenceStates(
 ): Promise<Map<string, ReferenceStateName>> {
   const unique = new Map<string, ReferenceAsk>();
   for (const a of asks) {
+    if (!isAskable(a)) continue;
     const item = { forge: a.forge, repo: a.repo, number: a.number };
     unique.set(referenceStateKey(item), item);
   }
@@ -146,8 +161,52 @@ export function askedBy(
   for (const link of links) {
     const repo = link.getAttribute('data-ref-repo');
     const number = Number(link.getAttribute('data-ref-number'));
-    if (repo && Number.isInteger(number) && number > 0)
+    if (repo && isAskable({ repo, number }))
       asks.push({ forge: forge as ReferenceAsk['forge'], repo, number });
   }
   return asks;
+}
+
+/**
+ * Remembers which numbers a page has asked about, so none is asked twice and a
+ * poll or a re-render sends only the new ones. A number whose answer did not
+ * come, or came back `unknown`, is handed out once more by `retry`, which a
+ * page calls after a longer wait or when it becomes visible again (#7664).
+ */
+export function createAskLedger() {
+  const asked = new Set<string>();
+  const retried = new Set<string>();
+  const pending = new Map<string, ReferenceAsk>();
+  return {
+    /** The valid numbers among `asks` that were never handed out. */
+    take(asks: ReferenceAsk[]): ReferenceAsk[] {
+      const out: ReferenceAsk[] = [];
+      for (const a of asks) {
+        const key = referenceStateKey(a);
+        if (!isAskable(a) || asked.has(key)) continue;
+        asked.add(key);
+        out.push(a);
+      }
+      return out;
+    },
+    /** Notes which of the numbers just asked got no usable answer. */
+    record(
+      sent: ReferenceAsk[],
+      states: ReadonlyMap<string, ReferenceStateName>,
+    ) {
+      for (const a of sent) {
+        const key = referenceStateKey(a);
+        const state = states.get(key);
+        if (state && state !== 'unknown') pending.delete(key);
+        else if (!retried.has(key)) pending.set(key, a);
+      }
+    },
+    /** The numbers to ask a second and last time. */
+    retry(): ReferenceAsk[] {
+      const out = [...pending.values()];
+      for (const key of pending.keys()) retried.add(key);
+      pending.clear();
+      return out;
+    },
+  };
 }
