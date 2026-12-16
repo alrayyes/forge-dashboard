@@ -123,25 +123,45 @@ test.describe('the review comments pill (#1335)', () => {
     await expect(p.locator('.dot')).toHaveCount(0);
   });
 
-  test('open threads turn it amber and say how many', async ({ page }) => {
+  test('open threads outline it, with an amber dot and the open count (#5892)', async ({
+    page,
+  }) => {
     await open(page);
 
     const p = pill(page, 'Open');
-    await expect(shown(page, 'Open')).toHaveText('7 · 2 open');
+    await expect(shown(page, 'Open')).toHaveText('2 open');
     await expect(p).toHaveAccessibleName(
       '7 review comments, 2 unresolved threads',
     );
     await expect(p).toHaveClass(/\bopen\b/);
-    // The state is a dot and a different background, not only a class name.
     await expect(p.locator('.dot')).toHaveCount(1);
-    const background = (title: string) =>
-      pill(page, title).evaluate((el) => getComputedStyle(el).backgroundColor);
-    await expect
-      .poll(
-        async () =>
-          (await background('Open')) !== (await background('Resolved')),
-      )
-      .toBe(true);
+    const look = (title: string) =>
+      pill(page, title).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          bg: cs.backgroundColor,
+          border: cs.borderTopColor,
+          width: cs.borderTopWidth,
+        };
+      });
+    // Open: outlined, no fill. Resolved: neither fill nor visible border.
+    const open_ = await look('Open');
+    const quiet = await look('Resolved');
+    expect(open_.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(open_.width).toBe('1px');
+    expect(open_.border).not.toBe('rgba(0, 0, 0, 0)');
+    expect(quiet.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(quiet.border).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('the pill is 28px drawn on desktop (#5892)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+
+    for (const title of ['Open', 'Resolved']) {
+      const box = await pill(page, title).boundingBox();
+      expect(box?.height).toBe(28);
+    }
   });
 
   test('a lone comment and a lone open thread read in the singular', async ({
@@ -216,7 +236,7 @@ test.describe('the review comments pill (#1335)', () => {
     await open(page);
 
     const p = pill(page, 'Busy');
-    await expect(shown(page, 'Busy')).toHaveText('128 · 24 open');
+    await expect(shown(page, 'Busy')).toHaveText('24 open');
     // One client rect per line box of the visible text.
     const lines = await shown(page, 'Busy').evaluate((el) => {
       const range = document.createRange();
@@ -227,9 +247,17 @@ test.describe('the review comments pill (#1335)', () => {
     await expect(p).toBeVisible();
   });
 
-  test(`has no axe-core violations in both themes`, async ({ page }) => {
-    for (const scheme of ['light', 'dark'] as const) {
-      await test.step(`${scheme}`, async () => {
+  test(`has no axe-core violations in both themes, at 1280 and 390`, async ({
+    page,
+  }) => {
+    for (const [scheme, width] of [
+      ['light', 1280],
+      ['dark', 1280],
+      ['light', 390],
+      ['dark', 390],
+    ] as const) {
+      await test.step(`${scheme} ${width}`, async () => {
+        await page.setViewportSize({ width, height: 800 });
         await open(page, scheme);
 
         await expect(pill(page, 'Open')).toBeVisible();
@@ -243,7 +271,7 @@ test.describe('the review comments pill (#1335)', () => {
     }
   });
 
-  test('on a 360px phone the pill is a 44px target, inside the card, with no axe violations', async ({
+  test('on a 360px phone the pill is a 28px pill with a 44px target, inside the card, with no axe violations', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -251,8 +279,18 @@ test.describe('the review comments pill (#1335)', () => {
 
     const p = pill(page, 'Busy');
     await expect(p).toBeVisible();
+    await p.scrollIntoViewIfNeeded();
     const box = await p.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    // Drawn 28px; an ::after reaches the 44px target (#5892).
+    expect(box?.height).toBe(28);
+    const cx = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    for (const dy of [-7, 28 + 7]) {
+      const hit = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.className ?? '',
+        [cx, (box?.y ?? 0) + dy],
+      );
+      expect(String(hit)).toContain('review-pill');
+    }
     const card = await row(page, 'Busy').boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
       (card?.x ?? 0) + (card?.width ?? 0) + 1,
@@ -293,7 +331,7 @@ test.describe('the comment pill says when the latest comment was written (#4539)
     await expect(tipOf(page, 'Open')).toHaveText(text);
     await expect(p).toHaveAccessibleDescription(text);
     // The visible pill and its name are as they were.
-    await expect(shown(page, 'Open')).toHaveText('7 · 2 open');
+    await expect(shown(page, 'Open')).toHaveText('2 open');
     await expect(p).toHaveAccessibleName(
       '7 review comments, 2 unresolved threads',
     );

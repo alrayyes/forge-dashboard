@@ -490,8 +490,11 @@ for (const width of [1280, 1024, 390]) {
             .evaluate((e) => e.getBoundingClientRect().width);
           expect(title).toBeGreaterThanOrEqual(200);
         } else {
+          // The open count alone is narrower now (#5892), so the Merge row's
+          // pill fits beside its chip where the Update branch row's cannot:
+          // at most the chip's line taller.
           expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-            merge + 1,
+            merge + 37,
           );
         }
       });

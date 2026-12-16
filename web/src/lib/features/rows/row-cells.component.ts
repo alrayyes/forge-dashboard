@@ -956,10 +956,11 @@ test('draws the comment pill with its words, count and tip', () => {
   expect(parts[0].tagName).toBe('svg');
   expect(parts[0].getAttribute('aria-hidden')).toBe('true');
   expect(parts[2].getAttribute('aria-hidden')).toBe('true');
-  expect(parts[2].textContent).toBe('3 · 1 open');
+  // The open count alone: the total is in the name and the dialog (#5892).
+  expect(parts[2].textContent).toBe('1 open');
   expect(parts[3].textContent).toBe('3 comments, 1 unresolved thread');
   // No text between the parts, which would join the pill's own words.
-  expect(pill.textContent).toBe('3 · 1 open3 comments, 1 unresolved thread');
+  expect(pill.textContent).toBe('1 open3 comments, 1 unresolved thread');
 
   pill.click();
   expect(opened).toEqual(['review-pill-a']);
@@ -1014,11 +1015,22 @@ test('the comment pill brings its own look', () => {
   expect(style.display).toBe('flex');
   expect(style.columnGap).toBe('6px');
   expect(style.cursor).toBe('pointer');
-  expect(style.borderTopWidth).toBe('0px');
+  // An outline when threads are open, a transparent one of the same width
+  // when not, so the state moves nothing; no fill either way (#5892).
+  expect(style.borderTopWidth).toBe('1px');
+  expect(style.borderTopColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(style.position).toBe('relative');
+  expect(pill.getBoundingClientRect().height).toBe(28);
   expect(getComputedStyle(el.querySelector('.dot') as Element).width).toBe(
     '7px',
   );
+
+  const quiet = drawReview({ reviewComments: 4, unresolvedThreads: null }).pill;
+  const calm = getComputedStyle(quiet);
+  expect(calm.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+  expect(calm.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  expect(quiet.getBoundingClientRect().height).toBe(28);
 });
 
 const merge = {

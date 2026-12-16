@@ -1710,7 +1710,8 @@ section.board:has(
     }
     .row:not(.issue-row) .status-flags .review-pill {
       max-width: 100%;
-      padding-inline: 6px;
+      /* 5px and the 1px border: the 6px it took before the outline (#5892). */
+      padding-inline: 5px;
     }
     .row:not(.issue-row) .status-cell > .wait-slot:empty {
       display: none;

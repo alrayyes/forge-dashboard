@@ -315,7 +315,10 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         expect.soft(row.chip.x, `chip ${row.number} at 390`).not.toBe(0);
       // A chip too wide for the line starts the next one; else it sits
       // exactly where a plain card's does.
-      if (row.chip.x !== 0)
+      // The comment pill is narrower now ("1 open", not "4 · 1 open"), so a
+      // short chip (Conflict) can fit beside the CI pill at 320px where the
+      // plain card's wider Behind chip cannot (#5892).
+      if (row.chip.x !== 0 && !(width === 320 && row.chip.y < plain.y))
         expect
           .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
           .toEqual([plain.x, plain.y]);
@@ -400,6 +403,7 @@ for (const width of [360, 390]) {
       );
     }
     const hit = await row.locator('.review-pill').boundingBox();
-    expect(hit?.height).toBeGreaterThanOrEqual(44);
+    // Drawn 28px; the 44px target is its ::after (#5892).
+    expect(hit?.height).toBe(28);
   });
 }

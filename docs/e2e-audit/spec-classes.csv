@@ -9,7 +9,7 @@ armed-behind-status.spec.ts,28.578,10,3,C,,20.0
 armed-row-large-text.spec.ts,4.23,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,23.626,13,10,A,,5.5
 armed-wait-reason.spec.ts,7.123,4,1,C,,5.3
-audit-log.spec.ts,12.91,24,13,A,web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,5.9
+audit-log.spec.ts,12.91,25,14,A,web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,5.7
 auth-single-user.spec.ts,16.959,16,3,C,,13.8
 auth.spec.ts,1.325,2,2,A,,0.0
 author-choices-per-forge.spec.ts,3.733,5,1,C,,3.0
@@ -308,7 +308,7 @@ rerun-count.spec.ts,12.275,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,9.5
 restarting-banner.spec.ts,15.624,7,2,C,,11.2
 result-bar.spec.ts,9.199,10,6,A,web/src/lib/result-bar.test.ts,3.7
 result-count.spec.ts,7.681,9,7,A,,1.7
-review-comments-pill.spec.ts,13.98,15,7,C,,7.5
+review-comments-pill.spec.ts,13.98,16,8,A,,7.0
 review-requested-pill.spec.ts,1.868,2,1,A,,0.9
 revoke-button-phone.spec.ts,3.937,5,3,A,,1.6
 root-font-size.spec.ts,12.005,7,7,A,,0.0
