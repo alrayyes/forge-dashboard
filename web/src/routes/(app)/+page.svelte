@@ -29,7 +29,7 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
+  import { isRechecking } from "#lib/ui/ci-pill-model.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
@@ -145,9 +145,9 @@
     branchKey,
     type BranchPill,
     countMainBranches,
-    CI_SLOT,
-    SEGMENTED_STATUSES,
     STATUS_LABEL,
+    branchPillModel,
+    branchPill,
     type StatusPill,
     type ForgeFilter,
     rowsToWatch,
@@ -514,6 +514,11 @@
       // A branch has no allowed-actions list: Cancel run is offered for each
       // run the checks name as going.
       cancel: { forge: b.forge, fullName: b.fullName },
+      // The header's pill is the row's own, read from the jobs the dialog lists.
+      pill: (checks) => {
+        const row = latest(b);
+        return branchPillModel(branchPill(row, checks), isRechecking(row));
+      },
       controls: (failed, checks) => {
         dialogChecks = checks;
         liveChecks = { key: rowKey(b), checks };
@@ -1853,27 +1858,19 @@
         <ul class="mb-list" aria-label="Default branches">
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
-            {@const pill = { status: b.status, counts: b.checks }}
+            {@const pill = {
+              status: b.status,
+              counts: b.checks,
+              reportsQueued: b.reportsQueued,
+            }}
+            {@const model = branchPillModel(pill, isRechecking(b))}
             <li
               class="mb-row"
               data-testid="main-branch-row"
               data-status={pill.status}
             >
               <div class="ci-slot mb-status" data-status={pill.status}>
-                {#if CI_SLOT[pill.status]}
-                  {@const slot = CI_SLOT[pill.status]!}
-                  {@const model = ciPillModel({
-                    cls: slot.cls,
-                    glyph: slot.glyphs,
-                    word: STATUS_LABEL[pill.status],
-                    // The short word fits the track; the whole phrase stays in
-                    // the name, as on the pull request rows.
-                    awaiting: pill.status === "awaiting_approval",
-                    counts: pill.counts,
-                    reportsQueued: b.reportsQueued,
-                    segmented: SEGMENTED_STATUSES.has(pill.status),
-                    rechecking: isRechecking(b),
-                  })}
+                {#if model}
                   <!-- The pull request pages' own pill: a native button that
                        opens the pipeline panel, the visible word leading the
                        name (WCAG 2.5.3). A poll changes only what is in the

@@ -1493,6 +1493,7 @@
       paused: updatesPaused,
       draw: () => renderPRBoard(),
       folds: rowFolds,
+      pillFor: (item, fold) => ciModel(item, fold).model,
       rerunState: reruns.state,
       rerunQueued: reruns.queued,
       sendRerun: reruns.send,
@@ -1501,7 +1502,6 @@
       lockedButton: (label, lock) =>
         locks.lockedActionButton(label, lock, undefined, ""),
     });
-
     // ---- what the lists draw for one item, in features/rows ----
     const { pullPart, issuePart, placeAllNotes } = createRowParts({
       view: () => view,
