@@ -34,7 +34,14 @@ export interface WrittenDoc extends UserDoc {
 // The longest a page of USER_DOCS may be, in words.
 export const MAX_WORDS = 500;
 
-export const USER_DOCS: readonly WrittenDoc[] = [];
+export const USER_DOCS: readonly WrittenDoc[] = [
+  {
+    slug: 'why-cant-i-merge-this',
+    title: "Why can't I merge this?",
+    description: 'Each reason a row is blocked or waiting, and what to press.',
+    group: 'merge',
+  },
+];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
   {

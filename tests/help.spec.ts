@@ -51,9 +51,19 @@ test.describe('help', { tag: '@smoke' }, () => {
     );
     await expect(page).toHaveURL(/\/help\/pull-request-actions/);
 
+    // The old address opens the list of its replacements.
+    await page
+      .locator('.legal-body')
+      .getByRole('link', { name: /^Why can't I merge this\?/ })
+      .click();
+    await expect(page).toHaveURL(/\/help\/why-cant-i-merge-this$/);
+    await expect(page.locator('.legal-header h1')).toHaveText(
+      "Why can't I merge this?",
+    );
+    await page.goto('/help/accounts');
     await page.getByRole('link', { name: /^Next:/ }).click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'How Merge is held back',
+      'Set up a GitHub App',
     );
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
@@ -135,6 +145,7 @@ test.describe('help', { tag: '@smoke' }, () => {
           '/help/accounts',
           '/help/webhooks',
           '/help/pull-request-actions',
+          '/help/why-cant-i-merge-this',
         ]) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();
