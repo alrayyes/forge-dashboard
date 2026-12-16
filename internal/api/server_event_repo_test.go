@@ -3,6 +3,7 @@ package api_test
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -217,4 +218,100 @@ func TestServerEventLog_TheMCPToolFiltersByInitiator(t *testing.T) {
 	events, _ := body["events"].([]any)
 	require.Len(t, events, 1)
 	assert.Equal(t, "by_merge", events[0].(map[string]any)["subject"])
+}
+
+func TestServerEventLog_InitiatorCombinesWithTheOtherFiltersByAnd(t *testing.T) {
+	t.Parallel()
+
+	at := time.Now().Add(-time.Minute).Truncate(time.Millisecond)
+	mk := func(subject, repo, initiator string, typ serverevent.Type, ago time.Duration) serverevent.Event {
+		e := serverevent.Event{Type: typ, Subject: subject, At: at.Add(-ago), Attrs: map[string]string{"repo": repo}}
+		if initiator != "" {
+			e.Attrs["initiator"] = initiator
+		}
+
+		return e
+	}
+	srv, cookie, store := eventLog(t)
+	for _, e := range []serverevent.Event{
+		mk("old_user", "acme/widgets", "user", serverevent.TypeForgeCall, time.Hour),
+		mk("new_user", "acme/widgets", "user", serverevent.TypeForgeCall, 0),
+		mk("other_repo", "acme/gadgets", "user", serverevent.TypeForgeCall, 0),
+		mk("other_initiator", "acme/widgets", "auto_merge", serverevent.TypeForgeCall, 0),
+		mk("other_type", "acme/widgets", "user", serverevent.TypeAutomation, 0),
+		mk("no_initiator", "acme/widgets", "", serverevent.TypeForgeCall, 0),
+	} {
+		require.NoError(t, store.Record(t.Context(), e))
+	}
+	since := url.QueryEscape(at.Add(-time.Minute).Format(time.RFC3339))
+
+	for query, want := range map[string][]string{
+		"?initiator=user&repo=acme/widgets":                                     {"old_user", "new_user", "other_type"},
+		"?initiator=user&repo=acme/widgets&type=forge_call":                     {"old_user", "new_user"},
+		"?initiator=user&repo=acme/widgets&type=forge_call&since=" + since:      {"new_user"},
+		"?initiator=none&repo=acme/widgets&type=forge_call":                     {"no_initiator"},
+		"?initiator=none&initiator=auto_merge&repo=acme/widgets&since=" + since: {"other_initiator", "no_initiator"},
+	} {
+		got := readEventLog(t, srv, cookie, query).subjects()
+
+		assert.ElementsMatch(t, want, got, query)
+	}
+}
+
+func TestServerEventLog_AnEmptyInitiatorListIsNoFilterButAnEmptyValueIsRefused(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, initiatorEvent("by_user", "user"), initiatorEvent("by_nobody", ""))
+
+	_, got := record(t, http.MethodGet, srv+eventLogPath+"?initiator=", cookie)
+	assert.Equal(t, http.StatusBadRequest, got.status)
+
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+	for name, args := range map[string]map[string]any{
+		"empty": {"initiator": []string{}, "type": "forge_call"}, "null": {"initiator": nil, "type": "forge_call"},
+		"absent": {"type": "forge_call"},
+	} {
+		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_server_events", Arguments: args})
+
+		require.NoError(t, err, name)
+		require.False(t, result.IsError, name)
+		body, _ := plainStructured(t, result).(map[string]any)
+		events, _ := body["events"].([]any)
+		assert.Len(t, events, 2, name)
+	}
+}
+
+func TestServerEventLog_TheMCPToolRefusesABadInitiator(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, initiatorEvent("by_user", "user"))
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+
+	for name, args := range map[string]map[string]any{
+		"an unknown value":       {"initiator": []string{"robot"}},
+		"one bad among good":     {"initiator": []string{"user", "robot"}},
+		"an empty value":         {"initiator": []string{""}},
+		"with type request":      {"initiator": []string{"user"}, "type": "request"},
+		"none with type request": {"initiator": []string{"none"}, "type": "request"},
+	} {
+		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_server_events", Arguments: args})
+
+		require.NoError(t, err, name)
+		assert.True(t, result.IsError, name)
+	}
+}
+
+func TestServerEventLog_TheMCPDescriptionNamesEveryInitiator(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t)
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+
+	tools, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	for _, tool := range tools.Tools {
+		if tool.Name != "get_server_events" {
+			continue
+		}
+		for _, v := range serverevent.InitiatorValues() {
+			assert.Contains(t, tool.Description, v)
+		}
+	}
 }

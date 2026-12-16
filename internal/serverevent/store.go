@@ -175,6 +175,13 @@ func (s *Store) Prune(ctx context.Context) error {
 // InitiatorNone is the Query.Initiators value for an event with no initiator.
 const InitiatorNone = "none"
 
+// InitiatorValues is every value a Query's Initiators accepts: the initiators
+// forge writes and automations record, then InitiatorNone. The API's checks,
+// the MCP text and the spec's enum all follow it.
+func InitiatorValues() []string {
+	return []string{"user", "auto_merge", "auto_update_branch", "queued_action", "merge_stack", InitiatorNone}
+}
+
 // Query narrows a read. The zero value reads the newest window.
 type Query struct {
 	// Since and Until bound the time range; zero means open.
