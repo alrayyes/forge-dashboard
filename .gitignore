@@ -83,3 +83,7 @@ push-*.log
 
 # Left behind if scripts/lefthook-globs.test.ts is killed mid-run.
 /.scan-probe-*/
+
+# Screenshots `bun run capture-screenshots` writes. They are published to the
+# `screenshots` branch by the nightly workflow, never committed to main.
+/docs/screenshots/

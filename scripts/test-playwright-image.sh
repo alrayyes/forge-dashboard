@@ -9,7 +9,7 @@
 # package.json and bun.lock, lacks a tag and a digest, or differs from another
 # job's image, so a bump of the library can't land with browsers that disagree.
 # WORKFLOWS (space separated), PACKAGE_JSON and LOCKFILE override the files
-# checked. WORKFLOWS must list ci.yml and lighthouse.yml (by file
+# checked. WORKFLOWS must list ci.yml, lighthouse.yml and screenshots.yml (by file
 # name), since the browser jobs are looked up in them; the guard fails if one is
 # missing.
 set -euo pipefail
@@ -17,7 +17,7 @@ set -euo pipefail
 self=$(realpath "${BASH_SOURCE[0]}")
 cd "$(dirname "$self")/.."
 
-workflows=${WORKFLOWS:-.github/workflows/ci.yml .github/workflows/lighthouse.yml}
+workflows=${WORKFLOWS:-.github/workflows/ci.yml .github/workflows/lighthouse.yml .github/workflows/screenshots.yml}
 package_json=${PACKAGE_JSON:-package.json}
 lockfile=${LOCKFILE:-bun.lock}
 
@@ -88,7 +88,7 @@ bun_step_state() { # job block
       else print "ok"
     }' <<<"$1"
 }
-for entry in ci.yml:e2e-shard ci.yml:lighthouse ci.yml:storybook ci.yml:storybook-screenshots ci.yml:component-tests lighthouse.yml:lighthouse; do
+for entry in ci.yml:e2e-shard ci.yml:lighthouse ci.yml:storybook ci.yml:storybook-screenshots ci.yml:component-tests lighthouse.yml:lighthouse screenshots.yml:screenshots; do
   file=${entry%%:*}
   job=${entry#*:}
   path=$(printf '%s\n' $workflows | grep -E "(^|/)$file\$" | head -n1 || true)
@@ -192,7 +192,7 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored() { # name sed-or-perl-command file-to-doctor expected-message-fragment...
     local name=$1 tool=$2 prog=$3 file=$4 want=$5 dir="$tmp/doctored-$((++cases))" rc=0 out
     mkdir "$dir"
-    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml "$dir/"
+    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml .github/workflows/screenshots.yml "$dir/"
     case $tool in
       sed) sed -i -E "$prog" "$dir/$file" ;;
       perl) perl -0pi -e "$prog" "$dir/$file" ;;
@@ -201,7 +201,7 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
       fail "doctoring '$name' changed nothing, so the case proves nothing"
       return
     fi
-    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml" "$self" 2>&1) || rc=$?
+    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml $dir/screenshots.yml" "$self" 2>&1) || rc=$?
     if [ "$rc" -eq 0 ]; then
       fail "the guard passes a workflow with $name"
     elif ! grep -Fq -- "$want" <<<"$out"; then
@@ -211,13 +211,13 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored_ok() { # name sed-command file: a harmless edit the guard must still accept
     local name=$1 prog=$2 file=$3 dir="$tmp/doctored-$((++cases))" out
     mkdir "$dir"
-    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml "$dir/"
+    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml .github/workflows/screenshots.yml "$dir/"
     sed -i -E "$prog" "$dir/$file"
     if cmp -s ".github/workflows/$file" "$dir/$file"; then
       fail "doctoring '$name' changed nothing, so the case proves nothing"
       return
     fi
-    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml" "$self" 2>&1) || fail "the guard rejects a workflow with $name: $out"
+    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml $dir/screenshots.yml" "$self" 2>&1) || fail "the guard rejects a workflow with $name: $out"
   }
   check_step='        run: bash scripts/check-image-bun.sh'
   doctored "an if on the Bun check" sed "s|^$check_step\$|        if: false\n&|" ci.yml "has an 'if' or 'continue-on-error'"
@@ -250,7 +250,7 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored "an if on the scheduled workflow's Bun check" sed "s|^$check_step\$|        if: false\n&|" lighthouse.yml "has an 'if' or 'continue-on-error'"
   doctored "bun install before the scheduled workflow's Bun check" perl 's/^(      - name: the image.s bun)/      - run: bun install --frozen-lockfile\n$1/m' lighthouse.yml "runs the Bun check after"
   doctored "a job-level continue-on-error in the scheduled workflow" perl "$(job_coe lighthouse true)" lighthouse.yml "job-level 'continue-on-error'"
-  if out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS=".github/workflows/ci.yml" "$self" 2>&1); then
+  if out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS=".github/workflows/ci.yml .github/workflows/screenshots.yml" "$self" 2>&1); then
     fail "the guard passes when WORKFLOWS leaves out lighthouse.yml"
   elif ! grep -Fq "no workflow named lighthouse.yml" <<<"$out"; then
     fail "the guard fails without lighthouse.yml without naming it (got: ${out:-nothing})"

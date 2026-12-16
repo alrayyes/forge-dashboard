@@ -305,19 +305,21 @@ fails the `changes` job when an image's version differs from `package.json` or
 `bun.lock`, when two jobs use different images, or when a job loses its
 container options (`--ipc=host` and `--init`, which Playwright's Docker guide
 recommends) or its bun check (`scripts/check-image-bun.sh`), so a Playwright
-bump changes `package.json`, `bun.lock` and the image lines in `ci.yml` and
-`lighthouse.yml` together. The check must be a plain step with no `if` or
-`continue-on-error: true`, placed before any step that mentions bun or
-Playwright (including `setup-bun`). The e2e and Lighthouse jobs must not set
-`continue-on-error` on the job either, since that would hide a failed check. The
-guard reads `image:` and `options:` only from the job's own `container:` block.
-It doesn't check that a digest belongs to its tag; that takes a registry call.
+bump changes `package.json`, `bun.lock` and the image lines in `ci.yml`,
+`lighthouse.yml` and `screenshots.yml` together. The check must be a plain step
+with no `if` or `continue-on-error: true`, placed before any step that mentions
+bun or Playwright (including `setup-bun`). The e2e and Lighthouse jobs must not
+set `continue-on-error` on the job either, since that would hide a failed
+check. The guard reads `image:` and `options:` only from the job's own
+`container:` block. It doesn't check that a digest belongs to its tag; that
+takes a registry call.
 
 On a Dependabot pull request that moves `@playwright/test`, the
 `pin-playwright-image` workflow updates the image pin for you. It reads the
 version from `package.json`, looks up the digest of `ci-playwright:<version>`
-and rewrites the image lines in `ci.yml` and `lighthouse.yml`. Then it checks it
-changed only those two files and the expected five and one lines. It pushes one
+and rewrites the image lines in `ci.yml`, `lighthouse.yml` and `screenshots.yml`.
+Then it checks it changed only those three files and the expected five, one and
+one lines. It pushes one
 commit as `github-actions[bot]` with the `RELEASE_TOKEN` secret so the new head
 gets CI, and comments on the pull request. `RELEASE_TOKEN` only needs to be a
 Dependabot secret (`gh secret set RELEASE_TOKEN --app dependabot`), and it needs
@@ -493,6 +495,45 @@ forge is seeded there: before the first read the page names none, and it claims
 nothing about what a forge can do. A unit or component test that needs the
 shipped forges calls `teachShippedForges()` from `web/src/lib/forges-fixture.ts`
 in a `beforeEach`, which registers them from the generated fixture.
+
+### The README screenshots
+
+The pictures in the README are screenshots of the real interface with made-up
+data: `scripts/capture-screenshots.ts` registers a throwaway owner on a fresh
+binary, then answers every API call a page reads with fictional repositories,
+people and tokens, so nothing real can reach an image. The mock bodies come from
+the same `tests/*-helper.ts` builders the end-to-end specs use. The pictures
+aren't committed to `main`, because a PNG stays in history for good. The
+`screenshots` workflow runs every night (and by hand with
+`gh workflow run screenshots.yml`), builds the app, runs the script, shrinks the
+images with ImageMagick and force-pushes them as one commit to the orphan
+`screenshots` branch. Only that branch is written to, with the job's own
+`GITHUB_TOKEN`. The README links to the files on that branch.
+
+It doesn't run on pull requests: it needs the web build, the Go build and a
+browser, a few minutes of a runner for a result that only matters when a page
+changes. The script waits for each page's content by role or visible text and
+exits 1, naming the shot, when it doesn't appear. So a renamed button or heading
+fails the nightly run, which shows as a red check on `main` within a day, rather
+than shipping a stale picture. When you rename something a page shot waits for,
+fix the script in the same pull request.
+
+To run it yourself, against an empty server, since the first visit registers the
+owner:
+
+```bash
+bun run build:web
+go build -o forge-dashboard ./cmd/forge-dashboard
+ADDR=:8080 RP_ID=localhost RP_ORIGIN=http://localhost:8080 \
+  DB_PATH="$(mktemp -d)/forge-dashboard.db" \
+  ENCRYPTION_KEY="$(openssl rand -base64 32)" ./forge-dashboard &
+BASE_URL=http://localhost:8080 bun run capture-screenshots
+```
+
+The images land in `docs/screenshots/`, which git ignores (`OUT_DIR` changes
+it). Open each one before you trust it: the text should be legible and no real
+name should appear. Stop the server and start a new one with a new database to
+run it again.
 
 ## Which tier a test goes in
 
