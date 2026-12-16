@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.35.0](https://github.com/alrayyes/forge-dashboard/compare/v18.34.0...v18.35.0) (2026-12-16)
+
+
+### Features
+
+* **help:** pictures in Help pages, embedded in the binary ([#7604](https://github.com/alrayyes/forge-dashboard/issues/7604)) ([2d98214](https://github.com/alrayyes/forge-dashboard/commit/2d98214ec888bf5ebe1c2c98a4ef2b3495b2da09))
+
 ## [18.34.0](https://github.com/alrayyes/forge-dashboard/compare/v18.33.0...v18.34.0) (2026-12-16)
 
 
