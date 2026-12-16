@@ -540,13 +540,16 @@ run it again.
 A Help page answers one task for one reader, in 500 words or fewer.
 
 1. Write `docs/<slug>.md`. Start with `# Title`, then plain sentences. No source
-   paths, no ticket numbers, no images yet.
+   paths, no ticket numbers.
 2. Add it to `USER_DOCS` in `web/src/lib/help/docs-list.ts` with a `title`, a
    `description` and its `group`: `connect`, `merge`, `fix` or `understand`. The
    index shows the page under that group, and shows the group once it has a
    page.
 3. Run `bun run lint:help`. It fails on a page over 500 words and names it: split
    the page instead of raising the limit.
+
+A picture is embedded in the binary, as WebP, with alt text. The way pictures
+are made is described where the script lives.
 
 When pages replace a long one, write all of them first. Then delete the long
 file, take it out of `LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with
@@ -725,13 +728,17 @@ skipped without a word.
   (`web/src/routes/(app)/settings`) is where the signed-in owner sets
   their tokens and theme. There is no admin page.
 - Help (`/help`) is an index of four task groups (Get connected, Merge pull
-  requests, Fix a problem, Understand the board), built from the files in
-  `docs/` that `web/src/lib/help/docs-list.ts` names, read at build time. A
-  group shows only once it has a written page. The index ends with a link to the
-  full docs on GitHub. Every other file under `docs/` is excluded in that list
-  too, and `bun run lint:help` fails on a new one that is on neither list. A
-  link from one of these docs to a page Help doesn't ship shows as plain text,
-  and Help can't show images yet. See "Add a Help page" below.
+  requests, Fix a problem, Understand the board), built from the short pages
+  that `USER_DOCS` in `web/src/lib/help/docs-list.ts` names, read at build time.
+  They are written for the app, not cut from the long docs. A group shows only
+  once it has a written page. Long pages wait in `LEGACY_DOCS` until all their
+  replacements exist. The index ends with one link to the full docs on the code
+  host, the only one: Help fetches nothing from a host. Every other file under
+  `docs/` is excluded in that list, and `bun run lint:help` fails on a new one
+  that is on neither list. A link from a Help page to a page Help doesn't ship
+  shows as plain text. Pictures are embedded in the binary, because the CSP
+  allows images from `'self'` only. See "Add a Help page" below and
+  [the decision](docs/adr/0003-help-is-short-pages-written-for-the-app.md).
 - `web/src/lib` is moving into layers, and code in them imports only downward:
   routes, then `features/<name>`, then `data` or `ui`. A feature has one entry
   file, `index.ts`, which every importer uses, and imports no other feature and
