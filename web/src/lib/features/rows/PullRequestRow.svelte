@@ -40,6 +40,7 @@
     armed,
     actions,
     autoMerge,
+    autoUpdate,
     mergeAction,
     chips,
     status,
@@ -130,6 +131,7 @@
       {armed}
       {actions}
       {autoMerge}
+      {autoUpdate}
       {mergeAction}
       {chips}
       {status}

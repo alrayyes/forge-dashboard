@@ -9,9 +9,9 @@
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
-  import ClosedTag from "./ClosedTag.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
+  import StateIcon from "./StateIcon.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -33,6 +33,7 @@
     milestoneOpens,
     closed = false,
     closedBy,
+    state,
     keyAttr = "data-issue-key",
     ...title
   }: Omit<TitleProps, "item"> & {
@@ -59,11 +60,13 @@
       ComponentProps<typeof MilestoneChip>,
       "onOpenIssue" | "onOpenLinked"
     >;
-    /** A closed issue (the milestone dialog): a Closed tag in words, the title
-     * struck through and dimmed. */
+    /** A closed issue (the milestone dialog): the title struck through and
+     * dimmed. Its state is the row's icon. */
     closed?: boolean;
     /** The pull request that closed it, a link, with no pipeline. */
     closedBy?: LinkPillModel;
+    /** The state icon at the row's start (the milestone dialog). */
+    state?: "progress" | "open" | "closed";
     /** The attribute the key is written to. A second list on the page names
      * its own, so the board never finds a row that is not its own. */
     keyAttr?: string;
@@ -74,13 +77,13 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}>{#if state}<span class="row-state" data-state={state}><StateIcon {state} /></span>{/if}<RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
       {item}
       {titleHover}
-    />{#if closed}<ClosedTag />{/if}{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+    />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}
@@ -103,3 +106,21 @@
       {dated}
       {titleHover}
     /><div class="empty-cell"></div></div><div class="go">→</div></div>{/if}
+
+<style>
+  /* A closed row's text is dimmed and its title struck through; the state
+     icon at the row's start says it in shape. */
+  :global(.row.is-closed .title-text),
+  :global(.row.is-closed .author),
+  :global(.row.is-closed .repo-name) {
+    color: var(--ink-3);
+  }
+  :global(.row.is-closed .title-text) {
+    text-decoration: line-through;
+    text-decoration-color: var(--ink-3);
+  }
+  :global(.row.is-closed .title-text .num) {
+    text-decoration: none;
+    display: inline-block;
+  }
+</style>
