@@ -17,6 +17,14 @@
   import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
+  import {
+    readReferenceStates,
+    referenceName,
+    referenceStateKey,
+    stateWord,
+    type ReferenceAsk,
+    type ReferenceStateName,
+  } from "#lib/reference-states.js";
   import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
@@ -871,6 +879,41 @@
     return repo ? `${repo.replace(/\/$/, "")}/issues/${number}` : null;
   }
 
+  // A number whose item is closed or merged is struck through (#6151). One
+  // request asks for the numbers of the page shown that no earlier request
+  // asked for; an answer that does not come leaves them plain.
+  let refStates = $state<Record<string, ReferenceStateName>>({});
+  const refAsked = new Set<string>();
+  const refKey = (b: MainBranch, number: number) =>
+    referenceStateKey({
+      forge: b.forge,
+      repo: b.fullName,
+      number,
+    } as ReferenceAsk);
+
+  $effect(() => {
+    const fresh: ReferenceAsk[] = [];
+    for (const b of shown.rows) {
+      if (!b.commit) continue;
+      for (const part of splitRefs(b.commit.subject)) {
+        if (!part.number || !itemUrl(b, part.number)) continue;
+        const key = refKey(b, part.number);
+        if (refAsked.has(key)) continue;
+        refAsked.add(key);
+        fresh.push({
+          forge: b.forge,
+          repo: b.fullName,
+          number: part.number,
+        } as ReferenceAsk);
+      }
+    }
+    if (fresh.length === 0) return;
+    void readReferenceStates(fresh).then((got) => {
+      if (got.size > 0)
+        refStates = { ...refStates, ...Object.fromEntries(got) };
+    });
+  });
+
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
   // number, so focus falls back to the repository link.
@@ -1388,6 +1431,11 @@
       min-height: 24px;
       color: var(--ink);
       text-decoration: underline;
+    }
+    /* A done item's number: struck through and still underlined, so it reads
+       as a link. The word is in its accessible name. */
+    .mb-ref.ref-struck {
+      text-decoration-line: underline line-through;
     }
     @media (width <= 760px) {
       .mb-ref {
@@ -2066,13 +2114,16 @@
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
   {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
       ? itemUrl(b, part.number)
-      : null}{#if url}<a
+      : null}{@const done = stateWord(
+      part.number ? refStates[refKey(b, part.number)] : undefined,
+    )}{#if url}<a
         id="commit-ref-{domRowKey(b)}-{i}"
         class="mb-ref"
+        class:ref-struck={done}
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="{part.text} in {b.fullName}, open details"
+        aria-label={referenceName(part.text, done, b.fullName)}
         data-ref-repo={b.fullName}
         data-ref-number={part.number}
         data-ref-url={url}

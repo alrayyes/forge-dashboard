@@ -21,6 +21,13 @@
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks } from "#lib/in-app-links.js";
+  import {
+    askedBy,
+    markReferences,
+    readReferenceStates,
+    referenceStateKey,
+    type ReferenceStateName,
+  } from "#lib/reference-states.js";
 
   // One entry per release in CHANGELOG.md, written to /changelog.json at
   // build time by scripts/changelog-json.ts (#813). This page makes no
@@ -109,6 +116,35 @@
   // A render that failed is asked for again a few seconds later, for as long
   // as the page is open.
   $effect(() => () => requestNotes.stop());
+
+  // A number whose item is closed or merged is struck through (#6151). One
+  // request asks for every number on the cards drawn that no earlier request
+  // asked for, so a long history is never a request for each number. An
+  // answer that does not come leaves the numbers plain.
+  const refStates = new Map<string, ReferenceStateName>();
+  const refAsked = new Set<string>();
+  const noteLinks = () => [
+    ...document.querySelectorAll<HTMLAnchorElement>(
+      ".release-notes a[data-ref-repo][data-ref-number]",
+    ),
+  ];
+  $effect(() => {
+    void rendered;
+    void cards;
+    const forge = project?.forge;
+    if (!forge) return;
+    void tick().then(async () => {
+      markReferences(noteLinks(), forge, refStates);
+      const fresh = askedBy(noteLinks(), forge).filter(
+        (a) => !refAsked.has(referenceStateKey(a)),
+      );
+      if (fresh.length === 0) return;
+      for (const a of fresh) refAsked.add(referenceStateKey(a));
+      for (const [key, state] of await readReferenceStates(fresh))
+        refStates.set(key, state);
+      markReferences(noteLinks(), forge, refStates);
+    });
+  });
 
   // A plain click or tap on a reference opens the item's read-only dialog at
   // once, and the dialog reads the forge itself, so it says when it cannot

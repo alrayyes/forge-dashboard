@@ -5,6 +5,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // Specs run against a server of their own with one signed-in user and a reset
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
+  '**/sticky-head-focus.spec.ts',
   '**/section-header.spec.ts',
   '**/install-app.spec.ts',
   '**/safe-areas.spec.ts',
@@ -251,6 +252,7 @@ const singleUserSpecs = [
   '**/audit-log.spec.ts',
   '**/changelog.spec.ts',
   '**/changelog-reference-dialogs.spec.ts',
+  '**/struck-reference-numbers.spec.ts',
   '**/ci-pill-actions.spec.ts',
   '**/close-neutral.spec.ts',
   '**/copy-failure.spec.ts',
@@ -383,6 +385,7 @@ const singleUserSpecs = [
   '**/pulls-dialog-close-fallback.spec.ts',
   '**/popup-focus-fallback-sites.spec.ts',
   '**/repositories-table-reflow.spec.ts',
+  '**/avatar-sizes.spec.ts',
   '**/avatar-placeholder-edge.spec.ts',
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
