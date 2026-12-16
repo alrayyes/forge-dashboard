@@ -29,6 +29,14 @@ describe('parseSignInReturn', () => {
     });
   });
 
+  test('a rejected link after a forge sign-in says to sign in again', () => {
+    const back = parseSignInReturn('?error=needs_reconnect&forge=github');
+    expect(back.forge).toBe('github');
+    expect(back.message).toBe(
+      'You are signed in, but the forge rejected the saved connection. Use Sign in again below to reconnect it.',
+    );
+  });
+
   test('a failed app creation is left to the app card, which says what to do', () => {
     for (const code of [
       'app_creation_failed',
