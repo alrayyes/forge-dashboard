@@ -117,7 +117,7 @@ test.describe('Releases page (#1107)', () => {
     await expect(waiting).not.toContainText('Waiting for CI');
   });
 
-  test('a release that is behind offers Update branch and says why nothing else will update it, and the page has no axe violations at desktop and phone width', async ({
+  test('a release that is behind offers Update branch, and the page has no axe violations at desktop and phone width', async ({
     page,
   }) => {
     await mockDashboard(page, [
@@ -131,9 +131,8 @@ test.describe('Releases page (#1107)', () => {
     await expect(
       row.getByRole('button', { name: 'Update branch' }),
     ).toBeVisible();
-    await expect(row).toContainText(
-      "release-please won't update this pull request",
-    );
+    // The row says it once, in its status; no standing paragraph (#5894).
+    await expect(row.locator('.release-behind-note')).toHaveCount(0);
     // The live Update branch is the signal, so the row has no badge too.
     await expect(row.locator('.attr-chip.behind')).toHaveCount(0);
 

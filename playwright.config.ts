@@ -215,6 +215,7 @@ const singleUserSpecs = [
   '**/refresh-interval.spec.ts',
   '**/release-pr-behind.spec.ts',
   '**/releases-page.spec.ts',
+  '**/releases-rows.spec.ts',
   '**/renovate-rebase-requested.spec.ts',
   '**/review-comments-pill.spec.ts',
   '**/row-failure-lines.spec.ts',
