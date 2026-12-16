@@ -729,8 +729,18 @@
 
 {#snippet controls(f: AuditFilters, live: boolean)}
   {@const err = live ? rangeError : draftError}
+  <FilterGroup label="Outcome" id="audit-outcome">
+    {#each outcomes as [value, name] (value)}
+      <FilterPill
+        pressed={f.outcome === value}
+        onclick={() => setOutcome(f, value, live)}
+      >
+        {name}
+      </FilterPill>
+    {/each}
+  </FilterGroup>
   {#if view.tab === "actions"}
-    <FilterGroup label="Action" id="audit-action">
+    <FilterGroup label="Event" id="audit-action">
       <FilterPill
         pressed={f.groups.length === 0}
         onclick={() => setGroups(f, [], live)}
@@ -748,16 +758,6 @@
       {/each}
     </FilterGroup>
   {/if}
-  <FilterGroup label="Outcome" id="audit-outcome">
-    {#each outcomes as [value, name] (value)}
-      <FilterPill
-        pressed={f.outcome === value}
-        onclick={() => setOutcome(f, value, live)}
-      >
-        {name}
-      </FilterPill>
-    {/each}
-  </FilterGroup>
   <FilterGroup label="When" id="audit-when">
     {#each [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["custom", "Custom…"]] as const as [value, name] (value)}
       <FilterPill
