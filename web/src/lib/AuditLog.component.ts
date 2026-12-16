@@ -1363,8 +1363,21 @@ test('an unknown severity is a neutral pill that keeps a phone row inside the pa
   serve({ events: [event(1, { severity: long })], cut: false });
   render(AuditLog);
   await expect.element(page.getByTitle(long)).toBeVisible();
-  const pillEl = document.querySelector('.pill.tone-neutral') as HTMLElement;
-  expect(pillEl.querySelector('svg path')).not.toBeNull();
   const root = document.documentElement;
-  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  const pillEl = document.querySelector('.pill.tone-neutral') as HTMLElement;
+  // The tag glyph, not just any path: the other shapes draw other outlines.
+  const paths = pillEl.querySelectorAll('svg path');
+  expect(paths).toHaveLength(1);
+  expect(paths[0].getAttribute('d')).toBe(
+    'M2.5 8.5V3a.5.5 0 0 1 .5-.5h5.5l5 5-5.5 5.5z',
+  );
+  // The table scrolls inside its card, so the page width proves nothing. The
+  // pill itself stops at 12rem and its text is what gets cut.
+  const rem = Number.parseFloat(getComputedStyle(root).fontSize);
+  expect(pillEl.getBoundingClientRect().width).toBeLessThanOrEqual(
+    12 * rem + 0.5,
+  );
+  const text = pillEl.querySelector('.pill-text') as HTMLElement;
+  expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+  expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
 });
