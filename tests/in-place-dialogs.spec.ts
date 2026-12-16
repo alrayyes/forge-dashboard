@@ -240,7 +240,7 @@ test.describe('a linked pull request pill on the Issues page', () => {
 
     const pill = linkedPill(page, 1);
     await expect(pill).toHaveAccessibleName(
-      'closes #12, pull request, closes this issue',
+      'Fixed by #12, pull request, closes this issue',
     );
     await pill.click();
 

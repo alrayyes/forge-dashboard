@@ -374,15 +374,19 @@ Closed issues are never part of the feed or the snapshot.
 
 ## Pull requests that close an issue
 
-An issue that an open pull request is set to close shows a small link after its
-title and labels: the pull request's number with a hash sign, followed by
-`draft` when it is a draft. A pull request in another repository than the
-issue's adds the repo name before the number. Screen readers hear "Pull
-request", the number, "draft" when it is one, and "closes this issue". While
-its checks run, the link also shows the pipeline's word, its count (such as
-12/44) and the fill that grows with it, as the pull request's own row does, and
-the same in the issue's pop-up and the pull request's. A pull request with no
-checks keeps the plain link. A pull
+An issue that an open pull request is set to close shows the words **Fixed by**
+after its title and labels, then a small link for each pull request: its number
+with a hash sign, followed by `draft` when it is a draft. A pull request in
+another repository than the issue's adds the repo name before the number. A
+pull request that only references the issue goes behind **Refs** instead. Each
+word is said once for its links. Screen readers hear "Fixed by", the number,
+"draft" when it is one, the pipeline's state and "pull request, closes this
+issue". Once its checks have a state, the link ends in a glyph in the state's
+colour (a check for passed, a cross for failed, an arc for running) with the
+state in words for a screen reader, so colour is never the only cue. The pop-up
+draws the pipeline in full, with its count (such as 12/44) and the fill that
+grows with it, as the pull request's own row does. A pull request with no
+checks has no glyph. A pull
 request counts when its description closes the issue with a keyword such as
 "closes" or "fixes" and it aims at its repo's default branch, the same rule the
 pull request page uses for the issues it lists.
@@ -468,11 +472,9 @@ don't show them. Pull requests that reference the issue are on the rows, after
 the closing pills, and in the Related band under "Referenced by". A row shows
 two of several and a count that opens the rest, and the band shows six and a
 "+N more" toggle that folds back. A pill on a row starts with a bold word that
-says how the pull request is linked: `closes #12` closes the issue when it
-merges, and `refs #12` only references it. The two are drawn alike, and a draft
-of either has a dashed border.
-A long repository name is cut short, and a pipeline that still doesn't fit moves
-to a second line inside the pill.
+says how the pull request is linked: **Fixed by** closes the issue when it
+merges, and **Refs** only references it. The two are drawn alike, and a draft
+of either has a dashed border. A long repository name is cut short.
 In the pop-up's Related band every pull request pill says its state in words,
 "PR #N · Open", "· Merged" or "· Closed" ("· Draft" for an open draft), so a
 pill under "Closed by" doesn't read as if it closes something itself. The word

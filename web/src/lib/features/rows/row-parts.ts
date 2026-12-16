@@ -457,13 +457,21 @@ export function createRowParts(page: RowPartsPage) {
         number: issue.number,
       },
       pills: [
-        linkedRow(key, issue.repo, issue.linkedPullRequests, linkedCi),
+        linkedRow(
+          key,
+          issue.repo,
+          issue.linkedPullRequests,
+          linkedCi,
+          'closes',
+          true,
+        ),
         linkedRow(
           `${key}:refs`,
           issue.repo,
           issue.referencedByPullRequests,
           linkedCi,
           'refs',
+          true,
         ),
       ],
       onOpenLinked: openLinkedPullRequest,
