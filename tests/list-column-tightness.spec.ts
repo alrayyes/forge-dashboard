@@ -259,6 +259,10 @@ for (const p of PAGES) {
 test('a wait chip arriving or going moves no column and no row', async ({
   page,
 }) => {
+  // A waiting row draws two switches (Auto-merge and Auto-update, #5886), so
+  // the action column is as wide for it as for a running row. The quiet list
+  // holds an armed running row for that reason: only the chip may differ.
+  const RUNNING = { ...ARMED, checks: undefined };
   const quiet = {
     ...PAGES[0],
     rows: [
@@ -266,7 +270,7 @@ test('a wait chip arriving or going moves no column and no row', async ({
         ...PLAIN,
         title: 'a title close to the end of a line '.repeat(2),
       }),
-      row(2, PLAIN),
+      row(2, RUNNING),
     ],
   };
   const chipped = { ...quiet, rows: [quiet.rows[0], row(2, WAITING)] };
