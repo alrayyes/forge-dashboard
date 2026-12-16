@@ -236,10 +236,6 @@ const codes: [string, string][] = [
     'not_available',
     `${first.label} sign-in isn't available right now. Use a passkey.`,
   ],
-  [
-    'needs_reconnect',
-    `Reconnect ${first.label} in Settings from a signed-in device.`,
-  ],
   ['no_account', 'Register a passkey first.'],
   ['exchange_failed', `${first.label} sign-in isn't available right now.`],
   ['account_unreadable', `${first.label} sign-in isn't available right now.`],

@@ -277,7 +277,8 @@ func TestAuthOAuthCallback_AccountReadRefused_IsAccountUnreadable(t *testing.T) 
 }
 
 // The visitor just authorised as the linked account, so a stored link the forge
-// has rejected is no reason to turn them away.
+// has rejected is no reason to turn them away. Settings then says it needs
+// reconnecting.
 func TestAuthOAuthCallback_LinkTheForgeRejected_StillStartsASession(t *testing.T) {
 	t.Parallel()
 	c := signInReady(t)
@@ -286,7 +287,7 @@ func TestAuthOAuthCallback_LinkTheForgeRejected_StillStartsASession(t *testing.T
 
 	resp := f.finish(t)
 
-	assert.Equal(t, "/", resp.Header.Get("Location"))
+	assert.Equal(t, "/settings.html?error=needs_reconnect&forge=github#connections", resp.Header.Get("Location"))
 	assert.NotNil(t, cookieNamed(resp, "forge_dashboard_session"))
 }
 

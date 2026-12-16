@@ -609,7 +609,13 @@ token pair replaces the connection's, because Forgejo
 retires the old refresh token at every
 sign-in. When that is the account you linked and allowed, a session starts and
 the browser goes on to the page it asked for. Otherwise it lands on the login
-page with the reason in the URL, and no session starts.
+page with the reason in the URL, and no session starts. A link the forge has
+rejected (a revoked or expired token) never stops the sign-in: you just proved
+who you are there, so a session starts, and you can't be locked out. The browser
+goes to Settings instead of the page it asked for, with `?error=needs_reconnect`,
+and the connection's card says the saved connection was rejected and to use
+**Sign in again**. A Forgejo sign-in on the linked account replaces the link
+itself, so only a GitHub link is left to reconnect.
 
 ### The issuer on the callback
 
@@ -661,8 +667,8 @@ focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
 `no_account`, `exchange_failed`, `account_unreadable`, `forge_unreachable`,
 `rate_limited` or `internal`. The `not_linked` sentence is the same for every
 mismatch and never names the account that tried. `forge_unreachable` means the
-forge didn't answer, or answered with a server error. The page also has a
-sentence for `needs_reconnect`, which the server doesn't send.
+forge didn't answer, or answered with a server error. `needs_reconnect` isn't
+one of these: it never refuses a sign-in, and goes to Settings, as above.
 
 A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)

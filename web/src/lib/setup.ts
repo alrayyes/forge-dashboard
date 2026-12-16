@@ -23,6 +23,10 @@ const ERROR_MESSAGES: Record<string, string> = {
     'The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again.',
   account_unreadable:
     'The sign-in worked but the account could not be read, so nothing was saved. Try again.',
+  // Not a failure: the forge sign-in worked and the session started, but the
+  // connection stored for it was rejected by the forge earlier.
+  needs_reconnect:
+    'You are signed in, but the forge rejected the saved connection. Use Sign in again below to reconnect it.',
   save_failed:
     'Something went wrong saving the link. Nothing was saved. Try again.',
   not_connected: 'Authorize first, then install the app. Nothing was saved.',
