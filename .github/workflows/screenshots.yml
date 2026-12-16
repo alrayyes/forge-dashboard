@@ -1,0 +1,102 @@
+# The README's screenshots, rebuilt every night (#7547). They live on an orphan
+# `screenshots` branch and never on main: a committed PNG stays in history for
+# good, and the old docs/screenshots directory grew it by hundreds of
+# megabytes (#7076). Each run force-pushes one fresh commit to that branch, so
+# the branch never has more than one commit and the old pictures are dropped.
+#
+# There is no pull_request or push trigger on purpose. The capture builds the
+# web app and the binary and drives a browser, which is too heavy to run on
+# every pull request. Instead a failed nightly run is a red check on the
+# default branch, which the dashboard shows, so a renamed button or heading
+# that the script waits for is caught within a day (scripts/capture-screenshots.ts
+# exits 1 and names each shot that failed).
+#
+# The image lines are checked by scripts/test-playwright-image.sh and repinned
+# by pin-playwright-image.yml.
+name: screenshots
+
+on:
+  schedule:
+    # Every night, off the hour, when GitHub's scheduler is less busy.
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: 0
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Only this job can write, and only to the `screenshots` branch (the last
+    # step pushes nothing else).
+    permissions:
+      contents: write
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.66.0@sha256:0d4b8b5734db045c71f169a51f4587332d127a02bfe1b38d524f96d334784cf8
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - run: go build -o forge-dashboard ./cmd/forge-dashboard
+      - name: capture the pages against a real binary
+        env:
+          ADDR: ":8080"
+          GITHUB_TOKEN: ""
+          FORGEJO_URL: ""
+          FORGEJO_TOKEN: ""
+          DB_PATH: "./tmp-screenshots-data/forge-dashboard.db"
+          RP_ID: "localhost"
+          RP_ORIGIN: "http://localhost:8080"
+          BASE_URL: "http://localhost:8080"
+          OUT_DIR: "screenshots-out"
+        run: |
+          ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          export ENCRYPTION_KEY
+          ./forge-dashboard &
+          echo $! > server.pid
+          npx wait-on http://localhost:8080/healthz
+          status=0
+          bun run capture-screenshots || status=$?
+          kill "$(cat server.pid)"
+          exit "$status"
+      # The pictures are screenshots of fixture data, so a lossy pass is fine
+      # (the repo's image rule). ImageMagick is in the image, so the pass
+      # reduces the palette to 128 colours and strips metadata.
+      - name: compress the images
+        run: |
+          set -euo pipefail
+          cd screenshots-out
+          before=$(du -sk . | cut -f1)
+          mogrify -strip -dither None -colors 128 \
+            -define png:compression-level=9 -define png:compression-filter=5 *.png
+          echo "screenshots: ${before} KiB before, $(du -sk . | cut -f1) KiB after"
+      - name: publish to the screenshots branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # A fresh repository holding only the images, so the branch is one
+          # commit with no history. The container's checkout belongs to another
+          # user, hence the safe.directory-free fresh init.
+          cd screenshots-out
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "chore: screenshots for ${GITHUB_SHA::7}"
+          # The token goes in a header, never in the URL, and is masked.
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --force "https://github.com/${REPO}.git" HEAD:refs/heads/screenshots
