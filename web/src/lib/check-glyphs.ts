@@ -1,8 +1,9 @@
 // The glyphs a CI state or outcome is drawn with (#1473, #1563): the same
 // shapes as the pull request row's CI slot, so a status reads the same on
 // every page. Static markup, never built from forge data. The class names
-// (`check-glyph check-glyph-<name>`) carry the styles in style.css, including
-// the spinning arc and the still clock for prefers-reduced-motion.
+// (`check-glyph check-glyph-<name>`) are painted by CheckGlyphs.svelte, which
+// owns the outline, the spinning arc and the still clock for
+// prefers-reduced-motion. A container sets only the size and the colour.
 
 export type CheckGlyph = { name: string; body: string };
 
