@@ -1,0 +1,25 @@
+name: repeat
+on:
+  push:
+    branches: ["tmp/7557-repeat"]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.66.0@sha256:0d4b8b5734db045c71f169a51f4587332d127a02bfe1b38d524f96d334784cf8
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - run: go build -tags e2e -o forge-dashboard ./cmd/forge-dashboard
+      - name: repeat the spec
+        env:
+          E2E_BINARY: "${{ github.workspace }}/forge-dashboard"
+        run: bunx playwright test tests/dialog-chain-close-focus.spec.ts --project=single-user --retries=0 --repeat-each=20 --grep "does not hold leaves nothing behind" --reporter=line

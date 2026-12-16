@@ -610,7 +610,13 @@ for (const width of [1280, 390]) {
       await prDialog(page).locator('.closing-issue').first().click();
       await expect(issueDialog(page)).toBeVisible();
       await issueDialog(page).locator('.linked-pr', { hasText: '#9' }).click();
-      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      // The issue's dialog closes first, and the pop-up for #9 opens only once
+      // the lookup answers. A bare count of one passes on the issue's dialog
+      // still closing, and Escape then lands in the gap before the pop-up
+      // exists (#7557): wait for the pop-up itself.
+      await expect(
+        page.locator('dialog[open]', { hasText: 'Pull request #9' }),
+      ).toHaveCount(1);
       await closeAndSettle(page);
       await expect(page.locator('dialog[open]')).toHaveCount(0);
 
