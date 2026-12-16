@@ -12,6 +12,11 @@
 import { avatarSrc, noteImageFailed } from './avatar';
 import { labelChipStyle } from './label-color';
 import { labelKey } from './label-name';
+import type { MilestoneCounts } from './ui/milestone-counts.js';
+import {
+  milestoneOptionText,
+  milestonePillNode,
+} from './ui/milestone-pill-node.js';
 
 const SEPARATOR = '\n';
 const HINT = 'Shows items with any of the ticked labels.';
@@ -193,9 +198,11 @@ export interface PickChoice {
   chip?: { color?: string };
   // The forge the image comes from, so the proxy URL names it.
   forge?: string;
-  // A quieter line after the name: where a milestone lives and how much of it
-  // is closed.
+  // A quieter line after the name, such as how many issues have no milestone.
   detail?: string;
+  // Set to draw the name as the milestone pill the rows use, with its fill and
+  // count, and `repos` (a repository, or "N repos") under it.
+  milestone?: MilestoneCounts & { repos: string };
   // A small tag after the name, such as "bot".
   tag?: string;
 }
@@ -289,6 +296,19 @@ function styleChip(name: HTMLElement, choice: PickChoice) {
   name.style.cssText = labelChipStyle(color) ?? '';
 }
 
+// A milestone's name is its pill, with how much is closed for a screen reader
+// and the repository under it. The pill and the count are decoration, so the
+// option reads: name, "7 of 12 closed", repository.
+function fillMilestone(name: HTMLElement, choice: PickChoice) {
+  const m = choice.milestone;
+  name.classList.toggle('pick-milestone', !!m);
+  if (!m) return;
+  name.replaceChildren(milestonePillNode(choice.text, m));
+  const closed = milestoneOptionText(m);
+  if (closed) name.append(node('span', 'sr-only', `, ${closed}`));
+  name.append(node('span', 'pick-repos', m.repos));
+}
+
 // One box per choice, whatever its case.
 function dedupeChoices(offered: PickChoice[]): PickChoice[] {
   const seen = new Set<string>();
@@ -369,6 +389,7 @@ function buildRow(
   if (image) row.append(image);
   const name = node('span', 'pick-name', choice.text);
   styleChip(name, choice);
+  fillMilestone(name, choice);
   row.dataset.look = look;
   row.append(name);
   if (choice.tag) row.append(node('span', 'pick-tag', choice.tag));
@@ -393,7 +414,10 @@ function refreshRow(
   if (row.dataset.look !== look) {
     row.dataset.look = look;
     const name = row.querySelector<HTMLElement>('.pick-name');
-    if (name) styleChip(name, choice);
+    if (name) {
+      styleChip(name, choice);
+      fillMilestone(name, choice);
+    }
   }
 }
 
@@ -414,14 +438,20 @@ function syncRow(
 ): HTMLElement {
   const key = labelKey(choice.value);
   const sig = `${choice.imageKind ?? ''}|${choice.imageUrl ?? ''}`;
-  const look = choice.chip ? `chip|${choice.chip.color ?? ''}` : '';
+  const m = choice.milestone;
+  const look = m
+    ? `ms|${choice.text}|${m.openCount}|${m.closedCount}|${m.repos}`
+    : choice.chip
+      ? `chip|${choice.chip.color ?? ''}`
+      : '';
   const existing = rows.get(key);
   if (existing) refreshRow(existing, choice, sig, look, imageSrc);
   const row = existing ?? buildRow(choice, key, sig, look, imageSrc);
   rows.delete(key);
   syncDetail(row, choice.detail);
   const text = row.querySelector('.pick-name');
-  if (text && text.textContent !== choice.text) text.textContent = choice.text;
+  if (text && !choice.milestone && text.textContent !== choice.text)
+    text.textContent = choice.text;
   const box = row.querySelector('input');
   if (box) {
     box.checked = picked.includes(key);
