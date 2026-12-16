@@ -2225,6 +2225,45 @@ select.col-filter {
   color: var(--ink-2);
   text-align: right;
 }
+/* A milestone option: the row's own pill with its count, and the repository
+   under it. The pill wraps a long name instead of cutting it, and the option
+   grows to fit. The checkbox stays level with the pill's first line. */
+.label-filter-option:has(.pick-milestone) input {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.pick-milestone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding-block: 4px;
+}
+.pick-milestone .milestone-pill {
+  align-items: flex-start;
+}
+.pick-milestone .milestone-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  cursor: inherit;
+}
+.pick-milestone .milestone-chip-name {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pick-milestone .milestone-count {
+  align-self: center;
+}
+/* The repository, under the pill and in line with it. */
+.pick-repos {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
 .pick-group {
   display: block;
 }
