@@ -78,11 +78,11 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Running', {
+    await expect(pill(page, 1)).toHaveText('#12 Running', {
       useInnerText: true,
     });
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'closes #12 Running 4/6. 4 of 6 checks done, pull request, closes this issue',
+      'Fixed by #12 Running 4/6. 4 of 6 checks done, pull request, closes this issue',
     );
   });
 
@@ -102,9 +102,9 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Running');
+    await expect(pill(page, 1)).toHaveText('#12 Running');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      /^closes #12 Running\. The list of checks is not complete yet\., pull request, closes this issue$/,
+      /^Fixed by #12 Running\. The list of checks is not complete yet\., pull request, closes this issue$/,
     );
   });
 
@@ -127,8 +127,8 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Passed');
-    await expect(pill(page, 2)).toHaveText('closes #13 Failed');
+    await expect(pill(page, 1)).toHaveText('#12 Passed');
+    await expect(pill(page, 2)).toHaveText('#13 Failed');
   });
 
   test('says a run held for approval in the pull request row’s words', async ({
@@ -139,7 +139,7 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Approval');
+    await expect(pill(page, 1)).toHaveText('#12 Approval');
   });
 
   for (const scheme of ['light', 'dark'] as const) {
@@ -160,7 +160,7 @@ test.describe('the pipeline on an issue row pill', () => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.goto('/issues.html');
 
-        await expect(pill(page, 1)).toHaveText('closes #12 Queued', {
+        await expect(pill(page, 1)).toHaveText('#12 Queued', {
           useInnerText: true,
         });
         const results = await new AxeBuilder({ page })
@@ -179,9 +179,9 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12');
+    await expect(pill(page, 1)).toHaveText('#12');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'closes #12, pull request, closes this issue',
+      'Fixed by #12, pull request, closes this issue',
     );
     await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
   });
@@ -205,11 +205,11 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1)).toHaveText('closes #12 Cancelled');
+    await expect(pill(page, 1)).toHaveText('#12 Cancelled');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      /^closes #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
+      /^Fixed by #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
     );
-    await expect(pill(page, 2)).toHaveText('closes #13 Skipped');
+    await expect(pill(page, 2)).toHaveText('#13 Skipped');
   });
 
   test('keeps the plain pill when the pull request has no checks', async ({
@@ -220,11 +220,11 @@ test.describe('the pipeline on an issue row pill', () => {
     ]);
     await page.goto('/issues.html');
 
-    await expect(pill(page, 1).first()).toHaveText('closes #12');
+    await expect(pill(page, 1).first()).toHaveText('#12');
     await expect(pill(page, 1).first()).toHaveAccessibleName(
-      'closes #12, pull request, closes this issue',
+      'Fixed by #12, pull request, closes this issue',
     );
-    await expect(pill(page, 1).nth(1)).toHaveText('closes #13');
+    await expect(pill(page, 1).nth(1)).toHaveText('#13');
     await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
   });
 
@@ -246,7 +246,7 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await page.getByRole('button', { name: /^1 more/ }).click();
 
-    await expect(pill(page, 1).nth(2)).toHaveText('closes #12 Failed');
+    await expect(pill(page, 1).nth(2)).toHaveText('#12 Failed');
   });
 
   test('cuts a long cross-repo name short instead of scrolling sideways at 390 px', async ({
@@ -278,13 +278,13 @@ test.describe('the pipeline on an issue row pill', () => {
       // The visible text and the name still carry the whole repo.
       await expect(first).toContainText(`${longRepo}#123 Running`);
       await expect(first).toHaveAccessibleName(
-        new RegExp(`^closes ${longRepo}#123 Running`),
+        new RegExp(`^Fixed by ${longRepo}#123 Running`),
       );
       // Only the repo is cut: the number, state and pipeline sit inside the pill.
       const pillBox = await first.boundingBox();
       for (const part of [
         first.locator('.linked-pr-number'),
-        first.locator('.ci-pill'),
+        first.locator('.ci-glyph'),
       ]) {
         const inner = await part.boundingBox();
         expect(inner?.x ?? 0, scheme).toBeGreaterThanOrEqual(pillBox?.x ?? 0);
@@ -296,7 +296,7 @@ test.describe('the pipeline on an issue row pill', () => {
       await expect(first.locator('.linked-pr-number')).toHaveText('#123');
       // The box fitting is not enough: a squeezed pipeline clips its own counts.
       const clipped = await first
-        .locator('.ci-pill')
+        .locator('.ci-glyph')
         .evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(clipped, scheme).toBeLessThanOrEqual(0);
       const box = await first.boundingBox();
