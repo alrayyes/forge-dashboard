@@ -32,9 +32,9 @@ offered. Clicking again would get the same answer.
 Some refusals leave the button alone, because trying again may work.
 
 - **The branch moved.** Merge again once the new commits are checked.
-- **Auto-merge refused for now.** The forge can refuse Enable auto-merge
-  while a check is still running, or while a merge of the same pull request
-  is under way. Try again once it settles.
+- **Auto-merge refused for now.** The forge can turn down a request to
+  enable auto-merge while a check is still running, or while a merge of the
+  same pull request is under way. Try again once it settles.
 - **The forge failed on its own side.** The line reads "The forge had a server
   error. Try again in a moment." and clears by itself.
 - **Nothing answered.** The line reads "Couldn't reach the server." and clears
