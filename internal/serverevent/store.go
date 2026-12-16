@@ -172,6 +172,16 @@ func (s *Store) Prune(ctx context.Context) error {
 	return nil
 }
 
+// InitiatorNone is the Query.Initiators value for an event with no initiator.
+const InitiatorNone = "none"
+
+// InitiatorValues is every value a Query's Initiators accepts: the initiators
+// forge writes and automations record, then InitiatorNone. The API's checks,
+// the MCP text and the spec's enum all follow it.
+func InitiatorValues() []string {
+	return []string{"user", "auto_merge", "auto_update_branch", "queued_action", "merge_stack", InitiatorNone}
+}
+
 // Query narrows a read. The zero value reads the newest window.
 type Query struct {
 	// Since and Until bound the time range; zero means open.
@@ -188,6 +198,9 @@ type Query struct {
 	// Number keeps, of Repo's events, those naming this pull request or issue;
 	// 0 keeps all.
 	Number int
+	// Initiators keeps events whose initiator attribute is any of them;
+	// InitiatorNone matches an event with none. Empty keeps all.
+	Initiators []string
 	// Before keeps events older than this position, to page back from it.
 	Before *Cursor
 	// Limit is how many to return, at most the store's MaxRead.
@@ -307,6 +320,16 @@ func (q Query) sql(limit int, cutoff int64) (string, []any) {
 			query += " AND " + attrOf("$.number") + " = ?"
 			args = append(args, strconv.Itoa(q.Number))
 		}
+	}
+	if len(q.Initiators) > 0 {
+		// No index, like repo: the scan is in time order and bounded by the row limit.
+		initiators, _ := json.Marshal(q.Initiators)
+		query += " AND (" + attrOf("$.initiator") + " IN (SELECT value FROM json_each(?))"
+		args = append(args, string(initiators))
+		if slices.Contains(q.Initiators, InitiatorNone) {
+			query += " OR " + attrOf("$.initiator") + " IS NULL"
+		}
+		query += ")"
 	}
 	if q.Before != nil {
 		query += " AND (at_ms, id) < (?, ?)"

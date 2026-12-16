@@ -611,10 +611,13 @@ back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
-Both take `repo`, to keep the events naming one repository, and `number` to
-narrow those to one pull request or issue. The name is matched whole, ignoring
-ASCII case, on either forge. There is no index for it: the store reads the
-attributes while it scans in time order, and the row limit bounds that scan.
+Both take `initiator`, repeatable, to keep the events one kind of initiator
+caused (`user` or an automation; `none` for events with no initiator). It is
+refused together with `type=request`, which records none. Both also take
+`repo`, to keep the events naming one repository, and `number` to narrow those
+to one pull request or issue. The name is matched whole, ignoring ASCII case,
+on either forge. There is no index for either: the store reads the attributes
+while it scans in time order, and the row limit bounds that scan.
 
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
