@@ -11862,6 +11862,24 @@ components:
             next:
               type: string
               description: What unlocks it, when something does.
+            reason:
+              type: string
+              description: |
+                Set on Merge's block only. A stable name for why, finer than
+                `code`, which `blocked_by_protection` shares between several
+                reasons. A client picks its help link from this, never from
+                `message`. The server may learn more, so a client ignores a
+                value it doesn't know. Declared with `x-extensible-enum`.
+              x-extensible-enum:
+                - blocked_by_forge
+                - ci_failing
+                - run_cancelled
+                - approval
+                - draft
+                - behind
+                - conflict
+                - conflict_unconfirmed
+                - stacked
             since:
               type: string
               format: date-time
@@ -11910,6 +11928,19 @@ components:
         next:
           type: string
           description: What unlocks it or what to do about it, when there is something.
+        reason:
+          type: string
+          description: The same values as `AllowedAction.blocked.reason`.
+          x-extensible-enum:
+            - blocked_by_forge
+            - ci_failing
+            - run_cancelled
+            - approval
+            - draft
+            - behind
+            - conflict
+            - conflict_unconfirmed
+            - stacked
         action:
           type: string
           description: |

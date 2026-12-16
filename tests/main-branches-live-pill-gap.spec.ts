@@ -6,9 +6,9 @@ import { mainBranchPageOf } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // On a phone the Live pill sat on the filter card with no gap (#4927). The
-// gap under the pill is the gap between the card and the first repo card
-// below it. The other boards keep their pill inside the card header, so only
-// the Branches page has a pill above a card.
+// heading and the pill are now the first row of the filter card itself
+// (#5896), as on the other boards, so the pill is inside the card with room
+// to spare and the card keeps its gap to the first repo card below it.
 // https://github.com/alrayyes/forge-dashboard/issues/4927
 // https://github.com/alrayyes/forge-dashboard/issues/828
 
@@ -66,7 +66,9 @@ async function measure(page: Page) {
     const pill = rect('.mb-header .live-control');
     const card = rect('.mb-bar');
     return {
-      pillToCard: card.top - pill.bottom,
+      insideTop: pill.top - card.top,
+      insideRight: card.right - pill.right,
+      insideLeft: pill.left - card.left,
       cardToList: Number.parseFloat(getComputedStyle(bar).marginBottom),
       scrolls:
         document.documentElement.scrollWidth >
@@ -80,7 +82,7 @@ const STATES = ['live', 'paused', 'stale'] as const;
 for (const width of [390, 320]) {
   for (const percent of [100, 175]) {
     for (const state of STATES) {
-      test(`${width}px at ${percent}% text, ${state}: the pill and the filter card have a gap`, async ({
+      test(`${width}px at ${percent}% text, ${state}: the pill sits inside the filter card, which keeps its gap`, async ({
         page,
       }) => {
         await open(page, width, percent, state === 'stale' ? 300 : 12);
@@ -91,12 +93,12 @@ for (const width of [390, 320]) {
           state === 'paused' ? 'Paused' : 'Live',
         );
         if (state === 'stale')
-          await expect(pill.locator('.live-updated')).toContainText(
-            /updated \d+m ago/,
-          );
+          await expect(pill.locator('.live-updated')).toContainText(/\d+m ago/);
         const m = await measure(page);
         expect(m.cardToList).toBeGreaterThan(0);
-        expect(m.pillToCard).toBeGreaterThanOrEqual(m.cardToList);
+        expect(m.insideTop).toBeGreaterThan(0);
+        expect(m.insideLeft).toBeGreaterThanOrEqual(0);
+        expect(m.insideRight).toBeGreaterThanOrEqual(0);
         expect(m.scrolls).toBe(false);
         const { violations } = await new AxeBuilder({ page })
           .withTags(AXE_TAGS)

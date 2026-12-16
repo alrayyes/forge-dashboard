@@ -703,3 +703,47 @@ func TestAllowedActions_BotRebaseOwnershipExclusions(t *testing.T) {
 		assert.Equal(t, dashboard.ActionUpdateBranch, primaryOf(pr))
 	})
 }
+
+func TestAllowedActions_MergeBlockNamesItsReason(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		mutate func(*dashboard.PullRequest)
+		want   dashboard.BlockedReason
+	}{
+		{"blocked by the forge", func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked; p.CI = dashboard.CISuccess }, dashboard.ReasonBlockedByForge},
+		{"failing check", func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked; p.CI = dashboard.CIFailure }, dashboard.ReasonCIFailing},
+		{"only run cancelled", func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked; p.CI = dashboard.CICancelled }, dashboard.ReasonRunCancelled},
+		{"workflow approval", func(p *dashboard.PullRequest) {
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+			p.AwaitingWorkflowApproval = true
+		}, dashboard.ReasonApproval},
+		{"draft", func(p *dashboard.PullRequest) { p.Draft = true }, dashboard.ReasonDraft},
+		{"behind", func(p *dashboard.PullRequest) { p.Behind = true; p.MergeStatus = dashboard.MergeBlocked }, dashboard.ReasonBehind},
+		{"conflict", func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeConflicting }, dashboard.ReasonConflict},
+		{"conflict not confirmed", func(p *dashboard.PullRequest) {
+			p.MergeStatus = dashboard.MergeConflicting
+			no := false
+			p.ConflictConfirmed = &no
+		}, dashboard.ReasonConflictUnconfirmed},
+		{"stacked", func(p *dashboard.PullRequest) { p.StackedOn = &dashboard.StackRef{Number: 4} }, dashboard.ReasonStacked},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var merge dashboard.ActionAvailability
+			for _, a := range dashboard.AllowedActions(ghPR(tc.mutate), nil) {
+				if a.Action == dashboard.ActionMerge {
+					merge = a
+				}
+			}
+
+			if assert.NotNil(t, merge.Blocked) {
+				assert.Equal(t, tc.want, merge.Blocked.Reason)
+			}
+		})
+	}
+}

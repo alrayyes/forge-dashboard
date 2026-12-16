@@ -441,6 +441,9 @@ One Go binary serves all of it. `web/` builds to static files that
   What a row waits on, and the timer that turns an unknown merge status into a
   late one, is `features/rows/row-waits.ts`. Which button a row draws in its
   action column, and beside Merge, is `features/rows/row-action-cell.ts`.
+  The comment pill is `features/rows/ReviewPill.svelte`: it shows the open
+  thread count where the forge reports one and the comment total otherwise,
+  and draws 28px with a 44px target on a phone from a pseudo-element.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
 - **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
@@ -630,6 +633,19 @@ repositories and the ones in the events on screen, where only a listed full
 name can be chosen, so a partial name is never sent. It is kept in the address
 as `repo`, and as `r_repo` on the API requests tab. It does not search by pull
 request or issue number.
+
+Every choice in those filters shows its count. The page asks `GET
+/api/v1/server-events/facets` with the filters it has set, once per change, and
+the server counts each filter's choices with the others applied and its own left
+out. The page sums the levels, subjects and initiators into the pills: warnings
+are `warn` plus `error`, a group sums its subjects, Automation sums its four
+initiators. A choice with a count of 0 stays, dashed and can still be chosen. Target
+lists only repositories with events, and ends with how many it left out. A
+chosen value the other filters rule out stays pressed and says so. The phone's
+sheet asks for the counts of its draft, so they follow the pills before "Show
+results". The old counts stay on screen until the new ones arrive, and counts
+that can't be read leave the pills plain. The 15-second poll adds rows without
+asking again, so counts can run a little behind until the next change or refresh.
 
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was

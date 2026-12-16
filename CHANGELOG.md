@@ -1,5 +1,33 @@
 # Changelog
 
+## [18.38.0](https://github.com/alrayyes/forge-dashboard/compare/v18.37.0...v18.38.0) (2026-12-16)
+
+
+### Features
+
+* **web:** a Help link on blocked pull request rows ([#7626](https://github.com/alrayyes/forge-dashboard/issues/7626)) ([916b118](https://github.com/alrayyes/forge-dashboard/commit/916b1189927135ece88163d7112bb4b6df5071e9))
+
+## [18.37.0](https://github.com/alrayyes/forge-dashboard/compare/v18.36.0...v18.37.0) (2026-12-16)
+
+
+### Features
+
+* **web:** draw release rows with the forge mark and the Main branches version link ([#7630](https://github.com/alrayyes/forge-dashboard/issues/7630)) ([d1bc248](https://github.com/alrayyes/forge-dashboard/commit/d1bc248a54212a937929aaf1d1376b7ab68c079b))
+
+## [18.36.0](https://github.com/alrayyes/forge-dashboard/compare/v18.35.0...v18.36.0) (2026-12-16)
+
+
+### Features
+
+* **api:** count the audit log's filter choices over the others ([#7616](https://github.com/alrayyes/forge-dashboard/issues/7616)) ([7f2d74e](https://github.com/alrayyes/forge-dashboard/commit/7f2d74e6002eb71691c1225cc2ed3223954bf3dc))
+* **web:** say to choose one or more on the audit log Event group ([#7620](https://github.com/alrayyes/forge-dashboard/issues/7620)) ([14da546](https://github.com/alrayyes/forge-dashboard/commit/14da5461e531e14a6ec1ce24dbfd6fa0eae19863))
+* **web:** show only the open thread count on the comment pill ([#7627](https://github.com/alrayyes/forge-dashboard/issues/7627)) ([a59caec](https://github.com/alrayyes/forge-dashboard/commit/a59caeca69288ac2f59624f23dd5a055c447762c))
+
+
+### Bug Fixes
+
+* **web:** mark the highlighted target option selected and keep an empty listbox hidden ([#7619](https://github.com/alrayyes/forge-dashboard/issues/7619)) ([901e60a](https://github.com/alrayyes/forge-dashboard/commit/901e60abe939f4f2cff3db27e5698b810aea1b26))
+
 ## [18.35.0](https://github.com/alrayyes/forge-dashboard/compare/v18.34.0...v18.35.0) (2026-12-16)
 
 

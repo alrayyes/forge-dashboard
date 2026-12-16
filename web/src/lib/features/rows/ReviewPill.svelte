@@ -1,8 +1,8 @@
 <!--
 @component
-A row's comment pill (#1335): how many comments there are and, where the forge
-can say, how many threads are still open. The words are in the accessible name,
-the numbers on screen, and the open state is a dot and "open" as well as amber.
+A row's comment pill (#1335): the threads still open, where the forge can say,
+else the comment total, quiet. The words are in the accessible name and the tip,
+the number on screen, and the open state is a dot and "open", never colour alone.
 It opens the pull request's dialog (#3744); hover or focus shows a tip with the
 counts and when the newest comment was written (#4539). Conversation comments
 join the count (#1953); the word is "review comment" only while every one of
@@ -34,9 +34,8 @@ them is. The caller draws none at zero.
   const open = $derived(item.unresolvedThreads ?? 0);
   const plural = (n: number, word: string) =>
     `${n} ${word}${n === 1 ? "" : "s"}`;
-  const shown = $derived(
-    open > 0 ? `${comments} · ${open} open` : `${comments}`,
-  );
+  // The open count alone: the total is in the name and the dialog (#5892).
+  const shown = $derived(open > 0 ? `${open} open` : `${comments}`);
   const spoken = $derived(
     open > 0
       ? `${plural(comments, word)}, ${plural(open, "unresolved thread")}`
@@ -104,21 +103,26 @@ them is. The caller draws none at zero.
      /style.css. The one-line row's own rules for the pill stay there. */
 
   /* A button, not a plain badge, since it opens the pull request's dialog.
-     Neutral while every thread is resolved; amber with a dot and the word
-     "open" when some aren't, so it never rests on colour (#1335). */
+     Quiet (a faint icon and the total, no fill or border) while no thread is
+     known to be open; outlined, with an amber dot and "N open", when some are,
+     so the state is never colour alone (#1335). 28px drawn, with a transparent
+     border so the outline moves nothing (#5892). */
   :global(.review-pill) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    box-sizing: border-box;
+    min-height: 28px;
     font-size: 0.71875rem;
     font-weight: 500;
-    padding: 4px 9px;
+    /* 8px and the 1px border make the 9px it always took. */
+    padding: 0 8px;
+    border: 1px solid transparent;
     border-radius: 999px;
     white-space: nowrap;
-    background: var(--neutral-bg);
+    background: transparent;
     color: var(--ink-3);
     text-decoration: none;
-    border: 0;
     font-family: inherit;
     cursor: pointer;
     /* Above .title::after's stretched-link overlay, or the row's own click
@@ -128,8 +132,8 @@ them is. The caller draws none at zero.
   }
 
   :global(.review-pill.open) {
-    background: var(--warning-bg);
-    color: var(--warning);
+    border-color: var(--control-border);
+    color: var(--ink);
   }
 
   :global(.review-pill .dot) {
@@ -152,9 +156,18 @@ them is. The caller draws none at zero.
   }
 
   @media (width <= 760px) {
+    /* Drawn 28px still; the target is 44px, as .filter-pill does (#1753). The
+       margin keeps the 44px line the card's other pills sit on, and the ::after
+       fills it. It stops at the padding box sideways, or the pill would scroll. */
     :global(.review-pill) {
-      min-height: 44px;
-      box-sizing: border-box;
+      margin-block: 8px;
+    }
+    :global(.review-pill::after) {
+      content: "";
+      position: absolute;
+      /* From the padding box, inside the 1px border: 9px reaches 8px past the
+         drawn edge, 44px in all. */
+      inset: -9px 0;
     }
   }
 </style>

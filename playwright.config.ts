@@ -5,6 +5,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // Specs run against a server of their own with one signed-in user and a reset
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
+  '**/section-header.spec.ts',
   '**/install-app.spec.ts',
   '**/safe-areas.spec.ts',
   '**/header-widths.spec.ts',
@@ -216,6 +217,7 @@ const singleUserSpecs = [
   '**/refresh-interval.spec.ts',
   '**/release-pr-behind.spec.ts',
   '**/releases-page.spec.ts',
+  '**/releases-rows.spec.ts',
   '**/renovate-rebase-requested.spec.ts',
   '**/review-comments-pill.spec.ts',
   '**/row-failure-lines.spec.ts',

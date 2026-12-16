@@ -5,6 +5,7 @@
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
+  import SectionHeader from "#lib/SectionHeader.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
@@ -369,6 +370,15 @@
   // The server sends rows and no tally: the nav pill and the page's empty and
   // all-green states count every branch, whatever the filter (#5540).
   const counts = $derived(countMainBranches(branches));
+  // The search and filters are drawn, so the heading is the top of their panel.
+  const barShown = $derived(
+    !pending &&
+      !loading &&
+      !failure &&
+      !!data &&
+      !branchesAwaitingFlag(firstRefresh.settled, counts.total) &&
+      counts.total > 0,
+  );
   const allGreen = $derived(counts.total > 0 && counts.passed === counts.total);
   // The result count, worded as the other lists' is (#4288). The polite region
   // says it when it changes, and not for the first one.
@@ -1009,24 +1019,22 @@
       margin: 0 auto;
       padding: 24px 0 64px;
     }
-    .mb-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 12px;
-      /* The same gap as under the filter card, so the pill never sits on the
-         card below it (#4927). */
+    /* The panel the heading sits in until the search and filters draw, then
+       the filters' bar takes the heading as its first row. */
+    .mb-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
       margin-bottom: 14px;
     }
-    .mb-header-controls {
-      max-width: 100%;
+    .mb-panel .mb-header {
+      border-bottom: 0;
     }
-    .mb-header h1 {
-      font-size: 1.375rem;
-      margin: 0 0 4px;
+    .mb-bar > .mb-header {
+      flex: 1 1 calc(100% + 36px);
+      margin: -12px -18px 0;
       min-width: 0;
-      overflow-wrap: anywhere;
     }
     .mb-loading {
       font-size: 0.84375rem;
@@ -1507,22 +1515,29 @@
 </svelte:head>
 
 <div class="mb-wrap">
-  <div class="mb-header">
-    <h1>Main branches</h1>
-    <div class="mb-header-controls">
-      <LiveControl
-        forges={healthFacts(data?.forges, data?.generatedAt)}
-        shared={dashboardRead.data?.sharedFailure}
-        freshness={connection.freshness}
-        {paused}
-        updatedAt={pending ? null : (data?.generatedAt ?? null)}
-        onpause={togglePause}
-        onrefresh={forceRefresh}
-        {refreshing}
-        locked={cooling}
-      />
-    </div>
-  </div>
+  <!-- The heading and the live control are the panel's first row (#5896).
+       While the search and filters have not drawn yet it is a panel of its own;
+       once they have, it is the top of theirs. -->
+  {#snippet header()}
+    <SectionHeader heading="Main branches" class="mb-header">
+      {#snippet controls()}
+        <LiveControl
+          forges={healthFacts(data?.forges, data?.generatedAt)}
+          shared={dashboardRead.data?.sharedFailure}
+          freshness={connection.freshness}
+          {paused}
+          updatedAt={pending ? null : (data?.generatedAt ?? null)}
+          onpause={togglePause}
+          onrefresh={forceRefresh}
+          {refreshing}
+          locked={cooling}
+        />
+      {/snippet}
+    </SectionHeader>
+  {/snippet}
+  {#if !barShown}
+    <div class="mb-panel">{@render header()}</div>
+  {/if}
 
   <!-- Always mounted, so it is empty before it speaks and is announced when
        filled. -->
@@ -1625,6 +1640,7 @@
       />
 
       <div class="mb-bar" {@attach wireFilterSheet}>
+        {@render header()}
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
           <StatusPills

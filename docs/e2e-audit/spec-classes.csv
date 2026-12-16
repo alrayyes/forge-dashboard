@@ -9,7 +9,7 @@ armed-behind-status.spec.ts,28.578,10,3,C,,20.0
 armed-row-large-text.spec.ts,4.23,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,23.626,13,10,A,,5.5
 armed-wait-reason.spec.ts,7.123,4,1,C,,5.3
-audit-log.spec.ts,12.91,25,14,A,web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,5.7
+audit-log.spec.ts,12.91,29,18,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,4.9
 auth-single-user.spec.ts,16.959,16,3,C,,13.8
 auth.spec.ts,1.325,2,2,A,,0.0
 author-choices-per-forge.spec.ts,3.733,5,1,C,,3.0
@@ -299,6 +299,7 @@ refs-pills.spec.ts,4.618,8,6,A,,1.2
 related-band.spec.ts,19.877,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),11.7
 release-pr-behind.spec.ts,0.952,1,1,A,,0.0
 releases-page.spec.ts,3.187,5,1,C,,2.5
+releases-rows.spec.ts,,4,2,A,,0.0
 renovate-rebase-requested.spec.ts,12.021,18,4,C,web/src/lib/features/actions/renovate.test.ts,9.3
 repo-author-multi-select.spec.ts,17.194,24,6,C,,12.9
 repo-logo.spec.ts,8.932,10,3,C,,6.3
@@ -309,7 +310,7 @@ rerun-count.spec.ts,12.275,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,9.5
 restarting-banner.spec.ts,15.624,7,2,C,,11.2
 result-bar.spec.ts,9.199,10,6,A,web/src/lib/result-bar.test.ts,3.7
 result-count.spec.ts,7.681,9,7,A,,1.7
-review-comments-pill.spec.ts,13.98,15,7,C,,7.5
+review-comments-pill.spec.ts,13.98,16,8,A,,7.0
 review-requested-pill.spec.ts,1.868,2,1,A,,0.9
 revoke-button-phone.spec.ts,3.937,5,3,A,,1.6
 root-font-size.spec.ts,12.005,7,7,A,,0.0
@@ -325,6 +326,7 @@ row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
 search-box-clear.spec.ts,19.427,6,5,A,,3.2
 search-single-row.spec.ts,18.43,8,4,A,,9.2
+section-header.spec.ts,,4,3,A,,0.0
 segment-single-choice.spec.ts,34.567,16,12,A,,8.6
 service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
 settings-connect.spec.ts,35.984,27,10,C,,22.7

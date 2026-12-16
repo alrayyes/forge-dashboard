@@ -477,13 +477,14 @@ for (const width of [1000, 1280, 1503]) {
         // A row with a reason line (under the title, or in a wrapped cell) is
         // taller by that line.
         // The Behind chip is a line of its own here too, where it can't sit
-        // beside the pills.
+        // beside the pills. The comment pill is 28px drawn, 5px taller than
+        // it was, which the Behind line carries (#5892).
         if (!r.under)
           expect(
             r.height - merge.height,
             `${r.title}: ${trace}`,
           ).toBeLessThanOrEqual(
-            width >= 1280 ? 36 : /behind/.test(r.title) ? 60 : 8,
+            width >= 1280 ? 36 : /behind/.test(r.title) ? 62 : 8,
           );
       }
     });
