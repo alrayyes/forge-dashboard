@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.50.0](https://github.com/alrayyes/forge-dashboard/compare/v18.49.4...v18.50.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show each milestone as its own pill in the Issues milestone filter ([#7710](https://github.com/alrayyes/forge-dashboard/issues/7710)) ([e648290](https://github.com/alrayyes/forge-dashboard/commit/e648290a6c65a2fbf49f12632695edf96fb09c1f))
+
 ## [18.49.4](https://github.com/alrayyes/forge-dashboard/compare/v18.49.3...v18.49.4) (2026-12-16)
 
 
