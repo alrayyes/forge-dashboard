@@ -96,6 +96,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'What to grant when the forge refuses an action.',
     group: 'merge',
   },
+  {
+    slug: 'when-an-action-is-refused',
+    title: 'When an action is refused',
+    description: 'Why a button locks or stays clickable after a refusal.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -179,6 +185,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'update-branches-automatically',
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
+      'when-an-action-is-refused',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
     ],
