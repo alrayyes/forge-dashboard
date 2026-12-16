@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.39.0](https://github.com/alrayyes/forge-dashboard/compare/v18.38.0...v18.39.0) (2026-12-16)
+
+
+### Features
+
+* **web:** one section header component, heading inside the Main branches panel ([#7634](https://github.com/alrayyes/forge-dashboard/issues/7634)) ([6aad7d0](https://github.com/alrayyes/forge-dashboard/commit/6aad7d016b46e3905cc111112a44abdc41bb020e))
+
 ## [18.38.0](https://github.com/alrayyes/forge-dashboard/compare/v18.37.0...v18.38.0) (2026-12-16)
 
 
