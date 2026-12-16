@@ -283,7 +283,7 @@ queued-action-feedback.spec.ts,16.978,13,4,C,web/src/lib/features/queue/queued.t
 queued-for-reset.spec.ts,7.448,13,3,C,web/src/lib/features/queue/queued.test.ts,5.7
 quiet-restart.spec.ts,2.655,4,0,C,,2.7
 rate-limit-actions.spec.ts,2.804,3,0,C,web/src/lib/rate-limit.test.ts,2.8
-rate-limit-readonly.spec.ts,9.127,12,4,C,web/src/lib/rate-limit.test.ts,6.1
+rate-limit-readonly.spec.ts,9.127,12,5,C,web/src/lib/rate-limit.test.ts,5.3
 rate-limit-severity.spec.ts,19.66,4,0,C,web/src/lib/rate-limit.test.ts,19.7
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1

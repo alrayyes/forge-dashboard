@@ -4,7 +4,14 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges.js';
-import { detailsOf, hasDetails, sharedNoteOf } from './live-details.js';
+import {
+  detailsOf,
+  failureTextOf,
+  faultsFirst,
+  hasDetails,
+  sharedNoteOf,
+} from './live-details.js';
+import { loadFailureText } from './load-failure-text.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const ahead = new Date(NOW + 3_600_000).toISOString();
@@ -70,9 +77,14 @@ describe('detailsOf (#6350)', () => {
     expect(d.next).toBe('The dashboard retries on its own.');
   });
 
-  test('lists each budget with what is left', () => {
+  test('hands each reported budget to a gauge, under its own name', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
-    expect(d.budgets[0]).toContain('REST: 100 of 5,000 left');
+    expect(d.gauges).toEqual([{ kind: 'REST', budget: budget(100) }]);
+  });
+
+  test('hands a forge with no budget one gauge that reports none', () => {
+    const d = detailsOf({ forge: 'forgejo' }, NOW);
+    expect(d.gauges).toEqual([{ kind: 'API budget', budget: undefined }]);
   });
 });
 
@@ -404,5 +416,117 @@ describe('sharedNoteOf (#6350)', () => {
       'The name did not resolve',
       'No answer in time',
     ]);
+  });
+});
+
+describe('detailsOf: the state pill', () => {
+  test('says Answering for a healthy forge', () => {
+    expect(detailsOf({ forge: 'github' }, NOW).pill).toEqual({
+      label: 'Answering',
+      tone: 'ok',
+    });
+  });
+
+  test('says a fault in words, with a bad tone', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unreachable' },
+      NOW,
+    );
+    expect(d.pill).toEqual({ label: 'Not reachable', tone: 'bad' });
+  });
+
+  test('says a spent budget as Budget spent', () => {
+    expect(
+      detailsOf({ forge: 'github', rateLimits: [budget(0)] }, NOW).pill.label,
+    ).toBe('Budget spent');
+  });
+
+  test('says a degraded forge with a warning tone', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'upstream_error' },
+      NOW,
+    );
+    expect(d.pill).toEqual({ label: 'Degraded', tone: 'warn' });
+  });
+});
+
+describe('detailsOf: refreshes held back', () => {
+  const time = (iso: string) => `at ${iso.slice(11, 16)}`;
+  const held = (refreshHeldUntil?: string) =>
+    detailsOf({ forge: 'github', refreshHeldUntil }, NOW, time).held;
+
+  test('says when background refreshes wait until, while it is ahead', () => {
+    expect(held(ahead)).toBe(
+      'Background refreshes are held until at 13:00 to keep some budget for you.',
+    );
+  });
+
+  test('says nothing when nothing is held', () => {
+    expect(held(undefined)).toBeNull();
+  });
+
+  test('promises nothing from a time already past', () => {
+    expect(held(new Date(NOW - 1000).toISOString())).toBeNull();
+  });
+});
+
+describe('faultsFirst', () => {
+  test('lists forges with a fault before healthy ones, keeping the order', () => {
+    const rows = ['a', 'b', 'c', 'd'].map((forge, i) =>
+      detailsOf(
+        i % 2
+          ? { forge, reachable: false, errorKind: 'unreachable' }
+          : { forge },
+        NOW,
+      ),
+    );
+    expect(faultsFirst(rows).map((r) => r.forge)).toEqual(['b', 'd', 'a', 'c']);
+  });
+});
+
+describe('failureTextOf: the Copy error details text', () => {
+  const time = (iso: string) => `at ${iso.slice(11, 16)}`;
+  const failing = {
+    forge: 'github',
+    reachable: false,
+    errorKind: 'unreachable',
+    staleRepoCount: 2,
+    failure: {
+      path: 'error' as const,
+      request: 'listing' as const,
+      fault: 'dns' as const,
+      at: '2026-12-15T11:59:00Z',
+      consecutive: 3,
+    },
+  };
+  const text = (extra = {}, shared?: Parameters<typeof sharedNoteOf>[0]) =>
+    loadFailureText(
+      failureTextOf(detailsOf({ ...failing, ...extra }, NOW, time), shared),
+    );
+
+  test('carries the forge, its state and the failure facts', () => {
+    const t = text();
+    expect(t).toContain(`${forgeLabelOf('github')}: Not reachable`);
+    expect(t).toContain('The last refresh failed.');
+    expect(t).toContain('Asked: Which repositories the forge has');
+    expect(t).toContain('How it failed: The name did not resolve');
+    expect(t).toContain('In a row: 3 refreshes');
+    expect(t).toContain('2 repositories show older data.');
+  });
+
+  test('lists the shared signals when the fault looks local', () => {
+    const t = text({}, { looksLocal: true, signals: ['dns'] });
+    expect(t).toContain('This looks like a problem on this side');
+    expect(t).toContain('The name did not resolve');
+  });
+
+  test('copies no address, even one quoted in the forge error', () => {
+    const t = text({
+      errorKind: 'upstream_error',
+      upstreamStatus: 502,
+      error: 'Bad gateway from https://git.example.org:3000/api/v1',
+    });
+    expect(t).toContain('[address]');
+    expect(t).not.toContain('example.org');
   });
 });

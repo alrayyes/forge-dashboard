@@ -316,8 +316,8 @@ test.describe('dashboard page', () => {
       await page.goto('/pull-requests.html');
 
       const dialog = await openForgeStatus(page);
-      await expect(dialog).toContainText('budget spent');
-      await expect(dialog).toContainText(/REST: 0 of 5,000 left, resets/);
+      await expect(dialog).toContainText('Budget spent');
+      await expect(dialog).toContainText(/REST\s*0 of 5,000 left[\s\S]*resets/);
     });
 
     test('says it once per forge when both REST and GraphQL are out (#755)', async ({
@@ -437,9 +437,9 @@ test.describe('dashboard page', () => {
 
       const dialog = await openForgeStatus(page);
       await expect(dialog).toContainText(
-        /GraphQL: 40 of 5,000 points left, resets/,
+        /GraphQL\s*40 of 5,000 points left[\s\S]*resets/,
       );
-      await expect(dialog).not.toContainText('budget spent');
+      await expect(dialog).not.toContainText('Budget spent');
     });
 
     test('an exceeded budget and a low-but-not-exhausted budget both show at once, distinctly', async ({
@@ -470,8 +470,8 @@ test.describe('dashboard page', () => {
       await page.goto('/pull-requests.html');
 
       const dialog = await openForgeStatus(page);
-      await expect(dialog).toContainText(/GraphQL: 0 of 5,000 points left/);
-      await expect(dialog).toContainText(/REST: 40 of 5,000 left/);
+      await expect(dialog).toContainText(/GraphQL\s*0 of 5,000 points left/);
+      await expect(dialog).toContainText(/REST\s*40 of 5,000 left/);
     });
   });
 

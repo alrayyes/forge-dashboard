@@ -498,6 +498,30 @@ rests, and so does the schedule while a pull request armed for merge or a
 behind one waiting for auto-update needs it
 ([Rate limits](rate-limits.md) has the full list).
 
+## The status details
+
+The word Live in the card header opens the status details, 520 pixels wide on
+a desktop and a sheet from the bottom edge on a phone. It lists every forge, the
+ones with a fault first. Each forge shows its name and a state pill that says
+the state in words and an icon: Answering, Budget spent, Not reachable,
+Degraded, Token rejected, Wrong URL or Sign-in expired.
+
+Under the pill sit the forge's API budgets, drawn as on Insights: one gauge for
+REST and one for GraphQL where the forge reports them, with what is left, when
+it resets and the cost of the last poll. A forge that reports no budget says
+"Not reported." While the server holds a forge's background refreshes back to
+keep some budget for you, the details say until when. That time can already be
+past, and then the line is not shown. It is never a promise that a refresh
+comes at that time.
+
+A forge with a fault also shows what to do about it, the forge's own incident
+report, and the Why?, What still works and Last failed refresh sections where
+they apply. Beside Retry (or Sign in), **Copy error details** puts that forge's
+facts on the clipboard as plain text: its state, the older data, the facts of
+the last failed refresh and any shared cause. Addresses, host names, tokens and
+email addresses are replaced before anything is copied. Where the browser
+refuses the clipboard, the text is shown to select and copy.
+
 ## The age in the status details
 
 The live status details say how old the rows on screen are ("Showing data from

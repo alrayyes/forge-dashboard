@@ -40,7 +40,7 @@ async function open(
 test.describe('rate limits are graded by the page (#2929)', () => {
   test('a spent budget is named by the live status', async ({ page }) => {
     await open(page, { restBudget: rateLimit(5000, 0, FUTURE()) });
-    await expect(await openForgeStatus(page)).toContainText('budget spent');
+    await expect(await openForgeStatus(page)).toContainText('Budget spent');
   });
 
   test('a nearly spent budget is listed with what is left, not called spent', async ({
@@ -48,8 +48,8 @@ test.describe('rate limits are graded by the page (#2929)', () => {
   }) => {
     await open(page, { graphqlBudget: rateLimit(5000, 100, FUTURE()) });
     const dialog = await openForgeStatus(page);
-    await expect(dialog).toContainText(/GraphQL: 100 of 5,000 points left/);
-    await expect(dialog).not.toContainText('budget spent');
+    await expect(dialog).toContainText(/GraphQL\s*100 of 5,000 points left/);
+    await expect(dialog).not.toContainText('Budget spent');
   });
 
   // #6344: no later snapshot is needed to drop it.

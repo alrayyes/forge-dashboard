@@ -1,14 +1,21 @@
 <script lang="ts">
-  // The details behind the live status (#6350): for each forge with a fault or a
-  // budget, what it says in words, the budgets, and Retry where trying again can
-  // help. A bottom sheet on a phone and a centred modal on desktop. It is a
+  // The details behind the live status (#6350): every forge, faults first, with
+  // its state in words, its budgets as the Insights gauges draw them, and Retry
+  // and Copy error details where trying again or reporting can help. A bottom sheet on a phone and a centred modal on desktop. It is a
   // native modal <dialog>, so the browser traps focus, closes on Escape and the
   // close button, and focus goes back to the control that opened it.
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import type { Schema } from "#lib/data/api.js";
-  import { detailsOf, sharedNoteOf } from "#lib/live-details.js";
+  import {
+    detailsOf,
+    failureTextOf,
+    faultsFirst,
+    sharedNoteOf,
+  } from "#lib/live-details.js";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
+  import RateLimitGauge from "#lib/RateLimitGauge.svelte";
   import { formatTime } from "#lib/time.svelte.js";
 
   let {
@@ -41,9 +48,7 @@
   let opener: HTMLElement | null = null;
 
   const rows = $derived(
-    forges
-      .map((f) => detailsOf(f, now, (iso) => formatTime(iso)))
-      .filter((d) => d.words !== null || d.budgets.length > 0),
+    faultsFirst(forges.map((f) => detailsOf(f, now, (iso) => formatTime(iso)))),
   );
   const sharedNote = $derived(
     sharedNoteOf(shared, rows.filter((r) => r.words !== null).length),
@@ -98,7 +103,7 @@
       </button>
     </div>
     {#if rows.length === 0}
-      <p class="live-details-empty">Every forge is answering.</p>
+      <p class="live-details-empty">No forge is connected.</p>
     {/if}
     {#if sharedNote && rows.length > 0}
       <div class="live-details-forge" role="group" aria-label="Shared cause">
@@ -118,19 +123,43 @@
         role="group"
         aria-labelledby="live-details-forge-{uid}-{i}"
       >
-        <h3 id="live-details-forge-{uid}-{i}">
-          {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
-        </h3>
+        <div class="live-details-forge-head">
+          <h3 id="live-details-forge-{uid}-{i}">{forgeLabelOf(row.forge)}</h3>
+          <span class="live-details-pill live-details-pill-{row.pill.tone}">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              {#if row.pill.tone === "ok"}
+                <path d="M20 6 9 17l-5-5" />
+              {:else if row.pill.tone === "warn"}
+                <path d="M12 4 2 20h20zM12 10v4M12 17.5v.01" />
+              {:else}
+                <path d="M18 6 6 18M6 6l12 12" />
+              {/if}
+            </svg>
+            {row.pill.label}
+          </span>
+        </div>
         {#if row.upstream}<p class="live-details-note">{row.upstream}</p>{/if}
         {#if row.incident}<p class="live-details-note">{row.incident}</p>{/if}
         {#if row.next}<p class="live-details-note">{row.next}</p>{/if}
         {#if row.age}<p class="live-details-note">{row.age}.</p>{/if}
         {#if row.older}<p class="live-details-note">{row.older}</p>{/if}
-        {#if row.budgets.length > 0}
-          <ul class="live-details-budgets">
-            {#each row.budgets as line (line)}<li>{line}</li>{/each}
-          </ul>
-        {/if}
+        {#if row.held}<p class="live-details-note">{row.held}</p>{/if}
+        {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
+        <div class="live-details-gauges">
+          {#each row.gauges as g (g.kind)}
+            <RateLimitGauge kind={g.kind} budget={g.budget} {now} />
+          {/each}
+        </div>
         {#if row.statusUrl || row.docsUrl}
           <p class="live-details-note">
             {#if row.statusUrl}
@@ -149,7 +178,6 @@
             {/if}
           </p>
         {/if}
-        {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
         {#if row.why}
           <details class="live-details-why">
             <summary>Why?</summary>
@@ -178,20 +206,33 @@
             </dl>
           </details>
         {/if}
-        {#if row.signIn}
-          <button type="button" onclick={onsignin}>Sign in</button>
-        {/if}
-        {#if row.retry && onretry}
-          <button
-            type="button"
-            aria-label="Retry {forgeLabelOf(row.forge)}"
-            aria-disabled={busy ? "true" : undefined}
-            onclick={() => {
-              if (!busy) onretry?.(row.forge);
-            }}
-          >
-            Retry
-          </button>
+        {#if row.signIn || row.words !== null}
+          <div class="live-details-actions">
+            {#if row.signIn}
+              <button type="button" onclick={onsignin}>Sign in</button>
+            {/if}
+            {#if row.words !== null}
+              <LoadFailureActions
+                failure={failureTextOf(row, shared)}
+                copyClass="live-details-copy"
+              >
+                {#snippet retry()}
+                  {#if row.retry && onretry}
+                    <button
+                      type="button"
+                      aria-label="Retry {forgeLabelOf(row.forge)}"
+                      aria-disabled={busy ? "true" : undefined}
+                      onclick={() => {
+                        if (!busy) onretry?.(row.forge);
+                      }}
+                    >
+                      Retry
+                    </button>
+                  {/if}
+                {/snippet}
+              </LoadFailureActions>
+            {/if}
+          </div>
         {/if}
       </div>
     {/each}
@@ -204,7 +245,7 @@
   }
   .live-details[open] {
     box-sizing: border-box;
-    width: min(440px, 100vw);
+    width: min(520px, 100vw);
     max-height: 88vh;
     overflow-y: auto;
     padding: 0;
@@ -241,6 +282,65 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+  .live-details-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .live-details-forge {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .live-details-forge-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .live-details-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .live-details-pill-ok {
+    color: var(--good);
+    background: var(--good-bg);
+  }
+  .live-details-pill-warn {
+    color: var(--warning);
+    background: var(--warning-bg);
+  }
+  .live-details-pill-bad {
+    color: var(--critical);
+    background: var(--critical-bg);
+  }
+  .live-details-gauges {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 4px 0 8px;
+  }
+  .live-details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .live-details-actions :global(button) {
+    min-height: 44px;
+    min-width: 44px;
   }
   .live-details-head h2,
   .live-details-forge h3 {
@@ -281,12 +381,6 @@
   .live-details-why ul {
     margin: 4px 0 0;
     padding-left: 18px;
-  }
-  /* Sign in and Retry are the actions of the dialog, so they are touch-sized. */
-  .live-details-forge > button {
-    align-self: flex-start;
-    min-height: 44px;
-    min-width: 44px;
   }
   .live-details-facts {
     margin: 4px 0 0;

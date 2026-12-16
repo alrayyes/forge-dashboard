@@ -53,6 +53,9 @@ export type CausedForges = readonly {
   providerStatus?: Schema<'ProviderStatus'>;
   staleRepoCount?: number;
   freshestReadAt?: string;
+  // Background refreshes wait until then, to keep a budget for the person.
+  // Forge-wide, and possibly already past.
+  refreshHeldUntil?: string;
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
