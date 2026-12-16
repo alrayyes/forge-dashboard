@@ -143,6 +143,7 @@
   :global(.ci-glyph) {
     display: inline-flex;
     align-items: center;
+    align-self: center;
     vertical-align: middle;
     color: var(--ink-2);
   }
