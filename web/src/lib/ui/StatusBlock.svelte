@@ -9,6 +9,7 @@ board builds and puts there. The rest is drawn once, from plain values.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { HelpLink } from "#lib/help/merge-help-link.js";
 
   interface Props {
     /** What a locked button is described by: the words, never the button. */
@@ -19,9 +20,12 @@ board builds and puts there. The rest is drawn once, from plain values.
     fix: boolean;
     /** The button, where the caller draws it. */
     button?: Snippet;
+    /** The Help heading for this reason. Outside the words `id` names, so a
+     * locked button isn't described by a link. */
+    help?: HelpLink | null;
   }
 
-  let { id, message, next, fix, button }: Props = $props();
+  let { id, message, next, fix, button, help }: Props = $props();
 </script>
 
 <!-- No whitespace between the nodes: the board reads the block's text.
@@ -33,7 +37,7 @@ board builds and puts there. The rest is drawn once, from plain values.
   >{#if next}<span class="status-area-next">{next}</span>{/if}{#if fix}{#if button}<span
         class="status-area-fix">{@render button()}</span>{:else}<span
         class="status-area-fix"></span>{/if}{/if}</span
->
+>{#if help}<a class="status-area-help" href={help.href}>{help.label}</a>{/if}
 
 <style>
   /* The look of what is inside. The box, which the dialog's plain closed and
@@ -54,6 +58,12 @@ board builds and puts there. The rest is drawn once, from plain values.
   :global(.status-area-message):where(*) {
     color: var(--ink);
     font-weight: 500;
+  }
+  :global(.status-area-help):where(*) {
+    flex: none;
+    margin-left: auto;
+    color: var(--link, inherit);
+    text-decoration: underline;
   }
   /* The action that clears the warning, under its words (#1943). The slot
      holds the button's height whether or not the button is there. */
