@@ -1,6 +1,6 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
 actions-dialog-helper.spec.ts,2.273,4,3,A,,0.6
-actions-menu-narrow.spec.ts,,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
+actions-menu-narrow.spec.ts,3,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.895,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.9
 address-open-focus.spec.ts,1.767,3,3,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.725,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.7
