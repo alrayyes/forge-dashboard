@@ -631,6 +631,18 @@ name can be chosen, so a partial name is never sent. It is kept in the address
 as `repo`, and as `r_repo` on the API requests tab. It does not search by pull
 request or issue number.
 
+Every choice in those filters shows its count. The page asks `GET
+/api/v1/server-events/facets` with the filters it has set, once per change, and
+the server counts each filter's choices with the others applied and its own left
+out. The page sums the levels, subjects and initiators into the pills: warnings
+are `warn` plus `error`, a group sums its subjects, Automation sums its four
+initiators. A choice with a count of 0 stays, dashed and can still be chosen. Target
+lists only repositories with events, and ends with how many it left out. A
+chosen value the other filters rule out stays pressed and says so. The phone's
+sheet asks for the counts of its draft, so they follow the pills before "Show
+results". The old counts stay on screen until the new ones arrive, and counts
+that can't be read leave the pills plain.
+
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
 open. Both carry the signed-in account and the stream's request id, and nothing

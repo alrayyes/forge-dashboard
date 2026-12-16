@@ -7,6 +7,12 @@
     auditSubject,
     subjectsInGroup,
   } from "./audit-event-label";
+  import {
+    type AuditCounts,
+    auditCounts,
+    readAuditFacets,
+    targetChoices,
+  } from "./audit-log-facets";
   import { type AuditFilters, auditQuery, dayGroups } from "./audit-log-query";
   import {
     type AuditTab,
@@ -116,12 +122,35 @@
     phase = "ready";
   }
 
+  // What each filter would keep, counted by the server over the whole set with
+  // every other filter on. The page's own and the phone sheet's draft each
+  // have theirs. An older answer is dropped, and the counts on screen stay
+  // until a newer one arrives, so the pills don't flicker. A count that can't
+  // be read leaves the pills as they were without counts.
+  let liveCounts = $state<AuditCounts | null>(null);
+  let draftCounts = $state<AuditCounts | null>(null);
+  let liveRead = 0;
+  let draftRead = 0;
+
+  async function loadCounts(f: AuditFilters, slot: "live" | "draft") {
+    const mine = slot === "live" ? ++liveRead : ++draftRead;
+    const read = await readAuditFacets(
+      auditQuery($state.snapshot(f), new Date()),
+    );
+    if (mine !== (slot === "live" ? liveRead : draftRead)) return;
+    const counts = read.kind === "ready" ? auditCounts(read.facets) : null;
+    if (slot === "live") liveCounts = counts;
+    else draftCounts = counts;
+  }
+
   function reload() {
     // A refused range stays refused until it is fixed; nothing is read for it.
     if (rangeError) return;
     phase = "loading";
     loadingOlder = false;
     void load(false);
+    // The phone's list shows no pills; its sheet reads for its own draft.
+    if (!phone) void loadCounts(filters, "live");
   }
 
   // The address follows the filters. A tab change is a place to go back to; a
@@ -135,6 +164,8 @@
   function selectTab(id: string) {
     if (id === view.tab) return;
     view.tab = id as AuditTab;
+    // The other tab's counts describe other events.
+    liveCounts = null;
     rangeError = "";
     writeAddress(true);
     reload();
@@ -148,16 +179,23 @@
   // The pills edit `f`: the page's own filters on a wide screen (`live`, each
   // change reads at once), or the phone sheet's draft, which only "Show
   // results" applies.
+  // A change reads at once on the page; in the sheet it only asks for the
+  // draft's counts.
+  function changed(f: AuditFilters, live: boolean) {
+    if (live) filtersChanged();
+    else void loadCounts(f, "draft");
+  }
+
   function toggleGroup(f: AuditFilters, group: string, live: boolean) {
     f.groups = f.groups.includes(group)
       ? f.groups.filter((g) => g !== group)
       : [...f.groups, group];
-    if (live) filtersChanged();
+    changed(f, live);
   }
 
   function setGroups(f: AuditFilters, groups: string[], live: boolean) {
     f.groups = groups;
-    if (live) filtersChanged();
+    changed(f, live);
   }
 
   function setOutcome(
@@ -166,17 +204,17 @@
     live: boolean,
   ) {
     f.outcome = value;
-    if (live) filtersChanged();
+    changed(f, live);
   }
 
   function setBy(f: AuditFilters, value: AuditFilters["by"], live: boolean) {
     f.by = value;
-    if (live) filtersChanged();
+    changed(f, live);
   }
 
   function setRepo(f: AuditFilters, value: string, live: boolean) {
     f.repo = value;
-    if (live) filtersChanged();
+    changed(f, live);
   }
 
   function setWhen(
@@ -187,6 +225,7 @@
     f.when = value;
     if (!live) {
       draftError = "";
+      changed(f, live);
       return;
     }
     rangeError = "";
@@ -217,6 +256,8 @@
   function openSheet() {
     draft = structuredClone($state.snapshot(filters));
     draftError = "";
+    draftCounts = null;
+    void loadCounts(draft, "draft");
     sheet?.showModal();
     filtersButton?.setAttribute("aria-expanded", "true");
   }
@@ -241,6 +282,15 @@
   function resetDraft() {
     draft = defaultState()[view.tab];
     draftError = "";
+    void loadCounts(draft, "draft");
+  }
+
+  // A typed range in the sheet asks for counts once it can mean something.
+  function draftRange() {
+    const { from, to } = draft;
+    if (from && to && zonedInstant(from, zone) >= zonedInstant(to, zone))
+      return;
+    void loadCounts(draft, "draft");
   }
 
   // A range that ends before it starts would only ever be empty, so it is
@@ -280,6 +330,23 @@
           ["errors", "Errors only"],
         ] as const),
   );
+
+  const NOTHING = "Nothing matches with the other filters";
+
+  // A choice's count and how it is drawn (#7363's rule): nothing matching is
+  // dimmed and still pressable, and a chosen one says so in words instead of
+  // a 0. `all` is a choice that is every event, which always shows its count.
+  function tally(n: number | undefined, pressed: boolean, all = false) {
+    if (n === undefined) return {};
+    if (n > 0 || all) return { count: n };
+    return {
+      count: pressed ? undefined : 0,
+      "data-no-match": true,
+      title: NOTHING,
+    };
+  }
+  const ruledOut = (n: number | undefined, pressed: boolean) =>
+    pressed && n === 0;
 
   const bys = [
     ["anyone", "Anyone", null],
@@ -432,9 +499,11 @@
     const onPhone = () => {
       phone = phoneMedia.matches;
       if (!phone && sheet?.open) sheet.close();
+      if (!phone) void loadCounts(filters, "live");
     };
     phoneMedia.addEventListener("change", onPhone);
     void load(false);
+    if (!phone) void loadCounts(filters, "live");
     const timer = setInterval(() => void poll(), 15_000);
     const onVisible = () => {
       if (!document.hidden) void poll();
@@ -774,13 +843,21 @@
 
 {#snippet controls(f: AuditFilters, live: boolean)}
   {@const err = live ? rangeError : draftError}
+  {@const counts = live ? liveCounts : draftCounts}
+  {@const target = counts
+    ? targetChoices(repoOptions, counts.repo, f.repo)
+    : { names: repoOptions, leftOut: [], counts: undefined }}
   <FilterGroup label="Outcome" id="audit-outcome">
     {#each outcomes as [value, name] (value)}
       <FilterPill
         pressed={f.outcome === value}
         onclick={() => setOutcome(f, value, live)}
+        {...tally(counts?.outcome[value], f.outcome === value, value === "any")}
       >
         {name}
+        {#if value !== "any" && ruledOut(counts?.outcome[value], f.outcome === value)}
+          {@render nothing()}
+        {/if}
       </FilterPill>
     {/each}
   </FilterGroup>
@@ -794,6 +871,7 @@
       <FilterPill
         pressed={f.groups.length === 0}
         onclick={() => setGroups(f, [], live)}
+        {...tally(counts?.anyGroup, f.groups.length === 0, true)}
       >
         Any
       </FilterPill>
@@ -801,9 +879,13 @@
         <FilterPill
           pressed={f.groups.includes(group)}
           onclick={() => toggleGroup(f, group, live)}
+          {...tally(counts?.group[group], f.groups.includes(group))}
         >
           <AuditIcon name={groupIcon(group)} />
           {group}
+          {#if ruledOut(counts?.group[group], f.groups.includes(group))}
+            {@render nothing()}
+          {/if}
         </FilterPill>
       {/each}
     </FilterGroup>
@@ -812,7 +894,9 @@
     <RepoCombobox
       id={live ? "audit-target-input" : "audit-target-input-sheet"}
       labelledby="audit-target-label"
-      options={repoOptions}
+      options={target.names}
+      counts={target.counts}
+      leftOut={target.leftOut}
       value={f.repo}
       inline={!live}
       onchange={(v) => setRepo(f, v, live)}
@@ -824,9 +908,13 @@
         <FilterPill
           pressed={f.by === value}
           onclick={() => setBy(f, value, live)}
+          {...tally(counts?.by[value], f.by === value, value === "anyone")}
         >
           {#if icon}<AuditIcon name={icon} />{/if}
           {name}
+          {#if value !== "anyone" && ruledOut(counts?.by[value], f.by === value)}
+            {@render nothing()}
+          {/if}
         </FilterPill>
       {/each}
     </FilterGroup>
@@ -836,6 +924,11 @@
       <FilterPill
         pressed={f.when === value}
         onclick={() => setWhen(f, value, live)}
+        {...tally(
+          value === "custom" ? undefined : counts?.when[value],
+          f.when === value,
+          f.when === value,
+        )}
       >
         {name}
       </FilterPill>
@@ -851,7 +944,7 @@
         <input
           type="datetime-local"
           bind:value={f.from}
-          onchange={live ? changeRange : undefined}
+          onchange={live ? changeRange : draftRange}
           aria-invalid={err ? "true" : undefined}
           aria-describedby={err ? "audit-range-error" : undefined}
         />
@@ -861,7 +954,7 @@
         <input
           type="datetime-local"
           bind:value={f.to}
-          onchange={live ? changeRange : undefined}
+          onchange={live ? changeRange : draftRange}
           aria-invalid={err ? "true" : undefined}
           aria-describedby={err ? "audit-range-error" : undefined}
         />
@@ -871,6 +964,10 @@
       {/if}
     </div>
   {/if}
+{/snippet}
+
+{#snippet nothing()}
+  <span class="nothing">matches nothing</span>
 {/snippet}
 
 {#snippet outcomePill(outcome: ReturnType<typeof outcomeView>)}
@@ -1039,6 +1136,36 @@
   }
   .filter-card :global(.filter-pill) {
     gap: 6px;
+  }
+  /* Chosen, and ruled out by the other filters: still pressed, with the dashed
+     edge every choice that matches nothing has, and the words. */
+  .filter-card
+    :global(.filter-pill[data-no-match="true"][aria-pressed="true"]) {
+    border-style: dashed;
+  }
+  .nothing {
+    font-size: 0.75rem;
+    font-style: italic;
+  }
+  /* Wide: every group's label takes one column, so the choices start at the
+     same x whatever the label or its hint says. */
+  @media (width > 760px) {
+    .filter-card :global(.filter-group) {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+    .filter-card :global(.filter-group > .filter-group-label),
+    .filter-card :global(.filter-group-head) {
+      flex: none;
+      box-sizing: border-box;
+      width: 118px;
+    }
+    .filter-card :global(.filter-group > .filter-group-label) {
+      align-self: center;
+    }
+    .filter-card :global(.filter-pills) {
+      flex: 1;
+    }
   }
   .oldest {
     align-self: center;

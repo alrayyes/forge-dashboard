@@ -37,10 +37,34 @@ const event = (id: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+let facetsBody: unknown = null;
+let facetUrls: string[] = [];
+beforeEach(() => {
+  facetsBody = null;
+  facetUrls = [];
+});
+
 // Answers each read in turn and remembers the URLs it was asked for.
 function serve(...pages: unknown[]) {
   const urls: string[] = [];
   window.fetch = ((url: string) => {
+    // The counts are a read of their own: kept apart, so the tests of the
+    // list count only the list's reads. Unanswered, the page draws no counts.
+    if (url.includes('/facets')) {
+      facetUrls.push(url);
+      return Promise.resolve(
+        facetsBody === null
+          ? new Response('{}', { status: 404 })
+          : new Response(
+              JSON.stringify(
+                typeof facetsBody === 'function'
+                  ? (facetsBody as (u: string) => unknown)(url)
+                  : facetsBody,
+              ),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+      );
+    }
     urls.push(url);
     const body = pages[Math.min(urls.length - 1, pages.length - 1)];
     return Promise.resolve(
@@ -1010,4 +1034,292 @@ test('on a phone the Filters count includes Target and the list sits in the shee
   await userEvent.click(page.getByRole('button', { name: 'Show results' }));
   await expect.poll(() => sheetEl()?.open).toBe(false);
   expect(document.querySelector('.filter-count')?.textContent).toContain('1');
+});
+
+// ---- the filters narrow each other ----
+
+const lists = (over: Record<string, [string, number][]> = {}) => {
+  const f = (k: string) =>
+    (over[k] ?? []).map(([value, count]) => ({ value, count }));
+  return {
+    severity: f('severity'),
+    subject: f('subject'),
+    initiator: f('initiator'),
+    repo: f('repo'),
+    window: f('window'),
+  };
+};
+// 40 events, 10 of them warnings or errors, 6 of those Merging.
+const narrowed = () =>
+  lists({
+    severity: [
+      ['info', 30],
+      ['warn', 8],
+      ['error', 2],
+    ],
+    subject: [
+      [subjectsInGroup('Merging')[0] ?? '', 6],
+      ['bogus', 11],
+    ],
+    initiator: [
+      ['user', 5],
+      ['auto_merge', 4],
+      ['none', 1],
+    ],
+    repo: [
+      ['acme/shop', 7],
+      ['acme/billing', 2],
+      ['acme/docs', 0],
+    ],
+    window: [
+      ['1h', 2],
+      ['24h', 10],
+      ['7d', 10],
+    ],
+  });
+// A pill whose count is not known to the test: the words, then a count.
+const pick = (group: string, name: string) =>
+  page.getByRole('group', { name: group }).getByRole('button', {
+    name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
+  });
+const paramsOf = (url: string | undefined) =>
+  new URL(url ?? '', 'http://x').searchParams;
+const countOf = (group: string, name: string) =>
+  page
+    .getByRole('group', { name })
+    .getByRole('button', { name: new RegExp(`^${group}`) });
+
+test('Outcome, Event, By and When each show their count', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  await expect.element(pill('Outcome', 'Warnings and errors 10')).toBeVisible();
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  await expect.element(pill('Event', 'Any 17')).toBeVisible();
+  await expect.element(pill('By', 'Anyone 10')).toBeVisible();
+  await expect.element(pill('By', 'You 5')).toBeVisible();
+  await expect.element(pill('By', 'Automation 4')).toBeVisible();
+  await expect.element(pill('When', 'Last hour 2')).toBeVisible();
+  await expect.element(pill('When', 'Last 7 days 10')).toBeVisible();
+});
+
+test('Custom shows no count', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('When', 'Last hour 2')).toBeVisible();
+  expect(pill('When', 'Custom…').element().textContent?.trim()).toBe('Custom…');
+});
+
+test('the counts are asked with the filters on and no page cursor', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(pick('Outcome', 'Warnings and errors'));
+  await userEvent.click(pick('Event', 'Merging'));
+  await expect
+    .poll(() => paramsOf(facetUrls.at(-1)).get('minSeverity'))
+    .toBe('warn');
+  const q = paramsOf(facetUrls.at(-1));
+  expect(q.get('type')).toBe('forge_call');
+  expect(q.getAll('subject')).toEqual(subjectsInGroup('Merging'));
+  expect(q.has('before')).toBe(false);
+});
+
+test('a choice that matches nothing is dimmed, titled, and still pressable', async () => {
+  facetsBody = narrowed();
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  const none = pick('Event', 'Close and reopen');
+  await expect.element(none).toBeVisible();
+  await expect.element(none).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .element(none)
+    .toHaveAttribute('title', 'Nothing matches with the other filters');
+  await userEvent.click(none);
+  await expect.element(none).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(() => subjectsOf(urls.at(-1)))
+    .toEqual(subjectsInGroup('Close and reopen'));
+});
+
+test('a chosen value the others rule out stays pressed and says so', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(pick('Event', 'Close and reopen'));
+  const chosen = pick('Event', 'Close and reopen');
+  await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .poll(() => chosen.element().textContent)
+    .toContain('matches nothing');
+  await expect
+    .poll(() => /\b0\b/.test(chosen.element().textContent ?? ''))
+    .toBe(false);
+});
+
+test('a choice with events carries no dimming', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  expect(
+    pill('Event', 'Merging 6').element().hasAttribute('data-no-match'),
+  ).toBe(false);
+});
+
+test('without counts the pills are as they were', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Event', 'Merging')).toBeVisible();
+  expect(document.querySelector('.filter-pill-count')).toBeNull();
+  expect(document.querySelector('[data-no-match]')).toBeNull();
+});
+
+test('the old counts stay on screen while new ones load', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  facetsBody = narrowed();
+  const urls = serve({ events: [], cut: false });
+  const answer = window.fetch;
+  render(AuditLog);
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  window.fetch = ((url: string) =>
+    url.includes('/facets')
+      ? gate.then(() => answer(url))
+      : answer(url)) as typeof fetch;
+  await userEvent.click(pick('Outcome', 'Warnings and errors'));
+  await expect.poll(() => urls.length).toBeGreaterThan(1);
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  release();
+});
+
+test('counts that cannot be read leave the pills plain', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.poll(() => facetUrls.length).toBeGreaterThan(0);
+  await expect.element(pill('Outcome', 'Any')).toBeVisible();
+  expect(document.querySelector('.filter-pill-count')).toBeNull();
+});
+
+test('API requests are counted by level and send no initiator', async () => {
+  facetsBody = lists({
+    severity: [
+      ['info', 20],
+      ['warn', 3],
+      ['error', 1],
+    ],
+  });
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(tab('API requests'));
+  await expect.element(pill('Outcome', 'Errors only 1')).toBeVisible();
+  await expect.element(pill('Outcome', 'Warnings and errors 4')).toBeVisible();
+  const q = paramsOf(facetUrls.at(-1));
+  expect(q.get('type')).toBe('request');
+  expect(q.has('initiator')).toBe(false);
+});
+
+test('Target lists what has events with a count, and says how many it left out', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  const list = page.getByRole('listbox', { name: 'Target' });
+  await expect
+    .element(list.getByRole('option', { name: /acme\/shop\s*7/ }))
+    .toBeVisible();
+  await expect
+    .element(list.getByRole('option', { name: /acme\/billing\s*2/ }))
+    .toBeVisible();
+  await expect
+    .element(list.getByRole('option', { name: /acme\/docs/ }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(
+      list.getByText('3 more repositories have nothing with the other filters'),
+    )
+    .toBeVisible();
+});
+
+test('the line about left-out repositories is not an option', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await expect
+    .poll(() => document.querySelector('li.more')?.textContent?.trim())
+    .toContain('3 more repositories have nothing with the other filters');
+  expect(document.querySelector('li.more')?.getAttribute('role')).toBe(
+    'presentation',
+  );
+});
+
+test('a chosen repository the others rule out stays listed and says so', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  history.replaceState(history.state, '', '?repo=acme%2Fdocs');
+  render(AuditLog);
+  await expect.element(target()).toHaveValue('acme/docs');
+  await expect
+    .poll(() => document.querySelector('.ruled-out')?.textContent)
+    .toBe('matches nothing');
+  await userEvent.click(target());
+  await expect
+    .element(page.getByRole('option', { name: /acme\/docs\s*matches nothing/ }))
+    .toBeVisible();
+});
+
+test('typing the name of a left-out repository says why it is not listed', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  render(AuditLog);
+  await userEvent.fill(target(), 'docs');
+  await expect
+    .element(page.getByText('acme/docs has nothing with the other filters'))
+    .toBeVisible();
+});
+
+test('typing a name nothing has still says no repository matches', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  render(AuditLog);
+  await userEvent.fill(target(), 'zzz');
+  await expect.element(page.getByText('No repository matches')).toBeVisible();
+});
+
+test('the sheet counts follow its draft, not the list behind it', async () => {
+  await page.viewport(390, 844);
+  facetsBody = (url: string) =>
+    paramsOf(url).get('minSeverity') === 'warn'
+      ? lists({ severity: [['warn', 6]], subject: [['merge', 6]] })
+      : narrowed();
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(filtersButton());
+  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  const before = urls.length;
+  await userEvent.click(pick('Outcome', 'Warnings and errors'));
+  await expect.element(pill('Outcome', 'Warnings and errors 6')).toBeVisible();
+  // Nothing is applied to the list until Show results.
+  expect(urls.length).toBe(before);
+  expect(paramsOf(facetUrls.at(-1)).get('minSeverity')).toBe('warn');
+});
+
+test('the sheet Target lists with counts and the left-out line', async () => {
+  await page.viewport(390, 844);
+  facetsBody = narrowed();
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(filtersButton());
+  await userEvent.click(page.getByRole('combobox', { name: 'Target' }));
+  await expect
+    .element(
+      page.getByText('3 more repositories have nothing with the other filters'),
+    )
+    .toBeVisible();
 });

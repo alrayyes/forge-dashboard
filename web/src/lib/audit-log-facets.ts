@@ -109,12 +109,13 @@ export function auditCounts(facets: AuditFacets): AuditCounts {
  * What Target lists: the repositories with events under the other filters, the
  * chosen one whatever it matches, and the names left out for matching nothing.
  * `known` is every repository the page can name; the counts may add more.
+ * `counts` comes back keyed by the name as listed.
  */
 export function targetChoices(
   known: string[],
   counts: Record<string, number>,
   chosen: string,
-): { names: string[]; leftOut: string[] } {
+): { names: string[]; leftOut: string[]; counts: Record<string, number> } {
   const byCase = new Map<string, string>();
   for (const n of [
     ...known,
@@ -124,8 +125,11 @@ export function targetChoices(
     if (!byCase.has(n.toLowerCase())) byCase.set(n.toLowerCase(), n);
   }
   const has = new Set<string>();
+  const byName: Record<string, number> = {};
   for (const [n, c] of Object.entries(counts)) {
     if (c > 0) has.add(n.toLowerCase());
+    const shown = byCase.get(n.toLowerCase()) ?? n;
+    byName[shown] = (byName[shown] ?? 0) + c;
   }
   if (chosen) has.add(chosen.toLowerCase());
   const sorted = [...byCase.entries()].sort((a, b) =>
@@ -134,5 +138,7 @@ export function targetChoices(
   return {
     names: sorted.filter(([k]) => has.has(k)).map(([, n]) => n),
     leftOut: sorted.filter(([k]) => !has.has(k)).map(([, n]) => n),
+    // By the name as listed, whatever case the events recorded.
+    counts: byName,
   };
 }

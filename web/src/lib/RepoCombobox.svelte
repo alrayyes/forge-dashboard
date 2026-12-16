@@ -9,6 +9,8 @@
     options,
     value,
     inline = false,
+    counts,
+    leftOut = [],
     onchange,
   }: {
     labelledby: string;
@@ -17,6 +19,12 @@
     value: string;
     // In the flow of its container (a phone's sheet) instead of floating.
     inline?: boolean;
+    // How many events each listed name matches with the other filters on, by
+    // the name as listed. Without it the list shows no counts.
+    counts?: Record<string, number>;
+    // Names the list leaves out because they match nothing with the other
+    // filters: counted in its last line, and named when typed.
+    leftOut?: string[];
     onchange: (value: string) => void;
   } = $props();
 
@@ -26,12 +34,16 @@
   let active = $state(-1);
   let input = $state<HTMLInputElement>();
 
+  const ruledOut = $derived(!!value && !!counts && !counts[value]);
   const shown = $derived(typed ? text : value);
   const needle = $derived(typed ? text.trim().toLowerCase() : "");
   const matches = $derived(
     options.filter((o) => !needle || o.toLowerCase().includes(needle)),
   );
   // A `#number` is not a repository, so it narrows to nothing.
+  const typedLeftOut = $derived(
+    needle ? leftOut.find((n) => n.toLowerCase().includes(needle)) : undefined,
+  );
 
   function choose(name: string) {
     typed = false;
@@ -80,7 +92,7 @@
 </script>
 
 <div class="repo-combobox" class:inline>
-  <div class="field">
+  <div class="field" class:ruled={ruledOut && !typed}>
     <input
       bind:this={input}
       {id}
@@ -90,6 +102,7 @@
       spellcheck="false"
       placeholder="Any repository"
       aria-labelledby={labelledby}
+      aria-describedby={ruledOut && !typed ? `${id}-ruled-out` : undefined}
       aria-autocomplete="list"
       aria-expanded={open && matches.length > 0}
       aria-controls="{id}-list"
@@ -157,13 +170,28 @@
         onmousedown={(e) => e.preventDefault()}
         onclick={() => choose(name)}
       >
-        {name}
+        <span class="name">{name}</span>
+        {#if counts}
+          <span class="count">{counts[name] || "matches nothing"}</span>
+        {/if}
       </li>
     {/each}
+    {#if leftOut.length > 0 && !needle}
+      <li class="none more" role="presentation">
+        {`${leftOut.length} more ${leftOut.length === 1 ? "repository has" : "repositories have"} nothing with the other filters`}
+      </li>
+    {/if}
   </ul>
   <p class="none" class:quiet={!open || matches.length > 0} role="status">
-    {open && matches.length === 0 ? "No repository matches" : ""}
+    {open && matches.length === 0
+      ? typedLeftOut
+        ? `${typedLeftOut} has nothing with the other filters`
+        : "No repository matches"
+      : ""}
   </p>
+  {#if ruledOut && !typed}
+    <p class="ruled-out" id="{id}-ruled-out">matches nothing</p>
+  {/if}
 </div>
 
 <style>
@@ -229,6 +257,42 @@
     border-radius: 6px;
     cursor: pointer;
     overflow-wrap: anywhere;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+  }
+  .count {
+    padding-inline-start: 12px;
+    font-size: 0.8125rem;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+  li.more {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+  /* Chosen, and ruled out by the other filters: the dashed edge and the words
+     every such choice wears. */
+  .ruled input {
+    padding-inline-end: 10rem;
+    color: var(--accent-text);
+    background: var(--accent-tint);
+    border: 1px dashed var(--accent);
+  }
+  .ruled-out {
+    position: absolute;
+    top: 0;
+    inset-inline-end: var(--tap, 44px);
+    margin: 0;
+    line-height: var(--tap, 44px);
+    font-size: 0.75rem;
+    font-style: italic;
+    color: var(--accent-text);
+    pointer-events: none;
   }
   li[aria-selected="true"] {
     font-weight: 600;

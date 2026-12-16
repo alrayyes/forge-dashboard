@@ -160,6 +160,7 @@ describe('targetChoices', () => {
   test('names match whatever their case', () => {
     const r = targetChoices(['A/B'], { 'a/b': 1 }, '');
     expect(r.names).toEqual(['A/B']);
+    expect(r.counts).toEqual({ 'A/B': 1 });
   });
 
   test('names come sorted whatever their case', () => {
