@@ -56,6 +56,7 @@ type serverEventFilter struct {
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
 	Number      *int     `json:"number,omitempty" jsonschema:"of repo's events, keep those naming this pull request or issue; needs repo"`
+	Initiator   []string `json:"initiator,omitempty" jsonschema:"keep events caused by any of user, auto_merge, auto_update_branch, queued_action, merge_stack, or none for an event with no initiator; not with type request"`
 	Since       string   `json:"since,omitempty" jsonschema:"RFC 3339 time"`
 	Until       string   `json:"until,omitempty" jsonschema:"RFC 3339 time"`
 	Limit       *int     `json:"limit,omitempty" jsonschema:"page size, at least 1"`
@@ -74,6 +75,9 @@ var (
 	errEventRepo     = errors.New("repo: not an owner/repo name")
 	errEventNumber   = errors.New("number: not a number of at least 1")
 	errEventNoRepo   = errors.New("number: needs repo")
+
+	errEventInitiator        = errors.New("initiator: not one of user, auto_merge, auto_update_branch, queued_action, merge_stack or none")
+	errEventInitiatorRequest = errors.New("initiator: request events record none")
 )
 
 // query checks the filter and turns it into the store's. An error names the
@@ -118,6 +122,9 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	if err := f.named(&q); err != nil {
 		return q, err
 	}
+	if err := f.initiators(&q); err != nil {
+		return q, err
+	}
 	if f.Before != "" {
 		cursor, err := decodeEventCursor(f.Before)
 		if err != nil {
@@ -145,6 +152,30 @@ func (f serverEventFilter) named(q *serverevent.Query) error {
 		return errEventNoRepo
 	}
 	q.Number = *f.Number
+
+	return nil
+}
+
+// initiators checks initiator and puts it on q. A request event records no
+// initiator, so asking for one on type request is refused, not silently empty.
+func (f serverEventFilter) initiators(q *serverevent.Query) error {
+	if f.Initiator == nil {
+		return nil
+	}
+	for _, v := range f.Initiator {
+		switch v {
+		case "user", "auto_merge", "auto_update_branch", "queued_action", "merge_stack", serverevent.InitiatorNone:
+		default:
+			return errEventInitiator
+		}
+	}
+	if len(f.Initiator) == 0 {
+		return errEventInitiator
+	}
+	if q.Type == serverevent.TypeRequest {
+		return errEventInitiatorRequest
+	}
+	q.Initiators = f.Initiator
 
 	return nil
 }
@@ -200,7 +231,7 @@ func readServerEvents(ctx context.Context, deps Deps, q serverevent.Query) (serv
 func serverEventFilterFrom(params url.Values) (serverEventFilter, error) {
 	f := serverEventFilter{
 		Type: params.Get("type"), Subject: params["subject"], MinSeverity: params.Get("minSeverity"),
-		Repo: params.Get("repo"), Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
+		Repo: params.Get("repo"), Initiator: params["initiator"], Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
 	}
 	if raw := params.Get("limit"); raw != "" {
 		// Out of range comes back as the nearest int, which the cap then cuts.
@@ -263,7 +294,9 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"back with before=nextBefore. repo keeps the webhook, forge_call, request, " +
 			"automation and scheduled_merge events naming that repository (owner/repo, " +
 			"the whole name, any case, either forge), and number, with repo, those of " +
-			"one pull request or issue. cut says the answer is not all that was asked for. " +
+			"one pull request or issue. initiator keeps the events caused by any of user, " +
+			"auto_merge, auto_update_branch, queued_action or merge_stack (none: those with no " +
+			"initiator, such as a refresh or a token renewal), and is refused with type request. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
 			"or, with subject hook, a webhook the server couldn't check, create or update, " +

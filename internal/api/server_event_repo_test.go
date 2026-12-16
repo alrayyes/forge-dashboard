@@ -162,3 +162,59 @@ func TestServerEvents_AWebhookDeliveryNamesItsPullRequest(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, "7", got[0].Attrs["number"])
 }
+
+func initiatorEvent(subject, initiator string) serverevent.Event {
+	e := serverevent.Event{Type: serverevent.TypeForgeCall, Subject: subject}
+	if initiator != "" {
+		e.Attrs = map[string]string{"initiator": initiator}
+	}
+
+	return e
+}
+
+func TestServerEventLog_FiltersByInitiator(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t,
+		initiatorEvent("by_user", "user"), initiatorEvent("by_merge", "auto_merge"),
+		initiatorEvent("by_stack", "merge_stack"), initiatorEvent("by_nobody", ""))
+
+	for query, want := range map[string][]string{
+		"?initiator=user":                       {"by_user"},
+		"?initiator=user&initiator=merge_stack": {"by_user", "by_stack"},
+		"?initiator=none":                       {"by_nobody"},
+		"?initiator=none&initiator=auto_merge":  {"by_merge", "by_nobody"},
+	} {
+		assert.Equal(t, want, readEventLog(t, srv, cookie, query).subjects(), query)
+	}
+}
+
+func TestServerEventLog_RefusesAnInitiatorItCannotUse(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t)
+
+	for _, query := range []string{
+		"?initiator=robot", "?initiator=", "?initiator=user&initiator=robot", "?initiator=User",
+		"?type=request&initiator=user",
+	} {
+		_, got := record(t, http.MethodGet, srv+eventLogPath+query, cookie)
+
+		assert.Equal(t, http.StatusBadRequest, got.status, query)
+	}
+}
+
+func TestServerEventLog_TheMCPToolFiltersByInitiator(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, initiatorEvent("by_user", "user"), initiatorEvent("by_merge", "auto_merge"))
+
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "get_server_events", Arguments: map[string]any{"initiator": []string{"auto_merge"}},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	body, _ := plainStructured(t, result).(map[string]any)
+	events, _ := body["events"].([]any)
+	require.Len(t, events, 1)
+	assert.Equal(t, "by_merge", events[0].(map[string]any)["subject"])
+}
