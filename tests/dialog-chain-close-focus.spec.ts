@@ -202,6 +202,18 @@ async function closeAndSettle(page: Page) {
       { capture: true, once: true },
     );
   });
+  await page.evaluate(() => {
+    const w = window as unknown as { __log?: string[] };
+    w.__log = [];
+    const d = (e: Event) =>
+      w.__log?.push(
+        `${e.type} target=${(e.target as HTMLElement).tagName}.${(e.target as HTMLElement).className} prevented=${e.defaultPrevented} active=${(document.activeElement as HTMLElement)?.className} tips=${document.querySelectorAll('[data-tip-shown]').length}`,
+      );
+    addEventListener('keydown', d, { once: true });
+    document.addEventListener('cancel', d, { capture: true, once: true });
+    document.addEventListener('close', d, { capture: true, once: true });
+    addEventListener('keyup', d, { once: true });
+  });
   await page.keyboard.press('Escape');
   const tipUp = await page.evaluate(
     () => (window as unknown as { __tipUp?: boolean }).__tipUp === true,
@@ -210,7 +222,23 @@ async function closeAndSettle(page: Page) {
     await expect(page.locator('dialog[open] [data-tip-shown]')).toHaveCount(0);
     await page.keyboard.press('Escape');
   }
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  try {
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  } catch (e) {
+    console.log(
+      'DIAG',
+      JSON.stringify(
+        await page.evaluate(() => [
+          (window as unknown as { __log?: string[] }).__log,
+          [...document.querySelectorAll('dialog[open]')].map(
+            (d) => d.getAttribute('aria-label') + '|' + (d as HTMLElement).innerText.slice(0, 120),
+          ),
+          document.activeElement?.outerHTML.slice(0, 200),
+        ]),
+      ),
+    );
+    throw e;
+  }
   await page.evaluate(
     () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
   );
