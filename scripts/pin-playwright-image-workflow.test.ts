@@ -185,6 +185,7 @@ const defaults = (): Repo => ({
   }),
   '.github/workflows/ci.yml': ciWith(lines(OLD)),
   '.github/workflows/lighthouse.yml': ciWith([line(OLD)]),
+  '.github/workflows/screenshots.yml': ciWith([line(OLD)]),
 });
 
 function runRewrite(
@@ -233,6 +234,7 @@ function runRewrite(
     output: readFileSync(output, 'utf8'),
     ci: read('.github/workflows/ci.yml'),
     lighthouse: read('.github/workflows/lighthouse.yml'),
+    screenshots: read('.github/workflows/screenshots.yml'),
     changed: git('diff', '--name-only').stdout.trim(),
   };
 }
@@ -243,7 +245,7 @@ describe('the rewrite step', () => {
   // rather than on the next Dependabot bump.
   test('accepts the real ci.yml and lighthouse.yml', () => {
     const files = defaults();
-    for (const file of ['ci.yml', 'lighthouse.yml']) {
+    for (const file of ['ci.yml', 'lighthouse.yml', 'screenshots.yml']) {
       files[`.github/workflows/${file}`] = readFileSync(
         path.join(path.dirname(workflowPath), file),
         'utf8',
@@ -254,11 +256,12 @@ describe('the rewrite step', () => {
     expect(r.status).toBe(0);
   });
 
-  test('moves all six image lines and reports the version', () => {
+  test('moves all seven image lines and reports the version', () => {
     const r = runRewrite(defaults());
     expect(r.status).toBe(0);
     expect(r.ci).toBe(ciWith(lines(NEW)));
     expect(r.lighthouse).toBe(ciWith([line(NEW)]));
+    expect(r.screenshots).toBe(ciWith([line(NEW)]));
     expect(r.output).toContain('version=1.65.1');
   });
 
@@ -277,6 +280,7 @@ describe('the rewrite step', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith(lines(NEW));
     files['.github/workflows/lighthouse.yml'] = ciWith([line(NEW)]);
+    files['.github/workflows/screenshots.yml'] = ciWith([line(NEW)]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
     expect(r.changed).toBe('');
@@ -322,7 +326,7 @@ describe('the rewrite step', () => {
     const r = runRewrite(files);
     expect(r.status).toBe(0);
     expect(r.changed).toBe(
-      '.github/workflows/ci.yml\n.github/workflows/lighthouse.yml',
+      '.github/workflows/ci.yml\n.github/workflows/lighthouse.yml\n.github/workflows/screenshots.yml',
     );
   });
 
