@@ -49,7 +49,7 @@
     expanded.add(row.expandKey);
     open = true;
     flushSync();
-    focusPill(wrap.children[row.limit] as HTMLElement);
+    focusPill(wrap.children[row.limit + (row.lead ? 1 : 0)] as HTMLElement);
   }
 </script>
 
@@ -57,7 +57,9 @@
      the page's live state, and only the board's redraw, which hands in a new
      `row`, may change a row. Keyed, so a pill that stays keeps its button. -->
 <span class="linked-prs">
-  {#each pills as { item, model, key } (key)}<ItemPill
+  {#if row.lead}<span class="linked-pr-lead" aria-hidden="true">
+      {row.lead}
+    </span>{/if}{#each pills as { item, model, key } (key)}<ItemPill
       pill={model}
       onopen={(id) => onopen(item, id)}
     />{/each}{#if rest > 0}<button
