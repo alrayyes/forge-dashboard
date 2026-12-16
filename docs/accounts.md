@@ -611,6 +611,35 @@ sign-in. When that is the account you linked and allowed, a session starts and
 the browser goes on to the page it asked for. Otherwise it lands on the login
 page with the reason in the URL, and no session starts.
 
+### The issuer on the callback
+
+[RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) lets an authorization server
+add an `iss` parameter to the callback, so a client that talks to more than one
+server can tell whose answer it got. The callback compares `iss` to the instance
+the sign-in began on, before it exchanges the code. A mismatch ends the attempt
+and lands on the login page as `not_linked`, the same sentence as any other
+mismatch, and no session starts. A callback with no `iss` signs in as before:
+only a value that is there is checked.
+
+What is confirmed about each forge, and what isn't:
+
+- **Forgejo sends no `iss` on the authorization response.** Its source builds the
+  redirect from `state` and `code` only (`GenerateRedirectURI` in
+  `models/auth/oauth2.go`), its discovery document at
+  `/.well-known/openid-configuration` doesn't set
+  `authorization_response_iss_parameter_supported`, and its docs show a callback
+  of `?code=...&state=...`. Its `issuer` in that document, and in ID tokens, is
+  the instance's address without a trailing slash (for example
+  `https://forgejo.example`), so that is the value the check expects if a
+  version starts sending one. This was read from the source and a public
+  instance's discovery document, not from a callback captured on a running
+  instance.
+- **GitHub sends no `iss` either.** Its documentation describes a callback of
+  `code` and `state` only. GitHub's issuer value is not confirmed, so the check
+  does nothing for a GitHub sign-in: it won't refuse a value it can't compare to
+  anything known. The attempt's state still binds a GitHub callback to the
+  browser and forge that started it.
+
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each
 forge's label and icon, and the page keeps no list of its own. With none on

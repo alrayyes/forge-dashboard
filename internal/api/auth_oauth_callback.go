@@ -32,6 +32,7 @@ const (
 // uses. GitHub and Forgejo both have it.
 type loginAttempt interface {
 	IsLogin(state string) bool
+	CheckIssuer(state, iss string) bool
 	Abandon(state string) oauth.ReturnTo
 	FinishLogin(ctx context.Context, state, browser, code string) (oauth.LoginIdentity, error)
 }
@@ -108,14 +109,17 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 			redirectLoginError(w, r, forge, loginErrInvalidState)
 
 			return
+		case !client.CheckIssuer(state, q.Get("iss")):
+			// RFC 9207: a callback that names its issuer must name the one the
+			// attempt began with. Checked before the code is exchanged, so a
+			// response replayed from another server never reaches a token endpoint.
+			client.Abandon(state)
+			redirectLoginError(w, r, forge, loginErrNotLinked)
+
+			return
 		}
 
-		browser := ""
-		if ck, err := r.Cookie(loginCookieName); err == nil {
-			browser = ck.Value
-		}
-
-		who, err := client.FinishLogin(r.Context(), state, browser, code)
+		who, err := client.FinishLogin(r.Context(), state, loginBrowser(r), code)
 		if err != nil {
 			redirectLoginError(w, r, forge, loginErrorFor(forge, err))
 
@@ -148,6 +152,16 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 
 		http.Redirect(w, r, next, http.StatusSeeOther)
 	}
+}
+
+// loginBrowser is the secret the browser kept when the sign-in began, "" when it
+// sent none.
+func loginBrowser(r *http.Request) string {
+	if ck, err := r.Cookie(loginCookieName); err == nil {
+		return ck.Value
+	}
+
+	return ""
 }
 
 // checkLoginAccount is "" when who is the account the owner linked and allowed to
