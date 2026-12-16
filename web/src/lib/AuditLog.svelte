@@ -973,7 +973,10 @@
 {/snippet}
 
 {#snippet outcomePill(outcome: ReturnType<typeof outcomeView>)}
-  <span class="pill tone-{outcome.tone}">
+  <span
+    class="pill tone-{outcome.tone}"
+    title={outcome.tone === "neutral" ? outcome.label : undefined}
+  >
     <svg
       viewBox="0 0 16 16"
       width="12"
@@ -996,7 +999,7 @@
         <path d="m4 4 8 8M12 4l-8 8" />
       {/if}
     </svg>
-    {outcome.label}
+    <span class="pill-text">{outcome.label}</span>
   </span>
 {/snippet}
 
@@ -1385,6 +1388,12 @@
   .pill.tone-neutral {
     color: var(--ink-3);
     background: transparent;
+    max-width: 12rem;
+  }
+  .pill-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .by-pill {
     display: inline-flex;

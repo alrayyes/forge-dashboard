@@ -152,7 +152,11 @@ describe('outcomeView with a severity this build does not know', () => {
   );
   test('an empty severity is still never blank', () => {
     const severity = '' as unknown as 'info';
-    expect(outcomeView({ type: 'request', severity }).label).not.toBe('');
+    expect(outcomeView({ type: 'request', severity })).toEqual({
+      label: 'Unknown',
+      tone: 'neutral',
+      shape: 'tag',
+    });
   });
 });
 
