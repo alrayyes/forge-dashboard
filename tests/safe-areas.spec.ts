@@ -68,6 +68,7 @@ async function clearArea(page: Page, selector: string) {
     const style = getComputedStyle(dialog);
 
     return {
+      top: Math.ceil(rect.top + Number.parseFloat(style.paddingTop)),
       left: rect.left + Number.parseFloat(style.paddingLeft),
       right: rect.right - Number.parseFloat(style.paddingRight),
       // Whole pixels: a height in vh leaves fractions behind.
@@ -156,6 +157,10 @@ for (const { name, selector, open } of DIALOGS) {
       await expect(page.locator(selector)).toBeVisible();
 
       const area = await clearArea(page, selector);
+      // The milestone dialog is a full-screen sheet on a phone: its header
+      // starts below the notch.
+      if (name === 'milestone')
+        expect(area.top).toBeGreaterThanOrEqual(insets.top ?? 0);
       expect(area.left).toBeGreaterThanOrEqual(insets.left ?? 0);
       expect(area.right).toBeLessThanOrEqual(width - (insets.right ?? 0));
       expect(area.bottom).toBeLessThanOrEqual(height - insets.bottom);

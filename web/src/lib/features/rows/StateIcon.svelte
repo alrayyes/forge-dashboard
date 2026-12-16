@@ -9,7 +9,7 @@ check for closed. The milestone dialog draws it on each heading and each row.
 </script>
 
 <svg
-  class="ms-state-icon"
+  class="state-icon"
   data-state={state}
   viewBox="0 0 16 16"
   aria-hidden="true"
@@ -26,7 +26,7 @@ check for closed. The milestone dialog draws it on each heading and each row.
 </svg>
 
 <style>
-  .ms-state-icon {
+  .state-icon {
     flex: none;
     width: 16px;
     height: 16px;
@@ -34,13 +34,13 @@ check for closed. The milestone dialog draws it on each heading and each row.
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .ms-state-icon[data-state="progress"] {
+  .state-icon[data-state="progress"] {
     color: var(--warning);
   }
-  .ms-state-icon[data-state="open"] {
+  .state-icon[data-state="open"] {
     color: var(--good);
   }
-  .ms-state-icon[data-state="closed"] {
+  .state-icon[data-state="closed"] {
     color: var(--merged);
   }
 </style>

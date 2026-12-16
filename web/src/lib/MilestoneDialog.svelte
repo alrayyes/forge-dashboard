@@ -144,16 +144,18 @@
   // Null until every reply is the forge's read: the closed ones are unknown.
   const closedKnown = $derived(view?.closedCount != null);
   const closedCount = $derived(view?.closedCount ?? 0);
-  // What the next press adds: a page, or what is left of the total.
+  // What the next press adds: a page, or what is left of the total. Null while
+  // the total is unknown (the closed ones are not read yet).
   const moreCount = $derived(
-    Math.max(
-      1,
-      Math.min(
-        PAGE,
-        (closedKnown ? (view?.openCount ?? 0) + closedCount : 0) -
-          (view?.items.length ?? 0),
-      ),
-    ),
+    closedKnown
+      ? Math.max(
+          1,
+          Math.min(
+            PAGE,
+            (view?.openCount ?? 0) + closedCount - (view?.items.length ?? 0),
+          ),
+        )
+      : null,
   );
   const total = $derived(view ? view.openCount + closedCount : 0);
   const due = $derived(view ? dueFacts(view.dueOn, view.state) : null);
@@ -668,7 +670,11 @@
               aria-disabled={loadingMore || refreshing}
               onclick={more}
             >
-              {loadingMore ? "Loading" : `Show ${moreCount} more`}
+              {loadingMore
+                ? "Loading"
+                : moreCount === null
+                  ? "Show more"
+                  : `Show ${moreCount} more`}
             </button>
           {/if}
           {#if moreFailed}<span class="ms-more-error" role="alert">
@@ -1005,16 +1011,22 @@
     color: var(--critical);
   }
   .ms-group {
-    border-left: 3px solid var(--ink-3);
+    border-inline-start: 3px solid var(--ink-3);
   }
   .ms-group[data-state="progress"] {
-    border-left-color: var(--warning);
+    border-inline-start-color: var(--warning);
   }
   .ms-group[data-state="open"] {
-    border-left-color: var(--good);
+    border-inline-start-color: var(--good);
   }
   .ms-group[data-state="closed"] {
-    border-left-color: var(--merged);
+    border-inline-start-color: var(--merged);
+  }
+  @media (forced-colors: active) {
+    .ms-group,
+    .ms-group[data-state] {
+      border-inline-start-color: CanvasText;
+    }
   }
   .ms-list :global(.row) {
     position: relative;
@@ -1056,6 +1068,8 @@
       max-height: 100dvh;
       border: 0;
       border-radius: 0;
+      /* The header and its Close clear the notch. */
+      padding-top: env(safe-area-inset-top, 0px);
     }
   }
 </style>

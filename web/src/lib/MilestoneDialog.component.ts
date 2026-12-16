@@ -231,9 +231,8 @@ test('an open row keeps its pipeline pill, a closed one says Closed in words wit
   const closedRow = dialog.querySelector(
     '[data-milestone-issue-key$="#3"]',
   ) as HTMLElement;
-  expect(closedRow.querySelector('.state-tag')?.textContent).toContain(
-    'Closed',
-  );
+  expect(closedRow.querySelector('.state-tag')).toBeNull();
+  expect(closedRow.querySelectorAll('.state-icon')).toHaveLength(1);
   expect(closedRow.querySelector('.ci-pill')).toBeNull();
   expect(closedRow.textContent).toContain('Closed by');
   expect(closedRow.textContent).toContain('closed 3d ago');
@@ -640,7 +639,7 @@ test('one repository: the end of the list has no Open on button', async () => {
   serve({ kept: reply() });
   const { dialog } = await openIt();
   await expect.element(repoLink()).toBeVisible();
-  expect(dialog.querySelector('.ms-end-actions a')).toBeNull();
+  expect(dialog.textContent).not.toContain('Open on');
 });
 
 test('one repository: the header link carries the forge mark', async () => {
@@ -685,7 +684,7 @@ test('several repositories: no Open on button, each repository name links to its
   await expect
     .element(page.getByRole('link', { name: /o\/web/ }))
     .toBeVisible();
-  expect(dialog.querySelector('.ms-end-actions a')).toBeNull();
+  expect(dialog.textContent).not.toContain('Open on');
   const links = [...dialog.querySelectorAll<HTMLAnchorElement>('.ms-repos a')];
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
     'https://forge.example/o/api/milestone',
@@ -1747,9 +1746,9 @@ test('a heading and every row carry a state icon of their own shape, with a colo
   await expect.element(page.getByText('3 shown')).toBeVisible();
   for (const group of ['progress', 'open', 'closed']) {
     const heading = dialog.querySelector(`#ms-${group}-heading`) as HTMLElement;
-    expect(heading.querySelector('svg.ms-state-icon')).not.toBeNull();
+    expect(heading.querySelector('svg.state-icon')).not.toBeNull();
     expect(heading.dataset.state).toBe(group);
-    expect(getComputedStyle(heading).borderLeftWidth).toBe('3px');
+    expect(getComputedStyle(heading).borderInlineStartWidth).toBe('3px');
   }
   const states = (key: string) =>
     dialog
@@ -1793,4 +1792,21 @@ test('on a phone the dialog is a full-screen sheet', async () => {
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
     window.innerWidth,
   );
+});
+
+test('while the total is unknown the button says Show more, with no number', async () => {
+  const more = reply({
+    openCount: 40,
+    closedCount: null,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  serve({ kept: more, live: 404 });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /^Show( \d+)? more$/ }))
+    .toBeVisible();
+  expect(dialog.textContent).not.toMatch(/Show \d+ more/);
 });
