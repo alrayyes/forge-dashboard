@@ -259,8 +259,8 @@ test.describe('the refs pill on an issue row', () => {
         const row = rowOf(page, 'Long reference');
         await expect(row.locator('.refs-pill')).toHaveCount(2);
         await expect(row.locator('.linked-pr')).toHaveText([
-          /.*#4243 draft Running$/,
-          /.*#4242 draft Running$/,
+          /^acme\/a-very-long-repository-name.*#4243 draft Running$/,
+          /^acme\/a-very-long-repository-name.*#4242 draft Running$/,
           /^#2 Passed$/,
         ]);
 

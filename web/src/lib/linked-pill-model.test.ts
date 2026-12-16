@@ -321,6 +321,19 @@ describe('linkedDialogName for an external pill', () => {
 });
 
 describe('a pill on an issue row (glyph mode)', () => {
+  test('linkedPillName builds the name from an explicit lead word', () => {
+    const one = pr({ number: 9 });
+    for (const [relation, lead] of [
+      ['closes', 'Fixed by'],
+      ['refs', 'Refs'],
+      ['mentions', 'Mentions'],
+    ] as const) {
+      const name = linkedPillName(one, one.repo, null, relation, lead);
+      expect(name.startsWith(`${lead} #9`)).toBe(true);
+      expect(name).not.toContain(`${relation} #9`);
+    }
+  });
+
   const on = (
     p: LinkedPullRequest,
     relation: 'closes' | 'refs' | 'mentions' = 'closes',

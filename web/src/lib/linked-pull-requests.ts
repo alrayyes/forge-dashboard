@@ -162,8 +162,12 @@ export function linkedPillName(
   issueRepo: string,
   ci?: PillCi | null,
   relation: Relation = 'closes',
+  /** The word that leads the name in place of the relation's own ('Fixed by'). */
+  lead?: string,
 ) {
-  const head = worded(headOf(pr, issueRepo), relation);
+  const head = lead
+    ? `${lead} ${headOf(pr, issueRepo)}`
+    : worded(headOf(pr, issueRepo), relation);
   const says = relation === 'refs' ? 'references, does not close' : relation;
   const noun = stated(pr) ? '' : `${nounOf(pr).toLowerCase()}, `;
   const shown = ci ? `${head} ${ciSaid(ci)}` : head;
@@ -293,11 +297,11 @@ export function linkedRow(
   const pill = (pr: LinkedPullRequest): PillModel => {
     const ci = renderCi(pr);
     const className = linkedPillClass(pr, relation);
-    const name = linkedPillName(pr, issueRepo, ci, relation);
+    const name = linkedPillName(pr, issueRepo, ci, relation, lead);
     return {
       id: linkedPillId(issueKey, pr),
       className: ci && !onIssueRow ? `${className} with-ci` : className,
-      name: lead ? `${lead}${name.slice(relation.length)}` : name,
+      name,
       title: linkedPillTitle(relation, 'issue', pr.title),
       tipped: linkedPillTipped(pr, relation),
       ...linkedContent(pr, issueRepo, onIssueRow ? undefined : relation),
