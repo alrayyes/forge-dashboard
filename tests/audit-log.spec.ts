@@ -49,8 +49,26 @@ async function serve(
   page: Page,
   forge = [forgeCall(1), forgeCall(2)],
   requests = [request(1), request(2)],
+  facets: ((q: URLSearchParams) => unknown) | null = null,
 ) {
   const asked: URLSearchParams[] = [];
+  // The filter counts: refused (400) unless a test gives them, so the pills of
+  // the older tests stay plain.
+  await page.route('**/api/v1/server-events/facets*', (route: Route) =>
+    facets
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            facets(new URL(route.request().url()).searchParams),
+          ),
+        })
+      : route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'counts are off in this test' }),
+        }),
+  );
   await page.route('**/api/v1/server-events*', (route: Route) => {
     const q = new URL(route.request().url()).searchParams;
     asked.push(q);
@@ -684,3 +702,169 @@ test.describe('the Event hint and count (#7611)', () => {
     }
   }
 });
+
+// Dummy counts: 40 events, 10 of them warnings or errors, 6 of those Merging.
+const lists = (over: Record<string, [string, number][]>) => {
+  const f = (k: string) =>
+    (over[k] ?? []).map(([value, count]) => ({ value, count }));
+  return {
+    severity: f('severity'),
+    subject: f('subject'),
+    initiator: f('initiator'),
+    repo: f('repo'),
+    window: f('window'),
+  };
+};
+const warned = (q: URLSearchParams) =>
+  q.get('minSeverity') === 'warn' || q.getAll('subject').includes('close');
+const counts = (q: URLSearchParams) =>
+  warned(q)
+    ? lists({
+        severity: [
+          ['warn', 8],
+          ['error', 2],
+        ],
+        subject: [
+          ['merge', 6],
+          ['checks_rerun', 4],
+        ],
+        initiator: [
+          ['user', 5],
+          ['auto_merge', 4],
+          ['none', 1],
+        ],
+        repo: [
+          ['example-org/shop', 7],
+          ['example-org/billing', 2],
+          ['example-org/docs', 0],
+        ],
+        window: [
+          ['1h', 2],
+          ['24h', 10],
+          ['7d', 10],
+        ],
+      })
+    : lists({
+        severity: [
+          ['info', 30],
+          ['warn', 8],
+          ['error', 2],
+        ],
+        subject: [
+          ['merge', 6],
+          ['close', 3],
+          ['checks_rerun', 4],
+        ],
+        initiator: [
+          ['user', 20],
+          ['auto_merge', 15],
+          ['none', 5],
+        ],
+        repo: [
+          ['example-org/shop', 20],
+          ['example-org/billing', 10],
+          ['example-org/docs', 10],
+        ],
+        window: [
+          ['1h', 5],
+          ['24h', 40],
+          ['7d', 40],
+        ],
+      });
+
+test.describe('the filters narrow each other (#7610)', () => {
+  test('the counts follow the other filters and zero choices stay pressable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const asked = await serve(page, [forgeCall(1)], [], counts);
+    await page.goto('/audit-log.html');
+    await expect(pick(page, 'Outcome', 'Any')).toContainText('40');
+    await pick(page, 'Outcome', 'Warnings and errors').click();
+    await expect(pick(page, 'Outcome', 'Warnings and errors')).toContainText(
+      '10',
+    );
+    const none = pick(page, 'Event', 'Close and reopen');
+    await expect(none).toHaveAttribute('data-no-match', 'true');
+    await expect(none).toHaveAttribute(
+      'title',
+      'Nothing matches with the other filters',
+    );
+    await none.click();
+    await expect(none).toHaveAttribute('aria-pressed', 'true');
+    await expect(none).toContainText('matches nothing');
+    expect(asked.some((q) => q.get('minSeverity') === 'warn')).toBe(true);
+  });
+
+  test('the labels share one column and the Target box is 448px wide', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await serve(page, [forgeCall(1)], [], counts);
+    await page.goto('/audit-log.html');
+    await expect(pick(page, 'Event', 'Merging')).toContainText('6');
+    const xs = await page.evaluate(() =>
+      [...document.querySelectorAll('.filter-card .filter-group')].map(
+        (g) =>
+          (
+            g.querySelector('.filter-pills') as HTMLElement
+          ).getBoundingClientRect().x,
+      ),
+    );
+    expect(new Set(xs.map(Math.round)).size).toBe(1);
+    const box = await page
+      .getByRole('combobox', { name: 'Target' })
+      .boundingBox();
+    expect(Math.round(box?.width ?? 0)).toBe(448);
+  });
+
+  test('Target leaves out what has nothing and says how many', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await serve(page, [forgeCall(1)], [], counts);
+    await page.goto('/audit-log.html');
+    await pick(page, 'Outcome', 'Warnings and errors').click();
+    await page.getByRole('combobox', { name: 'Target' }).click();
+    const list = page.getByRole('listbox', { name: 'Target' });
+    await expect(list.getByRole('option')).toHaveCount(2);
+    await expect(list).toContainText(
+      '2 more repositories have nothing with the other filters',
+    );
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`axe finds nothing with counts and a ruled-out choice (${scheme}, ${size.width}px)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page, [forgeCall(1)], [], counts);
+        await page.goto('/audit-log.html?repo=example-org%2Fdocs');
+        if (size.width < 500) {
+          await page.getByRole('button', { name: /^Filters/ }).click();
+        }
+        await pick(page, 'Outcome', 'Warnings and errors').click();
+        await pick(page, 'Event', 'Close and reopen').click();
+        await expect(pick(page, 'Event', 'Close and reopen')).toContainText(
+          'matches nothing',
+        );
+        await page.getByRole('combobox', { name: 'Target' }).click();
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
+});
+
+function pick(page: Page, group: string, name: string) {
+  return page.getByRole('group', { name: group }).getByRole('button', {
+    name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
+  });
+}
