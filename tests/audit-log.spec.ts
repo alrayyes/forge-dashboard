@@ -627,3 +627,34 @@ test.describe('the Target filter (#7570)', () => {
     }
   }
 });
+
+test.describe('the Event hint and count (#7611)', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`axe finds nothing with two groups chosen (${scheme}, ${size.width}px)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page);
+        await page.goto('/audit-log.html');
+        if (size.width < 500) {
+          await page.getByRole('button', { name: /^Filters/ }).click();
+        }
+        const group = page.getByRole('group', { name: 'Event' });
+        await group.getByRole('button', { name: 'Merging' }).click();
+        await group.getByRole('button', { name: 'Close and reopen' }).click();
+        await expect(group).toHaveAccessibleDescription(
+          'Choose one or more 2 chosen',
+        );
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
+});
