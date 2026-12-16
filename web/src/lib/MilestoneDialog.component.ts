@@ -1810,3 +1810,76 @@ test('while the total is unknown the button says Show more, with no number', asy
     .toBeVisible();
   expect(dialog.textContent).not.toMatch(/Show \d+ more/);
 });
+
+test('a closed row with no closing date and no pull request still carries the word Closed for a screen reader', async () => {
+  const bare = closedMilestoneIssue({
+    number: 3,
+    title: 'Login loops',
+    closedAt: null,
+    closedBy: null,
+  });
+  serve({
+    kept: reply({ items: [...open, bare] }),
+    live: reply({ items: [...open, bare] }),
+  });
+  const { dialog } = await openIt();
+  await userEvent.click(page.getByRole('button', { name: 'Closed 1' }));
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+
+  const row = dialog.querySelector(
+    '[data-milestone-issue-key$="#3"]',
+  ) as HTMLElement;
+  const word = row.querySelector('.closed-word');
+  expect(word?.textContent).toBe('Closed');
+  expect(row.textContent).not.toContain('closed 3d ago');
+  expect(row.textContent).not.toContain('Closed by');
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+});
+
+test('several repositories at 390px: every row shows its repository name', async () => {
+  await page.viewport(390, 844);
+  const rows = [
+    fullMilestoneIssue({
+      number: 1,
+      repo: 'o/api',
+      title: 'Search forgets the filter',
+    }),
+    fullMilestoneIssue({ number: 2, repo: 'o/web', title: 'Export is slow' }),
+  ];
+  const answer = reply({ items: rows, openCount: 2, closedCount: 0 });
+  serve({ kept: answer, live: answer });
+  const { dialog } = await openIt([api, web]);
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }).first())
+    .toBeVisible();
+  const names = [...dialog.querySelectorAll<HTMLElement>('.row .repo-name')];
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) {
+    expect(
+      getComputedStyle(name.closest('.repo') as HTMLElement).display,
+    ).not.toBe('none');
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(0);
+  }
+  await page.viewport(1280, 800);
+});
+
+test('one repository at 390px: the empty repository cell is gone, so the title takes its line', async () => {
+  await page.viewport(390, 844);
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  const cell = dialog.querySelector('.row .repo') as HTMLElement;
+  expect(getComputedStyle(cell).display).toBe('none');
+  const row = cell.closest('.row') as HTMLElement;
+  expect(getComputedStyle(row).gridTemplateAreas).toBe(
+    '"title go" "meta meta"',
+  );
+  await page.viewport(1280, 800);
+});

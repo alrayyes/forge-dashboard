@@ -1041,11 +1041,11 @@
   /* A one-repository milestone leaves the repository cell empty. On a phone
      its line still sat above the title and pushed the icon off it, so the
      title takes that line, beside the icon and the arrow. */
-  .ms-list :global(.row .repo:not(:has(*))) {
+  .ms-list :global(.row .repo:empty) {
     display: none;
   }
   @media (width <= 760px) {
-    .ms-list :global(.row:not(:has(.repo > *))) {
+    .ms-list :global(.row:has(> .repo:empty)) {
       grid-template-areas: "title go" "meta meta";
       grid-template-rows: auto auto;
     }
