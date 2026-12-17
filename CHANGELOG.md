@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.52.0](https://github.com/alrayyes/forge-dashboard/compare/v18.51.3...v18.52.0) (2026-12-17)
+
+
+### Features
+
+* **api:** record a slow checks listing as a server event ([#7728](https://github.com/alrayyes/forge-dashboard/issues/7728)) ([2a04aef](https://github.com/alrayyes/forge-dashboard/commit/2a04aeff2c9f81a6fa1fc1042ecfc25bc2a2c0d2))
+
 ## [18.51.3](https://github.com/alrayyes/forge-dashboard/compare/v18.51.2...v18.51.3) (2026-12-17)
 
 
