@@ -53,7 +53,7 @@ func NewCheckWatch(ctx context.Context, fetch func(CheckSubject) ([]dashboard.Ch
 	return &checkWatch{
 		ctx: ctx,
 		out: make(chan []byte, maxWatchedSubjects*2),
-		fetch: func(_ context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+		fetch: func(_ context.Context, s checkSubject, _ string, _ bool) ([]dashboard.Check, *statusError) {
 			checks, err := fetch(s)
 			if err != nil {
 				return nil, &statusError{status: http.StatusBadGateway, message: err.Error()}

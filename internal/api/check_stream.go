@@ -73,10 +73,70 @@ type runEvent struct {
 type checkWatches struct {
 	mu      sync.Mutex
 	streams map[string]*checkWatch
+	// flights holds the listings under way, so streams that ask for one subject
+	// at once, as every open page does after a restart, share one forge read.
+	flights map[flightKey]*listFlight
+}
+
+// flightKey is what a listing was started for. A caller joins a listing only
+// when it saw the same row signature, so it is never handed a read that began
+// before the change it is listing for.
+type flightKey struct {
+	subject checkSubject
+	sig     string
+}
+
+// listFlight is one listing under way. Callers that join it wait on done and
+// read the result it left.
+type listFlight struct {
+	done   chan struct{}
+	checks []dashboard.Check
+	serr   *statusError
 }
 
 func newCheckWatches() *checkWatches {
-	return &checkWatches{streams: map[string]*checkWatch{}}
+	return &checkWatches{
+		streams: map[string]*checkWatch{},
+		flights: map[flightKey]*listFlight{},
+	}
+}
+
+// shared runs fetch for s unless a listing of s for the same row signature is
+// already under way, in which case it waits for that one. A caller whose ctx
+// ends first stops waiting and the listing carries on for the others.
+func (c *checkWatches) shared(
+	ctx context.Context, s checkSubject, sig string,
+	fetch func(context.Context, checkSubject) ([]dashboard.Check, *statusError),
+) ([]dashboard.Check, *statusError) {
+	key := flightKey{subject: s, sig: sig}
+	c.mu.Lock()
+	f, joined := c.flights[key]
+	if !joined {
+		f = &listFlight{done: make(chan struct{})}
+		c.flights[key] = f
+	}
+	c.mu.Unlock()
+
+	if !joined {
+		defer func() {
+			c.mu.Lock()
+			delete(c.flights, key)
+			c.mu.Unlock()
+			close(f.done)
+		}()
+		// The read outlives the stream that started it, since others may be
+		// waiting on it.
+		f.checks, f.serr = fetch(context.WithoutCancel(ctx), s)
+
+		return f.checks, f.serr
+	}
+
+	select {
+	case <-f.done:
+		return f.checks, f.serr
+	case <-ctx.Done():
+		return nil, &statusError{message: "the stream closed"}
+	}
 }
 
 // open registers a stream under id. A reconnecting EventSource reuses its URL,
@@ -94,12 +154,19 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 	}
 	w.snapshot = deps.Service.Get
 	w.events, w.now = deps.ServerEvents, time.Now
-	w.fetch = func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+	read := func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
 		if s.Kind == subjectPullRequest {
 			return resolvePullRequestChecksFor(ctx, deps, s.Forge, s.FullName, s.Number)
 		}
 
 		return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
+	}
+	w.fetch = func(ctx context.Context, s checkSubject, sig string, fresh bool) ([]dashboard.Check, *statusError) {
+		if fresh {
+			return read(ctx, s)
+		}
+
+		return c.shared(ctx, s, sig, read)
 	}
 	c.mu.Lock()
 	c.streams[id] = w
@@ -149,9 +216,10 @@ type checkWatch struct {
 	ctx context.Context
 	out chan []byte
 
-	// fetch lists one subject's jobs and snapshot reads the current rows. They
-	// are fields so a test can drive the watch without a forge.
-	fetch    func(context.Context, checkSubject) ([]dashboard.Check, *statusError)
+	// fetch lists one subject's jobs and snapshot reads the current rows. sig is
+	// the row signature the listing is for, and fresh says the caller asked for
+	// a read of its own, which no earlier one may stand in for.
+	fetch    func(context.Context, checkSubject, string, bool) ([]dashboard.Check, *statusError)
 	snapshot func() dashboard.Snapshot
 
 	// events and now time each forge read. A nil events records nothing.
@@ -198,7 +266,7 @@ func (w *checkWatch) set(subjects []checkSubject, refresh bool) {
 		}
 		next[s] = held
 		if !known || refresh {
-			w.listLocked(s, held)
+			w.listLocked(s, held, refresh)
 		}
 	}
 	w.watched = next
@@ -212,22 +280,23 @@ func (w *checkWatch) onSnapshot(snap dashboard.Snapshot) {
 	for s, held := range w.watched {
 		sig, found := rowSignature(snap, s)
 		if found && sig != held.sig {
-			w.listLocked(s, held)
+			w.listLocked(s, held, false)
 		}
 	}
 }
 
-func (w *checkWatch) listLocked(s checkSubject, held *watchedSubject) {
+func (w *checkWatch) listLocked(s checkSubject, held *watchedSubject, fresh bool) {
 	held.gen++
 	gen := held.gen
 	held.sig, _ = rowSignature(w.snapshot(), s)
+	sig := held.sig
 
-	go w.list(s, held, gen)
+	go w.list(s, held, gen, sig, fresh)
 }
 
-func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int) {
+func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig string, fresh bool) {
 	begun := w.clock()
-	checks, serr := w.fetch(w.ctx, s)
+	checks, serr := w.fetch(w.ctx, s, sig, fresh)
 	w.noteSlowListing(s, w.clock().Sub(begun), serr)
 
 	held.send.Lock()
