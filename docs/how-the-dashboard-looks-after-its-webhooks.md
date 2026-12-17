@@ -44,7 +44,7 @@ clears it at once. See
 
 ## Rotating the secret
 
-There's no button. The secret is generated once, the first time Settings opens.
+There's no button. The secret is generated once, the first time you open Settings.
 If it's replaced in the database, the next refresh rewrites it on every hook the
 dashboard made. A secret replaced before this check existed isn't detected until
 it changes again.

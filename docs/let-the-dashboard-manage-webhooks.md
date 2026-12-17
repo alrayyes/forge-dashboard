@@ -6,8 +6,7 @@ Repositories names the missing one.
 
 ## What each connection needs
 
-- **GitHub token (fine-grained):** the **Webhooks** permission set to **Read and
-  write**.
+- **A fine-grained GitHub token:** set **Webhooks** to **Read and write**.
 - **GitHub App:** **Repository permissions, Webhooks** set to **Read and write**.
   The organization-level Webhooks permission doesn't count. Listing hooks only
   needs read access, so an App with read-only Webhooks lists fine and the create

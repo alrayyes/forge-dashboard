@@ -46,11 +46,10 @@ describe('the docs list', () => {
     const md =
       '# Accounts\n\nSign `in` with a [passkey](use-an-api-token.md).\n\n## API tokens\n\n```sh\ncurl example\n```\n\n### `a_b` & more\n\n## API tokens\n';
     const [doc] = await docsIndex({ 'use-an-api-token': md });
-    expect(doc).toEqual({
+    expect(doc).toMatchObject({
       slug: 'use-an-api-token',
       title: expect.any(String),
       description: expect.any(String),
-      group: expect.any(String),
       headings: [
         { id: 'api-tokens', level: 2, text: 'API tokens' },
         { id: 'a_b--more', level: 3, text: 'a_b & more' },

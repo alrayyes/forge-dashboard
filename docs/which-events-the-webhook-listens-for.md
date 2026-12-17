@@ -19,12 +19,12 @@ slower path while the rest updates live.
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
 | A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |
-| An Actions run finishes, including a rerun        | covered above                                      | Action Run Failure, Action Run Success             |
+| A run finishes, including a rerun                 | covered above                                      | Action Run Failure, Action Run Success             |
 
 ## CI is two events on GitHub
 
 **Statuses** is the older commit-status API, which most third-party CI still
-posts to. **Check runs** covers GitHub Actions and any App-based check. Without
+posts to. **Check runs** cover GitHub Actions and any App-based check. Without
 one, a pull request whose checks come from the other won't update its CI colour
 until the next poll. Everything else about it still updates live.
 
