@@ -258,3 +258,18 @@ server log. The tickets' criteria win over those two details.
   - the "FIDO2 LEVEL 2" and "CURRENT SESSION" tags;
   - the bottom tab bar on a phone, and the rotate-keys and test-delivery
     buttons.
+
+## The info mark
+
+The circled i (ⓘ) means one thing: a button that opens a short explanation of
+what the reader is looking at. `InfoButton` draws it, and nothing else may.
+
+- It opens on click, tap, Enter or Space, and closes on Escape or a press
+  outside. The text is announced when it opens.
+- Never on hover. A hover-only explanation can't be reached by keyboard or
+  touch.
+- Never for a status, a warning or a link to docs. Those use their own marks
+  or visible text.
+- Its target is 24px, and 44px on a phone.
+
+A test fails if the mark appears in the web source outside the component.
