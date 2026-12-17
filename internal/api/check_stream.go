@@ -177,7 +177,8 @@ func (w *checkWatch) noteSlowListing(s checkSubject, took time.Duration, serr *s
 	if serr != nil {
 		attrs["outcome"] = "failed"
 	}
-	_ = w.events.Record(w.ctx, serverevent.Event{
+	// The stream may have closed during the read; the event is still worth keeping.
+	_ = w.events.Record(context.WithoutCancel(w.ctx), serverevent.Event{
 		At: w.clock(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityWarn,
 		Subject: "list_checks", Code: "slow", DurationMS: took.Milliseconds(), Attrs: attrs,
 	})

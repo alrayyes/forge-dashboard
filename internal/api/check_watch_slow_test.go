@@ -85,3 +85,54 @@ func TestCheckWatch_AQuickListingRecordsNothing(t *testing.T) {
 
 	assert.Empty(t, sink.got())
 }
+
+// droppingSink keeps an event only when its context is still live, as a
+// recorder that writes to the database does.
+type droppingSink struct{ slowSink }
+
+func (s *droppingSink) Record(ctx context.Context, e serverevent.Event) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	return s.slowSink.Record(ctx, e)
+}
+
+func TestCheckWatch_ASlowListingIsRecordedWhenTheStreamClosesDuringTheRead(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sink := &droppingSink{}
+	clock := time.Unix(1000, 0)
+	w := api.NewCheckWatch(ctx, func(api.CheckSubject) ([]dashboard.Check, error) {
+		clock = clock.Add(5 * time.Second)
+		cancel()
+
+		return nil, context.Canceled
+	}, newLists().snapshot)
+	w.TimeListings(sink, func() time.Time { return clock })
+
+	w.Set([]api.CheckSubject{watchedPR}, false)
+
+	require.Eventually(t, func() bool { return len(sink.got()) == 1 }, 2*time.Second, 5*time.Millisecond)
+	e := sink.got()[0]
+	assert.Equal(t, "failed", e.Attrs["outcome"])
+	assert.Equal(t, int64(5000), e.DurationMS)
+}
+
+func TestCheckWatch_ASlowListingWithoutARecorderIsFine(t *testing.T) {
+	t.Parallel()
+
+	clock := time.Unix(1000, 0)
+	w := api.NewCheckWatch(t.Context(), func(api.CheckSubject) ([]dashboard.Check, error) {
+		clock = clock.Add(5 * time.Second)
+
+		return nil, nil
+	}, newLists().snapshot)
+	w.TimeListings(nil, func() time.Time { return clock })
+
+	w.Set([]api.CheckSubject{watchedPR}, false)
+
+	assert.NotPanics(t, func() { next(t, w) })
+}
