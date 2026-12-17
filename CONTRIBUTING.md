@@ -170,15 +170,14 @@ exemptions below it keeps the last word.
   template (`{#if}` inside `{#each}`) is invisible to it, so a template-only
   component can be as tangled as it likes and the rule won't notice. Review is
   what covers that, and `bun run lint:dashboard-size` for `Dashboard.svelte`.
-- Files that were over the limit when the rule went on are listed in
-  `biome.grandfathered.jsonc`, one block with the rule turned off for them. The
-  list may only shrink. Fixing a file means splitting its function until Biome
-  stops reporting it, then deleting its line from the list: `bunx biome lint
---only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
-  Don't add a file, and don't use a `biome-ignore` comment: split the function.
+- No file is exempt now: the list in `biome.grandfathered.jsonc` is empty. If
+  a file ever goes over, split its function until Biome stops reporting it
+  (`bunx biome lint --only=complexity/noExcessiveCognitiveComplexity <file>`
+  shows what is left). Don't add the file to the list, and don't use a
+  `biome-ignore` comment.
 - `scripts/biome-complexity.test.ts` proves it: a function over the limit is
-  reported in a `.ts` and a `.svelte` file, a file on the list is exempt, and every
-  listed path still exists.
+  reported in a `.ts` and a `.svelte` file, a file on the list (if there is
+  one) is exempt, and every listed path still exists.
 - `complexity/noExcessiveLinesPerFunction` is off on purpose. Measured over
   `web/src` with blank lines skipped, outside tests: 72 functions over 50 lines
   (37 files), 51 over 60, 28 over 80, 20 over 100 and 10 over 150. The long ones

@@ -158,7 +158,9 @@ describe('a fold kept after the dialog closed', () => {
     });
     b.list();
     b.close();
-    b.folds.watchPulls(
+    b.folds.watchFor(
+      'pulls',
+      true,
       {
         querySelectorAll: () => [{ dataset: { prKey: prKey(item) } }],
       } as never,

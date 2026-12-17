@@ -19,19 +19,8 @@
 					}
 				}
 			}
-		},
-		// Grandfathered: the files that were over the limit when the rule went on.
-		// The list may only shrink. Fix a file, then delete its line; never add one.
-		// See "Complexity limit" in CONTRIBUTING.md.
-		{
-			"includes": ["web/src/lib/Dashboard.svelte"],
-			"linter": {
-				"rules": {
-					"complexity": {
-						"noExcessiveCognitiveComplexity": "off"
-					}
-				}
-			}
 		}
+		// Grandfathered: none. Every web file is under the limit. A file added later
+		// is fixed, not listed here (see "Complexity limit" in CONTRIBUTING.md).
 	]
 }

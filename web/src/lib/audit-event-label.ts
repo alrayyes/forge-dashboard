@@ -49,6 +49,7 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   refresh: { label: 'Forge refreshed', ...refreshing },
   image: { label: 'Image fetched', ...refreshing },
   token_refresh: { label: 'Sign-in renewed', ...refreshing },
+  list_checks: { label: 'Checks list read', ...runs },
 };
 
 const isKnown = (subject: string): subject is Subject =>
