@@ -166,6 +166,7 @@
     createBoardDraw,
     createBoardFactory,
     createAroundDraw,
+    createBoardRedraw,
     createBoardShown,
     createRevealRow,
     createDialogHeader,
@@ -1339,11 +1340,16 @@
       scope: () => ids.current(),
     });
 
-    function redrawAccepted() {
-      boardDialog.redraw();
-      keepFocusAcross(renderPRBoard);
-      boardDialog.refresh();
-    }
+    const { render: renderPRBoard, accepted: redrawAccepted } =
+      createBoardRedraw({
+        reconcile: () => reconcilePRs(),
+        render: () => prBoard.render(),
+        dialog: {
+          redraw: () => boardDialog.redraw(),
+          refresh: () => boardDialog.refresh(),
+        },
+        keepFocusAcross,
+      });
     const autoMergeChoice = createAutoMergeChoice({
       generatedAt: () => dashboard.generatedAt,
       lists: () => [dashboard.pulls, ...prRows.copies()],
@@ -1361,17 +1367,6 @@
 
     function reconcilePRs(): boolean {
       return prRows.reconcile();
-    }
-
-    // Every merge/update-branch/Dependabot/Renovate/menu call site
-    // re-renders the PR board through here, not prBoard.render()
-    // directly, so a snapshot held by the guard lands the instant the
-    // interaction that held it is over. The second pass is for the
-    // re-render itself dropping focus from a row the user just left.
-    function renderPRBoard() {
-      if (reconcilePRs()) return;
-      prBoard.render();
-      reconcilePRs();
     }
 
     // The header's bulk buttons count the rows still to be acted on. A row's
