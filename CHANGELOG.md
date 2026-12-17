@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.54.2](https://github.com/alrayyes/forge-dashboard/compare/v18.54.1...v18.54.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* name a watch for a dropped stream stream_unknown ([#7772](https://github.com/alrayyes/forge-dashboard/issues/7772)) ([f3c16a1](https://github.com/alrayyes/forge-dashboard/commit/f3c16a1af7ae3e74274bb75826ee1b1f57819f3b))
+* **web:** say earlier data briefly on the state pills of a row ([#7773](https://github.com/alrayyes/forge-dashboard/issues/7773)) ([c2b9b58](https://github.com/alrayyes/forge-dashboard/commit/c2b9b58e97fcece20d9dc18afa9b8d38c5163f73))
+
 ## [18.54.1](https://github.com/alrayyes/forge-dashboard/compare/v18.54.0...v18.54.1) (2026-12-17)
 
 
