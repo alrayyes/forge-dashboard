@@ -111,9 +111,11 @@ for (const width of [761, 900, 1000, 1100]) {
         await open(page, width);
         const plain = (await rowFor(page, 900).boundingBox())!.height;
         const dependent = (await rowFor(page, 839).boundingBox())!.height;
-        // Chip line (26px) and a gap, then two lines of the note at 0.75rem,
-        // and the 4px of padding above and below the reason beside it.
-        expect(dependent).toBeLessThanOrEqual(plain + 26 + 8 + 2 * 18 + 8);
+        // Chip line (26px) and a gap, then two lines at 0.75rem and the 4px of
+        // padding above and below the reason beside it. The reason now carries
+        // the Auto-merge sentence the note used to say (#7636), which wraps it
+        // onto a third line: 6px of slack covers that.
+        expect(dependent).toBeLessThanOrEqual(plain + 26 + 8 + 2 * 18 + 8 + 6);
       });
 
       test('the note and the reason share one band that starts under the repo cell', async ({
@@ -249,8 +251,10 @@ for (const width of [1280, 390]) {
       // 55 + 12 + 26 + 36. The phone card is taller by design. The Activity
       // cell is two lines (name over the dated line), which makes a plain row
       // 62px at 1280px and a phone card up to 8px taller than the single line
-      // cells were (#5868).
-      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 135 : 378);
+      // cells were (#5868). The reason's third line, from the Auto-merge
+      // sentence it carries now (#7636), adds 6.5px at 1280px and 10px on the
+      // phone card.
+      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 141 : 392);
       expect(plain).toBeLessThanOrEqual(width === 1280 ? 64 : 240);
     });
 
