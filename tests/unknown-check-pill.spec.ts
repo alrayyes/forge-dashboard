@@ -205,5 +205,7 @@ test('a pull request row draws its unknown check', async ({ page }) => {
   await page.goto('/pull-requests.html');
   const pill = page.locator('#pr-rows > .row .ci-pill').first();
   await expect(pill).toHaveAccessibleName(/3 of 3 checks done, 1 unknown$/);
-  await expect(pill.locator('.ci-count')).toHaveText('');
+  await expect(
+    pill.locator('.ci-label:not(.ci-label-over) .ci-count'),
+  ).toHaveText('');
 });

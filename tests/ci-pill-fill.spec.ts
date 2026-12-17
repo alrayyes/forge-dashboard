@@ -3,8 +3,9 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// The CI pill is one fixed-width fill pill. While a run goes it shows the word
-// and one count, "12/44", and its fill grows as checks finish; when it is done
+// The CI pill is one fill pill in a fixed-width cell. While a run goes it shows
+// the word and one count, "12/44", and its fill grows as checks finish; when it is done
+// it shows the word alone. Its cell never changes with the state, so a poll
 // it shows the word alone. Its size never changes with the state, so a poll
 // moves nothing. The count is only drawn when the list of checks is complete,
 // because the total is not final until then.
@@ -117,7 +118,7 @@ const pill = (page: Page, title: string) =>
 const word = (page: Page, title: string) =>
   pill(page, title).locator('.ci-label:not(.ci-label-over) .ci-word');
 const count = (page: Page, title: string) =>
-  pill(page, title).locator('.ci-count');
+  pill(page, title).locator('.ci-label:not(.ci-label-over) .ci-count');
 
 test.describe('CI pill fill', () => {
   test('a running pill shows the word, one count and a fill of the done share', async ({
