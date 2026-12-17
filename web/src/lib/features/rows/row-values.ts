@@ -236,14 +236,16 @@ export function resolveOnForge(
 
 // A refused auto-merge is told by the Stopped chip, and the forge's own page
 // is where its cause is fixed: the row's one solid is a link out (#5886).
-// An empty pull request is Stopped too, but its Close is the way out.
+// An empty pull request is Stopped too, but its Close is the way out. A
+// primary the row draws is its one solid, so Open yields to it (#7727). Rerun
+// failed has no row button, so a stopped row with failing CI still has Open.
 export function openOnForge(
   item: PullRequestItem,
   mergeBusy: boolean,
 ): boolean {
   if (mergeBusy || item.empty) return false;
   if (rowState(item).chip !== 'stopped') return false;
-  return primaryAction(item)?.action !== 'close';
+  return rowPrimaryAction(item) === undefined;
 }
 
 // The links a row draws out to the forge's own page: Resolve for a conflict
