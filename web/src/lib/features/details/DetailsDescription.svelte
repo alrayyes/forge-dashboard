@@ -48,7 +48,10 @@
     <p class="details-note">{emptyNote}</p>
   {:else if collapsed}
     <details class="details-collapsed">
-      <summary>Generated description</summary>
+      <summary>
+        <span class="details-chevron" aria-hidden="true"></span>
+        <span class="details-summary-label">Generated description</span>
+      </summary>
       <DetailsMarkdown html={rest} />
     </details>
   {:else}
@@ -63,14 +66,36 @@
 </DetailsSection>
 
 <style>
+  /* A section row like the Related band's head: a chevron, then the name in
+     small uppercase (#7284). The native marker is replaced by the chevron. */
   .details-collapsed summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
     cursor: pointer;
-    font-size: 0.8125rem;
+    font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--ink-2);
     /* 24px tall (2.5.8). The margin gives back what the height took. */
     min-height: 24px;
     margin-bottom: 2px;
+  }
+  .details-collapsed summary::-webkit-details-marker {
+    display: none;
+  }
+  .details-chevron {
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    border-right: 1.5px solid var(--ink-2);
+    border-bottom: 1.5px solid var(--ink-2);
+    transform: rotate(45deg) translateY(-0.1em);
+  }
+  .details-collapsed[open] > summary .details-chevron {
+    transform: rotate(-135deg);
   }
   .details-collapsed summary:focus-visible {
     outline: 2px solid var(--accent);
@@ -80,8 +105,6 @@
     .details-collapsed summary {
       min-height: 44px;
       margin-bottom: 8px;
-      display: flex;
-      align-items: center;
     }
   }
 </style>

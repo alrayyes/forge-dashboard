@@ -66,12 +66,26 @@ test('puts a generated description behind a summary', () => {
   const el = draw({ collapsed: true });
 
   const folded = el.querySelector('details.details-collapsed');
-  expect(folded?.querySelector('summary')?.textContent).toBe(
+  expect(folded?.querySelector('summary')?.textContent?.trim()).toBe(
     'Generated description',
   );
   expect(folded?.querySelector('.markdown')).not.toBeNull();
   // The summary is the heading, so the title is not drawn twice.
   expect(el.querySelector('h3')).toBeNull();
+});
+
+test('draws the summary as a section row with a chevron, like Related', () => {
+  const el = draw({ collapsed: true });
+
+  const summary = el.querySelector('details.details-collapsed > summary');
+  // The chevron is decoration; the label is the summary's whole name.
+  expect(
+    summary?.querySelector('.details-chevron')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+  expect(summary?.querySelector('.details-summary-label')?.textContent).toBe(
+    'Generated description',
+  );
+  expect(summary?.textContent?.trim()).toBe('Generated description');
 });
 
 test('keeps the heading and the note when a bot left no description', () => {
