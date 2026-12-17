@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -50,19 +51,45 @@ type (
 // NewCheckWatch builds a watch whose lists come from fetch and whose rows come
 // from snapshot. A fetch error is reported as a 502.
 func NewCheckWatch(ctx context.Context, fetch func(CheckSubject) ([]dashboard.Check, error), snapshot func() dashboard.Snapshot) *CheckWatch {
-	return &checkWatch{
-		ctx: ctx,
-		out: make(chan []byte, maxWatchedSubjects*2),
-		fetch: func(_ context.Context, s checkSubject, _ string, _ bool) ([]dashboard.Check, *statusError) {
-			checks, err := fetch(s)
-			if err != nil {
-				return nil, &statusError{status: http.StatusBadGateway, message: err.Error()}
-			}
-
-			return checks, nil
-		},
+	w := &checkWatch{
+		ctx:      ctx,
+		out:      make(chan []byte, maxWatchedSubjects*2),
 		snapshot: snapshot,
 		watched:  map[checkSubject]*watchedSubject{},
+	}
+	timed := newCheckWatches().fetcher(w, func(_ context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+		checks, err := fetch(s)
+		if err != nil {
+			return nil, &statusError{status: http.StatusBadGateway, message: err.Error()}
+		}
+
+		return checks, nil
+	})
+	w.fetch = func(ctx context.Context, s checkSubject, _ string, _ bool) ([]dashboard.Check, *statusError) {
+		return timed(ctx, s, "", true)
+	}
+
+	return w
+}
+
+// Fetcher is the fetch a watch registered with c uses, over read.
+func (c *checkWatches) Fetcher(w *CheckWatch, read func(context.Context, CheckSubject) ([]dashboard.Check, error)) func(context.Context, CheckSubject, string, bool) ([]dashboard.Check, error) {
+	fetch := c.fetcher(w, func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+		checks, err := read(ctx, s)
+		if err != nil {
+			return nil, &statusError{status: http.StatusBadGateway, message: err.Error()}
+		}
+
+		return checks, nil
+	})
+
+	return func(ctx context.Context, s CheckSubject, sig string, fresh bool) ([]dashboard.Check, error) {
+		checks, serr := fetch(ctx, s, sig, fresh)
+		if serr != nil {
+			return nil, errors.New(serr.message)
+		}
+
+		return checks, nil
 	}
 }
 
