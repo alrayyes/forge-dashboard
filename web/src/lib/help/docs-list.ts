@@ -376,6 +376,48 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Start failed jobs again or stop a run from the panel.',
     group: 'fix',
   },
+  {
+    slug: 'read-the-issues-page',
+    title: 'Read the Issues page',
+    description: 'What a row shows and the pull request pills on it.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-an-issue-pop-up',
+    title: "Read an issue's pop-up",
+    description: 'The description, the Related band and how pop-ups chain.',
+    group: 'understand',
+  },
+  {
+    slug: 'close-an-issue',
+    title: 'Close an issue',
+    description: 'Close or reopen from the pop-up, and what the token needs.',
+    group: 'merge',
+  },
+  {
+    slug: 'find-an-issue',
+    title: 'Find an issue',
+    description: 'Search by title, number or milestone, and hide titles.',
+    group: 'understand',
+  },
+  {
+    slug: 'hide-issues-you-dont-want',
+    title: "Hide issues you don't want",
+    description: 'Settings that keep issues and the Dependency Dashboard out.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-a-milestone-dialog',
+    title: 'Read a milestone dialog',
+    description: 'The counts, the sections and the issues inside a milestone.',
+    group: 'understand',
+  },
+  {
+    slug: 'which-pull-requests-fix-an-issue',
+    title: 'Which pull requests fix an issue',
+    description: 'Fixed by, Refs and Mentioned by, and how each is decided.',
+    group: 'understand',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -383,11 +425,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     slug: 'pull-request-pages',
     title: 'Pull request pages',
     description: 'What a row and its pop-up show, and how to find one.',
-  },
-  {
-    slug: 'issues',
-    title: 'Issues',
-    description: 'Open issues, milestones and the pull requests behind them.',
   },
   {
     slug: 'live-updates',
@@ -421,6 +458,18 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'github-app-webhooks',
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',
+    ],
+  },
+  issues: {
+    title: 'Issues',
+    replacedBy: [
+      'read-the-issues-page',
+      'read-an-issue-pop-up',
+      'close-an-issue',
+      'find-an-issue',
+      'hide-issues-you-dont-want',
+      'read-a-milestone-dialog',
+      'which-pull-requests-fix-an-issue',
     ],
   },
   'main-branches': {
