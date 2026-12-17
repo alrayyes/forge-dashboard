@@ -46,7 +46,7 @@
   } = $props();
 
   const GUIDE =
-    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md";
+    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/create-a-github-app-from-settings.md";
 
   let view = $state.raw<CardView | null>(null);
   let readFailed = $state(false);

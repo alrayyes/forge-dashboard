@@ -561,12 +561,12 @@ test.describe('settings page', () => {
 
     const hint = page.locator('#github-app-installation-id-hint');
     await expect(hint).toContainText(
-      /permissions listed on the GitHub App setup page/i,
+      /permissions listed on the GitHub App permissions page/i,
     );
     await expect(hint).not.toContainText('To create webhooks');
     await expect(hint.getByRole('link')).toHaveAttribute(
       'href',
-      'https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md',
+      'https://github.com/alrayyes/forge-dashboard/blob/main/docs/set-the-github-app-permissions.md',
     );
     await page.unrouteAll({ behavior: 'wait' });
   });

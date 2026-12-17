@@ -353,7 +353,7 @@ instead. After you lift the suspension on GitHub, reload **Settings,
 Connections** or open the setup page, and the dashboard reads it (signing in
 again works too). An App you create or save from Settings with **Set up instant
 updates** ticked gets its webhook set by the dashboard, with the right secret,
-so it is told at once. See [Set up a GitHub App](github-app.md#webhooks).
+so it is told at once. See [GitHub App webhooks and addresses](github-app-webhooks.md).
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
 clear the field and save. The field then shows the next saved one, if any. A save
@@ -419,11 +419,12 @@ Who posts a comment on GitHub:
 
 ## GitHub App support
 
-For a start-to-finish walk-through with every setting in one list, see
-[Set up a GitHub App](github-app.md). This section is the reference.
+For the steps, start with [Create a GitHub App from
+Settings](create-a-github-app-from-settings.md) or [by
+hand](create-a-github-app-by-hand.md). This section is the reference.
 
 An app saved in the board takes over from the `GITHUB_APP_*` variables; see
-[Which app is used](github-app.md#which-app-is-used).
+[Which app is used](design/github-app.md#which-app-is-used).
 
 A personal access token's polling shares the account's rate-limit budget with
 anything else acting as that account. A GitHub App installation token draws from
@@ -439,7 +440,7 @@ To use it:
    own, and by hand you can't point one at the dashboard
    ([why](#github-account-sign-in)). For sign-in, set **Callback URL**,
    **Setup URL**, and the other options as
-   [Set up a GitHub App](github-app.md#create-the-app-on-github) lists them.
+   [Create a GitHub App by hand](create-a-github-app-by-hand.md) lists them.
    Under **Repository permissions**, grant Contents, Issues, and Pull requests
    (read and write) for repo discovery, and for closing an issue or commenting
    on one from its pop-up (the Issues write permission), plus
