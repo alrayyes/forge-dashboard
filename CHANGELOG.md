@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.51.1](https://github.com/alrayyes/forge-dashboard/compare/v18.51.0...v18.51.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **web:** say a stacked row's dependency once ([#7731](https://github.com/alrayyes/forge-dashboard/issues/7731)) ([236f0b4](https://github.com/alrayyes/forge-dashboard/commit/236f0b40ed24e6cc5f946a6bf85f66100ca5d7ae)), closes [#7636](https://github.com/alrayyes/forge-dashboard/issues/7636)
+
 ## [18.51.0](https://github.com/alrayyes/forge-dashboard/compare/v18.50.1...v18.51.0) (2026-12-17)
 
 
