@@ -1,4 +1,16 @@
-# Issues
+# Issues: how the page works
+
+This is the long reference for the Issues page: how it reads, links and
+filters issues, and the API behind it. To use the page, start with the short
+pages instead:
+
+- [Read the Issues page](../read-the-issues-page.md)
+- [Read an issue's pop-up](../read-an-issue-pop-up.md)
+- [Close an issue](../close-an-issue.md)
+- [Find an issue](../find-an-issue.md)
+- [Hide issues you don't want](../hide-issues-you-dont-want.md)
+- [Read a milestone dialog](../read-a-milestone-dialog.md)
+- [Which pull requests fix an issue](../which-pull-requests-fix-an-issue.md)
 
 Open issues have their own page, `/issues.html`, reached from the **Issues**
 item in the navigation. The item carries a count badge, the number of open
@@ -221,7 +233,7 @@ a pull request row. The initial is decorative: a screen reader hears the
 name once. On Forgejo the avatar must be on the saved instance's host and
 scheme, or on Gravatar's or Libravatar's avatar hosts; any other host shows
 the initial. The author sits in the row's Activity cell, above one dated line
-([Activity on a row](pull-request-pages.md#activity-on-a-row)). The narrow
+([Activity on a row](../pull-request-pages.md#activity-on-a-row)). The narrow
 layout drops the whole cell, avatar included.
 
 The avatar and the name are one link to that person's page on the forge, in a new
@@ -400,7 +412,7 @@ pull request page uses for the issues it lists.
 The issue's pop-up shows the same links among its attributes, with the
 pipeline of each pull request as on the row, and nothing when no pull request
 closes it. They are links to the
-[pull request page](pull-request-pages.md#pull-request-details), so a middle
+[pull request page](../pull-request-pages.md#pull-request-details), so a middle
 or modified click opens that page in a new tab. A plain click closes the
 issue's pop-up and opens the pull request's in its place, on the page you are
 on, so you stay where you are and the address and the browser history don't
@@ -498,7 +510,7 @@ for it: the row's label and the pill's accessible name carry it. Settings
 repeats it under Behaviour, in the Issues card: a `closes` pill's pull request
 closes the issue when it merges, and a `refs` pill's does not close it. How a
 mention is read is in [Tickets a pull request
-mentions](pull-request-pages.md#tickets-a-pull-request-mentions).
+mentions](../pull-request-pages.md#tickets-a-pull-request-mentions).
 
 ## Opening an issue from its address
 
@@ -506,7 +518,7 @@ An issue's pop-up can open from the address. The Issues page opens it when the
 address ends in `?issue=` followed by `forge/owner/name/number`, so
 `/issues.html?issue=github/example-org/example-repo/12` opens the pop-up for
 that issue. The "Closes" pills on [pull
-requests](pull-request-pages.md#issues-a-pull-request-closes) open the same
+requests](../pull-request-pages.md#issues-a-pull-request-closes) open the same
 pop-up in place instead. Closing the pop-up leaves you on the page, with
 keyboard focus on that issue's title in the list. If your filters leave the row
 out, focus goes to the **Filters** button on a phone, or the **Filter by title**
@@ -574,7 +586,7 @@ controls were merged. The row's pills still tell a close from a ref. The
 pull-request-only controls (the CI quick filters, the quick filters for failing,
 ready, needs-review and conflicting pull requests, Show drafts) are not on the
 issues page. Which choices a page offers, and how filters are remembered, is in
-[Live updates and filters](live-updates.md#remembered-filters).
+[Live updates and filters](../live-updates.md#remembered-filters).
 
 The issue list holds still while you read it. A refresh that would add, remove
 or move rows waits while you're scrolled below the top, a control in the list
