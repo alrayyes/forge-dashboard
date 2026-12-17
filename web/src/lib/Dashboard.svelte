@@ -167,6 +167,7 @@
     createBoardFactory,
     createAroundDraw,
     createBoardShown,
+    createPauseToggle,
     createRevealRow,
     createDialogHeader,
     holderNote,
@@ -1221,7 +1222,7 @@
       },
       offer: (change) => holds.offer(change),
       idle: () => rowFolds.draw(),
-      paused: () => updatesPaused(),
+      paused: () => livePaused,
       pointerOnList: () => holds.pointer.restsOnList(),
       frozen: () => holds.freezes(),
       followDialog: (latest) => holds.followDialog(latest),
@@ -1272,10 +1273,6 @@
       say: announcer.say,
     });
 
-    function updatesPaused(): boolean {
-      return livePaused;
-    }
-
     // What holds a list update back, in board-holds.ts.
     const holds = createBoardHolds<PullRequestItem>({
       view: () => view,
@@ -1292,7 +1289,7 @@
         cancelAutoMergeState,
       ],
       detailsOpen: () => !!detailsDialog?.isOpen(),
-      paused: () => updatesPaused(),
+      paused: () => livePaused,
       reconcile: {
         pulls: () => reconcilePRs(),
         issues: () => reconcileIssues(),
@@ -1473,7 +1470,7 @@
       held: () =>
         destroyed() ||
         (view !== "pulls" && view !== "issues") ||
-        updatesPaused() ||
+        livePaused ||
         holds.freezes() ||
         holds.pointer.restsOnList(),
       draw: () => {
@@ -1487,7 +1484,7 @@
     const pullChecks = createPullChecks({
       dialog: () => pipelineDialog,
       pulls: () => dashboard.pulls,
-      paused: updatesPaused,
+      paused: () => livePaused,
       draw: () => renderPRBoard(),
       folds: rowFolds,
       pillFor: (item, fold) => ciModel(item, fold).model,
@@ -1739,16 +1736,17 @@
       () => issueRows.applyPending(),
     );
 
-    togglePause = () => {
-      livePaused = !livePaused;
-      announcer.say(
-        updatesPaused() ? "Live updates paused" : "Live updates resumed",
-      );
-      if (!updatesPaused()) dashboard.resume();
-      if (!updatesPaused()) pipelineDialog?.resume();
-      if (view === "issues") reconcileIssues();
-      else reconcilePRs();
-    };
+    togglePause = createPauseToggle({
+      paused: () => livePaused,
+      setPaused: (paused) => {
+        livePaused = paused;
+      },
+      say: announcer.say,
+      resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+      view: () => view,
+      reconcilePulls: reconcilePRs,
+      reconcileIssues,
+    });
     reads.syncDraftsToggle();
     wireHoldRelease({
       view,
@@ -1953,7 +1951,7 @@
 
     const snapshotPage = createSnapshotPage({
       kind: () => viewKind,
-      paused: updatesPaused,
+      paused: () => livePaused,
       updating,
       clearError,
       followReadInterval: feed.followReadInterval,
