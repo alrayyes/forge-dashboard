@@ -362,7 +362,7 @@ show-drafts.spec.ts,8.285,8,4,A,,4.1
 show-row-clears-filters.spec.ts,1.62,2,0,C,,1.6
 signin-expired-banner.spec.ts,7.398,1,0,C,,7.4
 stable-rows.spec.ts,16.754,27,16,A,,6.8
-stack-note-width.spec.ts,29.428,14,13,A,,2.1
+stack-note-width.spec.ts,29.428,11,10,A,,2.7
 stacked-auto-merge-lock.spec.ts,0.536,1,0,C,,0.5
 stacked-prs.spec.ts,8.117,8,3,C,,5.1
 stale-dashboard-instance.spec.ts,0.526,1,0,C,,0.5

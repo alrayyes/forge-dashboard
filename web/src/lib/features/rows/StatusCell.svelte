@@ -14,7 +14,11 @@ values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { approveLinkCopy, resolveLinkCopy } from "#lib/forge-copy.js";
+  import {
+    approveLinkCopy,
+    openLinkCopy,
+    resolveLinkCopy,
+  } from "#lib/forge-copy.js";
   import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
@@ -75,6 +79,9 @@ values.
     /** A confirmed conflict: the bar's only control is a link to resolve it
      * on the forge, in the right-hand slot (#5886). */
     resolve?: boolean;
+    /** A stopped auto-merge: the bar's solid is a link to the forge, beside
+     *  the switch (#5886). */
+    open?: boolean;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
     chips: AttrChipModel[];
     /** What the pull request is waiting on or blocked by; null for nothing. */
@@ -110,6 +117,7 @@ values.
     dependabotFix,
     update,
     resolve = false,
+    open = false,
     chips,
     status,
     closeLock,
@@ -129,7 +137,7 @@ values.
   );
   // Update branch gives up its fill when a live solid button sits beside it
   // (#6851).
-  const updateOutlined = $derived(
+  const solidOther = $derived(
     solidBeside({
       mergeAction,
       renovate,
@@ -138,10 +146,17 @@ values.
       dependabotFix,
     }),
   );
+  // An Open link is the row's one solid, so a live Merge or a bot's main
+  // rebase keeps the fill and Open is not drawn (#6851).
+  const openShown = $derived(open && !solidOther);
+  const updateOutlined = $derived(openShown || solidOther);
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
   const resolveLink = $derived(
     resolve ? { ...resolveLinkCopy(item.forge), href: item.url } : null,
+  );
+  const openLink = $derived(
+    openShown ? { ...openLinkCopy(item.forge), href: item.url } : null,
   );
   const commented = $derived(commentCount(review.item) > 0);
 
@@ -188,7 +203,7 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || dependabotFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink || openLink}<div
       class="row-action-bar"
     >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if autoUpdate}<AutoUpdateButton offer={autoUpdate} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if update}<UpdateBranchButton
           offer={update}
@@ -199,7 +214,13 @@ values.
           target="_blank"
           rel="noopener noreferrer"
           aria-label={resolveLink.ariaLabel}
-        >{resolveLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}</div>{/if}{#if closeLock}<span
+        >{resolveLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}{#if openLink}<a
+          class="row-action row-action-resolve"
+          href={openLink.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={openLink.ariaLabel}
+        >{openLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span

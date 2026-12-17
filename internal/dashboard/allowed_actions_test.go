@@ -296,7 +296,7 @@ func TestAllowedActions_StackedMergeNamesTheParent(t *testing.T) {
 
 	if assert.NotNil(t, merge.Blocked) {
 		assert.Equal(t, "Stacked on #840. Merge that one first.", merge.Blocked.Message)
-		assert.Equal(t, "Merge unlocks once #840 merges and this pull request is retargeted.", merge.Blocked.Next)
+		assert.Equal(t, "Merge unlocks once #840 merges and this pull request is retargeted. Auto-merge is unavailable until then.", merge.Blocked.Next)
 	}
 }
 

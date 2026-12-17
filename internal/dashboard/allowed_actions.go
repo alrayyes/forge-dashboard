@@ -436,7 +436,7 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		parent := "#" + strconv.Itoa(pr.StackedOn.Number)
 
 		return mergeBlocked(ActionStacked, "Stacked on "+parent+". Merge that one first.",
-			"Merge unlocks once "+parent+" merges and this pull request is retargeted.", ReasonStacked)
+			"Merge unlocks once "+parent+" merges and this pull request is retargeted. Auto-merge is unavailable until then.", ReasonStacked)
 	case pr.MergeStatus == MergeConflicting && pr.ConflictConfirmed != nil && !*pr.ConflictConfirmed:
 		// Only the forge's flag, false for a while, says so (#3308).
 		return unconfirmedConflictMerge(pr)
