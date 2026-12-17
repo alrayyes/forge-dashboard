@@ -11,7 +11,7 @@ label, created and updated choices. When you open a page that doesn't offer a
 saved choice, such as an author who wrote no pull request on the Pull requests
 page, that page shows its list without it and leaves the saved choice alone. It
 says `Saved author "x" is not on this page.` under the filter bar with a
-**Clear** button. **Clear filters** ends it too.
+**Clear** button. The **Clear filters** button ends it too.
 
 Text typed in the title search or the hide-titles pattern is sent half a second
 after the last key, and at once when you leave the page. The title search stops

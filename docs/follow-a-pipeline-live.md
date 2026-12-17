@@ -40,12 +40,12 @@ watched subjects, and the panel keeps the eighth, so at most seven rows are
 watched. Before the page knows which rows are in view, it watches the first
 seven. Scrolling, filtering or paging changes which.
 
-Main branches does the same. Issues watches the pull requests its rows draw a
-pill for. Releases and Bots watch nothing, so their pills read the refresh. A
-row that isn't watched keeps the pill from the last refresh. If the stream
-drops, a watched row reads the refresh instead, so it never shows a pill the
-stream can't vouch for. The quick filters and the auto-merge status always read
-the refresh.
+The Main branches page does the same, and the Issues page watches the pull
+requests its rows draw a pill for. Releases and Bots watch nothing, so their
+pills read the refresh. A row that isn't watched keeps the pill from the last
+refresh. If the stream drops, a watched row reads the refresh instead, so it
+never shows a pill the stream can't vouch for. The quick filters and the
+auto-merge status always read the refresh.
 
 ## The rechecking cue
 

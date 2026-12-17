@@ -19,7 +19,7 @@ from the bottom on a phone.
   seconds). It goes back by itself when updates arrive. Time in a hidden tab
   doesn't count.
 
-Main branches has no poll, so only the stream rule applies. It has no forge
+The Main branches page has no poll, so only the stream rule applies. It has no forge
 chips either, so one polite line tells a screen reader which forge is slow or
 starting up.
 
