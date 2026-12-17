@@ -113,6 +113,7 @@ export function createRowCells(
     },
   };
 }
+export { createAroundDraw } from './around-draw.js';
 export {
   createBoardFactory,
   type Drawn,
