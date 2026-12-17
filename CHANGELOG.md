@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.53.1](https://github.com/alrayyes/forge-dashboard/compare/v18.53.0...v18.53.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** keep the slow-listing event when the check stream closes mid-read ([#7748](https://github.com/alrayyes/forge-dashboard/issues/7748)) ([a76f44e](https://github.com/alrayyes/forge-dashboard/commit/a76f44e0f519680964dd7823e63061d3d71025c2))
+* **web:** keep a closed pipeline dialog's pill on its row ([#7719](https://github.com/alrayyes/forge-dashboard/issues/7719)) ([b088c73](https://github.com/alrayyes/forge-dashboard/commit/b088c73322c8d11962aa7aeec0a42da30b6b20ff))
+
 ## [18.53.0](https://github.com/alrayyes/forge-dashboard/compare/v18.52.0...v18.53.0) (2026-12-17)
 
 
