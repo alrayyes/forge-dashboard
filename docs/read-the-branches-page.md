@@ -1,0 +1,63 @@
+# Read the Branches page
+
+**Branches** is the first item in the navigation and the page you land on. It
+shows the CI status of the default branch of every repository you track, so a
+broken main shows up without opening each repo. A repo you ignore for pull
+requests is left out, here and in the count on the navigation.
+
+## What a row shows
+
+The status sits top right, in the same place as on the pull request rows. A
+running branch is amber with a spinner. A finished one reads **Passed**,
+**Failed** or **Cancelled**. A branch with no pipeline gets a quiet **No
+pipeline** note instead, which isn't a button.
+
+Beside the status you get the repo, the branch, the short SHA, the subject and
+author of the newest commit, how long ago the run finished and how long it ran.
+A failed row names its first failing jobs.
+
+- A branch whose only trouble is a cancelled run reads **Cancelled**, not
+  **Failed**. A real failure beside a cancelled run is **Failed**.
+- On GitHub, the newest commit whose workflow runs wait for someone to approve
+  them reads **Waiting for approval**. The pipeline panel links to GitHub's
+  approve button. See [When a run is held or doesn't
+start](when-a-run-is-held-or-doesnt-start.md).
+- A GitHub repo with a published release shows its tag beside the forge badge.
+  Press it to read the release notes and open the release on GitHub. Drafts and
+  pre-releases don't count, and Forgejo rows show no tag.
+- A repo with open advisories shows a pill with the count and the worst
+  severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
+
+Press the status pill to open the pipeline panel with every job of the newest
+pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
+
+## Order and paging
+
+**Sort** picks the order, and the choice is kept for your next visit.
+
+- **Latest commit** is the default.
+- **Status** puts failed first, then running, queued, waiting for approval,
+  cancelled, unknown, passed and no pipeline.
+- **Repository** goes by name, then forge.
+
+The list shows 25 rows at a time. **Per page** offers 10, 50 or 100. A short
+list has no pager. The size isn't kept. Any filter, search or sort starts again
+at page 1.
+
+## Rows that are out of date
+
+A row from a forge that can't be reached, or whose rate limit is spent, keeps
+its last known status. It's marked **stale**, and one banner covers them all.
+Hover the mark for the reason. See [When a forge can't be
+reached](when-a-forge-cant-be-reached.md) and [Read the rate limit
+gauges](read-the-rate-limit-gauges.md).
+
+The page updates on its own. If the live connection drops, it reads the list
+again and reconnects. After five failed attempts in a row it shows what it last
+read until you reload.
+
+## Next
+
+[Filter the Branches page](filter-the-branches-page.md) to narrow the list. To
+start a failed pipeline again, see [Rerun or cancel a branch
+pipeline](rerun-or-cancel-a-branch-pipeline.md).
