@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 )
 
 // maxWatchedSubjects caps what one stream follows. The dialog shows one pull
@@ -21,6 +23,12 @@ const (
 	subjectPullRequest = "pull_request"
 	subjectMainBranch  = "main_branch"
 )
+
+// slowListingAfter is how long a job-list read from the forge may take before
+// it is recorded as a server event (#7670). The page waits ten seconds for a
+// first list, so two seconds shows a read heading that way well before it gets
+// there.
+const slowListingAfter = 2 * time.Second
 
 var streamIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
 
@@ -85,6 +93,7 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 		watched: map[checkSubject]*watchedSubject{},
 	}
 	w.snapshot = deps.Service.Get
+	w.events, w.now = deps.ServerEvents, time.Now
 	w.fetch = func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
 		if s.Kind == subjectPullRequest {
 			return resolvePullRequestChecksFor(ctx, deps, s.Forge, s.FullName, s.Number)
@@ -145,8 +154,33 @@ type checkWatch struct {
 	fetch    func(context.Context, checkSubject) ([]dashboard.Check, *statusError)
 	snapshot func() dashboard.Snapshot
 
+	// events and now time each forge read. A nil events records nothing.
+	events EventRecorder
+	now    func() time.Time
+
 	mu      sync.Mutex
 	watched map[checkSubject]*watchedSubject
+}
+
+// noteSlowListing records a forge read that took longer than slowListingAfter
+// as a forge_call event, so a dialog that waited can be tied to the read that
+// made it wait. It keeps what the read was for and how it ended, never the
+// forge's reply.
+func (w *checkWatch) noteSlowListing(s checkSubject, took time.Duration, serr *statusError) {
+	if w.events == nil || took < slowListingAfter {
+		return
+	}
+	attrs := map[string]string{"forge": s.Forge, "repo": s.FullName, "kind": s.Kind, "outcome": "listed"}
+	if s.Number > 0 {
+		attrs["number"] = strconv.Itoa(s.Number)
+	}
+	if serr != nil {
+		attrs["outcome"] = "failed"
+	}
+	_ = w.events.Record(w.ctx, serverevent.Event{
+		At: w.clock(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityWarn,
+		Subject: "list_checks", Code: "slow", DurationMS: took.Milliseconds(), Attrs: attrs,
+	})
 }
 
 // set replaces the watched subjects. A subject already watched is listed again
@@ -191,7 +225,9 @@ func (w *checkWatch) listLocked(s checkSubject, held *watchedSubject) {
 }
 
 func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int) {
+	begun := w.clock()
 	checks, serr := w.fetch(w.ctx, s)
+	w.noteSlowListing(s, w.clock().Sub(begun), serr)
 
 	held.send.Lock()
 	defer held.send.Unlock()
@@ -226,6 +262,14 @@ func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int) {
 			return
 		}
 	}
+}
+
+func (w *checkWatch) clock() time.Time {
+	if w.now == nil {
+		return time.Now()
+	}
+
+	return w.now()
 }
 
 // emit hands one event to the stream, answering false once it has closed.

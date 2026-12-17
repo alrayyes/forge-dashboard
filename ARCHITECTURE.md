@@ -683,6 +683,12 @@ head, the merge status and the check state, and the row's auto-merge status says
 so. Nothing is repeated while nothing changes. The waits are held in memory, so
 a restart starts them again.
 
+A job-list read for the checks stream that takes the forge more than two
+seconds is a `forge_call` event with `list_checks` as its subject and `slow` as
+its code, with the duration, the forge, the repository, the kind and the pull
+request number. The read has no time limit of its own, so this is how a dialog
+that waited is tied to the forge call behind it.
+
 A token of a linked account that can't be renewed is a `forge_call` event with
 `token_refresh` as its subject, and a line in the server log with a redacted
 reason. It names the forge, the step (asking for a new pair or storing it), the
