@@ -327,3 +327,51 @@ func TestFillClosedIssues_TheRetryRereadsFinishedReposFromTheFirstTryEvenWhenThe
 
 	assert.Equal(t, ledgerNow.Add(-dashboard.ClosedIssueOverlap), r.since[0])
 }
+
+func TestFillClosedIssues_AFirstReadOfManyReposReadsRecentClosesOfAllFirst(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	repos := manyRepos(25)
+	r := &fakeClosedReader{}
+
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
+
+	assert.Equal(t, repos, r.repos[0])
+	assert.Equal(t, ledgerNow.Add(-dashboard.ClosedIssueRecent), r.since[0])
+}
+
+func TestFillClosedIssues_AFirstReadOfManyReposStillReadsTheWholeWindowAfterwards(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	r := &fakeClosedReader{}
+
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, manyRepos(25), ledgerNow))
+
+	assert.Equal(t, ledgerNow.Add(-dashboard.ClosedIssueWindow), r.since[1])
+}
+
+func TestFillClosedIssues_AFirstReadOfFewReposNeedsNoRecentReadFirst(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	r := &fakeClosedReader{}
+
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, manyRepos(10), ledgerNow))
+
+	assert.Len(t, r.since, 1)
+}
+
+func TestFillClosedIssues_AFailedRecentReadDoesNotStopTheFill(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	repos := manyRepos(25)
+	r := &failsFor{bad: repos[24]}
+	r.issues = []dashboard.ClosedIssue{closedIssue(dashboard.ForgeGitHub, 1, time.Hour)}
+
+	_ = dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow)
+
+	assert.Equal(t, repos[20:], l.Unread(dashboard.ForgeGitHub, repos))
+}
