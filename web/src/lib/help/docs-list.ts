@@ -303,14 +303,45 @@ export const USER_DOCS: readonly WrittenDoc[] = [
       "When the server won't start, or connecting and installing fail.",
     group: 'fix',
   },
+  {
+    slug: 'why-a-repo-has-no-webhook',
+    title: 'Why a repo has no webhook',
+    description: 'What each reason means, and what to do about it.',
+    group: 'fix',
+  },
+  {
+    slug: 'let-the-dashboard-manage-webhooks',
+    title: 'Let the dashboard manage webhooks',
+    description: 'The token scopes and permissions it needs on each forge.',
+    group: 'connect',
+  },
+  {
+    slug: 'which-events-the-webhook-listens-for',
+    title: 'Which events the webhook listens for',
+    description: 'What each live update depends on, on GitHub and Forgejo.',
+    group: 'understand',
+  },
+  {
+    slug: 'how-the-dashboard-looks-after-its-webhooks',
+    title: 'How the dashboard looks after its webhooks',
+    description: 'What it creates, repairs and rewrites on its own.',
+    group: 'understand',
+  },
+  {
+    slug: 'how-fast-the-board-reacts-to-a-webhook',
+    title: 'How fast the board reacts to a webhook',
+    description: 'The wait after a push, and what fetches nothing.',
+    group: 'understand',
+  },
+  {
+    slug: 'fix-a-webhook-that-isnt-updating',
+    title: "Fix a webhook that isn't updating",
+    description: 'Start from the symptom and find the cause.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
-  {
-    slug: 'webhooks',
-    title: 'Webhooks',
-    description: 'How forges tell the dashboard that something changed.',
-  },
   {
     slug: 'main-branches',
     title: 'Main branches',
@@ -358,6 +389,17 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'github-app-webhooks',
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',
+    ],
+  },
+  webhooks: {
+    title: 'Webhooks',
+    replacedBy: [
+      'why-a-repo-has-no-webhook',
+      'let-the-dashboard-manage-webhooks',
+      'which-events-the-webhook-listens-for',
+      'how-the-dashboard-looks-after-its-webhooks',
+      'how-fast-the-board-reacts-to-a-webhook',
+      'fix-a-webhook-that-isnt-updating',
     ],
   },
   accounts: {

@@ -437,7 +437,9 @@ alerts, or alerts are off for it. The API and MCP tools still report that as
 
 Dependabot alerts must also be enabled on the repo. Answers are cached for
 fifteen minutes. Refresh now reads them again, and so does the refresh a
-`dependabot_alert` [webhook](webhooks.md) delivery starts for its repo. A failed
+`dependabot_alert`
+[webhook](which-events-the-webhook-listens-for.md) delivery starts for its repo.
+A failed
 read, or the first refusal, is retried after five minutes; the same refusal again
 waits the full fifteen. A rate limit or a
 GitHub error shows as unknown too, so an unknown row does not always mean a
@@ -495,7 +497,7 @@ cheaply:
   repository query the refresh already makes for pull requests and issues, so
   they add no request, and neither does the latest release, which rides the same
   query. GitHub leaves drafts and pre-releases out of it, so a repository with
-  only drafts or pre-releases has none. A `release` [webhook](webhooks.md)
+  only drafts or pre-releases has none. A `release` [webhook](which-events-the-webhook-listens-for.md)
   delivery refreshes the row. All of this covers a personal access
   token and a GitHub App. The query reads the first 50 checks of the commit.
   Each says which workflow run and attempt it belongs to, so the row's `runs`

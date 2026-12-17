@@ -109,6 +109,16 @@ describe('the old forge differences address', () => {
   });
 });
 
+describe('the old webhooks address', () => {
+  test('moves to the six webhook pages', () => {
+    expect(replacementsFor('webhooks')).toHaveLength(6);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('webhooks')?.kind).toBe('moved');
+  });
+});
+
 describe('the old GitHub App address', () => {
   test('moves to the ten GitHub App pages', () => {
     expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(10);

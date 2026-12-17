@@ -36,5 +36,6 @@ Forgejo reports no budget, so it has no reserve and is never held back.
 
 ## If background work uses too much
 
-Raise `REFRESH_INTERVAL` or set up [webhooks](webhooks.md). See
+Raise `REFRESH_INTERVAL` or set up
+[webhooks](how-fast-the-board-reacts-to-a-webhook.md). See
 [When the rate limit is reached](when-the-rate-limit-is-reached.md).

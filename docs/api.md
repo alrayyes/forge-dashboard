@@ -57,7 +57,7 @@ follow), `webhookReasonDetail` (the forge's own words on a refusal, absent when
 it gave none) and `webhookNextAttemptAt` (when the dashboard asks again). The
 response as a whole carries `webhookOriginProblem` while the public address
 stops hooks from being created, so a client can say it once. See
-[Webhooks](webhooks.md#why-a-repo-has-no-webhook).
+[Why a repo has no webhook](why-a-repo-has-no-webhook.md).
 
 `POST /api/v1/pull-requests/auto-merge` and its `/cancel` answer 409
 `not_mergeable` while a merge of the same pull request is under way, and never

@@ -34,7 +34,10 @@ describe('rememberedOrigin', () => {
   });
 
   test('keeps the first page across Help', () => {
-    for (const previous of [`${ORIGIN}/help`, `${ORIGIN}/help/webhooks`])
+    for (const previous of [
+      `${ORIGIN}/help`,
+      `${ORIGIN}/help/use-an-api-token`,
+    ])
       expect(
         rememberedOrigin({ previous, stored: '/bots.html', origin: ORIGIN }),
       ).toBe('/bots.html');
