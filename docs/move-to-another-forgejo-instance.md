@@ -32,7 +32,7 @@ the page loaded counts.
 Auto-merge and queued actions are matched to the instance they were made on, and
 a hook check that ran for the old instance doesn't count against a repository of
 the same name on the new one. A branch auto-update pass already running at the
-moment of the move can still read what was saved before it.
+moment of the move can still read what was saved after it.
 
 ## Webhooks
 
