@@ -23,7 +23,7 @@ export type PollingReason = {
 };
 
 const POLLING_GUIDE =
-  'https://github.com/alrayyes/forge-dashboard/blob/main/docs/webhooks.md#polling-only';
+  'https://github.com/alrayyes/forge-dashboard/blob/main/docs/why-a-repo-has-no-webhook.md';
 
 export const isPollingOnly = (r: PollingRepo): boolean =>
   !r.ignored && !r.hasWebhook;

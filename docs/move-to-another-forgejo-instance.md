@@ -38,7 +38,7 @@ moment of the move can still read what was saved after it.
 
 The webhook token and secret stay the same, so a hook still set up on the old
 instance can send deliveries. They're ignored when they provably come from
-another instance (see [Webhooks](webhooks.md)).
+another instance (see [Fix a webhook that isn't updating](fix-a-webhook-that-isnt-updating.md)).
 
 ## After an upgrade
 

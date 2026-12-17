@@ -45,8 +45,10 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     await page.goto('/help');
     await expect(page.locator('.legal-header h1')).toHaveText('Help');
-    await page.getByRole('link', { name: /^Webhooks/ }).click();
-    await expect(page).toHaveURL(/\/help\/webhooks$/);
+    await page
+      .getByRole('link', { name: /^Why a repo has no webhook/ })
+      .click();
+    await expect(page).toHaveURL(/\/help\/why-a-repo-has-no-webhook$/);
 
     // A link between docs opens in Help, in the same tab.
     await page.goto(`/help/${mergeSecond.slug}`);
@@ -142,7 +144,7 @@ test.describe('help', { tag: '@smoke' }, () => {
         for (const path of [
           '/help',
           '/help/connect-github',
-          '/help/webhooks',
+          '/help/why-a-repo-has-no-webhook',
           `/help/${mergeSecond.slug}`,
           mergeFirstPath,
           `/help/${oldAddress}`,

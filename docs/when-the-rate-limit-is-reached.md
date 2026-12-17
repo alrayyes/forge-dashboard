@@ -30,7 +30,7 @@ on rows that show an earlier answer. To act anyway, see
 - **Keep the webhooks working.** A delivery refreshes only the repository that
   changed, which costs far less than a full refresh, and with every webhook
   healthy the full refresh runs four times less often. See
-  [Webhooks](webhooks.md).
+  [How fast the board reacts to a webhook](how-fast-the-board-reacts-to-a-webhook.md).
 - **Refresh less often.** Raise `REFRESH_INTERVAL` if background work uses too
   much. There is no setting for the reserve.
 

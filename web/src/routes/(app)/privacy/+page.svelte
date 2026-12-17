@@ -75,11 +75,11 @@
     delivery's signature) are stored, but not encrypted at rest, since neither
     is a third-party credential the way a forge token is — see
     <a
-      href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/webhooks.md"
+      href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/design/webhooks.md"
       target="_blank"
       rel="noopener noreferrer"
     >
-      docs/webhooks.md
+      docs/design/webhooks.md
     </a>
     for what they're for.
   </p>

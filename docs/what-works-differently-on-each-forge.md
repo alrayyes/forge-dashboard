@@ -12,7 +12,8 @@ Forgejo sends no event for these, so they show at the next scheduled read:
 - Advisories and branch rules.
 
 A status from CI outside Actions has no event either. The dashboard polls it
-while CI is pending, failed or cancelled. See [Webhooks](webhooks.md).
+while CI is pending, failed or cancelled. See [Which events the webhook listens
+for](which-events-the-webhook-listens-for.md).
 
 ## Features Forgejo lacks
 

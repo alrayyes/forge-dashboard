@@ -281,8 +281,14 @@ The footer and menu don't link to it yet.
 - [Deployment](docs/deployment.md): where the project's own instance runs.
 - [The changelog page](docs/changelog-page.md): the page the footer version
   links to.
-- [Webhooks](docs/webhooks.md): how the dashboard registers and repairs its own
-  forge webhooks, and the checks it runs.
+- [Why a repo has no webhook](docs/why-a-repo-has-no-webhook.md), [let the
+dashboard manage webhooks](docs/let-the-dashboard-manage-webhooks.md),
+  [which events they listen for](docs/which-events-the-webhook-listens-for.md),
+  [how the dashboard looks after them](docs/how-the-dashboard-looks-after-its-webhooks.md),
+  [how fast the board reacts](docs/how-fast-the-board-reacts-to-a-webhook.md)
+  and [fixing one that isn't updating](docs/fix-a-webhook-that-isnt-updating.md).
+- [Webhooks: how deliveries are used](docs/design/webhooks.md): the reference
+  for how the dashboard reads each delivery.
 - [What works differently on each forge](docs/what-works-differently-on-each-forge.md):
   where GitHub and Forgejo differ, and what the dashboard does instead.
 - [When a Forgejo conflict isn't confirmed](docs/when-a-forgejo-conflict-isnt-confirmed.md):

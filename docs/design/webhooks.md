@@ -1,4 +1,12 @@
-# Webhooks
+# Webhooks: how deliveries are used
+
+Reference for how the dashboard reads webhook deliveries. The Help pages cover
+the tasks: [Why a repo has no webhook](../why-a-repo-has-no-webhook.md),
+[Let the dashboard manage webhooks](../let-the-dashboard-manage-webhooks.md),
+[Which events the webhook listens for](../which-events-the-webhook-listens-for.md),
+[How the dashboard looks after its webhooks](../how-the-dashboard-looks-after-its-webhooks.md),
+[How fast the board reacts to a webhook](../how-fast-the-board-reacts-to-a-webhook.md)
+and [Fix a webhook that isn't updating](../fix-a-webhook-that-isnt-updating.md).
 
 The dashboard registers and repairs its own webhook on every repo your token can
 administer, and only the dashboard does (see
@@ -25,13 +33,13 @@ can fail (rate limiting, an unreachable forge, a token missing the webhook-list
 scope; Settings' own field hints say what that is per forge), in which case it
 falls back to whether this app has ever received a signature-verified delivery
 for that repo. For why a forge refuses requests, see
-[Why a forge limits your requests](why-the-forge-limits-your-requests.md).
+[Why a forge limits your requests](../why-the-forge-limits-your-requests.md).
 
 The old Webhooks page (`/webhooks.html`) is gone. Its address, and `/webhooks`,
 send you to Settings, Repositories. The per-repo controls (Auto-update,
 bot-rebase and Ignore) live in that group. Auto-update and bot-rebase are
 described under
-[Update branches automatically](update-branches-automatically.md). Settings
+[Update branches automatically](../update-branches-automatically.md). Settings
 has no Webhooks card,
 and old `#webhooks` and `#webhook-howto` links open Integrations and security.
 
@@ -172,7 +180,7 @@ also becomes a repository fact, which reaches every row of that repository and
 shows nothing yet. It waits as other
 deliveries do, then runs as the scheduled refresh does: it may skip repositories
 that haven't changed, and it leaves a forge at its
-[reserve](the-reserve-for-your-own-actions.md) alone. It isn't queued
+[reserve](../the-reserve-for-your-own-actions.md) alone. It isn't queued
 for the reset. The first scheduled refresh after that picks the change up.
 
 ## A repo the dashboard can't fetch
@@ -181,7 +189,7 @@ A repo whose fetch failed gets a "Failing since" badge under its name in
 Settings, Repositories, with the time its fetch first failed. Its pull requests
 and issues are then the last ones the dashboard could read. Once a repo has
 failed past the cutoff described under
-[Why a forge limits your requests](why-the-forge-limits-your-requests.md),
+[Why a forge limits your requests](../why-the-forge-limits-your-requests.md),
 the badge
 reads "Still failing since" and the note says retrying hasn't helped. The page
 learns that at the next refresh, so a repo crossing the cutoff keeps the
@@ -495,10 +503,10 @@ within its share of the budget below.
 
 On GitHub a repository whose refreshes are costly waits longer still, even with
 `WEBHOOK_MIN_INTERVAL=0s`, so that they stay within their
-[share of the budget](the-reserve-for-your-own-actions.md).
+[share of the budget](../the-reserve-for-your-own-actions.md).
 
 On GitHub a delivery's refresh also waits while the budget is at its
-[reserve](the-reserve-for-your-own-actions.md), until 30 seconds
+[reserve](../the-reserve-for-your-own-actions.md), until 30 seconds
 after the reset. The deliveries that arrive meanwhile still cost one refresh per
 repository. The exception is the full refresh for a
 [repository that's renamed, transferred, deleted, or moved in or out of the

@@ -44,10 +44,10 @@ describe('renderDoc with hostile input', () => {
 describe('the docs list', () => {
   test('gives each doc its slug, title, description, headings and text', async () => {
     const md =
-      '# Accounts\n\nSign `in` with a [passkey](webhooks.md).\n\n## API tokens\n\n```sh\ncurl example\n```\n\n### `a_b` & more\n\n## API tokens\n';
-    const [doc] = await docsIndex({ webhooks: md });
-    expect(doc).toEqual({
-      slug: 'webhooks',
+      '# Accounts\n\nSign `in` with a [passkey](use-an-api-token.md).\n\n## API tokens\n\n```sh\ncurl example\n```\n\n### `a_b` & more\n\n## API tokens\n';
+    const [doc] = await docsIndex({ 'use-an-api-token': md });
+    expect(doc).toMatchObject({
+      slug: 'use-an-api-token',
       title: expect.any(String),
       description: expect.any(String),
       headings: [
@@ -83,8 +83,8 @@ describe('the docs list', () => {
 describe('a link in a doc', () => {
   test.each([
     ['#errors', '#errors'],
-    ['webhooks.md', '/help/webhooks'],
-    ['./webhooks.md#polling-only', '/help/webhooks#polling-only'],
+    ['use-an-api-token.md', '/help/use-an-api-token'],
+    ['./use-an-api-token.md#errors', '/help/use-an-api-token#errors'],
     ['https://example.com/x', 'https://example.com/x'],
   ])('%s goes to %s', (href, to) => {
     expect(resolveDocLink(href)).toBe(to);
