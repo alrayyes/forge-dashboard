@@ -2,12 +2,12 @@
 @component
 The CI pill every board draws: a button that opens the pipeline when it has
 `onopen`, a plain badge when it has not. ciPillModel() decides what it says.
-One fixed-width capsule that never changes size: a glyph, a word and, while a
-run is going, its count ("Running 6/36"), over a fill that grows as checks
-finish. A
-new model changes the text and the fill in place and keeps every node, so
-focus, hover and a click that a redraw lands in the middle of stay where they
-are and the fill can move.
+One capsule: a glyph, a word and, while a run is going, its count ("Running
+6/36"), over a fill that grows as checks finish. It is as wide as the cell
+reserves for it while it has a count and as wide as a bare word needs when it
+has none. A new model changes the text and the fill in place and keeps every
+node, so focus, hover and a click that a redraw lands in the middle of stay
+where they are and the fill can move.
 
 The name is the pill's own content: the visible word and a hidden line such as
 "12 of 44 checks done" (WCAG 2.5.3 label in name). "Open pipeline" is its
@@ -130,8 +130,8 @@ its tooltip.
      what these are, so the rules keep the specificity they had in
      /style.css. The glyph rules shared with the pipeline panel and the filter
      pills stay there, as do the one-line row's own rules for the pill.
-     The pill is --ci-track wide in every state, so nothing that changes in a
-     poll moves anything. */
+     The cell reserves the full width in every state, so a count arriving in a
+     poll moves nothing but the capsule's own edge. */
   :global(.ci-pill) {
     --ci-track: calc(6.25rem + 4px + 2.5rem);
     /* Above .title::after's stretched-link overlay, or the pill would be
@@ -298,7 +298,14 @@ its tooltip.
   /* The one count, inside the capsule after the word, in the word's colours
      (and on the fill, the second copy's). It is empty when no run is going. */
   :global(.ci-count) {
+    font-size: 0.6875rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
+  }
+  /* Nothing to count: the capsule is as wide as it was before the count moved
+     in, as wide as a word and its glyph need, left in the full-width cell. */
+  :global(.ci-pill:has(.ci-count[data-count=""])) {
+    --ci-track: 6.25rem;
   }
   :global(.ci-count[data-count=""]) {
     display: none;
@@ -309,10 +316,15 @@ its tooltip.
   }
 
   /* The cell was narrower than the full slot (a large root font size): the
-     capsule takes the whole width. The name carries the count either way. */
+     capsule takes the whole width and the count gives its room to the glyph
+     and the word, which would clip beside it. The name carries the count. */
   @container (width < calc(6.25rem + 4px + 2.5rem)) {
-    :global(.ci-pill) {
+    :global(.ci-pill),
+    :global(.ci-pill:has(.ci-count[data-count=""])) {
       --ci-track: 100%;
+    }
+    :global(.ci-count) {
+      display: none;
     }
   }
 
