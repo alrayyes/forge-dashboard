@@ -24,6 +24,7 @@ const every: Record<Subject, true> = {
   image: true,
   refresh: true,
   token_refresh: true,
+  list_checks: true,
 };
 const subjects = Object.keys(every);
 
@@ -51,6 +52,7 @@ describe('auditSubject', () => {
     ['reopen', 'Close and reopen'],
     ['update_branch', 'Branch updates'],
     ['rerun_checks', 'Checks and runs'],
+    ['list_checks', 'Checks and runs'],
     ['dependabot', 'Bot commands'],
     ['refresh', 'Refresh and images'],
     ['token_refresh', 'Refresh and images'],
