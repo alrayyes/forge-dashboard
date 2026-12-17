@@ -28,7 +28,16 @@ export type PullRequestFold = {
   counts: BranchCounts & { notStarted: number };
   // foldBranch's: a job that can still start is queued.
   reportsQueued?: boolean;
+  // Set on a fold kept after its dialog closed: the snapshot's pill it was
+  // kept over (snapshotOf). A row reads the fold only while its own snapshot
+  // still says that, so a newer snapshot wins over a kept one (#7713).
+  snapshot?: string;
 };
+
+// What a row's snapshot says about its pipeline, as one string.
+export function snapshotOf(item: { ci?: string; checks?: unknown }): string {
+  return `${item.ci ?? ''}|${JSON.stringify(item.checks ?? null)}`;
+}
 
 // Returns null where there is nothing to fold: no jobs. A row given null keeps
 // the pill the server sent.

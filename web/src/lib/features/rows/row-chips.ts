@@ -26,6 +26,7 @@ import type { LockInfo } from '#lib/lock-info.js';
 import {
   type PullRequestFold,
   parseRunAwaitingApproval,
+  snapshotOf,
 } from '#lib/pr-fold.js';
 import {
   type RowClaim,
@@ -82,9 +83,14 @@ export function createRowChips(page: RowChipsPage) {
   // row the page watches. Null leaves the server's pill.
   function liveFold(item: PullRequestItem): PullRequestFold | null {
     const open = page.pipelineLive();
+    const watched = page.rowFolds().get(prKey(item));
+    // A fold kept after its dialog closed only stands while the snapshot is
+    // the one it was kept over: a newer snapshot has the newer word.
+    const kept =
+      watched?.snapshot === undefined || watched.snapshot === snapshotOf(item);
     return (
       (open?.key === prKey(item) ? open.fold : null) ??
-      page.rowFolds().get(prKey(item)) ??
+      (kept ? watched : null) ??
       null
     );
   }

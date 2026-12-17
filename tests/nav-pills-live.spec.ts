@@ -184,9 +184,11 @@ test.describe('menu pills follow live CI (#5123)', () => {
     await expect(releases.locator('.nav-failed')).toHaveText('1');
     await expect(releases.locator('.nav-passed')).toHaveCount(0);
 
-    // Closed, the row reads the snapshot again, and so does the pill.
+    // Closed, the row keeps the jobs it listed over the snapshot it was drawn
+    // from (#7713), and the pill tells the same story instead of jumping back
+    // to the older word. A newer snapshot or a lapse hands both back together.
     await page.keyboard.press('Escape');
-    await expect(releases).toHaveAccessibleName('1, Releases, 1 passing');
+    await expect(releases).toHaveAccessibleName('1, Releases, 1 failing');
   });
 
   test('leaving the page drops the live reading', async ({ page }) => {
