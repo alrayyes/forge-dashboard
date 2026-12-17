@@ -87,7 +87,23 @@ test('a badge is one track with a fill, a word twice and its own hidden line', (
   expect(pill.hasAttribute('title')).toBe(false);
 });
 
-test('the count is always there, hidden from a screen reader, empty when there is none', () => {
+test('the count sits inside the track, after the word, on both copies of the label', () => {
+  const pill = draw({ model: running() });
+
+  expect(pill.querySelectorAll('.ci-track .ci-label .ci-count')).toHaveLength(
+    2,
+  );
+  expect(pill.querySelectorAll(':scope > .ci-count')).toHaveLength(0);
+  expect(one(pill, '.ci-label-over .ci-count').textContent).toBe('');
+  expect(one(pill, '.ci-label-over .ci-count').dataset.count).toBe('12/44');
+  const word = one(pill, '.ci-label .ci-word');
+  const count = one(pill, '.ci-label .ci-count');
+  expect(
+    word.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test('the count is hidden from a screen reader and empty when there is none', () => {
   const going = one(draw({ model: running() }), '.ci-count');
   const done = one(draw({ model: passed() }), '.ci-count');
 
@@ -128,7 +144,7 @@ test('a button is named by its content and described by Open pipeline', () => {
   expect(pill.getAttribute('aria-describedby')).toBe(note.id);
   expect(sr(pill)).toEqual(['12 of 44 checks done']);
   // The visible word leads the name (WCAG 2.5.3).
-  expect(one(pill, '.ci-label').textContent).toBe('Running');
+  expect(one(pill, '.ci-label .ci-word').textContent?.trim()).toBe('Running');
   // Listening in the turn it is drawn.
   pill.click();
   expect(opened).toEqual([pill]);
@@ -445,8 +461,8 @@ test('a pill inside a linked pull request does not widen', () => {
     0,
   );
 
-  // The glyph and the word, one 6px gap and 5px and 7px of padding.
-  expect(track.clientWidth).toBeCloseTo(content + 18, -0.5);
+  // The glyph, the word and the count, two 6px gaps and 5px and 7px of padding.
+  expect(track.clientWidth).toBeCloseTo(content + 24, -0.5);
 });
 
 // Forced colours draws a Canvas plate behind text, which would hide the

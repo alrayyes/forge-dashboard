@@ -2,8 +2,9 @@
 @component
 The CI pill every board draws: a button that opens the pipeline when it has
 `onopen`, a plain badge when it has not. ciPillModel() decides what it says.
-One fixed-width capsule that never changes size: a glyph and a word, a fill
-that grows as checks finish, and one count beside it while a run is going. A
+One fixed-width capsule that never changes size: a glyph, a word and, while a
+run is going, its count ("Running 6/36"), over a fill that grows as checks
+finish. A
 new model changes the text and the fill in place and keeps every node, so
 focus, hover and a click that a redraw lands in the middle of stay where they
 are and the fill can move.
@@ -75,6 +76,13 @@ its tooltip.
       {model.word}
     </span>{/if}{#if model.live}<span class="ci-live">
       <CheckGlyphs state="running" />
+    </span>{/if}{#if over}<span class="ci-count" data-count={model.count}
+    ></span>{:else}<span
+      class="ci-count"
+      aria-hidden="true"
+      data-count={model.count}
+    >
+      {#if announce}{model.count}{/if}
     </span>{/if}{/snippet}
 
 <!-- No whitespace between the nodes: the pill's text is read from them. The
@@ -90,8 +98,6 @@ its tooltip.
     </span><span class="ci-label ci-label-over" aria-hidden="true">
       {@render label(true)}
     </span>
-  </span><span class="ci-count" aria-hidden="true" data-count={model.count}>
-    {#if announce}{model.count}{/if}
   </span>{#if announce && model.hidden}{" "}<span class="sr-only">
       {model.hidden}
     </span>{/if}{#if announce && earlier}<span class="sr-only">
@@ -124,11 +130,10 @@ its tooltip.
      what these are, so the rules keep the specificity they had in
      /style.css. The glyph rules shared with the pipeline panel and the filter
      pills stay there, as do the one-line row's own rules for the pill.
-     The pill is --ci-track wide and the count beside it --ci-count wide in
-     every state, so nothing that changes in a poll moves anything. */
+     The pill is --ci-track wide in every state, so nothing that changes in a
+     poll moves anything. */
   :global(.ci-pill) {
-    --ci-track: 6.25rem;
-    --ci-count: 2.5rem;
+    --ci-track: calc(6.25rem + 4px + 2.5rem);
     /* Above .title::after's stretched-link overlay, or the pill would be
        unreachable under it. */
     position: relative;
@@ -290,27 +295,24 @@ its tooltip.
     }
   }
 
-  /* The one count, reserved whether or not it is drawn. */
+  /* The one count, inside the capsule after the word, in the word's colours
+     (and on the fill, the second copy's). It is empty when no run is going. */
   :global(.ci-count) {
-    flex: none;
-    box-sizing: border-box;
-    width: var(--ci-count);
-    font-size: 0.6875rem;
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    color: var(--ink-2);
+  }
+  :global(.ci-count[data-count=""]) {
+    display: none;
+  }
+  /* The second copy draws it from the attribute, as it does the word. */
+  :global(.ci-label-over .ci-count::after) {
+    content: attr(data-count);
   }
 
   /* The cell was narrower than the full slot (a large root font size): the
-     count gives up its column and the capsule takes the whole width, so the
-     word still fits. The name carries the count either way. */
+     capsule takes the whole width. The name carries the count either way. */
   @container (width < calc(6.25rem + 4px + 2.5rem)) {
     :global(.ci-pill) {
       --ci-track: 100%;
-      gap: 0;
-    }
-    :global(.ci-count) {
-      display: none;
     }
   }
 
@@ -435,24 +437,16 @@ its tooltip.
     display: none;
   }
   /* The run's progress, as on the pull request's own row: the fill grows
-     behind the word and the count sits before it, as wide as its digits and no
-     wider, so the pill stays as short as it can on a phone. */
-  :global(.linked-pr .ci-count) {
-    width: auto;
-    align-self: center;
-    /* Before the state, so the state stays the pill's right segment. */
-    order: -1;
-  }
-  /* A settled pill is its word alone: no count, none of its padding, and no
-     fill, as before. Only a run that is going draws them. */
-  :global(.linked-pr .ci-count[data-count=""]),
+     behind the word and the count follows it, inside the pill. */
+  /* A settled pill is its word alone: no fill, as before. Only a run that is
+     going draws one. */
   :global(.linked-pr .ci-pill:has(.ci-count[data-count=""]) .ci-fill),
   :global(.linked-pr .ci-pill:has(.ci-count[data-count=""]) .ci-label-over) {
     display: none;
   }
   /* A link names itself from its text, and the count is no word of that name,
      so the style draws it from the attribute, as with the word on the fill. */
-  :global(.linked-pr .ci-count::after) {
+  :global(.linked-pr .ci-label:not(.ci-label-over) .ci-count::after) {
     content: attr(data-count);
   }
   /* A held run on an issue row has a long name: it wraps rather than widen the pill past a phone. */
