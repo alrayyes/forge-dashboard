@@ -1970,12 +1970,10 @@
                     <span
                       class="mb-advisory-cue"
                       data-testid="main-branch-advisories-cue"
+                      role="img"
+                      aria-label={advisoryRowHint(b)}
                     >
-                      <span aria-hidden="true">&#8211;</span><span
-                        class="sr-only"
-                      >
-                        {advisoryRowHint(b)}
-                      </span>
+                      <span aria-hidden="true">&#8211;</span>
                     </span>
                     {#if advisoryRowHint(b) !== "Advisories unknown"}
                       <InfoButton

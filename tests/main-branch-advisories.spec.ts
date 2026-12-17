@@ -316,7 +316,9 @@ test.describe('Branches page advisories pill', () => {
     await expect(stale.locator('.mb-stale')).toHaveText('stale');
     await expect(stale.locator('.mb-stale')).not.toHaveAttribute('title', /.+/);
     await stale.getByRole('button', { name: /^About stale/ }).click();
-    await expect(stale.getByRole('status').first()).not.toBeEmpty();
+    await expect(
+      stale.getByRole('status').filter({ hasText: /.+/ }),
+    ).toHaveCount(1);
     await expect(
       stale.locator('[data-testid="main-branch-advisories"]'),
     ).toHaveText('2 advisories, medium');
