@@ -86,8 +86,11 @@
   .details-collapsed summary::-webkit-details-marker {
     display: none;
   }
+  /* Sized from the body text, as the Related band's chevron is, not from the
+     summary's smaller type. */
   .details-chevron {
     display: inline-block;
+    font-size: 0.8125rem;
     width: 0.4em;
     height: 0.4em;
     border-right: 1.5px solid var(--ink-2);

@@ -24,7 +24,7 @@ comments and the thumbs up and thumbs down reactions on each, and an **Open on
 GitHub** (or Forgejo) link. On the Releases page the pop-up shows the release
 notes in place of the description. A Dependabot or Renovate pull request opens
 the same pop-up, with its long generated description folded under a
-**Generated description** row, set in small capitals with a chevron like the
+**Generated description** row, set in small uppercase with a chevron like the
 Related band's, until you tap it or press Enter.
 
 ### Actions in the footer
