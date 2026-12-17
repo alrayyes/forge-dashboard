@@ -105,6 +105,9 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 	severity, code := serverevent.SeverityInfo, ""
 
 	switch {
+	case o.status >= http.StatusInternalServerError && o.level <= slog.LevelInfo:
+		// The access log already judged this 5xx expected, as the drain's
+		// readyz answer: it stays an info event with no code.
 	case o.status >= http.StatusInternalServerError:
 		severity, code = serverevent.SeverityError, "server_error"
 	case o.status >= http.StatusBadRequest:
