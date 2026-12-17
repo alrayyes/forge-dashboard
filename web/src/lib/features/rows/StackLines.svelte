@@ -1,9 +1,10 @@
 <!--
 @component
-A stacked row's lines (#861): its place in the stack as a chip, the dependency
-once in the note, and the members on demand, so nothing hides behind hover. They
-are drawn inside the row's .stack-info block, which moves whole between the title cell and
-the band under the row.
+A stacked row's lines (#861): its place in the stack as a chip and the members
+on demand, so nothing hides behind hover. The dependency is said once, in the
+Merge note of the action column (#7636). They are drawn inside the row's
+.stack-info block, which moves whole between the title cell and the band under
+the row.
 -->
 <script lang="ts">
   interface Props {
@@ -26,12 +27,6 @@ the band under the row.
     return false;
   });
 
-  const parent = $derived(item.stackedOn?.number);
-  // Said here, not in the markup, where a formatter would wrap it into the
-  // page's text.
-  const note = $derived(
-    `Depends on #${parent}. Targets #${parent}'s branch, not main. Auto-merge is unavailable until it is retargeted to main.`,
-  );
   const thisOne = " (this one)";
   // The {#if listId} around the list is always true. Without it the formatter
   // puts a space before the list, which becomes text in the block.
@@ -61,9 +56,7 @@ the band under the row.
   </svg><span class="stack-pos">
     Stack {item.stack.position} of {item.stack.size}
   </span>
-</button>{#if parent !== undefined}<div class="stack-note">
-    {note}
-  </div>{/if}{#if listId}<ul class="stack-members" id={listId} hidden={!open}>
+</button>{#if listId}<ul class="stack-members" id={listId} hidden={!open}>
     {#each members as member}<li
         class={member.number === item.number ? "this" : undefined}
       >
@@ -95,11 +88,6 @@ the band under the row.
     border: 1px solid var(--border-strong);
     border-radius: 999px;
     cursor: pointer;
-  }
-
-  :global(.stack-note):where(*) {
-    flex-basis: 100%;
-    color: var(--ink-2);
   }
 
   :global(.stack-members):where(*) {

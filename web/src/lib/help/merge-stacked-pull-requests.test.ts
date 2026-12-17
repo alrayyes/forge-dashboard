@@ -29,16 +29,15 @@ describe('the Merge stacked pull requests page', () => {
     expect(flat).toContain('**Stack 2 of 3**');
   });
 
-  test('quotes the note on a child, with its number swapped for 11', () => {
-    const note = source('web/src/lib/features/rows/StackLines.svelte');
-    for (const sentence of [
-      'Depends on #11.',
-      "Targets #11's branch, not main.",
-    ]) {
-      expect(flat).toContain(`\`${sentence}\``);
-      expect(note).toContain(sentence.replaceAll('#11', '#${parent}'));
-    }
-    expect(note).toContain('Auto-merge is unavailable until it is retargeted');
+  test('says the dependency once, in the Merge note, not in a second line', () => {
+    const lines = source('web/src/lib/features/rows/StackLines.svelte');
+    expect(lines).not.toContain('Depends on');
+    expect(lines).not.toContain('stack-note');
+    const go = source('internal/dashboard/allowed_actions.go');
+    expect(go).toContain(
+      'this pull request is retargeted. Auto-merge is unavailable until then.',
+    );
+    expect(flat).toContain('**Auto-merge** is unavailable until then');
   });
 
   test('quotes the refusal Merge shows on a child', () => {
