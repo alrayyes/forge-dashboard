@@ -269,13 +269,13 @@ test.describe('Branches page advisories pill', () => {
     // The reason opens from a button, never from a hover-only title (the ⓘ
     // only ever explains by click). No lower layer draws the row.
     await expect(cueOf('acme/big')).not.toHaveAttribute('title', /.+/);
-    const row = page.locator('[data-testid="main-branch-row"]', {
+    const bigRow = page.locator('[data-testid="main-branch-row"]', {
       hasText: 'acme/big',
     });
-    await row
+    await bigRow
       .getByRole('button', { name: 'About unknown advisories for acme/big' })
       .click();
-    await expect(row.getByRole('status')).toContainText(
+    await expect(bigRow.getByRole('status')).toContainText(
       'Advisories unknown: too much to read',
     );
   });
