@@ -78,6 +78,9 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 // streamWatchPath is where a page tells its open stream what to watch.
 const streamWatchPath = "/api/v1/dashboard/stream/watch"
 
+// readyzPath is the readiness probe the drain answers 503 on purpose.
+const readyzPath = "/readyz"
+
 // accessLogLevel picks the level a request's own outcome earns: 5xx is a
 // real failure, 4xx is a client-caused rejection worth noticing but not
 // alarming over, everything else is routine. /healthz, /readyz and
@@ -88,7 +91,7 @@ const streamWatchPath = "/api/v1/dashboard/stream/watch"
 // unchanged.
 func accessLogLevel(path string, status int, draining bool) slog.Level {
 	switch {
-	case draining && path == "/readyz" && status == http.StatusServiceUnavailable:
+	case draining && path == readyzPath && status == http.StatusServiceUnavailable:
 		// Told to stop, the server answers 503 on purpose so a router stops
 		// sending traffic. That's the plan working, not a failure (#7762).
 		return slog.LevelInfo
@@ -100,7 +103,7 @@ func accessLogLevel(path string, status int, draining bool) slog.Level {
 		return slog.LevelInfo
 	case status >= http.StatusBadRequest:
 		return slog.LevelWarn
-	case path == "/healthz" || path == "/readyz" || path == "/api/v1/status":
+	case path == "/healthz" || path == readyzPath || path == "/api/v1/status":
 		return slog.LevelDebug
 	default:
 		return slog.LevelInfo
