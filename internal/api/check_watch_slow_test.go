@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -84,4 +85,71 @@ func TestCheckWatch_AQuickListingRecordsNothing(t *testing.T) {
 	next(t, w)
 
 	assert.Empty(t, sink.got())
+}
+
+// ctxSink drops an event whose context is already cancelled, as a database
+// write would.
+type ctxSink struct{ slowSink }
+
+func (s *ctxSink) Record(ctx context.Context, e serverevent.Event) error {
+	if err := ctx.Err(); err != nil {
+		return err //nolint:wrapcheck // a test double: the caller ignores the error
+	}
+
+	return s.slowSink.Record(ctx, e)
+}
+
+func TestCheckWatch_ASlowListingIsRecordedWhenTheStreamClosesDuringTheRead(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	sink := &ctxSink{}
+	clock := time.Unix(1000, 0)
+	w := api.NewCheckWatch(ctx, func(api.CheckSubject) ([]dashboard.Check, error) {
+		clock = clock.Add(3 * time.Second)
+		cancel()
+
+		return nil, nil
+	}, newLists().snapshot)
+	w.TimeListings(sink, func() time.Time { return clock })
+
+	w.Set([]api.CheckSubject{watchedPR}, false)
+
+	assert.Eventually(t, func() bool { return len(sink.got()) == 1 }, time.Second, 5*time.Millisecond)
+}
+
+func TestCheckWatch_AFailedSlowListingIsRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	sink := &slowSink{}
+	clock := time.Unix(1000, 0)
+	w := api.NewCheckWatch(t.Context(), func(api.CheckSubject) ([]dashboard.Check, error) {
+		clock = clock.Add(3 * time.Second)
+
+		return nil, errors.New("forge said no")
+	}, newLists().snapshot)
+	w.TimeListings(sink, func() time.Time { return clock })
+
+	w.Set([]api.CheckSubject{watchedPR}, false)
+	next(t, w)
+
+	events := sink.got()
+	require.Len(t, events, 1)
+	assert.Equal(t, "failed", events[0].Attrs["outcome"])
+}
+
+func TestCheckWatch_ASlowListingWithoutARecorderIsFine(t *testing.T) {
+	t.Parallel()
+
+	clock := time.Unix(1000, 0)
+	w := api.NewCheckWatch(t.Context(), func(api.CheckSubject) ([]dashboard.Check, error) {
+		clock = clock.Add(3 * time.Second)
+
+		return nil, nil
+	}, newLists().snapshot)
+	w.TimeListings(nil, func() time.Time { return clock })
+
+	w.Set([]api.CheckSubject{watchedPR}, false)
+
+	assert.NotPanics(t, func() { next(t, w) })
 }
