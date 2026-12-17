@@ -29,11 +29,21 @@ type mergeCountingSource struct {
 	// updateErr, when set, is what UpdateBranch refuses with.
 	updateErr error
 	mu        sync.Mutex
+	// hold, when set, parks Fetch until it is closed.
+	hold chan struct{}
 }
 
 // Fetch answers what the forge would now: like the Forgejo client, it keeps a
-// refusal that named a conflict for as long as the pull request stays put.
+// refusal that named a conflict for as long as the pull request stays put. It
+// waits first while reads are held.
 func (s *mergeCountingSource) Fetch(ctx context.Context) dashboard.Result {
+	s.mu.Lock()
+	hold := s.hold
+	s.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -59,10 +69,35 @@ func (s *mergeCountingSource) rememberNamedConflict(err error) {
 	s.prs = rows
 }
 
+// holdReadsAfterUpToDate parks every later read of the forge once it has refused
+// an update for having nothing to catch up on. The forge keeps saying behind, so
+// the board can only read as not behind if the handler recorded the refusal
+// itself; no read can land in between and mask a missing call. release lets the
+// parked reads go.
+func (s *mergeCountingSource) holdReadsAfterUpToDate(err error) {
+	refusal := dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionUpdateBranch, err, nil)
+	if refusal.Code != dashboard.ActionAlreadyUpToDate {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hold = make(chan struct{})
+}
+
+func (s *mergeCountingSource) release() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hold != nil {
+		close(s.hold)
+		s.hold = nil
+	}
+}
+
 func (s *mergeCountingSource) UpdateBranch(context.Context, string, string, int) (bool, error) {
 	s.updates.Add(1)
 	if s.updateErr != nil {
 		s.rememberNamedConflict(s.updateErr)
+		s.holdReadsAfterUpToDate(s.updateErr)
 
 		return false, s.updateErr
 	}
@@ -117,6 +152,8 @@ func eligibilityBoardRefusing(t *testing.T, pr dashboard.PullRequest, updateErr 
 
 		return len(prs) == 1
 	}, pollBudget, 10*time.Millisecond)
+
+	t.Cleanup(src.release)
 
 	return srv, cookie, src
 }
@@ -273,4 +310,26 @@ func conflictConfirmedOnBoard(t *testing.T, srvURL string, cookie *http.Cookie) 
 	row, _ := prs[0].(map[string]any)
 
 	return row["conflictConfirmed"]
+}
+
+// The forge saying there is nothing to catch up on is the answer to "is it
+// behind", so the row drops Behind and Merge is no longer blocked as behind
+// (#7716). The forge here keeps reporting behind and holds every later read, so
+// only the handler recording the refusal can clear the row (#7726).
+func TestPullRequestUpdateBranch_RefusedAsUpToDate_ClearsBehindOnTheBoard(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie, _ := eligibilityBoardRefusing(t, dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Behind: true,
+		MergeStatus: dashboard.MergeUnknown, CI: dashboard.CISuccess,
+	}, &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("There are no new commits on the base branch")})
+
+	resp := postUpdatePullRequestBranch(t, srv.URL, cookie, "github", "alrayyes/a", 5)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+
+	prs, _ := fetchDashboardWith(t, srv.URL, cookie, "?includeDrafts=true")["pullRequests"].([]any)
+	require.Len(t, prs, 1)
+	row, _ := prs[0].(map[string]any)
+	assert.NotEqual(t, true, row["behind"])
 }

@@ -42,7 +42,7 @@ const blockedMerge = (parent: number) => [
     blocked: {
       code: 'stacked',
       message: `Stacked on #${parent}. Merge that one first.`,
-      next: `Merge unlocks once #${parent} merges and this pull request is retargeted.`,
+      next: `Merge unlocks once #${parent} merges and this pull request is retargeted. Auto-merge is unavailable until then.`,
     },
   },
   { action: 'close' },
@@ -158,13 +158,11 @@ test.describe('stacked pull requests (#861)', () => {
     await open(page);
 
     const child = rowFor(page, 839);
-    await expect(child.locator('.stack-note')).toContainText(
-      "Depends on #838. Targets #838's branch, not main.",
-    );
-    await expect(child.locator('.stack-note')).toContainText(
-      'Auto-merge is unavailable until it is retargeted to main',
-    );
+    // The dependency is said once, in the Merge note (#7636).
+    await expect(child.locator('.stack-note')).toHaveCount(0);
     await expect(child).toContainText('Stacked on #838. Merge that one first.');
+    await expect(child).toContainText('Auto-merge is unavailable until then.');
+    await expect(child.getByText(/Depends on #838/)).toHaveCount(0);
     await expect(
       child.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveAttribute('aria-disabled', 'true');
@@ -204,17 +202,14 @@ test.describe('stacked pull requests (#861)', () => {
     await expect(members.nth(2)).toContainText('#840');
   });
 
-  test('on a phone the chip is short, the note shares its line (#4775), the title gives way and a rule replaces indentation', async ({
+  test('on a phone the chip is short, the title gives way and a rule replaces indentation', async ({
     page,
   }) => {
     await open(page, { width: 390, height: 844 });
 
     const chip = rowFor(page, 840).locator('.stack-chip');
-    const note = rowFor(page, 840).locator('.stack-note');
     const chipBox = await chip.boundingBox();
-    const noteBox = await note.boundingBox();
     expect(chipBox?.width ?? 999).toBeLessThan(140);
-    expect(noteBox?.y ?? 0).toBeGreaterThanOrEqual(chipBox?.y ?? 0);
 
     await expect(rowFor(page, 840)).toHaveCSS('border-left-width', '2px');
     await expect(rowFor(page, 840)).toHaveCSS('margin-left', '0px');

@@ -1,5 +1,26 @@
 # Changelog
 
+## [18.51.1](https://github.com/alrayyes/forge-dashboard/compare/v18.51.0...v18.51.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **web:** say a stacked row's dependency once ([#7731](https://github.com/alrayyes/forge-dashboard/issues/7731)) ([236f0b4](https://github.com/alrayyes/forge-dashboard/commit/236f0b40ed24e6cc5f946a6bf85f66100ca5d7ae)), closes [#7636](https://github.com/alrayyes/forge-dashboard/issues/7636)
+
+## [18.51.0](https://github.com/alrayyes/forge-dashboard/compare/v18.50.1...v18.51.0) (2026-12-17)
+
+
+### Features
+
+* **web:** open a stopped row on the forge from its one solid slot ([#7723](https://github.com/alrayyes/forge-dashboard/issues/7723)) ([2d3e0cd](https://github.com/alrayyes/forge-dashboard/commit/2d3e0cdf45ab5d4dc5e587bc46595758832b324d))
+
+## [18.50.1](https://github.com/alrayyes/forge-dashboard/compare/v18.50.0...v18.50.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** drop Behind when the forge says the branch is up to date ([#7718](https://github.com/alrayyes/forge-dashboard/issues/7718)) ([19682bf](https://github.com/alrayyes/forge-dashboard/commit/19682bf0f62493ca1cbdb6b6a575db56a1b544f0))
+
 ## [18.50.0](https://github.com/alrayyes/forge-dashboard/compare/v18.49.4...v18.50.0) (2026-12-16)
 
 

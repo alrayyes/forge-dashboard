@@ -30,6 +30,17 @@ export function resolveLinkCopy(forge: string): {
   };
 }
 
+// The link out of a stopped auto-merge, whose cause is fixed on the forge.
+export function openLinkCopy(forge: string): {
+  text: string;
+  ariaLabel: string;
+} {
+  return {
+    text: 'Open',
+    ariaLabel: `Open on ${name(forge)} (opens the pull request in a new tab)`,
+  };
+}
+
 // The words around a merge the forge itself holds.
 export function scheduledOnCopy(forge: string) {
   const n = name(forge);
