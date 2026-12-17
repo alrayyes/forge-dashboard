@@ -313,6 +313,7 @@
   "revoke-button-phone.spec.ts": 3.937,
   "root-font-size.spec.ts": 12.005,
   "route-teardown.spec.ts": 0.215,
+  "row-action-left-edge.spec.ts": 2.5,
   "row-claim-state-pills.spec.ts": 6.985,
   "row-failure-lines.spec.ts": 5.542,
   "row-feedback-persistence.spec.ts": 1.445,

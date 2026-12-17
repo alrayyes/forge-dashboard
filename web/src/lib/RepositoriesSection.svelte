@@ -5,6 +5,7 @@
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
+  import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
@@ -943,19 +944,11 @@
             </th>
             <th scope="col" role="columnheader" class="icon-col">
               Rebase bots
-              <button
-                type="button"
-                class="info-button"
-                aria-label="About rebase bots"
-                aria-describedby="repositories-rebase-info"
-              >
-                <span aria-hidden="true">ⓘ</span>
-              </button>
-              <span class="sr-only" id="repositories-rebase-info">
+              <InfoButton label="About rebase bots" align="end">
                 Rebase bots sends Dependabot and Renovate pull requests their
                 own rebase when they fall behind. Human, draft and release pull
                 requests are left alone.
-              </span>
+              </InfoButton>
             </th>
             <th scope="col" role="columnheader" class="icon-col">Ignore</th>
           </tr>
@@ -1422,19 +1415,6 @@
   .sort-arrow {
     font-size: 0.5625rem;
     min-width: 0.6em;
-  }
-  .info-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink-2);
-    font: inherit;
-    cursor: help;
   }
   .lock-note {
     display: block;

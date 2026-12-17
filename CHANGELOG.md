@@ -1,5 +1,34 @@
 # Changelog
 
+## [18.54.0](https://github.com/alrayyes/forge-dashboard/compare/v18.53.1...v18.54.0) (2026-12-17)
+
+
+### Features
+
+* **api:** a filtered spec for the SDKs ([#7756](https://github.com/alrayyes/forge-dashboard/issues/7756)) ([5bc8ffc](https://github.com/alrayyes/forge-dashboard/commit/5bc8ffc9afad16ed97fc7773ca3c9c9714e82105))
+
+## [18.53.1](https://github.com/alrayyes/forge-dashboard/compare/v18.53.0...v18.53.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** keep the slow-listing event when the check stream closes mid-read ([#7748](https://github.com/alrayyes/forge-dashboard/issues/7748)) ([a76f44e](https://github.com/alrayyes/forge-dashboard/commit/a76f44e0f519680964dd7823e63061d3d71025c2))
+* **web:** keep a closed pipeline dialog's pill on its row ([#7719](https://github.com/alrayyes/forge-dashboard/issues/7719)) ([b088c73](https://github.com/alrayyes/forge-dashboard/commit/b088c73322c8d11962aa7aeec0a42da30b6b20ff))
+
+## [18.53.0](https://github.com/alrayyes/forge-dashboard/compare/v18.52.0...v18.53.0) (2026-12-17)
+
+
+### Features
+
+* **web:** add the shared info button ([#7739](https://github.com/alrayyes/forge-dashboard/issues/7739)) ([28444a2](https://github.com/alrayyes/forge-dashboard/commit/28444a2d395d63d0a72a08373018659a90109a79))
+* **web:** put the check count inside the CI pill ([#7740](https://github.com/alrayyes/forge-dashboard/issues/7740)) ([b481e13](https://github.com/alrayyes/forge-dashboard/commit/b481e130e85f93ce4045d9d5deb9ff22a932871b))
+
+
+### Bug Fixes
+
+* **web:** close the gap between a settled dialog pill and Updates live ([#7743](https://github.com/alrayyes/forge-dashboard/issues/7743)) ([b7568dc](https://github.com/alrayyes/forge-dashboard/commit/b7568dcce2b472b4ca1b89392ff236d4eb8c9ae9))
+* **web:** hold a lone control's slot in the stacked row, with a spec at 1190, 1024 and 820px ([#7744](https://github.com/alrayyes/forge-dashboard/issues/7744)) ([06d7c2e](https://github.com/alrayyes/forge-dashboard/commit/06d7c2e12ac5826c20e96fcaab9abe41bc0b8736))
+
 ## [18.52.0](https://github.com/alrayyes/forge-dashboard/compare/v18.51.3...v18.52.0) (2026-12-17)
 
 

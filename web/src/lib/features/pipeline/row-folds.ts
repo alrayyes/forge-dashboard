@@ -15,6 +15,9 @@ import {
 } from '#lib/pr-row-watch.js';
 import { createRowWatcher } from '#lib/row-watcher.js';
 
+// How long a closed dialog's jobs keep their row's pill over its snapshot.
+const KEPT_FOLD_MS = 60_000;
+
 // What the page knows and the watch doesn't.
 type RowWatchPage = {
   // The pull request on the board with this key, for its forge and held run.
@@ -181,6 +184,25 @@ export function createRowFolds(page: RowWatchPage) {
       pipelineLive = next;
       countLiveFolds();
       return true;
+    },
+    // The dialog is closing: the row keeps the jobs it listed, over the
+    // snapshot it was drawn from, instead of going back to a pill the jobs
+    // have outrun. A watch's next list replaces it, a different snapshot
+    // overrides it, and it lapses after KEPT_FOLD_MS, so a snapshot that
+    // never changed cannot hold a row on an old word for good.
+    keep(snapshot: string) {
+      if (!pipelineLive) return;
+      const { key } = pipelineLive;
+      const fold = { ...pipelineLive.fold, snapshot };
+      rowFolds.set(key, fold);
+      countLiveFolds();
+      const timer = setTimeout(() => {
+        if (rowFolds.get(key) !== fold) return;
+        rowFolds.delete(key);
+        countLiveFolds();
+        redrawRowFolds();
+      }, KEPT_FOLD_MS);
+      (timer as { unref?: () => void }).unref?.();
     },
     // Watches the rows of the view being drawn: the pull requests', an issue's
     // linked pull requests, or nothing on another view.

@@ -3604,6 +3604,38 @@ select.col-filter {
       > .row-action.row-action-secondary {
       margin-block: 0;
     }
+    /* #5629: the primary's slot (#5886) also holds in the stacked cell, where
+       the bar is display: contents and the status cell right-aligns its
+       items, so without a width each button started where its own label
+       ended and Merge, Update branch and a rebase began at different x. Only a
+       lone control takes the slot: two controls share the cell's width, and
+       a 93px slot beside Update branch wraps the pair onto a second line. The
+       pair still ends at the same right edge. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action:only-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > :is(
+        .row-action-group,
+        .row-action-locked:not(.row-action-locked-visible)
+      ):only-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    /* Update branch is 95px, so the slot's side padding is the one-line
+       list's, and the label stays inside the 93px slot. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      .row-action:not(.row-action-toggle) {
+      padding-inline: 5px;
+    }
   }
 }
 /* Secondary, so it doesn't read as the row's main action. */
@@ -4532,6 +4564,11 @@ button.bottom-nav-link {
   margin: 10px 0 0;
   font-size: 0.78125rem;
   color: var(--ink-3);
+}
+/* A settled pill is its word alone: the reserved count slot would leave a 52px
+   gap before "Updates live" (#7674). */
+.pipeline-dialog-live .ci-count[data-count=""] {
+  display: none;
 }
 .pipeline-dialog-close {
   flex: none;

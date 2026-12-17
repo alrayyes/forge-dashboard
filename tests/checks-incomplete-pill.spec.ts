@@ -76,7 +76,9 @@ for (const [name, size] of [
       await expect(
         counting.locator('.ci-label:not(.ci-label-over) .ci-word'),
       ).toHaveText('Running');
-      await expect(counting.locator('.ci-count')).toHaveText('');
+      await expect(
+        counting.locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toHaveText('');
       await expect(counting).not.toHaveClass(/filled/);
       await expect(counting).toHaveAccessibleName(
         /^Running .*not complete yet\.$/,
@@ -86,9 +88,11 @@ for (const [name, size] of [
     test('a complete list draws its count and fill', async ({ page }) => {
       await openBoard(page);
 
-      await expect(pill(page, 'All listed').locator('.ci-count')).toHaveText(
-        '1/4',
-      );
+      await expect(
+        pill(page, 'All listed').locator(
+          '.ci-label:not(.ci-label-over) .ci-count',
+        ),
+      ).toHaveText('1/4');
       await expect(pill(page, 'All listed')).toHaveClass(/filled/);
     });
 

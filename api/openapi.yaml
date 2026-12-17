@@ -130,6 +130,7 @@ paths:
   /api/v1/auth/registration-status:
     get:
       operationId: getRegistrationStatus
+      x-sdk-excluded: "Pre-login page state; a token already means a signed-in caller."
       x-mcp-excluded: "Pre-login: reports whether self-registration is open. An MCP client already has a token."
       summary: Whether self-registration is open
       description: |
@@ -190,6 +191,7 @@ paths:
   /api/v1/auth/register/begin:
     post:
       operationId: beginRegistration
+      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
       x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator; a token cannot take part."
       summary: Start a passkey registration ceremony
       description: |
@@ -222,6 +224,7 @@ paths:
   /api/v1/auth/register/finish:
     post:
       operationId: finishRegistration
+      x-sdk-excluded: "The second half of the WebAuthn registration ceremony."
       x-mcp-excluded: "The second half of the WebAuthn registration ceremony."
       summary: Complete a passkey registration ceremony
       tags: [auth]
@@ -262,6 +265,7 @@ paths:
   /api/v1/auth/login/begin:
     post:
       operationId: beginLogin
+      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
       x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator."
       summary: Start a passkey login ceremony
       description: |
@@ -385,6 +389,7 @@ paths:
   /api/v1/auth/login/finish:
     post:
       operationId: finishLogin
+      x-sdk-excluded: "The second half of the WebAuthn login ceremony."
       x-mcp-excluded: "The second half of the WebAuthn login ceremony."
       summary: Complete a passkey login ceremony
       tags: [auth]
@@ -416,6 +421,7 @@ paths:
   /api/v1/auth/logout:
     post:
       operationId: logout
+      x-sdk-excluded: "Ends a browser session; a token is not that session."
       x-mcp-excluded: "Ends a browser session; an MCP client's token is not that session."
       summary: End the current session
       tags: [auth]
@@ -446,6 +452,7 @@ paths:
   /api/v1/auth/credentials:
     get:
       operationId: listCredentials
+      x-sdk-excluded: "Passkey management for a browser session."
       summary: List the signed-in user's own passkeys
       description: |
         Every passkey on the account, oldest first — not just the
@@ -471,6 +478,7 @@ paths:
   /api/v1/auth/credentials/begin:
     post:
       operationId: beginAddCredential
+      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
       x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator."
       summary: Start a ceremony to add another passkey to the signed-in account
       description: |
@@ -510,6 +518,7 @@ paths:
   /api/v1/auth/credentials/finish:
     post:
       operationId: finishAddCredential
+      x-sdk-excluded: "The second half of adding a passkey."
       x-mcp-excluded: "The second half of adding a passkey."
       summary: Complete an add-credential ceremony
       tags: [auth]
@@ -568,6 +577,7 @@ paths:
   /api/v1/auth/credentials/{id}:
     patch:
       operationId: renameCredential
+      x-sdk-excluded: "Passkey management for a browser session."
       summary: Rename one of the signed-in user's own passkeys
       description: |
         Changes the name a passkey is listed under, so several can be told
@@ -619,6 +629,7 @@ paths:
 
     delete:
       operationId: deleteCredential
+      x-sdk-excluded: "Passkey management for a browser session."
       summary: Remove one of the signed-in user's own passkeys
       description: |
         Refused on the account's last remaining passkey — this
@@ -842,6 +853,7 @@ paths:
   /api/v1/settings/theme:
     get:
       operationId: getTheme
+      x-sdk-excluded: "Draws the page: the browser's colour theme."
       summary: The signed-in user's own saved theme preference
       description: |
         A lightweight, side-effect-free read of one field — theme — for
@@ -867,6 +879,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: setTheme
+      x-sdk-excluded: "Draws the page: the browser's colour theme."
       summary: Save the signed-in user's own theme preference
       description: |
         A dedicated, instant save — deliberately not routed
@@ -908,6 +921,7 @@ paths:
   /api/v1/settings/timezone:
     get:
       operationId: getTimezone
+      x-sdk-excluded: "Draws the page: the browser's time zone."
       summary: The signed-in user's own saved time zone
       description: |
         A lightweight, side-effect-free read of one field, for every page to
@@ -931,6 +945,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: setTimezone
+      x-sdk-excluded: "Draws the page: the browser's time zone."
       summary: Save the signed-in user's own time zone
       description: |
         A dedicated, instant save, not routed through PUT /api/v1/settings,
@@ -967,6 +982,7 @@ paths:
   /api/v1/connections/forgejo:
     post:
       operationId: startForgejoConnection
+      x-sdk-excluded: "A browser redirect flow to the forge."
       x-mcp-excluded: "A browser consent flow: the owner approves on the forge, which an MCP token cannot do."
       summary: Start linking a Forgejo account with OAuth
       description: |
@@ -1025,6 +1041,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     delete:
       operationId: disconnectForgejo
+      x-sdk-excluded: "Browser settings screen action."
       x-mcp-excluded: "Unlinking an account is the owner's own action in the browser."
       summary: Unlink the Forgejo account
       description: |
@@ -1060,6 +1077,7 @@ paths:
   /api/v1/connections/forgejo/callback:
     get:
       operationId: finishForgejoConnection
+      x-sdk-excluded: "The forge's redirect back into the browser."
       x-mcp-excluded: "The forge's redirect back to the browser, never called by a client."
       summary: Forgejo's redirect back after consent
       description: |
@@ -1125,6 +1143,7 @@ paths:
     put:
       operationId: setConnectionSignIn
       x-mcp-excluded: "Cookie-session only: it widens who can open the dashboard, and the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: Allow, or stop allowing, sign-in with a connected forge account
       description: |
         The per-forge opt-in for signing in to the dashboard with the account
@@ -1884,6 +1903,7 @@ paths:
   /api/v1/settings/filter-state:
     get:
       operationId: getFilterState
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
       summary: The signed-in user's own saved dashboard/Insights filter state
       description: |
@@ -1917,6 +1937,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: setFilterState
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
       summary: Save the signed-in user's own dashboard/Insights filter state
       description: |
@@ -1983,6 +2004,7 @@ paths:
   /api/v1/tokens:
     get:
       operationId: listAPITokens
+      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
       x-mcp-excluded: "A token must not enumerate, mint or revoke tokens: one leaked token would otherwise keep itself alive by minting others."
       summary: List the signed-in user's own personal API tokens
       description: Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -2005,6 +2027,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       operationId: createAPIToken
+      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
       x-mcp-excluded: "A token must not mint tokens (see listAPITokens)."
       summary: Generate a new personal API token
       tags: [tokens]
@@ -2040,6 +2063,7 @@ paths:
   /api/v1/tokens/{id}:
     delete:
       operationId: deleteAPIToken
+      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
       x-mcp-excluded: "A token must not revoke tokens (see listAPITokens)."
       summary: Revoke a personal API token
       description: |
@@ -4750,6 +4774,7 @@ paths:
   /readyz:
     get:
       operationId: ready
+      x-sdk-excluded: "A readiness probe for the orchestrator."
       x-mcp-excluded: "A readiness probe for the orchestrator."
       summary: Readiness
       description: |
@@ -4808,6 +4833,7 @@ paths:
   /healthz:
     get:
       operationId: health
+      x-sdk-excluded: "A liveness probe for the orchestrator."
       x-mcp-excluded: "A liveness probe for the orchestrator."
       summary: Liveness
       description: |
@@ -4935,6 +4961,7 @@ paths:
   /api/v1/dashboard/stream:
     get:
       operationId: streamDashboard
+      x-sdk-excluded: "A server-sent event stream for the page; it generates badly."
       x-mcp-excluded: "A server-sent event stream; a tool call answers once. get_dashboard covers the data."
       summary: Server-Sent Events stream of the signed-in user's own dashboard
       description: |
@@ -5037,6 +5064,7 @@ paths:
   /api/v1/dashboard/stream/watch:
     post:
       operationId: watchDashboardStreamChecks
+      x-sdk-excluded: "Steers an open event stream."
       x-mcp-excluded: "Steers an open event stream, which a tool call cannot hold. get_pull_request_checks and get_main_branch_checks list the jobs once."
       summary: Choose which job lists a dashboard stream sends
       description: |
@@ -5091,6 +5119,7 @@ paths:
   /api/v1/presence:
     post:
       operationId: reportDashboardPresence
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
       summary: Say whether a browser tab of the dashboard is being looked at
       description: |
@@ -5436,6 +5465,7 @@ paths:
   /api/v1/images:
     get:
       operationId: getImage
+      x-sdk-excluded: "Returns image bytes for a browser to draw."
       summary: Read an image embedded in a forge's Markdown, through the server
       description: |
         The details dialog shows the images in a description or comment by
@@ -6155,6 +6185,7 @@ paths:
   /api/webhooks/github/{webhookToken}:
     post:
       operationId: receiveGitHubWebhook
+      x-sdk-excluded: "A signed callback from GitHub, not an SDK call."
       x-mcp-excluded: "A signed callback from GitHub, authenticated by its signature, not by a user."
       summary: Receive a GitHub repository webhook delivery
       description: |
@@ -6201,6 +6232,7 @@ paths:
   /api/webhooks/forgejo/{webhookToken}:
     post:
       operationId: receiveForgejoWebhook
+      x-sdk-excluded: "A signed callback from Forgejo, not an SDK call."
       x-mcp-excluded: "A signed callback from Forgejo, authenticated by its signature, not by a user."
       summary: Receive a Forgejo repository webhook delivery
       description: |

@@ -85,6 +85,8 @@ jobs:
         run: scripts/test-audit-workflows.sh
       - name: check the spec has no ticket references
         run: scripts/test-check-openapi-no-ticket-refs.sh
+      - name: check the coverage page is ReportGenerator's
+        run: scripts/test-coverage-report.sh
       - name: changed areas
         id: areas
         env:
@@ -183,6 +185,20 @@ jobs:
         run: |
           scripts/test-build-reports.sh
           scripts/build-reports.sh "$RUNNER_TEMP/site"
+      # The stock `go tool cover -html` page opens on one file with no total,
+      # a legend over its first line and no viewport tag. ReportGenerator
+      # builds a summary and a sortable table from the Cobertura file. This
+      # step and the pages job's must stay alike (scripts/test-coverage-report.sh).
+      - name: Build the coverage page
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: ${{ runner.temp }}/site/reports/coverage/coverage.xml
+          targetdir: ${{ runner.temp }}/site/reports/coverage
+          reporttypes: Html_Light
+      - name: Check the coverage page
+        run: |
+          grep -q 'viewport' ${{ runner.temp }}/site/reports/coverage/index.html
+          grep -qi 'line coverage' ${{ runner.temp }}/site/reports/coverage/index.html
       # Only the default branch publishes (the pages job); a pull request's
       # numbers belong in its own checks and would not be deployed anyway.
       - name: Upload the Go test and coverage reports
@@ -742,6 +758,16 @@ jobs:
           cp docs/api/llms.txt site/docs/api/llms.txt
           cp api/openapi.yaml site/api/openapi.yaml
           scripts/build-reports.sh site
+      - name: Build the coverage page
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: site/reports/coverage/coverage.xml
+          targetdir: site/reports/coverage
+          reporttypes: Html_Light
+      - name: Check the coverage page
+        run: |
+          grep -q 'viewport' site/reports/coverage/index.html
+          grep -qi 'line coverage' site/reports/coverage/index.html
       # The artifact is named per attempt. A "re-run failed jobs" runs this
       # upload again in the same workflow run, and the first attempt's
       # `github-pages` is still there: deploy-pages then fails on the

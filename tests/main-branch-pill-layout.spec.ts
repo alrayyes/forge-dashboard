@@ -178,11 +178,17 @@ test.describe('Main branches pill', () => {
   }) => {
     await open(page, BRANCH_PILLS);
 
-    await expect(pill(page, 'acme/going').locator('.ci-count')).toHaveText(
-      '5/10',
-    );
+    await expect(
+      pill(page, 'acme/going').locator(
+        '.ci-label:not(.ci-label-over) .ci-count',
+      ),
+    ).toHaveText('5/10');
     await expect(pill(page, 'acme/going')).toHaveCSS('--fill', '50%');
-    await expect(pill(page, 'acme/green').locator('.ci-count')).toHaveText('');
+    await expect(
+      pill(page, 'acme/green').locator(
+        '.ci-label:not(.ci-label-over) .ci-count',
+      ),
+    ).toHaveText('');
     await expect(pill(page, 'acme/red')).toHaveAccessibleName(
       'Failing 11 of 14 checks done, 3 failed',
     );
@@ -418,10 +424,12 @@ test.describe('Main branches pill', () => {
     expect(durations).toEqual(['0.4s', '0.4s']);
   });
 
-  // The count sits on the row, not on the pill, so it is read against what the
-  // row really draws behind it, whatever tint a row's status gives it.
+  // The count sits inside the capsule, on its track, so it is read against what
+  // the track really draws behind it (the state's tint, or the sunken surface
+  // under a fill), whatever tint a row's status gives it. The ink over the fill
+  // is held in ci-pill-contrast.test.ts.
   for (const scheme of ['light', 'dark'] as const) {
-    test(`the count reads at 4.5:1 on every row's own background, ${scheme}`, async ({
+    test(`the count reads at 4.5:1 on every capsule's own background, ${scheme}`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
@@ -450,11 +458,13 @@ test.describe('Main branches pill', () => {
 
         return [...document.querySelectorAll('.mb-row[data-status]')].map(
           (row) => {
-            const count = row.querySelector('.ci-count');
+            const count = row.querySelector(
+              '.ci-label:not(.ci-label-over) .ci-count',
+            );
             if (!count) return { status: 'missing', ratio: 0 };
             const [a, b] = [
               lum(rgb(getComputedStyle(count).color)),
-              lum(backdrop(row)),
+              lum(backdrop(count)),
             ].sort((x, y) => y - x);
 
             return {

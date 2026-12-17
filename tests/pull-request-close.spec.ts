@@ -136,6 +136,60 @@ test.describe('pull request close button', () => {
     await expect(close).not.toHaveClass(/suggested/);
   });
 
+  // #5886 criterion 3: on a row whose primary is Close (nothing to merge) the
+  // destructive action confirms in the row, not only in the pop-up.
+  test.describe('Close on a row with nothing to merge', () => {
+    const empty = () => makePR({ mergeStatus: 'mergeable', empty: true });
+    const rowClose = (row: Locator) =>
+      row.getByRole('button', { name: 'Close pull request', exact: true });
+    const rowConfirm = (row: Locator) =>
+      row.getByRole('button', { name: 'Confirm close pull request?' });
+
+    test('pressing it asks in the row and sends nothing until confirmed', async ({
+      page,
+    }) => {
+      await mockDashboard(page, empty());
+      const calls: unknown[] = [];
+      await page.route('**/api/v1/pull-requests/close', (route: Route) => {
+        calls.push(route.request().postDataJSON());
+        return route.fulfill({ status: 204 });
+      });
+      await page.goto('/pull-requests.html');
+      const row = page.locator('#pr-rows .row').first();
+
+      await rowClose(row).click();
+      await expect(rowConfirm(row)).toBeVisible();
+      await expect(rowConfirm(row)).toBeFocused();
+      await expect(row.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      expect(calls).toHaveLength(0);
+
+      await row.getByRole('button', { name: 'Cancel' }).click();
+      await expect(rowClose(row)).toBeVisible();
+      expect(calls).toHaveLength(0);
+
+      await rowClose(row).click();
+      // Past the double-click guard on the confirm button.
+      await page.waitForTimeout(600);
+      await rowConfirm(row).click();
+      await expect.poll(() => calls.length).toBe(1);
+    });
+
+    test('the confirm on the row has no axe-core violations', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockDashboard(page, empty());
+      await page.goto('/pull-requests.html');
+      const row = page.locator('#pr-rows .row').first();
+      await rowClose(row).click();
+      await expect(rowConfirm(row)).toBeVisible();
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  });
+
   test('clicking Close arms a confirm step instead of closing immediately', async ({
     page,
   }) => {
