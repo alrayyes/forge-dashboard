@@ -1,4 +1,20 @@
-# Live updates and filters
+# Live updates and filters: how it works
+
+This is the long reference for how the board refreshes and how filters behave,
+with the stream, the status endpoint and the failure rules. To use the board,
+start with the short pages instead:
+
+- [How the board stays current](../how-the-board-stays-current.md)
+- [Read the live control](../read-the-live-control.md)
+- [When a forge is slow or can't be reached](../when-a-forge-is-slow-or-cant-be-reached.md)
+- [After a restart](../after-a-restart.md)
+- [Read the navigation counts](../read-the-navigation-counts.md)
+- [Follow a pipeline live](../follow-a-pipeline-live.md)
+- [Which filter choices a page offers](../which-filter-choices-a-page-offers.md)
+- [Use the label, repo and author filters](../use-the-label-repo-and-author-filters.md)
+- [Remember your filters](../remember-your-filters.md)
+- [Link to a filtered page](../link-to-a-filtered-page.md)
+- [Filter on a phone](../filter-on-a-phone.md)
 
 ## Polling and pushes
 

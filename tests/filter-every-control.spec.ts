@@ -539,7 +539,7 @@ async function readBackRound(page: Page, s: Surface, round: Control[]) {
   await showAll('from the server copy alone');
 }
 
-// Deliberately not remembered (docs/live-updates.md): the page, the page size,
+// Deliberately not remembered (docs/design/live-updates.md): the page, the page size,
 // the phone Filters sheet and the hidden-pull-request panel. Each is set, the
 // page is reloaded, and the control is back at its default and the saved
 // copies hold nothing for it. These run first, on the unfiltered list, since

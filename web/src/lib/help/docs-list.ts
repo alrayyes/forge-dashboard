@@ -418,6 +418,75 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Fixed by, Refs and Mentioned by, and how each is decided.',
     group: 'understand',
   },
+  {
+    slug: 'how-the-board-stays-current',
+    title: 'How the board stays current',
+    description: 'When rows land, what holds them and the live switch.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-live-control',
+    title: 'Read the live control',
+    description:
+      'What each status word means and what the status details show.',
+    group: 'understand',
+  },
+  {
+    slug: 'when-a-forge-is-slow-or-cant-be-reached',
+    title: "When a forge is slow or can't be reached",
+    description: 'What the board keeps showing and when it recovers.',
+    group: 'fix',
+  },
+  {
+    slug: 'after-a-restart',
+    title: 'After a restart',
+    description:
+      'What you see until the first read finishes, and the new version prompt.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-navigation-counts',
+    title: 'Read the navigation counts',
+    description: 'The pill parts, which links show and how they stay current.',
+    group: 'understand',
+  },
+  {
+    slug: 'follow-a-pipeline-live',
+    title: 'Follow a pipeline live',
+    description: 'How the pipeline panel and the CI pills follow the stream.',
+    group: 'understand',
+  },
+  {
+    slug: 'which-filter-choices-a-page-offers',
+    title: 'Which filter choices a page offers',
+    description: 'Why a choice is missing or dimmed, and Show drafts.',
+    group: 'understand',
+  },
+  {
+    slug: 'use-the-label-repo-and-author-filters',
+    title: 'Use the label, repo and author filters',
+    description: 'Pick several values and how the choices narrow each other.',
+    group: 'understand',
+  },
+  {
+    slug: 'remember-your-filters',
+    title: 'Remember your filters',
+    description:
+      'What is saved, what is not and what happens when the cookie is full.',
+    group: 'understand',
+  },
+  {
+    slug: 'link-to-a-filtered-page',
+    title: 'Link to a filtered page',
+    description: "Set a page's filters from its address.",
+    group: 'understand',
+  },
+  {
+    slug: 'filter-on-a-phone',
+    title: 'Filter on a phone',
+    description: 'The Filters sheet and the chips on a narrow screen.',
+    group: 'understand',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -425,11 +494,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     slug: 'pull-request-pages',
     title: 'Pull request pages',
     description: 'What a row and its pop-up show, and how to find one.',
-  },
-  {
-    slug: 'live-updates',
-    title: 'Live updates and filters',
-    description: 'When the board changes, and how filters are remembered.',
   },
 ];
 
@@ -470,6 +534,22 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'hide-issues-you-dont-want',
       'read-a-milestone-dialog',
       'which-pull-requests-fix-an-issue',
+    ],
+  },
+  'live-updates': {
+    title: 'Live updates and filters',
+    replacedBy: [
+      'how-the-board-stays-current',
+      'read-the-live-control',
+      'when-a-forge-is-slow-or-cant-be-reached',
+      'after-a-restart',
+      'read-the-navigation-counts',
+      'follow-a-pipeline-live',
+      'which-filter-choices-a-page-offers',
+      'use-the-label-repo-and-author-filters',
+      'remember-your-filters',
+      'link-to-a-filtered-page',
+      'filter-on-a-phone',
     ],
   },
   'main-branches': {

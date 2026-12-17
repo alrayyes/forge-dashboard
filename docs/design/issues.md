@@ -586,7 +586,7 @@ controls were merged. The row's pills still tell a close from a ref. The
 pull-request-only controls (the CI quick filters, the quick filters for failing,
 ready, needs-review and conflicting pull requests, Show drafts) are not on the
 issues page. Which choices a page offers, and how filters are remembered, is in
-[Live updates and filters](../live-updates.md#remembered-filters).
+[Remember your filters](../remember-your-filters.md).
 
 The issue list holds still while you read it. A refresh that would add, remove
 or move rows waits while you're scrolled below the top, a control in the list
