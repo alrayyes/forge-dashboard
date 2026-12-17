@@ -240,14 +240,72 @@ export const USER_DOCS: readonly WrittenDoc[] = [
       "Point Claude or another client at the dashboard's MCP endpoint.",
     group: 'connect',
   },
+  {
+    slug: 'create-a-github-app-from-settings',
+    title: 'Create a GitHub App from Settings',
+    description: 'Let the dashboard make its own GitHub App for you.',
+    group: 'connect',
+  },
+  {
+    slug: 'create-a-github-app-by-hand',
+    title: 'Create a GitHub App by hand',
+    description: 'Make the App on GitHub and fill in each setting.',
+    group: 'connect',
+  },
+  {
+    slug: 'set-the-github-app-permissions',
+    title: "Set the GitHub App's permissions",
+    description: 'Which permissions the App needs, and what each is for.',
+    group: 'connect',
+  },
+  {
+    slug: 'give-the-server-your-github-app',
+    title: 'Give the server your GitHub App',
+    description: 'Generate the secrets and set the server variables.',
+    group: 'connect',
+  },
+  {
+    slug: 'install-the-github-app',
+    title: 'Install the GitHub App',
+    description:
+      'Authorize the App and install it on an account or organization.',
+    group: 'connect',
+  },
+  {
+    slug: 'use-a-github-app-you-already-have',
+    title: 'Use a GitHub App you already have',
+    description: 'Save an existing App in the board, or swap the server one.',
+    group: 'connect',
+  },
+  {
+    slug: 'replace-or-reset-a-github-app',
+    title: 'Replace or reset a GitHub App',
+    description: 'Rotate a secret, forget a saved App or disconnect.',
+    group: 'connect',
+  },
+  {
+    slug: 'github-app-webhooks',
+    title: 'GitHub App webhooks and addresses',
+    description:
+      'Why the App webhook stays off, and what needs a public address.',
+    group: 'connect',
+  },
+  {
+    slug: 'fix-github-app-creation-errors',
+    title: 'Fix GitHub App creation errors',
+    description: 'What each message from Create a GitHub App means.',
+    group: 'fix',
+  },
+  {
+    slug: 'fix-github-app-sign-in-errors',
+    title: 'Fix GitHub App start-up and sign-in errors',
+    description:
+      "When the server won't start, or connecting and installing fail.",
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
-  {
-    slug: 'github-app',
-    title: 'Set up a GitHub App',
-    description: 'Give the dashboard a GitHub App of its own, step by step.',
-  },
   {
     slug: 'webhooks',
     title: 'Webhooks',
@@ -287,6 +345,21 @@ export interface OldAddress {
 }
 
 export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  'github-app': {
+    title: 'Set up a GitHub App',
+    replacedBy: [
+      'create-a-github-app-from-settings',
+      'create-a-github-app-by-hand',
+      'set-the-github-app-permissions',
+      'give-the-server-your-github-app',
+      'install-the-github-app',
+      'use-a-github-app-you-already-have',
+      'replace-or-reset-a-github-app',
+      'github-app-webhooks',
+      'fix-github-app-creation-errors',
+      'fix-github-app-sign-in-errors',
+    ],
+  },
   accounts: {
     title: 'Accounts',
     replacedBy: [

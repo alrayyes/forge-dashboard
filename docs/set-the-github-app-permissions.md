@@ -1,0 +1,48 @@
+# Set the GitHub App's permissions
+
+Set these under **Permissions** on the App's settings page. Everything not
+listed stays at **No access**. The App needs no OAuth scope: its user token
+takes its permissions from the App.
+
+| Permission                    | Level          | What the dashboard uses it for                                               |
+| ----------------------------- | -------------- | ---------------------------------------------------------------------------- |
+| Repository, Contents          | Read and write | Commits, branches, releases, merging, deleting merged branches.              |
+| Repository, Pull requests     | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads. |
+| Repository, Issues            | Read and write | Listing, closing, commenting, labels, comment reactions.                     |
+| Repository, Webhooks          | Read and write | Adding the instant-update webhook to each repository.                        |
+| Repository, Actions           | Read and write | Runs, jobs, logs, rerunning and cancelling.                                  |
+| Repository, Workflows         | Read and write | Optional. Updating a branch that changes `.github/workflows/` files.         |
+| Repository, Checks            | Read-only      | Check runs.                                                                  |
+| Repository, Commit statuses   | Read-only      | Commit status.                                                               |
+| Repository, Administration    | Read-only      | Branch protection and required checks.                                       |
+| Repository, Dependabot alerts | Read-only      | Optional. Security alerts on the Branches page.                              |
+| Repository, Metadata          | Read-only      | The repository list. GitHub adds it for you.                                 |
+
+Use the **Repository permissions** list for Webhooks. GitHub also has an
+organization Webhooks permission, and that is not the one.
+
+## After you change a permission
+
+On an installed App, GitHub holds the change until the owner accepts it on the
+installation's page. Until then the App has the old permissions, and a refused
+action says "Resource not accessible by integration".
+
+For an App saved in the board, the GitHub card in **Settings, Connections**
+lists each permission the App has less of than the board needs, for example
+"Pull requests: needs write access, has read access". It also lists each
+installation that hasn't accepted something. An organization that never
+accepted a change still lacks it while the App's own list is complete. Accept
+it on that installation's page on GitHub. Optional permissions aren't listed.
+For an App from the server's variables, a change can take up to an hour to show.
+
+## Not Found on a repository
+
+GitHub answers Not Found, not Forbidden, when an installation lacks a permission
+for a private repository. The message names the account and each missing
+permission, for example "the acme installation is missing Contents: needs write
+access, has no access". Add the permission, then accept it on that
+installation's page. When the permissions couldn't be read, the message says
+only that one "may be missing".
+
+"GitHub won't let this app update a branch that changes workflow files" means
+the App lacks the Workflows permission. Add it, or update the branch by hand.

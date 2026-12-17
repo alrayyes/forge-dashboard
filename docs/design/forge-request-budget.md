@@ -134,7 +134,7 @@ GitHub account and spend its budget, because Dependabot ignores commands from
 an App. An installation is still the
 better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
-Setup is in [Set up a GitHub App](../github-app.md).
+Setup is in [Create a GitHub App from Settings](../create-a-github-app-from-settings.md).
 
 Without a token the dashboard reads a username's public repositories over REST,
 one request after another, and GitHub limits those requests per address instead

@@ -161,7 +161,10 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ['/help/connect-an-ai-client', '/help/github-app']) {
+      for (const path of [
+        '/help/connect-an-ai-client',
+        '/help/create-a-github-app-by-hand',
+      ]) {
         await page.goto(path);
         const links = page.locator('.legal-body a:has(svg.external-icon)');
         expect(await links.count()).toBeGreaterThan(0);

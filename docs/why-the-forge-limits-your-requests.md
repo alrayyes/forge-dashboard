@@ -40,7 +40,7 @@ apply to GitHub only.
 
 A GitHub App installation has a budget of its own, apart from your tokens and
 other tools, so the polling, the largest cost, no longer draws on a shared one.
-See [Set up a GitHub App](github-app.md).
+See [Create a GitHub App from Settings](create-a-github-app-from-settings.md).
 
 ## Where to go next
 

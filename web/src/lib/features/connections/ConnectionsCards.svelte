@@ -268,11 +268,11 @@
         token above stays saved as a fallback but is ignored while this is set. The
         App needs the permissions listed on the
         <a
-          href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
+          href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/set-the-github-app-permissions.md"
           target="_blank"
           rel="noopener noreferrer"
         >
-          GitHub App setup page<span class="sr-only">
+          GitHub App permissions page<span class="sr-only">
             (opens in a new tab)
           </span>
         </a>; accept the change on the installation if you added any later.

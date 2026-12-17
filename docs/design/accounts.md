@@ -447,7 +447,8 @@ and puts focus on that input. The page holds no copy of those rules.
   a GitHub App configured, a field next to the token lets you connect
   an installation instead — its own independent rate-limit budget
   rather than your account's shared one. Setup is in
-  [Set up a GitHub App](../github-app.md), and
+  [Create a GitHub App from
+Settings](../create-a-github-app-from-settings.md), and
   [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)
   explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
