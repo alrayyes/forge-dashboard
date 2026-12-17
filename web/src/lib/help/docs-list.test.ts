@@ -109,6 +109,21 @@ describe('the old forge differences address', () => {
   });
 });
 
+describe('the old rate limits address', () => {
+  test('moves to the four rate limit pages', () => {
+    expect(replacementsFor('rate-limits').map((d) => d.slug)).toEqual([
+      'why-the-forge-limits-your-requests',
+      'read-the-rate-limit-gauges',
+      'when-the-rate-limit-is-reached',
+      'the-reserve-for-your-own-actions',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('rate-limits')?.kind).toBe('moved');
+  });
+});
+
 describe('the legacy pages', () => {
   test('are not also pages of the new layout', () => {
     const written = new Set(USER_DOCS.map((d) => d.slug));

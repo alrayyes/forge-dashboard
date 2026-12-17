@@ -577,7 +577,7 @@ func TestGetIssueDetails_StopsReadingTheTimelineAtAnEmptyPage(t *testing.T) {
 
 // The read stops after ten pages of fifty events. The timeline lists oldest
 // first, so on a longer thread the newest references are the ones left out.
-// The cap is documented in docs/rate-limits.md (#4305).
+// The cap is documented in docs/design/forge-request-budget.md (#4305).
 func TestGetIssueDetails_StopsReadingTheTimelineAtTenPages(t *testing.T) {
 	t.Parallel()
 

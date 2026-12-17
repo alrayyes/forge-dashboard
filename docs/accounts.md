@@ -427,15 +427,17 @@ and puts focus on that input. The page holds no copy of those rules.
   repositories, fully unauthenticated — the same data anyone gets
   landing on `github.com/<username>?tab=repositories`. Verified live
   against a real 105-public-repo account. GitHub caps unauthenticated API
-  calls far lower than token calls (see [Rate limits](rate-limits.md)), so this
-  mode only sees everything on an account small enough to fit that budget. A
-  token is what a bigger account needs.
+  calls far lower than token calls (see
+  [Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
+  so this mode only sees everything on an account small enough to fit that
+  budget. A token is what a bigger account needs.
 - **GitHub App installation** (operator opt-in): if this deployment has
   a GitHub App configured, a field next to the token lets you connect
   an installation instead — its own independent rate-limit budget
   rather than your account's shared one. Setup is in
   [Set up a GitHub App](github-app.md), and
-  [Rate limits](rate-limits.md) explains the budgets.
+  [Why a forge limits your requests](why-the-forge-limits-your-requests.md)
+  explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
   App's OAuth client configured, you can link your GitHub account.
   The user token renews
