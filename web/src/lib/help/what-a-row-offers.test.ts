@@ -40,6 +40,12 @@ describe('the What a row offers page', () => {
     expect(flat).toContain('**Auto-update**');
   });
 
+  test('names Close as the row draws it', () => {
+    expect(source('web/src/lib/features/rows/CloseButton.svelte')).toContain(
+      'const label = "Close pull request"',
+    );
+  });
+
   test('names Update branch and Merge as the row draws them', () => {
     expect(
       source('web/src/lib/features/rows/UpdateBranchButton.svelte'),

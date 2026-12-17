@@ -2,7 +2,7 @@
 
 A pull request row has at most two controls in its action column, in fixed
 places. The main action is always in the right-hand place, so it lines up down
-the list. The rest are in the details pop-up, which the row's arrow opens.
+the list. The rest are in the details pop-up, which a click on the row opens.
 
 At most one control on a row is filled. It is the one that finishes the job.
 A switch is a setting, not an action: **Auto-merge** and **Auto-update** keep
@@ -19,18 +19,14 @@ thumb's side, not by colour alone.
 | Running checks              | The **Auto-update** and **Auto-merge** switches                               |
 | Armed and behind            | **Update branch** (filled), beside the **Auto-merge** switch, turned on       |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
-| Checks failing              | Nothing. **Rerun failed checks** is in the pop-up                             |
+| Checks failing              | No button. **Rerun failed checks** is in the pop-up                           |
 | Stopped by a refused merge  | **Open** (filled), a link to the pull request on the forge, beside the switch |
 | Waiting for the forge       | The switches only                                                             |
-| Nothing left to merge       | **Close pull request**                                                        |
+| Nothing left to merge       | **Close pull request**, which asks again before it acts                       |
 | Draft                       | Nothing                                                                       |
 
 Rows of Dependabot and Renovate pull requests swap their own rebase button in
 for **Update branch**.
-
-## Close asks first
-
-**Close pull request** asks again in the row before it acts. Close is never filled.
 
 ## On a phone
 
