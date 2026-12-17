@@ -14,6 +14,7 @@ import {
   foldPullRequest,
   type PullRequestFold,
   parseRunAwaitingApproval,
+  snapshotOf,
 } from '#lib/pr-fold.js';
 import type { RerunState } from '#lib/rerun-state.js';
 import type { CiPillModel } from '#lib/ui/ci-pill-model.js';
@@ -248,8 +249,10 @@ export function createPullChecks(page: ChecksPage) {
       // row, so the refocus has to find the pill by its stable id.
       onClose: () => {
         const rowKey = pipelineDialogRowKey;
+        const closing = pipelineItem ?? item;
         pipelineDialogRowKey = null;
         pipelineItem = null;
+        page.folds.keep(snapshotOf(closing));
         page.folds.setLive(null);
         pipelineRerunLock.reset();
         page.draw();
