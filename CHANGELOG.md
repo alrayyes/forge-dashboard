@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.51.0](https://github.com/alrayyes/forge-dashboard/compare/v18.50.1...v18.51.0) (2026-12-17)
+
+
+### Features
+
+* **web:** open a stopped row on the forge from its one solid slot ([#7723](https://github.com/alrayyes/forge-dashboard/issues/7723)) ([2d3e0cd](https://github.com/alrayyes/forge-dashboard/commit/2d3e0cdf45ab5d4dc5e587bc46595758832b324d))
+
 ## [18.50.1](https://github.com/alrayyes/forge-dashboard/compare/v18.50.0...v18.50.1) (2026-12-17)
 
 
