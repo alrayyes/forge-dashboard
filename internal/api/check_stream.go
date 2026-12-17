@@ -73,10 +73,59 @@ type runEvent struct {
 type checkWatches struct {
 	mu      sync.Mutex
 	streams map[string]*checkWatch
+	// flights holds the listings under way, so streams that ask for one subject
+	// at once, as every open page does after a restart, share one forge read.
+	flights map[checkSubject]*listFlight
+}
+
+// listFlight is one listing under way. Callers that join it wait on done and
+// read the result it left.
+type listFlight struct {
+	done   chan struct{}
+	checks []dashboard.Check
+	serr   *statusError
 }
 
 func newCheckWatches() *checkWatches {
-	return &checkWatches{streams: map[string]*checkWatch{}}
+	return &checkWatches{
+		streams: map[string]*checkWatch{},
+		flights: map[checkSubject]*listFlight{},
+	}
+}
+
+// shared runs fetch for s unless a listing of s is already under way, in which
+// case it waits for that one. A caller whose ctx ends first stops waiting and
+// the listing carries on for the others.
+func (c *checkWatches) shared(
+	ctx context.Context, s checkSubject,
+	fetch func(context.Context, checkSubject) ([]dashboard.Check, *statusError),
+) ([]dashboard.Check, *statusError) {
+	c.mu.Lock()
+	f, joined := c.flights[s]
+	if !joined {
+		f = &listFlight{done: make(chan struct{})}
+		c.flights[s] = f
+	}
+	c.mu.Unlock()
+
+	if !joined {
+		// The read outlives the stream that started it, since others may be
+		// waiting on it.
+		f.checks, f.serr = fetch(context.WithoutCancel(ctx), s)
+		c.mu.Lock()
+		delete(c.flights, s)
+		c.mu.Unlock()
+		close(f.done)
+
+		return f.checks, f.serr
+	}
+
+	select {
+	case <-f.done:
+		return f.checks, f.serr
+	case <-ctx.Done():
+		return nil, &statusError{message: "the stream closed"}
+	}
 }
 
 // open registers a stream under id. A reconnecting EventSource reuses its URL,
@@ -95,11 +144,13 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 	w.snapshot = deps.Service.Get
 	w.events, w.now = deps.ServerEvents, time.Now
 	w.fetch = func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
-		if s.Kind == subjectPullRequest {
-			return resolvePullRequestChecksFor(ctx, deps, s.Forge, s.FullName, s.Number)
-		}
+		return c.shared(ctx, s, func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+			if s.Kind == subjectPullRequest {
+				return resolvePullRequestChecksFor(ctx, deps, s.Forge, s.FullName, s.Number)
+			}
 
-		return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
+			return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
+		})
 	}
 	c.mu.Lock()
 	c.streams[id] = w
