@@ -164,6 +164,7 @@
     createRowParts,
     createBoardDraw,
     createBoardFactory,
+    createAroundDraw,
     createBoardShown,
     createRevealRow,
     createDialogHeader,
@@ -1659,21 +1660,12 @@
     }
 
     // ---- the boards, in features/rows ----
-    // Around one draw of the pull request list: a locked row's unlock is
-    // watched from before it, and the chips are fitted before anything reads
-    // the new rows' places: keepFocusAcross puts the reader back as soon as
-    // this returns, and a wrap found a frame later would move the rows under
-    // them (#4971).
-    function aroundDraw(isPR: boolean, container: HTMLElement) {
-      if (!isPR) return () => {};
-      const watch = unlock.before(container);
-      return () => {
-        fitArmedChips(container);
-        unlock.after(container, watch);
-        unlock.drawn(container);
-        renderEarlierData();
-      };
-    }
+    // Around one draw of the pull request list (#4971).
+    const aroundDraw = createAroundDraw({
+      unlock,
+      fitChips: fitArmedChips,
+      renderEarlierData,
+    });
 
     // What the page shows about a list once it is drawn.
     const boardShown = createBoardShown({
