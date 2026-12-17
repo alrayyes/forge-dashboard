@@ -258,10 +258,20 @@ read](docs/fix-advisories-that-cant-be-read.md) and [rerun or cancel a branch
 pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
 - [Main branches: how the page works](docs/design/main-branches.md): the
   reference behind the page and `GET /api/v1/main-branches`.
-- [Live updates and filters](docs/live-updates.md): how the board refreshes, when
-  rows wait before they land, the first load after a restart, the
-  navigation counts, and how filters are offered, remembered, and folded on a
-  phone.
+- [How the board stays current](docs/how-the-board-stays-current.md), [read the
+live control](docs/read-the-live-control.md), [when a forge is slow or can't
+be reached](docs/when-a-forge-is-slow-or-cant-be-reached.md), [after a
+restart](docs/after-a-restart.md), [read the navigation
+counts](docs/read-the-navigation-counts.md) and [follow a pipeline
+live](docs/follow-a-pipeline-live.md).
+- Filters: [which choices a page offers](docs/which-filter-choices-a-page-offers.md),
+  [the label, repo and author
+filters](docs/use-the-label-repo-and-author-filters.md), [remember your
+filters](docs/remember-your-filters.md), [link to a filtered
+page](docs/link-to-a-filtered-page.md) and [filter on a
+phone](docs/filter-on-a-phone.md).
+- [Live updates and filters: how it works](docs/design/live-updates.md): the
+  long reference, with the stream, the status endpoint and the failure rules.
 - [API](docs/api.md): the HTTP endpoints, the OpenAPI contract, and the MCP
   endpoint.
 - Rate limits: [why a forge limits your requests](docs/why-the-forge-limits-your-requests.md),
