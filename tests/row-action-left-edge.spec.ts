@@ -105,7 +105,7 @@ async function primaries(page: Page) {
   );
 }
 
-for (const width of [1190, 1024, 820] as const) {
+for (const width of [1190, 1024, 820, 768] as const) {
   test(`the primary has the same left and right edge on every row at ${width}px`, async ({
     page,
   }) => {
