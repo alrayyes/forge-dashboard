@@ -400,7 +400,7 @@ test('a live Merge keeps the one solid, so Open is not drawn', () => {
 test("a bot's main rebase keeps the one solid, so Open is not drawn", () => {
   const { bar } = draw({
     open: true,
-    renovate: { kind: 'open', press: () => {} },
+    renovate: { label: 'Rebase', pending: false, press: () => {} },
   });
   expect(bar?.querySelector('a.row-action-resolve')).toBeNull();
 });
