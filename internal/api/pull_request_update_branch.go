@@ -37,6 +37,7 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 			slog.Warn("pull request branch update failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
 			confirmNamedConflict(deps, t.req.Forge, t.req.FullName, t.req.Number, err)
+			recordUpToDate(deps, t.req.Forge, t.req.FullName, t.req.Number, err)
 
 			return
 		}
@@ -60,5 +61,15 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 func confirmNamedConflict(deps Deps, forge, fullName string, number int, err error) {
 	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.ConflictNamed {
 		deps.Service.RecordConflictConfirmed(dashboard.Forge(forge), fullName, number)
+	}
+}
+
+// recordUpToDate clears Behind on the board when the forge refused an Update
+// branch because the branch has nothing to catch up on. The forge has just
+// answered whether the branch is behind, and the row said it was (#7716).
+func recordUpToDate(deps Deps, forge, fullName string, number int, err error) {
+	refusal := dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionUpdateBranch, err, nil)
+	if refusal.Code == dashboard.ActionAlreadyUpToDate {
+		deps.Service.RecordUpToDate(dashboard.Forge(forge), fullName, number)
 	}
 }
