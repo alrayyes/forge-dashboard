@@ -54,6 +54,7 @@
     dependabotFix,
     update,
     resolve,
+    open,
     ci,
     merge,
     review,
@@ -144,6 +145,7 @@
       {dependabotFix}
       {update}
       {resolve}
+      {open}
       {ci}
       {merge}
       {review}
