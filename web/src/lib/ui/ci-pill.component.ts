@@ -87,7 +87,25 @@ test('a badge is one track with a fill, a word twice and its own hidden line', (
   expect(pill.hasAttribute('title')).toBe(false);
 });
 
-test('the count is always there, hidden from a screen reader, empty when there is none', () => {
+test('the count sits inside the track, after the word, on both copies of the label', () => {
+  const pill = draw({ model: running() });
+
+  expect(pill.querySelectorAll('.ci-track .ci-label .ci-count')).toHaveLength(
+    2,
+  );
+  expect(pill.querySelectorAll(':scope > .ci-count')).toHaveLength(0);
+  expect(one(pill, '.ci-label-over .ci-count').textContent).toBe('');
+  expect(one(pill, '.ci-label-over .ci-count').getAttribute('data-count')).toBe(
+    '12/44',
+  );
+  const word = one(pill, '.ci-label .ci-word');
+  const count = one(pill, '.ci-label .ci-count');
+  expect(
+    word.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test('the count is hidden from a screen reader and empty when there is none', () => {
   const going = one(draw({ model: running() }), '.ci-count');
   const done = one(draw({ model: passed() }), '.ci-count');
 
@@ -128,7 +146,7 @@ test('a button is named by its content and described by Open pipeline', () => {
   expect(pill.getAttribute('aria-describedby')).toBe(note.id);
   expect(sr(pill)).toEqual(['12 of 44 checks done']);
   // The visible word leads the name (WCAG 2.5.3).
-  expect(one(pill, '.ci-label').textContent).toBe('Running');
+  expect(one(pill, '.ci-label .ci-word').textContent?.trim()).toBe('Running');
   // Listening in the turn it is drawn.
   pill.click();
   expect(opened).toEqual([pill]);
@@ -445,8 +463,8 @@ test('a pill inside a linked pull request does not widen', () => {
     0,
   );
 
-  // The glyph and the word, one 6px gap and 5px and 7px of padding.
-  expect(track.clientWidth).toBeCloseTo(content + 18, -0.5);
+  // The glyph, the word and the count, two 6px gaps and 5px and 7px of padding.
+  expect(track.clientWidth).toBeCloseTo(content + 24, -0.5);
 });
 
 // Forced colours draws a Canvas plate behind text, which would hide the
@@ -464,4 +482,80 @@ test('the ink on the fill gets no backplate under forced colours', async () => {
       features: [{ name: 'forced-colors', value: 'none' }],
     });
   }
+});
+
+// Nothing may clip: the widest label is the running one with a three-digit
+// count, in a slot at its full width and in a cell too narrow for the slot at
+// 200% text.
+const widest = () =>
+  ciPillModel({
+    cls: 'pending',
+    glyph: 'running',
+    word: 'Running',
+    counts: { passed: 123, running: 2, waiting: 331, failed: 0 },
+  });
+const inCell = (px: number) => {
+  const cell = document.createElement('div');
+  cell.style.width = `${px}px`;
+  cell.className = 'ci-slot';
+  document.body.appendChild(cell);
+  parts.drawCi(cell, { model: widest() });
+
+  return cell;
+};
+// How far the label's parts reach past the track, either side. A centred
+// flex row overflows both ways, which scrollWidth alone would not show.
+const clips = (cell: Element) => {
+  const track = one(cell, '.ci-track').getBoundingClientRect();
+
+  return [...cell.querySelectorAll('.ci-label')].flatMap((label) => {
+    const own = label as HTMLElement;
+    const parts = [...label.children].filter(
+      (c) => c.getBoundingClientRect().width > 0,
+    );
+    const edges = parts.map((c) => c.getBoundingClientRect());
+
+    return [
+      own.scrollWidth - own.clientWidth,
+      track.left - Math.min(...edges.map((r) => r.left)),
+      Math.max(...edges.map((r) => r.right)) - track.right,
+    ];
+  });
+};
+
+test('a running label with a 3-digit count fits the slot without clipping', () => {
+  const cell = inCell(400);
+  const track = one(cell, '.ci-track') as HTMLElement;
+
+  expect(one(cell, '.ci-count').getAttribute('data-count')).toBe('123/456');
+  expect(Math.max(...clips(cell))).toBeLessThanOrEqual(0);
+  expect(track.scrollWidth).toBeLessThanOrEqual(track.clientWidth);
+});
+
+test.each([
+  ['default text', '', 144],
+  ['200% text', '200%', 200],
+  ['200% text, a phone-width cell', '200%', 170],
+])('a narrow cell at %s clips no glyph, word or count', (_, size, px) => {
+  document.documentElement.style.fontSize = size;
+  try {
+    const cell = inCell(px);
+
+    expect(Math.max(...clips(cell))).toBeLessThanOrEqual(0);
+  } finally {
+    document.documentElement.style.fontSize = '';
+  }
+});
+
+test('a settled capsule stays as wide as a word needs, a running one takes the cell', async () => {
+  const screen = await render(CiPill, { model: passed() });
+  const cell = screen.container as HTMLElement;
+  cell.className = 'ci-slot';
+  const width = () => one(cell, '.ci-track').getBoundingClientRect().width;
+
+  expect(width()).toBe(100);
+  expect(cell.getBoundingClientRect().width).toBe(144);
+  await screen.rerender({ model: running() });
+  expect(width()).toBe(144);
+  expect(cell.getBoundingClientRect().width).toBe(144);
 });

@@ -181,9 +181,10 @@
     await expect(results.violations).toEqual([]);
   }
 
-  // Every state is the same box, and none has an axe violation.
+  // Every state fills the same cell, and none has an axe violation. The
+  // capsule is a bare word wide when settled and the cell wide with a count.
   async function expectEvery(el: HTMLElement) {
-    const boxes = [...el.querySelectorAll<HTMLElement>(".ci-pill")].map((p) => {
+    const boxes = [...el.querySelectorAll<HTMLElement>(".ci-slot")].map((p) => {
       const r = p.getBoundingClientRect();
       return `${Math.round(r.width)}x${Math.round(r.height)}`;
     });
@@ -199,7 +200,9 @@
 {#snippet every()}
   <div style="display: grid; gap: 0.5rem; justify-items: start; padding: 1rem">
     {#each STATES as state (state.story)}
-      <CiPill model={state.model} onopen={() => {}} />
+      <div class="ci-slot">
+        <CiPill model={state.model} onopen={() => {}} />
+      </div>
     {/each}
   </div>
 {/snippet}
