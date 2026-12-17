@@ -66,6 +66,11 @@ func NewCheckWatch(ctx context.Context, fetch func(CheckSubject) ([]dashboard.Ch
 	}
 }
 
+// TimeListings has the watch record slow listings on rec, reading time from now.
+func (w *checkWatch) TimeListings(rec EventRecorder, now func() time.Time) {
+	w.events, w.now = rec, now
+}
+
 func (w *checkWatch) Set(subjects []checkSubject, refresh bool) { w.set(subjects, refresh) }
 func (w *checkWatch) OnSnapshot(snap dashboard.Snapshot)        { w.onSnapshot(snap) }
 func (w *checkWatch) Out() <-chan []byte                        { return w.out }
