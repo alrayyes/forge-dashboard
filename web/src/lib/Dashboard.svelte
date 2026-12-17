@@ -1714,11 +1714,7 @@
         bulkActions.setRows(visible as PullRequestItem[]);
         hiddenPulls.refilter();
         rowFolds.drawn();
-        if (isPR && view === "pulls")
-          rowFolds.watchPulls(container, items as PullRequestItem[]);
-        else if (!isPR && view === "issues")
-          rowFolds.watchIssueLinks(container, items as IssueItem[]);
-        else rowFolds.unwatch();
+        rowFolds.watchFor(view, isPR, container, items);
         updateBulkButtons();
       }
       const count = document.getElementById(`${idPrefix}-count`);
