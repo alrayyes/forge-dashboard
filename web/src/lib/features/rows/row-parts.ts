@@ -48,7 +48,7 @@ import {
   autoUpdateHasRoom,
   conflictShown,
   earlierWhyId,
-  resolveOnForge,
+  linkOutOf,
   withoutAutoUpdateChip,
 } from './row-values.js';
 
@@ -456,8 +456,9 @@ export function createRowParts(page: RowPartsPage) {
         dependabot,
         dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
         update,
-        // A confirmed conflict's one way out is the forge's own page (#5886).
-        resolve: !settledRow && !armed && resolveOnForge(pr, mergeBusy(pr)),
+        // A confirmed conflict or a stopped auto-merge has its one way out on
+        // the forge's own page (#5886).
+        ...linkOutOf(pr, settledRow, armed, mergeBusy(pr)),
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci: ciPillProps(pr),
