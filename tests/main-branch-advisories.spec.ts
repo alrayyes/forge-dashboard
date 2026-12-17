@@ -266,6 +266,18 @@ test.describe('Branches page advisories pill', () => {
     await expect(cueOf('acme/big')).toHaveAccessibleName(
       'Advisories unknown: too much to read',
     );
+    // The reason opens from a button, never from a hover-only title (the ⓘ
+    // only ever explains by click). No lower layer draws the row.
+    await expect(cueOf('acme/big')).not.toHaveAttribute('title', /.+/);
+    const bigRow = page.locator('[data-testid="main-branch-row"]', {
+      hasText: 'acme/big',
+    });
+    await bigRow
+      .getByRole('button', { name: 'About unknown advisories for acme/big' })
+      .click();
+    await expect(bigRow.getByRole('status')).toContainText(
+      'Advisories unknown: too much to read',
+    );
   });
 
   test('a failed GitHub row and a failed Forgejo row each get their own notice, and a GitHub-only page has no Forgejo cue', async ({
@@ -302,6 +314,11 @@ test.describe('Branches page advisories pill', () => {
       hasText: 'acme/stale',
     });
     await expect(stale.locator('.mb-stale')).toHaveText('stale');
+    await expect(stale.locator('.mb-stale')).not.toHaveAttribute('title', /.+/);
+    await stale.getByRole('button', { name: /^About stale/ }).click();
+    await expect(
+      stale.getByRole('status').filter({ hasText: /.+/ }),
+    ).toHaveCount(1);
     await expect(
       stale.locator('[data-testid="main-branch-advisories"]'),
     ).toHaveText('2 advisories, medium');
