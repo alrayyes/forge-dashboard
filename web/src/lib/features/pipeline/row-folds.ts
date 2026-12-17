@@ -182,8 +182,20 @@ export function createRowFolds(page: RowWatchPage) {
       countLiveFolds();
       return true;
     },
-    watchPulls: watchVisiblePullRequests,
-    watchIssueLinks: watchVisibleIssueLinks,
+    // Watches the rows of the view being drawn: the pull requests', an issue's
+    // linked pull requests, or nothing on another view.
+    watchFor(
+      view: string,
+      isPR: boolean,
+      container: HTMLElement,
+      items: (PullRequestItem | IssueItem)[],
+    ) {
+      if (isPR && view === 'pulls')
+        watchVisiblePullRequests(container, items as PullRequestItem[]);
+      else if (!isPR && view === 'issues')
+        watchVisibleIssueLinks(container, items as IssueItem[]);
+      else rowWatcher.stop();
+    },
     draw: drawRowFolds,
     // A render draws every fold that waited.
     drawn() {
