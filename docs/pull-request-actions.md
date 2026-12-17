@@ -255,7 +255,10 @@ too. A blocked one is locked with its reason. Dependabot's is the rebase alone,
 with no Recreate menu. A stopped row (a refused merge, not an empty pull
 request, which keeps its Close) also draws `Open ↗`, a link to the pull request
 on the forge, in the right-hand slot after the switch: it is the row's one
-solid, named `Open on <forge>`, and an Update branch beside it is outlined. A
+solid, named `Open on <forge>`, and an Update branch beside it is outlined.
+Where a live Merge or a bot's main rebase is on the row (a merge the forge
+never ran offers Merge again), that button keeps the fill and Open is left
+out. A
 confirmed conflict (its warning and its Resolve link stand alone) and an action
 already queued are the exceptions. The longer explanation of a chip is its
 tooltip, which opens on hover and on keyboard focus and is the chip's

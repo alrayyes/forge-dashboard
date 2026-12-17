@@ -48,8 +48,7 @@ import {
   autoUpdateHasRoom,
   conflictShown,
   earlierWhyId,
-  openOnForge,
-  resolveOnForge,
+  linkOutOf,
   withoutAutoUpdateChip,
 } from './row-values.js';
 
@@ -391,14 +390,6 @@ export function createRowParts(page: RowPartsPage) {
       : null;
   }
 
-  function linkOutOf(pr: PullRequestItem, settled: boolean, armed: boolean) {
-    const busy = mergeBusy(pr);
-    return {
-      resolve: !settled && !armed && resolveOnForge(pr, busy),
-      open: !settled && openOnForge(pr, busy),
-    };
-  }
-
   // What the pull request list draws for one pull request.
   function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
     // Found already merged or closed: the badge replaces Merge, and nothing
@@ -467,7 +458,7 @@ export function createRowParts(page: RowPartsPage) {
         update,
         // A confirmed conflict or a stopped auto-merge has its one way out on
         // the forge's own page (#5886).
-        ...linkOutOf(pr, settledRow, armed),
+        ...linkOutOf(pr, settledRow, armed, mergeBusy(pr)),
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci: ciPillProps(pr),

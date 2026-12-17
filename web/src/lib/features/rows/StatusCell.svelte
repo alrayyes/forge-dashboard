@@ -137,23 +137,26 @@ values.
   );
   // Update branch gives up its fill when a live solid button sits beside it
   // (#6851).
-  const updateOutlined = $derived(
-    open ||
-      solidBeside({
-        mergeAction,
-        renovate,
-        dependabot,
-        renovateFix,
-        dependabotFix,
-      }),
+  const solidOther = $derived(
+    solidBeside({
+      mergeAction,
+      renovate,
+      dependabot,
+      renovateFix,
+      dependabotFix,
+    }),
   );
+  // An Open link is the row's one solid, so a live Merge or a bot's main
+  // rebase keeps the fill and Open is not drawn (#6851).
+  const openShown = $derived(open && !solidOther);
+  const updateOutlined = $derived(openShown || solidOther);
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
   const resolveLink = $derived(
     resolve ? { ...resolveLinkCopy(item.forge), href: item.url } : null,
   );
   const openLink = $derived(
-    open ? { ...openLinkCopy(item.forge), href: item.url } : null,
+    openShown ? { ...openLinkCopy(item.forge), href: item.url } : null,
   );
   const commented = $derived(commentCount(review.item) > 0);
 

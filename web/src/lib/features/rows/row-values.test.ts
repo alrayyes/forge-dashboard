@@ -13,6 +13,7 @@ import {
   conflictWarnsAlone,
   earlierWhyId,
   holderNote,
+  linkOutOf,
   liveUpdateBranch,
   mergePhaseReaders,
   mergeWaitKind,
@@ -531,5 +532,43 @@ describe('openOnForge', () => {
     expect(openOnForge(pr({ autoMerge: { state: 'waiting' } }), false)).toBe(
       false,
     );
+  });
+});
+
+describe('linkOutOf (the row wiring)', () => {
+  const stopped = pr({
+    autoMerge: { state: 'stopped', code: 'merge_refused' },
+    allowedActions: [],
+  });
+
+  test('a stopped, armed row asks for Open and not Resolve', () => {
+    expect(linkOutOf(stopped, false, true, false)).toEqual({
+      resolve: false,
+      open: true,
+    });
+  });
+
+  test('a settled row asks for neither', () => {
+    expect(linkOutOf(stopped, true, true, false)).toEqual({
+      resolve: false,
+      open: false,
+    });
+  });
+
+  test('a conflict row asks for Resolve and not Open', () => {
+    const conflict = pr({ mergeStatus: 'conflicting', allowedActions: [] });
+    expect(linkOutOf(conflict, false, false, false)).toEqual({
+      resolve: true,
+      open: false,
+    });
+  });
+
+  test('a stopped row whose forge has not merged still asks for Open', () => {
+    // The row then also draws a live Merge; the status cell holds Open back.
+    const notMerged = pr({
+      autoMerge: { state: 'stopped', code: 'forge_has_not_merged' },
+      allowedActions: [{ action: 'merge', primary: true }],
+    });
+    expect(linkOutOf(notMerged, false, true, false).open).toBe(true);
   });
 });

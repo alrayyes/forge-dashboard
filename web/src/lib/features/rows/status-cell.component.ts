@@ -386,6 +386,25 @@ test('a stopped row draws Open as its one solid link, last in the bar', () => {
   expect(bar?.querySelector('[role="switch"]')).not.toBeNull();
 });
 
+test('a live Merge keeps the one solid, so Open is not drawn', () => {
+  const { bar } = draw({
+    open: true,
+    mergeAction: { kind: 'open', id: 'merge-arm-x', press: () => {} },
+  });
+  expect(bar?.querySelector('a.row-action-resolve')).toBeNull();
+  expect(
+    bar?.querySelector('.row-action-merge, [id="merge-arm-x"]'),
+  ).not.toBeNull();
+});
+
+test("a bot's main rebase keeps the one solid, so Open is not drawn", () => {
+  const { bar } = draw({
+    open: true,
+    renovate: { kind: 'open', press: () => {} },
+  });
+  expect(bar?.querySelector('a.row-action-resolve')).toBeNull();
+});
+
 test('Update branch is outlined beside Open', () => {
   const { bar } = draw({
     open: true,

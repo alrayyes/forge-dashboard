@@ -246,6 +246,21 @@ export function openOnForge(
   return primaryAction(item)?.action !== 'close';
 }
 
+// The links a row draws out to the forge's own page: Resolve for a conflict
+// on a row that is not armed, Open for a stopped auto-merge (#5886). A row
+// found settled draws neither.
+export function linkOutOf(
+  item: PullRequestItem,
+  settled: boolean,
+  armed: boolean,
+  busy: boolean,
+): { resolve: boolean; open: boolean } {
+  return {
+    resolve: !settled && !armed && resolveOnForge(item, busy),
+    open: !settled && openOnForge(item, busy),
+  };
+}
+
 // A behind pull request the server lists Update branch for, with no
 // conflict to fix first and no Merge in flight.
 export function updateBranchUsable(
