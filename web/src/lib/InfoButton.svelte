@@ -85,9 +85,6 @@
   .info-button[aria-expanded="true"] {
     color: var(--ink);
   }
-  .info-text:empty {
-    display: none;
-  }
   .info-text {
     position: absolute;
     z-index: 10;
@@ -105,6 +102,16 @@
     line-height: 1.4;
     text-align: start;
     white-space: normal;
+  }
+  /* Empty, it stays in the accessibility tree so filling it is announced, but
+     draws nothing: display:none would make the text arrive with the node. */
+  .info-text:empty {
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .info-text.end {
     inset-inline-start: auto;

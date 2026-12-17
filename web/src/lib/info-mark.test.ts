@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const here = import.meta.dir;
 const root = path.join(here, '..');
-const MARKS = /ⓘ|ℹ|info-circle|InfoCircle|\bcircle-info\b/i;
+const MARKS = /ⓘ|ℹ|info-circle|InfoCircle|\bcircle-info\b|icon-info/i;
 // The component, its test and this file, which name the marks.
 const ALLOWED = new Set([
   'lib/InfoButton.svelte',
