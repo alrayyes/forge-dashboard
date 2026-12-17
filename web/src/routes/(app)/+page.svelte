@@ -6,6 +6,7 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import SectionHeader from "#lib/SectionHeader.svelte";
+  import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
@@ -1939,15 +1940,13 @@
                         </span>
                       </a>
                     </span>{/if}
-                  {#if isStale(b)}<span
-                      class="mb-chip mb-stale"
-                      title={mainBranchClaim(
+                  {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
+                    <InfoButton label="About stale {b.fullName}">
+                      {mainBranchClaim(
                         b,
                         b.staleSince ? formatTime(b.staleSince) : undefined,
                       ).reason}
-                    >
-                      stale
-                    </span>{/if}
+                    </InfoButton>{/if}
                   {#if b.latestRelease && httpHref(b.latestRelease.url)}
                     {@const release = b.latestRelease}
                     <!-- A native button, as the CI pill is: it opens the
@@ -1971,14 +1970,18 @@
                     <span
                       class="mb-advisory-cue"
                       data-testid="main-branch-advisories-cue"
-                      title={advisoryRowHint(b)}
+                      role="img"
+                      aria-label={advisoryRowHint(b)}
                     >
-                      <span aria-hidden="true">&#8211;</span><span
-                        class="sr-only"
-                      >
-                        Advisories unknown
-                      </span>
+                      <span aria-hidden="true">&#8211;</span>
                     </span>
+                    {#if advisoryRowHint(b) !== "Advisories unknown"}
+                      <InfoButton
+                        label="About unknown advisories for {b.fullName}"
+                      >
+                        {advisoryRowHint(b)}
+                      </InfoButton>
+                    {/if}
                   {/if}
                   {#if adv}
                     <!-- Severity is the word beside the count; the colour
