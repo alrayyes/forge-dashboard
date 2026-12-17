@@ -240,8 +240,22 @@ site opens in a new tab, and says so with an icon and, for a screen reader,
 "(opens in a new tab)".
 The footer and menu don't link to it yet.
 
-- [Pull request pages](docs/pull-request-pages.md): the details pop-up, the
-  Releases and Bots pages and hiding one pull request.
+- [Read a pull request row](docs/read-a-pull-request-row.md), [open a pull
+request pop-up](docs/open-a-pull-request-pop-up.md), [read the pull request
+details](docs/read-the-pull-request-details.md), [when the pop-up can't reach
+the forge](docs/when-the-pop-up-cant-reach-the-forge.md), [labels on a
+row](docs/labels-on-a-row.md), [repositories on a
+row](docs/repositories-on-a-row.md), [find a pull request by
+number](docs/find-a-pull-request-by-number.md), [read the result
+bar](docs/read-the-result-bar.md), [see which issues a pull request
+closes](docs/see-which-issues-a-pull-request-closes.md), [how references and
+mentions are read](docs/how-references-and-mentions-are-read.md), [use the
+Releases and Bots pages](docs/use-the-releases-and-bots-pages.md), [filter pull
+requests by status](docs/filter-pull-requests-by-status.md), [when no pull
+request matches](docs/when-no-pull-request-matches.md) and [hide a pull
+request](docs/hide-a-pull-request.md).
+- [Pull request pages: how they work](docs/design/pull-request-pages.md): the
+  long reference behind those pages.
 - [Read the Issues page](docs/read-the-issues-page.md), [read an issue's
 pop-up](docs/read-an-issue-pop-up.md), [close an issue](docs/close-an-issue.md),
   [find an issue](docs/find-an-issue.md), [hide issues you don't
