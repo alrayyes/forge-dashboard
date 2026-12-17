@@ -13,7 +13,7 @@ read](fix-advisories-that-cant-be-read.md).
 
 ## The list
 
-Press the pill to open the repo's advisories, worst first, then newest first.
+Press the pill to open the repo's advisories, the worst first, then the newest first.
 Each row shows the severity, the title, the package and its ecosystem, whether
 it's a runtime or development dependency and a direct or transitive one, the
 file that pulled it in, and how long ago it opened. The **Severity** pills ahead

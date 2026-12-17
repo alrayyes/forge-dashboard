@@ -97,7 +97,7 @@ and an excerpt of its log around the failure. On Forgejo the list reads no log:
 a failed job's excerpt appears a moment after the panel opens, for the newest
 five failed jobs. The panel also links to the run on the forge, in a new tab;
 when the jobs belong to several runs, [the same rule as a pull request's
-panel](read-the-pipeline-panel.md) picks one (the newest failed run, else the
+panel](../read-the-pipeline-panel.md) picks one (the newest failed run, else the
 newest running, else the newest waiting, else the newest), except that a failed
 branch with no failed run among them keeps the link to its failure. Escape, the
 close button or a click outside closes it and focus goes back to the pill, and a

@@ -18,7 +18,7 @@ A failed row names its first failing jobs.
 
 - A branch whose only trouble is a cancelled run reads **Cancelled**, not
   **Failed**. A real failure beside a cancelled run is **Failed**.
-- On GitHub, a newest commit whose workflow runs wait for someone to approve
+- On GitHub, the newest commit whose workflow runs wait for someone to approve
   them reads **Waiting for approval**. The pipeline panel links to GitHub's
   approve button. See [When a run is held or doesn't
 start](when-a-run-is-held-or-doesnt-start.md).

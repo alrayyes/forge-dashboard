@@ -43,10 +43,10 @@ the page.
 ## When nothing matches
 
 The page says what is set and never changes a pick for you. One status pick
-reads as an answer, such as "Nothing is failing." With several set, the message
-names each one, and one button undoes just that one, for example **Show all
-statuses** or **Clear search**. With every default branch passing, the page says
-so.
+reads as an answer, such as "Nothing is failing." With several filters set,
+the message names each one, and one button undoes just that one, for example
+**Show all statuses** or **Clear search**. With every default branch passing,
+the page says so.
 
 ## Next
 

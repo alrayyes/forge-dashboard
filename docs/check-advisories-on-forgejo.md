@@ -48,7 +48,7 @@ than 20 lock files, more than 3000 packages, more than 300 matching advisories,
 or a file tree too big to list.
 
 When only some packages were left out, the row is marked partly checked. The
-pill says "At least 3 advisories, high", and a zero says "None found, partly
+pill says "At least 3 advisories, high", and no advisories says "None found, partly
 checked". Read that as "not proven clean". A filter puts it under **Unknown**.
 
 ## Cost and freshness
