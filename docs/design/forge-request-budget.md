@@ -1,4 +1,11 @@
-# Rate limits
+# How the dashboard spends a forge request budget
+
+Reference for anyone changing how the dashboard reads a forge. The Help pages
+[Why a forge limits your requests](../why-the-forge-limits-your-requests.md),
+[Read the rate limit gauges](../read-the-rate-limit-gauges.md),
+[When the rate limit is reached](../when-the-rate-limit-is-reached.md) and
+[The reserve for your own actions](../the-reserve-for-your-own-actions.md)
+hold the short version, and the rest of this page holds the detail.
 
 A forge limits how many requests an account or an installation can make in a
 window of time.
@@ -100,7 +107,7 @@ refresh tries again.
   What still runs while it rests:
   - Webhook deliveries, which refresh the repository they name, or everything
     that changed when one is [renamed or
-archived](webhooks.md#deliveries-that-fetch-nothing), unless the budget is
+archived](../webhooks.md#deliveries-that-fetch-nothing), unless the budget is
     at its [reserve](#a-reserve-for-your-own-actions).
   - Refresh now.
   - The CI poll, for pull requests with checks still running or GitHub's
@@ -127,11 +134,11 @@ GitHub account and spend its budget, because Dependabot ignores commands from
 an App. An installation is still the
 better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
-Setup is in [Set up a GitHub App](github-app.md).
+Setup is in [Set up a GitHub App](../github-app.md).
 
 Without a token the dashboard reads a username's public repositories over REST,
 one request after another, and GitHub limits those requests per address instead
-of per account (see [Accounts](accounts.md#credentials)). The limit is small:
+of per account (see [Accounts](../accounts.md#credentials)). The limit is small:
 [GitHub's REST limits page](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 gives 60 requests an hour without a credential. So a token suits any account with
 more than a few repositories. When that limit (or any other error) stops the
@@ -216,7 +223,7 @@ The controls that can't work aren't drawn, a **Why?** in the live status
 details explains the limit, and **What still works** lists what you can still do.
 Other forges are unaffected. At the reset the page reads the dashboard again,
 and the controls come back with a toast. See
-[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)
+[Queue an update for the rate limit](../queue-an-update-for-the-rate-limit.md)
 for the details.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and
@@ -392,7 +399,7 @@ while a forge is limited. They run after the reset, when the pull request still
 needs them, and Merge, Close and Cancel run can't be queued: after the reset
 the run may be a different one, started by a newer push, and a cancel can't be
 undone. See
-[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)
+[Queue an update for the rate limit](../queue-an-update-for-the-rate-limit.md)
 for what happens to a queued action.
 
 ## Checks panel with no check yet
@@ -734,7 +741,7 @@ The kind says why the request was made:
 | `scoped_webhook`   | A refresh of one repo after a webhook delivery.                                                                                                                                                                                                                                        |
 | `ci_poll`          | A poll of pull requests with a check still running, or a look for a rerun of a failed one.                                                                                                                                                                                             |
 | `auto_merge_poll`  | A poll of pull requests with an armed auto-merge, none of them waiting on a check.                                                                                                                                                                                                     |
-| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](pull-request-pages.md#when-the-forge-cant-be-read)).                                  |
+| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](../pull-request-pages.md#when-the-forge-cant-be-read)).                               |
 | `hook_maintenance` | Checking, adding, or upgrading webhooks.                                                                                                                                                                                                                                               |
 | `advisories`       | Reading a repo's open Dependabot alerts, or on Forgejo its file tree and lock files, at most every 15 minutes per repo, and again on Refresh now. A failed read, or a first refusal, is tried again after 5. The same read keeps the list, so the dialog opens free until it ages out. |
 | `user_action`      | A button you pressed, a queued action, or auto-merge and auto-update acting for you.                                                                                                                                                                                                   |
@@ -756,7 +763,7 @@ A few things to know when you read the numbers:
   token share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
   answer is the last read kept for them, if there is one, marked stale: see
-  [Pull request pages](pull-request-pages.md#when-the-forge-cant-be-read).
+  [Pull request pages](../pull-request-pages.md#when-the-forge-cant-be-read).
 - Forgejo has no GraphQL, so its `graphql` and `graphqlCost` stay zero.
 - `graphqlCost` is what each reply reports in `rateLimit { cost }`, and every
   GraphQL read the dashboard sends asks for it: the full refresh, the CI and
@@ -968,6 +975,6 @@ second case costs no request. Forgejo has no such case, so it always reads.
   With working webhooks the full refresh is a safety net, and it runs four
   times less often on its own (80 minutes at the default) while every repo has
   a healthy webhook and every forge's last fetch worked. A repo the forge could
-  not fully fetch keeps the shorter wait too. See [Webhooks](webhooks.md).
+  not fully fetch keeps the shorter wait too. See [Webhooks](../webhooks.md).
 - **Wait.** The reset time is in the live status details and the header. The page
   recovers by itself, with no reload.

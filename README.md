@@ -250,8 +250,10 @@ The footer and menu don't link to it yet.
   phone.
 - [API](docs/api.md): the HTTP endpoints, the OpenAPI contract, and the MCP
   endpoint.
-- [Rate limits](docs/rate-limits.md): why a forge is rate limited, what the
-  dashboard does meanwhile, and what to change.
+- Rate limits: [why a forge limits your requests](docs/why-the-forge-limits-your-requests.md),
+  [how to read the gauges](docs/read-the-rate-limit-gauges.md),
+  [what to do when the limit is reached](docs/when-the-rate-limit-is-reached.md)
+  and [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
 - [Accounts](docs/accounts.md): passkey login and, once you allow it in
   Settings, sign-in with a connected GitHub or Forgejo account. API tokens and
   the forge credentials, including linking an account over OAuth.
