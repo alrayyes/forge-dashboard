@@ -116,6 +116,9 @@ each job runs when its area is set:
 | `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                     | `api`, `api-security`                                                                                                          |
 | `release`  | `.goreleaser.yml`                                                                                                            | `goreleaser`                                                                                                                   |
 
+A web unit test (`*.test.ts`) or a story (`*.stories.svelte`) sets `web` only,
+so the image and the browser run skip it.
+
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
 satisfies a required check. Add a case to `scripts/test-changed-areas.sh`

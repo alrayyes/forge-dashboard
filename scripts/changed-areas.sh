@@ -79,6 +79,11 @@ while IFS= read -r path; do
     tests/generated/*)
       go=true web=true
       ;;
+    # A unit test or a story is not part of the built app: web checks run it,
+    # the image and the browser run don't (#7753).
+    web/*.test.ts | web/*.stories.svelte)
+      web_checks=true
+      ;;
     web/* | tests/* | .semgrep/* | playwright.config.ts | biome.json | biome.grandfathered.jsonc | tsconfig.json | lighthouserc.json)
       web=true
       ;;
