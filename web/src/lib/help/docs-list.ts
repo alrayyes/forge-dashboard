@@ -139,6 +139,19 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Run Update branch when the forge budget comes back.',
     group: 'fix',
   },
+  {
+    slug: 'when-a-forgejo-conflict-isnt-confirmed',
+    title: "When a Forgejo conflict isn't confirmed",
+    description:
+      'Why Forgejo can only guess at a conflict, and what settles it.',
+    group: 'fix',
+  },
+  {
+    slug: 'what-works-differently-on-each-forge',
+    title: 'What works differently on each forge',
+    description: 'The differences between GitHub and Forgejo that you notice.',
+    group: 'understand',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -182,11 +195,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     title: 'Rate limits',
     description: 'Why a forge says no for a while, and what you can change.',
   },
-  {
-    slug: 'forge-differences',
-    title: 'What works differently on each forge',
-    description: 'The differences between GitHub and Forgejo that you notice.',
-  },
 ];
 
 // An address that used to be a long page. Once every one of its replacements
@@ -201,6 +209,13 @@ export interface OldAddress {
 }
 
 export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  'forge-differences': {
+    title: 'What works differently on each forge',
+    replacedBy: [
+      'when-a-forgejo-conflict-isnt-confirmed',
+      'what-works-differently-on-each-forge',
+    ],
+  },
   'how-merge-is-held-back': {
     title: 'How Merge is held back',
     replacedBy: [
