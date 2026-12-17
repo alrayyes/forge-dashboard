@@ -552,8 +552,8 @@ func TestCheckStream_AnotherRoutes404StaysAWarning(t *testing.T) {
 const secondStreamID = "7c2e9a41-3b8d-4f6a-8d15-9e0b4c7a2f63"
 
 // openSecondStream opens another dashboard stream on the same server, as a
-// second tab or a reconnecting page does, and answers its events.
-func (f *checkFeed) openSecondStream(t *testing.T) chan sseEvent {
+// second tab or a reconnecting page does.
+func (f *checkFeed) openSecondStream(t *testing.T) {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, f.srvURL+"/api/v1/dashboard/stream?sid="+secondStreamID, nil)
 	require.NoError(t, err)
@@ -562,10 +562,7 @@ func (f *checkFeed) openSecondStream(t *testing.T) chan sseEvent {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = resp.Body.Close() })
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	events := make(chan sseEvent, 16)
-	go readNamedEvents(bufio.NewReader(resp.Body), events)
-
-	return events
+	go readNamedEvents(bufio.NewReader(resp.Body), make(chan sseEvent, 16))
 }
 
 func TestCheckStream_TwoStreamsWatchingOnePullRequestShareOneListing(t *testing.T) {
@@ -588,4 +585,26 @@ func TestCheckStream_TwoStreamsWatchingOnePullRequestShareOneListing(t *testing.
 	close(gate)
 
 	assert.EqualValues(t, 1, source.lists.Load())
+}
+
+func TestCheckStream_ARefreshIsNeverHandedAReadThatStartedBeforeIt(t *testing.T) {
+	t.Parallel()
+	gate := make(chan struct{})
+	source := &checkFeedSource{}
+	source.byCall = func(int64) []dashboard.Check {
+		<-gate
+
+		return nil
+	}
+	feed, _ := openCheckFeed(t, source)
+	feed.openSecondStream(t)
+
+	require.Equal(t, http.StatusNoContent, feed.watch(t, watchPR))
+	require.Eventually(t, func() bool { return source.lists.Load() >= 1 }, pollBudget, 5*time.Millisecond)
+	refreshing := strings.Replace(watchPR, watchedStreamID, secondStreamID, 1)
+	refreshing = strings.Replace(refreshing, `"subjects"`, `"refresh":true,"subjects"`, 1)
+	require.Equal(t, http.StatusNoContent, feed.watch(t, refreshing))
+
+	assert.Eventually(t, func() bool { return source.lists.Load() == 2 }, pollBudget, 5*time.Millisecond)
+	close(gate)
 }
