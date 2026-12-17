@@ -240,6 +240,7 @@ func (a *Aggregator) annotateUnderLock(prs []PullRequest, seq uint64, covers fun
 	a.settleBoxOverrides(prs, seq, covers, read)
 	a.settleAutoMergeOverrides(prs, seq, covers, read)
 	a.settleConflictOverrides(prs, seq, covers, read)
+	a.settleUpToDateOverrides(prs, seq, covers, read)
 	a.annotateBotRequests(prs)
 }
 
