@@ -50,6 +50,12 @@ check "go" "scripts/test-build-reports.sh"
 
 # Web only.
 check "web image e2e" "web/src/lib/filters.ts"
+# A unit test or a story is not part of the built app, so it skips the image and
+# the browser run (#7753).
+check "web" "web/src/lib/filters.test.ts"
+check "web prose" "web/src/lib/InfoButton.stories.svelte"
+check "web image e2e prose" "web/src/lib/InfoButton.svelte"
+check "web image e2e" "tests/help.spec.ts"
 check "web image e2e prose" "web/src/routes/(app)/+page.svelte"
 check "web image e2e" "tests/dashboard.spec.ts"
 # The generated table is checked by a Go test, so a change to it alone needs the
