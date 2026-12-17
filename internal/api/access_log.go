@@ -30,7 +30,7 @@ import (
 // open, or reconnects, in a tab nobody is looking at), and neither is the
 // presence report, which says whether anyone is, nor a read
 // the page marks as its own timer (X-Background-Read).
-func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next http.Handler) http.Handler {
+func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain *Drain, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
@@ -53,7 +53,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 		}
 
 		duration := time.Since(start)
-		level := accessLogLevel(r.URL.Path, rec.status)
+		level := accessLogLevel(r.URL.Path, rec.status, drain.active())
 
 		attrs := []any{
 			"method", r.Method,
@@ -86,8 +86,12 @@ const streamWatchPath = "/api/v1/dashboard/stream/watch"
 // probes hit them constantly, and logging that at Info would drown out
 // everything real. A genuine failure there still surfaces at its own level,
 // unchanged.
-func accessLogLevel(path string, status int) slog.Level {
+func accessLogLevel(path string, status int, draining bool) slog.Level {
 	switch {
+	case draining && path == "/readyz" && status == http.StatusServiceUnavailable:
+		// Told to stop, the server answers 503 on purpose so a router stops
+		// sending traffic. That's the plan working, not a failure (#7762).
+		return slog.LevelInfo
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
 	case path == streamWatchPath && status == http.StatusNotFound:

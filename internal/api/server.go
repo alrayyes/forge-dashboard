@@ -535,7 +535,7 @@ func NewMux(deps Deps) http.Handler {
 		})
 	}
 
-	return contentSecurityPolicyHeader(noIndex(accessLogMiddleware(deps.Service, deps.ServerEvents, recoverPanics(static, limitRequestBody(routePattern(mux))))))
+	return contentSecurityPolicyHeader(noIndex(accessLogMiddleware(deps.Service, deps.ServerEvents, deps.Drain, recoverPanics(static, limitRequestBody(routePattern(mux))))))
 }
 
 // contentSecurityPolicy lets the browser load an image from this server and
