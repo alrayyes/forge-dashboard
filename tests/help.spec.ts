@@ -49,7 +49,7 @@ test.describe('help', { tag: '@smoke' }, () => {
     await expect(page).toHaveURL(/\/help\/rate-limits$/);
 
     // A link between docs opens in Help, in the same tab.
-    await page.goto('/help/how-merge-is-held-back');
+    await page.goto(`/help/${mergeSecond.slug}`);
     await page
       .locator('.legal-body')
       .getByRole('link', { name: mergeFirst.title })
