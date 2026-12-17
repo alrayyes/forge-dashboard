@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.54.1](https://github.com/alrayyes/forge-dashboard/compare/v18.54.0...v18.54.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **dashboard:** read recent closes first ([#7764](https://github.com/alrayyes/forge-dashboard/issues/7764)) ([c20c0f9](https://github.com/alrayyes/forge-dashboard/commit/c20c0f9b1da0adf8135036bd527d87bf48c3fc32))
+
 ## [18.54.0](https://github.com/alrayyes/forge-dashboard/compare/v18.53.1...v18.54.0) (2026-12-17)
 
 
