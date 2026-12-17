@@ -339,14 +339,46 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Start from the symptom and find the cause.',
     group: 'fix',
   },
+  {
+    slug: 'read-the-branches-page',
+    title: 'Read the Branches page',
+    description: 'What a row shows, how it is ordered and when it is stale.',
+    group: 'understand',
+  },
+  {
+    slug: 'filter-the-branches-page',
+    title: 'Filter the Branches page',
+    description:
+      'Narrow the list by status, forge, advisories, author or date.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-advisory-dialog',
+    title: 'Read the advisory dialog',
+    description: 'The advisories behind a count, and how fresh they are.',
+    group: 'understand',
+  },
+  {
+    slug: 'check-advisories-on-forgejo',
+    title: 'Check advisories on Forgejo',
+    description: 'Turn on lock-file checks and learn what they send.',
+    group: 'connect',
+  },
+  {
+    slug: 'fix-advisories-that-cant-be-read',
+    title: "Fix advisories that can't be read",
+    description: 'Give the token the Dependabot permission it lacks.',
+    group: 'fix',
+  },
+  {
+    slug: 'rerun-or-cancel-a-branch-pipeline',
+    title: 'Rerun or cancel a branch pipeline',
+    description: 'Start failed jobs again or stop a run from the panel.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
-  {
-    slug: 'main-branches',
-    title: 'Main branches',
-    description: 'The CI status of every default branch, and its advisories.',
-  },
   {
     slug: 'pull-request-pages',
     title: 'Pull request pages',
@@ -389,6 +421,17 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'github-app-webhooks',
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',
+    ],
+  },
+  'main-branches': {
+    title: 'Main branches',
+    replacedBy: [
+      'read-the-branches-page',
+      'filter-the-branches-page',
+      'read-the-advisory-dialog',
+      'check-advisories-on-forgejo',
+      'fix-advisories-that-cant-be-read',
+      'rerun-or-cancel-a-branch-pipeline',
     ],
   },
   webhooks: {

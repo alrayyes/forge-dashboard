@@ -1,4 +1,14 @@
-# Main branches
+# Main branches: how the page works
+
+This is the long reference for the Branches page: how it reads, caches and
+streams its data. To use the page, start with the short pages instead:
+
+- [Read the Branches page](../read-the-branches-page.md)
+- [Filter the Branches page](../filter-the-branches-page.md)
+- [Read the advisory dialog](../read-the-advisory-dialog.md)
+- [Check advisories on Forgejo](../check-advisories-on-forgejo.md)
+- [Fix advisories that can't be read](../fix-advisories-that-cant-be-read.md)
+- [Rerun or cancel a branch pipeline](../rerun-or-cancel-a-branch-pipeline.md)
 
 The CI status of every tracked repository's default branch is the first thing
 you see: it's the index page, `/`, reached from the **Branches** item, the first
@@ -320,7 +330,7 @@ that fills the count asks OSV once for both the count and the list, so opening
 the dialog within 15 minutes of it costs no read of the forge or of OSV. A list
 that has aged out reads the file tree and the lock files again, then asks OSV,
 so it costs the same as one refresh of that repo (see
-[Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
+[Why a forge limits your requests](../why-the-forge-limits-your-requests.md)),
 and a double click shares one read. It works
 only while `OSV_ADVISORIES=on`. Each row
 shows the severity, the title, the package with its installed version and
@@ -438,7 +448,7 @@ alerts, or alerts are off for it. The API and MCP tools still report that as
 Dependabot alerts must also be enabled on the repo. Answers are cached for
 fifteen minutes. Refresh now reads them again, and so does the refresh a
 `dependabot_alert`
-[webhook](which-events-the-webhook-listens-for.md) delivery starts for its repo.
+[webhook](../which-events-the-webhook-listens-for.md) delivery starts for its repo.
 A failed
 read, or the first refusal, is retried after five minutes; the same refusal again
 waits the full fifteen. A rate limit or a
@@ -497,7 +507,7 @@ cheaply:
   repository query the refresh already makes for pull requests and issues, so
   they add no request, and neither does the latest release, which rides the same
   query. GitHub leaves drafts and pre-releases out of it, so a repository with
-  only drafts or pre-releases has none. A `release` [webhook](which-events-the-webhook-listens-for.md)
+  only drafts or pre-releases has none. A `release` [webhook](../which-events-the-webhook-listens-for.md)
   delivery refreshes the row. All of this covers a personal access
   token and a GitHub App. The query reads the first 50 checks of the commit.
   Each says which workflow run and attempt it belongs to, so the row's `runs`
@@ -550,10 +560,10 @@ cheaply:
 A forge that can't be reached keeps its last known rows, each marked `stale`
 with the time it was last fetched (hover the chip for the reason, worded as on
 a pull request row; see
-[When a forge can't be reached](when-a-forge-cant-be-reached.md)), and so
+[When a forge can't be reached](../when-a-forge-cant-be-reached.md)), and so
 does a forge whose
 rate-limit budget is spent (the refresh skips it until the reset; see
-[Read the rate limit gauges](read-the-rate-limit-gauges.md)).
+[Read the rate limit gauges](../read-the-rate-limit-gauges.md)).
 A repo whose read failed while
 its forge answered keeps its own earlier row the same way. A repo with no
 pipeline on its newest commit, an empty repo, or a Forgejo instance without
@@ -619,7 +629,7 @@ another run on the commit has already failed. A row holding a run marked
 the panel offers the button. The click answers with an error when the cut list
 belongs to a run whose jobs the rerun has to read. It has the same permission
 needs and the same reasons on a refusal as the pull request button (see
-[Fix a missing token permission](fix-a-missing-token-permission.md)). The
+[Fix a missing token permission](../fix-a-missing-token-permission.md)). The
 button reads "Rerun queued" until the row's CI changes or ten minutes pass.
 When the row's forge
 can't be reached, or its REST rate limit is spent, the panel draws no button
@@ -642,6 +652,6 @@ The pipeline panel of a running row offers `Cancel run: <workflow>` for each
 workflow run with a queued or running job, or a queued Forgejo run that has no
 job yet, behind the same confirm step. It has the same permission needs and the
 same reasons on a refusal as the pull request button (see
-[Fix a missing token permission](fix-a-missing-token-permission.md)). It sends
+[Fix a missing token permission](../fix-a-missing-token-permission.md)). It sends
 `POST /api/v1/checks/cancel-run` with `{forge, fullName, runId}` and no
 `number`, the run id coming from the checks the panel lists.

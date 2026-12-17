@@ -447,7 +447,7 @@ To use it:
    **Webhooks (Read and write)** so the dashboard can create webhooks, plus
    **Dependabot alerts (Read-only)** for the advisories on the Branches
    page (optional, see
-   [When advisories can't be read](main-branches.md#when-advisories-cant-be-read)),
+   [When advisories can't be read](fix-advisories-that-cant-be-read.md)),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI

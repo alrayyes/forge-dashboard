@@ -180,7 +180,7 @@ pull request state, so the app needs the server to be reachable.
   advisories as unknown, not zero; a rate limit or a GitHub error does the same.
   Answers are cached for fifteen minutes, so a fix can take that long to show
   unless you click Refresh now. A GitHub App can take longer. See
-  [When advisories can't be read](docs/main-branches.md#when-advisories-cant-be-read).
+  [When advisories can't be read](docs/fix-advisories-that-cant-be-read.md).
   Forgejo has no alerts of its own. Its advisories come from the repo's lock
   files, matched against [OSV](https://osv.dev), and only if you switch that on:
   see [Privacy](#privacy). If OSV can't be reached or a lock file can't be
@@ -225,7 +225,7 @@ repos. Nothing else is sent: no repo name, URL, or token. The dashboard logs a
 line at startup when it is on, and a warning when the value is neither `on` nor
 `off`, which leaves it off. While it is off, Forgejo rows say the repo was not
 checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
-See [Main branches](docs/main-branches.md#osv-advisories).
+See [Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
 
 ## Documentation
 
@@ -243,8 +243,14 @@ The footer and menu don't link to it yet.
 - [Pull request pages](docs/pull-request-pages.md): the details pop-up, the
   Releases and Bots pages and hiding one pull request.
 - [Issues](docs/issues.md): the issues page and the settings that hide issues.
-- [Main branches](docs/main-branches.md): the default-branch CI page and
-  `GET /api/v1/main-branches`.
+- [Read the Branches page](docs/read-the-branches-page.md), [filter
+it](docs/filter-the-branches-page.md), [read the advisory
+dialog](docs/read-the-advisory-dialog.md), [check advisories on
+Forgejo](docs/check-advisories-on-forgejo.md), [fix advisories that can't be
+read](docs/fix-advisories-that-cant-be-read.md) and [rerun or cancel a branch
+pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
+- [Main branches: how the page works](docs/design/main-branches.md): the
+  reference behind the page and `GET /api/v1/main-branches`.
 - [Live updates and filters](docs/live-updates.md): how the board refreshes, when
   rows wait before they land, the first load after a restart, the
   navigation counts, and how filters are offered, remembered, and folded on a
