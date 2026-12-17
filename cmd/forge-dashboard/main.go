@@ -386,7 +386,7 @@ func run() error {
 	}
 
 	eventsCtx, flushEvents := eventsLifetime(ctx)
-	serverEvents, serverEventLog, err := buildServerEvents(eventsCtx, db, eventLimits)
+	serverEvents, serverEventLog, err := buildServerEvents(eventsCtx, db, eventLimits, processStart)
 	if err != nil {
 		return err
 	}
