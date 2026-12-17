@@ -115,8 +115,10 @@ async function controls(page: Page, index: number): Promise<Box[]> {
   let last = '';
   await expect
     .poll(async () => {
-      const now = JSON.stringify(await readControls(page, index));
-      const settled = now === last;
+      const boxes = await readControls(page, index);
+      const now = JSON.stringify(boxes);
+      // An empty bar is a row that has not drawn its controls yet.
+      const settled = boxes.length > 0 && now === last;
       last = now;
       return settled;
     })
