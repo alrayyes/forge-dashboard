@@ -716,7 +716,8 @@ skipped without a word.
   streams) and without the schemas and tags only they used. A change to a
   marked operation leaves the file byte-identical, so no SDK is dispatched.
   Mark a new operation that only the page can use, then regenerate with
-  `go run ./cmd/sdkspec api/openapi.yaml api/openapi.sdk.yaml`. A test fails
+  `go run ./cmd/sdkspec api/openapi.yaml api/openapi.sdk.yaml` and
+  `bunx biome format --write api/openapi.sdk.yaml`. A test fails
   if the committed file is stale, or if a cookie-only operation, a stream or
   a webhook receiver has no marker.
 - `internal/dashboard` is the domain: the `PullRequest`/`Issue`/`Snapshot`
