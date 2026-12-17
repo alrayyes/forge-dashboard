@@ -1,0 +1,49 @@
+# Filter pull requests by status
+
+The pills above the list are four groups: **Forge** (GitHub, Forgejo), **CI**
+(Failing, Running, Passing, Cancelled, No checks), **Merge** (Conflicting, Out of
+date) and **Review** (Ready, Needs review, Review requested). Each group is
+single choice with its own **All**, and the groups combine. Forgejo with Failing
+shows the failing Forgejo pull requests.
+
+Each pill carries a count: what you'd see if you picked it, with the other
+groups' picks applied. The pills are the only CI filter. Every pill is drawn. One
+that matches nothing is dimmed, keeps its count and says why in its tooltip and
+to a screen reader. You can still press it, so a status can be picked before its
+first pull request arrives. A **Forge** pill that matches nothing takes focus but
+isn't picked. The Forge group goes only when one forge is configured.
+
+## What the CI pills mean
+
+- **Queued:** every unfinished check waits for a runner and none has started.
+- **Running:** a pull request with one check running and one queued is here
+  only. A run held for approval counts as Running, not Failing.
+- **Cancelled:** the only non-passing runs were cancelled. A pull request doesn't
+  read Passing while its row counts a cancelled job.
+- **No checks:** no CI is configured.
+- **Out of date:** on Pull requests and Bots, the base branch has moved on. A row
+  with a live **Update branch** button or a confirmed conflict leaves the badge
+  out, and an empty pull request is left out.
+
+The Insights CI chart draws the same pills, so its bars add up to the number of
+open pull requests.
+
+## Auto-merge and Refs issue
+
+**Auto-merge** has Any, On and Off. On shows only pull requests with auto-merge
+armed, Off only those without. **Refs issue** has Any, **Has issue** and **No
+issue**. **Has issue** keeps the pull requests with a "Closes" or "Refs" pill,
+since a close is the strong form of a ref.
+
+Both are saved with your other filters, come back after a reload and are emptied
+by **Clear filters**. Every choice is drawn, and one no row has is disabled with
+a reason. The active one stays enabled so you can clear it.
+
+## On a phone
+
+The pills sit in the Filters sheet above the Repository, Author and Label
+dropdowns, each with its name above it. Each pill keeps its 32px drawing
+inside a 44px tap area, and the footer button reads **Show N results**.
+
+When the filters leave no row, see [When no pull request
+matches](when-no-pull-request-matches.md).

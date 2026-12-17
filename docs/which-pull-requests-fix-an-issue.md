@@ -55,5 +55,5 @@ page in a new tab.
 
 The pop-up follows the board while it's open, and only what changed is
 redrawn, so scroll, focus and open folds stay. For how a pull request's own
-text is read, see [Tickets a pull request
-mentions](pull-request-pages.md#tickets-a-pull-request-mentions).
+text is read, see [How references and
+mentions are read](how-references-and-mentions-are-read.md).

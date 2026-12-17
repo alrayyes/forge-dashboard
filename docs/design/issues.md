@@ -233,7 +233,7 @@ a pull request row. The initial is decorative: a screen reader hears the
 name once. On Forgejo the avatar must be on the saved instance's host and
 scheme, or on Gravatar's or Libravatar's avatar hosts; any other host shows
 the initial. The author sits in the row's Activity cell, above one dated line
-([Activity on a row](../pull-request-pages.md#activity-on-a-row)). The narrow
+([Activity on a row](pull-request-pages.md#activity-on-a-row)). The narrow
 layout drops the whole cell, avatar included.
 
 The avatar and the name are one link to that person's page on the forge, in a new
@@ -412,7 +412,7 @@ pull request page uses for the issues it lists.
 The issue's pop-up shows the same links among its attributes, with the
 pipeline of each pull request as on the row, and nothing when no pull request
 closes it. They are links to the
-[pull request page](../pull-request-pages.md#pull-request-details), so a middle
+[pull request page](pull-request-pages.md#pull-request-details), so a middle
 or modified click opens that page in a new tab. A plain click closes the
 issue's pop-up and opens the pull request's in its place, on the page you are
 on, so you stay where you are and the address and the browser history don't
@@ -510,7 +510,7 @@ for it: the row's label and the pill's accessible name carry it. Settings
 repeats it under Behaviour, in the Issues card: a `closes` pill's pull request
 closes the issue when it merges, and a `refs` pill's does not close it. How a
 mention is read is in [Tickets a pull request
-mentions](../pull-request-pages.md#tickets-a-pull-request-mentions).
+mentions](pull-request-pages.md#tickets-a-pull-request-mentions).
 
 ## Opening an issue from its address
 
@@ -518,7 +518,7 @@ An issue's pop-up can open from the address. The Issues page opens it when the
 address ends in `?issue=` followed by `forge/owner/name/number`, so
 `/issues.html?issue=github/example-org/example-repo/12` opens the pop-up for
 that issue. The "Closes" pills on [pull
-requests](../pull-request-pages.md#issues-a-pull-request-closes) open the same
+requests](pull-request-pages.md#issues-a-pull-request-closes) open the same
 pop-up in place instead. Closing the pop-up leaves you on the page, with
 keyboard focus on that issue's title in the list. If your filters leave the row
 out, focus goes to the **Filters** button on a phone, or the **Filter by title**

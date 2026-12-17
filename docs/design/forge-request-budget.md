@@ -742,7 +742,7 @@ The kind says why the request was made:
 | `scoped_webhook`   | A refresh of one repo after a webhook delivery.                                                                                                                                                                                                                                        |
 | `ci_poll`          | A poll of pull requests with a check still running, or a look for a rerun of a failed one.                                                                                                                                                                                             |
 | `auto_merge_poll`  | A poll of pull requests with an armed auto-merge, none of them waiting on a check.                                                                                                                                                                                                     |
-| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](../pull-request-pages.md#when-the-forge-cant-be-read)).                               |
+| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](pull-request-pages.md#when-the-forge-cant-be-read)).                                  |
 | `hook_maintenance` | Checking, adding, or upgrading webhooks.                                                                                                                                                                                                                                               |
 | `advisories`       | Reading a repo's open Dependabot alerts, or on Forgejo its file tree and lock files, at most every 15 minutes per repo, and again on Refresh now. A failed read, or a first refusal, is tried again after 5. The same read keeps the list, so the dialog opens free until it ages out. |
 | `user_action`      | A button you pressed, a queued action, or auto-merge and auto-update acting for you.                                                                                                                                                                                                   |
@@ -764,7 +764,7 @@ A few things to know when you read the numbers:
   token share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
   answer is the last read kept for them, if there is one, marked stale: see
-  [Pull request pages](../pull-request-pages.md#when-the-forge-cant-be-read).
+  [Pull request pages](pull-request-pages.md#when-the-forge-cant-be-read).
 - Forgejo has no GraphQL, so its `graphql` and `graphqlCost` stay zero.
 - `graphqlCost` is what each reply reports in `rateLimit { cost }`, and every
   GraphQL read the dashboard sends asks for it: the full refresh, the CI and

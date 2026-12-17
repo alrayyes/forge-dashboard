@@ -129,6 +129,16 @@ describe('the old live updates address', () => {
   });
 });
 
+describe('the old pull request pages address', () => {
+  test('moves to the fourteen pull request pages', () => {
+    expect(replacementsFor('pull-request-pages')).toHaveLength(14);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('pull-request-pages')?.kind).toBe('moved');
+  });
+});
+
 describe('the old main branches address', () => {
   test('moves to the six Branches pages', () => {
     expect(replacementsFor('main-branches')).toHaveLength(6);
