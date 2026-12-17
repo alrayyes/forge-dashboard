@@ -67,9 +67,22 @@ test('puts a generated description behind a summary', () => {
 
   const folded = el.querySelector('details.details-collapsed');
   expect(folded?.querySelector('summary')?.textContent).toBe(
-    'Show the generated description',
+    'Generated description',
   );
   expect(folded?.querySelector('.markdown')).not.toBeNull();
+  // The summary is the heading, so the title is not drawn twice.
+  expect(el.querySelector('h3')).toBeNull();
+});
+
+test('keeps the heading and the note when a bot left no description', () => {
+  const el = draw({
+    collapsed: true,
+    body: { text: '', truncated: false, edited: false, reactions: none },
+    html: '',
+  });
+
+  expect(el.querySelector('h3')?.textContent).toBe('Description');
+  expect(el.querySelector('details')).toBeNull();
 });
 
 test('says where the rest is when the text was cut', () => {
