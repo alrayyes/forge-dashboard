@@ -139,6 +139,7 @@ export {
   setPill,
 } from './pill-groups.js';
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
+export { createRefsSegment } from './refs-segment.js';
 export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export { loadServerCopy } from './server-copy.js';
