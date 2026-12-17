@@ -532,7 +532,7 @@ describe('openOnForge', () => {
   test('a primary server action keeps the one solid, so there is no Open', () => {
     expect(
       openOnForge(
-        stopped({ allowedActions: [act('rerun_failed', true)] }),
+        stopped({ allowedActions: [act('update_branch', true)] }),
         false,
       ),
     ).toBe(false);
