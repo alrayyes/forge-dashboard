@@ -23,12 +23,18 @@ You can't turn off the last forge sign-in while no passkey is registered, since
 nothing else would let you in. Register a passkey first (see [Sign in with a
 passkey](sign-in-with-a-passkey.md)).
 
+## What a forge session can't do
+
+A session that began with a forge account can't add a passkey or disconnect a
+forge. Those controls show locked, with "sign in with a passkey to do this".
+
 ## What happens when you use it
 
 The forge asks you to approve, then sends the browser back. The dashboard checks
 that only the browser that started the attempt finishes it, that it is the
-account you linked and allowed, and that the answer came from the instance the
-attempt began on. Then a session starts and you go to the page you asked for.
+account you linked and allowed, and, when the forge names itself in its answer,
+that it is the instance the attempt began on. Then a session starts and you go
+to the page you asked for.
 
 Otherwise you land on the login page with a one-line reason, such as the forge
 refusing, the account not being the linked one, or the forge not answering. The
