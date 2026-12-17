@@ -471,7 +471,9 @@ test.describe('pull request rows follow their jobs', () => {
     const row = page.locator('#pr-rows .row').first();
 
     await expect(row).toContainText('Failed');
-    await expect(row.locator('.ci-count')).toHaveText('');
+    await expect(
+      row.locator('.ci-label:not(.ci-label-over) .ci-count'),
+    ).toHaveText('');
     await expect(row.locator('.check-glyph-arc')).toHaveCount(0);
 
     const results = await new AxeBuilder({ page })
@@ -500,7 +502,9 @@ test.describe('pull request rows follow their jobs', () => {
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
 
-    await expect(row.locator('.ci-count')).toHaveText(/^\d+\/\d+$/);
+    await expect(
+      row.locator('.ci-label:not(.ci-label-over) .ci-count'),
+    ).toHaveText(/^\d+\/\d+$/);
   });
 });
 

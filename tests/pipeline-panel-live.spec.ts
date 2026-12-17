@@ -251,7 +251,9 @@ test.describe('pipeline panel updates live', () => {
     );
     const state = await open(page, WAITING, jobs);
     const row = page.locator('#pr-rows .row').first();
-    await expect(row.locator('.ci-count')).toHaveText('1/2');
+    await expect(
+      row.locator('.ci-label:not(.ci-label-over) .ci-count'),
+    ).toHaveText('1/2');
 
     state.checks = jobs.map((c) => ({
       ...c,
@@ -259,7 +261,9 @@ test.describe('pipeline panel updates live', () => {
     }));
     await update(page, state, WAITING);
 
-    await expect(row.locator('.ci-count')).toHaveText('');
+    await expect(
+      row.locator('.ci-label:not(.ci-label-over) .ci-count'),
+    ).toHaveText('');
   });
 
   test('a pull request dialog with several runs links the running one, and says so', async ({
