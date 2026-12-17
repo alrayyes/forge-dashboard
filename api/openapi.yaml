@@ -5110,7 +5110,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: No open stream has that id.
+          description: |
+            No open stream has that id, as after a restart. The body's `code`
+            is `stream_unknown`: open a new stream and watch again.
           content:
             application/json:
               schema:

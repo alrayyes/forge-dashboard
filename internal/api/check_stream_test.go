@@ -135,15 +135,25 @@ func openCheckFeed(t *testing.T, source *checkFeedSource) (*checkFeed, string) {
 // watch posts a watch and answers the status code.
 func (f *checkFeed) watch(t *testing.T, body string) int {
 	t.Helper()
+	status, _ := f.watchBody(t, body)
+
+	return status
+}
+
+// watchBody posts a watch and answers the status code and the JSON body.
+func (f *checkFeed) watchBody(t *testing.T, body string) (int, map[string]any) {
+	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, f.srvURL+"/api/v1/dashboard/stream/watch", strings.NewReader(body))
 	require.NoError(t, err)
 	req.AddCookie(f.cookie)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := testClient(t).Do(req)
 	require.NoError(t, err)
-	require.NoError(t, resp.Body.Close())
+	defer func() { require.NoError(t, resp.Body.Close()) }()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
 
-	return resp.StatusCode
+	return resp.StatusCode, out
 }
 
 // nextRun answers the next "run" event on the stream.
@@ -457,6 +467,28 @@ func TestCheckStream_UnknownStreamIs404(t *testing.T) {
 	status := feed.watch(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
 
 	assert.Equal(t, http.StatusNotFound, status)
+}
+
+func TestCheckStream_UnknownStreamSaysStreamUnknown(t *testing.T) {
+	t.Parallel()
+
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	_, body := feed.watchBody(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
+
+	assert.Equal(t, "stream_unknown", body["code"])
+}
+
+func TestCheckStream_ARefusedSubjectCarriesNoStreamUnknownCode(t *testing.T) {
+	t.Parallel()
+
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+	subject := `{"kind":"main_branch","forge":"github","fullName":"a/b"}`
+	many := strings.TrimSuffix(strings.Repeat(subject+",", 9), ",")
+
+	_, body := feed.watchBody(t, `{"streamId":"`+watchedStreamID+`","subjects":[`+many+`]}`)
+
+	assert.NotContains(t, body, "code")
 }
 
 func TestCheckStream_RefusesMoreSubjectsThanTheCap(t *testing.T) {
