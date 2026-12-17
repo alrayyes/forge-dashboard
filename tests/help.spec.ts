@@ -214,7 +214,7 @@ test.describe('help', { tag: '@smoke' }, () => {
   ]) {
     test(`reflows ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('/help/forge-differences');
+      await page.goto('/help/what-works-differently-on-each-forge');
       await page.evaluate((size) => {
         document.documentElement.style.fontSize = size;
       }, zoom);

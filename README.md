@@ -267,8 +267,10 @@ The footer and menu don't link to it yet.
   links to.
 - [Webhooks](docs/webhooks.md): how the dashboard registers and repairs its own
   forge webhooks, and the checks it runs.
-- [What a forge can't do](docs/forge-differences.md): where GitHub and Forgejo
-  differ, and what the dashboard does instead.
+- [What works differently on each forge](docs/what-works-differently-on-each-forge.md):
+  where GitHub and Forgejo differ, and what the dashboard does instead.
+- [When a Forgejo conflict isn't confirmed](docs/when-a-forgejo-conflict-isnt-confirmed.md):
+  why Forgejo can only guess at a conflict, and what settles it.
 - [Error pages](docs/error-pages.md): the app's own 404 and 500 pages and what they
   show.
 - [Component catalogue](docs/storybook.md): the Storybook stories, and the
