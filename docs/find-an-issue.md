@@ -20,8 +20,8 @@ way.
 
 ## The milestone filter
 
-**All milestones** sits beside **All labels**, and in the Filters sheet on a
-phone. Tick one or several to list the issues in any of them.
+The milestone filter, **All milestones**, sits beside **All labels**, and in
+the Filters sheet on a phone. Tick one or several to list the issues in any of them.
 
 - **No milestone** comes first and lists the issues in none, with how many.
 - Each open milestone follows as the same pill its rows show, filled to the
