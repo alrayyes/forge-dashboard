@@ -461,7 +461,7 @@ export function createRowParts(page: RowPartsPage) {
         ...linkOutOf(pr, settledRow, armed, mergeBusy(pr)),
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
-        ci: ciPillProps(pr),
+        ci: ciPillProps(pr, true, true),
         merge: mergeFacts(pr, true),
         milestoneOpens,
       },

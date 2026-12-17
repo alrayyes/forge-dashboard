@@ -42,6 +42,9 @@ export type RowClaim = {
   // The "earlier answer" sentence alone, for a pill that adds it to its own
   // words; empty unless the row is carried over.
   earlier: string;
+  // A few words saying the same, for a pill on a row that sits below the
+  // sentence above the list and the marker (#5169); empty unless carried over.
+  brief: string;
 };
 
 function carriedOver(lock: LockInfo | null): boolean {
@@ -79,13 +82,20 @@ export function rowClaim({
       state: 'carried_over',
       actionsOpen,
       earlier: answer,
+      brief: `This is an earlier answer${when}.`,
       reason: unconfirmed
         ? `${UNCONFIRMED_CONFLICT_WHY} ${answer}`
         : `Showing data${when}. ${answer}`,
     };
   }
   if (!unconfirmed)
-    return { state: 'confirmed', actionsOpen, reason: '', earlier: '' };
+    return {
+      state: 'confirmed',
+      actionsOpen,
+      reason: '',
+      earlier: '',
+      brief: '',
+    };
 
   let next: string;
   if (lock?.code === 'rate_limited')
@@ -99,5 +109,6 @@ export function rowClaim({
     actionsOpen,
     reason: `${UNCONFIRMED_CONFLICT_WHY} ${next}`,
     earlier: '',
+    brief: '',
   };
 }
