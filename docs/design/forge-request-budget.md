@@ -107,7 +107,7 @@ refresh tries again.
   What still runs while it rests:
   - Webhook deliveries, which refresh the repository they name, or everything
     that changed when one is [renamed or
-archived](../webhooks.md#deliveries-that-fetch-nothing), unless the budget is
+archived](../how-fast-the-board-reacts-to-a-webhook.md), unless the budget is
     at its [reserve](#a-reserve-for-your-own-actions).
   - Refresh now.
   - The CI poll, for pull requests with checks still running or GitHub's
@@ -976,6 +976,6 @@ second case costs no request. Forgejo has no such case, so it always reads.
   With working webhooks the full refresh is a safety net, and it runs four
   times less often on its own (80 minutes at the default) while every repo has
   a healthy webhook and every forge's last fetch worked. A repo the forge could
-  not fully fetch keeps the shorter wait too. See [Webhooks](../webhooks.md).
+  not fully fetch keeps the shorter wait too. See [Webhooks](webhooks.md).
 - **Wait.** The reset time is in the live status details and the header. The page
   recovers by itself, with no reload.

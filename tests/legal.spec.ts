@@ -177,7 +177,7 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
 
     await page.goto('/privacy.html');
     await expect(
-      page.locator('a[href*="docs/webhooks.md"]').first(),
+      page.locator('a[href*="docs/design/webhooks.md"]').first(),
     ).toBeVisible();
   });
   // The way out of a legal page: a link named for where the visitor was.

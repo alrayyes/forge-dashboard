@@ -1,0 +1,44 @@
+# Which events the webhook listens for
+
+The dashboard subscribes its hook to every event below and edits the hook back
+if one goes missing. A hook missing an event leaves part of the board on the
+slower path while the rest updates live.
+
+| What changes                                      | GitHub events                                      | Forgejo events                                     |
+| ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| A pull request opens, closes or changes labels    | Pull requests                                      | Pull Request                                       |
+| An issue opens or closes                          | Issues                                             | Issue                                              |
+| A milestone changes                               | Milestones                                         | none: waits for the next poll                      |
+| A comment on an issue or pull request             | Issue comments                                     | Issue Comment, Pull Request Comment                |
+| A review, or a comment on a diff                  | Pull request reviews, Pull request review comments | Pull Request Review Approved, Rejected and Comment |
+| A review thread resolved or reopened              | Pull request review threads                        | not tracked                                        |
+| **CI status**: Actions, another check or a status | Statuses, Check runs                               | none: see below                                    |
+| A commit lands on a branch                        | Pushes                                             | Push                                               |
+| A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
+| A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
+| A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
+| A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
+| A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |
+| An Actions run finishes, including a rerun        | covered above                                      | Action Run Failure, Action Run Success             |
+
+## CI is two events on GitHub
+
+**Statuses** is the older commit-status API, which most third-party CI still
+posts to. **Check runs** covers GitHub Actions and any App-based check. Without
+one, a pull request whose checks come from the other won't update its CI colour
+until the next poll. Everything else about it still updates live.
+
+A workflow run held for approval creates no check run, so the hook also
+subscribes to **Workflow runs**. Check suites and workflow jobs are left out,
+because check runs already report what they would.
+
+## CI on Forgejo
+
+Forgejo sends no commit status event. A status from CI outside Actions reaches
+the dashboard through the CI poll while the pull request's CI is pending,
+failed or cancelled, and otherwise at the next refresh. Forgejo's own Actions
+runs send **Action Run Failure** and **Action Run Success**, but only on the
+final state, so a pill can show the old result until then.
+
+Forgejo also has no event for a milestone edit, a dependency advisory or a
+branch rule. Those show at the next poll.

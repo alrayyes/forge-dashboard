@@ -31,5 +31,5 @@ to every App with an active webhook, so there is nothing to subscribe to.
   be public HTTPS. With `RP_ORIGIN` on localhost, a private address or plain
   HTTP, the dashboard adds no hooks and falls back to polling. The card then
   says "Polling only: the forge cannot reach this dashboard." Fix `RP_ORIGIN`.
-  See [Webhooks](webhooks.md).
+  See [Why a repo has no webhook](why-a-repo-has-no-webhook.md).
 - **The App's own webhook.** The same applies if you turn it on.
