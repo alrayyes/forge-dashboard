@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.56.0](https://github.com/alrayyes/forge-dashboard/compare/v18.55.1...v18.56.0) (2026-12-17)
+
+
+### Features
+
+* tag events recorded soon after a start ([#7780](https://github.com/alrayyes/forge-dashboard/issues/7780)) ([ac2205e](https://github.com/alrayyes/forge-dashboard/commit/ac2205e3db2d525e48319f7aebf9861eb92d9f0f))
+
+
+### Bug Fixes
+
+* **web:** open a new stream when the server forgot the stream id ([#7779](https://github.com/alrayyes/forge-dashboard/issues/7779)) ([6537849](https://github.com/alrayyes/forge-dashboard/commit/6537849f6ace2946d82690236a022f9f5c06a281))
+
 ## [18.55.1](https://github.com/alrayyes/forge-dashboard/compare/v18.55.0...v18.55.1) (2026-12-17)
 
 
