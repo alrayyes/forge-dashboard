@@ -96,6 +96,19 @@ describe('the old How Merge is held back address', () => {
   });
 });
 
+describe('the old forge differences address', () => {
+  test('moves to the conflict page and the differences page', () => {
+    expect(replacementsFor('forge-differences').map((d) => d.slug)).toEqual([
+      'when-a-forgejo-conflict-isnt-confirmed',
+      'what-works-differently-on-each-forge',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('forge-differences')?.kind).toBe('moved');
+  });
+});
+
 describe('the legacy pages', () => {
   test('are not also pages of the new layout', () => {
     const written = new Set(USER_DOCS.map((d) => d.slug));
