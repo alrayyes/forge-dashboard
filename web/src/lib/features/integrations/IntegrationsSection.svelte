@@ -707,7 +707,7 @@
     <p>
       Steps for other clients and the list of tools are in the
       <a
-        href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/accounts.md#use-with-an-ai-client"
+        href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/connect-an-ai-client.md"
         target="_blank"
         rel="noopener noreferrer"
       >

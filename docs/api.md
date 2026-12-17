@@ -83,7 +83,7 @@ Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource
 `redocly`/OpenAPI describes), not a plain request/response endpoint. See
 the **Design** section of [Architecture](../ARCHITECTURE.md#design) for what
 it exposes and how it authenticates. To connect it to an AI client, see
-[Use with an AI client](accounts.md#use-with-an-ai-client): the address is
+[Connect an AI client](connect-an-ai-client.md): the address is
 `https://<your-dashboard-host>/api/v1/mcp`.
 
 ## Versioning

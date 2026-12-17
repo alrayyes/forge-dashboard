@@ -75,7 +75,7 @@ func (f *Flow) IsLogin(state string) bool {
 // CheckIssuer says whether iss, the `iss` parameter on a callback (RFC 9207),
 // agrees with the authorization server the pending attempt for state was begun
 // with, and leaves the attempt pending. A callback with no `iss` passes: neither
-// GitHub nor Forgejo sends one today (docs/accounts.md), so only a value that is
+// GitHub nor Forgejo sends one today (docs/design/accounts.md), so only a value that is
 // there can be wrong. An attempt that names no instance passes too, because
 // GitHub's issuer isn't confirmed. An unknown state passes: the exchange refuses
 // it.

@@ -26,7 +26,7 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
 on the setup page the board sends you to
-([first-login setup](docs/accounts.md#first-login-setup)). Settings keeps the
+([set up your board](docs/set-up-your-board.md)). Settings keeps the
 other credential options. On the next run, export the same key again:
 a new one can't decrypt the credentials saved in the volume. The full command
 with hardening flags, building from source and the health check are in
@@ -169,7 +169,8 @@ pull request state, so the app needs the server to be reachable.
   sensible default for a secret like this one.
 - You configure your forge credentials from the
   Settings page after registering — see
-  [Credentials](docs/accounts.md#credentials) for exactly which permissions to
+  [Connect GitHub](docs/connect-github.md) and
+  [Connect Forgejo](docs/connect-forgejo.md) for exactly which permissions to
   grant. Nothing forge-related needs setting before
   the process starts.
 - **Optional: advisories.** Read-only access is enough. A GitHub credential
@@ -254,9 +255,17 @@ The footer and menu don't link to it yet.
   [how to read the gauges](docs/read-the-rate-limit-gauges.md),
   [what to do when the limit is reached](docs/when-the-rate-limit-is-reached.md)
   and [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
-- [Accounts](docs/accounts.md): passkey login and, once you allow it in
-  Settings, sign-in with a connected GitHub or Forgejo account. API tokens and
-  the forge credentials, including linking an account over OAuth.
+- Accounts and sign-in:
+  [sign in with a passkey](docs/sign-in-with-a-passkey.md),
+  [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),
+  [set up your board](docs/set-up-your-board.md),
+  [connect GitHub](docs/connect-github.md),
+  [connect Forgejo](docs/connect-forgejo.md),
+  [disconnect a forge](docs/disconnect-a-forge.md),
+  [move to another Forgejo instance](docs/move-to-another-forgejo-instance.md),
+  [sign in with a forge account](docs/sign-in-with-a-forge-account.md),
+  [use an API token](docs/use-an-api-token.md) and
+  [connect an AI client](docs/connect-an-ai-client.md).
 - [Configuration](docs/configuration.md): every environment variable, how repositories
   are discovered and the GitHub App option.
 - [Set up a GitHub App](docs/github-app.md): create the App, set every
