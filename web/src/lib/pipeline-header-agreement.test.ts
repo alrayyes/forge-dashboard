@@ -86,7 +86,7 @@ function pullPills(item: PullRequestItem, checks: Check[]) {
       pulls: () => [item],
       paused: () => false,
       draw: () => {},
-      folds: { setLive: () => false } as never,
+      folds: { setLive: () => false, keep: () => {} } as never,
       pillFor: (item, fold) => chips.ciModel(item, fold).model,
       rerunState: {},
       rerunQueued: () => false,
