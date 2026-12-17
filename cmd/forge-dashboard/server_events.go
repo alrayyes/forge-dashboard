@@ -49,8 +49,9 @@ func resolveServerEventLimits(retention, maxRows string) (serverevent.Limits, er
 // buildServerEvents opens the store of what the server did, bounded by
 // limits, makes sure its table exists, and returns it for reading. Requests record through a buffer,
 // so a slow database never holds one up; the buffer writes what is left when
-// ctx ends.
-func buildServerEvents(ctx context.Context, db *sql.DB, limits serverevent.Limits) (*serverevent.Buffer, *serverevent.Store, error) {
+// ctx ends. Events recorded within earlyWindow of started are tagged as the
+// restart's.
+func buildServerEvents(ctx context.Context, db *sql.DB, limits serverevent.Limits, started time.Time) (*serverevent.Buffer, *serverevent.Store, error) {
 	store, err := serverevent.NewStore(db, limits, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("server events: %w", err)
@@ -60,7 +61,7 @@ func buildServerEvents(ctx context.Context, db *sql.DB, limits serverevent.Limit
 		return nil, nil, fmt.Errorf("server events: %w", err)
 	}
 
-	return serverevent.NewBuffer(ctx, newEarlySink(store, processStart, earlyWindow, time.Now), eventBufferSize), store, nil
+	return serverevent.NewBuffer(ctx, newEarlySink(store, started, earlyWindow, time.Now), eventBufferSize), store, nil
 }
 
 // eventFlushTimeout is how long shutdown waits for the buffered events to be

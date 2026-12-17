@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
@@ -23,7 +24,7 @@ func TestEventsLifetime_KeepsWhatIsRecordedAfterTheShutdownSignal(t *testing.T) 
 
 	signalled, signal := context.WithCancel(t.Context())
 	eventsCtx, flush := eventsLifetime(signalled)
-	events, _, err := buildServerEvents(eventsCtx, db, serverevent.DefaultLimits())
+	events, _, err := buildServerEvents(eventsCtx, db, serverevent.DefaultLimits(), time.Now())
 	require.NoError(t, err)
 
 	signal()
