@@ -84,11 +84,7 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import {
-    ListPager,
-    relativeTime,
-    showForgePill,
-  } from "#lib/features/rows/index.js";
+  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -245,8 +241,6 @@
   // so the rows, the chips offered and their counts all start from these.
   const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
   const visible = $derived(applyFilter(scoped, filter));
-  // The forge's mark, while the rows drawn come from more than one forge.
-  const showMarks = $derived(showForgePill(visible));
   // The list is drawn a page at a time (#6162). Any change to what it lists or
   // to its order starts over at page 1.
   let pageSize = $state(25);
@@ -1907,21 +1901,20 @@
               </div>
               <div class="mb-main">
                 <div class="mb-top">
-                  {#if showMarks}
-                    <!-- The forge's logo leads the name, as the row's one
-                      forge cue; its name is the hidden text. A forge with no
-                      logo keeps its tag. -->
-                    <span class="mb-forge" data-testid="main-branch-forge-mark">
-                      <ForgeMark
-                        forge={b.forge}
-                        size={18}
-                        alone
-                        label={forgeLabelOf(b.forge)}
-                      >
-                        <ForgeBadge forge={b.forge} />
-                      </ForgeMark>
-                    </span>
-                  {/if}
+                  <!-- The forge's logo leads the name, as the row's one forge
+                    cue, always: rows that lose it when a filter leaves one
+                    forge look broken. Its name is the hidden text. A forge
+                    with no logo keeps its tag. -->
+                  <span class="mb-forge" data-testid="main-branch-forge-mark">
+                    <ForgeMark
+                      forge={b.forge}
+                      size={18}
+                      alone
+                      label={forgeLabelOf(b.forge)}
+                    >
+                      <ForgeBadge forge={b.forge} />
+                    </ForgeMark>
+                  </span>
                   <a
                     id={repoLinkId(b)}
                     class="mb-repo"

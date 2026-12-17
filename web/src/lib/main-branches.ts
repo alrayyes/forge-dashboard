@@ -674,8 +674,12 @@ export function offeredForges(
   const offered = new Set<ForgeFilter>(['all', filter.forge]);
   // A forge the server reports is registered when the page reads, so
   // forgeIds() lists it and the page gives it a pill.
+  const seen = new Set<ForgeFilter>();
   for (const b of applyFilter(branches, { ...filter, forge: 'all' }))
-    offered.add(b.forge as ForgeFilter);
+    seen.add(b.forge as ForgeFilter);
+  // One forge's pill only repeats All with the same count, so it waits for a
+  // second forge among the rows.
+  if (seen.size > 1) for (const f of seen) offered.add(f);
   return offered;
 }
 

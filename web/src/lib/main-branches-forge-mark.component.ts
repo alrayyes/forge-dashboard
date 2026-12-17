@@ -8,9 +8,9 @@ import {
 } from './dashboard-read.svelte.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges.js';
 
-// Each Main branches row leads with its forge's mark, while the rows come from
-// more than one forge. With one forge left it says nothing, so it is left off,
-// as on the pull request rows.
+// Each Main branches row leads with its forge's mark, whatever the filter
+// leaves: rows that change shape when a filter narrows them to one forge read
+// as broken.
 
 const realFetch = window.fetch;
 
@@ -110,15 +110,15 @@ test('a row leads with its forge mark, named for a screen reader, in place of th
   ).toBe('forgejo');
 });
 
-test('with every row on one forge the mark is left off', async () => {
+test('with every row on one forge each row still has its mark', async () => {
   hold([row('github', 'acme/one'), row('github', 'acme/two')]);
   await render(Branches);
   await expect.poll(() => rowOf('acme/one')).toBeTruthy();
 
-  expect(
-    document.querySelector('[data-testid="main-branch-forge-mark"]'),
-  ).toBeNull();
-  expect(document.querySelector('.mb-top .forge-badge')).toBeNull();
+  const marks = document.querySelectorAll(
+    '[data-testid="main-branch-forge-mark"] svg[data-mark="github"]',
+  );
+  expect(marks).toHaveLength(2);
 });
 
 test('a forge with no mark keeps its tag, which names it once', async () => {
