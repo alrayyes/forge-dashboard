@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.57.0](https://github.com/alrayyes/forge-dashboard/compare/v18.56.1...v18.57.0) (2026-12-17)
+
+
+### Features
+
+* **web:** draw a bot description's fold as a section row with a chevron ([#7767](https://github.com/alrayyes/forge-dashboard/issues/7767)) ([378ffb6](https://github.com/alrayyes/forge-dashboard/commit/378ffb666bee44a1d4152c1fa114d77ec45afcdd))
+
 ## [18.56.1](https://github.com/alrayyes/forge-dashboard/compare/v18.56.0...v18.56.1) (2026-12-17)
 
 
