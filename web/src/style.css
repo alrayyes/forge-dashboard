@@ -4533,6 +4533,11 @@ button.bottom-nav-link {
   font-size: 0.78125rem;
   color: var(--ink-3);
 }
+/* A settled pill is its word alone: the reserved count slot would leave a 52px
+   gap before "Updates live" (#7674). */
+.pipeline-dialog-live .ci-count[data-count=""] {
+  display: none;
+}
 .pipeline-dialog-close {
   flex: none;
   display: inline-flex;

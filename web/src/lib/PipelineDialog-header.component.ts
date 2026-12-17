@@ -154,3 +154,20 @@ test('passes axe at 390px with the pill', async () => {
   expect(await axeFor.clean()).toEqual([]);
   expect(await axeFor.contrastClean()).toEqual([]);
 });
+
+test('a settled pill reserves no count room before Updates live', async () => {
+  await page.viewport(390, 780);
+  await open([check('a')], 'pull_request');
+
+  const note = header().querySelector(
+    '.pipeline-dialog-live > span:not(.ci-pill)',
+  ) as HTMLElement;
+  const track = header().querySelector(
+    '.pipeline-dialog-live .ci-track',
+  ) as HTMLElement;
+  const gap =
+    note.getBoundingClientRect().left - track.getBoundingClientRect().right;
+
+  // The pill's own 8px gap to the note, not the 40px count slot as well.
+  expect(gap).toBeLessThanOrEqual(12);
+});
