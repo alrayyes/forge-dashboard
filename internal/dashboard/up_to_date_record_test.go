@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -31,5 +32,66 @@ func TestAggregator_RecordUpToDate(t *testing.T) {
 		agg.RecordUpToDate(dashboard.ForgeGitHub, "o/r", 99)
 
 		assert.True(t, agg.Get().PullRequests[0].Behind)
+	})
+}
+
+func TestAggregator_RecordUpToDate_OverrideLifetime(t *testing.T) {
+	t.Parallel()
+
+	// held starts a read of a behind pull request and parks it inside Fetch.
+	// The returned release lets it finish and waits for it to be applied.
+	held := func(t *testing.T) (*dashboard.Aggregator, *botSource, func()) {
+		t.Helper()
+		src := newBotSource(botPR("a", true, dashboard.CISuccess))
+		agg, _ := botAggregator(t, src)
+		src.mu.Lock()
+		src.gate, src.started = make(chan struct{}), make(chan struct{})
+		gate, started := src.gate, src.started
+		src.mu.Unlock()
+
+		done := make(chan struct{})
+		go func() { agg.Refresh(t.Context()); close(done) }()
+		<-started
+
+		return agg, src, func() {
+			close(gate)
+			<-done
+		}
+	}
+
+	t.Run("a read already in flight can't bring Behind back, a later one does", func(t *testing.T) {
+		t.Parallel()
+		agg, src, release := held(t)
+
+		agg.RecordUpToDate(dashboard.ForgeGitHub, "o/r", 7)
+		release()
+
+		require.Len(t, agg.Get().PullRequests, 1)
+		assert.False(t, agg.Get().PullRequests[0].Behind, "the earlier read must stay cleared")
+
+		src.mu.Lock()
+		src.gate, src.started = nil, nil
+		src.mu.Unlock()
+		agg.Refresh(t.Context())
+
+		assert.True(t, agg.Get().PullRequests[0].Behind, "a later read restores the forge's word")
+	})
+
+	t.Run("subscribers are told the moment Behind clears", func(t *testing.T) {
+		t.Parallel()
+		agg, _, release := held(t)
+		defer release()
+		ch, unsubscribe := agg.Subscribe()
+		defer unsubscribe()
+
+		agg.RecordUpToDate(dashboard.ForgeGitHub, "o/r", 7)
+
+		select {
+		case snap := <-ch:
+			require.Len(t, snap.PullRequests, 1)
+			assert.False(t, snap.PullRequests[0].Behind)
+		case <-time.After(5 * time.Second):
+			t.Fatal("no snapshot arrived when Behind cleared")
+		}
 	})
 }
