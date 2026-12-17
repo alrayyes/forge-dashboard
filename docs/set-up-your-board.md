@@ -44,8 +44,8 @@ restart, sign in again instead.
 ## Later changes
 
 - An installation that shows up later, such as one an organization owner just
-  approved, is saved when the page reads it. One you removed stays removed until
-  you sign in again.
+  approved, is saved when the page reads it. A choice you removed stays removed
+  until you sign in again.
 - A board that already reads a saved token, a username or an installation is
   never sent here.
 - Once setup is done, installing the App or changing its repositories on GitHub

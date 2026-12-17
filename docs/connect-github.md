@@ -3,12 +3,12 @@
 Open **Settings**, then **Connections**. The GitHub card shows whether you're
 signed in. Pick the way that fits what you want the board to read.
 
-| Way              | What it reads                       | Needs                                 |
-| ---------------- | ----------------------------------- | ------------------------------------- |
-| Linked account   | Your repositories, through the App  | The App's sign-in, set by operator    |
-| App installation | The installation's repositories     | A GitHub App ([setup](github-app.md)) |
-| Token            | Every repository the token can read | A personal access token               |
-| Username only    | That account's public repositories  | Nothing                               |
+| Way              | What it reads                       | Needs                                    |
+| ---------------- | ----------------------------------- | ---------------------------------------- |
+| Linked account   | Your repositories, through the App  | Sign-in through the App, set by operator |
+| App installation | The installation's repositories     | A GitHub App ([setup](github-app.md))    |
+| Token            | Every repository the token can read | A personal access token                  |
+| Username only    | That account's public repositories  | Nothing                                  |
 
 A token wins over a username if you set both. Leave the token field blank on
 save to keep the one already saved.

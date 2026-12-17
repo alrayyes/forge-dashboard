@@ -2,7 +2,7 @@
 
 The sign-in and registration pages answer anyone, so the server limits how fast
 one address can use them. If you reach the limit, the login page says how long
-to wait. A forge sign-in that hits it returns to the login page with a
+to wait. A forge login that hits it returns to the login page with a
 "rate limited" message, and that attempt is over. Start it again after the wait.
 
 ## The limit
@@ -20,7 +20,7 @@ and no CAPTCHA.
 
 Behind a proxy, every visitor arrives from the proxy's address. The server then
 reads the visitor's address from the `X-Forwarded-For` header the proxy adds,
-and believes it only from the proxies listed in `TRUSTED_PROXIES`. By default
+and believes it only from the proxies listed in `TRUSTED_PROXIES`. By default,
 that list is the private address ranges, where a proxy in front of this service
 usually sits.
 
