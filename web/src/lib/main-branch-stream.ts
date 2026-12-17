@@ -52,6 +52,9 @@ type Follow = {
   // frozen meanwhile, so the page is read once, as after a gap. Returns how to
   // stop listening.
   onShown?: (fn: () => void) => () => void;
+  // The server forgot this stream's id (#7762): a new stream is wanted at once.
+  // Returns how to stop listening.
+  onResubscribe?: (fn: () => void) => () => void;
 };
 
 function openDashboardStream(): StreamSource {
@@ -144,6 +147,7 @@ export function followMainBranchPage({
   onStream,
   schedule = scheduleTimeout,
   onShown = onTabShown,
+  onResubscribe = (fn) => checkFeed.onResubscribe(fn),
 }: Follow): () => void {
   let source: StreamSource | null = null;
   let cancelRetry: (() => void) | null = null;
@@ -195,12 +199,19 @@ export function followMainBranchPage({
   }
 
   connect();
+  const stopResubscribe = onResubscribe(() => {
+    if (stopped) return;
+    source?.close();
+    cancelRetry?.();
+    connect();
+  });
   const stopShown = onShown(() => {
     if (!stopped) onUp();
   });
   return () => {
     stopped = true;
     stopShown();
+    stopResubscribe();
     cancelRetry?.();
     source?.close();
   };

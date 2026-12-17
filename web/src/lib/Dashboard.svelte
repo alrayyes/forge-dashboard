@@ -578,8 +578,8 @@
         sessionExpired: goToSignIn,
         ...connection.hooks,
         streamUrl: (url) => checkFeed.streamUrl(url),
-        attachStream: (source) =>
-          checkFeed.attach(source as unknown as FeedSource),
+        attachStream: (s) => checkFeed.attach(s as unknown as FeedSource),
+        streamForgotten: (reopen) => checkFeed.onResubscribe(reopen),
       },
     });
     const feed = reads.feed;
