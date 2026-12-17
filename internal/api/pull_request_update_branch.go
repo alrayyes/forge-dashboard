@@ -35,9 +35,10 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 		recordForgeWrite(r.Context(), deps, forgeWrite{operation: "update_branch", forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
 		if err != nil {
 			slog.Warn("pull request branch update failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
-			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
+			// The board first: the client reads it the moment the answer lands.
 			confirmNamedConflict(deps, t.req.Forge, t.req.FullName, t.req.Number, err)
 			recordUpToDate(deps, t.req.Forge, t.req.FullName, t.req.Number, err)
+			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
 
 			return
 		}

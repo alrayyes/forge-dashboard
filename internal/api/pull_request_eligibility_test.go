@@ -122,6 +122,14 @@ func eligibilityBoard(t *testing.T, pr dashboard.PullRequest) (*httptest.Server,
 func eligibilityBoardRefusing(t *testing.T, pr dashboard.PullRequest, updateErr error) (*httptest.Server, *http.Cookie, *mergeCountingSource) {
 	t.Helper()
 
+	return eligibilityBoardWrapped(t, pr, updateErr, func(src *mergeCountingSource) dashboard.Source { return src })
+}
+
+// eligibilityBoardWrapped is eligibilityBoardRefusing with the source the
+// server sees chosen by wrap, to put a probe in front of the forge.
+func eligibilityBoardWrapped(t *testing.T, pr dashboard.PullRequest, updateErr error, wrap func(*mergeCountingSource) dashboard.Source) (*httptest.Server, *http.Cookie, *mergeCountingSource) {
+	t.Helper()
+
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	src := &mergeCountingSource{
 		health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1},
@@ -134,7 +142,7 @@ func eligibilityBoardRefusing(t *testing.T, pr dashboard.PullRequest, updateErr 
 			return nil
 		}
 
-		return []dashboard.Source{src}
+		return []dashboard.Source{wrap(src)}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
@@ -300,6 +308,43 @@ func TestPullRequestUpdateBranch_RefusedWithoutNamingAConflict_LeavesTheRowUncon
 	require.Equal(t, http.StatusConflict, resp.StatusCode)
 
 	assert.Equal(t, false, conflictConfirmedOnBoard(t, srv.URL, cookie))
+}
+
+// stateProbe reads the board when the handler re-reads the pull request to
+// explain a refusal, which happens before the answer is written.
+type stateProbe struct {
+	*mergeCountingSource
+	onRead func()
+}
+
+func (p *stateProbe) ReadPullRequestState(context.Context, string, string, int) (dashboard.PullRequestState, error) {
+	p.onRead()
+
+	return dashboard.PullRequestState{Conflicting: true}, nil
+}
+
+// The client reads the board the moment the answer lands, so the confirmation
+// has to be on it by then (#6778).
+func TestPullRequestUpdateBranch_RefusedOnAConflict_ConfirmsTheBoardBeforeAnswering(t *testing.T) {
+	t.Parallel()
+
+	unconfirmed := false
+	var srvURL string
+	var cookie *http.Cookie
+	var seen any
+	srv, cookie, _ := eligibilityBoardWrapped(t, dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Behind: true,
+		MergeStatus: dashboard.MergeConflicting, ConflictConfirmed: &unconfirmed,
+	}, &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: assert.AnError, ConflictNamed: true},
+		func(src *mergeCountingSource) dashboard.Source {
+			return &stateProbe{mergeCountingSource: src, onRead: func() { seen = conflictConfirmedOnBoard(t, srvURL, cookie) }}
+		})
+	srvURL = srv.URL
+
+	resp := postUpdatePullRequestBranch(t, srv.URL, cookie, "github", "alrayyes/a", 5)
+	_ = resp.Body.Close()
+
+	assert.Equal(t, true, seen)
 }
 
 func conflictConfirmedOnBoard(t *testing.T, srvURL string, cookie *http.Cookie) any {
