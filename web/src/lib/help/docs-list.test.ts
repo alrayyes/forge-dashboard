@@ -79,6 +79,23 @@ describe('an old address', () => {
   });
 });
 
+describe('the old How Merge is held back address', () => {
+  test('moves to the pages that explain a held-back Merge', () => {
+    expect(
+      replacementsFor('how-merge-is-held-back').map((d) => d.slug),
+    ).toEqual([
+      'why-cant-i-merge-this',
+      'what-a-row-offers',
+      'merge-when-checks-pass',
+      'when-an-action-is-refused',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('how-merge-is-held-back')?.kind).toBe('moved');
+  });
+});
+
 describe('the legacy pages', () => {
   test('are not also pages of the new layout', () => {
     const written = new Set(USER_DOCS.map((d) => d.slug));

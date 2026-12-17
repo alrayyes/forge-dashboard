@@ -59,7 +59,7 @@ func TestAutoMergeStatusOf_BehindInAStrictRepo_WaitsForTheBranchUpdate(t *testin
 	assert.Equal(t, "Auto-merge is waiting for the branch to be updated.", got.Message)
 }
 
-// How auto-merge carries on is in docs/how-merge-is-held-back.md, so these
+// How auto-merge carries on is in docs/merge-when-checks-pass.md, so these
 // rows keep their first sentence only (#4672).
 func TestAutoMergeStatusOf_MechanicsAreLeftToTheDocs(t *testing.T) {
 	t.Parallel()

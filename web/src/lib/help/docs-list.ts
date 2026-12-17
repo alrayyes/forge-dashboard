@@ -168,11 +168,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     description: 'What a row and its pop-up show, and how to find one.',
   },
   {
-    slug: 'how-merge-is-held-back',
-    title: 'How Merge is held back',
-    description: 'What armed, waiting and stopped mean.',
-  },
-  {
     slug: 'issues',
     title: 'Issues',
     description: 'Open issues, milestones and the pull requests behind them.',
@@ -206,6 +201,15 @@ export interface OldAddress {
 }
 
 export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  'how-merge-is-held-back': {
+    title: 'How Merge is held back',
+    replacedBy: [
+      'why-cant-i-merge-this',
+      'what-a-row-offers',
+      'merge-when-checks-pass',
+      'when-an-action-is-refused',
+    ],
+  },
   'pull-request-actions': {
     title: 'Pull request actions',
     replacedBy: [
