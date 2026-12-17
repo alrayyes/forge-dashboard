@@ -7,7 +7,7 @@ doesn't have to.
 
 The server decides all of it. Each pull request in `GET /api/v1/dashboard`
 lists its actions in `allowedActions`, and a blocked one carries a reason. The
-page draws what is listed. [Pull request actions](pull-request-actions.md) has
+page draws what is listed. [Why can't I merge this?](why-cant-i-merge-this.md) has
 the full rules.
 
 ## Merge is held back, not hidden

@@ -35,7 +35,8 @@ The dashboard reports it as GitHub's own failure, with the status.
 exists, it comes from a proxy in front of the instance. When the proxy refuses
 an action, the response carries a `Retry-After` header in seconds or as a date,
 and the dashboard takes the reset time from it (see
-[Pull request actions](pull-request-actions.md)). Because Forgejo reports no
+[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)).
+Because Forgejo reports no
 budget, the severity grades, the banners and the back-off below apply to GitHub
 only. A refresh the proxy refuses keeps the last data, and the next scheduled
 refresh tries again.
@@ -217,7 +218,8 @@ The controls that can't work aren't drawn, a **Why?** in the live status
 details explains the limit, and **What still works** lists what you can still do.
 Other forges are unaffected. At the reset the page reads the dashboard again,
 and the controls come back with a toast. See
-[Pull request actions](pull-request-actions.md) for the details.
+[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)
+for the details.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and
 repos it fetched, marked stale, and the live control's updated time says how old
@@ -392,7 +394,8 @@ while a forge is limited. They run after the reset, when the pull request still
 needs them, and Merge, Close and Cancel run can't be queued: after the reset
 the run may be a different one, started by a newer push, and a cancel can't be
 undone. See
-[Pull request actions](pull-request-actions.md) for what happens to a queued
+[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)
+for what happens to a queued
 action.
 
 ## Checks panel with no check yet

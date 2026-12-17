@@ -239,8 +239,6 @@ site opens in a new tab, and says so with an icon and, for a screen reader,
 "(opens in a new tab)".
 The footer and menu don't link to it yet.
 
-- [Pull request actions](docs/pull-request-actions.md): what a row offers, and
-  why a blocked action is blocked.
 - [How Merge is held back](docs/how-merge-is-held-back.md): what each block
   means, what an armed pull request does, and what waiting and stopped mean.
 - [Pull request pages](docs/pull-request-pages.md): the details pop-up, the

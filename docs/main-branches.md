@@ -548,7 +548,8 @@ cheaply:
 A forge that can't be reached keeps its last known rows, each marked `stale`
 with the time it was last fetched (hover the chip for the reason, worded as on
 a pull request row; see
-[Pull request actions](pull-request-actions.md)), and so does a forge whose
+[When an action is refused](when-an-action-is-refused.md)), and so does a
+forge whose
 rate-limit budget is spent (the refresh skips it until the reset; see
 [Rate limits](rate-limits.md)). A repo whose read failed while
 its forge answered keeps its own earlier row the same way. A repo with no
@@ -596,7 +597,7 @@ filter brings it into the first seven.
 the failed jobs of the workflow runs on that same commit. On Forgejo the jobs
 that need a failed job restart with it, one still going after Forgejo cancels
 it, with the effect on the run's artifacts that
-[Pull request actions](pull-request-actions.md) describes. Forgejo reads a run
+[Rerun failed checks](rerun-failed-checks.md) describes. Forgejo reads a run
 with a failed job beside a running or waiting one as running or waiting, and
 one with a failed and a cancelled job as cancelled, so the jobs of those runs
 are read and the failed ones restart too. A blocked or unknown run is handled
@@ -614,7 +615,8 @@ another run on the commit has already failed. A row holding a run marked
 the panel offers the button. The click answers with an error when the cut list
 belongs to a run whose jobs the rerun has to read. It has the same permission
 needs and the same reasons on a refusal as the pull request button (see
-[Pull request actions](pull-request-actions.md)). The button reads "Rerun
+[Fix a missing token permission](fix-a-missing-token-permission.md)). The
+button reads "Rerun
 queued" until the row's CI changes or ten minutes pass. When the row's forge
 can't be reached, or its REST rate limit is spent, the panel draws no button
 and says why in the pull request board's words. The button returns when the
@@ -636,6 +638,6 @@ The pipeline panel of a running row offers `Cancel run: <workflow>` for each
 workflow run with a queued or running job, or a queued Forgejo run that has no
 job yet, behind the same confirm step. It has the same permission needs and the
 same reasons on a refusal as the pull request button (see
-[Pull request actions](pull-request-actions.md)). It sends
+[Fix a missing token permission](fix-a-missing-token-permission.md)). It sends
 `POST /api/v1/checks/cancel-run` with `{forge, fullName, runId}` and no
 `number`, the run id coming from the checks the panel lists.

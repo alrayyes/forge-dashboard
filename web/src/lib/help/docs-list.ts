@@ -162,11 +162,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     description: 'What a row and its pop-up show, and how to find one.',
   },
   {
-    slug: 'pull-request-actions',
-    title: 'Pull request actions',
-    description: 'Which actions a row offers, and why one is blocked.',
-  },
-  {
     slug: 'how-merge-is-held-back',
     title: 'How Merge is held back',
     description: 'What armed, waiting and stopped mean.',
