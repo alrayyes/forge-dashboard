@@ -212,18 +212,7 @@ func pruneTags(root *yaml.Node) {
 		return
 	}
 
-	used := map[string]bool{}
-	for i := 1; i < len(get(root, "paths").Content); i += 2 {
-		item := get(root, "paths").Content[i]
-		for _, method := range methods {
-			if list := get(get(item, method), "tags"); list != nil {
-				for _, t := range list.Content {
-					used[t.Value] = true
-				}
-			}
-		}
-	}
-
+	used := usedTags(get(root, "paths"))
 	var kept []*yaml.Node
 	for _, tag := range tags.Content {
 		if name := get(tag, "name"); name != nil && used[name.Value] {
@@ -231,4 +220,25 @@ func pruneTags(root *yaml.Node) {
 		}
 	}
 	tags.Content = kept
+}
+
+// usedTags is every tag name an operation under paths carries.
+func usedTags(paths *yaml.Node) map[string]bool {
+	used := map[string]bool{}
+	if paths == nil {
+		return used
+	}
+	for i := 1; i < len(paths.Content); i += 2 {
+		for _, method := range methods {
+			list := get(get(paths.Content[i], method), "tags")
+			if list == nil {
+				continue
+			}
+			for _, t := range list.Content {
+				used[t.Value] = true
+			}
+		}
+	}
+
+	return used
 }

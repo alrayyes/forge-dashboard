@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/alrayyes/forge-dashboard/internal/sdkspec"
 )
@@ -21,14 +22,14 @@ func main() {
 }
 
 func run(in, out string) error {
-	full, err := os.ReadFile(in)
+	full, err := os.ReadFile(filepath.Clean(in)) //nolint:gosec // a developer tool: the paths are its own arguments
 	if err != nil {
 		return fmt.Errorf("read %s: %w", in, err)
 	}
 	filtered, err := sdkspec.Filter(full)
 	if err != nil {
-		return err
+		return fmt.Errorf("filter %s: %w", in, err)
 	}
 
-	return os.WriteFile(out, filtered, 0o644)
+	return os.WriteFile(filepath.Clean(out), filtered, 0o600) //nolint:gosec // a developer tool: the paths are its own arguments
 }
