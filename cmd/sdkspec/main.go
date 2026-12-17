@@ -31,5 +31,9 @@ func run(in, out string) error {
 		return fmt.Errorf("filter %s: %w", in, err)
 	}
 
-	return os.WriteFile(filepath.Clean(out), filtered, 0o600) //nolint:gosec // a developer tool: the paths are its own arguments
+	if err := os.WriteFile(filepath.Clean(out), filtered, 0o600); err != nil { //nolint:gosec // a developer tool: the paths are its own arguments
+		return fmt.Errorf("write %s: %w", out, err)
+	}
+
+	return nil
 }
