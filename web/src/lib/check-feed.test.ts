@@ -1041,3 +1041,133 @@ describe('watching', () => {
     expect(feed.watching(pr)).toBe(false);
   });
 });
+
+// #7762: a restart leaves the server with no stream by the page's id. It says
+// so with a code, and only then the page opens a new stream and watches again.
+describe('a watch for a stream the server no longer knows', () => {
+  type Answer = { status: number; code?: string };
+
+  function restarted(answers: Answer[], random = () => 0.5) {
+    const posts: Post[] = [];
+    const waits: number[] = [];
+    const due: (() => void)[] = [];
+    let reopened = 0;
+    let ids = 0;
+    const feed = createCheckFeed({
+      newId: () => `stream-${++ids}`,
+      post: async (body) => {
+        posts.push(JSON.parse(body));
+        return answers.shift() ?? { status: 204 };
+      },
+      random,
+      schedule: (fn, ms) => {
+        waits.push(ms);
+        due.push(fn);
+      },
+    });
+    feed.onResubscribe(() => reopened++);
+    const source = new FakeSource();
+    feed.attach(source);
+    source.open();
+    feed.watch(pr, () => {});
+    return {
+      feed,
+      source,
+      posts,
+      waits,
+      reopened: () => reopened,
+      fire: () => due.shift()?.(),
+    };
+  }
+
+  test('waits a random time, then opens a new stream under a new id', async () => {
+    const t = restarted([{ status: 404, code: 'stream_unknown' }]);
+    await flush();
+    expect(t.waits).toEqual([500]);
+    expect(t.reopened()).toBe(0);
+    t.fire();
+    expect(t.reopened()).toBe(1);
+    expect(t.feed.streamUrl('/s')).toBe('/s?sid=stream-2');
+  });
+
+  test('grows the wait on each try, to a cap of 30 seconds', async () => {
+    const answers = Array.from({ length: 8 }, () => ({
+      status: 404,
+      code: 'stream_unknown',
+    }));
+    const t = restarted(answers, () => 1);
+    for (let i = 0; i < 6; i++) {
+      await flush();
+      t.fire();
+      t.source.open();
+      await flush();
+    }
+    expect(t.waits).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+  });
+
+  test('starts over once a watch is accepted', async () => {
+    const unknown = { status: 404, code: 'stream_unknown' };
+    const t = restarted([unknown, unknown, { status: 204 }, unknown], () => 1);
+    await flush();
+    t.fire();
+    t.source.open();
+    await flush();
+    t.fire();
+    t.source.open();
+    await flush();
+    expect(t.waits).toEqual([1000, 2000]);
+    expect(t.posts.at(-1)?.streamId).toBe('stream-3');
+    // Accepted, so the next refusal waits as the first one did.
+    t.feed.watch(branch, () => {});
+    await flush();
+    expect(t.waits).toEqual([1000, 2000, 1000]);
+  });
+
+  test('ignores a refusal that answers after the stream opened again', async () => {
+    const unknown = { status: 404, code: 'stream_unknown' };
+    let answer!: (a: Answer) => void;
+    const waits: number[] = [];
+    const feed = createCheckFeed({
+      newId: () => 'stream-1',
+      post: () => new Promise<Answer>((resolve) => (answer = resolve)),
+      schedule: (_, ms) => void waits.push(ms),
+    });
+    const source = new FakeSource();
+    feed.attach(source);
+    source.open();
+    feed.watch(pr, () => {});
+    await flush();
+    source.open();
+    answer(unknown);
+    await flush();
+    expect(waits).toEqual([]);
+  });
+
+  test('schedules one wait for refusals that answer together', async () => {
+    const unknown = { status: 404, code: 'stream_unknown' };
+    const t = restarted([unknown, unknown]);
+    t.feed.watch(branch, () => {});
+    await flush();
+    t.source.open();
+    await flush();
+    expect(t.waits).toHaveLength(1);
+  });
+
+  test('does not resubscribe on another 404', async () => {
+    const t = restarted([{ status: 404 }]);
+    await flush();
+    expect(t.waits).toEqual([]);
+  });
+
+  test('does not resubscribe on a different code', async () => {
+    const t = restarted([{ status: 404, code: 'subject_refused' }]);
+    await flush();
+    expect(t.waits).toEqual([]);
+  });
+
+  test('does not resubscribe on another status with the code', async () => {
+    const t = restarted([{ status: 400, code: 'stream_unknown' }]);
+    await flush();
+    expect(t.waits).toEqual([]);
+  });
+});
