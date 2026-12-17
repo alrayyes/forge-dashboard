@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.56.1](https://github.com/alrayyes/forge-dashboard/compare/v18.56.0...v18.56.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* confirm a refused conflict before answering ([#7782](https://github.com/alrayyes/forge-dashboard/issues/7782)) ([e6bfba1](https://github.com/alrayyes/forge-dashboard/commit/e6bfba17d287d28b664c70c76239286fd023c424))
+
 ## [18.56.0](https://github.com/alrayyes/forge-dashboard/compare/v18.55.1...v18.56.0) (2026-12-17)
 
 
