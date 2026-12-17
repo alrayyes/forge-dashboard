@@ -1000,6 +1000,10 @@ and the cost are in
   probes and the cookie-only filter state), or a place on the list of tools
   still to come in `internal/api/mcp_operations.go`. Tools arrive in small pull
   requests, one resource each.
+- **The SDK spec is a filtered copy.** `internal/sdkspec` drops every
+  operation marked `x-sdk-excluded` from `api/openapi.yaml` and writes
+  `api/openapi.sdk.yaml`, which the SDKs fetch and the dispatch workflow
+  watches. A browser-only change therefore releases no SDK.
 - **One Go binary.** The frontend, SvelteKit, is embedded into
   the binary with `//go:embed`; a released binary needs nothing but
   `go build` to run. Building from source needs one extra step first,
