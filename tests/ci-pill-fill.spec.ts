@@ -5,7 +5,6 @@ import { test } from './server-fixture';
 
 // The CI pill is one fill pill in a fixed-width cell. While a run goes it shows
 // the word and one count, "12/44", and its fill grows as checks finish; when it is done
-// it shows the word alone. Its cell never changes with the state, so a poll
 // it shows the word alone. Its size never changes with the state, so a poll
 // moves nothing. The count is only drawn when the list of checks is complete,
 // because the total is not final until then.
