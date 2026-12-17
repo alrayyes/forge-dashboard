@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.57.1](https://github.com/alrayyes/forge-dashboard/compare/v18.57.0...v18.57.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** record a shared slow listing once ([#7802](https://github.com/alrayyes/forge-dashboard/issues/7802)) ([77278a0](https://github.com/alrayyes/forge-dashboard/commit/77278a000ec570eb76db513e99c9bf9a1453ef74))
+
 ## [18.57.0](https://github.com/alrayyes/forge-dashboard/compare/v18.56.1...v18.57.0) (2026-12-17)
 
 
