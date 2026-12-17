@@ -1106,18 +1106,51 @@ describe('a watch for a stream the server no longer knows', () => {
   });
 
   test('starts over once a watch is accepted', async () => {
-    const t = restarted(
-      [{ status: 404, code: 'stream_unknown' }, { status: 204 }],
-      () => 1,
-    );
+    const unknown = { status: 404, code: 'stream_unknown' };
+    const t = restarted([unknown, unknown, { status: 204 }, unknown], () => 1);
     await flush();
     t.fire();
     t.source.open();
     await flush();
-    expect(t.posts.at(-1)?.streamId).toBe('stream-2');
+    t.fire();
+    t.source.open();
+    await flush();
+    expect(t.waits).toEqual([1000, 2000]);
+    expect(t.posts.at(-1)?.streamId).toBe('stream-3');
+    // Accepted, so the next refusal waits as the first one did.
     t.feed.watch(branch, () => {});
     await flush();
-    expect(t.waits).toEqual([1000]);
+    expect(t.waits).toEqual([1000, 2000, 1000]);
+  });
+
+  test('ignores a refusal that answers after the stream opened again', async () => {
+    const unknown = { status: 404, code: 'stream_unknown' };
+    let answer!: (a: Answer) => void;
+    const waits: number[] = [];
+    const feed = createCheckFeed({
+      newId: () => 'stream-1',
+      post: () => new Promise<Answer>((resolve) => (answer = resolve)),
+      schedule: (_, ms) => void waits.push(ms),
+    });
+    const source = new FakeSource();
+    feed.attach(source);
+    source.open();
+    feed.watch(pr, () => {});
+    await flush();
+    source.open();
+    answer(unknown);
+    await flush();
+    expect(waits).toEqual([]);
+  });
+
+  test('schedules one wait for refusals that answer together', async () => {
+    const unknown = { status: 404, code: 'stream_unknown' };
+    const t = restarted([unknown, unknown]);
+    t.feed.watch(branch, () => {});
+    await flush();
+    t.source.open();
+    await flush();
+    expect(t.waits).toHaveLength(1);
   });
 
   test('does not resubscribe on another 404', async () => {
