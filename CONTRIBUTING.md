@@ -711,7 +711,7 @@ skipped without a word.
   `internal/dashboard/action_refusal.go`, so a constant missing from the spec
   fails the build.
 - A new operation ships with its MCP tool in the same pull request, or with
-  an `x-mcp-excluded` reason in the spec when a token can't use it. The list
+  the `x-mcp-excluded` reason in the spec when a token can't use it. The list
   of tools still to come in `internal/api/mcp_operations.go` holds only
   operations that predate this rule, and a test fails if it grows.
 - `internal/dashboard` is the domain: the `PullRequest`/`Issue`/`Snapshot`

@@ -5,8 +5,8 @@
 ## Test plan
 
 - [ ]
-- [ ] A new operation in `api/openapi.yaml` has its MCP tool, or an
-      `x-mcp-excluded` reason, in this pull request.
+- [ ] A new operation in `api/openapi.yaml` has its MCP tool, or a
+      recorded `x-mcp-excluded` reason, in this pull request.
 
 ## Why not a lower tier
 
