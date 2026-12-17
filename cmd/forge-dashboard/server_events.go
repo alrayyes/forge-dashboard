@@ -60,7 +60,7 @@ func buildServerEvents(ctx context.Context, db *sql.DB, limits serverevent.Limit
 		return nil, nil, fmt.Errorf("server events: %w", err)
 	}
 
-	return serverevent.NewBuffer(ctx, store, eventBufferSize), store, nil
+	return serverevent.NewBuffer(ctx, newEarlySink(store, processStart, earlyWindow, time.Now), eventBufferSize), store, nil
 }
 
 // eventFlushTimeout is how long shutdown waits for the buffered events to be
