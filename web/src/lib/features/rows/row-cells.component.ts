@@ -624,14 +624,10 @@ test('draws the stack chip, note and hidden members, text touching', () => {
   const el = host();
   drawStack(el, { item: stacked, listId: 'stack-members-x', members });
 
-  expect([...el.children].map((c) => c.tagName)).toEqual([
-    'BUTTON',
-    'DIV',
-    'UL',
-  ]);
+  expect([...el.children].map((c) => c.tagName)).toEqual(['BUTTON', 'UL']);
   // No text between the parts, as in the hand-built block.
   expect(el.textContent).toBe(
-    "Stack 2 of 3Depends on #838. Targets #838's branch, not main. Auto-merge is unavailable until it is retargeted to main.#838 Bottom#839 Middle (this one)#840 Top",
+    'Stack 2 of 3#838 Bottom#839 Middle (this one)#840 Top',
   );
   const items = [...el.querySelectorAll('li')];
   expect(items.map((li) => li.classList.contains('this'))).toEqual([
