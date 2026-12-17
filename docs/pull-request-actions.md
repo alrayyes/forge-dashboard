@@ -160,6 +160,9 @@ A row's buttons sit in two slots. The solid one is last in the bar and takes the
 right-hand slot: Merge comes after the Update branch or rebase beside it, in
 the markup and so in Tab order, and on a list wide enough for the one-line row
 it has the same width and x on every row. What sits beside it is on its left.
+Between a phone and that one-line row, where the rows stack, a lone control holds
+the same slot width, so right edges match on every row and left edges match for
+lone controls; a pair shares the width and is not aligned on the left.
 On a phone the main button is as wide as its label, not the full line, and ends
 at the card's right edge; the switch or the outlined button beside it shares
 its line. A greyed Merge that shows its reason on the row takes the right-hand
