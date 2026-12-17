@@ -527,6 +527,32 @@ describe('openOnForge', () => {
     ).toBe(false);
   });
 
+  // The row's primary action is drawn as its one solid (#7727), so Open
+  // would be a second one.
+  test('a primary server action keeps the one solid, so there is no Open', () => {
+    expect(
+      openOnForge(
+        stopped({ allowedActions: [act('rerun_failed', true)] }),
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  test("a Dependabot rebase as the row's primary leaves no Open", () => {
+    expect(
+      openOnForge(
+        stopped({ allowedActions: [act('dependabot_rebase', true)] }),
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  test('an action that is not the primary leaves Open drawn', () => {
+    expect(
+      openOnForge(stopped({ allowedActions: [act('rerun_failed')] }), false),
+    ).toBe(true);
+  });
+
   test('a busy merge, or a row that is not stopped, has none', () => {
     expect(openOnForge(stopped(), true)).toBe(false);
     expect(openOnForge(pr({ autoMerge: { state: 'waiting' } }), false)).toBe(
@@ -563,12 +589,12 @@ describe('linkOutOf (the row wiring)', () => {
     });
   });
 
-  test('a stopped row whose forge has not merged still asks for Open', () => {
-    // The row then also draws a live Merge; the status cell holds Open back.
+  test('a stopped row whose forge has not merged keeps its Merge, not an Open', () => {
+    // Merge is the primary, drawn as the row's one solid (#7727).
     const notMerged = pr({
       autoMerge: { state: 'stopped', code: 'forge_has_not_merged' },
       allowedActions: [{ action: 'merge', primary: true }],
     });
-    expect(linkOutOf(notMerged, false, true, false).open).toBe(true);
+    expect(linkOutOf(notMerged, false, true, false).open).toBe(false);
   });
 });
