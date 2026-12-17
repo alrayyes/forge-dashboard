@@ -96,6 +96,7 @@
     createFilterBar,
     createFilterChrome,
     wireFilterControls,
+    loadServerCopy,
     createToggles,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -1557,45 +1558,22 @@
     // Drops held picks; filters in the address apply to this visit (#6196).
     Filters.startFilterVisit(sharedState, window.location.search);
     let sharedControlsRestored = false;
-    // The server's copy has been asked for and answered (or failed). A pick
-    // rewritten before that is saved after, so the cookie's version doesn't
-    // land on the server first.
-    let serverCopyLoaded = false;
-
-    // #353: the cookie above is a fast local cache for this page's very
-    // first paint, not the source of truth across devices — this fetch
-    // is what makes a second browser see filters set on the first one.
-    // Runs in parallel with everything else below, and reconciles into
-    // sharedState whichever of "the first dashboard snapshot" or "this
-    // resolving" happens second, via sharedControlsRestored below — a
-    // real server value always wins, but this page never sits idle
-    // waiting for it first.
+    // Teardown leaves this page by the number it was entered with.
     const page = Filters.currentPage();
-    Filters.loadStateFromServer().then((got) => {
-      // Another page has loaded, or this one is gone: its state and touched
-      // keys are not ours any more.
-      if (destroyed() || page !== Filters.currentPage()) return;
-      serverCopyLoaded = true;
-      const before = JSON.stringify(sharedState);
-      if (got) Filters.applyServerState(sharedState, got);
-      sayDroppedPicks();
-      // An edit made while the copy loaded was saved on top of the cookie's
-      // values; save the merged state so the server keeps the copy's other
-      // fields too (#1713).
-      if (got && Filters.hasTouched()) Filters.saveState(sharedState);
-      reads.draftsPreferenceArrived();
-      // Only when the server's copy actually differs from what the cookie
-      // already gave the page: a re-render for nothing replaces every row
-      // under the reader (#827).
-      if (sharedControlsRestored && JSON.stringify(sharedState) !== before) {
-        // The held list lands first, so the choices and the stale-pick check
-        // use it (#1427).
+
+    loadServerCopy({
+      sharedState,
+      destroyed,
+      restored: () => sharedControlsRestored,
+      sayDroppedPicks,
+      draftsPreferenceArrived: () => reads.draftsPreferenceArrived(),
+      applyPending: () => {
         prRows.applyPending(false);
         if (view === "issues") issueRows.applyPending(false);
-        updateSharedFilterOptions(false, true);
-        syncSharedControlsToState();
-        renderBoth();
-      }
+      },
+      updateOptions: () => updateSharedFilterOptions(false, true),
+      syncControls: () => syncSharedControlsToState(),
+      renderBoth: () => renderBoth(),
     });
 
     // The Label filter's control, mounted once the shared bar exists.
