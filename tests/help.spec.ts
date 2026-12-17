@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { OLD_ADDRESSES, USER_DOCS } from '../web/src/lib/help/docs-list';
 import { test } from './server-fixture';
+
+// The first two pages of the Merge group, read from the list the Help index
+// is built from, so retiring or renaming a page never edits this spec.
+const [mergeFirst, mergeSecond] = USER_DOCS.filter((d) => d.group === 'merge');
+const mergeFirstPath = `/help/${mergeFirst.slug}`;
+// A retired page keeps an address that points at its replacements, and that
+// page needs the same checks as a written one.
+const [oldAddress] = Object.keys(OLD_ADDRESSES);
 
 // Help's pages are prerendered and drawn by the browser: routing without a
 // session, client-side moves, what the network is asked for, anchor scrolling,
@@ -43,19 +52,17 @@ test.describe('help', { tag: '@smoke' }, () => {
     await page.goto('/help/how-merge-is-held-back');
     await page
       .locator('.legal-body')
-      .getByRole('link', { name: "Why can't I merge this?" })
+      .getByRole('link', { name: mergeFirst.title })
       .first()
       .click();
-    await expect(page.locator('.legal-header h1')).toHaveText(
-      "Why can't I merge this?",
-    );
-    await expect(page).toHaveURL(/\/help\/why-cant-i-merge-this/);
+    await expect(page.locator('.legal-header h1')).toHaveText(mergeFirst.title);
+    await expect(page).toHaveURL(new RegExp(`/help/${mergeFirst.slug}`));
 
     // A page in a group ends with a link to the next one.
-    await page.goto('/help/why-cant-i-merge-this');
+    await page.goto(mergeFirstPath);
     await page.getByRole('link', { name: /^Next:/ }).click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'Merge when checks pass',
+      mergeSecond.title,
     );
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
@@ -136,8 +143,9 @@ test.describe('help', { tag: '@smoke' }, () => {
           '/help',
           '/help/accounts',
           '/help/webhooks',
-          '/help/pull-request-actions',
-          '/help/why-cant-i-merge-this',
+          `/help/${mergeSecond.slug}`,
+          mergeFirstPath,
+          `/help/${oldAddress}`,
         ]) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();
@@ -226,7 +234,7 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme: 'light' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       const light = page.getByRole('img', { name: alt });
       await expect(light).toBeVisible();
       await expect(light).toHaveAttribute(
@@ -242,7 +250,7 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     test('follows the system theme', async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'dark' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       const shown = page.getByRole('img', { name: alt });
       await expect(shown).toHaveCount(1);
       await expect(shown).toHaveAttribute(
@@ -253,7 +261,7 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     test('follows the in-app theme over the system one', async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'dark' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       await page.evaluate(() =>
         document.documentElement.setAttribute('data-theme', 'light'),
       );
