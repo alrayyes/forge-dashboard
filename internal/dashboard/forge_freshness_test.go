@@ -160,7 +160,7 @@ func TestAggregator_AForgeThatLastAnsweredWithNoReposHasNoFreshnessFacts(t *test
 // A scoped read that lands after the last good full read, followed by a full
 // failure, still moves freshestReadAt past staleSince while every repo is old.
 // The fact is true; it says nothing is current unless staleRepoCount is below
-// the repo count (docs/live-updates.md).
+// the repo count (docs/design/live-updates.md).
 func TestAggregator_AScopedReadBeforeAFullFailureDoesNotLowerTheCount(t *testing.T) {
 	t.Parallel()
 
