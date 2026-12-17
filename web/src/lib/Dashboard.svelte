@@ -166,7 +166,6 @@
     createBoardFactory,
     createBoardShown,
     createRevealRow,
-    type Drawn,
     createDialogHeader,
     holderNote,
     type QueueOffer,
