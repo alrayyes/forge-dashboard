@@ -499,8 +499,7 @@ open board a moment later; that first request itself, and a client with no live
 stream such as the API or MCP, is answered with the data from before the rest.
 A webhook delivery still refreshes the repository it names while the schedule
 rests, and so does the schedule while a pull request armed for merge or a
-behind one waiting for auto-update needs it
-([Rate limits](rate-limits.md) has the full list).
+behind one waiting for auto-update needs it.
 
 ## The status details
 

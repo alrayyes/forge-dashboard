@@ -253,7 +253,7 @@ The dashboard keeps the list for 15 minutes, as long as it keeps the row's
 count, and the read that fills the count keeps the list too. So the dialog opens
 on the kept list with no read of the forge, and the server says when the forge
 was read (`readAt`). Only a list that has aged out, or a refresh the person asks
-for, reads the forge (the `advisories` kind in [Rate limits](rate-limits.md)).
+for, reads the forge (the `advisories` kind of the forge request stats).
 A read of an aged-out list, or a refresh, that fails or is rate limited keeps
 the last good list and says it could not refresh (`refreshFailed`); it never
 swaps the list for an empty one.
@@ -320,7 +320,8 @@ that fills the count asks OSV once for both the count and the list, so opening
 the dialog within 15 minutes of it costs no read of the forge or of OSV. A list
 that has aged out reads the file tree and the lock files again, then asks OSV,
 so it costs the same as one refresh of that repo (see
-[Rate limits](rate-limits.md)), and a double click shares one read. It works
+[Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
+and a double click shares one read. It works
 only while `OSV_ADVISORIES=on`. Each row
 shows the severity, the title, the package with its installed version and
 ecosystem, the lock files it was found in and when the advisory was published.
@@ -410,8 +411,7 @@ carries what the read found. One repo's read gives up after ten seconds of its
 own work; time spent queued behind the shared limit on OSV record fetches does
 not count, so a cold start across many repos doesn't time repos out. A read
 costs one read of the file tree (one call per 1000 files, at most five) plus one
-read per lock file, counted under the `advisories` kind in [Rate
-limits](rate-limits.md).
+read per lock file, counted under the `advisories` kind of the forge request stats.
 
 ## When advisories can't be read
 
@@ -551,7 +551,8 @@ a pull request row; see
 [When a forge can't be reached](when-a-forge-cant-be-reached.md)), and so
 does a forge whose
 rate-limit budget is spent (the refresh skips it until the reset; see
-[Rate limits](rate-limits.md)). A repo whose read failed while
+[Read the rate limit gauges](read-the-rate-limit-gauges.md)).
+A repo whose read failed while
 its forge answered keeps its own earlier row the same way. A repo with no
 pipeline on its newest commit, an empty repo, or a Forgejo instance without
 Actions shows `none`. The snapshot updates on each full refresh, and a webhook

@@ -83,7 +83,7 @@ describe('the docs list', () => {
 describe('a link in a doc', () => {
   test.each([
     ['#errors', '#errors'],
-    ['rate-limits.md', '/help/rate-limits'],
+    ['accounts.md', '/help/accounts'],
     ['./webhooks.md#polling-only', '/help/webhooks#polling-only'],
     ['https://example.com/x', 'https://example.com/x'],
   ])('%s goes to %s', (href, to) => {

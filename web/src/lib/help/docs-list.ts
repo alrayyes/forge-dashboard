@@ -152,6 +152,31 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'The differences between GitHub and Forgejo that you notice.',
     group: 'understand',
   },
+  {
+    slug: 'why-the-forge-limits-your-requests',
+    title: 'Why a forge limits your requests',
+    description:
+      'How GitHub and Forgejo limit requests, and why a budget runs out.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-rate-limit-gauges',
+    title: 'Read the rate limit gauges',
+    description: 'What each level means and what the dashboard does meanwhile.',
+    group: 'understand',
+  },
+  {
+    slug: 'the-reserve-for-your-own-actions',
+    title: 'The reserve for your own actions',
+    description: 'The part of a budget background work leaves for you.',
+    group: 'understand',
+  },
+  {
+    slug: 'when-the-rate-limit-is-reached',
+    title: 'When the rate limit is reached',
+    description: 'What stays open when a budget is spent, and what to change.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -190,11 +215,6 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
     title: 'Live updates and filters',
     description: 'When the board changes, and how filters are remembered.',
   },
-  {
-    slug: 'rate-limits',
-    title: 'Rate limits',
-    description: 'Why a forge says no for a while, and what you can change.',
-  },
 ];
 
 // An address that used to be a long page. Once every one of its replacements
@@ -209,6 +229,15 @@ export interface OldAddress {
 }
 
 export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  'rate-limits': {
+    title: 'Rate limits',
+    replacedBy: [
+      'why-the-forge-limits-your-requests',
+      'read-the-rate-limit-gauges',
+      'when-the-rate-limit-is-reached',
+      'the-reserve-for-your-own-actions',
+    ],
+  },
   'forge-differences': {
     title: 'What works differently on each forge',
     replacedBy: [

@@ -45,8 +45,8 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     await page.goto('/help');
     await expect(page.locator('.legal-header h1')).toHaveText('Help');
-    await page.getByRole('link', { name: /^Rate limits/ }).click();
-    await expect(page).toHaveURL(/\/help\/rate-limits$/);
+    await page.getByRole('link', { name: /^Webhooks/ }).click();
+    await expect(page).toHaveURL(/\/help\/webhooks$/);
 
     // A link between docs opens in Help, in the same tab.
     await page.goto(`/help/${mergeSecond.slug}`);
