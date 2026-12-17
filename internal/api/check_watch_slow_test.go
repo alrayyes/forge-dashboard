@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -91,8 +92,8 @@ func TestCheckWatch_AQuickListingRecordsNothing(t *testing.T) {
 type droppingSink struct{ slowSink }
 
 func (s *droppingSink) Record(ctx context.Context, e serverevent.Event) error {
-	if err := ctx.Err(); err != nil {
-		return err
+	if ctx.Err() != nil {
+		return fmt.Errorf("record: %w", ctx.Err())
 	}
 
 	return s.slowSink.Record(ctx, e)
