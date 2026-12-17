@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.51.3](https://github.com/alrayyes/forge-dashboard/compare/v18.51.2...v18.51.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **web:** a primary action keeps the row's one solid, so no Open beside it ([#7734](https://github.com/alrayyes/forge-dashboard/issues/7734)) ([02001d6](https://github.com/alrayyes/forge-dashboard/commit/02001d638b6bf764378dd156cd7127f1c67f0263)), closes [#7727](https://github.com/alrayyes/forge-dashboard/issues/7727)
+
 ## [18.51.2](https://github.com/alrayyes/forge-dashboard/compare/v18.51.1...v18.51.2) (2026-12-17)
 
 
