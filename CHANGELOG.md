@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.50.1](https://github.com/alrayyes/forge-dashboard/compare/v18.50.0...v18.50.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** drop Behind when the forge says the branch is up to date ([#7718](https://github.com/alrayyes/forge-dashboard/issues/7718)) ([19682bf](https://github.com/alrayyes/forge-dashboard/commit/19682bf0f62493ca1cbdb6b6a575db56a1b544f0))
+
 ## [18.50.0](https://github.com/alrayyes/forge-dashboard/compare/v18.49.4...v18.50.0) (2026-12-16)
 
 
