@@ -115,6 +115,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-a-pull-request-is-empty',
+    title: 'When a pull request is empty',
+    description:
+      'Why auto-merge was cancelled on a pull request with nothing left.',
+    group: 'fix',
+  },
+  {
     slug: 'queue-an-update-for-the-rate-limit',
     title: 'Queue an update for the rate limit',
     description: 'Run Update branch when the forge budget comes back.',
@@ -206,6 +213,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'when-a-forge-cant-be-reached',
       'when-an-action-is-refused',
       'when-a-run-is-held-or-doesnt-start',
+      'when-a-pull-request-is-empty',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
       'queue-an-update-for-the-rate-limit',
