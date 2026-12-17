@@ -112,12 +112,17 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     await page.goto('/');
     await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
 
-    for (const name of [/^Passing/, /^GitHub/]) {
-      await expect(pill(page, name)).toBeVisible();
-    }
+    await expect(pill(page, /^Passing/)).toBeVisible();
     await expect(pill(page, /^All \d+$/)).toHaveCount(2);
     await expect(forgePill(page, /^All \d+$/)).toBeVisible();
-    for (const name of [/^Failing/, /^Running/, /^No pipeline/, /^Forgejo/]) {
+    // One forge in the list: its pill would only repeat All (#7724).
+    for (const name of [
+      /^Failing/,
+      /^Running/,
+      /^No pipeline/,
+      /^Forgejo/,
+      /^GitHub/,
+    ]) {
       await expect(pill(page, name)).toBeHidden();
     }
   });
@@ -209,7 +214,8 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     // Both passing branches are on GitHub, so Forgejo would show nothing.
     await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
     await expect(pill(page, /^Forgejo/)).toBeHidden();
-    await expect(pill(page, /^GitHub/)).toBeVisible();
+    // Only one forge is left, so its pill would only repeat All (#7724).
+    await expect(pill(page, /^GitHub/)).toBeHidden();
 
     await pill(page, /^Failing/).click();
     // One failing branch on each forge.

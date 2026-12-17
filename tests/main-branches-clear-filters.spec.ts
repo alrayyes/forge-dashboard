@@ -141,13 +141,15 @@ test('pressing it returns every group to its default and keeps focus in the bar'
   page,
 }) => {
   await open(page);
-  await page
-    .locator('.mb-bar')
-    .getByRole('button', { name: /^Failing/ })
-    .click();
+  // The forge first: a status that leaves one forge hides that forge's pill
+  // (#7724).
   await page
     .getByRole('group', { name: 'Forge' })
     .getByRole('button', { name: /^GitHub/ })
+    .click();
+  await page
+    .locator('.mb-bar')
+    .getByRole('button', { name: /^Failing/ })
     .click();
   await page.getByRole('searchbox').fill('acme');
   await clear(page).focus();

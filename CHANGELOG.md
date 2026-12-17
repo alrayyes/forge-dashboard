@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.51.2](https://github.com/alrayyes/forge-dashboard/compare/v18.51.1...v18.51.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **web:** keep the forge mark on Main branches rows and drop the lone forge pill ([#7730](https://github.com/alrayyes/forge-dashboard/issues/7730)) ([e72466f](https://github.com/alrayyes/forge-dashboard/commit/e72466f5a05f1620c3156f893379436c0c3cf075)), closes [#7724](https://github.com/alrayyes/forge-dashboard/issues/7724)
+
 ## [18.51.1](https://github.com/alrayyes/forge-dashboard/compare/v18.51.0...v18.51.1) (2026-12-17)
 
 
