@@ -94,6 +94,7 @@
     reportDroppedPicks,
     restoreSharedControls,
     createFilterBar,
+    wireColumnFilters,
     createFilterChrome,
     wireFilterControls,
     loadServerCopy,
@@ -1751,48 +1752,17 @@
       signal: leaving.signal,
     });
 
-    // The shared bar's own controls (forge, group-by, repo, title,
-    // author, label, created, updated) apply to both boards at once — a
-    // single wiring loop, not one per board.
-    document
-      .querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-        ".filter-bar .col-filter",
-      )
-      .forEach((c) => {
-        const apply = () => {
-          const col = (c as HTMLElement).dataset.col ?? "";
-          const value =
-            c instanceof HTMLInputElement && c.type === "radio"
-              ? c.value
-              : c.value.trim().toLowerCase();
-          setSharedControl(sharedState, col, value);
-          prBoard.resetPage();
-          issueBoard.resetPage();
-          // Repo/Author/Label options (and "Group by forge") are scoped
-          // to the other active shared facets (leave-one-out, #550), so
-          // a change to Forge, which narrows all three unconditionally, or
-          // to Created or Updated has to re-narrow them right
-          // away rather than waiting for the next poll's setItems
-          // (#112). Title stays out of this: it's debounced free text
-          // and deliberately suggestions-only, not a restrictive facet.
-          // Created and Updated narrow the pool as well (#1427).
-          if (col === "forge" || col === "created" || col === "updated")
-            updateSharedFilterOptions();
-          // The title narrows the pool too, so the choices follow it as it is
-          // typed (#1427). Only the suggestions wait: they are rebuilt on the
-          // next snapshot.
-          else if (col === "title") updateSharedFilterOptions(true);
-          // debouncedCol: only Title fires on 'input' per keystroke;
-          // every other control here only ever fires on 'change' (a
-          // discrete, already-complete pick), so passing col
-          // unconditionally is safe — saveState itself only debounces
-          // when it's 'title'.
-          Filters.saveState(sharedState, col);
-          renderBoth();
-        };
-        c.addEventListener("input", apply);
-        c.addEventListener("change", apply);
-      });
+    // The shared bar's own controls, applied to both boards at once.
+    wireColumnFilters({
+      set: (col, value) => setSharedControl(sharedState, col, value),
+      resetBoards: () => {
+        prBoard.resetPage();
+        issueBoard.resetPage();
+      },
+      updateOptions: (typing) => updateSharedFilterOptions(typing),
+      save: (col) => Filters.saveState(sharedState, col),
+      render: () => renderBoth(),
+    });
 
     picks.mount(
       {
