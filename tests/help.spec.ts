@@ -43,13 +43,13 @@ test.describe('help', { tag: '@smoke' }, () => {
     await page.goto('/help/how-merge-is-held-back');
     await page
       .locator('.legal-body')
-      .getByRole('link', { name: 'Pull request actions' })
+      .getByRole('link', { name: "Why can't I merge this?" })
       .first()
       .click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'Pull request actions',
+      "Why can't I merge this?",
     );
-    await expect(page).toHaveURL(/\/help\/pull-request-actions/);
+    await expect(page).toHaveURL(/\/help\/why-cant-i-merge-this/);
 
     // A page in a group ends with a link to the next one.
     await page.goto('/help/why-cant-i-merge-this');

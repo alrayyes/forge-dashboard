@@ -65,7 +65,7 @@ call the forge. Once the merge has finished or failed they behave as before.
 
 `GET/POST /api/v1/queued-actions` and `DELETE /api/v1/queued-actions/{id}` list,
 queue and cancel the actions that wait for a rate limit reset (see
-[Pull request actions](pull-request-actions.md)).
+[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)).
 
 `POST /api/v1/merge-stack-jobs` starts the merge of a stack of pull requests,
 bottom first, and answers 202 with the job. The members must be the whole stack
