@@ -80,7 +80,7 @@ async function open(page: Page, text: string) {
   await page.goto('/bots.html');
   await page.getByRole('button', { name: /^#42 / }).click();
   const dialog = page.getByRole('dialog', { name: /^Pull request details/ });
-  await dialog.getByText('Show the generated description').click();
+  await dialog.getByText('Generated description').click();
   return dialog;
 }
 

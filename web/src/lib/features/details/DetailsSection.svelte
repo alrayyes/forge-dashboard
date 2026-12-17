@@ -4,11 +4,13 @@
   // note's style reaches in with :global.
   import type { Snippet } from "svelte";
 
-  let { heading, children }: { heading: string; children: Snippet } = $props();
+  // No heading when the section's own control names it, as a folded bot
+  // description does (#7284).
+  let { heading, children }: { heading?: string; children: Snippet } = $props();
 </script>
 
 <section class="details-section">
-  <h3>{heading}</h3>
+  {#if heading}<h3>{heading}</h3>{/if}
   {@render children()}
 </section>
 
