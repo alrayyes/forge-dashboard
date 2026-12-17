@@ -18,7 +18,7 @@ before the next refresh confirms it. A `low` note goes away at its reset too.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and
 repositories it fetched, marked stale, and the live control's updated time says
-how old they are. On GitHub it also asks for less:
+how old they are. On GitHub, it also asks for less:
 
 - Under 5% left, the next scheduled refresh waits for the reset plus 30 seconds,
   and never longer than an hour.
