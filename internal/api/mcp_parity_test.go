@@ -136,3 +136,50 @@ func TestMCPParity_AStreamToolStandsForNoOperation(t *testing.T) {
 		assert.NotContains(t, mcpToolOperations, tool)
 	}
 }
+
+// legacyMCPPending are the operations that had no tool when a new operation
+// began to ship with its own. The list only shrinks: add a tool and delete the
+// line, never add one.
+var legacyMCPPending = []string{
+	"getSession",
+	"listCredentials",
+	"deleteCredential",
+	"renameCredential",
+	"putSettings",
+	"getTheme",
+	"setTheme",
+	"getTimezone",
+	"setTimezone",
+	"ignoreRepo",
+	"unignoreRepo",
+	"enableAutoUpdateBranch",
+	"disableAutoUpdateBranch",
+	"enableRebaseBots",
+	"disableRebaseBots",
+	"mergePullRequest",
+	"enablePullRequestAutoMerge",
+	"cancelPullRequestAutoMerge",
+	"closePullRequest",
+	"reopenPullRequest",
+	"closeIssue",
+	"reopenIssue",
+	"commentOnIssue",
+	"rerunPullRequestChecks",
+	"rerunMainBranchChecks",
+	"cancelWorkflowRun",
+	"hidePullRequest",
+	"unhidePullRequest",
+	"updatePullRequestBranch",
+	"queueAction",
+	"cancelQueuedAction",
+	"refreshDashboard",
+}
+
+func TestMCPParity_PendingListOnlyShrinks(t *testing.T) {
+	t.Parallel()
+
+	for _, id := range mcpPending {
+		assert.Contains(t, legacyMCPPending, id,
+			"%s is new: give it an MCP tool in the same pull request, or an x-mcp-excluded reason in the spec", id)
+	}
+}
