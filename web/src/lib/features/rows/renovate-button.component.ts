@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type RenovateOffer } from './index.js';
@@ -76,7 +76,9 @@ function setup() {
   };
 }
 
-const classes = (el: Element) => [...el.children].map((c) => c.className);
+// A component's own style adds a hash class; it is not what is checked.
+const classes = (el: Element) =>
+  [...el.children].map((c) => c.className.replace(/ svelte-\w+/g, ''));
 
 afterEach(() => {
   cells.destroy();
@@ -130,21 +132,28 @@ test('a locked one stays reachable and says why', () => {
   expect(wrap.dataset.focusSlot).toBe('renovate-rebase');
   expect(classes(wrap)).toEqual([
     'row-action',
-    'row-action-locked-hint',
-    'row-action-reason',
+    'row-action-reason-text',
+    'info',
   ]);
   expect(button().textContent).toBe('Renovate: Rebase');
   expect(button().type).toBe('button');
   expect(button().disabled).toBe(false);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  const reason = find('.row-action-reason');
+  const reason = find('.row-action-reason-text');
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
-  expect(reason.getAttribute('role')).toBe('tooltip');
   expect(reason.textContent).toBe('The token may not write here.');
-  const hint = find('.row-action-locked-hint');
-  expect(hint.textContent).toBe('i');
-  expect(hint.getAttribute('aria-hidden')).toBe('true');
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe(
+    'Why Renovate: Rebase is locked',
+  );
+  info.click();
+  flushSync();
+  expect(find('[role="status"]').textContent).toContain(
+    'The token may not write here.',
+  );
 });
 
 test('is the same button after a redraw, with its focus, slot and new words', () => {

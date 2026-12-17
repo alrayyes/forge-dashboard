@@ -12,6 +12,7 @@ component, a command to a button, from a single offer, with no menu to open.
 <script lang="ts">
   import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { DependabotCommand, DependabotOffer } from "#lib/offers.js";
+  import LockedReason from "./LockedReason.svelte";
 
   let {
     offer,
@@ -39,7 +40,12 @@ component, a command to a button, from a single offer, with no menu to open.
 
 <!-- No whitespace between the parts, as in the board's. Prettier would add
      some. -->
-{#snippet command(c: DependabotCommand, key: string, item: boolean)}
+{#snippet command(
+  c: DependabotCommand,
+  key: string,
+  item: boolean,
+  bar = false,
+)}
   <!-- prettier-ignore -->
   {#if c.kind === "open"}<button
       type="button"
@@ -60,7 +66,7 @@ component, a command to a button, from a single offer, with no menu to open.
         aria-disabled="true"
         >{c.label}</button
       ></span
-    >{:else if c.printed}<span class="row-action-locked row-action-locked-visible"
+    >{:else if c.printed || item}<span class="row-action-locked row-action-locked-visible"
       ><button
         type="button"
         class={look}
@@ -82,9 +88,10 @@ component, a command to a button, from a single offer, with no menu to open.
         aria-describedby={`${reasonId}-${key}`}
         aria-disabled="true"
         >{c.label}</button
-      ><span class="row-action-locked-hint" aria-hidden="true">i</span
+      >{#if bar}<span class="row-action-locked-hint" aria-hidden="true">i</span
       ><span class="row-action-reason" id={`${reasonId}-${key}`} role="tooltip">{c.reason}</span
-    ></span
+      >{:else}<LockedReason id={`${reasonId}-${key}`} name={c.label} reason={c.reason}
+      />{/if}</span
     >{/if}
 {/snippet}
 
@@ -115,7 +122,7 @@ component, a command to a button, from a single offer, with no menu to open.
   ></span
   >{:else if offer.kind === "split" && offer.recreate}<span class="row-action-group split-button"
     ><span class="split-button-bar"
-      >{@render command(offer.main, "main", false)}<button
+      >{@render command(offer.main, "main", false, true)}<button
         type="button"
         class={outlined ? "row-action split-button-toggle row-action-outlined" : "row-action split-button-toggle"}
         id={offer.toggleId}

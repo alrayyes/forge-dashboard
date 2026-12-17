@@ -9,6 +9,7 @@ own.
 -->
 <script lang="ts">
   import type { RenovateOffer } from "#lib/offers.js";
+  import LockedReason from "./LockedReason.svelte";
   let {
     offer,
     outlined = false,
@@ -44,9 +45,8 @@ own.
     data-own-focus-slot
     ><button type="button" class={look} aria-describedby={reasonId} aria-disabled="true"
       >{offer.label}</button
-    ><span class="row-action-locked-hint" aria-hidden="true">i</span
-    ><span class="row-action-reason" id={reasonId} role="tooltip">{offer.lock}</span
-    ></span
+    ><LockedReason id={reasonId} name={offer.label} reason={offer.lock}
+    /></span
   >{:else}<button
     type="button"
     class={openLook}

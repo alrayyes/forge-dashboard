@@ -49,10 +49,16 @@ export function createFooterButtons() {
         mount(MergeButton, { target: host, props: { offer: printed } }),
       );
     },
-    /** The row's Close for `offer`, as the one element it draws. */
+    /** The row's Close for `offer`, as the one element it draws. A lock with
+     * no note prints its reason, as Merge's does, not behind an info button
+     * the footer's edge could clip. */
     close(offer: CloseOffer): HTMLElement {
+      const printed: CloseOffer =
+        offer.kind === 'locked' && offer.note === undefined
+          ? { ...offer, note: '' }
+          : offer;
       return draw((host) =>
-        mount(CloseButton, { target: host, props: { offer } }),
+        mount(CloseButton, { target: host, props: { offer: printed } }),
       );
     },
     /** The row's queue button for `offer`. */

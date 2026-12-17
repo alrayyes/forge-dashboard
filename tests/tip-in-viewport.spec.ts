@@ -138,6 +138,60 @@ for (const width of [320, 390, 768, 1280]) {
       expect(results.violations).toEqual([]);
     });
 
+    test("a locked Merge's reason opens from its info button, on screen (#5883)", async ({
+      page,
+    }) => {
+      const mergeLocked = {
+        ...releasePR,
+        autoMergeEnabled: false,
+        autoMerge: undefined,
+        behind: false,
+        allowedActions: [
+          {
+            action: 'merge',
+            blocked: { code: 'other', message: 'Two checks are still running' },
+          },
+        ],
+      };
+      const row = await open(page, mergeLocked);
+      const merge = row.getByRole('button', { name: 'Merge', exact: true });
+      const info = row.getByRole('button', { name: 'Why Merge is locked' });
+      await expect(merge).toHaveAttribute('aria-disabled', 'true');
+      await expect(merge).toHaveAccessibleDescription(
+        'Two checks are still running',
+      );
+
+      // Nothing opens on hover.
+      await info.hover();
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+
+      await info.click();
+      await expect(info).toHaveAttribute('aria-expanded', 'true');
+      const words = row.getByRole('status').filter({
+        hasText: 'Two checks are still running',
+      });
+      await expectOnScreen(words);
+      if (width <= 760) {
+        const [bar, box] = [
+          await row.locator('.row-action-bar').boundingBox(),
+          await words.boundingBox(),
+        ];
+        if (!bar || !box) throw new Error('no box');
+        expect(Math.abs(box.x - bar.x)).toBeLessThanOrEqual(1);
+        const target = await info.boundingBox();
+        expect(target?.width).toBeGreaterThanOrEqual(44);
+        expect(target?.height).toBeGreaterThanOrEqual(44);
+      }
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+
+      await page.keyboard.press('Escape');
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+      await expect(info).toBeFocused();
+    });
+
     test("a locked button's reason stays on screen", async ({ page }) => {
       const row = await open(page, lockedPR);
       await row.getByRole('button', { name: 'Update branch' }).focus();

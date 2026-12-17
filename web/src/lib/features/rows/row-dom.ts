@@ -40,7 +40,8 @@ export function unlessRetrySaid<T extends CloseOffer | UpdateBranchOffer>(
     built.some(
       (control) =>
         control.querySelector('.row-action')?.textContent === 'Retry' &&
-        control.querySelector('.row-action-reason')?.textContent === reason,
+        control.querySelector('.row-action-reason, .row-action-reason-text')
+          ?.textContent === reason,
     ) || retrySaidBefore(reason, before);
   return said ? null : offer;
 }
@@ -68,8 +69,9 @@ export function dedupeRetryButtons(statusCell: HTMLElement) {
     const button = locked.querySelector<HTMLButtonElement>('.row-action');
     if (button?.textContent !== 'Retry') continue;
     const reasonText =
-      locked.querySelector<HTMLElement>('.row-action-reason')?.textContent ??
-      '';
+      locked.querySelector<HTMLElement>(
+        '.row-action-reason, .row-action-reason-text',
+      )?.textContent ?? '';
     if (!reasonText) continue;
     if (seenReasons.has(reasonText)) {
       locked.remove();

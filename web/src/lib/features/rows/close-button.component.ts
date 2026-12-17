@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
 import { type CloseOffer, createRowCells } from './index.js';
@@ -49,7 +49,9 @@ function setup() {
   return { draw, find, button: button as (n?: number) => HTMLButtonElement };
 }
 
-const classes = (el: Element) => [...el.children].map((c) => c.className);
+// A component's own style adds a hash class; it is not what is checked.
+const classes = (el: Element) =>
+  [...el.children].map((c) => c.className.replace(/ svelte-\w+/g, ''));
 
 afterEach(() => {
   cells.destroy();
@@ -122,21 +124,28 @@ test('a locked one stays reachable and says why', () => {
   const wrap = find('.row-action-bar > .row-action-locked.close-group');
   expect(classes(wrap)).toEqual([
     'row-action',
-    'row-action-locked-hint',
-    'row-action-reason',
+    'row-action-reason-text',
+    'info',
   ]);
   expect(button().textContent).toBe('Close pull request');
   expect(button().type).toBe('button');
   expect(button().disabled).toBe(false);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  const reason = find('.row-action-reason');
+  const reason = find('.row-action-reason-text');
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
-  expect(reason.getAttribute('role')).toBe('tooltip');
   expect(reason.textContent).toBe('The token may not write here.');
-  const hint = find('.row-action-locked-hint');
-  expect(hint.textContent).toBe('i');
-  expect(hint.getAttribute('aria-hidden')).toBe('true');
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe(
+    'Why Close pull request is locked',
+  );
+  info.click();
+  flushSync();
+  expect(find('[role="status"]').textContent).toContain(
+    'The token may not write here.',
+  );
 });
 
 test('a locked one that can be tried again is a live Retry', () => {
@@ -150,7 +159,7 @@ test('a locked one that can be tried again is a live Retry', () => {
   expect(button().textContent).toBe('Retry');
   expect(button().getAttribute('aria-disabled')).toBeNull();
   expect(button().getAttribute('aria-describedby')).toBe(
-    find('.row-action-reason').id,
+    find('.row-action-reason-text').id,
   );
 });
 

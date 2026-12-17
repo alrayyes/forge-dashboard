@@ -946,7 +946,10 @@ section.board {
    button's reason where it hangs past the last row (#6408). It is lifted only
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
-section.board:has(.row-action-locked:is(:hover, :focus-within)) {
+section.board:has(
+  .row-action-locked:is(:hover, :focus-within),
+  .row-action-locked .info-button[aria-expanded="true"]
+) {
   overflow: visible;
   min-width: 0;
 }
@@ -3155,6 +3158,12 @@ select.col-filter {
   line-height: 1;
   pointer-events: none;
 }
+/* A locked button's reason behind the shared info button (#5883): it sits
+   beside the button, and the words open from it on a tap, never on hover. */
+.row-action-locked:has(> .info) {
+  align-items: center;
+  gap: 2px;
+}
 .row-action-reason {
   position: absolute;
   top: calc(100% + 6px);
@@ -4257,6 +4266,20 @@ footer a.mono:focus-visible {
   .row-action-bar .row-action-group {
     display: flex;
     width: 100%;
+  }
+  /* The explanation behind a locked button's info button lines up with the
+     start of the row, not with the button, so it can't run off the left edge
+     (#5883). The bar is its anchor, the info button's own box steps aside. */
+  .row-action-bar:has(.row-action-locked .info) {
+    position: relative;
+  }
+  .row-action-bar .row-action-locked:has(> .info),
+  .row-action-bar .row-action-locked > .info {
+    position: static;
+  }
+  .row-action-bar .row-action-locked > .info > .info-text {
+    inset-inline: 0 auto;
+    max-inline-size: min(16rem, 100%);
   }
   /* A locked Merge whose reason sits in the status above takes its content
      width like a live one, so Update branch can sit beside it instead of
