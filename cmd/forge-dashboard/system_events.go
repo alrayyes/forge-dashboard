@@ -29,3 +29,14 @@ func serveRecorded(ctx context.Context, sink serverevent.Sink, version string, s
 
 	return err
 }
+
+// recordDraining records that the server was told to stop and has begun to
+// answer /readyz 503 on purpose, so the events after it read as a restart and
+// not as a fault. It happens once a process.
+func recordDraining(ctx context.Context, sink serverevent.Sink, version string) {
+	// The buffer never blocks; the signal has cancelled ctx by now.
+	_ = sink.Record(context.WithoutCancel(ctx), serverevent.Event{
+		Type: serverevent.TypeSystem, Subject: "server", Code: "draining",
+		Attrs: map[string]string{"version": version},
+	})
+}

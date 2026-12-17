@@ -66,6 +66,9 @@ export type FeedPage<S> = {
   sessionExpired(): void;
   streamUrl(url: string): string;
   attachStream(source: EventSource): void;
+  // The server forgot the stream's id (#7762): `reopen` is wanted when a new
+  // stream should open. Returns how to stop listening.
+  streamForgotten?(reopen: () => void): () => void;
   // The server said it is restarting (true), or the stream is back (false).
   // Called only when that changes. A page that doesn't care leaves it out.
   restarting?(on: boolean): void;
@@ -84,6 +87,7 @@ export function createDashboardFeed<S>(
   env: FeedEnv = browser,
 ) {
   let stopped = false;
+  const stopForgotten = page.streamForgotten?.(() => reopenStream());
   // The newest snapshot handed to the page, which a stream event is applied to.
   let current: S | undefined;
   const heard = () => page.heard?.(readIntervalMs / 1000);
@@ -396,6 +400,14 @@ export function createDashboardFeed<S>(
     });
   }
 
+  // The server forgot the stream's id: close the stream and open another.
+  function reopenStream() {
+    if (stopped || !page.hasForges()) return;
+    env.clearTimeout(streamTimer);
+    streamTimer = undefined;
+    openStream();
+  }
+
   // A saved choice that arrives after the first fetch (the server's copy
   // beating a stale cookie) needs the data and the stream redone.
   function draftsChanged() {
@@ -431,6 +443,7 @@ export function createDashboardFeed<S>(
     draftsChanged,
     stop() {
       stopped = true;
+      stopForgotten?.();
       stopShown?.();
       env.clearTimeout(pollTimer);
       env.clearTimeout(streamTimer);

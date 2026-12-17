@@ -109,7 +109,24 @@ type Box = {
 };
 
 // The bar's controls, left to right, as boxes relative to the page.
+// Reads the boxes once two reads in a row agree, so a row still laying out
+// (a control arriving, the bar reflowing) is never measured mid-move.
 async function controls(page: Page, index: number): Promise<Box[]> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const boxes = await readControls(page, index);
+      const now = JSON.stringify(boxes);
+      // An empty bar is a row that has not drawn its controls yet.
+      const settled = boxes.length > 0 && now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
+  return readControls(page, index);
+}
+
+async function readControls(page: Page, index: number): Promise<Box[]> {
   return page.evaluate((i) => {
     const row = document.querySelectorAll('#pr-rows > .row')[i];
     return [
@@ -439,6 +456,32 @@ for (const author of ['renovate[bot]', 'dependabot[bot]']) {
     await expect(bar.getByRole('switch', { name: 'Auto-update' })).toHaveCount(
       0,
     );
+    // The slots come from container-query tracks that settle after the first
+    // paint, and a CI box was read once with the rebase wrapped under the
+    // switch (gap -122.9, #7755). Wait for the row to settle: the boxes stop
+    // moving between two animation frames and the controls are on one line.
+    // A layout that never settles still fails, with the last boxes shown.
+    await expect
+      .poll(
+        async () => {
+          const first = await controls(page, 0);
+          await page.evaluate(
+            () =>
+              new Promise<void>((done) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => done()),
+                ),
+              ),
+          );
+          const again = await controls(page, 0);
+          return JSON.stringify(first) === JSON.stringify(again) &&
+            again.length === 2
+            ? again[1].top === again[0].top
+            : false;
+        },
+        { message: 'the bar settles on one line' },
+      )
+      .toBe(true);
     const boxes = await controls(page, 0);
     // One switch, then the rebase in the primary slot, 4px apart on one
     // line: Auto-merge sits beside it as it does beside any button.

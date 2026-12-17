@@ -12,6 +12,9 @@ answering yet, so rows marked Earlier data may be an earlier answer from 10m
 ago, and no action can run on them until it does." When more than one forge is
 down, the notice names them all.
 
+Pills on a marked row say only "This is an earlier answer" and how long ago.
+The marker holds the full reason.
+
 Just after a restart the notice says instead that the dashboard is starting up
 and the rows are saved until the forge answers.
 

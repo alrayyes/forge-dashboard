@@ -51,6 +51,7 @@ function harness(
   const restarts: boolean[] = [];
   const heard: number[] = [];
   const downs: boolean[] = [];
+  const forgotten: { reopen: () => void } = { reopen: () => {} };
   const state = { draftsQuery: '', forges: true, expired: 0 };
   const Source = class extends FakeSource {
     constructor(url: string) {
@@ -95,6 +96,10 @@ function harness(
       },
       streamUrl: (url) => `${url}#viewer`,
       attachStream: () => {},
+      streamForgotten: (reopen) => {
+        forgotten.reopen = reopen;
+        return () => {};
+      },
       restarting: (on) => restarts.push(on),
       heard: () => heard.push(now),
       streamDown: (down) => downs.push(down),
@@ -128,6 +133,7 @@ function harness(
 
   return {
     feed,
+    forgotten,
     state,
     calls,
     applied,
@@ -518,6 +524,17 @@ describe('the stream', () => {
     h.sources[1].fail();
     await h.advance(2000);
     expect(h.sources).toHaveLength(3);
+  });
+
+  // #7762
+  test('opens a new stream, closing the old one, when the server forgot it', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.forgotten.reopen();
+    expect(h.sources).toHaveLength(2);
+    expect(h.sources[0].closed).toBe(true);
+    expect(h.sources[1].closed).toBe(false);
   });
 
   test('a changed drafts choice reopens the stream and reads again', async () => {

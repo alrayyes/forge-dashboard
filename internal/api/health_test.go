@@ -253,6 +253,19 @@ func TestReadyz_Draining_Answers503AtOnceDespiteACachedPass(t *testing.T) {
 	assert.JSONEq(t, `{"error":"shutting down"}`, body)
 }
 
+func TestDrain_Start_RunsTheHookOnceEvenWhenCalledTwice(t *testing.T) {
+	t.Parallel()
+
+	var drain api.Drain
+	calls := 0
+	drain.OnStart(func() { calls++ })
+
+	drain.Start()
+	drain.Start()
+
+	assert.Equal(t, 1, calls)
+}
+
 func TestHealthz_Draining_StaysLive(t *testing.T) {
 	t.Parallel()
 

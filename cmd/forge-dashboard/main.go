@@ -386,7 +386,7 @@ func run() error {
 	}
 
 	eventsCtx, flushEvents := eventsLifetime(ctx)
-	serverEvents, serverEventLog, err := buildServerEvents(eventsCtx, db, eventLimits)
+	serverEvents, serverEventLog, err := buildServerEvents(eventsCtx, db, eventLimits, processStart)
 	if err != nil {
 		return err
 	}
@@ -441,6 +441,7 @@ func run() error {
 	}
 
 	var drain api.Drain
+	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
 		Drain:          &drain,
 		Version:        version,

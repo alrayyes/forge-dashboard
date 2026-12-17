@@ -19,7 +19,7 @@ func TestBuildServerEvents_ReturnsAStoreThatKeepsWhatItIsGiven(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	events, _, err := buildServerEvents(t.Context(), db, serverevent.DefaultLimits())
+	events, _, err := buildServerEvents(t.Context(), db, serverevent.DefaultLimits(), time.Now())
 	require.NoError(t, err)
 	require.NoError(t, events.Record(t.Context(), serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
 
@@ -55,7 +55,7 @@ func TestBuildServerEvents_FlushesWhatIsLeftWhenTheContextEnds(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	ctx, cancel := context.WithCancel(t.Context())
-	events, _, err := buildServerEvents(ctx, db, serverevent.DefaultLimits())
+	events, _, err := buildServerEvents(ctx, db, serverevent.DefaultLimits(), time.Now())
 	require.NoError(t, err)
 	require.NoError(t, events.Record(ctx, serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
 
@@ -119,7 +119,7 @@ func TestBuildServerEvents_KeepsEventsForTheRetentionItIsGiven(t *testing.T) {
 
 	limits := serverevent.DefaultLimits()
 	limits.Retention = time.Hour
-	_, store, err := buildServerEvents(t.Context(), db, limits)
+	_, store, err := buildServerEvents(t.Context(), db, limits, time.Now())
 	require.NoError(t, err)
 
 	for _, age := range []time.Duration{2 * time.Hour, time.Minute} {
@@ -131,4 +131,20 @@ func TestBuildServerEvents_KeepsEventsForTheRetentionItIsGiven(t *testing.T) {
 	page, err := store.Read(t.Context(), serverevent.Query{})
 	require.NoError(t, err)
 	assert.Len(t, page.Events, 1)
+}
+
+func TestBuildServerEvents_TagsWhatIsRecordedRightAfterTheStart(t *testing.T) {
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "events.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	events, _, err := buildServerEvents(t.Context(), db, serverevent.DefaultLimits(), time.Now())
+	require.NoError(t, err)
+	require.NoError(t, events.Record(t.Context(), serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
+
+	assert.Eventually(t, func() bool {
+		var n int
+
+		return db.QueryRowContext(t.Context(), `SELECT count(*) FROM server_events WHERE attrs LIKE '%"after_start":"true"%'`).Scan(&n) == nil && n == 1
+	}, 5*time.Second, 10*time.Millisecond)
 }

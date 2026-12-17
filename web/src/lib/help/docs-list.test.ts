@@ -79,6 +79,61 @@ describe('an old address', () => {
   });
 });
 
+describe('the old How Merge is held back address', () => {
+  test('moves to the pages that explain a held-back Merge', () => {
+    expect(
+      replacementsFor('how-merge-is-held-back').map((d) => d.slug),
+    ).toEqual([
+      'why-cant-i-merge-this',
+      'what-a-row-offers',
+      'merge-when-checks-pass',
+      'when-an-action-is-refused',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('how-merge-is-held-back')?.kind).toBe('moved');
+  });
+});
+
+describe('the old forge differences address', () => {
+  test('moves to the conflict page and the differences page', () => {
+    expect(replacementsFor('forge-differences').map((d) => d.slug)).toEqual([
+      'when-a-forgejo-conflict-isnt-confirmed',
+      'what-works-differently-on-each-forge',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('forge-differences')?.kind).toBe('moved');
+  });
+});
+
+describe('the old accounts address', () => {
+  test('moves to the ten sign-in and connection pages', () => {
+    expect(replacementsFor('accounts').map((d) => d.slug)).toHaveLength(10);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('accounts')?.kind).toBe('moved');
+  });
+});
+
+describe('the old rate limits address', () => {
+  test('moves to the four rate limit pages', () => {
+    expect(replacementsFor('rate-limits').map((d) => d.slug)).toEqual([
+      'why-the-forge-limits-your-requests',
+      'read-the-rate-limit-gauges',
+      'when-the-rate-limit-is-reached',
+      'the-reserve-for-your-own-actions',
+    ]);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('rate-limits')?.kind).toBe('moved');
+  });
+});
+
 describe('the legacy pages', () => {
   test('are not also pages of the new layout', () => {
     const written = new Set(USER_DOCS.map((d) => d.slug));

@@ -45,9 +45,9 @@ describe('the docs list', () => {
   test('gives each doc its slug, title, description, headings and text', async () => {
     const md =
       '# Accounts\n\nSign `in` with a [passkey](webhooks.md).\n\n## API tokens\n\n```sh\ncurl example\n```\n\n### `a_b` & more\n\n## API tokens\n';
-    const [doc] = await docsIndex({ accounts: md });
+    const [doc] = await docsIndex({ webhooks: md });
     expect(doc).toEqual({
-      slug: 'accounts',
+      slug: 'webhooks',
       title: expect.any(String),
       description: expect.any(String),
       headings: [
@@ -83,7 +83,7 @@ describe('the docs list', () => {
 describe('a link in a doc', () => {
   test.each([
     ['#errors', '#errors'],
-    ['rate-limits.md', '/help/rate-limits'],
+    ['webhooks.md', '/help/webhooks'],
     ['./webhooks.md#polling-only', '/help/webhooks#polling-only'],
     ['https://example.com/x', 'https://example.com/x'],
   ])('%s goes to %s', (href, to) => {

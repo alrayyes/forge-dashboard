@@ -44,7 +44,7 @@ echo "$manifest]" >"$work/lhci/manifest.json"
 full="$work/full"
 GO_JUNIT="$work/junit.xml" COVERAGE_OUT="$work/coverage.out" E2E_JUNIT="$work/e2e.xml" LHCI_DIR="$work/lhci" \
   "$root/scripts/build-reports.sh" "$full"
-for f in index.html tests/index.html tests/unit.xml tests/e2e.xml coverage/index.html \
+for f in index.html tests/index.html tests/unit.xml tests/e2e.xml \
   coverage/coverage.xml coverage/coverage.out lighthouse/index.html lighthouse/report.html lighthouse/report.json \
   lighthouse/login.report.html lighthouse/login.report.json lighthouse/issues.report.html \
   lighthouse/issues.report.json lighthouse/home.report.html lighthouse/home.report.json; do

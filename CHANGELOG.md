@@ -1,5 +1,65 @@
 # Changelog
 
+## [18.56.1](https://github.com/alrayyes/forge-dashboard/compare/v18.56.0...v18.56.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* confirm a refused conflict before answering ([#7782](https://github.com/alrayyes/forge-dashboard/issues/7782)) ([e6bfba1](https://github.com/alrayyes/forge-dashboard/commit/e6bfba17d287d28b664c70c76239286fd023c424))
+
+## [18.56.0](https://github.com/alrayyes/forge-dashboard/compare/v18.55.1...v18.56.0) (2026-12-17)
+
+
+### Features
+
+* tag events recorded soon after a start ([#7780](https://github.com/alrayyes/forge-dashboard/issues/7780)) ([ac2205e](https://github.com/alrayyes/forge-dashboard/commit/ac2205e3db2d525e48319f7aebf9861eb92d9f0f))
+
+
+### Bug Fixes
+
+* **web:** open a new stream when the server forgot the stream id ([#7779](https://github.com/alrayyes/forge-dashboard/issues/7779)) ([6537849](https://github.com/alrayyes/forge-dashboard/commit/6537849f6ace2946d82690236a022f9f5c06a281))
+
+## [18.55.1](https://github.com/alrayyes/forge-dashboard/compare/v18.55.0...v18.55.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* list a subject's checks once for all streams ([#7778](https://github.com/alrayyes/forge-dashboard/issues/7778)) ([621b02f](https://github.com/alrayyes/forge-dashboard/commit/621b02fe02554a4e01ea4e137b03315c6985316f))
+
+## [18.55.0](https://github.com/alrayyes/forge-dashboard/compare/v18.54.2...v18.55.0) (2026-12-17)
+
+
+### Features
+
+* record a draining system event ([#7776](https://github.com/alrayyes/forge-dashboard/issues/7776)) ([80dcf1e](https://github.com/alrayyes/forge-dashboard/commit/80dcf1ea269a45caccab38103f019c8650e4b275))
+
+
+### Bug Fixes
+
+* log the drain readyz 503 at info ([#7774](https://github.com/alrayyes/forge-dashboard/issues/7774)) ([ecc6fce](https://github.com/alrayyes/forge-dashboard/commit/ecc6fce23cb89fe3e930fea3bbc9e0a81f0cba67))
+
+## [18.54.2](https://github.com/alrayyes/forge-dashboard/compare/v18.54.1...v18.54.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* name a watch for a dropped stream stream_unknown ([#7772](https://github.com/alrayyes/forge-dashboard/issues/7772)) ([f3c16a1](https://github.com/alrayyes/forge-dashboard/commit/f3c16a1af7ae3e74274bb75826ee1b1f57819f3b))
+* **web:** say earlier data briefly on the state pills of a row ([#7773](https://github.com/alrayyes/forge-dashboard/issues/7773)) ([c2b9b58](https://github.com/alrayyes/forge-dashboard/commit/c2b9b58e97fcece20d9dc18afa9b8d38c5163f73))
+
+## [18.54.1](https://github.com/alrayyes/forge-dashboard/compare/v18.54.0...v18.54.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **dashboard:** read recent closes first ([#7764](https://github.com/alrayyes/forge-dashboard/issues/7764)) ([c20c0f9](https://github.com/alrayyes/forge-dashboard/commit/c20c0f9b1da0adf8135036bd527d87bf48c3fc32))
+
+## [18.54.0](https://github.com/alrayyes/forge-dashboard/compare/v18.53.1...v18.54.0) (2026-12-17)
+
+
+### Features
+
+* **api:** a filtered spec for the SDKs ([#7756](https://github.com/alrayyes/forge-dashboard/issues/7756)) ([5bc8ffc](https://github.com/alrayyes/forge-dashboard/commit/5bc8ffc9afad16ed97fc7773ca3c9c9714e82105))
+
 ## [18.53.1](https://github.com/alrayyes/forge-dashboard/compare/v18.53.0...v18.53.1) (2026-12-17)
 
 

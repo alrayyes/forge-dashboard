@@ -220,6 +220,39 @@ func TestAccessLog_5xxStatus_LogsAtError(t *testing.T) {
 	assert.Contains(t, logged, "status=500")
 }
 
+// A restart drains: /readyz answers 503 on purpose, so the line says so at
+// Info instead of reading as a failure in the server events.
+func TestAccessLog_ReadyzWhileDraining_LogsAtInfo(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+
+	var drain api.Drain
+	drain.Start()
+	srv := httptest.NewServer(api.NewMux(api.Deps{Version: testVersion, Drain: &drain}))
+	t.Cleanup(srv.Close)
+
+	code, _ := getBody(t, srv.URL+"/readyz")
+	require.Equal(t, http.StatusServiceUnavailable, code)
+
+	logged := logs.String()
+	assert.Contains(t, logged, "level=INFO")
+	assert.Contains(t, logged, "status=503")
+}
+
+// A 503 from /readyz outside a drain is a real fault and stays an error.
+func TestAccessLog_ReadyzNotDraining_StillLogsAtError(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+
+	srv := httptest.NewServer(api.NewMux(api.Deps{
+		Version: testVersion, Database: slowDB{}, ReadyProbeTimeout: 20 * time.Millisecond, Drain: &api.Drain{},
+	}))
+	t.Cleanup(srv.Close)
+
+	code, _ := getBody(t, srv.URL+"/readyz")
+	require.Equal(t, http.StatusServiceUnavailable, code)
+
+	assert.Contains(t, logs.String(), "level=ERROR")
+}
+
 // A page polls /api/v1/status from every open tab, and it needs no sign-in, so
 // it gets the probes' treatment: Debug on a normal answer.
 func TestAccessLog_Status_SuppressedAtDefaultInfoLevel(t *testing.T) {

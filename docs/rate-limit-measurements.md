@@ -1,7 +1,8 @@
 # Rate limit measurements
 
 Notes for contributors: the table that keeps every REST read in step with the
-code, and the measurements behind the figures in [Rate limits](rate-limits.md).
+code, and the measurements behind the figures in
+[How the dashboard spends a forge request budget](design/forge-request-budget.md).
 Help does not ship this page. It names no real account or repository, so it
 can stay in a public repo.
 

@@ -29,6 +29,7 @@ const (
 // traffic first. The zero value isn't draining.
 type Drain struct {
 	started atomic.Bool
+	onStart func()
 
 	mu       sync.Mutex
 	streams  chan struct{}
@@ -65,8 +66,20 @@ func (d *Drain) StopStreams() {
 	})
 }
 
-// Start marks the server as shutting down. It's safe to call twice.
-func (d *Drain) Start() { d.started.Store(true) }
+// OnStart sets what runs once, the first time Start is called, such as
+// recording that the drain began. Set it before the server runs.
+func (d *Drain) OnStart(f func()) { d.onStart = f }
+
+// Start marks the server as shutting down. It's safe to call twice: the hook
+// from OnStart runs on the first call only.
+func (d *Drain) Start() {
+	if d.started.Swap(true) {
+		return
+	}
+	if d.onStart != nil {
+		d.onStart()
+	}
+}
 
 func (d *Drain) active() bool { return d != nil && d.started.Load() }
 

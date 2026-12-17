@@ -135,15 +135,25 @@ func openCheckFeed(t *testing.T, source *checkFeedSource) (*checkFeed, string) {
 // watch posts a watch and answers the status code.
 func (f *checkFeed) watch(t *testing.T, body string) int {
 	t.Helper()
+	status, _ := f.watchBody(t, body)
+
+	return status
+}
+
+// watchBody posts a watch and answers the status code and the JSON body.
+func (f *checkFeed) watchBody(t *testing.T, body string) (int, map[string]any) {
+	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, f.srvURL+"/api/v1/dashboard/stream/watch", strings.NewReader(body))
 	require.NoError(t, err)
 	req.AddCookie(f.cookie)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := testClient(t).Do(req)
 	require.NoError(t, err)
-	require.NoError(t, resp.Body.Close())
+	defer func() { require.NoError(t, resp.Body.Close()) }()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
 
-	return resp.StatusCode
+	return resp.StatusCode, out
 }
 
 // nextRun answers the next "run" event on the stream.
@@ -459,6 +469,28 @@ func TestCheckStream_UnknownStreamIs404(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, status)
 }
 
+func TestCheckStream_UnknownStreamSaysStreamUnknown(t *testing.T) {
+	t.Parallel()
+
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	_, body := feed.watchBody(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
+
+	assert.Equal(t, "stream_unknown", body["code"])
+}
+
+func TestCheckStream_ARefusedSubjectCarriesNoStreamUnknownCode(t *testing.T) {
+	t.Parallel()
+
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+	subject := `{"kind":"main_branch","forge":"github","fullName":"a/b"}`
+	many := strings.TrimSuffix(strings.Repeat(subject+",", 9), ",")
+
+	_, body := feed.watchBody(t, `{"streamId":"`+watchedStreamID+`","subjects":[`+many+`]}`)
+
+	assert.NotContains(t, body, "code")
+}
+
 func TestCheckStream_RefusesMoreSubjectsThanTheCap(t *testing.T) {
 	t.Parallel()
 
@@ -547,4 +579,64 @@ func TestCheckStream_AnotherRoutes404StaysAWarning(t *testing.T) {
 	require.NoError(t, resp.Body.Close())
 
 	assert.Regexp(t, `level=WARN msg="http request" method=GET path=/api/v1/dashboard/stream/nothing status=404`, logs.String())
+}
+
+const secondStreamID = "7c2e9a41-3b8d-4f6a-8d15-9e0b4c7a2f63"
+
+// openSecondStream opens another dashboard stream on the same server, as a
+// second tab or a reconnecting page does.
+func (f *checkFeed) openSecondStream(t *testing.T) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, f.srvURL+"/api/v1/dashboard/stream?sid="+secondStreamID, nil)
+	require.NoError(t, err)
+	req.AddCookie(f.cookie)
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	go readNamedEvents(bufio.NewReader(resp.Body), make(chan sseEvent, 16))
+}
+
+func TestCheckStream_TwoStreamsWatchingOnePullRequestShareOneListing(t *testing.T) {
+	t.Parallel()
+	gate := make(chan struct{})
+	source := &checkFeedSource{}
+	source.byCall = func(int64) []dashboard.Check {
+		<-gate
+
+		return []dashboard.Check{{Name: "build", Status: dashboard.CheckStatusCompleted, Conclusion: dashboard.CheckConclusionSuccess}}
+	}
+	feed, _ := openCheckFeed(t, source)
+	feed.openSecondStream(t)
+
+	require.Equal(t, http.StatusNoContent, feed.watch(t, watchPR))
+	secondWatch := strings.Replace(watchPR, watchedStreamID, secondStreamID, 1)
+	require.Equal(t, http.StatusNoContent, feed.watch(t, secondWatch))
+	require.Eventually(t, func() bool { return source.lists.Load() >= 1 }, pollBudget, 5*time.Millisecond)
+	time.Sleep(100 * time.Millisecond)
+	close(gate)
+
+	assert.EqualValues(t, 1, source.lists.Load())
+}
+
+func TestCheckStream_ARefreshIsNeverHandedAReadThatStartedBeforeIt(t *testing.T) {
+	t.Parallel()
+	gate := make(chan struct{})
+	source := &checkFeedSource{}
+	source.byCall = func(int64) []dashboard.Check {
+		<-gate
+
+		return nil
+	}
+	feed, _ := openCheckFeed(t, source)
+	feed.openSecondStream(t)
+
+	require.Equal(t, http.StatusNoContent, feed.watch(t, watchPR))
+	require.Eventually(t, func() bool { return source.lists.Load() >= 1 }, pollBudget, 5*time.Millisecond)
+	refreshing := strings.Replace(watchPR, watchedStreamID, secondStreamID, 1)
+	refreshing = strings.Replace(refreshing, `"subjects"`, `"refresh":true,"subjects"`, 1)
+	require.Equal(t, http.StatusNoContent, feed.watch(t, refreshing))
+
+	assert.Eventually(t, func() bool { return source.lists.Load() == 2 }, pollBudget, 5*time.Millisecond)
+	close(gate)
 }

@@ -93,8 +93,8 @@ test.describe('pull request close button', () => {
 
   // mergeStatus: 'blocked' throughout — Close is offered regardless of
   // mergeability (a PR that can't be merged is often exactly the one that
-  // needs closing), but only in the pop-up: never as a standalone row
-  // button.
+  // needs closing), but only in the pop-up. The one row button it gets is on
+  // an empty pull request, where nothing is left to merge.
   test('Close is not a standalone row button, even when the pull request cannot be merged', async ({
     page,
   }) => {

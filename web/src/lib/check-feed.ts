@@ -50,11 +50,25 @@ export type FeedSource = {
 type Options = {
   newId?: () => string;
   // Posts the watch body and answers the HTTP status.
-  post?: (body: string) => Promise<number>;
+  // A bare status, or the status with the error body's `code`.
+  post?: (body: string) => Promise<number | WatchAnswer>;
+  // Places the wait before a new stream is opened, as setTimeout does.
+  schedule?: (fn: () => void, ms: number) => void;
+  random?: () => number;
   unauthorized?: () => void;
   // How long refresh() waits for the list before giving up.
   timeoutMs?: number;
 };
+
+type WatchAnswer = { status: number; code?: string };
+
+// The refusal that says the server has no stream by this id, as after a
+// restart (#7762). Only this code means "open a new stream".
+const STREAM_UNKNOWN = 'stream_unknown';
+// The wait before a new stream starts at this ceiling, doubles, and stops at
+// the cap. Each wait is a random part of the ceiling, so open tabs spread out.
+const RESUBSCRIBE_BASE_MS = 1000;
+const RESUBSCRIBE_CAP_MS = 30000;
 
 const WATCH_URL = '/api/v1/dashboard/stream/watch';
 const DOWN = 'the live connection is down';
@@ -88,13 +102,20 @@ function messageOf(held: Map<string, Held>): CheckFeedMessage {
 const keyOf = (s: Subject) =>
   `${s.kind}|${s.forge}|${s.fullName}|${s.number ?? 0}`;
 
-async function postWatch(body: string): Promise<number> {
+async function postWatch(body: string): Promise<WatchAnswer> {
   const response = await fetch(WATCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
   });
-  return response.status;
+  if (response.status !== 404) return { status: response.status };
+  const error = (await response.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  return {
+    status: 404,
+    ...(typeof error?.code === 'string' ? { code: error.code } : {}),
+  };
 }
 
 export function createCheckFeed({
@@ -102,8 +123,13 @@ export function createCheckFeed({
   post = postWatch,
   unauthorized = goToSignIn,
   timeoutMs = 10000,
+  schedule = (fn, ms) => void setTimeout(fn, ms),
+  random = Math.random,
 }: Options = {}) {
-  const streamId = newId();
+  let streamId = newId();
+  const resubscribers = new Set<() => void>();
+  let resubscribeTries = 0;
+  let resubscribing = false;
   const subjects = new Map<string, Subject>();
   const listeners = new Map<string, Set<Listener>>();
   // Refreshes waiting on an answer, apart from the dialogs that watch: a
@@ -241,8 +267,11 @@ export function createCheckFeed({
     }
     const since = opened;
     let status = 0;
+    let code: string | undefined;
     try {
-      status = await post(body);
+      const answer = await post(body);
+      if (typeof answer === 'number') status = answer;
+      else ({ status, code } = answer);
     } catch {
       // Treated as a refusal below.
     }
@@ -250,8 +279,31 @@ export function createCheckFeed({
       unauthorized();
       return;
     }
-    if (status === 404 && since === opened) gone = true;
+    if (status === 404 && since === opened) {
+      gone = true;
+      if (code === STREAM_UNKNOWN) resubscribe();
+    }
+    if (status === 204) resubscribeTries = 0;
     if (status !== 204) doubt();
+  }
+
+  // The server forgot this stream. After a random, growing wait, the page's
+  // stream owner opens a new one under a new id, which posts the watch again.
+  function resubscribe() {
+    if (resubscribing) return;
+    resubscribing = true;
+    const ceiling = Math.min(
+      RESUBSCRIBE_CAP_MS,
+      RESUBSCRIBE_BASE_MS * 2 ** resubscribeTries++,
+    );
+    schedule(
+      () => {
+        resubscribing = false;
+        streamId = newId();
+        for (const reopen of [...resubscribers]) reopen();
+      },
+      Math.round(random() * ceiling),
+    );
   }
 
   function send(refresh: boolean) {
@@ -276,6 +328,13 @@ export function createCheckFeed({
     // connection a watch is for.
     streamUrl(url: string): string {
       return `${url}${url.includes('?') ? '&' : '?'}sid=${streamId}`;
+    },
+
+    // Called when a new stream is wanted, after streamUrl has a new id. The
+    // owner closes the old stream and opens another. Returns how to stop.
+    onResubscribe(reopen: () => void): () => void {
+      resubscribers.add(reopen);
+      return () => resubscribers.delete(reopen);
     },
 
     // Follows the stream's events. The server forgets a watch when its

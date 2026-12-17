@@ -89,6 +89,27 @@ func TestServerEvents_RoutineProbesAreNotRecorded(t *testing.T) {
 	assert.Empty(t, sink.events(), "a probe the page polls all day would fill the bound with nothing")
 }
 
+func TestServerEvents_ReadyzWhileDraining_IsRecordedAsInfo(t *testing.T) {
+	t.Parallel()
+
+	sink := &eventSink{}
+	drain := &api.Drain{}
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+		func(d *api.Deps) { d.ServerEvents = sink; d.Drain = drain })
+	drain.Start()
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/readyz", nil)
+	require.NoError(t, err)
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+	require.Equal(t, http.StatusServiceUnavailable, res.StatusCode)
+
+	events := sink.events()
+	require.Len(t, events, 1)
+	assert.Equal(t, serverevent.SeverityInfo, events[0].Severity, "a planned restart isn't a failure")
+}
+
 func TestServerEvents_WhatIsRecordedFollowsTheRouteAndTheOutcome(t *testing.T) {
 	t.Parallel()
 

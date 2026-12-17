@@ -1000,6 +1000,10 @@ and the cost are in
   probes and the cookie-only filter state), or a place on the list of tools
   still to come in `internal/api/mcp_operations.go`. Tools arrive in small pull
   requests, one resource each.
+- **The SDK spec is a filtered copy.** `internal/sdkspec` drops every
+  operation marked `x-sdk-excluded` from `api/openapi.yaml` and writes
+  `api/openapi.sdk.yaml`, which the SDKs fetch and the dispatch workflow
+  watches. A browser-only change therefore releases no SDK.
 - **One Go binary.** The frontend, SvelteKit, is embedded into
   the binary with `//go:embed`; a released binary needs nothing but
   `go build` to run. Building from source needs one extra step first,
@@ -1047,8 +1051,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   button you pressed) and repo, and `GET /api/v1/stats/forge-api` serves the
   rows for your own credentials. The counters are in memory and restart at
   zero. A key carries no user id, only a label for the account or App
-  installation. [Rate limits](docs/rate-limits.md#reading-the-stats) says how
-  to read them.
+  installation.
+  [The request budget notes](docs/design/forge-request-budget.md#reading-the-stats)
+  says how to read them.
 - **Modules taken out of `Dashboard.svelte`.**
   `web/src/lib/page-subscriptions.ts` holds two: the redraw on a time zone
   change (`redrawOnTimezoneChange`) and the once-a-second tick

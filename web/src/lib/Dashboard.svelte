@@ -98,6 +98,7 @@
     wireFilterControls,
     loadServerCopy,
     createToggles,
+    createRefsSegment,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -164,8 +165,9 @@
     createRowParts,
     createBoardDraw,
     createBoardFactory,
+    createAroundDraw,
+    createBoardShown,
     createRevealRow,
-    type Drawn,
     createDialogHeader,
     holderNote,
     type QueueOffer,
@@ -232,7 +234,6 @@
   import type { Loose } from "#lib/data/api.js";
 
   import { liveFacts } from "#lib/forge-starting.js";
-  import { renderShownCount } from "#lib/shown-count.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
@@ -578,8 +579,8 @@
         sessionExpired: goToSignIn,
         ...connection.hooks,
         streamUrl: (url) => checkFeed.streamUrl(url),
-        attachStream: (source) =>
-          checkFeed.attach(source as unknown as FeedSource),
+        attachStream: (s) => checkFeed.attach(s as unknown as FeedSource),
+        streamForgotten: (reopen) => checkFeed.onResubscribe(reopen),
       },
     });
     const feed = reads.feed;
@@ -1660,47 +1661,29 @@
     }
 
     // ---- the boards, in features/rows ----
-    // Around one draw of the pull request list: a locked row's unlock is
-    // watched from before it, and the chips are fitted before anything reads
-    // the new rows' places: keepFocusAcross puts the reader back as soon as
-    // this returns, and a wrap found a frame later would move the rows under
-    // them (#4971).
-    function aroundDraw(isPR: boolean, container: HTMLElement) {
-      if (!isPR) return () => {};
-      const watch = unlock.before(container);
-      return () => {
-        fitArmedChips(container);
-        unlock.after(container, watch);
-        unlock.drawn(container);
-        renderEarlierData();
-      };
-    }
+    // Around one draw of the pull request list (#4971).
+    const aroundDraw = createAroundDraw({
+      unlock,
+      fitChips: fitArmedChips,
+      renderEarlierData,
+    });
 
     // What the page shows about a list once it is drawn.
-    function boardShown(
-      { isPR, idPrefix, container, items, visible }: Drawn,
-      setNoResults: (none: boolean) => void,
-      emptyId: string,
-    ) {
-      const emptyEl = document.getElementById(emptyId);
-      if (emptyEl) emptyEl.hidden = items.length !== 0;
-      setNoResults(visible.length === 0 && items.length !== 0);
-
-      if (isPR === pullsView) {
-        visibleResultCount = visible.length;
-        visibleRows = visible;
-        bulkActions.setRows(visible as PullRequestItem[]);
-        hiddenPulls.refilter();
-        rowFolds.drawn();
-        rowFolds.watchFor(view, isPR, container, items);
-        updateBulkButtons();
-      }
-      const count = document.getElementById(`${idPrefix}-count`);
-      // Only the issues board still has a header count; the pull request
-      // boards leave it to the result bar below (#4788).
-      if (count) renderShownCount(count, visible.length, items.length);
-      if (isPR === pullsView) bar.renderResultBar(visible.length, items.length);
-    }
+    const boardShown = createBoardShown({
+      pullsView: () => pullsView,
+      view: () => view,
+      setVisible: (rows) => {
+        visibleResultCount = rows.length;
+        visibleRows = rows;
+      },
+      setBulkRows: (rows) => bulkActions.setRows(rows as PullRequestItem[]),
+      refilterHidden: () => hiddenPulls.refilter(),
+      foldsDrawn: () => rowFolds.drawn(),
+      foldsWatch: (v, isPR, container, items) =>
+        rowFolds.watchFor(v, isPR, container, items),
+      updateBulkButtons,
+      renderResultBar: (visible, total) => bar.renderResultBar(visible, total),
+    });
 
     const createBoard = createBoardFactory({
       ...createBoardDraw({
@@ -1839,13 +1822,6 @@
     };
     toggles.syncQuickPills();
 
-    function pickGroup() {
-      return Filters.pickGroup(sharedState, pullsView);
-    }
-    function refsKey() {
-      return Filters.refsKey(pullsView);
-    }
-
     // ---- segmented filters: auto-merge (#1455) and refs ----
     // On and Off filter on what the forge says; the choice is the pull request
     // board's own (sharedState.pr), so it combines with a quick pill.
@@ -1860,13 +1836,15 @@
     );
     // Pull requests: references (or closes) an issue or not. Issues: has a
     // referencing (or closing) pull request or not.
+    const refsSegment = createRefsSegment({
+      sharedState,
+      pulls: () => pullsView,
+    });
     const syncRefs = toggles.wireSegment(
       "refs-group",
       "ref",
-      () => pickGroup()[refsKey()],
-      (v) => {
-        setSegment(sharedState, pullsView ? "pr" : "issue", refsKey(), v);
-      },
+      refsSegment.get,
+      refsSegment.set,
       () => {
         prBoard.resetPage();
         issueBoard.resetPage();

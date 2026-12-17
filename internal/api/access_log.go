@@ -30,7 +30,7 @@ import (
 // open, or reconnects, in a tab nobody is looking at), and neither is the
 // presence report, which says whether anyone is, nor a read
 // the page marks as its own timer (X-Background-Read).
-func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next http.Handler) http.Handler {
+func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain *Drain, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
@@ -53,7 +53,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 		}
 
 		duration := time.Since(start)
-		level := accessLogLevel(r.URL.Path, rec.status)
+		level := accessLogLevel(r.URL.Path, rec.status, drain.active())
 
 		attrs := []any{
 			"method", r.Method,
@@ -78,6 +78,9 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 // streamWatchPath is where a page tells its open stream what to watch.
 const streamWatchPath = "/api/v1/dashboard/stream/watch"
 
+// readyzPath is the readiness probe the drain answers 503 on purpose.
+const readyzPath = "/readyz"
+
 // accessLogLevel picks the level a request's own outcome earns: 5xx is a
 // real failure, 4xx is a client-caused rejection worth noticing but not
 // alarming over, everything else is routine. /healthz, /readyz and
@@ -86,8 +89,12 @@ const streamWatchPath = "/api/v1/dashboard/stream/watch"
 // probes hit them constantly, and logging that at Info would drown out
 // everything real. A genuine failure there still surfaces at its own level,
 // unchanged.
-func accessLogLevel(path string, status int) slog.Level {
+func accessLogLevel(path string, status int, draining bool) slog.Level {
 	switch {
+	case draining && path == readyzPath && status == http.StatusServiceUnavailable:
+		// Told to stop, the server answers 503 on purpose so a router stops
+		// sending traffic. That's the plan working, not a failure (#7762).
+		return slog.LevelInfo
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
 	case path == streamWatchPath && status == http.StatusNotFound:
@@ -96,7 +103,7 @@ func accessLogLevel(path string, status int) slog.Level {
 		return slog.LevelInfo
 	case status >= http.StatusBadRequest:
 		return slog.LevelWarn
-	case path == "/healthz" || path == "/readyz" || path == "/api/v1/status":
+	case path == "/healthz" || path == readyzPath || path == "/api/v1/status":
 		return slog.LevelDebug
 	default:
 		return slog.LevelInfo

@@ -26,7 +26,7 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
 on the setup page the board sends you to
-([first-login setup](docs/accounts.md#first-login-setup)). Settings keeps the
+([set up your board](docs/set-up-your-board.md)). Settings keeps the
 other credential options. On the next run, export the same key again:
 a new one can't decrypt the credentials saved in the volume. The full command
 with hardening flags, building from source and the health check are in
@@ -169,7 +169,8 @@ pull request state, so the app needs the server to be reachable.
   sensible default for a secret like this one.
 - You configure your forge credentials from the
   Settings page after registering — see
-  [Credentials](docs/accounts.md#credentials) for exactly which permissions to
+  [Connect GitHub](docs/connect-github.md) and
+  [Connect Forgejo](docs/connect-forgejo.md) for exactly which permissions to
   grant. Nothing forge-related needs setting before
   the process starts.
 - **Optional: advisories.** Read-only access is enough. A GitHub credential
@@ -239,10 +240,6 @@ site opens in a new tab, and says so with an icon and, for a screen reader,
 "(opens in a new tab)".
 The footer and menu don't link to it yet.
 
-- [Pull request actions](docs/pull-request-actions.md): what a row offers, and
-  why a blocked action is blocked.
-- [How Merge is held back](docs/how-merge-is-held-back.md): what each block
-  means, what an armed pull request does, and what waiting and stopped mean.
 - [Pull request pages](docs/pull-request-pages.md): the details pop-up, the
   Releases and Bots pages and hiding one pull request.
 - [Issues](docs/issues.md): the issues page and the settings that hide issues.
@@ -254,11 +251,21 @@ The footer and menu don't link to it yet.
   phone.
 - [API](docs/api.md): the HTTP endpoints, the OpenAPI contract, and the MCP
   endpoint.
-- [Rate limits](docs/rate-limits.md): why a forge is rate limited, what the
-  dashboard does meanwhile, and what to change.
-- [Accounts](docs/accounts.md): passkey login and, once you allow it in
-  Settings, sign-in with a connected GitHub or Forgejo account. API tokens and
-  the forge credentials, including linking an account over OAuth.
+- Rate limits: [why a forge limits your requests](docs/why-the-forge-limits-your-requests.md),
+  [how to read the gauges](docs/read-the-rate-limit-gauges.md),
+  [what to do when the limit is reached](docs/when-the-rate-limit-is-reached.md)
+  and [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
+- Accounts and sign-in:
+  [sign in with a passkey](docs/sign-in-with-a-passkey.md),
+  [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),
+  [set up your board](docs/set-up-your-board.md),
+  [connect GitHub](docs/connect-github.md),
+  [connect Forgejo](docs/connect-forgejo.md),
+  [disconnect a forge](docs/disconnect-a-forge.md),
+  [move to another Forgejo instance](docs/move-to-another-forgejo-instance.md),
+  [sign in with a forge account](docs/sign-in-with-a-forge-account.md),
+  [use an API token](docs/use-an-api-token.md) and
+  [connect an AI client](docs/connect-an-ai-client.md).
 - [Configuration](docs/configuration.md): every environment variable, how repositories
   are discovered and the GitHub App option.
 - [Set up a GitHub App](docs/github-app.md): create the App, set every
@@ -271,8 +278,10 @@ The footer and menu don't link to it yet.
   links to.
 - [Webhooks](docs/webhooks.md): how the dashboard registers and repairs its own
   forge webhooks, and the checks it runs.
-- [What a forge can't do](docs/forge-differences.md): where GitHub and Forgejo
-  differ, and what the dashboard does instead.
+- [What works differently on each forge](docs/what-works-differently-on-each-forge.md):
+  where GitHub and Forgejo differ, and what the dashboard does instead.
+- [When a Forgejo conflict isn't confirmed](docs/when-a-forgejo-conflict-isnt-confirmed.md):
+  why Forgejo can only guess at a conflict, and what settles it.
 - [Error pages](docs/error-pages.md): the app's own 404 and 500 pages and what they
   show.
 - [Component catalogue](docs/storybook.md): the Storybook stories, and the

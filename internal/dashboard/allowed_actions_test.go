@@ -245,7 +245,7 @@ func TestAllowedActions_HeldRunsOnAMergeablePullRequest_DoNotLockMerge(t *testin
 }
 
 // Waiting for CI is the headline alone, armed or not: how Merge unlocks is
-// explained in docs/how-merge-is-held-back.md (#4672).
+// explained in docs/why-cant-i-merge-this.md (#4672).
 func TestAllowedActions_ChecksPendingNextDependsOnAutoMerge(t *testing.T) {
 	t.Parallel()
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -43,6 +44,9 @@ func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
 	if w.command != "" {
 		attrs["command"] = w.command
 	}
+	if w.operation == "update_branch" && w.err != nil {
+		attrs["conflict_named"] = strconv.FormatBool(namedConflict(w.err))
+	}
 	e := serverevent.Event{
 		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityInfo,
 		Subject: w.operation, Code: "done", Attrs: attrs,
@@ -51,4 +55,11 @@ func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
 		e.Severity, e.Code = serverevent.SeverityWarn, "failed"
 	}
 	_ = deps.ServerEvents.Record(ctx, e)
+}
+
+// namedConflict says whether a refusal named a merge conflict itself.
+func namedConflict(err error) bool {
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+
+	return ok && clientErr.ConflictNamed
 }

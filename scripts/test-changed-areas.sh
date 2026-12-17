@@ -30,7 +30,7 @@ check() {
 check "prose" "README.md"
 check "prose" "docs/design/README.md"
 # Help builds its pages from the docs.
-check "web image e2e prose" "docs/accounts.md"
+check "web image e2e prose" "docs/webhooks.md"
 check "prose" "styles/Vale/style.yml"
 check "prose" ".github/vale/Dockerfile"
 check "prose" ".github/ltex/Dockerfile"

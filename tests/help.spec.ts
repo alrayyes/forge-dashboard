@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { OLD_ADDRESSES, USER_DOCS } from '../web/src/lib/help/docs-list';
 import { test } from './server-fixture';
+
+// The first two pages of the Merge group, read from the list the Help index
+// is built from, so retiring or renaming a page never edits this spec.
+const [mergeFirst, mergeSecond] = USER_DOCS.filter((d) => d.group === 'merge');
+const mergeFirstPath = `/help/${mergeFirst.slug}`;
+// A retired page keeps an address that points at its replacements, and that
+// page needs the same checks as a written one.
+const [oldAddress] = Object.keys(OLD_ADDRESSES);
 
 // Help's pages are prerendered and drawn by the browser: routing without a
 // session, client-side moves, what the network is asked for, anchor scrolling,
@@ -36,26 +45,24 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     await page.goto('/help');
     await expect(page.locator('.legal-header h1')).toHaveText('Help');
-    await page.getByRole('link', { name: /^Rate limits/ }).click();
-    await expect(page).toHaveURL(/\/help\/rate-limits$/);
+    await page.getByRole('link', { name: /^Webhooks/ }).click();
+    await expect(page).toHaveURL(/\/help\/webhooks$/);
 
     // A link between docs opens in Help, in the same tab.
-    await page.goto('/help/how-merge-is-held-back');
+    await page.goto(`/help/${mergeSecond.slug}`);
     await page
       .locator('.legal-body')
-      .getByRole('link', { name: 'Pull request actions' })
+      .getByRole('link', { name: mergeFirst.title })
       .first()
       .click();
-    await expect(page.locator('.legal-header h1')).toHaveText(
-      'Pull request actions',
-    );
-    await expect(page).toHaveURL(/\/help\/pull-request-actions/);
+    await expect(page.locator('.legal-header h1')).toHaveText(mergeFirst.title);
+    await expect(page).toHaveURL(new RegExp(`/help/${mergeFirst.slug}`));
 
     // A page in a group ends with a link to the next one.
-    await page.goto('/help/why-cant-i-merge-this');
+    await page.goto(mergeFirstPath);
     await page.getByRole('link', { name: /^Next:/ }).click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'Merge when checks pass',
+      mergeSecond.title,
     );
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
@@ -87,8 +94,8 @@ test.describe('help', { tag: '@smoke' }, () => {
   test('opens at the heading its address names, with code coloured', async ({
     page,
   }) => {
-    await page.goto('/help/accounts#api-tokens');
-    await expect(page.locator('#api-tokens')).toBeInViewport();
+    await page.goto('/help/connect-an-ai-client#the-tools');
+    await expect(page.locator('#the-tools')).toBeInViewport();
     await expect(
       page.locator('.legal-body code[data-highlighted]').first(),
     ).toBeAttached();
@@ -101,7 +108,7 @@ test.describe('help', { tag: '@smoke' }, () => {
   ]) {
     test(`reads at the text-page sizes at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/help/accounts');
+      await page.goto('/help/connect-an-ai-client');
       const style = (selector: string, ...props: string[]) =>
         page
           .locator(selector)
@@ -134,10 +141,11 @@ test.describe('help', { tag: '@smoke' }, () => {
         await page.setViewportSize({ width, height: 844 });
         for (const path of [
           '/help',
-          '/help/accounts',
+          '/help/connect-github',
           '/help/webhooks',
-          '/help/pull-request-actions',
-          '/help/why-cant-i-merge-this',
+          `/help/${mergeSecond.slug}`,
+          mergeFirstPath,
+          `/help/${oldAddress}`,
         ]) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();
@@ -153,7 +161,7 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ['/help/accounts', '/help/github-app']) {
+      for (const path of ['/help/connect-an-ai-client', '/help/github-app']) {
         await page.goto(path);
         const links = page.locator('.legal-body a:has(svg.external-icon)');
         expect(await links.count()).toBeGreaterThan(0);
@@ -186,7 +194,7 @@ test.describe('help', { tag: '@smoke' }, () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/help/accounts');
+    await page.goto('/help/connect-an-ai-client');
     const outline = page.getByRole('navigation', { name: 'On this page' });
     const text = await page.locator('.legal-body').boundingBox();
     const side = await outline.boundingBox();
@@ -195,8 +203,8 @@ test.describe('help', { tag: '@smoke' }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(outline).toBeHidden();
     await page.locator('summary', { hasText: 'On this page' }).click();
-    await outline.getByRole('link', { name: 'API tokens' }).click();
-    await expect(page.locator('#api-tokens')).toBeInViewport();
+    await outline.getByRole('link', { name: 'The tools' }).click();
+    await expect(page.locator('#the-tools')).toBeInViewport();
   });
 
   // WCAG 1.4.10 and 1.4.4: the widest tables scroll in their own box.
@@ -206,7 +214,7 @@ test.describe('help', { tag: '@smoke' }, () => {
   ]) {
     test(`reflows ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('/help/forge-differences');
+      await page.goto('/help/what-works-differently-on-each-forge');
       await page.evaluate((size) => {
         document.documentElement.style.fontSize = size;
       }, zoom);
@@ -226,7 +234,7 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme: 'light' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       const light = page.getByRole('img', { name: alt });
       await expect(light).toBeVisible();
       await expect(light).toHaveAttribute(
@@ -242,7 +250,7 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     test('follows the system theme', async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'dark' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       const shown = page.getByRole('img', { name: alt });
       await expect(shown).toHaveCount(1);
       await expect(shown).toHaveAttribute(
@@ -253,7 +261,7 @@ test.describe('help', { tag: '@smoke' }, () => {
 
     test('follows the in-app theme over the system one', async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'dark' });
-      await page.goto('/help/why-cant-i-merge-this');
+      await page.goto(mergeFirstPath);
       await page.evaluate(() =>
         document.documentElement.setAttribute('data-theme', 'light'),
       );

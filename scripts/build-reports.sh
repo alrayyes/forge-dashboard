@@ -14,6 +14,10 @@
 #   E2E_JUNIT     Playwright's JUnit XML      (optional, skipped when absent)
 #   LHCI_DIR      Lighthouse CI filesystem upload directory (optional)
 #
+# The coverage page (coverage/index.html) is not built here: the ReportGenerator
+# step in ci.yml writes it beside coverage.xml, after this script runs. Its
+# link on the reports index points at coverage/ either way.
+#
 # A report the repo did not produce is left out rather than published empty.
 set -euo pipefail
 
@@ -36,7 +40,6 @@ fi
 
 cp "$coverage_out" "$reports/coverage/coverage.out"
 go run github.com/boumenot/gocover-cobertura@v1.4.0 <"$coverage_out" >"$reports/coverage/coverage.xml"
-go tool cover -html="$coverage_out" -o "$reports/coverage/index.html"
 
 index_links='<li><a href="tests/">Test results</a> (JUnit XML)</li>
 <li><a href="coverage/">Coverage</a> (<a href="coverage/coverage.xml">Cobertura XML</a>, <a href="coverage/coverage.out">Go profile</a>)</li>'

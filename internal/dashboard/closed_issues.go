@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -267,6 +268,11 @@ type ClosedIssueReader interface {
 // list keeps what was read and the next try starts at the repos left (#7597).
 const ClosedIssueFillChunk = 10
 
+// ClosedIssueRecent is how far back the first pass of a long first read goes:
+// two days, so "today" is whole in any time zone before the 90-day backfill
+// has reached every repo.
+const ClosedIssueRecent = 48 * time.Hour
+
 // FillClosedIssues reads one forge's closed issues into l. A repo whose window
 // was never read, the first fill or one added since, is read whole. The others
 // are read only for what changed since the last read. A failed read leaves the
@@ -281,23 +287,45 @@ func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader,
 		}
 	}
 	if len(fresh) > 0 || !l.hasCursor(forge) {
-		l.Filling(forge)
-		chunks := slices.Collect(slices.Chunk(fresh, ClosedIssueFillChunk))
-		if len(chunks) == 0 {
-			chunks = [][]string{fresh}
-		}
-		for _, chunk := range chunks {
-			if err := readInto(ctx, l, r, forge, chunk, now.Add(-ClosedIssueWindow)); err != nil {
-				return err
-			}
-			l.MarkRead(forge, chunk)
-			l.StartedAt(forge, now)
+		if err := fillWindow(ctx, l, r, forge, fresh, now); err != nil {
+			return err
 		}
 	}
 	l.Filled(forge, now)
 	l.Prune(now)
 
 	return nil
+}
+
+// fillWindow reads the whole window of each repo, a chunk at a time.
+func fillWindow(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, fresh []string, now time.Time) error {
+	l.Filling(forge)
+	if len(fresh) > ClosedIssueFillChunk {
+		readRecent(ctx, l, r, forge, fresh, now)
+	}
+	chunks := slices.Collect(slices.Chunk(fresh, ClosedIssueFillChunk))
+	if len(chunks) == 0 {
+		chunks = [][]string{fresh}
+	}
+	for _, chunk := range chunks {
+		if err := readInto(ctx, l, r, forge, chunk, now.Add(-ClosedIssueWindow)); err != nil {
+			return err
+		}
+		l.MarkRead(forge, chunk)
+		l.StartedAt(forge, now)
+	}
+
+	return nil
+}
+
+// readRecent reads the last ClosedIssueRecent of every repo before the long
+// backfill starts, so a restart shows today's closes at once and not after the
+// last chunk (#7597). Best effort: the backfill reads the same span again, so
+// a failure here costs nothing but the head start.
+func readRecent(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, now time.Time) {
+	if err := readInto(ctx, l, r, forge, repos, now.Add(-ClosedIssueRecent)); err != nil {
+		slog.Warn("recent closed issues read failed", "forge", string(forge), "error", err)
+	}
 }
 
 func readInto(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, since time.Time) error {

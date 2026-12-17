@@ -135,6 +135,7 @@ for (const forge of ['forgejo', 'github'] as const) {
       if (selector === '.ci-pill') {
         await expect(pill).not.toHaveAttribute('title', /.+/);
         await expect(pill).toHaveAccessibleName(/earlier answer from \d+m ago/);
+        await expect(pill).not.toHaveAccessibleName(/no action can run/);
       } else {
         await expect(pill, selector).toHaveAttribute(
           'title',
@@ -144,6 +145,14 @@ for (const forge of ['forgejo', 'github'] as const) {
           pill.locator('.sr-only', { hasText: 'earlier answer' }),
           selector,
         ).toHaveText(/earlier answer from \d+m ago/);
+        // The long reason is said once, above the list and on the marker.
+        await expect(pill, selector).not.toHaveAttribute(
+          'title',
+          /no action can run/,
+        );
+        await expect(pill.locator('.sr-only'), selector).not.toContainText(
+          'no action can run',
+        );
       }
     }
     const results = await new AxeBuilder({ page })
