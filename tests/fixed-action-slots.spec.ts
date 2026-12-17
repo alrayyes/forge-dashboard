@@ -109,7 +109,22 @@ type Box = {
 };
 
 // The bar's controls, left to right, as boxes relative to the page.
+// Reads the boxes once two reads in a row agree, so a row still laying out
+// (a control arriving, the bar reflowing) is never measured mid-move.
 async function controls(page: Page, index: number): Promise<Box[]> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await readControls(page, index));
+      const settled = now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
+  return readControls(page, index);
+}
+
+async function readControls(page: Page, index: number): Promise<Box[]> {
   return page.evaluate((i) => {
     const row = document.querySelectorAll('#pr-rows > .row')[i];
     return [
