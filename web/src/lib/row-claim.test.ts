@@ -134,6 +134,17 @@ describe('rowClaim', () => {
       expect(c.reason).toBe(`Showing data from 3 min ago. ${c.earlier}`);
     });
 
+    test('has a brief form that leaves out why, for a pill on a row', () => {
+      expect(
+        rowClaim({ kind: 'state', lock: unreachable, since: '3 min ago' })
+          .brief,
+      ).toBe('This is an earlier answer from 3 min ago.');
+      expect(rowClaim({ kind: 'state', lock: unreachable }).brief).toBe(
+        'This is an earlier answer.',
+      );
+      expect(rowClaim({ kind: 'state', lock: null }).brief).toBe('');
+    });
+
     test('is empty unless the row is carried over', () => {
       expect(rowClaim({ kind: 'state', lock: null }).earlier).toBe('');
       expect(rowClaim({ kind: 'state', lock: limited }).earlier).toBe('');
