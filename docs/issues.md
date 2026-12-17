@@ -184,11 +184,12 @@ for a screen reader.
 Issues has a milestone filter, **All milestones**, beside **All labels**, and in
 the Filters sheet on a phone. Tick one or several milestones to list the issues
 in any of them. **No milestone**, first in the list, is the issues in none, with
-how many there are. Each open milestone follows with its repository, or "N
-repos" when the same name exists in several, and how many of its issues are
-closed out of all of them, such as "acme/app, 3/8 closed". One name in several
-repositories is one choice and lists them all. Closed milestones are not
-offered.
+how many there are. Each open milestone follows as the same pill its rows
+show, filled to the share of its issues that are closed, with the count beside
+it such as 3/8, and its repository under it, or "N repos" when the same name
+exists in several. A long name wraps inside the choice. A screen reader reads
+the name, "3 of 8 closed" and the repository. One name in several repositories
+is one choice and lists them all. Closed milestones are not offered.
 
 The choices are the milestones of the issues the other filters leave, so every
 choice lists at least one issue. The pick is saved with the other filters,

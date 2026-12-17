@@ -109,6 +109,19 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-a-run-is-held-or-doesnt-start',
+    title: "When a run is held or doesn't start",
+    description: 'Runs waiting for approval, and runs that end before a job.',
+    group: 'fix',
+  },
+  {
+    slug: 'when-a-pull-request-is-empty',
+    title: 'When a pull request is empty',
+    description:
+      'Why auto-merge was cancelled on a pull request with nothing left.',
+    group: 'fix',
+  },
+  {
     slug: 'when-a-bot-rebase-is-waiting',
     title: 'When a bot rebase is waiting',
     description: 'What the row shows while Dependabot or Renovate rebases.',
@@ -205,6 +218,8 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'fix-a-missing-token-permission',
       'when-a-forge-cant-be-reached',
       'when-an-action-is-refused',
+      'when-a-run-is-held-or-doesnt-start',
+      'when-a-pull-request-is-empty',
       'when-a-bot-rebase-is-waiting',
       'read-the-pipeline-panel',
       'delete-the-source-branch',

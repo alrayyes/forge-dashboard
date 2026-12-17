@@ -274,3 +274,24 @@ func conflictConfirmedOnBoard(t *testing.T, srvURL string, cookie *http.Cookie) 
 
 	return row["conflictConfirmed"]
 }
+
+// The forge saying there is nothing to catch up on is the answer to "is it
+// behind", so the row drops Behind and Merge is no longer blocked as behind
+// (#7716).
+func TestPullRequestUpdateBranch_RefusedAsUpToDate_ClearsBehindOnTheBoard(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie, _ := eligibilityBoardRefusing(t, dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Behind: true,
+		MergeStatus: dashboard.MergeUnknown, CI: dashboard.CISuccess,
+	}, &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("There are no new commits on the base branch")})
+
+	resp := postUpdatePullRequestBranch(t, srv.URL, cookie, "github", "alrayyes/a", 5)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+
+	prs, _ := fetchDashboardWith(t, srv.URL, cookie, "?includeDrafts=true")["pullRequests"].([]any)
+	require.Len(t, prs, 1)
+	row, _ := prs[0].(map[string]any)
+	assert.NotEqual(t, true, row["behind"])
+}
