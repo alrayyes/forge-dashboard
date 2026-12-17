@@ -12,7 +12,7 @@
   });
 
   const DOCS =
-    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/main-branches.md";
+    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/fix-advisories-that-cant-be-read.md";
   const GRANT_DOC = `${DOCS}#when-advisories-cant-be-read`;
   const FORGEJO_DOC = `${DOCS}#osv-advisories`;
 </script>

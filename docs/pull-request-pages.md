@@ -247,8 +247,8 @@ place of the `/` hint (shown with a mouse). It and Escape (with focus inside the
 box) empty the box and reset the title filter alone: the other filters stay as
 they are, and focus stays in the box. Escape on an empty box does nothing. The
 Insights title box has the same button and Escape, and so does the search box on
-Main branches (button label **Clear search**, see [Main
-branches](main-branches.md)).
+Main branches (button label **Clear search**, see [Read the Branches
+page](read-the-branches-page.md)).
 
 ## The result bar
 
