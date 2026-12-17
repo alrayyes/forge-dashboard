@@ -1,0 +1,47 @@
+# Read the result bar
+
+The last row of the filter bar is one line with the count, whether a filter is
+on, the sort and **Clear filters**.
+
+- With no filter it reads "42 pull requests", with no **Filtered** tag and no
+  **Clear filters** button.
+- With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
+  and the button, which resets every group. The tag is text, so the state is
+  never colour alone.
+- The sort select reads "Sorted by Last activity", "Sorted by Created" or
+  "Sorted by Repository".
+- A polite live region says "N of M" when a filter or a refresh changes the
+  count. It says nothing on first load.
+
+The navigation pill keeps the unfiltered totals. The Issues, Releases and Bots
+pages draw the same bar with their own noun. There's no count in the board
+header, so the bar is the one count on screen.
+
+On a phone this row stays while the rest of the filters fold into the Filters
+sheet. The **Filters** button leads the line. With no filter on, the bar is one
+line at 390px. Pressing **Clear filters** from the keyboard moves focus to the
+filter bar, since the button hides.
+
+## Short lists
+
+A page with one row, or none, has nothing to search or sort, so it draws no
+filter bar, no phone **Filters** button and no sort control. Nor is the bar drawn
+before the first snapshot arrives. It appears when the list has two rows.
+
+- The count is the list before any filter, so a filter that narrows a longer list
+  to one row keeps the bar and **Clear filters**.
+- A single row also keeps the bar while a filter is picked, and while **Show
+  drafts** has drafts to reveal.
+- With one row or none after filtering, **Sort**, **Group**, **Created** and
+  **Updated** go too. A **Created** or **Updated** value that's set stays drawn
+  so you can undo it.
+- **Group by repository** needs rows from two repositories, and **Group by forge**
+  needs two forges. When no grouping qualifies, the **Group** select goes.
+- A saved sort or grouping that doesn't apply isn't used. It comes back when it
+  applies again.
+- The repo, author and **Labels** filters hide over one row unless something is
+  picked in them.
+
+If a control held focus when it went, focus moves to the first control still
+drawn, or on a phone to the **Filters** button. All of this holds for Issues,
+Releases and Bots too.

@@ -39,6 +39,6 @@ keeps plain forge links. The footer reads the running binary, so it lags the
 published release until the deployment updates.
 The page used to live at
 `/releases.html`. That address now serves the
-[Releases page](pull-request-pages.md#releases), with no redirect, so an old
+[Releases page](use-the-releases-and-bots-pages.md), with no redirect, so an old
 bookmark or a browser that cached the earlier 301 needs `/changelog.html` typed
 once.

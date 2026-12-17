@@ -487,15 +487,95 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'The Filters sheet and the chips on a narrow screen.',
     group: 'understand',
   },
-];
-
-export const LEGACY_DOCS: readonly UserDoc[] = [
   {
-    slug: 'pull-request-pages',
-    title: 'Pull request pages',
-    description: 'What a row and its pop-up show, and how to find one.',
+    slug: 'read-a-pull-request-row',
+    title: 'Read a pull request row',
+    description: 'Checks, who and when, avatars and the phone buttons.',
+    group: 'understand',
+  },
+  {
+    slug: 'open-a-pull-request-pop-up',
+    title: 'Open a pull request pop-up',
+    description:
+      'The footer actions, opening from a link and the comment pill.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-pull-request-details',
+    title: 'Read the pull request details',
+    description:
+      'The header, the description text and the issue numbers in it.',
+    group: 'understand',
+  },
+  {
+    slug: 'when-the-pop-up-cant-reach-the-forge',
+    title: "When the pop-up can't reach the forge",
+    description: 'What it shows from its kept copy and when it is current.',
+    group: 'fix',
+  },
+  {
+    slug: 'labels-on-a-row',
+    title: 'Labels on a row',
+    description: 'How labels show and what the +N button opens.',
+    group: 'understand',
+  },
+  {
+    slug: 'repositories-on-a-row',
+    title: 'Repositories on a row',
+    description: 'Logos, long names and the fields a filter settles.',
+    group: 'understand',
+  },
+  {
+    slug: 'find-a-pull-request-by-number',
+    title: 'Find a pull request by number',
+    description: 'Type a number in the title box and clear it again.',
+    group: 'understand',
+  },
+  {
+    slug: 'read-the-result-bar',
+    title: 'Read the result bar',
+    description: 'The count, the Filtered tag and what short lists hide.',
+    group: 'understand',
+  },
+  {
+    slug: 'see-which-issues-a-pull-request-closes',
+    title: 'See which issues a pull request closes',
+    description: 'The Closes and Refs pills on a row and in the pop-up.',
+    group: 'understand',
+  },
+  {
+    slug: 'how-references-and-mentions-are-read',
+    title: 'How references and mentions are read',
+    description: 'Which tickets a pull request closes, refs or mentions.',
+    group: 'understand',
+  },
+  {
+    slug: 'use-the-releases-and-bots-pages',
+    title: 'Use the Releases and Bots pages',
+    description: 'Release pull requests and dependency updates.',
+    group: 'understand',
+  },
+  {
+    slug: 'filter-pull-requests-by-status',
+    title: 'Filter pull requests by status',
+    description: 'The CI, merge and review pills, and Auto-merge.',
+    group: 'understand',
+  },
+  {
+    slug: 'when-no-pull-request-matches',
+    title: 'When no pull request matches',
+    description: 'What the empty list says and how to undo each filter.',
+    group: 'fix',
+  },
+  {
+    slug: 'hide-a-pull-request',
+    title: 'Hide a pull request',
+    description: 'Hide one for now, see it again and restore it.',
+    group: 'fix',
   },
 ];
+
+export const LEGACY_DOCS: readonly UserDoc[] = [];
 
 // An address that used to be a long page. Once every one of its replacements
 // is written, /help/<slug> opens a short page that lists them and is not in
@@ -550,6 +630,25 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'remember-your-filters',
       'link-to-a-filtered-page',
       'filter-on-a-phone',
+    ],
+  },
+  'pull-request-pages': {
+    title: 'Pull request pages',
+    replacedBy: [
+      'read-a-pull-request-row',
+      'open-a-pull-request-pop-up',
+      'read-the-pull-request-details',
+      'when-the-pop-up-cant-reach-the-forge',
+      'labels-on-a-row',
+      'repositories-on-a-row',
+      'find-a-pull-request-by-number',
+      'read-the-result-bar',
+      'see-which-issues-a-pull-request-closes',
+      'how-references-and-mentions-are-read',
+      'use-the-releases-and-bots-pages',
+      'filter-pull-requests-by-status',
+      'when-no-pull-request-matches',
+      'hide-a-pull-request',
     ],
   },
   'main-branches': {
