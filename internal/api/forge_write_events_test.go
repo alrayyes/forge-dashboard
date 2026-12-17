@@ -123,3 +123,34 @@ func TestForgeWrites_ABranchUpdateIsRecordedUnderItsOperation(t *testing.T) {
 	require.Len(t, calls, 1)
 	assert.Equal(t, "update_branch", calls[0].Subject)
 }
+
+// A refused update that named a conflict says so on its event, so a row that
+// stays unconfirmed can be told from a refusal that never named one (#6778).
+func TestForgeWrites_ARefusedUpdateNamingAConflictSaysSo(t *testing.T) {
+	t.Parallel()
+
+	refused := &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("409"), ConflictNamed: true}
+	calls := writeEvent(t, &fakeBranchUpdaterSource{forge: dashboard.ForgeGitHub, updateErr: refused}, "/api/v1/pull-requests/update-branch")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "true", calls[0].Attrs["conflict_named"])
+}
+
+func TestForgeWrites_ARefusedUpdateNamingNoConflictSaysNo(t *testing.T) {
+	t.Parallel()
+
+	refused := &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("409")}
+	calls := writeEvent(t, &fakeBranchUpdaterSource{forge: dashboard.ForgeGitHub, updateErr: refused}, "/api/v1/pull-requests/update-branch")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "false", calls[0].Attrs["conflict_named"])
+}
+
+func TestForgeWrites_AnUpdateThatWentThroughHasNoConflictAttr(t *testing.T) {
+	t.Parallel()
+
+	calls := writeEvent(t, &fakeBranchUpdaterSource{forge: dashboard.ForgeGitHub}, "/api/v1/pull-requests/update-branch")
+
+	require.Len(t, calls, 1)
+	assert.NotContains(t, calls[0].Attrs, "conflict_named")
+}

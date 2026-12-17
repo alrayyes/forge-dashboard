@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -60,7 +59,7 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 // forge named it. Nothing on the forge changed, so no fetch would say so by
 // itself. A 409 that names no conflict proves nothing and is left alone.
 func confirmNamedConflict(deps Deps, forge, fullName string, number int, err error) {
-	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.ConflictNamed {
+	if namedConflict(err) {
 		deps.Service.RecordConflictConfirmed(dashboard.Forge(forge), fullName, number)
 	}
 }
