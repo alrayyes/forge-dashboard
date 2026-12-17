@@ -183,6 +183,7 @@ pre-push:
               - "cmd/**"
               - "internal/**"
               - "api/openapi.yaml"
+              - "api/openapi.sdk.yaml"
               # Help builds every listed doc into the app (#6852), and the Go
               # server tests serve those built pages, so a doc change can fail them.
               - "docs/*.md"
