@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, jest, spyOn, test } from 'bun:test';
+import { checkFeed } from './check-feed.js';
+import { prKey } from './data/pull-key.js';
 import type { PullRequestItem } from './data/wire.js';
 import { createPullChecks, createRowFolds } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
@@ -87,7 +89,7 @@ function board(item: PullRequestItem) {
     header: () => opts.pill(RERUN, []),
     list: () => opts.controls(false, RERUN, []),
     close,
-    chips,
+    folds,
   };
 }
 
@@ -123,5 +125,50 @@ describe('the row and the dialog for a failed run followed by a queued rerun', (
     } as never;
 
     expect(b.row().word).toBe('Passed');
+  });
+});
+
+describe('a fold kept after the dialog closed', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test('lapses after a minute, back to the snapshot', () => {
+    jest.useFakeTimers();
+    const b = board(snapshot());
+    b.list();
+    b.close();
+    jest.advanceTimersByTime(59_000);
+
+    expect(b.row().word).toBe('Queued');
+
+    jest.advanceTimersByTime(1_000);
+
+    expect(b.row().word).toBe('Failed');
+  });
+
+  test('gives way to the list a watch of the row delivers', () => {
+    const item = snapshot();
+    const b = board(item);
+    let follow: Parameters<typeof checkFeed.watch>[1] = () => {};
+    spyOn(checkFeed, 'watch').mockImplementation((_subject, follower) => {
+      follow = follower;
+      return () => {};
+    });
+    b.list();
+    b.close();
+    b.folds.watchPulls(
+      {
+        querySelectorAll: () => [{ dataset: { prKey: prKey(item) } }],
+      } as never,
+      [item],
+    );
+    follow({
+      checks: [job('a', { status: 'in_progress' })],
+      runs: [],
+    } as never);
+
+    expect(b.row().word).toBe('Running');
   });
 });
