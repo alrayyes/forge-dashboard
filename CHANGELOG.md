@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.55.0](https://github.com/alrayyes/forge-dashboard/compare/v18.54.2...v18.55.0) (2026-12-17)
+
+
+### Features
+
+* record a draining system event ([#7776](https://github.com/alrayyes/forge-dashboard/issues/7776)) ([80dcf1e](https://github.com/alrayyes/forge-dashboard/commit/80dcf1ea269a45caccab38103f019c8650e4b275))
+
+
+### Bug Fixes
+
+* log the drain readyz 503 at info ([#7774](https://github.com/alrayyes/forge-dashboard/issues/7774)) ([ecc6fce](https://github.com/alrayyes/forge-dashboard/commit/ecc6fce23cb89fe3e930fea3bbc9e0a81f0cba67))
+
 ## [18.54.2](https://github.com/alrayyes/forge-dashboard/compare/v18.54.1...v18.54.2) (2026-12-17)
 
 
