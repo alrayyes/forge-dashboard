@@ -6,7 +6,7 @@
 
 - [ ]
 - [ ] A new operation in `api/openapi.yaml` has its MCP tool, or an
-  `x-mcp-excluded` reason, in this pull request.
+      `x-mcp-excluded` reason, in this pull request.
 
 ## Why not a lower tier
 
