@@ -441,6 +441,7 @@ func run() error {
 	}
 
 	var drain api.Drain
+	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
 		Drain:          &drain,
 		Version:        version,

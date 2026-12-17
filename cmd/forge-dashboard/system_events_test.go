@@ -64,3 +64,16 @@ func TestServeRecorded_AServerThatFailsIsAnErrorWithoutItsText(t *testing.T) {
 	assert.Equal(t, serverevent.SeverityError, sink.got[1].Severity)
 	assert.NotContains(t, sink.got[1].Attrs, "error")
 }
+
+func TestRecordDraining_IsASystemEventNamedDraining(t *testing.T) {
+	t.Parallel()
+
+	sink := &systemSink{}
+
+	recordDraining(t.Context(), sink, "1.2.3")
+
+	require.Len(t, sink.got, 1)
+	assert.Equal(t, serverevent.TypeSystem, sink.got[0].Type)
+	assert.Equal(t, "draining", sink.got[0].Code)
+	assert.Equal(t, serverevent.SeverityInfo, sink.got[0].Severity)
+}
