@@ -98,6 +98,7 @@
     wireFilterControls,
     loadServerCopy,
     createToggles,
+    createRefsSegment,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -1829,13 +1830,6 @@
     };
     toggles.syncQuickPills();
 
-    function pickGroup() {
-      return Filters.pickGroup(sharedState, pullsView);
-    }
-    function refsKey() {
-      return Filters.refsKey(pullsView);
-    }
-
     // ---- segmented filters: auto-merge (#1455) and refs ----
     // On and Off filter on what the forge says; the choice is the pull request
     // board's own (sharedState.pr), so it combines with a quick pill.
@@ -1850,13 +1844,15 @@
     );
     // Pull requests: references (or closes) an issue or not. Issues: has a
     // referencing (or closing) pull request or not.
+    const refsSegment = createRefsSegment({
+      sharedState,
+      pulls: () => pullsView,
+    });
     const syncRefs = toggles.wireSegment(
       "refs-group",
       "ref",
-      () => pickGroup()[refsKey()],
-      (v) => {
-        setSegment(sharedState, pullsView ? "pr" : "issue", refsKey(), v);
-      },
+      refsSegment.get,
+      refsSegment.set,
       () => {
         prBoard.resetPage();
         issueBoard.resetPage();
