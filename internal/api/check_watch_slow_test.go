@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -136,4 +137,29 @@ func TestCheckWatch_ASlowListingWithoutARecorderIsFine(t *testing.T) {
 	w.Set([]api.CheckSubject{watchedPR}, false)
 
 	assert.NotPanics(t, func() { next(t, w) })
+}
+
+func TestCheckWatch_PagesSharingOneSlowListingRecordItOnce(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		sink := &slowSink{}
+		watches := api.NewCheckWatches()
+		read := func(context.Context, api.CheckSubject) ([]dashboard.Check, error) {
+			time.Sleep(3 * time.Second)
+
+			return nil, nil
+		}
+		for range 2 {
+			w := api.NewCheckWatch(t.Context(), nil, newLists().snapshot)
+			w.TimeListings(sink, time.Now)
+			fetch := watches.Fetcher(w, read)
+			go func() { _, _ = fetch(t.Context(), watchedPR, "sig", false) }()
+		}
+		synctest.Wait()
+		time.Sleep(4 * time.Second)
+		synctest.Wait()
+
+		assert.Len(t, sink.got(), 1)
+	})
 }

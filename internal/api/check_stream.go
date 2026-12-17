@@ -161,18 +161,36 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 
 		return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
 	}
-	w.fetch = func(ctx context.Context, s checkSubject, sig string, fresh bool) ([]dashboard.Check, *statusError) {
-		if fresh {
-			return read(ctx, s)
-		}
-
-		return c.shared(ctx, s, sig, read)
-	}
+	w.fetch = c.fetcher(w, read)
 	c.mu.Lock()
 	c.streams[id] = w
 	c.mu.Unlock()
 
 	return w
+}
+
+// fetcher is the fetch of a watch over read. The read that reaches the forge
+// is the one timed, so pages that share it don't each record the same slow
+// listing.
+func (c *checkWatches) fetcher(
+	w *checkWatch,
+	read func(context.Context, checkSubject) ([]dashboard.Check, *statusError),
+) func(context.Context, checkSubject, string, bool) ([]dashboard.Check, *statusError) {
+	timed := func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {
+		begun := w.clock()
+		checks, serr := read(ctx, s)
+		w.noteSlowListing(s, w.clock().Sub(begun), serr)
+
+		return checks, serr
+	}
+
+	return func(ctx context.Context, s checkSubject, sig string, fresh bool) ([]dashboard.Check, *statusError) {
+		if fresh {
+			return timed(ctx, s)
+		}
+
+		return c.shared(ctx, s, sig, timed)
+	}
 }
 
 func (c *checkWatches) close(id string, w *checkWatch) {
@@ -295,9 +313,7 @@ func (w *checkWatch) listLocked(s checkSubject, held *watchedSubject, fresh bool
 }
 
 func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig string, fresh bool) {
-	begun := w.clock()
 	checks, serr := w.fetch(w.ctx, s, sig, fresh)
-	w.noteSlowListing(s, w.clock().Sub(begun), serr)
 
 	held.send.Lock()
 	defer held.send.Unlock()
