@@ -94,8 +94,8 @@ test.describe('help', { tag: '@smoke' }, () => {
   test('opens at the heading its address names, with code coloured', async ({
     page,
   }) => {
-    await page.goto('/help/accounts#api-tokens');
-    await expect(page.locator('#api-tokens')).toBeInViewport();
+    await page.goto('/help/connect-an-ai-client#the-tools');
+    await expect(page.locator('#the-tools')).toBeInViewport();
     await expect(
       page.locator('.legal-body code[data-highlighted]').first(),
     ).toBeAttached();
@@ -108,7 +108,7 @@ test.describe('help', { tag: '@smoke' }, () => {
   ]) {
     test(`reads at the text-page sizes at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/help/accounts');
+      await page.goto('/help/connect-an-ai-client');
       const style = (selector: string, ...props: string[]) =>
         page
           .locator(selector)
@@ -141,7 +141,7 @@ test.describe('help', { tag: '@smoke' }, () => {
         await page.setViewportSize({ width, height: 844 });
         for (const path of [
           '/help',
-          '/help/accounts',
+          '/help/connect-github',
           '/help/webhooks',
           `/help/${mergeSecond.slug}`,
           mergeFirstPath,
@@ -161,7 +161,7 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ['/help/accounts', '/help/github-app']) {
+      for (const path of ['/help/connect-an-ai-client', '/help/github-app']) {
         await page.goto(path);
         const links = page.locator('.legal-body a:has(svg.external-icon)');
         expect(await links.count()).toBeGreaterThan(0);
@@ -194,7 +194,7 @@ test.describe('help', { tag: '@smoke' }, () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/help/accounts');
+    await page.goto('/help/connect-an-ai-client');
     const outline = page.getByRole('navigation', { name: 'On this page' });
     const text = await page.locator('.legal-body').boundingBox();
     const side = await outline.boundingBox();
@@ -203,8 +203,8 @@ test.describe('help', { tag: '@smoke' }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(outline).toBeHidden();
     await page.locator('summary', { hasText: 'On this page' }).click();
-    await outline.getByRole('link', { name: 'API tokens' }).click();
-    await expect(page.locator('#api-tokens')).toBeInViewport();
+    await outline.getByRole('link', { name: 'The tools' }).click();
+    await expect(page.locator('#the-tools')).toBeInViewport();
   });
 
   // WCAG 1.4.10 and 1.4.4: the widest tables scroll in their own box.

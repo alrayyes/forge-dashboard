@@ -22,7 +22,7 @@ You need:
 
 - The dashboard running over HTTPS at its real address, with `RP_ORIGIN` set to
   that address and `RP_ID` to its domain.
-- A passkey registered on the dashboard. See [Accounts](accounts.md).
+- A passkey registered on the dashboard. See [Sign in with a passkey](sign-in-with-a-passkey.md).
 - A GitHub account that owns the repositories you want to see, or is an owner of
   their organization.
 - A way to set environment variables and restart the dashboard. In Docker
@@ -44,7 +44,7 @@ server's configuration (see
 `RP_ORIGIN` (see [Before you start](#before-you-start)).
 
 A new board with nothing linked sends every page to the setup page (see
-[First-login setup](accounts.md#first-login-setup)), but Settings is left open
+[Set up your board](set-up-your-board.md)), but Settings is left open
 while the server has no GitHub App of its own (no `GITHUB_APP_CLIENT_ID` and
 `GITHUB_APP_CLIENT_SECRET`). So you can open it straight after signing in, with
 nothing linked. The setup page also links to it. Once the App is saved, Settings
@@ -408,7 +408,7 @@ undo.
 **Disconnect** on **Settings, Connections** asks GitHub to revoke the App's
 grant for your account, then removes everything the dashboard saved for GitHub:
 the token pair, every installation, a personal access token and the username.
-See [Disconnecting](accounts.md#disconnecting).
+See [Disconnect a forge](disconnect-a-forge.md).
 
 It doesn't change the App's identity, which lives in the server variables or
 a saved app, and it leaves the App installed on GitHub. To start over,

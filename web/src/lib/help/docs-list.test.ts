@@ -109,6 +109,16 @@ describe('the old forge differences address', () => {
   });
 });
 
+describe('the old accounts address', () => {
+  test('moves to the ten sign-in and connection pages', () => {
+    expect(replacementsFor('accounts').map((d) => d.slug)).toHaveLength(10);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('accounts')?.kind).toBe('moved');
+  });
+});
+
 describe('the old rate limits address', () => {
   test('moves to the four rate limit pages', () => {
     expect(replacementsFor('rate-limits').map((d) => d.slug)).toEqual([

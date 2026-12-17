@@ -1,7 +1,19 @@
-# Accounts
+# How accounts, sign-in and credentials work
 
-Signing in, API tokens, and the forge
-credentials each account saves.
+Reference for anyone changing how the dashboard signs people in and holds forge
+credentials. The Help pages
+[Sign in with a passkey](../sign-in-with-a-passkey.md),
+[When sign-in says to wait](../when-sign-in-says-to-wait.md),
+[Set up your board](../set-up-your-board.md),
+[Connect GitHub](../connect-github.md),
+[Connect Forgejo](../connect-forgejo.md),
+[Disconnect a forge](../disconnect-a-forge.md),
+[Move to another Forgejo instance](../move-to-another-forgejo-instance.md),
+[Sign in with a forge account](../sign-in-with-a-forge-account.md),
+[Use an API token](../use-an-api-token.md) and
+[Connect an AI client](../connect-an-ai-client.md)
+say what to do. This page keeps the headers, endpoints and edge cases behind
+them. Help does not ship it.
 
 ## Authentication
 
@@ -428,15 +440,15 @@ and puts focus on that input. The page holds no copy of those rules.
   landing on `github.com/<username>?tab=repositories`. Verified live
   against a real 105-public-repo account. GitHub caps unauthenticated API
   calls far lower than token calls (see
-  [Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
+  [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)),
   so this mode only sees everything on an account small enough to fit that
   budget. A token is what a bigger account needs.
 - **GitHub App installation** (operator opt-in): if this deployment has
   a GitHub App configured, a field next to the token lets you connect
   an installation instead — its own independent rate-limit budget
   rather than your account's shared one. Setup is in
-  [Set up a GitHub App](github-app.md), and
-  [Why a forge limits your requests](why-the-forge-limits-your-requests.md)
+  [Set up a GitHub App](../github-app.md), and
+  [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)
   explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
   App's OAuth client configured, you can link your GitHub account.
@@ -563,7 +575,7 @@ moment can still read what was saved after it.
 
 The webhook token and secret stay the same, so a hook still set up on the old
 instance can send deliveries. They're ignored when they provably come from
-another instance; see [Webhooks](webhooks.md).
+another instance; see [Webhooks](../webhooks.md).
 
 The same instance keeps them all, whichever account you use. Capitals in the
 scheme and host, the default port and a trailing slash make no difference.
