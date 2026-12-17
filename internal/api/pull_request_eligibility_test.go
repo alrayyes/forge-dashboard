@@ -59,10 +59,27 @@ func (s *mergeCountingSource) rememberNamedConflict(err error) {
 	s.prs = rows
 }
 
+// rememberUpToDate is the forge's side of a refusal for having nothing to catch
+// up on: the branch is not behind from then on, so any read after it says so.
+func (s *mergeCountingSource) rememberUpToDate(err error) {
+	refusal := dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionUpdateBranch, err, nil)
+	if refusal.Code != dashboard.ActionAlreadyUpToDate {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows := slices.Clone(s.prs)
+	for i := range rows {
+		rows[i].Behind = false
+	}
+	s.prs = rows
+}
+
 func (s *mergeCountingSource) UpdateBranch(context.Context, string, string, int) (bool, error) {
 	s.updates.Add(1)
 	if s.updateErr != nil {
 		s.rememberNamedConflict(s.updateErr)
+		s.rememberUpToDate(s.updateErr)
 
 		return false, s.updateErr
 	}
