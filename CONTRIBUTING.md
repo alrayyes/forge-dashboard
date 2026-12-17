@@ -710,6 +710,15 @@ skipped without a word.
   `ActionError.code` the test also reads the `ActionCode` constants from
   `internal/dashboard/action_refusal.go`, so a constant missing from the spec
   fails the build.
+- The SDKs are generated from `api/openapi.sdk.yaml`, not the full spec. It
+  is `api/openapi.yaml` without the operations marked `x-sdk-excluded: "<reason>"`
+  (browser-only screens, sign-in ceremonies, webhook receivers, probes and
+  streams) and without the schemas and tags only they used. A change to a
+  marked operation leaves the file byte-identical, so no SDK is dispatched.
+  Mark a new operation that only the page can use, then regenerate with
+  `go run ./cmd/sdkspec api/openapi.yaml api/openapi.sdk.yaml`. A test fails
+  if the committed file is stale, or if a cookie-only operation, a stream or
+  a webhook receiver has no marker.
 - `internal/dashboard` is the domain: the `PullRequest`/`Issue`/`Snapshot`
   model, the `Source`/`ForgeClient` interfaces, the `Aggregator` that
   refreshes the snapshot in the background so a request never
