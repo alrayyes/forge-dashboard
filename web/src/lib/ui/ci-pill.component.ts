@@ -95,7 +95,9 @@ test('the count sits inside the track, after the word, on both copies of the lab
   );
   expect(pill.querySelectorAll(':scope > .ci-count')).toHaveLength(0);
   expect(one(pill, '.ci-label-over .ci-count').textContent).toBe('');
-  expect(one(pill, '.ci-label-over .ci-count').dataset.count).toBe('12/44');
+  expect(one(pill, '.ci-label-over .ci-count').getAttribute('data-count')).toBe(
+    '12/44',
+  );
   const word = one(pill, '.ci-label .ci-word');
   const count = one(pill, '.ci-label .ci-count');
   expect(
