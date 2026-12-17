@@ -7,7 +7,9 @@ Every push to `main` that passes CI publishes the generated reports at
   JUnit XML of the Go tests (`unit.xml`) and the Playwright journeys
   (`e2e.xml`).
 - [Coverage](https://apis.ryankes.eu/forge-dashboard/reports/coverage/), an
-  HTML view plus `coverage.xml` (Cobertura) and the native Go `coverage.out`.
+  HTML page built by [ReportGenerator](https://github.com/danielpalme/ReportGenerator)
+  (a line-coverage summary and a sortable per-package and per-file table), plus
+  `coverage.xml` (Cobertura) and the native Go `coverage.out`.
 - [Lighthouse](https://apis.ryankes.eu/forge-dashboard/reports/lighthouse/),
   one report (and its JSON) for the login page and for each signed-in page,
   under fixed names such as `login.report.html` and `home.report.json` that
