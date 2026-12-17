@@ -56,6 +56,10 @@ type Entry = {
   lacks?: (string | RegExp)[];
   // The Auto-merge switch's aria-checked, when the row draws one.
   switchChecked?: 'true' | 'false';
+  // Links the row draws, by accessible name (the Open link on a stopped row).
+  links?: (string | RegExp)[];
+  // Switches the row draws, by accessible name.
+  switches?: (string | RegExp)[];
 };
 
 const ROWS: Entry[] = [
@@ -110,6 +114,43 @@ const ROWS: Entry[] = [
     pr: pr(7, { ci: 'failure' }),
     solid: [],
     lacks: ['Merge', /^Rerun/],
+  },
+  {
+    // A refused merge: the Stopped chip, and Open as the row's one solid (#7723).
+    // No Merge, no Update branch, no Rerun. Open yields to a primary the row
+    // draws (a live Merge keeps the fill, #7727), so the row has none: failing
+    // checks make Rerun failed the primary, which the row draws no button for.
+    state: 'Stopped',
+    pr: pr(10, {
+      ci: 'failure',
+      autoMergeEnabled: true,
+      autoMerge: {
+        state: 'stopped',
+        code: 'merge_refused',
+        message: 'Auto-merge stopped: the forge refused the merge.',
+      },
+    }),
+    solid: ['Open ↗'],
+    links: [/^Open on GitHub/],
+    lacks: ['Merge', 'Update branch', /^Rerun/],
+    switchChecked: 'true',
+  },
+  {
+    // The forge is checking: only the switches, no button of any kind.
+    state: 'Waiting for the forge',
+    pr: pr(11, {
+      mergeStatus: 'checking',
+      autoMergeEnabled: true,
+      autoMerge: {
+        state: 'waiting',
+        code: '',
+        message: 'Auto-merge is waiting for the forge.',
+      },
+    }),
+    solid: [],
+    switches: [/^Auto-update/],
+    lacks: ['Merge', 'Update branch', /^Rerun/, 'Close pull request'],
+    switchChecked: 'true',
   },
   {
     state: 'Nothing to merge',
@@ -193,6 +234,10 @@ for (const width of WIDTHS) {
               exact: typeof name === 'string',
             }),
           ).toHaveCount(0);
+        for (const name of entry.links ?? [])
+          await expect(row.getByRole('link', { name })).toHaveCount(1);
+        for (const name of entry.switches ?? [])
+          await expect(row.getByRole('switch', { name })).toHaveCount(1);
         // At most one filled control, and the one the table names.
         expect(await solids(page, entry.state)).toEqual(entry.solid);
         const toggle = row.getByRole('switch', { name: /^Auto-merge/ });
