@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.54.0](https://github.com/alrayyes/forge-dashboard/compare/v18.53.1...v18.54.0) (2026-12-17)
+
+
+### Features
+
+* **api:** a filtered spec for the SDKs ([#7756](https://github.com/alrayyes/forge-dashboard/issues/7756)) ([5bc8ffc](https://github.com/alrayyes/forge-dashboard/commit/5bc8ffc9afad16ed97fc7773ca3c9c9714e82105))
+
 ## [18.53.1](https://github.com/alrayyes/forge-dashboard/compare/v18.53.0...v18.53.1) (2026-12-17)
 
 
