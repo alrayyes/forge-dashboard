@@ -71,8 +71,13 @@ describe('milestoneChoices', () => {
     ]);
     expect(choices.map((c) => [c.value, c.text, c.detail])).toEqual([
       [NO_MILESTONE, 'No milestone', '2'],
-      ['t:v1', 'v1', 'a/b, 3/6 closed'],
-      ['t:v2', 'v2', 'a/b, 1/3 closed'],
+      ['t:v1', 'v1', undefined],
+      ['t:v2', 'v2', undefined],
+    ]);
+    expect(choices[0].milestone).toBeUndefined();
+    expect(choices.slice(1).map((c) => c.milestone)).toEqual([
+      { openCount: 3, closedCount: 3, repos: 'a/b' },
+      { openCount: 2, closedCount: 1, repos: 'a/b' },
     ]);
   });
 
@@ -82,8 +87,8 @@ describe('milestoneChoices', () => {
       issue('a/b', ms(1, 'v1', 2, 2)),
       issue('a/b', ms(2, 'old', 0, 4, 'closed')),
     ]);
-    expect(choices.map((c) => [c.text, c.detail])).toEqual([
-      ['v1', 'a/b, 2/4 closed'],
+    expect(choices.map((c) => [c.text, c.milestone])).toEqual([
+      ['v1', { openCount: 2, closedCount: 2, repos: 'a/b' }],
     ]);
   });
 
@@ -95,7 +100,11 @@ describe('milestoneChoices', () => {
     ]);
     expect(choices).toHaveLength(1);
     expect(choices[0].value).toBe('t:v1');
-    expect(choices[0].detail).toBe('2 repos, 1/4 closed');
+    expect(choices[0].milestone).toEqual({
+      openCount: 3,
+      closedCount: 1,
+      repos: '2 repos',
+    });
   });
 
   test('the same name in two repos of different forges is two repos', () => {
@@ -103,6 +112,10 @@ describe('milestoneChoices', () => {
       issue('a/b', ms(1, 'v1', 1, 0), 'github'),
       issue('a/b', ms(1, 'v1', 1, 0), 'forgejo'),
     ]);
-    expect(choices[0].detail).toBe('2 repos, 0/2 closed');
+    expect(choices[0].milestone).toEqual({
+      openCount: 2,
+      closedCount: 0,
+      repos: '2 repos',
+    });
   });
 });

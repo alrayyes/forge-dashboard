@@ -109,6 +109,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-a-run-is-held-or-doesnt-start',
+    title: "When a run is held or doesn't start",
+    description: 'Runs waiting for approval, and runs that end before a job.',
+    group: 'fix',
+  },
+  {
     slug: 'when-a-pull-request-is-empty',
     title: 'When a pull request is empty',
     description:
@@ -206,6 +212,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'fix-a-missing-token-permission',
       'when-a-forge-cant-be-reached',
       'when-an-action-is-refused',
+      'when-a-run-is-held-or-doesnt-start',
       'when-a-pull-request-is-empty',
       'read-the-pipeline-panel',
       'delete-the-source-branch',

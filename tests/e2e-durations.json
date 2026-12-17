@@ -151,7 +151,7 @@
   "issue-settings-effect.spec.ts": 9.169,
   "issues-dialog-close-focus.spec.ts": 10.94,
   "issues-group-milestone.spec.ts": 6.785,
-  "issues-milestone-filter.spec.ts": 5.351,
+  "issues-milestone-filter.spec.ts": 8.0,
   "issues-number-filter.spec.ts": 4.332,
   "issues-page.spec.ts": 10.311,
   "issues-steady.spec.ts": 12.09,

@@ -53,8 +53,9 @@ type Tally = {
   seen: Map<string, { open: number; closed: number }>;
 };
 
-// Where a milestone lives and how much of it is closed.
-function detailOf(tally: Tally): string {
+// How much of a milestone is closed, summed over its repositories, and where
+// it lives: the repository, or "N repos" when the name is in several.
+function progressOf(tally: Tally): NonNullable<PickChoice['milestone']> {
   let open = 0;
   let closed = 0;
   for (const counts of tally.seen.values()) {
@@ -63,12 +64,12 @@ function detailOf(tally: Tally): string {
   }
   const repos =
     tally.repos.size === 1 ? tally.repoName : `${tally.repos.size} repos`;
-  return `${repos}, ${closed}/${open + closed} closed`;
+  return { openCount: open, closedCount: closed, repos };
 }
 
 // What the Milestone filter offers over the issues on screen: "No milestone"
-// with its count, then each open milestone with where it lives and how much of
-// it is closed. Nothing is offered while no issue is in a milestone.
+// with its count, then each open milestone with how much of it is closed and
+// where it lives. Nothing is offered while no issue is in a milestone.
 export function milestoneChoices(items: FilterableItem[]): PickChoice[] {
   let none = 0;
   const byTitle = new Map<string, Tally>();
@@ -98,7 +99,7 @@ export function milestoneChoices(items: FilterableItem[]): PickChoice[] {
     out.push({ value: NO_MILESTONE, text: 'No milestone', detail: `${none}` });
   const sorted = [...byTitle].sort(([a], [b]) => a.localeCompare(b));
   for (const [value, tally] of sorted) {
-    out.push({ value, text: tally.text, detail: detailOf(tally) });
+    out.push({ value, text: tally.text, milestone: progressOf(tally) });
   }
   return out;
 }

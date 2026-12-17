@@ -10,7 +10,10 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
 <script lang="ts">
   import { openMilestone } from "#lib/milestone-dialog.js";
   import type { MilestoneDialogTarget } from "#lib/MilestoneDialog.svelte";
-  import type { MilestoneCounts } from "./milestone-counts.js";
+  import {
+    type MilestoneCounts,
+    milestoneProgress,
+  } from "./milestone-counts.js";
 
   let {
     title,
@@ -38,21 +41,13 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     leave?: (then: (back: string) => void) => void;
   } & MilestoneCounts = $props();
 
-  const total = $derived(
-    openCount === undefined || closedCount == null
-      ? 0
-      : openCount + closedCount,
-  );
-  const done = $derived(closedCount ?? 0);
-  /** At least one issue is closed: the pill fills and its outline turns green. */
-  const filled = $derived(total > 0 && done > 0);
-  const started = $derived(total > 0);
-  const fill = $derived(filled ? `${(done / total) * 100}%` : undefined);
-  /** Beside the pill; none for no issues, and none once all are closed. */
-  const count = $derived(started && done < total ? `${done}/${total}` : "");
+  const progress = $derived(milestoneProgress({ openCount, closedCount }));
+  const filled = $derived(progress.filled);
+  const fill = $derived(progress.fill);
+  const count = $derived(progress.count);
   const name = $derived(
-    started
-      ? `Milestone: ${title}, ${done} of ${total} ${total === 1 ? "issue" : "issues"} closed`
+    progress.started
+      ? `Milestone: ${title}, ${progress.closed}`
       : `Milestone: ${title}`,
   );
 
@@ -86,9 +81,11 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
   ><svg viewBox="0 0 16 16" class="milestone-flag" aria-hidden="true" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name">{title}</span>{#if filled}<span class="milestone-clip" aria-hidden="true"><span class="milestone-fill"></span></span><span class="milestone-over" aria-hidden="true"><svg viewBox="0 0 16 16" class="milestone-flag" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name" data-name={title}></span></span>{/if}</button>{#if count}<span class="milestone-count" aria-hidden="true">{count}</span>{/if}</span>
 
 <style>
-  /* Above the title's stretched-link overlay, like the label chips. At least
+  /* Plain :global(), with no :where() to scope by: the Issues page's Milestone
+     filter draws the same classes on spans, and a scoped rule skips them.
+     Above the title's stretched-link overlay, like the label chips. At least
      24px high, for the target size minimum (WCAG 2.2, 2.5.8). */
-  :global(.milestone-chip):where(*) {
+  :global(.milestone-chip) {
     position: relative;
     z-index: 1;
     display: inline-flex;
@@ -107,11 +104,11 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     flex: none;
     cursor: pointer;
   }
-  :global(.milestone-chip:focus-visible):where(*) {
+  :global(.milestone-chip:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
-  :global(.milestone-flag):where(*) {
+  :global(.milestone-flag) {
     width: 11px;
     height: 11px;
     flex: none;
@@ -121,7 +118,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  :global(.milestone-chip-name):where(*) {
+  :global(.milestone-chip-name) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -171,7 +168,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
   /* The pill's outline stays dashed in every state, which marks it as a
      milestone. It turns green once an issue is closed, and the part the fill
      has not reached is sunken. */
-  :global(.milestone-chip.filled):where(*) {
+  :global(.milestone-chip.filled) {
     border-color: var(--good);
     background: var(--surface-sunken);
   }
@@ -200,7 +197,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     }
   }
   @media (max-width: 600px) {
-    :global(.milestone-chip):where(*) {
+    :global(.milestone-chip) {
       max-width: min(200px, 100%);
     }
   }
