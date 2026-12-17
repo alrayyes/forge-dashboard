@@ -268,9 +268,14 @@ The footer and menu don't link to it yet.
   [connect an AI client](docs/connect-an-ai-client.md).
 - [Configuration](docs/configuration.md): every environment variable, how repositories
   are discovered and the GitHub App option.
-- [Set up a GitHub App](docs/github-app.md): create the App, set every
-  permission and variable, connect it, rotate its secrets and fix what goes
-  wrong.
+- [Create a GitHub App from Settings](docs/create-a-github-app-from-settings.md)
+  and [by hand](docs/create-a-github-app-by-hand.md): make the App, then
+  [set its permissions](docs/set-the-github-app-permissions.md),
+  [give the server its secrets](docs/give-the-server-your-github-app.md),
+  [install it](docs/install-the-github-app.md),
+  [replace or reset it](docs/replace-or-reset-a-github-app.md) and fix what
+  goes wrong ([creation](docs/fix-github-app-creation-errors.md),
+  [sign-in](docs/fix-github-app-sign-in-errors.md)).
 - [Running it](docs/running.md): building and starting the app, and running the
   Docker image with its health check.
 - [Deployment](docs/deployment.md): where the project's own instance runs.

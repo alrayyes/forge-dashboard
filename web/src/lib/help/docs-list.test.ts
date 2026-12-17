@@ -109,6 +109,16 @@ describe('the old forge differences address', () => {
   });
 });
 
+describe('the old GitHub App address', () => {
+  test('moves to the ten GitHub App pages', () => {
+    expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(10);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('github-app')?.kind).toBe('moved');
+  });
+});
+
 describe('the old accounts address', () => {
   test('moves to the ten sign-in and connection pages', () => {
     expect(replacementsFor('accounts').map((d) => d.slug)).toHaveLength(10);
