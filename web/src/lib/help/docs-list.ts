@@ -42,6 +42,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'what-a-row-offers',
+    title: 'What a row offers',
+    description: 'The buttons and switches a row draws for each state.',
+    group: 'merge',
+  },
+  {
     slug: 'merge-when-checks-pass',
     title: 'Merge when checks pass',
     description: 'Turn on Auto-merge, and what it waits for.',
@@ -216,6 +222,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'when-a-run-is-held-or-doesnt-start',
       'when-a-pull-request-is-empty',
       'when-a-bot-rebase-is-waiting',
+      'what-a-row-offers',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
       'queue-an-update-for-the-rate-limit',
