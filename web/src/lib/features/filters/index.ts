@@ -27,6 +27,7 @@ export {
   populateEvery,
   selectText,
 } from './bar-dom.js';
+export { wireColumnFilters } from './column-filters.js';
 export { default as DateFilters } from './DateFilters.svelte';
 export { reportDroppedPicks } from './dropped-picks.js';
 export { default as EmptyResults } from './EmptyResults.svelte';
