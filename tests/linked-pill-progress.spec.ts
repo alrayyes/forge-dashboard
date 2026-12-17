@@ -151,7 +151,9 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
     }) => {
       await mockBoard(page);
       await page.goto('/pull-requests.html');
-      await expect(prPill(page, 12).locator('.ci-count')).toHaveText('12/44');
+      await expect(
+        prPill(page, 12).locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toHaveText('12/44');
       await page.goto('/issues.html');
 
       const glyph = issuePill(page, 1);
@@ -170,11 +172,12 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       await page.goto(`/issues.html?issue=github/${REPO}/1`);
       const dialog = page.getByRole('dialog', { name: /^Issue details/ });
       const pill = dialog.locator('.linked-pr .ci-pill').first();
-      await expect(pill.locator('.ci-count')).toBeVisible();
-      await expect(pill.locator('.ci-count')).toHaveAttribute(
-        'data-count',
-        '12/44',
-      );
+      await expect(
+        pill.locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toBeVisible();
+      await expect(
+        pill.locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toHaveAttribute('data-count', '12/44');
       await expect(pill.locator('.ci-fill')).toBeVisible();
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -191,8 +194,12 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         name: /^Pull request details/,
       });
       const pill = dialog.locator('.ci-pill').first();
-      await expect(pill.locator('.ci-count')).toBeVisible();
-      await expect(pill.locator('.ci-count')).toHaveText('12/44');
+      await expect(
+        pill.locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toBeVisible();
+      await expect(
+        pill.locator('.ci-label:not(.ci-label-over) .ci-count'),
+      ).toHaveText('12/44');
       await expect(pill.locator('.ci-fill')).toBeVisible();
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

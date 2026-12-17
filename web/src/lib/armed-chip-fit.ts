@@ -31,13 +31,11 @@ function wraps(cell: HTMLElement): boolean {
   });
 }
 
-// A CI pill reserves a column for its count whether or not it draws one, so an
-// empty column is no pill: the chip may sit over it. With a count, the box is
-// the whole pill.
+// The count is inside the pill's track, so the track is the pill: the button
+// around it can be taller than what is drawn.
 function drawn(pill: Element): DOMRect {
   const box = pill.getBoundingClientRect();
   if (!pill.classList.contains('ci-pill')) return box;
-  if (pill.querySelector('.ci-count')?.textContent?.trim()) return box;
   const track = pill.querySelector('.ci-track');
 
   return track ? track.getBoundingClientRect() : box;

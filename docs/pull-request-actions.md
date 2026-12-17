@@ -1830,20 +1830,20 @@ to what the server sent.
 
 The CI pill is one fixed-size pill, the same width and height in every state, so
 a refresh never moves its neighbours. It shows a word and, while a run goes, one
-count. The pill fills from the left as checks finish: "Running 12/44" is filled
-by 12 of 44. A finished pill is filled whole and shows the word alone, "Passed"
-or "Failed". A failure with checks still going says "Failing" and keeps its
-running marker. A pass of only skipped checks says "Skipped" and is not filled,
-a cancelled run keeps its word and is not filled, and a run held for approval
-says "Approval", with the whole phrase in its accessible name. A forge that
-reports queued jobs says "Queued" while nothing has started. A pull request
-with `queuedOnly` says it from the first read, on its row, on the issue pills
-that close it and in the milestone dialog, before any of its jobs are read. The
-pill has no tooltip, so nothing depends on hovering: its accessible name
-carries the same facts in words, "Running. 12 of 44 checks done", and a screen
-reader still hears one button. The same pill is on the Bots page, the issue
-rows and Main branches. A tap anywhere on a pill that has checks opens the
-pipeline panel.
+count inside it after the word ("Running 6/36"), in the same colours. The pill
+fills from the left as checks finish: "Running 12/44" is filled by 12 of 44. A
+finished pill is filled whole and shows the word alone, "Passed" or "Failed". A
+failure with checks still going says "Failing" and keeps its running marker. A
+pass of only skipped checks says "Skipped" and is not filled, a cancelled run
+keeps its word and is not filled, and a run held for approval says "Approval",
+with the whole phrase in its accessible name. A forge that reports queued jobs
+says "Queued" while nothing has started. A pull request with `queuedOnly` says
+it from the first read, on its row, on the issue pills that close it and in the
+milestone dialog, before any of its jobs are read. The pill has no tooltip, so
+nothing depends on hovering: its accessible name carries the same facts in
+words, "Running. 12 of 44 checks done", and a screen reader still hears one
+button. The same pill is on the Bots page, the issue rows and Main branches. A
+tap anywhere on a pill that has checks opens the pipeline panel.
 
 ### Skipped checks
 
