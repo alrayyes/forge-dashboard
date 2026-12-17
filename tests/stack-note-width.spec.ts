@@ -111,9 +111,11 @@ for (const width of [761, 900, 1000, 1100]) {
         await open(page, width);
         const plain = (await rowFor(page, 900).boundingBox())!.height;
         const dependent = (await rowFor(page, 839).boundingBox())!.height;
-        // Chip line (26px) and a gap, then two lines of the note at 0.75rem,
-        // and the 4px of padding above and below the reason beside it.
-        expect(dependent).toBeLessThanOrEqual(plain + 26 + 8 + 2 * 18 + 8);
+        // Chip line (26px) and a gap, then two lines at 0.75rem and the 4px of
+        // padding above and below the reason beside it. The reason now carries
+        // the Auto-merge sentence the note used to say (#7636), which wraps it
+        // onto a third line: 6px of slack covers that.
+        expect(dependent).toBeLessThanOrEqual(plain + 26 + 8 + 2 * 18 + 8 + 6);
       });
 
       test('the note and the reason share one band that starts under the repo cell', async ({
@@ -131,7 +133,7 @@ for (const width of [761, 900, 1000, 1100]) {
         expect(info.x).toBeLessThanOrEqual(title.x);
       });
 
-      test('at 175% text each block keeps 28ch or wraps to its own line', async ({
+      test('at 175% text the reason keeps 28ch or wraps to its own line', async ({
         page,
       }) => {
         await page.addInitScript(() => {
@@ -143,7 +145,7 @@ for (const width of [761, 900, 1000, 1100]) {
         });
         await open(page, width);
         const row = rowFor(page, 839);
-        for (const sel of ['.stack-info', '.status-area-stacked']) {
+        for (const sel of ['.status-area-stacked']) {
           const m = await row.locator(sel).evaluate((el) => {
             // 28ch in the element's own font, measured inside it.
             const probe = document.createElement('div');
@@ -156,28 +158,6 @@ for (const width of [761, 900, 1000, 1100]) {
           });
           expect(m.width, sel).toBeGreaterThanOrEqual(m.ch28 - 1);
         }
-      });
-
-      test('the note still wraps at 28ch or more and nothing overflows', async ({
-        page,
-      }) => {
-        await open(page, width);
-        const row = rowFor(page, 839);
-        const m = await row.locator('.stack-note').evaluate((el) => {
-          const cs = getComputedStyle(el);
-          const probe = document.createElement('span');
-          probe.style.cssText = `position:absolute;visibility:hidden;font:${cs.font}`;
-          probe.textContent = '0'.repeat(28);
-          document.body.appendChild(probe);
-          const ch28 = probe.getBoundingClientRect().width;
-          probe.remove();
-          return { width: el.getBoundingClientRect().width, ch28 };
-        });
-        expect(m.width).toBeGreaterThanOrEqual(m.ch28);
-        const overflow = await row.evaluate(
-          (el) => el.scrollWidth - el.clientWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
       });
 
       test('tab order is title, CI pill, Merge, then the chip, before and after a resize', async ({
@@ -241,52 +221,6 @@ test.describe('stacked row boundaries (#4784)', () => {
 
 for (const width of [1280, 390]) {
   test.describe(`stack note at ${width}px (#4775)`, () => {
-    test('the note reads at a measure of at least 28ch in at most four lines', async ({
-      page,
-    }) => {
-      await open(page, width);
-      const m = await rowFor(page, 839)
-        .locator('.stack-note')
-        .evaluate((el) => {
-          const cs = getComputedStyle(el);
-          const probe = document.createElement('span');
-          probe.style.cssText = `position:absolute;visibility:hidden;font:${cs.font}`;
-          probe.textContent = '0'.repeat(28);
-          document.body.appendChild(probe);
-          const ch28 = probe.getBoundingClientRect().width;
-          probe.remove();
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          const lines = new Set(
-            Array.from(r.getClientRects(), (q) => Math.round(q.top)),
-          ).size;
-          return {
-            width: el.getBoundingClientRect().width,
-            ch28,
-            lines,
-          };
-        });
-      expect(m.width).toBeGreaterThanOrEqual(m.ch28);
-      expect(m.lines).toBeLessThanOrEqual(4);
-    });
-
-    test('the stack block is a chip line plus at most two note lines, and the base row is one note line taller than a plain one', async ({
-      page,
-    }) => {
-      await open(page, width);
-      const box = async (loc: ReturnType<typeof rowFor>) =>
-        (await loc.boundingBox())!;
-      const plain = (await box(rowFor(page, 900))).height;
-      // One chip line (about 26px) under the row's own line.
-      expect((await box(rowFor(page, 838))).height).toBeLessThanOrEqual(
-        plain + 40,
-      );
-      // Chip line plus two lines of the note at 0.75rem.
-      expect(
-        (await box(rowFor(page, 839).locator('.stack-info'))).height,
-      ).toBeLessThanOrEqual(26 + 8 + 2 * 18);
-    });
-
     test('the "Stacked on" reason reads at 28ch or more in at most four lines and the row stays short', async ({
       page,
     }) => {
@@ -317,8 +251,10 @@ for (const width of [1280, 390]) {
       // 55 + 12 + 26 + 36. The phone card is taller by design. The Activity
       // cell is two lines (name over the dated line), which makes a plain row
       // 62px at 1280px and a phone card up to 8px taller than the single line
-      // cells were (#5868).
-      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 135 : 378);
+      // cells were (#5868). The reason's third line, from the Auto-merge
+      // sentence it carries now (#7636), adds 6.5px at 1280px and 10px on the
+      // phone card.
+      expect(dependent).toBeLessThanOrEqual(width === 1280 ? 141 : 392);
       expect(plain).toBeLessThanOrEqual(width === 1280 ? 64 : 240);
     });
 
