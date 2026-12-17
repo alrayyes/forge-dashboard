@@ -501,7 +501,7 @@ A row shows the author's avatar to the left of their name. It is the forge's own
 HTTPS image, fetched by this server and passed on, so your browser never
 contacts the forge for it. On Forgejo that works only when the image is on the
 same host and scheme as the saved instance, or on Gravatar's or Libravatar's
-avatar hosts ([which ones](accounts.md)); an avatar on any other host shows the
+avatar hosts; an avatar on any other host shows the
 initial instead. When the forge sends none, the URL isn't HTTPS, or the image
 can't load, the row draws the author's initial on a neutral circle in the same
 24px box, so every name starts at the same place. A picture sits in a 1px ring

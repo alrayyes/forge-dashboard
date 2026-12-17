@@ -177,14 +177,72 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'What stays open when a budget is spent, and what to change.',
     group: 'fix',
   },
+  {
+    slug: 'sign-in-with-a-passkey',
+    title: 'Sign in with a passkey',
+    description:
+      'Your first passkey, more of them, and what to do if you lose them.',
+    group: 'connect',
+  },
+  {
+    slug: 'when-sign-in-says-to-wait',
+    title: 'When sign-in says to wait',
+    description: 'Why sign-in limits one address, and how a proxy changes it.',
+    group: 'connect',
+  },
+  {
+    slug: 'set-up-your-board',
+    title: 'Set up your board',
+    description: 'Link GitHub or Forgejo the first time you sign in.',
+    group: 'connect',
+  },
+  {
+    slug: 'connect-github',
+    title: 'Connect GitHub',
+    description: 'Link an account, an App installation, a token or a username.',
+    group: 'connect',
+  },
+  {
+    slug: 'connect-forgejo',
+    title: 'Connect Forgejo',
+    description: 'Link an account, a token or a username on your instance.',
+    group: 'connect',
+  },
+  {
+    slug: 'disconnect-a-forge',
+    title: 'Disconnect a forge',
+    description: 'What Disconnect removes, and what it leaves on the forge.',
+    group: 'connect',
+  },
+  {
+    slug: 'move-to-another-forgejo-instance',
+    title: 'Move to another Forgejo instance',
+    description: 'Which choices go when the instance address changes.',
+    group: 'connect',
+  },
+  {
+    slug: 'sign-in-with-a-forge-account',
+    title: 'Sign in with a forge account',
+    description:
+      'Let a connected GitHub or Forgejo account open the dashboard.',
+    group: 'connect',
+  },
+  {
+    slug: 'use-an-api-token',
+    title: 'Use an API token',
+    description: 'Create, use and revoke a token for scripts.',
+    group: 'connect',
+  },
+  {
+    slug: 'connect-an-ai-client',
+    title: 'Connect an AI client',
+    description:
+      "Point Claude or another client at the dashboard's MCP endpoint.",
+    group: 'connect',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
-  {
-    slug: 'accounts',
-    title: 'Accounts',
-    description: 'Signing in, API tokens, and connecting GitHub and Forgejo.',
-  },
   {
     slug: 'github-app',
     title: 'Set up a GitHub App',
@@ -229,6 +287,21 @@ export interface OldAddress {
 }
 
 export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  accounts: {
+    title: 'Accounts',
+    replacedBy: [
+      'sign-in-with-a-passkey',
+      'when-sign-in-says-to-wait',
+      'set-up-your-board',
+      'connect-github',
+      'connect-forgejo',
+      'disconnect-a-forge',
+      'move-to-another-forgejo-instance',
+      'sign-in-with-a-forge-account',
+      'use-an-api-token',
+      'connect-an-ai-client',
+    ],
+  },
   'rate-limits': {
     title: 'Rate limits',
     replacedBy: [
