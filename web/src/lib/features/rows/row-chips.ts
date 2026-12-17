@@ -168,12 +168,16 @@ export function createRowChips(page: RowChipsPage) {
   // header. No CI, no pipeline to open: a plain badge (#1139). The button has
   // a stable id: openPipelineDialog's "close" handler refocuses it by this
   // id once a later render has drawn the row again.
-  function ciPillProps(item: PullRequestItem, interactive = true) {
+  function ciPillProps(
+    item: PullRequestItem,
+    interactive = true,
+    onRow = false,
+  ) {
     const { status, model } = ciModel(item);
     const open = status !== 'none' && interactive;
     return {
       model,
-      earlier: page.stateClaim(item).earlier,
+      earlier: earlierWords(item, onRow),
       id: `${page.idScope()}pipeline-trigger-${domSafeId(prKey(item))}`,
       onopen: open ? () => page.openPipelineDialog(item) : undefined,
     };
@@ -220,7 +224,7 @@ export function createRowChips(page: RowChipsPage) {
       status: item.mergeStatus,
       ci: item.ci,
       conflict: conflictFacts(item),
-      earlier: page.stateClaim(item).earlier,
+      earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
       blockSaysConflict: conflictBlockShown(item, onRow),
       stopped: onRow ? stoppedFacts(item) : undefined,
@@ -271,13 +275,22 @@ export function createRowChips(page: RowChipsPage) {
       : null;
   }
 
+  // The earlier-answer words for a pill: a row says it briefly, since the
+  // marker and the notice above the list say why; a dialog keeps the whole
+  // sentence (#5169).
+  function earlierWords(item: { forge: string }, onRow: boolean): string {
+    const claim = page.stateClaim(item);
+    return onRow ? claim.brief : claim.earlier;
+  }
+
   // An attribute chip with the earlier-answer words claimed() puts on pills.
   function claimedChip(
     name: 'auto-merge' | 'behind',
     label: string,
     item: { forge: string },
+    onRow = false,
   ): AttrChipModel {
-    return { name, icon: name, label, earlier: page.stateClaim(item).earlier };
+    return { name, icon: name, label, earlier: earlierWords(item, onRow) };
   }
 
   // The status block draws the conflict, so no pill repeats it (#4655).
@@ -293,16 +306,19 @@ export function createRowChips(page: RowChipsPage) {
   // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
   // is `null` for a forge that can't report this at all, which must never render as "not enabled": strict ===
   // true, not a truthy check.
-  function autoMergePill(pr: PullRequestItem): AttrChipModel | null {
+  function autoMergePill(
+    pr: PullRequestItem,
+    onRow = false,
+  ): AttrChipModel | null {
     if (pr.autoMergeEnabled !== true) return null;
     // Where this app does the merging, not the forge, the chip says so
     // in words (the forge has no setting to point at).
     if (pr.autoMergeManager === 'dashboard')
       return {
-        ...claimedChip('auto-merge', 'Auto-merge on', pr),
+        ...claimedChip('auto-merge', 'Auto-merge on', pr, onRow),
         note: holderNote(pr),
       };
-    return claimedChip('auto-merge', 'Auto-merge on', pr);
+    return claimedChip('auto-merge', 'Auto-merge on', pr, onRow);
   }
 
   // A row's marker for earlier data (#5127): two words on the row, the
@@ -344,7 +360,7 @@ export function createRowChips(page: RowChipsPage) {
     // chip (#4686, #5886). The dialog has no toggle and keeps it.
     const chips: (AttrChipModel | null)[] = [
       onRow ? earlierDataMarker(pr) : null,
-      onRow && pr.autoMerge ? null : autoMergePill(pr),
+      onRow && pr.autoMerge ? null : autoMergePill(pr, onRow),
       pr.draft ? { name: 'draft', icon: 'draft', label: 'Draft' } : null,
       showBot && pr.kind === 'dependency'
         ? { name: 'bot', icon: 'bot', label: 'Bot' }
@@ -416,7 +432,12 @@ export function createRowChips(page: RowChipsPage) {
       stacked: status.code === 'stacked',
       // The block took the Conflicting pill's place, so it carries the same
       // earlier-answer claim while the forge can't be asked (#3994, #4655).
-      earlier: claim?.state === 'carried_over' ? claim.earlier : null,
+      earlier:
+        claim?.state === 'carried_over'
+          ? withFix
+            ? claim.brief
+            : claim.earlier
+          : null,
     };
   }
 
