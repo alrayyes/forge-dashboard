@@ -223,6 +223,17 @@ test('a conflict row carries the Resolve link to the status cell (#5886)', () =>
   expect(draw({}).row.querySelector('a.row-action-resolve')).toBeNull();
 });
 
+test('a stopped row carries the Open link to the status cell (#5886)', () => {
+  const { row } = draw({ open: true });
+  const link = row.querySelector('.row-action-bar > a.row-action-resolve');
+
+  expect(link?.textContent).toBe('Open ↗');
+  expect(link?.getAttribute('href')).toBe(item.url);
+  cells.destroy();
+  document.body.replaceChildren();
+  expect(draw({}).row.querySelector('a.row-action-resolve')).toBeNull();
+});
+
 test('draws the whole row into its element at once, with no text between', () => {
   const { row } = draw({ update: open }, { actions: [node('built-action')] });
 
