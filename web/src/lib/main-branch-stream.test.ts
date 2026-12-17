@@ -311,3 +311,29 @@ describe('followMainBranchPage when the tab is shown again (#6434)', () => {
     expect(h.removed()).toBe(1);
   });
 });
+
+// #7762: the server forgot the stream's id, so the page opens a new stream.
+test('opens a new stream when the server forgot the stream id', () => {
+  const sources: FakeSource[] = [];
+  let reopen = () => {};
+  const stop = followMainBranchPage({
+    open: () => {
+      const source = new FakeSource();
+      sources.push(source);
+      return source;
+    },
+    onPage: () => {},
+    onDown: () => {},
+    onUp: () => {},
+    onShown: () => () => {},
+    schedule: () => () => {},
+    onResubscribe: (fn) => {
+      reopen = fn;
+      return () => {};
+    },
+  });
+  reopen();
+  expect(sources).toHaveLength(2);
+  expect(sources[0]?.closed).toBe(true);
+  stop();
+});
