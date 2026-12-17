@@ -157,7 +157,7 @@ for (const width of [1280, 1920, 390]) {
   });
 }
 
-test('with the filters leaving one forge, the mark is left off', async ({
+test('with the filters leaving one forge, the mark stays (#7724)', async ({
   page,
 }) => {
   await mock(page, ROWS);
@@ -166,5 +166,5 @@ test('with the filters leaving one forge, the mark is left off', async ({
 
   await page.getByRole('button', { name: /^Forgejo \d/ }).click();
   await expect(page.locator('[data-testid="main-branch-row"]')).toHaveCount(1);
-  await expect(page.getByTestId('main-branch-forge-mark')).toHaveCount(0);
+  await expect(page.getByTestId('main-branch-forge-mark')).toHaveCount(1);
 });
