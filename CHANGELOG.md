@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.55.1](https://github.com/alrayyes/forge-dashboard/compare/v18.55.0...v18.55.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* list a subject's checks once for all streams ([#7778](https://github.com/alrayyes/forge-dashboard/issues/7778)) ([621b02f](https://github.com/alrayyes/forge-dashboard/commit/621b02fe02554a4e01ea4e137b03315c6985316f))
+
 ## [18.55.0](https://github.com/alrayyes/forge-dashboard/compare/v18.54.2...v18.55.0) (2026-12-17)
 
 
