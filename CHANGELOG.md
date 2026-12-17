@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.58.0](https://github.com/alrayyes/forge-dashboard/compare/v18.57.1...v18.58.0) (2026-12-17)
+
+
+### Features
+
+* **web:** explain stale and unknown by button ([#7820](https://github.com/alrayyes/forge-dashboard/issues/7820)) ([0b89bdc](https://github.com/alrayyes/forge-dashboard/commit/0b89bdc398e10d15a7ade280f1d608591956b21a))
+
 ## [18.57.1](https://github.com/alrayyes/forge-dashboard/compare/v18.57.0...v18.57.1) (2026-12-17)
 
 
