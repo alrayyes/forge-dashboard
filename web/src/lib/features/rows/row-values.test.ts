@@ -549,7 +549,16 @@ describe('openOnForge', () => {
 
   test('an action that is not the primary leaves Open drawn', () => {
     expect(
-      openOnForge(stopped({ allowedActions: [act('rerun_failed')] }), false),
+      openOnForge(stopped({ allowedActions: [act('update_branch')] }), false),
+    ).toBe(true);
+  });
+
+  test('Rerun failed has no row button, so Open stays beside it', () => {
+    expect(
+      openOnForge(
+        stopped({ allowedActions: [act('rerun_checks', true)] }),
+        false,
+      ),
     ).toBe(true);
   });
 
