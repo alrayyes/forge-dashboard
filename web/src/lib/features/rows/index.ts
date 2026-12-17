@@ -120,6 +120,7 @@ export { createBoardRedraw } from './board-redraw.js';
 export { createBoardShown } from './board-shown.js';
 export { wireHoldRelease } from './hold-release.js';
 export { createKeepPlace } from './keep-place.js';
+export { createPauseToggle } from './pause-toggle.js';
 export { createRevealRow } from './reveal-row.js';
 export {
   dedupeRetryButtons,
