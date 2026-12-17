@@ -16,6 +16,7 @@ import {
   liveUpdateBranch,
   mergePhaseReaders,
   mergeWaitKind,
+  openOnForge,
   rebaseBesideMergeWanted,
   relativeTime,
   resolveOnForge,
@@ -492,5 +493,43 @@ describe('the primary action a row draws a button for', () => {
   test('no primary stays no primary', () => {
     expect(rowPrimaryAction(withActions([act('merge')]))).toBeUndefined();
     expect(rowPrimaryAction(pr({}))).toBeUndefined();
+  });
+});
+
+describe('openOnForge', () => {
+  const act = (action: string, primary = false) => ({
+    action,
+    ...(primary ? { primary: true } : {}),
+  });
+  const stopped = (over: Record<string, unknown> = {}) =>
+    pr({
+      autoMerge: { state: 'stopped', code: 'merge_refused' },
+      allowedActions: [],
+      ...over,
+    });
+
+  test('a stopped auto-merge opens the pull request on the forge', () => {
+    expect(openOnForge(stopped(), false)).toBe(true);
+  });
+
+  test('a failing check or a conflict is not a stop to open', () => {
+    const code = (c: string) =>
+      stopped({ autoMerge: { state: 'stopped', code: c } });
+    expect(openOnForge(code('checks_failing'), false)).toBe(false);
+    expect(openOnForge(code('conflict'), false)).toBe(false);
+  });
+
+  test('an empty pull request keeps its Close, not an Open', () => {
+    expect(openOnForge(stopped({ empty: true }), false)).toBe(false);
+    expect(
+      openOnForge(stopped({ allowedActions: [act('close', true)] }), false),
+    ).toBe(false);
+  });
+
+  test('a busy merge, or a row that is not stopped, has none', () => {
+    expect(openOnForge(stopped(), true)).toBe(false);
+    expect(openOnForge(pr({ autoMerge: { state: 'waiting' } }), false)).toBe(
+      false,
+    );
   });
 });

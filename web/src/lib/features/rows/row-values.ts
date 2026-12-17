@@ -234,6 +234,18 @@ export function resolveOnForge(
   );
 }
 
+// A refused auto-merge is told by the Stopped chip, and the forge's own page
+// is where its cause is fixed: the row's one solid is a link out (#5886).
+// An empty pull request is Stopped too, but its Close is the way out.
+export function openOnForge(
+  item: PullRequestItem,
+  mergeBusy: boolean,
+): boolean {
+  if (mergeBusy || item.empty) return false;
+  if (rowState(item).chip !== 'stopped') return false;
+  return primaryAction(item)?.action !== 'close';
+}
+
 // A behind pull request the server lists Update branch for, with no
 // conflict to fix first and no Merge in flight.
 export function updateBranchUsable(

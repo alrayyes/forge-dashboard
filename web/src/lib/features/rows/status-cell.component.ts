@@ -365,6 +365,36 @@ test('Resolve takes the last place, after Update branch and Merge', () => {
   expect(order).toContain('merge');
 });
 
+// A stopped auto-merge is fixed on the forge (#5886): the switch stays, and
+// the row's one solid is a link out named for the forge.
+test('a stopped row draws Open as its one solid link, last in the bar', () => {
+  const press = () => {};
+  const { bar } = draw({
+    open: true,
+    autoMerge: { on: true, busy: false, press },
+  });
+  const link = bar?.querySelector('a') as HTMLAnchorElement;
+
+  expect(bar?.lastElementChild).toBe(link);
+  expect(link.textContent).toBe('Open ↗');
+  expect(link.getAttribute('aria-label')).toBe(
+    'Open on GitHub (opens the pull request in a new tab)',
+  );
+  expect(link.href).toBe(item.url);
+  expect(link.target).toBe('_blank');
+  expect(link.classList.contains('row-action-outlined')).toBe(false);
+  expect(bar?.querySelector('[role="switch"]')).not.toBeNull();
+});
+
+test('Update branch is outlined beside Open', () => {
+  const { bar } = draw({
+    open: true,
+    update: { kind: 'open', press: () => {} },
+  });
+  const update = bar?.querySelector('.row-action-update') as HTMLElement;
+  expect(update.classList.contains('row-action-outlined')).toBe(true);
+});
+
 test('draws no Resolve link unless the row asks for it', () => {
   const { bar } = draw();
   expect(bar).toBeNull();
