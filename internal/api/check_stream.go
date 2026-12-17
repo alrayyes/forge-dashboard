@@ -356,6 +356,11 @@ type watchRequest struct {
 	Refresh  bool           `json:"refresh"`
 }
 
+// streamUnknownCode names the refusal a client acts on: the server has no
+// stream by that id, as after a restart, so the page opens a new one and
+// watches again.
+const streamUnknownCode = "stream_unknown"
+
 // handleStreamWatch sets which pull requests and branches a dashboard stream
 // sends job lists for. The lists come back as "run" events on that stream.
 func handleStreamWatch(watches *checkWatches) http.HandlerFunc {
@@ -373,7 +378,7 @@ func handleStreamWatch(watches *checkWatches) http.HandlerFunc {
 		}
 		watch := watches.find(req.StreamID)
 		if watch == nil {
-			writeJSON(w, http.StatusNotFound, errorBody("no such stream"))
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such stream", "code": streamUnknownCode})
 
 			return
 		}
