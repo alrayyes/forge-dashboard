@@ -164,6 +164,7 @@
     createRowParts,
     createBoardDraw,
     createBoardFactory,
+    createBoardShown,
     createRevealRow,
     type Drawn,
     createDialogHeader,
@@ -232,7 +233,6 @@
   import type { Loose } from "#lib/data/api.js";
 
   import { liveFacts } from "#lib/forge-starting.js";
-  import { renderShownCount } from "#lib/shown-count.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
@@ -1677,30 +1677,21 @@
     }
 
     // What the page shows about a list once it is drawn.
-    function boardShown(
-      { isPR, idPrefix, container, items, visible }: Drawn,
-      setNoResults: (none: boolean) => void,
-      emptyId: string,
-    ) {
-      const emptyEl = document.getElementById(emptyId);
-      if (emptyEl) emptyEl.hidden = items.length !== 0;
-      setNoResults(visible.length === 0 && items.length !== 0);
-
-      if (isPR === pullsView) {
-        visibleResultCount = visible.length;
-        visibleRows = visible;
-        bulkActions.setRows(visible as PullRequestItem[]);
-        hiddenPulls.refilter();
-        rowFolds.drawn();
-        rowFolds.watchFor(view, isPR, container, items);
-        updateBulkButtons();
-      }
-      const count = document.getElementById(`${idPrefix}-count`);
-      // Only the issues board still has a header count; the pull request
-      // boards leave it to the result bar below (#4788).
-      if (count) renderShownCount(count, visible.length, items.length);
-      if (isPR === pullsView) bar.renderResultBar(visible.length, items.length);
-    }
+    const boardShown = createBoardShown({
+      pullsView: () => pullsView,
+      view: () => view,
+      setVisible: (rows) => {
+        visibleResultCount = rows.length;
+        visibleRows = rows;
+      },
+      setBulkRows: (rows) => bulkActions.setRows(rows as PullRequestItem[]),
+      refilterHidden: () => hiddenPulls.refilter(),
+      foldsDrawn: () => rowFolds.drawn(),
+      foldsWatch: (v, isPR, container, items) =>
+        rowFolds.watchFor(v, isPR, container, items),
+      updateBulkButtons,
+      renderResultBar: (visible, total) => bar.renderResultBar(visible, total),
+    });
 
     const createBoard = createBoardFactory({
       ...createBoardDraw({
