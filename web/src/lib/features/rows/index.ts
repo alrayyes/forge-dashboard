@@ -114,11 +114,9 @@ export function createRowCells(
   };
 }
 export { createAroundDraw } from './around-draw.js';
-export {
-  createBoardFactory,
-  type Drawn,
-} from './board.js';
+export { createBoardFactory } from './board.js';
 export { createBoardDraw } from './board-draw.js';
+export { createBoardShown } from './board-shown.js';
 export { wireHoldRelease } from './hold-release.js';
 export { createKeepPlace } from './keep-place.js';
 export { createRevealRow } from './reveal-row.js';

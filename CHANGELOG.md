@@ -1,5 +1,19 @@
 # Changelog
 
+## [18.54.1](https://github.com/alrayyes/forge-dashboard/compare/v18.54.0...v18.54.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **dashboard:** read recent closes first ([#7764](https://github.com/alrayyes/forge-dashboard/issues/7764)) ([c20c0f9](https://github.com/alrayyes/forge-dashboard/commit/c20c0f9b1da0adf8135036bd527d87bf48c3fc32))
+
+## [18.54.0](https://github.com/alrayyes/forge-dashboard/compare/v18.53.1...v18.54.0) (2026-12-17)
+
+
+### Features
+
+* **api:** a filtered spec for the SDKs ([#7756](https://github.com/alrayyes/forge-dashboard/issues/7756)) ([5bc8ffc](https://github.com/alrayyes/forge-dashboard/commit/5bc8ffc9afad16ed97fc7773ca3c9c9714e82105))
+
 ## [18.53.1](https://github.com/alrayyes/forge-dashboard/compare/v18.53.0...v18.53.1) (2026-12-17)
 
 
