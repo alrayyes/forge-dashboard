@@ -29,7 +29,8 @@ for that repo. For why a forge refuses requests, see
 
 The old Webhooks page (`/webhooks.html`) is gone. Its address, and `/webhooks`,
 send you to Settings, Repositories. The per-repo controls (Auto-update,
-bot-rebase and Ignore) live in that group, described under
+bot-rebase and Ignore) live in that group. Auto-update and bot-rebase are
+described under
 [Update branches automatically](update-branches-automatically.md). Settings
 has no Webhooks card,
 and old `#webhooks` and `#webhook-howto` links open Integrations and security.

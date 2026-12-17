@@ -504,8 +504,7 @@ when both are set for polling and every other action — the token stays
 saved rather than being cleared. The one exception is comments: every
 comment the dashboard posts on an issue or pull request, `@dependabot`
 commands and ordinary comments alike, goes out as the token's user, since
-Dependabot refuses commands from a GitHub App (see the Dependabot buttons in
-[When a bot rebase is waiting](when-a-bot-rebase-is-waiting.md)). With no
-token saved, comments go out as the App. Leave `GITHUB_APP_ID`
+Dependabot refuses commands from a GitHub App. With no token saved, comments
+go out as the App. Leave `GITHUB_APP_ID`
 unset and the installation ID field stays hidden; nothing else about GitHub
 credentials changes.

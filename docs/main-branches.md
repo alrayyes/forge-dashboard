@@ -548,8 +548,8 @@ cheaply:
 A forge that can't be reached keeps its last known rows, each marked `stale`
 with the time it was last fetched (hover the chip for the reason, worded as on
 a pull request row; see
-[When an action is refused](when-an-action-is-refused.md)), and so does a
-forge whose
+[When a forge can't be reached](when-a-forge-cant-be-reached.md)), and so
+does a forge whose
 rate-limit budget is spent (the refresh skips it until the reset; see
 [Rate limits](rate-limits.md)). A repo whose read failed while
 its forge answered keeps its own earlier row the same way. A repo with no
@@ -596,8 +596,9 @@ filter brings it into the first seven.
 `POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns only
 the failed jobs of the workflow runs on that same commit. On Forgejo the jobs
 that need a failed job restart with it, one still going after Forgejo cancels
-it, with the effect on the run's artifacts that
-[Rerun failed checks](rerun-failed-checks.md) describes. Forgejo reads a run
+it. Forgejo's job rerun also marks all the run's artifacts for deletion, so any
+job of that run can fail to download one an earlier job uploaded. Forgejo reads
+a run
 with a failed job beside a running or waiting one as running or waiting, and
 one with a failed and a cancelled job as cancelled, so the jobs of those runs
 are read and the failed ones restart too. A blocked or unknown run is handled
@@ -616,8 +617,8 @@ the panel offers the button. The click answers with an error when the cut list
 belongs to a run whose jobs the rerun has to read. It has the same permission
 needs and the same reasons on a refusal as the pull request button (see
 [Fix a missing token permission](fix-a-missing-token-permission.md)). The
-button reads "Rerun
-queued" until the row's CI changes or ten minutes pass. When the row's forge
+button reads "Rerun queued" until the row's CI changes or ten minutes pass.
+When the row's forge
 can't be reached, or its REST rate limit is spent, the panel draws no button
 and says why in the pull request board's words. The button returns when the
 rate limit lifts, or on the first refresh that shows the forge healthy again. A

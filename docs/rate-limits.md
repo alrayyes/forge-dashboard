@@ -34,9 +34,7 @@ The dashboard reports it as GitHub's own failure, with the status.
 **Forgejo** doesn't count requests itself and reports no budget. If a limit
 exists, it comes from a proxy in front of the instance. When the proxy refuses
 an action, the response carries a `Retry-After` header in seconds or as a date,
-and the dashboard takes the reset time from it (see
-[Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)).
-Because Forgejo reports no
+and the dashboard takes the reset time from it. Because Forgejo reports no
 budget, the severity grades, the banners and the back-off below apply to GitHub
 only. A refresh the proxy refuses keeps the last data, and the next scheduled
 refresh tries again.
@@ -395,8 +393,7 @@ needs them, and Merge, Close and Cancel run can't be queued: after the reset
 the run may be a different one, started by a newer push, and a cancel can't be
 undone. See
 [Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)
-for what happens to a queued
-action.
+for what happens to a queued action.
 
 ## Checks panel with no check yet
 
