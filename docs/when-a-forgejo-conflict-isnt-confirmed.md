@@ -7,7 +7,7 @@ reasons Forgejo reports, so it waits for proof before it says "conflict".
 ## Why Forgejo can't say
 
 GitHub reports a conflict itself, and the dashboard shows it as soon as it
-reads the row. Forgejo gives one yes-or-no flag, "mergeable", and it is no for
+reads the row. Forgejo gives one yes-or-no flag, `mergeable`, and it is no for
 four different reasons: a conflict, a conflict check still running, a failed
 check, and a draft. The API adds no status beside it and no list of conflicted
 files.
