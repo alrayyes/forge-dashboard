@@ -61,7 +61,7 @@ that wrap.
 A pull request's pop-up can also open from the address. A page that lists
 pull requests opens it when the address ends in `?pr=` followed by
 `forge/owner/name/number`, as the links on the
-[Issues page](issues.md#pull-requests-that-close-an-issue) do, and then drops
+[Issues page](which-pull-requests-fix-an-issue.md) do, and then drops
 that part of the address. A pull request that isn't on the board because it is a
 draft or you hid it opens read only, without actions in the footer, except that
 a hidden one offers to [restore it](#hiding-one-pull-request). One that
@@ -321,7 +321,7 @@ repo. On a row, each pill is a button that opens that issue's pop-up on this pag
 and Escape puts focus back on the pill. An issue the board doesn't list still
 opens, with a link to its forge, and the pop-up says plainly if the forge can't
 show it. Inside a pull request's own pop-up the pill is a link to the
-[Issues page](issues.md#opening-an-issue-from-its-address), so a middle or
+[Issues page](read-an-issue-pop-up.md#open-one-from-a-link), so a middle or
 modified click opens that page in a new tab. A plain click closes the pull
 request's pop-up and opens the issue's in its place without leaving the
 page. The address and your filters stay untouched. Screen readers hear
@@ -332,7 +332,7 @@ so inside the pull request's pop-up its "Closes" and "Refs" pills are links to
 the issue on the forge instead, opened in a new tab. A plain click leaves the
 pop-up open, and the accessible name ends with "opens on the forge in a new
 tab". The same holds for the pills in an issue's pop-up, which
-[the Issues page](issues.md#pull-requests-that-close-an-issue) describes.
+[the Issues page](which-pull-requests-fix-an-issue.md) describes.
 
 The server works out which issues those are, and builds the address that opens
 each. In `GET /api/v1/dashboard` each pull request has `closesIssues`, always
@@ -439,7 +439,7 @@ issue, a repo not tracked, a pull request), `url` is its address on the forge.
 
 The pull request's pop-up shows each one among the attributes, after the issues
 it closes, as a "Mentions" link drawn like the "Closes" ones. A tracked ticket
-opens on the [Issues page](issues.md#opening-an-issue-from-its-address) in a
+opens on the [Issues page](read-an-issue-pop-up.md#open-one-from-a-link) in a
 new tab on a middle or modified click, and its pop-up in place of this one on a
 plain click. One the dashboard doesn't hold (a closed issue, a pull request)
 keeps a link to its forge, which a middle or modified click follows in a new
@@ -450,7 +450,7 @@ pop-up says why and its "Open on" button leads to the forge. A resting pointer,
 keyboard focus or a press held on the pill reads the item ahead, so the pop-up
 can open already filled. A quick tap asks only when the pop-up opens. Until the
 forge answers, the pop-up shows [no status and no
-buttons](issues.md#closing-an-issue-from-its-pop-up). In a repository the
+buttons](close-an-issue.md). In a repository the
 dashboard doesn't track, the pill works like a `#12` in the description: screen
 readers hear "opens on the forge", the forge is asked while the pointer rests
 on the pill or focus or a press is on it, and a plain click opens the read-only

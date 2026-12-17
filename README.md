@@ -242,7 +242,14 @@ The footer and menu don't link to it yet.
 
 - [Pull request pages](docs/pull-request-pages.md): the details pop-up, the
   Releases and Bots pages and hiding one pull request.
-- [Issues](docs/issues.md): the issues page and the settings that hide issues.
+- [Read the Issues page](docs/read-the-issues-page.md), [read an issue's
+pop-up](docs/read-an-issue-pop-up.md), [close an issue](docs/close-an-issue.md),
+  [find an issue](docs/find-an-issue.md), [hide issues you don't
+want](docs/hide-issues-you-dont-want.md), [read a milestone
+dialog](docs/read-a-milestone-dialog.md) and [which pull requests fix an
+issue](docs/which-pull-requests-fix-an-issue.md).
+- [Issues: how the page works](docs/design/issues.md): the long reference for
+  the Issues page and its API.
 - [Read the Branches page](docs/read-the-branches-page.md), [filter
 it](docs/filter-the-branches-page.md), [read the advisory
 dialog](docs/read-the-advisory-dialog.md), [check advisories on

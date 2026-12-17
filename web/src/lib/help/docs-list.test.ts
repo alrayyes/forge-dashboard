@@ -109,6 +109,16 @@ describe('the old forge differences address', () => {
   });
 });
 
+describe('the old issues address', () => {
+  test('moves to the seven Issues pages', () => {
+    expect(replacementsFor('issues')).toHaveLength(7);
+  });
+
+  test('opens the list of its replacements, not a page', () => {
+    expect(resolveSlug('issues')?.kind).toBe('moved');
+  });
+});
+
 describe('the old main branches address', () => {
   test('moves to the six Branches pages', () => {
     expect(replacementsFor('main-branches')).toHaveLength(6);
