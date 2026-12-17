@@ -113,10 +113,7 @@ export function createRowCells(
     },
   };
 }
-export {
-  createBoardFactory,
-  type Drawn,
-} from './board.js';
+export { createBoardFactory } from './board.js';
 export { createBoardDraw } from './board-draw.js';
 export { createBoardShown } from './board-shown.js';
 export { wireHoldRelease } from './hold-release.js';
