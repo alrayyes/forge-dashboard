@@ -26,6 +26,7 @@ export { default as AutoMergeButton } from './AutoMergeButton.svelte';
 export { authorParts, type Dated, datedBy } from './activity.js';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
+export { holdingStates } from './hold-states.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
 export type {

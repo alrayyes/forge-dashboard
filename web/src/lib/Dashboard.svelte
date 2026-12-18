@@ -173,6 +173,7 @@
     createRevealRow,
     createDialogHeader,
     holderNote,
+    holdingStates,
     type QueueOffer,
     type RowFields,
     relativeTime,
@@ -1278,18 +1279,17 @@
     // What holds a list update back, in board-holds.ts.
     const holds = createBoardHolds<PullRequestItem>({
       view: () => view,
-      rowStates: () => [
-        mergeState,
-        closeState,
-        updateBranchState,
-        dependabotActionState,
-        renovateRebaseState,
-        cancelRenovateRebaseState,
-        // The switch's request: a snapshot (the stream's, ahead of the answer)
-        // must not redraw the row under it. The answer draws it once (#6508).
-        autoMergeState,
-        cancelAutoMergeState,
-      ],
+      rowStates: () =>
+        holdingStates({
+          merge: mergeState,
+          close: closeState,
+          updateBranch: updateBranchState,
+          dependabot: dependabotActionState,
+          renovateRebase: renovateRebaseState,
+          cancelRenovateRebase: cancelRenovateRebaseState,
+          autoMerge: autoMergeState,
+          cancelAutoMerge: cancelAutoMergeState,
+        }),
       detailsOpen: () => !!detailsDialog?.isOpen(),
       paused: () => livePaused,
       reconcile: {
