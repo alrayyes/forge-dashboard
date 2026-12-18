@@ -27,7 +27,6 @@ values.
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
-  import { rerunOnRow } from "./row-values.js";
   import ReviewPill from "./ReviewPill.svelte";
   import AutoMergeButton from "./AutoMergeButton.svelte";
   import AutoUpdateButton from "./AutoUpdateButton.svelte";
@@ -49,7 +48,7 @@ values.
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
-    item: Parameters<typeof rerunOnRow>[0] & {
+    item: {
       forge: string;
       url: string;
       runAwaitingApproval?: string | null;
@@ -83,6 +82,8 @@ values.
     /** A stopped auto-merge: the bar's solid is a link to the forge, beside
      *  the switch (#5886). */
     open?: boolean;
+    /** The action column holds Rerun failed, which is solid too. */
+    rerun?: boolean;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
     chips: AttrChipModel[];
     /** What the pull request is waiting on or blocked by; null for nothing. */
@@ -119,6 +120,7 @@ values.
     update,
     resolve = false,
     open = false,
+    rerun = false,
     chips,
     status,
     closeLock,
@@ -150,10 +152,7 @@ values.
   // An Open link is the row's one solid, so a live Merge or a bot's main
   // rebase keeps the fill and Open is not drawn (#6851).
   const openShown = $derived(open && !solidOther);
-  // A Rerun failed button on the row is solid too.
-  const updateOutlined = $derived(
-    openShown || solidOther || (!armed && rerunOnRow(item)),
-  );
+  const updateOutlined = $derived(openShown || solidOther || rerun);
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
   const resolveLink = $derived(

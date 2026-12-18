@@ -245,15 +245,17 @@ export function resolveOnForge(
 // A refused auto-merge is told by the Stopped chip, and the forge's own page
 // is where its cause is fixed: the row's one solid is a link out (#5886).
 // An empty pull request is Stopped too, but its Close is the way out. A
-// primary the row draws is its one solid, so Open yields to it (#7727),
-// Rerun failed included.
+// primary the row draws is its one solid, so Open yields to it (#7727). So it
+// does to a Rerun failed, but only one the row draws: an armed or rate limited
+// row has none, and keeps Open.
 export function openOnForge(
   item: PullRequestItem,
   mergeBusy: boolean,
+  rerunDrawn = false,
 ): boolean {
   if (mergeBusy || item.empty) return false;
   if (rowState(item).chip !== 'stopped') return false;
-  return rowPrimaryAction(item) === undefined && !rerunOnRow(item);
+  return rowPrimaryAction(item) === undefined && !rerunDrawn;
 }
 
 // The links a row draws out to the forge's own page: Resolve for a conflict
@@ -264,10 +266,11 @@ export function linkOutOf(
   settled: boolean,
   armed: boolean,
   busy: boolean,
+  rerunDrawn = false,
 ): { resolve: boolean; open: boolean } {
   return {
     resolve: !settled && !armed && resolveOnForge(item, busy),
-    open: !settled && openOnForge(item, busy),
+    open: !settled && openOnForge(item, busy, rerunDrawn),
   };
 }
 

@@ -3,7 +3,7 @@
 // map, the lock and the request; what this decides is which button a row
 // gets, with which words, and when a hold has run out.
 import { findAction } from '#lib/allowed-actions.js';
-import { prKey } from '#lib/data/pull-key.js';
+import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
@@ -89,7 +89,7 @@ export function createRerunCells(page: RerunCellsPage) {
     const locked = lockedCell(item, name);
     if (locked !== undefined) return locked;
     const button = liveButton(item, name);
-    if (onRow) button.id = `row-rerun-${prKey(item)}`;
+    if (onRow) button.id = `row-rerun-${domSafeId(prKey(item))}`;
     return button;
   }
 

@@ -554,13 +554,17 @@ describe('openOnForge', () => {
     ).toBe(true);
   });
 
-  test('Rerun failed is the one solid, so Open yields to it', () => {
-    expect(
-      openOnForge(
-        stopped({ allowedActions: [act('rerun_checks', true)] }),
-        false,
-      ),
-    ).toBe(false);
+  test('a drawn Rerun failed is the one solid, so Open yields to it', () => {
+    const failing = stopped({ allowedActions: [act('rerun_checks', true)] });
+    expect(openOnForge(failing, false, true)).toBe(false);
+  });
+
+  // An armed or rate limited row draws no Rerun failed, so Open stays.
+  test('a Rerun failed the row does not draw leaves Open', () => {
+    const failing = stopped({ allowedActions: [act('rerun_checks', true)] });
+    expect(openOnForge(failing, false, false)).toBe(true);
+    expect(linkOutOf(failing, false, true, false).open).toBe(true);
+    expect(linkOutOf(failing, false, false, false, true).open).toBe(false);
   });
 
   test('a busy merge, or a row that is not stopped, has none', () => {
