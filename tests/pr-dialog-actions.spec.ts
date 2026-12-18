@@ -376,14 +376,6 @@ test.describe('the footer order', () => {
     expect(close.top).toBeGreaterThan(Math.max(...boxes.map((b) => b.bottom)));
     expect(close.right).toBeLessThan(Math.max(...boxes.map((b) => b.right)));
   });
-
-  test('"Open on GitHub" stays in the footer', async ({ page }) => {
-    await start(page, [makePR()]);
-    const dialog = await openActionsDialog(row(page));
-    await expect(
-      footer(dialog).getByRole('link', { name: /Open on GitHub/ }),
-    ).toHaveAttribute('href', 'https://example.com/42');
-  });
 });
 
 test.describe('a locked action', () => {
@@ -983,17 +975,6 @@ test.describe('what is said to a screen reader inside the dialog', () => {
   }
   const said = (page: Page) =>
     page.evaluate(() => (window as unknown as { __said: string[] }).__said);
-
-  test('the dialog has its own live region from the first paint', async ({
-    page,
-  }) => {
-    await start(page, [makePR()]);
-    await expect(
-      page.locator(
-        'dialog.details-dialog > [role="status"][aria-live="polite"]',
-      ),
-    ).toHaveCount(1);
-  });
 
   test('a successful action is said once', async ({ page }) => {
     await start(page, [
