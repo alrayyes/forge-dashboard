@@ -4,7 +4,11 @@ When CI fails, you can start the failed jobs again without leaving the board.
 
 ## Rerun the failed jobs
 
-Press the **Failed** pill on the row to open the pipeline panel. At the top is
+Press **Rerun failed** on the row. If the forge refuses, the row shows its
+reason. A row waiting on a bot's rebase, or one whose Dependabot rebase is
+locked, keeps that button instead.
+
+You can also press the **Failed** pill to open the pipeline panel. At the top is
 **Rerun failed checks**, with the number it will start, such as **Rerun failed
 checks (2)**. A line before it says how many checks will rerun on your forge.
 

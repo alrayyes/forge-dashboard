@@ -55,6 +55,8 @@ export type FeedbackUIOptions = {
   onCheckAgain?: () => void;
   // Where to speak while a modal dialog holds the page: its own live region.
   liveTarget?: () => HTMLElement | null;
+  // Lines the store doesn't hold, drawn with the row's own: a refused rerun.
+  rowLines?: (key: string) => HTMLElement[];
 };
 
 function node(tag: string, className = '', text = ''): HTMLElement {
@@ -516,7 +518,12 @@ export function mountFeedbackUI(
     row.tabIndex = -1;
     row.dataset.feedbackSig = signature(key);
     row.querySelector(':scope > .row-feedback')?.remove();
-    const inline = buildInline(key);
+    let inline = buildInline(key);
+    const own = options.rowLines?.(key) ?? [];
+    if (own.length > 0) {
+      inline ??= node('div', 'row-feedback');
+      inline.append(...own);
+    }
     if (inline) row.appendChild(inline);
     decorateChip(row, key);
   }

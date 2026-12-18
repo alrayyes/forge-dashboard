@@ -41,6 +41,13 @@ archives:
   - id: forge-dashboard
     ids: [forge-dashboard]
     formats: [tar.gz]
+    # Naming any file replaces goreleaser's defaults, so they're repeated
+    # here. The notices credit the CC BY-SA logo the binary ships.
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - THIRD-PARTY-NOTICES.md
     name_template: "forge-dashboard_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
@@ -58,6 +65,8 @@ dockers:
     use: buildx
     dockerfile: Dockerfile.release
     ids: [forge-dashboard]
+    extra_files:
+      - THIRD-PARTY-NOTICES.md
     goarch: amd64
     build_flag_templates:
       - "--platform=linux/amd64"
@@ -68,6 +77,8 @@ dockers:
     use: buildx
     dockerfile: Dockerfile.release
     ids: [forge-dashboard]
+    extra_files:
+      - THIRD-PARTY-NOTICES.md
     goarch: arm64
     build_flag_templates:
       - "--platform=linux/arm64"

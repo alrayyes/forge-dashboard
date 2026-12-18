@@ -210,6 +210,11 @@ type Client struct {
 	// linked user can read (#4576). Nil reads everything the installation sees.
 	visibleRepos func(context.Context) (map[string]struct{}, error)
 
+	// hooksRestClient is restClient for the hooks endpoints alone. They spend a
+	// budget of their own, and go-github keeps one budget per client for
+	// everything outside search, refusing calls once it reads as spent (#7839).
+	hooksRestClient *ghsdk.Client
+
 	// commentRestClient, when set, posts every comment (CommentPullRequest and
 	// CommentIssue) as a real user (#666, #5346): Dependabot ignores "@dependabot" commands from GitHub App
 	// accounts whatever permissions the App holds, so an App-mode Client
@@ -326,12 +331,16 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 	etag := newETagTransport(nil, credential)
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
-	restClient := ghsdk.NewClient(httpClient)
-	if token != "" {
-		restClient = restClient.WithAuthToken(token)
-	}
-	if u, err := url.Parse(baseURL + "/"); err == nil {
-		restClient.BaseURL = u
+	newRESTClient := func() *ghsdk.Client {
+		c := ghsdk.NewClient(httpClient)
+		if token != "" {
+			c = c.WithAuthToken(token)
+		}
+		if u, err := url.Parse(baseURL + "/"); err == nil {
+			c.BaseURL = u
+		}
+
+		return c
 	}
 
 	rec := requestlog.Recorder(requestlog.NoopRecorder{})
@@ -340,15 +349,16 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 
 	return &Client{
-		linearHistory: dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
-		httpClient:    httpClient,
-		etag:          etag,
-		baseURL:       baseURL,
-		graphqlURL:    baseURL + "/graphql",
-		token:         token,
-		username:      username,
-		restClient:    restClient,
-		recorder:      rec,
+		linearHistory:   dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
+		httpClient:      httpClient,
+		etag:            etag,
+		baseURL:         baseURL,
+		graphqlURL:      baseURL + "/graphql",
+		token:           token,
+		username:        username,
+		restClient:      newRESTClient(),
+		hooksRestClient: newRESTClient(),
+		recorder:        rec,
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
@@ -423,9 +433,13 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	transport.BaseURL = baseURL
 
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
-	restClient := ghsdk.NewClient(httpClient)
-	if u, err := url.Parse(baseURL + "/"); err == nil {
-		restClient.BaseURL = u
+	newRESTClient := func() *ghsdk.Client {
+		c := ghsdk.NewClient(httpClient)
+		if u, err := url.Parse(baseURL + "/"); err == nil {
+			c.BaseURL = u
+		}
+
+		return c
 	}
 
 	rec := requestlog.Recorder(requestlog.NoopRecorder{})
@@ -439,7 +453,8 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		etag:             etag,
 		baseURL:          baseURL,
 		graphqlURL:       baseURL + "/graphql",
-		restClient:       restClient,
+		restClient:       newRESTClient(),
+		hooksRestClient:  newRESTClient(),
 		appAuthenticated: true,
 		installationID:   installationID,
 		routes:           NewRouteMemory(),
@@ -747,7 +762,7 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 
 	for {
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		hooks, resp, err := c.restClient.Repositories.ListHooks(ctx, owner, name, opts)
+		hooks, resp, err := c.hooksRestClient.Repositories.ListHooks(ctx, owner, name, opts)
 		if err != nil {
 			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
@@ -819,7 +834,7 @@ func (c *Client) EnsureWebhook(ctx context.Context, owner, name, targetURL, secr
 
 	path := fmt.Sprintf("/repos/%s/%s/hooks", owner, name)
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
-	_, resp, err := c.restClient.Repositories.CreateHook(ctx, owner, name, hook)
+	_, resp, err := c.hooksRestClient.Repositories.CreateHook(ctx, owner, name, hook)
 	if err != nil {
 		return c.appAware(asClientError(c.restError(ctx, http.MethodPost, path, resp, err)))
 	}
@@ -862,7 +877,7 @@ func ownHook(targetURL, secret string) *ghsdk.Hook {
 func (c *Client) editHook(ctx context.Context, owner, name string, id int64, hook *ghsdk.Hook) (*ghsdk.Hook, error) {
 	path := fmt.Sprintf("/repos/%s/%s/hooks/%d", owner, name, id)
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
-	edited, resp, err := c.restClient.Repositories.EditHook(ctx, owner, name, id, hook)
+	edited, resp, err := c.hooksRestClient.Repositories.EditHook(ctx, owner, name, id, hook)
 	if err != nil {
 		return nil, c.appAware(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}

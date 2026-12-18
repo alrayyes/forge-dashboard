@@ -108,18 +108,17 @@ const ROWS: Entry[] = [
     lacks: ['Merge', 'Update branch'],
   },
   {
-    // The server marks Rerun failed primary, but the row draws no button for
-    // it (the pop-up and the pipeline dialog do): row-rerun-primary.spec.ts.
     state: 'CI failing',
     pr: pr(7, { ci: 'failure' }),
-    solid: [],
-    lacks: ['Merge', /^Rerun/],
+    solid: ['Rerun failed'],
+    has: ['Rerun failed'],
+    lacks: ['Merge'],
   },
   {
     // A refused merge: the Stopped chip, and Open as the row's one solid (#7723).
     // No Merge, no Update branch, no Rerun. Open yields to a primary the row
-    // draws (a live Merge keeps the fill, #7727), so the row has none: failing
-    // checks make Rerun failed the primary, which the row draws no button for.
+    // draws (a live Merge keeps the fill, #7727), and an armed row draws none,
+    // not even the Rerun failed its failing checks make primary.
     state: 'Stopped',
     pr: pr(10, {
       ci: 'failure',

@@ -56,6 +56,8 @@ RUN mkdir -p /data
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 COPY --from=build /out/forge-dashboard /forge-dashboard
+# The credit the embedded CC BY-SA logo is owed.
+COPY THIRD-PARTY-NOTICES.md /THIRD-PARTY-NOTICES.md
 # Docker seeds a freshly created named volume from the image directory it's
 # mounted over, ownership included — this is what lets a volume at /data
 # come up already writable by nonroot, with no separate chown step needed
