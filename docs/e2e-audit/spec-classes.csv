@@ -296,7 +296,7 @@ reference-to-pull-request.spec.ts,16.719,19,8,C,,9.7
 refresh-interval.spec.ts,1.288,3,1,C,,0.9
 refresh-on-show.spec.ts,3.809,2,1,A,,1.9
 refresh-queue-focus.spec.ts,4.149,2,2,A,,0.0
-refs-issues-filter.spec.ts,24.283,22,13,A,,9.9
+refs-issues-filter.spec.ts,24.283,21,12,A,,10.4
 refs-pills.spec.ts,4.618,8,6,A,,1.2
 related-band.spec.ts,19.877,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),11.7
 release-pr-behind.spec.ts,0.952,1,1,A,,0.0
