@@ -231,7 +231,7 @@ phone-refresh-focus.spec.ts,2.254,4,3,A,,0.6
 phone-row-gap.spec.ts,2.422,3,3,A,,0.0
 phone-row-status-gap.spec.ts,18.978,11,11,A,,0.0
 pick-row-click.spec.ts,13.841,8,5,A,,5.2
-pick-row-mouse.spec.ts,57.798,2,1,A,,28.9
+pick-row-mouse.spec.ts,57.798,1,0,C,,57.8
 pill-groups-combine.spec.ts,6.527,5,2,C,,3.9
 pill-prefetch.spec.ts,4.35,9,8,A,web/src/lib/pill-prefetch.test.ts,0.5
 pill-titles.spec.ts,3.227,8,4,A,,1.6
