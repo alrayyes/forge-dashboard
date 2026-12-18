@@ -21,8 +21,6 @@ const dialog = () =>
 const axeFor = dialogAxe(dialog);
 const live = () =>
   dialog().querySelector('.pipeline-live-status')?.textContent ?? '';
-const refused = () =>
-  dialog().querySelector('.pipeline-cancel-refused')?.textContent ?? '';
 const text = () => dialog().textContent ?? '';
 const buttons = (name: RegExp) =>
   [...dialog().querySelectorAll('button')].filter((b) =>
@@ -188,7 +186,9 @@ async function settleAll() {
 async function cancelling(name = 'ci') {
   await click(`Cancel run: ${name}`);
   await click('Yes, cancel run');
-  await expect.poll(() => text()).toContain(`Cancelling ${name}`);
+  await expect
+    .element(page.getByRole('status').filter({ hasText: `Cancelling ${name}` }))
+    .toBeVisible();
 }
 
 afterEach(() => {
@@ -292,7 +292,9 @@ test('confirming cancels the run, shows it cancelling, then cancelled after the 
   await click('Cancel run: ci');
   await click('Yes, cancel run');
 
-  await expect.poll(() => text()).toContain('Cancelling ci');
+  await expect
+    .element(page.getByRole('status').filter({ hasText: 'Cancelling ci' }))
+    .toBeVisible();
   expect(state.posted).toEqual([
     {
       forge: 'github',
@@ -305,7 +307,9 @@ test('confirming cancels the run, shows it cancelling, then cancelled after the 
   await vi.advanceTimersByTimeAsync(2500);
   await vi.advanceTimersByTimeAsync(100);
 
-  await expect.poll(() => text()).toContain('ci was cancelled');
+  await expect
+    .element(page.getByRole('status').filter({ hasText: 'ci was cancelled' }))
+    .toBeVisible();
   expect(buttons(/Cancel run/)).toEqual([]);
 });
 
@@ -316,8 +320,8 @@ test("shows the forge's own reason when it refuses, and leaves no broken button"
   await click('Yes, cancel run');
 
   await expect
-    .poll(() => refused())
-    .toContain('Cannot cancel a workflow run that is completed.');
+    .poll(() => page.getByRole('alert').element().textContent)
+    .toMatch(/Cannot cancel a workflow run that is completed\./);
   expect(buttons(/Cancel run/)).toEqual([]);
   expect(await axeFor.clean(), 'axe').toEqual([]);
 });
@@ -333,8 +337,8 @@ test('a token that may not cancel locks the action for the next time too', async
   await click('Cancel run: ci');
   await click('Yes, cancel run');
   await expect
-    .poll(() => refused())
-    .toContain('Resource not accessible by integration');
+    .poll(() => page.getByRole('alert').element().textContent)
+    .toMatch(/Resource not accessible by integration/);
 
   await click('Close pipeline checks');
   await show(state);
@@ -362,10 +366,12 @@ test('a refusal that lands after the dialog closed does not turn up in the next 
   await click('Close pipeline checks');
   await show(state);
   release();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
-  expect(refused()).toBe('');
-  expect(buttons(/^Cancel run: ci$/)).toHaveLength(1);
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .toBeVisible();
 });
 
 test('a run that finishes while its confirm is open stops asking', async () => {
@@ -406,9 +412,15 @@ test('a cancel the forge accepted but the run outlasts ends as still running, wi
   // Eight re-reads, 2.5 seconds apart, and the run is still going.
   await settleAll();
 
-  expect(text()).toContain('ci is still running');
-  expect(text()).not.toContain('Cancelling ci');
-  expect(buttons(/^Cancel run: ci$/)).toHaveLength(1);
+  await expect
+    .element(page.getByRole('status').filter({ hasText: 'still running' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('status').filter({ hasText: 'Cancelling ci' }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .toBeVisible();
 
   // And the reads stop for good: none happen after the cap.
   const after = state.reads;
@@ -440,13 +452,15 @@ test('a permission refusal is forgotten after a while, so a fixed token works', 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   await click('Cancel run: ci');
   await click('Yes, cancel run');
-  await expect.poll(() => refused()).not.toBe('');
+  await expect.element(page.getByRole('alert')).toBeVisible();
   await click('Close pipeline checks');
 
   await vi.advanceTimersByTimeAsync(6 * 60_000);
   await show(state);
 
-  expect(buttons(/^Cancel run: ci$/)).toHaveLength(1);
+  await expect
+    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .toBeVisible();
 });
 
 test('a re-read that lost the run ids does not make a confirm say the run finished', async () => {
@@ -570,5 +584,9 @@ test('a permission lock lifts in an open dialog once its time is up', async () =
 
   await vi.advanceTimersByTimeAsync(5 * 60_000 + 2000);
 
-  await expect.poll(() => buttons(/^Cancel run: release$/).length).toBe(1);
+  await expect
+    .element(
+      page.getByRole('button', { name: 'Cancel run: release', exact: true }),
+    )
+    .toBeVisible();
 });

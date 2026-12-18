@@ -79,42 +79,13 @@ const RUNNING: CheckFixture[] = [
   },
 ];
 
-type Cancel = { status: number; body?: unknown };
-
-declare global {
-  interface Window {
-    __push: (data: unknown) => void;
-  }
-}
-
 async function open(
   page: Page,
   item: ReturnType<typeof pr>,
-  state: {
-    checks: unknown[];
-    cancel?: Cancel;
-    posted: unknown[];
-    // Resolve to let a held cancel answer.
-    hold?: Promise<void>;
-    reads?: number;
-    // Set after opening to make the next checks reads fail with it.
-    readStatus?: number;
-  },
+  state: { checks: unknown[] },
 ) {
   await showEveryCheck(page);
-  // The job list comes down the stream; each ask counts as a read.
-  await serveChecks(page, () => {
-    state.reads = (state.reads ?? 0) + 1;
-    return state.readStatus
-      ? { error: 'forge unreachable' }
-      : (state.checks as unknown[]);
-  });
-  await page.addInitScript(() => {
-    window.__push = (data) =>
-      (
-        window as unknown as { __streamPush: (m: unknown) => void }
-      ).__streamPush(data);
-  });
+  await serveChecks(page, () => state.checks);
   await page.route('**/api/v1/dashboard', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -129,16 +100,6 @@ async function open(
       ),
     }),
   );
-  await page.route('**/api/v1/checks/cancel-run', async (route: Route) => {
-    state.posted.push(route.request().postDataJSON());
-    await state.hold;
-    const answer = state.cancel ?? { status: 204 };
-    return route.fulfill({
-      status: answer.status,
-      contentType: 'application/json',
-      body: answer.body ? JSON.stringify(answer.body) : '',
-    });
-  });
   await page.goto('/pull-requests.html');
   await page
     .locator('#pr-rows .row')
@@ -157,7 +118,7 @@ test.describe('cancel a running pipeline', () => {
   test('offers nothing when the server does not list cancel_run for the row', async ({
     page,
   }) => {
-    const dialog = await open(page, pr([]), { checks: RUNNING, posted: [] });
+    const dialog = await open(page, pr([]), { checks: RUNNING });
 
     await expect(
       dialog.getByRole('button', { name: /Cancel run/ }),
