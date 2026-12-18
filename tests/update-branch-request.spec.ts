@@ -391,6 +391,11 @@ test.describe('the other rows while an accepted Update branch waits', () => {
     page,
   }) => {
     const waiting = await sendUpdate(page);
+    // Focus on the clicked button would hold the list too; this test is
+    // about the pointer alone.
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
 
     await push(page, [
       third(),

@@ -29,7 +29,10 @@ disturbed, and land the moment it ends: a row action is waiting for its answer
 (or a Merge for its second click; an Update branch or bot rebase the server has
 accepted holds nothing), a pop-up other than the
 pull request pop-up is open, the mouse rests on the list (until you move away,
-close a pop-up or leave the window), or a finger has just touched or scrolled
+close a pop-up or leave the window), keyboard focus is on a control in the
+pull request list (until focus leaves it, as on the issue list; a click on a
+button leaves focus there, so moving the mouse away doesn't release it), or a
+finger has just touched or scrolled
 the page (for about a second). A refresh you asked for (Refresh now, or the one
 after your own merge) lands at once. When rows land ahead of what you are reading,
 the page scrolls by the same amount so nothing you can see moves. The pull
@@ -37,8 +40,14 @@ request pop-up itself doesn't hold the board: the list behind it keeps updating,
 and the pop-up follows its own pull request (including a merge result or a
 failure line). A change to any other row leaves the pop-up exactly as it is,
 buttons included, so a click in it lands on what you were pointing at.
-Keyboard focus on a row doesn't hold either, and stays on the row
-when the list redraws. When rows land, one polite line tells a screen reader
+Focus stays on its row when the list redraws after a refresh you asked for.
+When rows land, a row that joins fades in over 250 ms from 6px above its place
+(ease-out), a row that leaves fades out over 150 ms (ease-in) and the rows
+below glide to their new places over 250 ms, with the Web Animations API and
+transform and opacity only. More than 5 rows added or removed together land
+with the change cue and no motion, as do rows off-screen and a refresh you
+asked for. With reduced motion on, nothing moves. Held rows never move.
+When rows land, one polite line tells a screen reader
 what changed ("List updated: 1 added, 2 removed"). A row that changed
 in place also shows a cue for what changed: a 3px accent
 `border-inline-start` and a tint (6% in dark, 14% in light) fading over 2

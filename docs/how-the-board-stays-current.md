@@ -14,12 +14,16 @@ They wait only while something would be disturbed, and land the moment it ends:
 
 - a row action waits for its answer, or a **Merge** waits for its second click,
 - a pop-up other than the pull request pop-up is open,
-- the mouse rests on the list, until you move away or leave the window,
+- the mouse rests on the list, or a control in it has focus (a click leaves it
+  there), until you leave,
 - a finger just touched or scrolled the page, for about a second.
 
 A refresh you asked for, with **Refresh now** or after your own merge, lands at
 once. When rows land ahead of what you read, the page scrolls by the same
 amount. A screen reader hears "List updated: 1 added, 2 removed".
+
+Rows that join or leave fade, and the rows below glide, unless more than five
+come or go.
 
 A row that changed where it stands gets an accent bar and a faint tint for
 two seconds, and the pill that changed rings for a second. With reduced motion
@@ -31,10 +35,7 @@ request and ignores changes to other rows.
 ## The live control
 
 Every list card has one live control in its header: a status word, the time of
-the last update, a **Live updates** switch and a refresh button. On Pull
-requests, Bots, Releases and Issues the header stays at the top while the list
-scrolls.
-
+the last update, a **Live updates** switch and a refresh button.
 The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**
 or **Not updating**. [Read the live control](read-the-live-control.md) explains
 them.
@@ -48,11 +49,9 @@ to live.
 
 The server rests its schedule after 15 minutes with no one using the
 dashboard. A tab counts as use only while it's visible and you've touched it
-recently, so a background tab or a closed laptop lets the schedule
-rest. The first visible tab afterwards makes one refresh, which the
-stream pushes to the board. A client with no stream gets the data from before
-the rest. A webhook still refreshes the repository it
-names.
+recently, so a background tab or a closed laptop lets the schedule rest. The
+first visible tab afterwards makes one refresh, which the stream pushes to the
+board. A webhook still refreshes the repository it names.
 
 ## Your own changes and page switches
 

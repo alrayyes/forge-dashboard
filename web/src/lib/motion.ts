@@ -11,14 +11,33 @@ export const DURATION = {
   rowCue: 2000,
   // A changed pill's ring.
   pillCue: 1200,
+  // A row that joins the list (NN/g: enter longer than exit).
+  enter: 250,
+  // A row that leaves. Short, so the ghost is gone before its neighbours have
+  // finished closing the gap.
+  leave: 150,
+  // A row that glides to a new place.
+  move: 250,
 } as const;
 
+// How far a joining row drops into place.
+export const ENTER_DROP_PX = 6;
+
+// An update that adds or removes more rows than this plays no enter, leave or
+// move motion, only the change highlight. A judgement call (#7897), not a
+// sourced number: a screenful of rows sliding at once is noise, not a cue.
+export const MOTION_CAP = 5;
+
 const EASE_OUT = 'cubic-bezier(0.2, 0, 0.2, 1)';
+// Things that leave speed up as they go (NN/g).
+const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
+
+export const EASE = { out: EASE_OUT, in: EASE_IN } as const;
 // One step at the end: the colour holds, then goes at once. A colour change
 // and not movement, so WCAG 2.3.3 is met.
 const INSTANT = 'steps(1, end)';
 
-function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
