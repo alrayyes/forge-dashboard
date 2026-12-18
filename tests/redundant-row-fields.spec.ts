@@ -168,6 +168,82 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
   });
 }
 
+// The repo cell's track goes to the title once it holds nothing (#5882).
+const lefts = (page: Page) =>
+  page
+    .locator('.row')
+    .first()
+    .evaluate((row) => {
+      const title = row.querySelector('.title-cell') as HTMLElement;
+      const activity = row.querySelector('.activity') as HTMLElement;
+      const box = title.getBoundingClientRect();
+      return {
+        // From the row's content edge, past its border and padding.
+        inset:
+          box.left -
+          row.getBoundingClientRect().left -
+          Number.parseFloat(getComputedStyle(row).paddingLeft),
+        width: box.width,
+        activity: activity.getBoundingClientRect().left,
+      };
+    });
+
+for (const path of ['/pull-requests.html', '/issues.html']) {
+  for (const width of [800, 1100, 1280]) {
+    test(`${path} at ${width}px: an empty repo column goes to the title`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, path, ['github', 'forgejo']);
+      const before = await lefts(page);
+      expect(before.inset).toBeGreaterThanOrEqual(0);
+
+      await pickOnly(page, 'repo', 'github:acme/web');
+      await expect(names(page)).toHaveCount(0);
+      const picked = await lefts(page);
+      expect(picked.inset).toBeLessThan(1);
+      expect(picked.width).toBeGreaterThanOrEqual(before.width);
+      // The title ends where it did, so the other columns have not moved.
+      expect(picked.activity).toBeCloseTo(before.activity, 0);
+      // Above a tablet's width the two columns shared one line before.
+      if (width === 1280) {
+        expect(picked.width - before.width).toBeGreaterThan(150);
+      }
+
+      await pickOnly(page, 'repo', '');
+      await expect(names(page)).toHaveCount(3);
+      expect(await lefts(page)).toEqual(before);
+    });
+  }
+
+  test(`${path}: grouped by repo on one forge collapses the column too`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, path, ['github']);
+    await page.selectOption('#shared-group-select', 'repo');
+    await expect(names(page)).toHaveCount(0);
+    expect((await lefts(page)).inset).toBeLessThan(1);
+  });
+}
+
+test('an emptied repo column causes no sideways scroll on a phone', async ({
+  page,
+}) => {
+  await open(page, '/pull-requests.html', ['github']);
+  await page.selectOption('#shared-group-select', 'repo');
+  await expect(names(page)).toHaveCount(0);
+  // The group control is not on the phone's toolbar, so pick before shrinking.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+});
+
 // The board has to say which page it is: the decision itself is a unit test.
 test('/bots: rows of one forge keep the pill, on a phone too', async ({
   page,

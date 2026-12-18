@@ -231,14 +231,15 @@ const oneWidth = (rows: { repo: number }[]) =>
   new Set(rows.map((r) => Math.round(r.repo))).size;
 
 // The view, how to open it, and the repo column's width at 1280px: what it
-// was before it grew.
+// was before it grew. A grouped list on one forge has nothing to put in it, so
+// the title takes it (#5882).
 const VIEWS = [
   ['Pull requests', {}, 180],
-  ['grouped by repository', { groupBy: 'repo' }, 180],
+  ['grouped by repository', { groupBy: 'repo' }, 0],
   ['Bots', { path: '/bots.html' }, 180],
   ['Releases', { path: '/releases.html' }, 180],
   ['Issues', { path: '/issues.html' }, 280],
-  ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 280],
+  ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 0],
 ] as const;
 
 // The page column stops at 1400px (#6144), which leaves a pull request's repo
@@ -271,7 +272,7 @@ for (const [view, options, narrow] of VIEWS) {
     }
   }
 
-  test(`${view}: at 1280px the repo column stays ${narrow}px`, async ({
+  test(`${view}: at 1280px the repo column is ${narrow}px`, async ({
     page,
   }) => {
     await open(page, 1280, options);

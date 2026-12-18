@@ -291,7 +291,7 @@ rate-limit-readonly.spec.ts,9.127,12,5,C,web/src/lib/rate-limit.test.ts,5.3
 rate-limit-severity.spec.ts,19.66,4,0,C,web/src/lib/rate-limit.test.ts,19.7
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1
-redundant-row-fields.spec.ts,6.963,7,2,C,,5.0
+redundant-row-fields.spec.ts,6.963,10,6,A,,2.8
 reference-links-open-dialog.spec.ts,10.289,12,10,A,web/src/lib/reference-links.test.ts,1.7
 reference-to-pull-request.spec.ts,16.719,19,8,C,,9.7
 refresh-interval.spec.ts,1.288,3,1,C,,0.9
