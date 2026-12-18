@@ -166,8 +166,8 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 		// A good kept copy is the list: no forge read until a delivery or a
 		// change of the row makes it a miss (#7886). A refresh asked for a
 		// read of its own, so it never takes the copy.
-		if !fresh && s.Kind == subjectPullRequest {
-			if kept, ok := keptPullRequestChecks(deps, s.Forge, s.FullName, s.Number); ok {
+		if !fresh {
+			if kept, ok := keptChecksFor(deps, s); ok {
 				return kept.Checks, nil
 			}
 		}
@@ -179,6 +179,18 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 	c.mu.Unlock()
 
 	return w
+}
+
+// keptChecksFor is the kept copy of a subject's checks when it is still good.
+func keptChecksFor(deps Deps, s checkSubject) (dashboard.KeptChecks, bool) {
+	if deps.Service == nil {
+		return dashboard.KeptChecks{}, false
+	}
+	if s.Kind == subjectPullRequest {
+		return keptPullRequestChecks(deps, s.Forge, s.FullName, s.Number)
+	}
+
+	return keptMainBranchChecks(deps, s.Forge, s.FullName)
 }
 
 // fetcher is the fetch of a watch over read. The read that reaches the forge

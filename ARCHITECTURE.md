@@ -773,6 +773,15 @@ job list was cut short. The page folds them once, in `web/src/lib/check-fold.ts`
 The same jobs fill the pipeline dialog, so a pill and the list under it cannot
 disagree, and a live stream changes the pill without a refresh.
 
+The job list itself comes from the server's kept copy of the last full read
+while that copy is good, for a pull request and for a default branch alike
+(`internal/dashboard/kept_checks.go`). The copy is a whole read, so it keeps
+the fields a delivery can't supply: whether a check is required, the run
+attempt, the grouping and the failure excerpt. It is good for a minute at most
+and only until a check, workflow run or status delivery names the head commit
+or the board row changes. Otherwise the stream reads the forge, as it does on
+a refresh.
+
 This departs from the preceding rule on purpose. The pill is a display of what
 the jobs did and decides nothing. A second client that wants its own pill
 folds the same facts. The cost is one fold kept in step with the server's
