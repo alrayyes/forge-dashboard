@@ -475,6 +475,17 @@ describe('held rows after their forge recovers', () => {
     expect(shown(h).allowedActions[0].blocked.message).toBe(EARLIER_ROW_WHY);
   });
 
+  test('are restated when the pointer holds a list that dropped them', () => {
+    const h = pulls();
+    h.ingest([stale(1), stale(2)]);
+    h.state.pointer = true;
+
+    h.ingest([fresh(2)]);
+
+    expect(shown(h).status.message).toBe(EARLIER_ROW_WHY);
+    expect(h.log).toContain('draw keep');
+  });
+
   test('keep the server sentence when dropped while the forge is down', () => {
     const h = held();
     h.forge.answering = false;
