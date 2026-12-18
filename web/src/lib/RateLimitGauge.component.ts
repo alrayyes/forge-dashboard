@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import RateLimitGauge from './RateLimitGauge.svelte';
+import { setTimezoneSetting } from './time.svelte.js';
 
 // One budget bar, drawn the same on Insights and the Live details (#7573).
 // The Insights specs hold its class names, so these pin them too.
@@ -76,4 +77,33 @@ test('a known poll cost is shown, an unknown one is left out', async () => {
   expect(document.querySelector('.rate-limit-cost')?.textContent).toBe(
     'Last poll cost 3 points',
   );
+});
+
+// A saved zone is the one the reset time reads in, whatever zone the browser
+// reports (#996). Moved from tests/timezone.spec.ts (#5931).
+test('a saved zone sets the reset time shown, not the browser zone', async () => {
+  setTimezoneSetting('Europe/Amsterdam');
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: budget(0, '2026-01-01T13:00:00Z'),
+    now: NOW,
+  });
+  expect(gauge().querySelector('.rate-limit-reset')?.textContent).toMatch(
+    /14:00 (?:CEST|CET|GMT\+1)|02:00 PM (?:CET|GMT\+1)/,
+  );
+  setTimezoneSetting('');
+});
+
+// A zone that arrives after the first draw redraws the time without a reload
+// (#996). Moved from tests/timezone.spec.ts (#5931).
+test('a saved zone that arrives after the first draw redraws the reset time', async () => {
+  setTimezoneSetting('Pacific/Auckland');
+  await render(RateLimitGauge, { kind: 'REST', budget: budget(0), now: NOW });
+  const reset = () => gauge().querySelector('.rate-limit-reset')?.textContent;
+  const before = reset();
+  expect(before).toMatch(/NZ|GMT\+13/);
+  setTimezoneSetting('UTC');
+  await expect.poll(reset).toMatch(/UTC/);
+  expect(reset()).not.toBe(before);
+  setTimezoneSetting('');
 });
