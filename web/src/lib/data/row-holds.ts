@@ -59,6 +59,8 @@ export type PullRowsPage<T> = ListPage<T> & {
   followDialog(latest: T[]): string | null;
   dropFailures(key: string): void;
   refreshDialogChrome(): void;
+  // Whether no host of this forge kind is known to be down.
+  answering(forge: string): boolean;
 };
 
 export type IssueRowsPage<T> = ListPage<T> & {
@@ -190,10 +192,14 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     botResolved.clear();
     const before = list.shown.items;
     const newest = new Map(latest.map((i) => [itemKey(i), i]));
-    // A held row stops saying its forge isn't answering once it has.
-    const next = inPlace(before, latest, (k) => settled.has(k)).map((row) =>
-      restateRecovered(row, newest.get(itemKey(row)) ?? row),
-    );
+    // A held row stops saying its forge isn't answering once it has. A row
+    // the newest list dropped has only its forge's health to go by.
+    const next = inPlace(before, latest, (k) => settled.has(k)).map((row) => {
+      const latestCopy =
+        newest.get(itemKey(row)) ??
+        (page.answering(row.forge) ? ({} as T) : row);
+      return restateRecovered(row, latestCopy);
+    });
     const moved = next.some((row, at) => row !== before[at]);
     if (moved) {
       list.shown.land(next);

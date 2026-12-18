@@ -52,8 +52,10 @@ function page() {
 
 function pulls() {
   const p = page();
+  const forge = { answering: true };
   const rows = createPullRows<Item>({
     ...p.base,
+    answering: () => forge.answering,
     draw: (keepPage) => p.log.push(keepPage ? 'draw keep' : 'draw first page'),
     paused: () => p.state.paused,
     pointerOnList: () => p.state.pointer,
@@ -66,7 +68,7 @@ function pulls() {
     p.log.length = 0;
     rows.ingest(items, asked, new Set(bot.map(key)));
   };
-  return { ...p, rows, ingest };
+  return { ...p, rows, ingest, forge };
 }
 
 function issues() {
@@ -219,6 +221,7 @@ describe('pull requests', () => {
         rows.reconcile();
       },
       refreshDialogChrome: () => {},
+      answering: () => true,
     });
     rows.ingest([item(1), item(2)], false, new Set());
     rows.ingest([item(2)], true, new Set());
@@ -433,11 +436,11 @@ describe('held rows after their forge recovers', () => {
     h.ingest([fresh(1)]);
 
     expect(shown(h).title).toBe('t1');
-    expect(shown(h).status).toEqual({
+    expect<object>(shown(h).status).toEqual({
       code: 'forge_unreachable',
       message: EARLIER_ROW_WHY,
     });
-    expect(shown(h).allowedActions[0].blocked).toEqual({
+    expect<object>(shown(h).allowedActions[0].blocked).toEqual({
       code: 'forge_unreachable',
       message: EARLIER_ROW_WHY,
     });
@@ -460,5 +463,24 @@ describe('held rows after their forge recovers', () => {
     h.ingest([fresh(1)]);
 
     expect(h.log).not.toContain('draw keep');
+  });
+
+  test('are restated after the newest list dropped them', () => {
+    const h = held();
+
+    h.ingest([fresh(2)]);
+
+    expect(shown(h).title).toBe('t1');
+    expect(shown(h).status.message).toBe(EARLIER_ROW_WHY);
+    expect(shown(h).allowedActions[0].blocked.message).toBe(EARLIER_ROW_WHY);
+  });
+
+  test('keep the server sentence when dropped while the forge is down', () => {
+    const h = held();
+    h.forge.answering = false;
+
+    h.ingest([]);
+
+    expect(shown(h).status.message).toBe(SERVER_WHY);
   });
 });
