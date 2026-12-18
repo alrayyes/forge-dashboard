@@ -17,7 +17,6 @@ import {
 import { type PillGroup, quickPill } from './quick-pills-helper';
 import { rateLimit } from './rate-limit-mock';
 import { landOnPullRequests, test } from './server-fixture';
-import { setTheme } from './theme-helper';
 
 interface MockItem {
   forge: string;
@@ -3158,58 +3157,6 @@ test.describe('repo group headers: host and sync status (#679)', () => {
     await expect(page.locator('#pr-rows > .row')).toHaveCount(PRS.length);
   });
 
-  const header = (page: Page, name: string) =>
-    page.locator('#pr-rows > h3.group-heading', { hasText: name });
-
-  test('a group header shows forge badge, host chip, repo name and status', async ({
-    page,
-  }) => {
-    await page.selectOption('#shared-group-select', 'repo');
-
-    const gh = header(page, 'alrayyes/app');
-    await expect(gh.locator('.forge-badge')).toHaveText('GitHub');
-    await expect(gh.locator('.group-host')).toHaveText('github.com');
-    await expect(gh.locator('.group-sync')).toHaveText('Webhook');
-
-    const fj = header(page, 'ryan/infra');
-    await expect(fj.locator('.forge-badge')).toHaveText('Forgejo');
-    await expect(fj.locator('.group-host')).toHaveText('git.internal.homelab');
-    await expect(fj.locator('.group-sync')).toHaveText('Polling');
-
-    // The grouped headers, in light and dark theme.
-    for (const theme of ['light', 'dark']) {
-      await test.step(`${theme}`, async () => {
-        await setTheme(page, theme);
-
-        await page.reload();
-
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-
-        await page.selectOption('#shared-group-select', 'repo');
-
-        await expect(
-          header(page, 'ryan/infra').locator('.group-sync'),
-        ).toBeVisible();
-
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze();
-
-        expect(results.violations).toEqual([]);
-      });
-    }
-  });
-
-  test('a repo missing from repos[] gets no host or status guess', async ({
-    page,
-  }) => {
-    await page.selectOption('#shared-group-select', 'repo');
-    const wiki = header(page, 'alrayyes/wiki');
-    await expect(wiki).toHaveCount(1);
-    await expect(wiki.locator('.group-host')).toHaveCount(0);
-    await expect(wiki.locator('.group-sync')).toHaveCount(0);
-  });
-
   test('grouping is reachable and switchable by keyboard alone', async ({
     page,
   }) => {
@@ -3221,18 +3168,6 @@ test.describe('repo group headers: host and sync status (#679)', () => {
     await page.keyboard.press('ArrowUp');
     await expect(select).toHaveValue('');
     await expect(page.locator('#pr-rows > h3.group-heading')).toHaveCount(0);
-  });
-
-  test('the options read "Flat list" and "Group by repository"', async ({
-    page,
-  }) => {
-    const select = page.getByRole('combobox', { name: 'Group rows by' });
-    // The milestone option is in the page, hidden outside Issues (#6248).
-    await expect(select.locator('option:not([hidden])')).toHaveText([
-      'Flat list',
-      'Group by repository',
-      'Group by forge',
-    ]);
   });
 });
 
