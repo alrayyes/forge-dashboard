@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
 import {
@@ -143,23 +143,28 @@ test('a locked one stays reachable and says why', () => {
   draw(row(1, { update: locked() }));
 
   const wrap = find('.row-action-bar > .row-action-locked');
-  expect(classes(wrap)).toEqual([
+  expect(classes(wrap).map((c) => c.replace(/ svelte-\w+/g, ''))).toEqual([
     'row-action',
-    'row-action-locked-hint',
-    'row-action-reason',
+    'row-action-reason-text',
+    'info',
   ]);
   expect(button().textContent).toBe('Update branch');
   expect(button().type).toBe('button');
   expect(button().disabled).toBe(false);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  const reason = find('.row-action-reason');
+  const reason = find('.row-action-reason-text');
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
-  expect(reason.getAttribute('role')).toBe('tooltip');
   expect(reason.textContent).toBe('The token may not write here.');
-  const hint = find('.row-action-locked-hint');
-  expect(hint.textContent).toBe('i');
-  expect(hint.getAttribute('aria-hidden')).toBe('true');
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe('Why Update branch is locked');
+  info.click();
+  flushSync();
+  expect(find('[role="status"]').textContent).toContain(
+    'The token may not write here.',
+  );
 });
 
 test('a locked one that can be tried again is a live Retry', () => {
@@ -173,7 +178,7 @@ test('a locked one that can be tried again is a live Retry', () => {
   expect(button().textContent).toBe('Retry');
   expect(button().getAttribute('aria-disabled')).toBeNull();
   expect(button().getAttribute('aria-describedby')).toBe(
-    find('.row-action-reason').id,
+    find('.row-action-reason-text').id,
   );
 });
 

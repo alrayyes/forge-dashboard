@@ -47,14 +47,14 @@ describe('the CI pill', () => {
     expect(c.ciPillProps(pr()).onopen).toBeFunction();
     expect(c.ciPillProps(pr(), false).onopen).toBeUndefined();
     expect(c.ciPillProps(pr()).id).toBe(
-      'pipeline-trigger-github-demo-owner-demo-repo-7',
+      'pipeline-trigger-github-demo_howner-demo_hrepo-7',
     );
   });
 
   test('has its own id in the dialog, apart from the row behind it', () => {
     const c = chips({ idScope: () => 'dialog-' });
     expect(c.ciPillProps(pr()).id).toBe(
-      'dialog-pipeline-trigger-github-demo-owner-demo-repo-7',
+      'dialog-pipeline-trigger-github-demo_howner-demo_hrepo-7',
     );
   });
 
@@ -190,14 +190,16 @@ describe('the earlier-data marker', () => {
       .attributeChips(item, true, true)
       .find((chip) => chip.name === 'earlier-data');
 
-  test('says what the server said, on the row only', () => {
+  // A held board keeps the marker after the forge answers again (#5169).
+  test('says why in words that stay true once the forge answers, on the row only', () => {
     const c = chips();
     expect(marker(c)).toMatchObject({
       label: 'Earlier data',
       stale: {
         forge: 'github',
-        message: 'Old data.',
-        id: 'earlier-why-github-demo-owner-demo-repo-7',
+        message:
+          "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.",
+        id: 'earlier-why-github-demo_howner-demo_hrepo-7',
       },
     });
     expect(c.attributeChips(stale).map((chip) => chip.name)).not.toContain(
@@ -222,7 +224,7 @@ describe('which words say why a conflict locks a button', () => {
   test('is the pill reason when the conflict is unconfirmed', () => {
     const item = conflicting({ conflictConfirmed: false });
     expect(chips({ idScope: () => 'a-' }).conflictReasonOf(item)).toBe(
-      'a-conflict-reason-github-demo-owner-demo-repo-7',
+      'a-conflict-reason-github-demo_howner-demo_hrepo-7',
     );
   });
 

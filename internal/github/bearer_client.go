@@ -48,9 +48,13 @@ func NewBearerClient(bearer func() (string, error), login, baseURL string, recor
 	credential := apistats.AccountCredential("oauth:" + login)
 	etag := newETagTransport(nil, credential)
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(bearerTransport{base: etag, bearer: bearer})}
-	restClient := ghsdk.NewClient(httpClient)
-	if u, err := url.Parse(baseURL + "/"); err == nil {
-		restClient.BaseURL = u
+	newRESTClient := func() *ghsdk.Client {
+		c := ghsdk.NewClient(httpClient)
+		if u, err := url.Parse(baseURL + "/"); err == nil {
+			c.BaseURL = u
+		}
+
+		return c
 	}
 
 	rec := requestlog.Recorder(requestlog.NoopRecorder{})
@@ -63,7 +67,8 @@ func NewBearerClient(bearer func() (string, error), login, baseURL string, recor
 		etag:            etag,
 		baseURL:         baseURL,
 		graphqlURL:      baseURL + "/graphql",
-		restClient:      restClient,
+		restClient:      newRESTClient(),
+		hooksRestClient: newRESTClient(),
 		userAuth:        true,
 		statsCredential: credential,
 		recorder:        rec,

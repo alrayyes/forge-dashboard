@@ -16,6 +16,8 @@ import type { Schema } from './data/api.js';
 export const timezone = $state({ setting: '' });
 
 let loading: Promise<void> | undefined;
+// Counts the calls below, so a read can tell a zone was set after it began.
+let sets = 0;
 const listeners = new Set<() => void>();
 
 // For code outside Svelte's reactivity (the dashboard builds its DOM by
@@ -28,22 +30,25 @@ export function onTimezoneChange(listener: () => void): () => void {
 // Saves nothing: the Settings control PUTs the value, then tells every
 // page here.
 export function setTimezoneSetting(zone: string): void {
+  sets += 1;
   if (timezone.setting === zone) return;
   timezone.setting = zone;
   for (const listener of listeners) listener();
 }
 
 // Reads the saved zone once per page load. A failed or empty answer leaves
-// the browser's zone in charge.
+// the browser's zone in charge, and an answer that a choice has overtaken is
+// dropped (#7823).
 export function loadTimezone(): Promise<void> {
   loading ??= (async () => {
+    const setsAtStart = sets;
     try {
       const res = await fetch('/api/v1/settings/timezone', {
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) return;
       const data = (await res.json()) as Partial<Schema<'TimezoneResponse'>>;
-      setTimezoneSetting(data.timezone ?? '');
+      if (sets === setsAtStart) setTimezoneSetting(data.timezone ?? '');
     } catch {
       /* offline, signed out, etc.: the browser's zone stands */
     }

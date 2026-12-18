@@ -1,4 +1,5 @@
 import type { Schema } from './data/api.js';
+import { domSafeId } from './data/pull-key.js';
 import { isKnownForge } from './forges';
 import { onPlainClick } from './in-app-links.js';
 import { closedCue, stateClause } from './issue-state.js';
@@ -134,10 +135,7 @@ export function missingIssueNote(ref: IssueAddress) {
 
 /** A pill's id: stable across redraws, so a closed dialog finds it again. */
 export const closingPillId = (prKey: string, issue: ClosingIssue) =>
-  `closing-pill-${issue.relation ?? 'closes'}-${prKey}-${issue.repo}-${issue.number}`.replace(
-    /[^A-Za-z0-9_-]/g,
-    '-',
-  );
+  `closing-pill-${issue.relation ?? 'closes'}-${domSafeId(`${prKey}/${issue.repo}#${issue.number}`)}`;
 
 /** A refs pill says in a tip that it does not close; a title is said there too. */
 const closingPillTipped = (issue: ClosingIssue) =>

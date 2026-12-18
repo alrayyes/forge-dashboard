@@ -575,11 +575,11 @@ test.describe('at 390px', () => {
     expect(over).toBeLessThanOrEqual(0);
   });
 
-  test('a failed-CI row draws no action button', async ({ page }) => {
+  test('a failed-CI row draws Rerun failed as its button', async ({ page }) => {
     const failed = page.locator('#pr-rows > .row', {
       hasText: 'failed, with comments',
     });
-    await expect(failed.locator('.row-action')).toHaveCount(0);
+    await expect(failed.locator('.row-action')).toHaveText(['Rerun failed']);
   });
 
   test('a row whose only action is Update branch shows just that', async ({

@@ -3,8 +3,9 @@
   import { forgeBrandMarkOf } from "./forges";
 
   // The forge's logo beside a button's label, chosen by the slug the forge
-  // says it has, never by its name (#5698). Marks are Simple Icons (CC0),
-  // vendored. A forge with no mark, or a slug without a drawing here, shows
+  // says it has, never by its name (#5698). The drawings are Simple Icons'
+  // paths, vendored. The Forgejo logo is by Caesar Schinas, CC BY-SA 4.0; see
+  // THIRD-PARTY-NOTICES.md. A forge with no mark, or a slug without a drawing here, shows
   // nothing, so the button reads as it did. The label names the link, so the
   // mark is decoration (#5198).
   const MARKS: Record<string, string> = {

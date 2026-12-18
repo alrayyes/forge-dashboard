@@ -11,6 +11,9 @@ import { test } from './server-fixture';
 const WHY =
   "Showing data. The forge isn't answering yet, so this may be an earlier answer, and no action can run until it does.";
 const STALE = { code: 'forge_unreachable', message: WHY };
+// The row's own words, which stay true on a held board (#5169).
+const ROW_WHY =
+  "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.";
 const HELD = {
   code: 'held',
   message:
@@ -136,7 +139,7 @@ for (const width of [390, 1280]) {
         'Earlier data',
       );
       await expect(row(page, n).locator('.status-area')).toHaveCount(0);
-      await expect(title(page, n)).toHaveAccessibleDescription(WHY);
+      await expect(title(page, n)).toHaveAccessibleDescription(ROW_WHY);
     }
     await expect(row(page, 3).locator('.earlier-data')).toHaveCount(0);
     await expectNoOverflow(page);
@@ -177,7 +180,7 @@ for (const width of [390, 1280]) {
     await expect(row(page, 1).locator('.status-area')).toHaveCount(0);
     await expect(
       row(page, 1).getByRole('button', { name: /Dependabot: Rebase/ }),
-    ).toHaveAccessibleDescription(WHY);
+    ).toHaveAccessibleDescription(ROW_WHY);
     // Current health says GitHub answers, so nothing above the list says
     // otherwise.
     await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
@@ -244,6 +247,56 @@ for (const [name, down] of [
     await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
     // The rows themselves are held, as paused rows are.
     await expect(page.locator('#pr-rows .earlier-data')).toHaveCount(2);
+    // What a held row's marker says is still true (#5169).
+    await expect(title(page, 1)).toHaveAccessibleDescription(ROW_WHY);
+    await expect(row(page, 1).locator('.earlier-data')).not.toHaveAttribute(
+      'title',
+      /isn't answering/,
+    );
+  });
+}
+
+for (const width of [390, 1280]) {
+  const behind = () =>
+    stale(1, {
+      behind: true,
+      allowedActions: [{ action: 'update_branch', blocked: STALE }],
+    });
+  const updateBranch = (page: Page) =>
+    row(page, 1).getByRole('button', { name: 'Update branch', exact: true });
+
+  for (const [then, latest] of [
+    ['is still listed', [pr(1, { behind: true })]],
+    ['has gone', []],
+  ] as const) {
+    test(`${width}px: a held row's locked button stops naming a recovered forge when the row ${then}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openStreamed(page, { forges: [outage()], prs: [behind()] });
+      await page.getByRole('switch', { name: 'Live updates' }).click();
+
+      await push(page, { forges: [up()], prs: [...latest] });
+
+      await expect(updateBranch(page)).toHaveAccessibleDescription(ROW_WHY);
+      await expect(updateBranch(page)).toHaveAttribute('aria-disabled', 'true');
+      await expectNoOverflow(page);
+      await expectAxeClean(page);
+    });
+  }
+
+  test(`${width}px: a held row's locked button says why while the forge is still down`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStreamed(page, { forges: [outage(), up()], prs: [behind()] });
+    await page.getByRole('switch', { name: 'Live updates' }).click();
+
+    await push(page, { forges: [outage(), up()], prs: [behind()] });
+
+    await expect(updateBranch(page)).toHaveAccessibleDescription(WHY);
+    await expectNoOverflow(page);
+    await expectAxeClean(page);
   });
 }
 

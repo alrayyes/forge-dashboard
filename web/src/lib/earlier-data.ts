@@ -9,11 +9,53 @@ export const EARLIER_DATA_LABEL = 'Earlier data';
 // What the page header calls the app.
 const PRODUCT_NAME = 'Forge Board';
 
+// A marked row's own words for it. A held board keeps the marker after the
+// forge answers again, so they stay true then, unlike the server's (#5169).
+export const EARLIER_ROW_WHY =
+  "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.";
+
 // The server gives a row it carried over this status, with the sentence that
 // says why. A row waiting on something of its own has another code, and keeps
 // its words.
 export function isEarlierData(status?: { code?: string } | null): boolean {
   return status?.code === 'forge_unreachable';
+}
+
+type Said = { code?: string; message?: string; next?: string };
+type Carried = {
+  status?: Said | null;
+  allowedActions?: readonly { blocked?: Said }[];
+};
+
+const isCarried = (row: Carried) =>
+  isEarlierData(row.status) ||
+  !!row.allowedActions?.some((a) => isEarlierData(a.blocked));
+
+// A held row keeps the server's sentence that its forge isn't answering. Once
+// the newest copy of the row says it has, the sentence is swapped for the
+// marker's words (#7832). The code stays, so the row is still marked and
+// locked. Answers the same row when there is nothing to swap.
+export function restateRecovered<T extends object>(held: T, latest: T): T {
+  const row = held as T & Carried;
+  if (isCarried(latest as Carried)) return held;
+  const outdated = (said?: Said | null) =>
+    isEarlierData(said) && said?.message !== EARLIER_ROW_WHY;
+  if (
+    !outdated(row.status) &&
+    !row.allowedActions?.some((a) => outdated(a.blocked))
+  )
+    return held;
+  const restated = (said: Said) => ({
+    code: said.code,
+    message: EARLIER_ROW_WHY,
+  });
+  return {
+    ...row,
+    status: outdated(row.status) ? restated(row.status as Said) : row.status,
+    allowedActions: row.allowedActions?.map((a) =>
+      outdated(a.blocked) ? { ...a, blocked: restated(a.blocked as Said) } : a,
+    ),
+  };
 }
 
 // A row status the notice or banner above the list already says, so no row

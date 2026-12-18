@@ -8,7 +8,7 @@ const item = {
   number: 7,
 } as unknown as PullRequestItem;
 
-const key = 'pipeline-trigger-github-demo-owner-demo-repo-7';
+const key = 'pipeline-trigger-github-demo_howner-demo_hrepo-7';
 const real = globalThis.document;
 let focused: string[] = [];
 let present: string[] = [];

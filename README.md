@@ -366,3 +366,9 @@ packages, bundled by the web build in the Latin and Latin Extended subsets, with
 `font-display: swap`. IBM Plex is released under
 [OFL-1.1](https://openfontlicense.org/), the SIL open font licence, which allows
 bundling and redistribution with this app.
+
+### Forge logos
+
+The GitHub and Forgejo logos are copies from Simple Icons. The Forgejo logo is
+by Caesar Schinas, under CC BY-SA 4.0. See
+[the third-party notices](THIRD-PARTY-NOTICES.md).

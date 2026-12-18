@@ -98,6 +98,7 @@ test('a held board shows the accepted change to the dialog that reads it (#6178)
     followDialog: () => null,
     dropFailures: noop,
     refreshDialogChrome: noop,
+    answering: () => true,
   });
   const offIt = () => ({ ...armed(), ...off }) as PullRequestItem;
   rows.ingest([offIt()], true, new Set());

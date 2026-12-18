@@ -323,8 +323,11 @@ and signs you in from there. You don't need the setup page for it.
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
   deployment's GitHub App sign-in, set up by the operator;
   without it the card says so. If you're signed in and the App isn't installed,
-  the card links to **Install the app**; once it is, to **Add or change
-  repositories on GitHub**. Both open in the same tab. GitHub always comes back
+  the card lists the steps and links to **Install the app on GitHub** (with a
+  saved installation ID, a plain **Install the app** link and no list). While an
+  owner has to approve, the step says so and there's no install link. Once it is
+  installed, the link is **Add or change repositories on GitHub**. Both open in
+  the same tab. GitHub always comes back
   to `/setup` from there, so the browser notes that Settings started it and
   `/setup` sends you back. A browser that blocks session storage stays on
   `/setup`. Signing in saves the installations your account already has. If
@@ -668,10 +671,10 @@ and source code, so treat it as likely, not proven:
   can't compare to anything known. The attempt's state still binds a GitHub
   callback to the browser and forge that started it.
 
-To confirm either, start a sign-in with the browser's network panel open (keep
-the log across navigations), and read the query string of the request to
-`/api/v1/connections/{forge}/callback` that the forge redirects to. Look for
-`iss` there. Redact the `code` and `state` before sharing it.
+To confirm either, sign in with that forge and then read the `forge_sign_in`
+event with the code `done` in the audit log. Its `attrs.issuer` is the `iss`
+the callback carried, `none` when it carried none, or `other` when it wasn't a
+plain web address. Only trust a `done` event: it takes the owner's own sign-in.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

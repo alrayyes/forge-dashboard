@@ -1,7 +1,7 @@
 # When a forge can't be reached
 
 When a forge stops answering, the dashboard keeps the last data it read and
-tells you how old it is. Actions on that forge's pull requests wait until it
+says how old it is. Actions on that forge's pull requests wait until it
 answers again. You don't need to reload.
 
 ## Rows from that forge
@@ -9,18 +9,18 @@ answers again. You don't need to reload.
 Each pull request row from the forge carries an **Earlier data** marker.
 Above the list, one notice says why. It reads, for example, "{forge} isn't
 answering yet, so rows marked Earlier data may be an earlier answer from 10m
-ago, and no action can run on them until it does." When more than one forge is
+ago, and no action can run on them until it does." With more than one forge
 down, the notice names them all.
 
 Pills on a marked row say only "This is an earlier answer" and how long ago.
 The marker holds the full reason.
 
-Just after a restart the notice says instead that the dashboard is starting up
+After a restart the notice says instead that the dashboard is starting up
 and the rows are saved until the forge answers.
 
-When the forge answers again, the notice and the markers go, the actions come
-back, and a short message says "{forge} is reachable again, actions
-available".
+When the forge answers again, the notice and markers go, actions come back,
+and "{forge} is reachable again, actions available" says so. Paused rows keep
+markers and locked actions until they update.
 
 ## The Forge status dialog
 

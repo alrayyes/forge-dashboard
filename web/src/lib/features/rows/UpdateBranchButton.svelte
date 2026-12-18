@@ -3,12 +3,13 @@
 The Update branch of a row. The board says whether it can be asked for, and
 makes the request. A pressed one says Queued and ignores more presses until the
 row is drawn again. A locked one says why: with its own reason, or described by
-the words the row already prints, and as a Retry where trying again can help.
-The button stays focusable throughout. The details dialog's footer still builds
-its own.
+the words the row already prints, and as a Retry where trying again can help. Its
+own reason opens from the info button beside it, never on hover. The button
+stays focusable throughout. The details dialog's footer still builds its own.
 -->
 <script lang="ts">
   import type { UpdateBranchOffer } from "#lib/offers.js";
+  import LockedReason from "./LockedReason.svelte";
 
   let {
     offer,
@@ -50,7 +51,6 @@ its own.
       aria-disabled={offer.retry ? undefined : "true"}
       onclick={offer.retry}
       >{offer.retry ? "Retry" : label}</button
-    ><span class="row-action-locked-hint" aria-hidden="true">i</span
-    ><span class="row-action-reason" id={reasonId} role="tooltip">{offer.reason}</span
-    ></span
+    ><LockedReason id={reasonId} name={label} reason={offer.reason}
+    /></span
   >{/if}

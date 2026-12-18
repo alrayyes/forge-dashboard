@@ -425,6 +425,7 @@ func run() error {
 	service.SetMergesInFlight(merges)
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
+	service.SetHeldRefreshRecorder(heldRefreshEvents{serverEvents})
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()

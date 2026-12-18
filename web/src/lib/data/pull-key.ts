@@ -20,9 +20,18 @@ export function prKey(item: {
 // A stable, DOM-safe id derived from a PR's own key — used to find a
 // just-re-rendered action button again after prBoard.render()
 // has built every row's controls anew, so a click handler can move
-// focus to it.
+// focus to it, and to tie a locked button to its reason. Two keys never
+// share one: the key's separators (`forge:owner/repo#number`) become `-`,
+// and everything else that isn't a letter or digit, `-` included, is spelled
+// out behind a `_`, so `o/r.js` and `o/r-js` stay apart.
 export function domSafeId(key: string): string {
-  return key.replace(/[^a-zA-Z0-9_-]/g, '-');
+  return key.replace(/[^a-zA-Z0-9]/gu, (c) => {
+    if (c === ':' || c === '/' || c === '#') return '-';
+    if (c === '_') return '__';
+    if (c === '-') return '_h';
+    if (c === '.') return '_d';
+    return `_x${c.codePointAt(0)?.toString(16)}_`;
+  });
 }
 
 // The details dialog's footer is built by the row's own builders, so the
