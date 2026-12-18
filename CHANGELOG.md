@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.65.0](https://github.com/alrayyes/forge-dashboard/compare/v18.64.0...v18.65.0) (2026-12-18)
+
+
+### Features
+
+* **web:** show each age chart row's share on hover and focus ([#7838](https://github.com/alrayyes/forge-dashboard/issues/7838)) ([2a3d0f2](https://github.com/alrayyes/forge-dashboard/commit/2a3d0f239321f7a4a76c4b05127eca3e03d8f181))
+
 ## [18.64.0](https://github.com/alrayyes/forge-dashboard/compare/v18.63.0...v18.64.0) (2026-12-18)
 
 
