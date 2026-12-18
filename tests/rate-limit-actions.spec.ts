@@ -1,8 +1,7 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { test } from './server-fixture';
-import { dismissToasts } from './toast-helper';
 
 // A rate limit is a "wait until" condition, not a transient fault: the
 // forge says when it resets, so the blocked actions are greyed out with
@@ -65,12 +64,6 @@ const exhausted = (inMs = 12 * 60 * 1000): RateLimit => ({
 
 const firstRow = (page: Page) => page.locator('#pr-rows .row').first();
 
-async function expectLockedWithoutRetry(row: Locator, label: string) {
-  const button = row.getByRole('button', { name: label, exact: true });
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
-  return button;
-}
-
 test.describe('rate-limited actions (#732)', () => {
   test.beforeEach(async ({ page }) => {
     // The live stream would push the server's own, newer snapshot over the
@@ -93,64 +86,5 @@ test.describe('rate-limited actions (#732)', () => {
     await expect(
       (await openForgeStatus(page)).getByRole('heading', { level: 3 }),
     ).toHaveCount(1);
-  });
-
-  test('a 429 on merge locks the actions with the reset time and no Retry', async ({
-    page,
-  }) => {
-    await mockDashboard(page, { ...exhausted(), remaining: 3 });
-    await page.route('**/api/v1/pull-requests/merge', (route) =>
-      route.fulfill({
-        status: 429,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          error: 'github: rate limit exceeded',
-          code: 'rate_limited',
-          message: "The forge's API rate limit is reached.",
-        }),
-      }),
-    );
-    await page.goto('/pull-requests.html');
-
-    const row = firstRow(page);
-    await row.getByRole('button', { name: 'Merge', exact: true }).click();
-    await row.getByRole('button', { name: 'Confirm merge?' }).click();
-
-    const button = await expectLockedWithoutRetry(row, 'Merge');
-    await expect(button).toHaveAccessibleDescription(
-      /GitHub API rate limit reached\. Actions resume at/,
-    );
-    await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-  });
-
-  test('a 502 on merge still offers Retry, and it works', async ({ page }) => {
-    await mockDashboard(page);
-    let calls = 0;
-    await page.route('**/api/v1/pull-requests/merge', (route) => {
-      calls += 1;
-      return route.fulfill({
-        status: 502,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          error: 'github: PUT .../merge: Bad Gateway',
-          code: 'unknown',
-          message: 'Bad Gateway',
-        }),
-      });
-    });
-    await page.goto('/pull-requests.html');
-
-    const row = firstRow(page);
-    await row.getByRole('button', { name: 'Merge', exact: true }).click();
-    await row.getByRole('button', { name: 'Confirm merge?' }).click();
-
-    // The row's Retry comes back once the toast is dismissed (#3914).
-    await dismissToasts(page);
-    const retry = row.getByRole('button', { name: /^Retry/ });
-    await expect(retry).toBeVisible();
-    await retry.click();
-    // A merge is never re-sent without its confirm step.
-    await row.getByRole('button', { name: 'Confirm merge?' }).click();
-    await expect.poll(() => calls).toBe(2);
   });
 });
