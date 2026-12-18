@@ -23,6 +23,8 @@ coverage.out
 *.md
 # The web build turns this into the changelog page's JSON (#813).
 !CHANGELOG.md
+# The image ships it: the logo's credit.
+!THIRD-PARTY-NOTICES.md
 web/.svelte-kit/
 web/build/
 web/.vitest/

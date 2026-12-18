@@ -1,5 +1,6 @@
 // The marks for the login page's forge buttons, by the icon id the server
-// sends. Simple Icons paths (CC0), 24px grid, vendored so nothing is fetched.
+// sends. Simple Icons paths, 24px grid, vendored so nothing is fetched. The
+// Forgejo logo is by Caesar Schinas, CC BY-SA 4.0; see THIRD-PARTY-NOTICES.md.
 // An id with no entry here gets the generic key.
 export const SIGN_IN_ICONS: Record<string, string> = {
   github:

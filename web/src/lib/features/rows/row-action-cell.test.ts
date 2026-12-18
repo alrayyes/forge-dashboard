@@ -8,6 +8,7 @@ const MERGE = {} as HTMLElement;
 const CLOSE = {} as HTMLElement;
 const BOT = {} as DependabotOffer;
 const CANCEL = {} as RenovateOffer;
+const RERUN = {} as HTMLElement;
 
 type Action = { action: string; primary?: boolean; blocked?: string };
 
@@ -37,6 +38,7 @@ function cells({
     closeStepShown: () => closeShown,
     closeCell: () => CLOSE,
     updateBranchOffer: () => ({ kind: 'described', describedBy: 'x' }),
+    rerunCell: () => RERUN,
   });
 }
 
@@ -69,7 +71,7 @@ test('with no primary, a blocked Merge stays as the only button', () => {
 
 test('a blocked rebase keeps its place unless the status block draws it', () => {
   const pr = pull([
-    { action: 'bot_rebase', blocked: 'held' },
+    { action: 'dependabot_rebase', blocked: 'held' },
     { action: 'bot_recreate' },
   ]);
   expect(cells().action(pr, false, MERGE)).toBe(BOT);
@@ -144,4 +146,20 @@ test('a conflict warns alone where Merge is primary and not in flight', () => {
 test('a conflict does not warn alone on a pull request that has none', () => {
   const clean = pull([{ action: 'merge', primary: true }]);
   expect(cells().conflictWarnsAlone(clean)).toBe(false);
+});
+
+const RERUN_PRIMARY = { action: 'rerun_checks', primary: true };
+
+test('a primary Rerun failed takes the action column', () => {
+  expect(cells().action(pull([RERUN_PRIMARY]), false, null)).toBe(RERUN);
+});
+
+test('a waiting or locked bot rebase keeps the column over Rerun failed', () => {
+  const waiting = pull([{ action: 'cancel_renovate_rebase' }, RERUN_PRIMARY]);
+  expect(cells().action(waiting, false, null)).toBe(CANCEL);
+  const locked = pull([
+    { action: 'dependabot_rebase', blocked: 'held' },
+    RERUN_PRIMARY,
+  ]);
+  expect(cells().action(locked, false, null)).toBe(BOT);
 });

@@ -210,6 +210,11 @@ type Client struct {
 	// linked user can read (#4576). Nil reads everything the installation sees.
 	visibleRepos func(context.Context) (map[string]struct{}, error)
 
+	// hooksRestClient is restClient for the hooks endpoints alone. They spend a
+	// budget of their own, and go-github keeps one budget per client for
+	// everything outside search, refusing calls once it reads as spent (#7839).
+	hooksRestClient *ghsdk.Client
+
 	// commentRestClient, when set, posts every comment (CommentPullRequest and
 	// CommentIssue) as a real user (#666, #5346): Dependabot ignores "@dependabot" commands from GitHub App
 	// accounts whatever permissions the App holds, so an App-mode Client
@@ -270,14 +275,27 @@ type Client struct {
 // when a response genuinely carried no rate-limit headers at all (some
 // error paths), and a zero Limit would otherwise render as "0 of 0
 // requests," which reads as exhausted rather than as "not reported."
+//
+// A Rate naming another budget than "core" is ignored too: GitHub keeps
+// search, webhook deliveries and others apart, each far smaller, and one of
+// them read as core holds refreshes back for up to an hour.
 func (c *Client) recordRESTRate(rate ghsdk.Rate) {
-	if rate.Limit == 0 {
+	if rate.Limit == 0 || (rate.Resource != "" && rate.Resource != "core") {
 		return
 	}
 	c.lastRESTRate.Store(&dashboard.RateLimit{
 		Limit:     rate.Limit,
 		Remaining: rate.Remaining,
 		ResetsAt:  rate.Reset.Time,
+	})
+}
+
+// recordRESTHeaders is recordRESTRate for a budget read off a response's
+// headers.
+func (c *Client) recordRESTHeaders(h http.Header, rl *dashboard.RateLimit) {
+	c.recordRESTRate(ghsdk.Rate{
+		Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt},
+		Resource: h.Get("X-RateLimit-Resource"),
 	})
 }
 
@@ -313,12 +331,16 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 	etag := newETagTransport(nil, credential)
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
-	restClient := ghsdk.NewClient(httpClient)
-	if token != "" {
-		restClient = restClient.WithAuthToken(token)
-	}
-	if u, err := url.Parse(baseURL + "/"); err == nil {
-		restClient.BaseURL = u
+	newRESTClient := func() *ghsdk.Client {
+		c := ghsdk.NewClient(httpClient)
+		if token != "" {
+			c = c.WithAuthToken(token)
+		}
+		if u, err := url.Parse(baseURL + "/"); err == nil {
+			c.BaseURL = u
+		}
+
+		return c
 	}
 
 	rec := requestlog.Recorder(requestlog.NoopRecorder{})
@@ -327,15 +349,16 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 
 	return &Client{
-		linearHistory: dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
-		httpClient:    httpClient,
-		etag:          etag,
-		baseURL:       baseURL,
-		graphqlURL:    baseURL + "/graphql",
-		token:         token,
-		username:      username,
-		restClient:    restClient,
-		recorder:      rec,
+		linearHistory:   dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
+		httpClient:      httpClient,
+		etag:            etag,
+		baseURL:         baseURL,
+		graphqlURL:      baseURL + "/graphql",
+		token:           token,
+		username:        username,
+		restClient:      newRESTClient(),
+		hooksRestClient: newRESTClient(),
+		recorder:        rec,
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
@@ -410,9 +433,13 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	transport.BaseURL = baseURL
 
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
-	restClient := ghsdk.NewClient(httpClient)
-	if u, err := url.Parse(baseURL + "/"); err == nil {
-		restClient.BaseURL = u
+	newRESTClient := func() *ghsdk.Client {
+		c := ghsdk.NewClient(httpClient)
+		if u, err := url.Parse(baseURL + "/"); err == nil {
+			c.BaseURL = u
+		}
+
+		return c
 	}
 
 	rec := requestlog.Recorder(requestlog.NoopRecorder{})
@@ -426,7 +453,8 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		etag:             etag,
 		baseURL:          baseURL,
 		graphqlURL:       baseURL + "/graphql",
-		restClient:       restClient,
+		restClient:       newRESTClient(),
+		hooksRestClient:  newRESTClient(),
 		appAuthenticated: true,
 		installationID:   installationID,
 		routes:           NewRouteMemory(),
@@ -734,7 +762,7 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 
 	for {
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		hooks, resp, err := c.restClient.Repositories.ListHooks(ctx, owner, name, opts)
+		hooks, resp, err := c.hooksRestClient.Repositories.ListHooks(ctx, owner, name, opts)
 		if err != nil {
 			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
 		}
@@ -806,7 +834,7 @@ func (c *Client) EnsureWebhook(ctx context.Context, owner, name, targetURL, secr
 
 	path := fmt.Sprintf("/repos/%s/%s/hooks", owner, name)
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
-	_, resp, err := c.restClient.Repositories.CreateHook(ctx, owner, name, hook)
+	_, resp, err := c.hooksRestClient.Repositories.CreateHook(ctx, owner, name, hook)
 	if err != nil {
 		return c.appAware(asClientError(c.restError(ctx, http.MethodPost, path, resp, err)))
 	}
@@ -849,7 +877,7 @@ func ownHook(targetURL, secret string) *ghsdk.Hook {
 func (c *Client) editHook(ctx context.Context, owner, name string, id int64, hook *ghsdk.Hook) (*ghsdk.Hook, error) {
 	path := fmt.Sprintf("/repos/%s/%s/hooks/%d", owner, name, id)
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
-	edited, resp, err := c.restClient.Repositories.EditHook(ctx, owner, name, id, hook)
+	edited, resp, err := c.hooksRestClient.Repositories.EditHook(ctx, owner, name, id, hook)
 	if err != nil {
 		return nil, c.appAware(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}
@@ -5074,7 +5102,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 		if abuseErr.Response != nil {
 			if fromHeaders := rateLimitFromHeaders(abuseErr.Response.Header); fromHeaders != nil {
 				rl = fromHeaders
-				c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+				c.recordRESTHeaders(abuseErr.Response.Header, rl)
 			}
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(abuseErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
@@ -5092,7 +5120,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 			kind = forgeErrorKindFromStatus(errResp.Response.StatusCode)
 			if fromHeaders := rateLimitFromHeaders(errResp.Response.Header); fromHeaders != nil {
 				rl = fromHeaders
-				c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+				c.recordRESTHeaders(errResp.Response.Header, rl)
 			}
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(errResp.Response), string(kind), rl)
@@ -5150,7 +5178,7 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
 	rl := rateLimitFromHeaders(resp.Header)
 	if rl != nil {
-		c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+		c.recordRESTHeaders(resp.Header, rl)
 	}
 	c.recordRequest(ctx, method, path, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rl)
 	_, requestID := forgeFailure(resp.Response)

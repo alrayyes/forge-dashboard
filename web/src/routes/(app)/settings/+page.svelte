@@ -136,6 +136,9 @@
   onDestroy(stopCounting);
 
   function addIgnoredPattern() {
+    // Enter works before the load, and an edit then would stop the saved
+    // list being applied. What was typed stays in the field.
+    if (!settingsLoaded) return;
     stopCounting();
     issueSettingsTouched = true;
     const typed = ignoredPattern;

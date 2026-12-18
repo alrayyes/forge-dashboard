@@ -1,5 +1,38 @@
 # Changelog
 
+## [18.62.0](https://github.com/alrayyes/forge-dashboard/compare/v18.61.1...v18.62.0) (2026-12-18)
+
+
+### Features
+
+* **web:** draw rerun failed on a failing row ([#7842](https://github.com/alrayyes/forge-dashboard/issues/7842)) ([3b3ef98](https://github.com/alrayyes/forge-dashboard/commit/3b3ef98e33704a954b77e3a10a716eca3699d9e0))
+
+
+### Bug Fixes
+
+* a spent hooks budget stops every core call ([#7846](https://github.com/alrayyes/forge-dashboard/issues/7846)) ([713a588](https://github.com/alrayyes/forge-dashboard/commit/713a5889f0622e87afe79dc75408885346d433e4))
+* ship the third-party notices in release archives and images ([#7848](https://github.com/alrayyes/forge-dashboard/issues/7848)) ([4d3775b](https://github.com/alrayyes/forge-dashboard/commit/4d3775b5ef88b947619ad3615560f100a710f049))
+
+## [18.61.1](https://github.com/alrayyes/forge-dashboard/compare/v18.61.0...v18.61.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* newly opened pull requests never reach the board ([#7840](https://github.com/alrayyes/forge-dashboard/issues/7840)) ([80d467f](https://github.com/alrayyes/forge-dashboard/commit/80d467f68655c973ea209688ec2d7d7bd4ea233e))
+* **web:** disable the ignored title input until settings load ([#7834](https://github.com/alrayyes/forge-dashboard/issues/7834)) ([47e9f67](https://github.com/alrayyes/forge-dashboard/commit/47e9f67072545af3ce76b3bc290103bc44a03a2f))
+
+## [18.61.0](https://github.com/alrayyes/forge-dashboard/compare/v18.60.0...v18.61.0) (2026-12-18)
+
+
+### Features
+
+* **web:** explain a locked Update branch by the info button ([#7836](https://github.com/alrayyes/forge-dashboard/issues/7836)) ([ef1e1e4](https://github.com/alrayyes/forge-dashboard/commit/ef1e1e48c9c696e48ae3176b21c4ab6ff440ed26))
+
+
+### Bug Fixes
+
+* **web:** give every pull request its own element ids ([#7833](https://github.com/alrayyes/forge-dashboard/issues/7833)) ([e6e8d6d](https://github.com/alrayyes/forge-dashboard/commit/e6e8d6d3b232b7652ff75cfa87671d9c803368cc))
+
 ## [18.60.0](https://github.com/alrayyes/forge-dashboard/compare/v18.59.2...v18.60.0) (2026-12-18)
 
 

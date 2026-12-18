@@ -112,3 +112,4 @@ proselint
 Shiki
 Knip
 jscpd
+Schinas

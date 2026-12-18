@@ -55,6 +55,7 @@
     update,
     resolve,
     open,
+    rerun,
     ci,
     merge,
     review,
@@ -146,6 +147,7 @@
       {update}
       {resolve}
       {open}
+      {rerun}
       {ci}
       {merge}
       {review}
