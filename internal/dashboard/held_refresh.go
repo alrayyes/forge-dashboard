@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -47,8 +48,9 @@ type heldNotes struct {
 }
 
 type heldWindow struct {
-	forge  Forge
-	resets time.Time
+	forge Forge
+	// resets is in Unix seconds: the same instant can come in two zones.
+	resets int64
 	failed bool
 }
 
@@ -59,7 +61,7 @@ func (n *heldNotes) news(w heldWindow, now time.Time) bool {
 		return false
 	}
 	for old := range n.said {
-		if !old.resets.After(now) {
+		if old.resets <= now.Unix() {
 			delete(n.said, old)
 		}
 	}
@@ -72,7 +74,7 @@ func (n *heldNotes) news(w heldWindow, now time.Time) bool {
 }
 
 func (a *Aggregator) noteHeldRefresh(ctx context.Context, forge Forge, owner, name string, resets time.Time) {
-	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: resets}, a.now()) {
+	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: resets.Unix()}, a.now()) {
 		return
 	}
 	h := HeldRefresh{At: a.now(), Forge: forge, Repo: owner + "/" + name, ResetsAt: resets}
@@ -84,9 +86,13 @@ func (a *Aggregator) noteHeldRefresh(ctx context.Context, forge Forge, owner, na
 	a.heldRefreshes.to.RecordHeldRefresh(ctx, h)
 }
 
-func (a *Aggregator) noteFailedRefresh(ctx context.Context, forge Forge, fullName string) {
+func (a *Aggregator) noteFailedRefresh(ctx context.Context, forge Forge, fullName string, err error) {
+	// Cancelled by a stop or a new set of sources, which read everything again.
+	if errors.Is(err, context.Canceled) {
+		return
+	}
 	now := a.now()
-	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: now.Truncate(time.Hour).Add(time.Hour), failed: true}, now) {
+	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: now.Truncate(time.Hour).Add(time.Hour).Unix(), failed: true}, now) {
 		return
 	}
 	a.heldRefreshes.to.RecordHeldRefresh(ctx, HeldRefresh{At: now, Forge: forge, Repo: fullName, Failed: true})

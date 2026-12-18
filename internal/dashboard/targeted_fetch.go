@@ -234,7 +234,7 @@ func (a *Aggregator) fetchPulls(ctx context.Context, forge Forge, fullName strin
 	res, err := batch.RefreshPending(ctx, refs)
 	if err != nil {
 		slog.Warn("targeted refresh failed", append([]any{"forge", forge, "repo", fullName, "pull_requests", len(refs), "error", err}, attrs...)...)
-		a.noteFailedRefresh(ctx, forge, fullName)
+		a.noteFailedRefresh(ctx, forge, fullName, err)
 	}
 	a.mergePendingResult(ctx, forge, seq, res)
 

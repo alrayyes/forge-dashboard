@@ -736,7 +736,7 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		if err != nil {
 			slog.Warn("scoped refresh failed", append([]any{"forge", forge, "repo", fullName, "error", err}, attrs...)...)
 			if webhook {
-				a.noteFailedRefresh(ctx, forge, fullName)
+				a.noteFailedRefresh(ctx, forge, fullName, err)
 			}
 
 			return

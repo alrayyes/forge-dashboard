@@ -109,7 +109,7 @@ func TestRefreshRepo_TwoHeldWindowsAreEachRecordedOnce(t *testing.T) {
 func TestRefreshRepo_AFailedWebhookReadIsRecordedOnceAnHour(t *testing.T) {
 	t.Parallel()
 	f := newDebounceFixture(t)
-	src := &failingRepoSource{f.src}
+	src := &failingRepoSource{fakeRepoRefresherSource: f.src, err: errors.New("upstream")}
 	rec := &heldRefreshes{}
 	agg := dashboard.NewAggregator([]dashboard.Source{src},
 		dashboard.WithClock(f.clock.Now), dashboard.WithHeldRefreshRecorder(rec))
@@ -123,8 +123,43 @@ func TestRefreshRepo_AFailedWebhookReadIsRecordedOnceAnHour(t *testing.T) {
 	assert.Equal(t, "alrayyes/a", got[0].Repo)
 }
 
-type failingRepoSource struct{ *fakeRepoRefresherSource }
+type failingRepoSource struct {
+	*fakeRepoRefresherSource
 
-func (failingRepoSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
-	return nil, nil, errors.New("upstream")
+	err error
+}
+
+func (s failingRepoSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	return nil, nil, s.err
+}
+
+// The same window is read from a header in UTC and from go-github in local time.
+func TestRefreshRepo_OneWindowInTwoZonesIsRecordedOnce(t *testing.T) {
+	t.Parallel()
+	f := newDebounceFixture(t)
+	resets := f.clock.Now().Add(time.Minute)
+	src := &spentSource{fakeRepoRefresherSource: f.src}
+	rec := &heldRefreshes{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.clock.Now), dashboard.WithHeldRefreshRecorder(rec))
+
+	for _, at := range []time.Time{resets.UTC(), resets.In(time.FixedZone("x", 3600))} {
+		src.rest = dashboard.RateLimit{Limit: 5000, Remaining: 3, ResetsAt: at}
+		agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+	}
+
+	assert.Len(t, rec.all(), 1)
+}
+
+func TestRefreshRepo_ACancelledReadIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	f := newDebounceFixture(t)
+	src := &failingRepoSource{fakeRepoRefresherSource: f.src, err: context.Canceled}
+	rec := &heldRefreshes{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.clock.Now), dashboard.WithHeldRefreshRecorder(rec))
+
+	agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+
+	assert.Empty(t, rec.all())
 }
