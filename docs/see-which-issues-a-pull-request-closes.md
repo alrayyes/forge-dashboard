@@ -1,21 +1,22 @@
 # See which issues a pull request closes
 
-A pull request that closes issues shows a "Closes" pill for each, after its
-title on the row and among the attributes in the pop-up. A pull request that
-works on a ticket without closing it shows a "Refs" pill, drawn the same way, so
-its word tells them apart. Its tooltip and accessible name say it references the
-ticket and doesn't close it.
+A pull request that closes issues shows "Closes" once, followed by each issue's
+number, after its title on the row and among the attributes in the pop-up. A
+pull request that works on a ticket without closing it shows "Refs" once, then
+the numbers, in a quieter weight, so the word tells them apart. Its tooltip and
+accessible name say it references the ticket and doesn't close it.
 
 ## On a row
 
-- The row shows the first two pills. A link such as "2 more" shows the rest in
-  place.
+- The row shows up to three numbers across both words. A "+N" button after them
+  opens the pop-up at its Related list, which holds the rest.
 - An issue in another repository names its repo.
 - Each pill is a button that opens that issue's pop-up on this page, and Escape
   puts focus back on the pill. On a phone the hit area is 44 pixels.
 - An issue the board doesn't list still opens, with a link to its forge. If the
   forge can't show it, the pop-up says so.
-- A screen reader hears "Closes", the number and "opens the issue".
+- A screen reader hears "Closes", the number and "opens the issue". A closed
+  issue's number is struck through and a screen reader also hears "closed".
 
 ## In the pop-up
 

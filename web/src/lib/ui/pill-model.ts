@@ -32,6 +32,9 @@ type PillContent = {
 
 /** A list row's pill: a button. */
 export type PillModel = PillContent & {
+  /** A bare number after its group's lead word: no native title, the tip
+   * answers hover as well as focus. */
+  ref?: boolean;
   /** Stable across redraws, so a closed dialog finds the pill again. */
   id: string;
   title: string;
@@ -46,17 +49,19 @@ export type LinkPillModel = PillContent & {
   wire?: (link: HTMLAnchorElement) => void;
 };
 
+/** How many numbers a row shows across its groups; the rest wait behind "+N". */
+export const SHOWN_REFS = 3;
+
 export type PillRow<T> = {
   items: T[];
-  /** How many show before the rest wait behind a count. */
-  limit: number;
-  /** Rows with one key share whether the reader opened the rest. */
-  expandKey: string;
-  /** The relation said once before the pills ("Fixed by"), when they carry
-   * the number alone. */
-  lead?: string;
+  /** Names the group, and keys it in a list of groups. */
+  key: string;
+  /** The relation, said once before the group's numbers ("Closes"). */
+  lead: string;
+  /** "strong" for a relation that changes the item ("Closes"), "muted" for
+   * one that only points at it ("Refs"). */
+  tone: 'strong' | 'muted';
   pill: (item: T) => PillModel;
-  moreName: (count: number) => string;
 };
 
 /** The pills of one row of the Related band, and the words its fold needs. */

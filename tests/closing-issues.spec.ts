@@ -118,7 +118,7 @@ test.describe('the pill on a pull request row', () => {
     await page.goto('/pull-requests.html');
 
     await expect(pills(page, 1)).toHaveCount(1);
-    await expect(pills(page, 1)).toHaveText('Closes #12');
+    await expect(pills(page, 1)).toHaveText('#12');
     await expect(pills(page, 1)).toHaveAccessibleName(
       'Closes #12, opens the issue',
     );
@@ -147,16 +147,12 @@ test.describe('the pill on a pull request row', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(pills(page, 1)).toHaveCount(2);
-    const more = page.getByRole('button', { name: /^2 more/ });
+    await expect(pills(page, 1)).toHaveCount(3);
+    const more = page.getByRole('button', { name: /^1 more/ });
+    await expect(more).toHaveText('+1');
     await expect(more).toHaveAccessibleName(
-      '2 more issues that this pull request will close',
+      '1 more linked issues, opens the related list',
     );
-
-    await more.click();
-
-    await expect(pills(page, 1)).toHaveCount(4);
-    await expect(pills(page, 1).nth(2)).toBeFocused();
   });
 
   test('is also in the pull request pop-up', async ({ page }) => {

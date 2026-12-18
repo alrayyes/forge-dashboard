@@ -203,7 +203,7 @@ test.describe('a reference to a pull request opens it (#4188)', () => {
   });
 
   test('from an issue body', async ({ page }) => {
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     await expect(prDialog(page)).toContainText('The linked change.');
@@ -238,7 +238,7 @@ test.describe('a reference to a pull request opens it (#4188)', () => {
   test('a second open of a reference to a pull request is a pull request at once', async ({
     page,
   }) => {
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
     await expect(prDialog(page)).toContainText('The linked change.');
     await page.keyboard.press('Escape');
@@ -274,7 +274,7 @@ test.describe('a reference to a pull request opens it (#4188)', () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, 'issues', 'Fixed by #4177');
+      await open(page, 'issues', 'Closed by #4177');
       await issueDialog(page).getByRole('link', { name: '#4177' }).click();
       await expect(prDialog(page)).toContainText('The linked change.');
 
@@ -290,7 +290,7 @@ test.describe('a reference to a pull request opens it (#4188)', () => {
 // from the same answer that says it is a pull request.
 test.describe('a reference to a pull request the board does not list (#4196)', () => {
   test('shows its real title, author and merged status', async ({ page }) => {
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     const dialog = prDialog(page);
@@ -315,7 +315,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
   test('links to the address the server sent', async ({ page }) => {
     const url = 'https://git.example/o/r/merge_requests/4177';
     served = { state: 'open', author, url };
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     await expect(
@@ -328,7 +328,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
   }) => {
     const url = 'https://git.example/o/r/merge_requests/4177';
     served = { state: 'open', author, url };
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
     await expect(prDialog(page)).toContainText('The linked change.');
     await page.keyboard.press('Escape');
@@ -356,7 +356,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
   test('keeps the issue address when the server sent none', async ({
     page,
   }) => {
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     await expect(prDialog(page)).toContainText('The linked change.');
@@ -377,7 +377,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       } else {
         await page.emulateMedia({ colorScheme: mode });
       }
-      await open(page, 'issues', 'Fixed by #4177');
+      await open(page, 'issues', 'Closed by #4177');
       await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
       const status = prDialog(page).getByRole('group', { name: 'Status' });
@@ -411,7 +411,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
     page,
   }) => {
     served = { state: 'closed', author };
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     const status = prDialog(page).getByRole('group', { name: 'Status' });
@@ -437,7 +437,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
   test('keeps the issue-style shell with the reason when the read fails', async ({
     page,
   }) => {
-    await open(page, 'issues', 'Fixed by #5000');
+    await open(page, 'issues', 'Closed by #5000');
     await issueDialog(page).getByRole('link', { name: '#5000' }).click();
 
     await expect(issueDialog(page)).toContainText(
@@ -459,7 +459,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
-      await open(page, 'issues', 'Fixed by #4177', [], gate);
+      await open(page, 'issues', 'Closed by #4177', [], gate);
       await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
       const spots = (dialog: ReturnType<typeof prDialog>) =>
@@ -522,7 +522,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
     served = { state: 'closed', author: null };
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
 
     const dialog = prDialog(page);
@@ -547,7 +547,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       )
         reads++;
     });
-    await open(page, 'issues', 'Fixed by #4177');
+    await open(page, 'issues', 'Closed by #4177');
     await issueDialog(page).getByRole('link', { name: '#4177' }).click();
     const dialog = prDialog(page);
     await expect(dialog.getByRole('group', { name: 'Status' })).toHaveText(
@@ -597,7 +597,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, 'issues', 'Fixed by #4177');
+      await open(page, 'issues', 'Closed by #4177');
       await issueDialog(page).getByRole('link', { name: '#4177' }).click();
       await expect(
         prDialog(page).getByRole('heading', {

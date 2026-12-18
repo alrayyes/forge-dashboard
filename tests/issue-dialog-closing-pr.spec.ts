@@ -158,7 +158,7 @@ test('the dialog shows the closing pull request with the row pill text and its n
     'aria-label',
     `Closed by: ${(name ?? '')
       .replace(/, pull request, closes this issue$/, '')
-      .replace('Fixed by #12', 'PR #12 · Open')}`,
+      .replace('Closed by #12', 'PR #12 · Open')}`,
   );
   // The band says the state in words, and its row label names the relation.
   await expect(dialogPills(page)).toHaveText(

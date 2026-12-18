@@ -227,13 +227,13 @@ test('an open row keeps its pipeline pill, a closed one says Closed in words wit
   const openRow = dialog.querySelector(
     '[data-milestone-issue-key$="#2"]',
   ) as HTMLElement;
-  expect(openRow.querySelector('.ci-pill')).not.toBeNull();
+  expect(openRow.querySelector('.ci-glyph')).not.toBeNull();
   const closedRow = dialog.querySelector(
     '[data-milestone-issue-key$="#3"]',
   ) as HTMLElement;
   expect(closedRow.querySelector('.state-tag')).toBeNull();
   expect(closedRow.querySelectorAll('.state-icon')).toHaveLength(1);
-  expect(closedRow.querySelector('.ci-pill')).toBeNull();
+  expect(closedRow.querySelector('.ci-glyph')).toBeNull();
   expect(closedRow.textContent).toContain('Closed by');
   expect(closedRow.textContent).toContain('closed 3d ago');
 });
@@ -292,7 +292,7 @@ test('an issue whose pull request references it with a running pipeline is In pr
   expect(under('ms-progress-heading')).toEqual(['#5']);
   expect(under('ms-open-heading')).toEqual([]);
 
-  const pill = rowOf(dialog, 5).querySelector('.ci-pill') as HTMLElement;
+  const pill = rowOf(dialog, 5).querySelector('.ci-glyph') as HTMLElement;
   expect(pill).not.toBeNull();
   expect(pill.classList.contains('pending')).toBe(true);
   expect(pill.textContent).toContain('Running');
@@ -310,13 +310,13 @@ test('the running pill on a referencing pull request turns into its result when 
   await expect
     .element(page.getByRole('heading', { name: 'In progress 1' }))
     .toBeVisible();
-  expect(rowOf(dialog, 5).querySelector('.ci-pill.pending')).not.toBeNull();
+  expect(rowOf(dialog, 5).querySelector('.ci-glyph.pending')).not.toBeNull();
 
   release();
   await expect
-    .poll(() => rowOf(dialog, 5).querySelector('.ci-pill.success'))
+    .poll(() => rowOf(dialog, 5).querySelector('.ci-glyph.success'))
     .not.toBeNull();
-  const pill = rowOf(dialog, 5).querySelector('.ci-pill') as HTMLElement;
+  const pill = rowOf(dialog, 5).querySelector('.ci-glyph') as HTMLElement;
   expect(pill.classList.contains('pending')).toBe(false);
   expect(pill.textContent).toContain('Passed');
 });

@@ -1,13 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { STREAM_SUBJECT_CAP } from './check-feed';
-import { SHOWN_PILLS } from './linked-pull-requests';
 import {
   linkedPullRequestsToWatch,
   pullRequestKey,
   pullRequestsInView,
   pullRequestsToWatch,
 } from './pr-row-watch';
+import { SHOWN_REFS as SHOWN_PILLS } from './ui/pill-model';
 
 const row = (number: number, repo = 'a/one') => ({
   forge: 'github',
@@ -130,14 +130,14 @@ describe('linkedPullRequestsToWatch', () => {
     ).toEqual([1, 2, 3]);
   });
 
-  test("keeps each list's own hidden pills out", () => {
+  test('counts the closing and the referencing pills together', () => {
     const many = Array.from({ length: SHOWN_PILLS + 1 }, (_, i) => row(i + 10));
 
     expect(
       linkedPullRequestsToWatch([
         { linkedPullRequests: [row(1)], referencedByPullRequests: many },
       ]).map((s) => s.number),
-    ).toEqual([1, ...many.slice(0, SHOWN_PILLS).map((r) => r.number)]);
+    ).toEqual([1, ...many.slice(0, SHOWN_PILLS - 1).map((r) => r.number)]);
   });
 
   test('leaves a row with no links, or an unset list, out', () => {

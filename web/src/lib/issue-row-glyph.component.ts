@@ -73,14 +73,15 @@ for (const [name, model] of Object.entries(states))
         awaitingWorkflowApproval: false,
       };
       const { container } = await render(ItemPills, {
-        row: linkedRow(
-          'row',
-          REPO,
-          [pr],
-          () => ({ badge: { model }, label: model.word, said: model.word }),
-          'closes',
-          true,
-        ) as unknown as PillRow<unknown>,
+        rows: [
+          linkedRow(
+            'row',
+            REPO,
+            [pr],
+            () => ({ badge: { model }, label: model.word, said: model.word }),
+            'closes',
+          ) as unknown as PillRow<unknown>,
+        ],
         onopen: () => {},
       });
       const glyphs = container.querySelectorAll('.ci-glyph svg');

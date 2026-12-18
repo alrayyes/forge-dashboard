@@ -248,6 +248,7 @@ export function createFollowing(page: Following) {
     item: IssueDialogItem,
     triggerId: string,
     fallbackFocusId = '',
+    atRelated = false,
   ) {
     dialogOpens++;
     endChainUnlessSwap(triggerId);
@@ -287,6 +288,8 @@ export function createFollowing(page: Following) {
       },
       triggerId,
       fallbackFocusId,
+      false,
+      atRelated,
     );
   }
 

@@ -105,9 +105,16 @@ const drawRelease = (el: HTMLElement, shown: { title: string }) =>
 
 const drawPills = <T>(
   el: HTMLElement,
-  row: PillRow<T>,
+  row: PillRow<T> | PillRow<T>[],
   onopen: (item: T, triggerId: string) => void,
-) => part(mount(ItemPills<T>, { target: el, props: { row, onopen } }));
+  onmore?: (triggerId: string) => void,
+) =>
+  part(
+    mount(ItemPills<T>, {
+      target: el,
+      props: { rows: Array.isArray(row) ? row : [row], onopen, onmore },
+    }),
+  );
 
 // The server sends each forge's badge tone; the badge reads it from there.
 beforeEach(() => {
@@ -729,7 +736,7 @@ const pillsIn = (el: HTMLElement) => [
   ...el.querySelectorAll<HTMLButtonElement>('.linked-pr'),
 ];
 
-test('draws two closing pills at once and keeps the rest behind a count', () => {
+test('draws three closing numbers at once with the lead said once', () => {
   const el = host();
   const opened: unknown[] = [];
   const list = [closing(12), closing(13), closing(14)];
@@ -737,49 +744,46 @@ test('draws two closing pills at once and keeps the rest behind a count', () => 
     opened.push([issue.number, id]),
   );
 
-  expect(pillsIn(el).map((p) => p.textContent)).toEqual([
-    'Closes #12',
-    'Closes #13',
-  ]);
+  expect(pillsIn(el).map((p) => p.textContent)).toEqual(['#12', '#13', '#14']);
+  expect(
+    [...el.querySelectorAll('.linked-pr-lead')].map((l) => l.textContent),
+  ).toEqual(['Closes']);
   const [first] = pillsIn(el);
-  expect(first.getAttribute('class')).toBe('linked-pr closing-issue');
   expect(first.type).toBe('button');
   expect(first.id).toBe(closingPillId('fold', list[0]));
   expect(first.getAttribute('aria-label')).toBe('Closes #12, opens the issue');
-  expect(first.title).toBe('Closes the issue when it merges');
-  expect(first.parentElement?.getAttribute('class')).toBe('linked-prs');
-  // No whitespace between the pills.
-  expect(el.textContent).toBe('Closes #12Closes #131 more');
+  expect(first.title).toBe('');
+  expect(el.querySelector('.linked-pr-more')).toBeNull();
 
   first.click();
   expect(opened).toEqual([[12, first.id]]);
 });
 
-test('the count reveals the rest, focuses the first and stays open on a redraw', () => {
+test('a fourth number goes behind a +N button that opens the related list', () => {
   const row = closingRow('reveal', REPO, [
     closing(1),
     closing(2),
     closing(3),
     closing(4),
+    closing(5),
   ]);
   const el = host();
-  drawPills(el, row, () => {});
-  const more = el.querySelector<HTMLButtonElement>('.linked-pr-more');
-  expect(more?.getAttribute('aria-label')).toBe(
-    '2 more issues that this pull request will close',
+  const asked: string[] = [];
+  drawPills(
+    el,
+    row,
+    () => {},
+    (id) => asked.push(id),
   );
+  const more = el.querySelector<HTMLButtonElement>('.linked-pr-more');
 
-  more?.focus();
+  expect(pillsIn(el)).toHaveLength(3);
+  expect(more?.textContent?.trim()).toBe('+2');
+  expect(more?.getAttribute('aria-label')).toBeTruthy();
+
   more?.click();
-
-  expect(el.querySelector('.linked-pr-more')).toBeNull();
-  expect(pillsIn(el)).toHaveLength(4);
-  expect(document.activeElement).toBe(pillsIn(el)[2]);
-
-  const again = host();
-  drawPills(again, row, () => {});
-  expect(pillsIn(again)).toHaveLength(4);
-  expect(again.querySelector('.linked-pr-more')).toBeNull();
+  expect(asked).toEqual([more?.id]);
+  expect(pillsIn(el)).toHaveLength(3);
 });
 
 // The board focuses a pill by id in the turn it draws the row, and its tip
@@ -794,7 +798,7 @@ test('a titled pill has a tip that shows on focus at once and Escape hides', () 
 
   const pill = pillsIn(el)[0];
   const tipHost = pill.parentElement as HTMLElement;
-  expect(tipHost.getAttribute('class')).toBe('pill-tip-host');
+  expect(tipHost.getAttribute('class')).toBe('pill-tip-host ref-host');
   const tip = tipHost.querySelector('[role="tooltip"]');
   expect(tip?.getAttribute('class')).toBe('pill-tip');
   expect(tip?.textContent).toBe('A title\nCloses the issue when it merges');
@@ -839,11 +843,9 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   );
 
   const [cross, withCi] = pillsIn(el);
-  expect(cross.getAttribute('class')).toBe('linked-pr draft');
-  expect(cross.textContent).toBe('closes demo-owner/other#41 draft');
-  expect(cross.querySelector('.linked-pr-relation')?.textContent).toBe(
-    'closes',
-  );
+  expect(cross.getAttribute('class')).toBe('linked-pr draft linked-ref');
+  expect(cross.textContent).toBe('demo-owner/other#41 draft');
+  expect(cross.querySelector('.linked-pr-relation')).toBeNull();
   const name = cross.querySelector<HTMLElement>(
     '.linked-pr-ref > :first-child',
   );
@@ -852,12 +854,12 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   expect(name?.nextElementSibling?.textContent).toBe('#41');
 
   // The board reads the row in the turn it draws it.
-  const drawn = withCi.querySelector<HTMLElement>('.ci-pill');
-  expect(drawn?.getAttribute('class')).toBe('ci-pill success');
-  expect(withCi.getAttribute('class')).toBe('linked-pr with-ci');
-  expect(withCi.textContent).toBe('closes #42 Passed');
+  const drawn = withCi.querySelector<HTMLElement>('.ci-glyph');
+  expect(drawn?.classList.contains('success')).toBe(true);
+  expect(withCi.getAttribute('class')).toBe('linked-pr linked-ref');
+  expect(withCi.textContent).toBe('#42 Passed');
   expect(withCi.getAttribute('aria-label')).toBe(
-    'closes #42 Passed, pull request, closes this issue',
+    'Closed by #42 Passed, pull request, closes this issue',
   );
 
   drawn?.click();
@@ -867,9 +869,9 @@ test('a linked pill says its relation, cuts a long repository alone and carries 
   expect(drawn?.isConnected).toBe(false);
 });
 
-// The caller reads the page's live state to build a badge. A row held still
-// must not move with it, and only the board's redraw may replace a badge.
-test('a drawn badge stays until the row is drawn again', () => {
+// The caller reads the page's live state to build a glyph. A row held still
+// must not move with it, and only the board's redraw may replace a glyph.
+test('a drawn glyph stays until the row is drawn again', () => {
   const el = host();
   const live = new SvelteMap([['state', 'Running']]);
   const renderCi = () => {
@@ -882,28 +884,20 @@ test('a drawn badge stays until the row is drawn again', () => {
     linkedRow('issue-live', REPO, [pull(1), pull(2), pull(3)], renderCi),
     () => {},
   );
-  const badges = () => [...el.querySelectorAll('.ci-pill')];
-  const drawn = badges();
+  const glyphs = () => [...el.querySelectorAll('.ci-glyph')];
+  const drawn = glyphs();
+  expect(drawn).toHaveLength(3);
 
   live.set('state', 'Failed');
   flushSync();
-  expect(badges()).toHaveLength(2);
-  expect(badges()[0]).toBe(drawn[0]);
-  expect(badges()[1]).toBe(drawn[1]);
-  expect(el.textContent).toBe('closes #1 Runningcloses #2 Running1 more');
-
-  // Opening the list draws the rest as things stand and leaves the others.
-  el.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
-  expect(badges()[0]).toBe(drawn[0]);
-  expect(badges()[1]).toBe(drawn[1]);
-  expect(badges()[2]?.textContent).toBe('Failed');
-
-  live.set('state', 'Passed');
-  flushSync();
-  expect(badges().map((b) => b.textContent)).toEqual([
+  expect(glyphs()).toHaveLength(3);
+  glyphs().forEach((g, i) => {
+    expect(g).toBe(drawn[i]);
+  });
+  expect(glyphs().map((g) => g.textContent?.trim())).toEqual([
     'Running',
     'Running',
-    'Failed',
+    'Running',
   ]);
 });
 
@@ -916,15 +910,11 @@ test('draws a repeated and a bare entry', () => {
     el,
     linkedRow('issue-b', REPO, [pull(4), pull(4), bare, bare], noCi, 'refs'),
     () => {},
+    () => {},
   );
-  el.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
 
-  expect(pillsIn(el).map((p) => p.textContent)).toEqual([
-    'refs #4',
-    'refs #4',
-    'refs #5',
-    'refs #5',
-  ]);
+  expect(pillsIn(el).map((p) => p.textContent)).toEqual(['#4', '#4', '#5']);
+  expect(el.querySelector('.linked-pr-more')?.textContent?.trim()).toBe('+1');
 });
 
 const talk = {
@@ -1302,13 +1292,12 @@ test('an issue row says its relation once and draws the pipeline as a glyph with
       (pr) =>
         pr.number === 27 ? { badge, label: 'Failed', said: 'Failed' } : null,
       'closes',
-      true,
     ),
     () => {},
   );
 
   expect(el.querySelectorAll('.linked-pr-lead')).toHaveLength(1);
-  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Fixed by');
+  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Closed by');
   const [first, second] = pillsIn(el);
   expect(first.textContent).toBe('#23');
   expect(second.querySelector('.ci-pill')).toBeNull();
@@ -1317,7 +1306,7 @@ test('an issue row says its relation once and draws the pipeline as a glyph with
   expect(glyph?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(glyph?.querySelector('.sr-only')?.textContent).toBe('Failed');
   expect(second.getAttribute('aria-label')).toBe(
-    'Fixed by #27 Failed, pull request, closes this issue',
+    'Closed by #27 Failed, pull request, closes this issue',
   );
   await Promise.all(mounted.splice(0).map((each) => unmount(each)));
 });
@@ -1348,7 +1337,7 @@ const issueRowOf = (...list: LinkedPullRequest[]) => {
   const el = host();
   drawPills(
     el,
-    linkedRow('issue-ci', REPO, list, linkedCiOf, 'closes', true),
+    linkedRow('issue-ci', REPO, list, linkedCiOf, 'closes'),
     () => {},
   );
   return el;
@@ -1376,7 +1365,7 @@ test('an issue row draws a running pipeline as a glyph with its words, not the c
     )?.count,
   ).toBe('12/44');
   expect(el.querySelectorAll('.ci-pill, .ci-fill, .ci-count')).toHaveLength(0);
-  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Fixed by');
+  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Closed by');
 });
 
 test('an issue row says a settled pipeline in its own word and class', () => {

@@ -1,5 +1,5 @@
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
-import { SHOWN_PILLS } from './linked-pull-requests';
+import { SHOWN_REFS } from './ui/pill-model';
 
 type Row = { forge: string; repo: string; number: number };
 
@@ -71,9 +71,11 @@ export function linkedPullRequestsToWatch(
   }[],
 ): Subject[] {
   return pullRequestsToWatch(
-    shown.flatMap((issue) => [
-      ...(issue.linkedPullRequests?.slice(0, SHOWN_PILLS) ?? []),
-      ...(issue.referencedByPullRequests?.slice(0, SHOWN_PILLS) ?? []),
-    ]),
+    shown.flatMap((issue) =>
+      [
+        ...(issue.linkedPullRequests ?? []),
+        ...(issue.referencedByPullRequests ?? []),
+      ].slice(0, SHOWN_REFS),
+    ),
   );
 }

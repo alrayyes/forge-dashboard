@@ -44,6 +44,10 @@
 
   // An issue row's pipeline: the state's glyph in its colour, the word hidden.
   const glyph = $derived(pill.glyph);
+  // A bare number after its lead word is drawn as a link, not a chip.
+  const cls = $derived(
+    "ref" in pill && pill.ref ? `${pill.className} linked-ref` : pill.className,
+  );
 
   const wire: Attachment<HTMLAnchorElement> = (link) => {
     if ("wire" in first) untrack(() => first.wire?.(link));
@@ -95,12 +99,12 @@
 <!-- The tip's listeners sit on the pill itself, so they answer a focus made
      in the turn the row is drawn. -->
 {#snippet control()}{#if "href" in pill}<a
-      class={pill.className}
+      class={cls}
       href={pill.href}
       target={pill.newTab ? "_blank" : undefined}
       rel={pill.newTab ? "noopener noreferrer" : undefined}
       aria-label={pill.name}
-      title={pill.title}
+      title={"ref" in pill && pill.ref ? undefined : pill.title}
       aria-describedby={describedBy}
       onfocus={first.tipped ? show : undefined}
       onblur={first.tipped ? hide : undefined}
@@ -110,10 +114,10 @@
       {@render words()}{@render ci()}{@render state()}
     </a>{:else}<button
       type="button"
-      class={pill.className}
+      class={cls}
       id={pill.id}
       aria-label={pill.name}
-      title={pill.title}
+      title={"ref" in pill && pill.ref ? undefined : pill.title}
       aria-describedby={describedBy}
       onclick={() => onopen?.(pill.id)}
       onfocus={first.tipped ? show : undefined}
@@ -123,7 +127,10 @@
       {@render words()}{@render ci()}{@render state()}
     </button>{/if}{/snippet}
 
-{#if first.tipped}<span class="pill-tip-host">
+{#if first.tipped}<span
+    class="pill-tip-host"
+    class:ref-host={"ref" in first && first.ref}
+  >
     {@render control()}<span class="pill-tip" id={tipId} role="tooltip">
       {first.title}
     </span>
@@ -133,9 +140,18 @@
   /* The relation, once, before an issue row's pills. */
   :global(.linked-pr-lead) {
     flex: none;
-    font-size: 0.65625rem;
+    align-self: center;
+    font-size: 0.6875rem;
     font-weight: 700;
     color: var(--ink-2);
+  }
+  /* "Closes" changes the item, so it reads stronger; "Refs" only points. */
+  :global(.linked-pr-lead.strong) {
+    color: var(--ink);
+  }
+  :global(.linked-pr-lead.muted) {
+    font-weight: 500;
+    color: var(--ink-3);
   }
   /* The linked pull request's pipeline on an issue row: the state's own glyph
      in its colour. The hidden word and the glyph's shape carry the state, so

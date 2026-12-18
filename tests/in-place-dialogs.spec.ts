@@ -240,7 +240,7 @@ test.describe('a linked pull request pill on the Issues page', () => {
 
     const pill = linkedPill(page, 1);
     await expect(pill).toHaveAccessibleName(
-      'Fixed by #12, pull request, closes this issue',
+      'Closed by #12, pull request, closes this issue',
     );
     await pill.click();
 
@@ -567,13 +567,8 @@ test.describe('pills revealed by "N more", and opened from the keyboard', () => 
     });
     await page.goto('/pull-requests.html');
 
-    await page
-      .getByRole('button', {
-        name: '2 more issues that this pull request will close',
-      })
-      .click();
     const revealed = closingPill(page, 1).nth(2);
-    await expect(revealed).toBeFocused();
+    await revealed.focus();
     await expect(revealed).toHaveAccessibleName('Closes #14, opens the issue');
 
     await page.keyboard.press('Enter');
@@ -598,13 +593,8 @@ test.describe('pills revealed by "N more", and opened from the keyboard', () => 
     });
     await page.goto('/issues.html');
 
-    await page
-      .getByRole('button', {
-        name: '1 more pull requests that will close this issue',
-      })
-      .click();
     const revealed = linkedPill(page, 1).nth(2);
-    await expect(revealed).toBeFocused();
+    await revealed.focus();
 
     await page.keyboard.press('Enter');
 

@@ -1,7 +1,5 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { SHOWN_PILLS as ISSUE_ROW_PILLS } from './closing-issues';
-import { SHOWN_PILLS as PR_ROW_PILLS } from './linked-pull-requests';
 import {
   DIALOG_SHOWN_PILLS,
   foldSplit,
@@ -12,7 +10,7 @@ import {
   relatedRows,
   relationLabel,
 } from './related-band';
-import type { PillFold } from './ui/pill-model.js';
+import { type PillFold, SHOWN_REFS } from './ui/pill-model.js';
 
 // The Related band at the top of the pull request and issue dialogs (#4220):
 // which rows it has, its count and the fold. The pills' markup is the row
@@ -21,10 +19,9 @@ import type { PillFold } from './ui/pill-model.js';
 const ref = (repo: string, number: number) => ({ repo, number });
 
 describe('the fold', () => {
-  test('is 6 in a dialog while list rows keep their 2', () => {
+  test('is 6 in a dialog while list rows keep their 3', () => {
     expect(DIALOG_SHOWN_PILLS).toBe(6);
-    expect(ISSUE_ROW_PILLS).toBe(2);
-    expect(PR_ROW_PILLS).toBe(2);
+    expect(SHOWN_REFS).toBe(3);
   });
 
   test('shows the first 6 and keeps the rest behind the toggle', () => {

@@ -4,13 +4,12 @@ import { cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   type LinkedPullRequest,
-  linkedRow,
+  linkedFold,
 } from '#lib/linked-pull-requests.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
-import ItemPills from './ui/ItemPills.svelte';
-import type { PillRow } from './ui/pill-model.js';
+import ItemPill from './ui/ItemPill.svelte';
 
-// The CI state inside a linked pill is its icon and words, never a second
+// The CI state inside a linked pill in the Related band is its icon and words, never a second
 // capsule (#6400). The state colours' own rules must not draw one.
 
 const REPO = 'alrayyes/app';
@@ -63,14 +62,15 @@ async function draw(model: (typeof states)[keyof typeof states], repo = REPO) {
     checks: counts,
     awaitingWorkflowApproval: false,
   };
-  const { container } = await render(ItemPills, {
-    row: linkedRow('row', REPO, [pr], () => ({
+  // The Related band's pill is the one that carries the pipeline as a pill;
+  // a list row draws it as a glyph.
+  const [pill] =
+    linkedFold('row', REPO, [pr], () => ({
       badge: { model },
       label: model.word,
       said: model.word,
-    })) as unknown as PillRow<unknown>,
-    onopen: () => {},
-  });
+    }))?.pills ?? [];
+  const { container } = await render(ItemPill, { pill });
   return container;
 }
 

@@ -392,12 +392,12 @@ Closed issues are never part of the feed or the snapshot.
 
 ## Pull requests that close an issue
 
-An issue that an open pull request is set to close shows the words **Fixed by**
+An issue that an open pull request is set to close shows the words **Closed by**
 after its title and labels, then a small link for each pull request: its number
 with a hash sign, followed by `draft` when it is a draft. A pull request in
 another repository than the issue's adds the repo name before the number. A
 pull request that only references the issue goes behind **Refs** instead. Each
-word is said once for its links. Screen readers hear "Fixed by", the number,
+word is said once for its links. Screen readers hear "Closed by", the number,
 "draft" when it is one, the pipeline's state and "pull request, closes this
 issue". Once its checks have a state, the link ends in a glyph in the state's
 colour (a check for passed, a cross for failed, an arc for running) with the
@@ -439,11 +439,12 @@ one in a repo whose pull requests you ignore. When it merges or closes, the
 link goes with the next refresh. In `GET /api/v1/dashboard` each issue has
 `linkedPullRequests`, ordered by repo and number, and always present.
 
-A row shows the first two and, when there are more, a link such as "2 more" that
-shows the rest in place. Each pill is a button that opens that pull request's
-pop-up on the Issues page, where you are, so your filters and place in the list
-stay as they were. Closing the pop-up with Escape puts keyboard focus back on
-the pill. The address stays as it is. A pull request has its own page too, and
+A row shows the first three numbers across both words and, when there are more,
+a "+N" button that opens the pop-up at its Related band. Each pill is a button
+that opens that pull request's pop-up on the Issues page, where you are, so your
+filters and place in the list stay as they were. Closing the pop-up with Escape
+puts keyboard focus back on the pill. The address stays as it is. A pull request
+has its own page too, and
 `/pull-requests.html?pr=github/example-org/example-repo/12` (or Releases or Bots
 for a release or a dependency update) still opens the same pop-up from a link or
 a bookmark, then drops `?pr=` so a reload doesn't open it again. A draft while
@@ -488,11 +489,11 @@ the closing pull requests, and a plain click swaps the pop-up for that pull
 request's. The row is absent when no pull request mentions the issue. The rows
 don't show them. Pull requests that reference the issue are on the rows, after
 the closing pills, and in the Related band under "Referenced by". A row shows
-two of several and a count that opens the rest, and the band shows six and a
-"+N more" toggle that folds back. A pill on a row starts with a bold word that
-says how the pull request is linked: **Fixed by** closes the issue when it
-merges, and **Refs** only references it. The two are drawn alike, and a draft
-of either has a dashed border. A long repository name is cut short.
+three numbers in all and a "+N" button that opens the pop-up at the band, and
+the band shows six and a "+N more" toggle that folds back. A row says once, in
+a bold word, how the pull requests are linked: **Closed by** closes the issue
+when it merges, and **Refs** only references it. The numbers are drawn as links,
+not chips. A draft has a dashed border. A long repository name is cut short.
 In the pop-up's Related band every pull request pill says its state in words,
 "PR #N · Open", "· Merged" or "· Closed" ("· Draft" for an open draft), so a
 pill under "Closed by" doesn't read as if it closes something itself. The word

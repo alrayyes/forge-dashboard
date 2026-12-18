@@ -520,6 +520,22 @@
   let landedId = $state<string | null>(null);
   // This open's first read failed before it could land: Try again still may.
   let landOnRetry = false;
+  // Opened from a row's "+N", which lands on the Related band once the details
+  // are drawn: the band is brought into view, opened and focused.
+  let pendingRelated = $state(false);
+  function landOnRelated() {
+    pendingRelated = false;
+    const head = dialogEl?.querySelector<HTMLButtonElement>(
+      ".related-band .related-head-button",
+    );
+    if (!head) return;
+    if (head.getAttribute("aria-expanded") === "false") head.click();
+    head.scrollIntoView({ block: "start" });
+    head.focus();
+  }
+  $effect(() => {
+    if (pendingRelated && phase === "ready") void tick().then(landOnRelated);
+  });
 
   // Where focus and the dialog's own scroll are before a jump; the body is
   // still at its top.
@@ -575,11 +591,13 @@
     triggerId: string,
     fallbackFocusId = "",
     atNewestComment = false,
+    atRelated = false,
   ) {
     // The browser keeps a closed dialog's scroll position. A jump made for one
     // open must not decide where the next one starts, and a new jump starts
     // from the top like a first open.
-    const fromTop = atNewestComment || landedId !== null;
+    const fromTop = atNewestComment || atRelated || landedId !== null;
+    pendingRelated = atRelated;
     landing = null;
     landedId = null;
     landOnRetry = false;

@@ -33,7 +33,7 @@ A row lists the open pull requests that point at the issue.
 [Which pull requests count](which-pull-requests-fix-an-issue.md) depends on
 how they refer to it.
 
-- **Fixed by** marks a pull request that closes the issue when it merges.
+- **Closed by** marks a pull request that closes the issue when it merges.
 - **Refs** marks one that only references it.
 
 Each pull request is a pill with its number, `draft` when it is one, and a

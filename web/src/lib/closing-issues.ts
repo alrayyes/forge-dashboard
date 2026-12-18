@@ -25,9 +25,6 @@ import type {
 export type ClosingIssue = Omit<Schema<'ClosingIssue'>, 'relation'> &
   Partial<Pick<Schema<'ClosingIssue'>, 'relation'>>;
 
-/** How many pills a row shows before the rest wait behind a count. */
-export const SHOWN_PILLS = 2;
-
 const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The number as a pill writes it: bare in the pull request's repo, else with the repo. */
@@ -141,10 +138,6 @@ export const closingPillId = (prKey: string, issue: ClosingIssue) =>
 const closingPillTipped = (issue: ClosingIssue) =>
   issue.relation === 'refs' || hasPillTitle(issue.title);
 
-/** The accessible name of the count that opens the pills kept back. */
-const closingMoreName = (count: number, list: ClosingIssue[]) =>
-  `${count} more issues that this pull request ${list[0]?.relation === 'refs' ? 'references' : 'will close'}`;
-
 /** What a list row draws for one pull request's closing or refs issues. */
 export function closingRow(
   prKey: string,
@@ -158,15 +151,17 @@ export function closingRow(
     name: closingPillName(issue, prRepo),
     title: closingPillTitle(issue),
     tipped: closingPillTipped(issue),
-    text: closingPillText(issue, prRepo),
+    text: issueNumber(issue, prRepo),
     closed: closedCue(issue.state),
+    ref: true,
   });
+  const refs = items[0]?.relation === 'refs';
   return {
     items,
-    limit: SHOWN_PILLS,
-    expandKey: prKey,
+    key: prKey,
+    lead: refs ? 'Refs' : 'Closes',
+    tone: refs ? 'muted' : 'strong',
     pill,
-    moreName: (count) => closingMoreName(count, items),
   };
 }
 

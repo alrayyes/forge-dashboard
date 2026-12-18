@@ -207,7 +207,7 @@ test.describe('the refs pill on an issue row', () => {
       /^Refs #2.*, pull request, references, does not close this issue$/,
     );
     await expect(closePills(page, 'Fixed and referenced')).toHaveAccessibleName(
-      /^Fixed by #1.*, pull request, closes this issue$/,
+      /^Closed by #1.*, pull request, closes this issue$/,
     );
     await expect(refPills(page, 'Nobody on it')).toHaveCount(0);
     await expect(refPills(page, 'Has a fix coming')).toHaveCount(0);
@@ -229,7 +229,7 @@ test.describe('the refs pill on an issue row', () => {
       .locator('#issue-rows .row')
       .filter({ hasText: 'Draft reference' })
       .locator('.linked-pr-lead');
-    await expect(lead).toHaveText(['Fixed by', 'Refs']);
+    await expect(lead).toHaveText(['Closed by', 'Refs']);
     await expect(lead.first()).toHaveCSS('font-weight', '700');
     await expect(draft).toHaveCSS('border-top-style', 'dashed');
     await expect(closePills(page, 'Draft reference')).toHaveCSS(
@@ -301,15 +301,11 @@ test.describe('the refs pill on an issue row', () => {
       ),
     ]);
     const more = rowOf(page, 'Many references').getByRole('button', {
-      name: /^2 more/,
+      name: /^1 more/,
     });
 
-    await expect(refPills(page, 'Many references')).toHaveCount(2);
-    await expect(more).toHaveAccessibleName(
-      '2 more pull requests that reference this issue',
-    );
-    await more.click();
-    await expect(refPills(page, 'Many references')).toHaveCount(4);
+    await expect(refPills(page, 'Many references')).toHaveCount(3);
+    await expect(more).toHaveText('+1');
   });
 
   test('a refs pill says in its tooltip that it does not close the issue', async ({

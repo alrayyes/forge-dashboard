@@ -67,9 +67,6 @@ export type PillCi = {
 /** Draws a linked pull request's pipeline, or null when it has none to show. */
 export type PillCiRenderer = (pr: LinkedPullRequest) => PillCi | null;
 
-/** How many pills a row shows before the rest wait behind a count. */
-export const SHOWN_PILLS = 2;
-
 const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 // The board's linked pull requests are all open, so only a draft says its
@@ -230,6 +227,12 @@ function linkedPillLine(relation: Relation, side: RelatedSide) {
   return `${verb} this issue, does not close it`;
 }
 
+const MORE_WORDING: Record<Relation, string> = {
+  closes: 'will close',
+  refs: 'reference',
+  mentions: 'mention',
+};
+
 const OUTGOING_WORDING: Record<Relation, string> = {
   closes: 'this issue closes',
   refs: 'this issue references',
@@ -238,15 +241,9 @@ const OUTGOING_WORDING: Record<Relation, string> = {
 
 /** What an issue row says once before its pills. */
 const LEAD_WORDING: Record<Relation, string> = {
-  closes: 'Fixed by',
+  closes: 'Closed by',
   refs: 'Refs',
   mentions: 'Mentions',
-};
-
-const MORE_WORDING: Record<Relation, string> = {
-  closes: 'will close',
-  refs: 'reference',
-  mentions: 'mention',
 };
 
 /**
@@ -291,37 +288,30 @@ export function linkedRow(
   list: LinkedPullRequest[] | undefined,
   renderCi: PillCiRenderer,
   relation: Relation = 'closes',
-  /** An issue row's: the relation said once for the row, the pipeline a glyph. */
-  onIssueRow = false,
 ): PillRow<LinkedPullRequest> {
-  const lead = onIssueRow ? LEAD_WORDING[relation] : undefined;
+  const lead = LEAD_WORDING[relation];
   const pill = (pr: LinkedPullRequest): PillModel => {
     const ci = renderCi(pr);
     const className = linkedPillClass(pr, relation);
     const name = linkedPillName(pr, issueRepo, ci, relation, lead);
     return {
       id: linkedPillId(issueKey, pr),
-      className: ci && !onIssueRow ? `${className} with-ci` : className,
+      ref: true,
+      className,
       name,
       title: linkedPillTitle(relation, 'issue', pr.title),
       tipped: linkedPillTipped(pr, relation),
-      ...linkedContent(pr, issueRepo, onIssueRow ? undefined : relation),
-      ...(onIssueRow ? { glyph: ci?.badge } : { badge: ci?.badge }),
+      ...linkedContent(pr, issueRepo, undefined),
+      glyph: ci?.badge,
     };
   };
   return {
     lead,
+    tone: relation === 'closes' ? 'strong' : 'muted',
     items: list ?? [],
-    limit: SHOWN_PILLS,
-    expandKey: `${issueKey}:${relation}`,
+    key: `${issueKey}:${relation}`,
     pill,
-    moreName: (count) => linkedMoreName(count, relation),
   };
-}
-
-/** The accessible name of the count that opens the pills kept back. */
-export function linkedMoreName(count: number, relation: Relation) {
-  return `${count} more pull requests that ${MORE_WORDING[relation]} this issue`;
 }
 
 export type PullRequestAddress = {

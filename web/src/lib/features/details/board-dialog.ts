@@ -384,6 +384,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     triggerId: string,
     fallbackFocusId = '',
     atNewestComment = false,
+    atRelated = false,
   ) {
     openKey = prKey(item);
     gone = false;
@@ -397,6 +398,7 @@ export function createBoardDialog(page: BoardDialogPage) {
         triggerId,
         fallbackFocusId,
         atNewestComment,
+        atRelated,
       );
     refresh();
   }

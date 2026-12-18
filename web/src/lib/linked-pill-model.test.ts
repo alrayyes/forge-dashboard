@@ -96,13 +96,16 @@ describe('linkedPillName for an entry that carries its state', () => {
 
 describe('a pill that carries a pipeline', () => {
   test('takes the badge and the with-ci class', () => {
-    for (const pill of [
-      rowPill(pr(), { renderCi: ci }),
-      bandPill(pr(), { renderCi: ci }),
-    ]) {
-      expect(pill.badge).toBe(badge);
-      expect(pill.className).toBe('linked-pr with-ci');
-    }
+    const pill = bandPill(pr(), { renderCi: ci });
+    expect(pill.badge).toBe(badge);
+    expect(pill.className).toBe('linked-pr with-ci');
+  });
+
+  test('a row pill draws the pipeline as a glyph', () => {
+    const pill = rowPill(pr(), { renderCi: ci });
+    expect(pill.glyph).toBe(badge);
+    expect(pill.badge).toBeUndefined();
+    expect(pill.className).toBe('linked-pr');
   });
 
   test('a pill with no pipeline has neither badge nor class', () => {
@@ -128,7 +131,7 @@ describe('a pill that carries a pipeline', () => {
 
   test('the pipeline is in the text of the accessible name', () => {
     expect(rowPill(pr(), { renderCi: ci }).name).toBe(
-      linkedPillName(pr(), 'alrayyes/app', ci()),
+      linkedPillName(pr(), 'alrayyes/app', ci(), 'closes', 'Closed by'),
     );
     expect(bandPill(pr(), { renderCi: ci }).name).toBe(
       linkedDialogName(pr(), 'alrayyes/app', ci()),
@@ -139,10 +142,10 @@ describe('a pill that carries a pipeline', () => {
 describe('the name of a pill', () => {
   test('on a row puts the relation after the words', () => {
     expect(rowPill(pr(), { relation: 'refs' }).name).toBe(
-      'refs #12, pull request, references, does not close this issue',
+      'Refs #12, pull request, references, does not close this issue',
     );
     expect(rowPill(pr()).name).toBe(
-      'closes #12, pull request, closes this issue',
+      'Closed by #12, pull request, closes this issue',
     );
   });
 
@@ -205,11 +208,11 @@ describe('the address, tip and wiring of a pill', () => {
     const ref = rowPill(pr(), { relation: 'refs' });
     expect(ref.tipped).toBe(true);
     expect(ref.className).toBe('linked-pr refs-pill');
-    expect(ref.word).toBe('refs');
+    expect(ref.word).toBeUndefined();
     expect(ref.title).toBe('References this issue, does not close it');
     const closes = rowPill(pr());
     expect(closes.tipped).toBe(false);
-    expect(closes.word).toBe('closes');
+    expect(closes.word).toBeUndefined();
     expect(closes.className).toBe('linked-pr');
   });
 
@@ -324,7 +327,7 @@ describe('a pill on an issue row (glyph mode)', () => {
   test('linkedPillName builds the name from an explicit lead word', () => {
     const one = pr({ number: 9 });
     for (const [relation, lead] of [
-      ['closes', 'Fixed by'],
+      ['closes', 'Closed by'],
       ['refs', 'Refs'],
       ['mentions', 'Mentions'],
     ] as const) {
@@ -338,12 +341,12 @@ describe('a pill on an issue row (glyph mode)', () => {
     p: LinkedPullRequest,
     relation: 'closes' | 'refs' | 'mentions' = 'closes',
     renderCi: PillCiRenderer = noCi,
-  ) => linkedRow('k', 'alrayyes/app', [p], renderCi, relation, true);
+  ) => linkedRow('k', 'alrayyes/app', [p], renderCi, relation);
 
   test('the row says the relation once and the pill carries the number alone', () => {
     const row = on(pr());
     const pill = row.pill(pr());
-    expect(row.lead).toBe('Fixed by');
+    expect(row.lead).toBe('Closed by');
     expect(pill.word).toBeUndefined();
     expect(pill.text).toBe('#12');
   });
@@ -357,14 +360,7 @@ describe('a pill on an issue row (glyph mode)', () => {
     expect(pill.glyph).toBe(badge);
     expect(pill.badge).toBeUndefined();
     expect(pill.name).toBe(
-      'Fixed by #12 Running. 3 of 5 checks done, pull request, closes this issue',
+      'Closed by #12 Running. 3 of 5 checks done, pull request, closes this issue',
     );
-  });
-
-  test('the plain mode keeps the full pill and no lead', () => {
-    const row = linkedRow('k', 'alrayyes/app', [pr()], ci);
-    expect(row.lead).toBeUndefined();
-    expect(row.pill(pr()).badge).toBe(badge);
-    expect(row.pill(pr()).glyph).toBeUndefined();
   });
 });
