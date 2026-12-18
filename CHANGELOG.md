@@ -1,5 +1,20 @@
 # Changelog
 
+## [18.66.0](https://github.com/alrayyes/forge-dashboard/compare/v18.65.0...v18.66.0) (2026-12-18)
+
+
+### Features
+
+* **api:** open the release dialog from the release a delivery stated ([#7901](https://github.com/alrayyes/forge-dashboard/issues/7901)) ([600d05b](https://github.com/alrayyes/forge-dashboard/commit/600d05b20ca9a636b3bdc4c40702756ecd517f46))
+* **web:** draw the forge mark on every row that names a repository ([#7889](https://github.com/alrayyes/forge-dashboard/issues/7889)) ([8e7f89f](https://github.com/alrayyes/forge-dashboard/commit/8e7f89f49b2825c14235352da3fa8d48878f2730))
+* **web:** show linked issues as numbers on the labels line ([#7890](https://github.com/alrayyes/forge-dashboard/issues/7890)) ([fb2f38c](https://github.com/alrayyes/forge-dashboard/commit/fb2f38c8418d756798d930fedd165ea12d0a2751))
+
+
+### Performance Improvements
+
+* **api:** list a default branch's checks from the kept copy when it is good ([#7903](https://github.com/alrayyes/forge-dashboard/issues/7903)) ([ab14fa2](https://github.com/alrayyes/forge-dashboard/commit/ab14fa241947ae8517c1c812f790b40e857c7cf9))
+* **api:** list a pull request's checks from the kept copy when it is good ([#7893](https://github.com/alrayyes/forge-dashboard/issues/7893)) ([f134a2c](https://github.com/alrayyes/forge-dashboard/commit/f134a2c36477f3fcd2ca4b755cbc45298c0ddf40))
+
 ## [18.65.0](https://github.com/alrayyes/forge-dashboard/compare/v18.64.0...v18.65.0) (2026-12-18)
 
 
