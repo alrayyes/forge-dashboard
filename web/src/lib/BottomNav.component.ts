@@ -523,3 +523,43 @@ test('the Help row is not current elsewhere, and opening it shows More busy', ()
   expect(help?.getAttribute('aria-current')).toBeNull();
   expect(more().getAttribute('aria-busy')).toBe('true');
 });
+
+// A tab being opened shows busy on the tab itself (#6740). The tap itself
+// needs the page's router, which stays in tests/bottom-nav-tap.spec.ts.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the pending Releases tab passes axe, contrast included, in ${scheme}`, async () => {
+    await emulate([{ name: 'prefers-color-scheme', value: scheme }]);
+    expect(matchMedia(`(prefers-color-scheme: ${scheme})`).matches).toBe(true);
+    await page.viewport(390, 780);
+    show({
+      showBots: true,
+      showReleases: true,
+      ...MIXED,
+      isCurrent: (r: string) => r === '/insights',
+      isOpening: (r: string) => r === '/releases',
+    });
+    const releases = bar().querySelector(
+      '.bottom-nav-link[href="/releases.html"]',
+    ) as HTMLElement;
+    expect(releases.getAttribute('aria-busy')).toBe('true');
+    const result = await axe.run(bar(), { runOnly: AXE_TAGS });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    expect(result.passes.map((v) => v.id)).toContain('color-contrast');
+  });
+}
+
+test('a tab that is hovered keeps its box, so a sticky :hover on a phone moves nothing', async () => {
+  await page.viewport(390, 780);
+  show({ showBots: true, showReleases: true, ...MIXED });
+  const boxes = () =>
+    [...bar().querySelectorAll('.bottom-nav-link')].map((l) => {
+      const b = l.getBoundingClientRect();
+      return [b.x, b.y, b.width, b.height];
+    });
+  const before = boxes();
+  expect(before).toHaveLength(5);
+  const tab = bar().querySelectorAll('.bottom-nav-link')[1] as HTMLElement;
+  await userEvent.hover(tab);
+  expect(tab.matches(':hover')).toBe(true);
+  expect(boxes()).toEqual(before);
+});

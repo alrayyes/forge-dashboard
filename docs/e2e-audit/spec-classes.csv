@@ -35,7 +35,7 @@ bots-page.spec.ts,9.707,9,4,C,,5.4
 bottom-nav-focus-order.spec.ts,1.238,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,2.433,1,1,A,,0.0
 bottom-nav-footer.spec.ts,0.768,1,0,C,,0.8
-bottom-nav-tap.spec.ts,23.989,6,2,C,,16.0
+bottom-nav-tap.spec.ts,23.989,4,0,C,,24.0
 branch-pill-dialog-agree.spec.ts,3.109,4,2,A,,1.6
 branch-pipeline-panel-live.spec.ts,12.997,13,7,A,,6.0
 branch-rerun-checks.spec.ts,15.18,23,9,C,,9.2
