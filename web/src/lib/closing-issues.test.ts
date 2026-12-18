@@ -206,6 +206,13 @@ describe('closingPillId', () => {
     );
     expect(id).not.toBe(closingPillId('github/alrayyes/app/2', issue()));
   });
+
+  test('repositories that differ only in punctuation get their own ids', () => {
+    const ids = ['o/r.js', 'o/r-js', 'o/r_js'].map((repo) =>
+      closingPillId('github:o/app#1', issue({ repo })),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
 
 describe('the forges an issue address accepts', () => {

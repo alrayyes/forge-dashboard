@@ -349,6 +349,13 @@ describe('linkedPillId', () => {
     );
     expect(id).not.toBe(linkedPillId('github/alrayyes/app/2', pr()));
   });
+
+  test('repositories that differ only in punctuation get their own ids', () => {
+    const ids = ['o/r.js', 'o/r-js', 'o/r_js'].map((repo) =>
+      linkedPillId('github:o/app#1', pr({ repo })),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
 
 describe('linkedPillClass', () => {

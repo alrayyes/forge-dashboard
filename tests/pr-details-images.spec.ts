@@ -660,7 +660,7 @@ for (const [width, height] of [
     // the computed fill, and axe reads that property before `color`. So it
     // judges the button's own ink (#06181a) against the forced black. The
     // check below asserts the colors the browser really uses instead.
-    const merge = '#dlg-merge-arm-github-alrayyes-forge-dashboard-42';
+    const merge = '#dlg-merge-arm-github-alrayyes-forge_hdashboard-42';
     const isMerge = (n: { target: unknown[] }) => n.target.join(' ') === merge;
     // Which bucket axe files that misread under depends on the page layout
     // behind the dialog, not on the button. Its overlap heuristic can't tell
