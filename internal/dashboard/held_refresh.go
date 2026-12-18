@@ -88,7 +88,7 @@ func (a *Aggregator) noteHeldRefresh(ctx context.Context, forge Forge, owner, na
 
 func (a *Aggregator) noteFailedRefresh(ctx context.Context, forge Forge, fullName string, err error) {
 	// Cancelled by a stop or a new set of sources, which read everything again.
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 		return
 	}
 	now := a.now()

@@ -163,3 +163,31 @@ func TestRefreshRepo_ACancelledReadIsNotRecorded(t *testing.T) {
 
 	assert.Empty(t, rec.all())
 }
+
+// The forge client flattens a cancellation into its own error text.
+func TestRefreshRepo_AReadWhoseContextIsCancelledIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	f := newDebounceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	src := &cancellingRepoSource{fakeRepoRefresherSource: f.src, cancel: cancel}
+	rec := &heldRefreshes{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.clock.Now), dashboard.WithHeldRefreshRecorder(rec))
+
+	agg.RefreshRepo(ctx, dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+
+	assert.Empty(t, rec.all())
+}
+
+type cancellingRepoSource struct {
+	*fakeRepoRefresherSource
+
+	cancel context.CancelFunc
+}
+
+func (s cancellingRepoSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	s.cancel()
+
+	return nil, nil, errors.New("round trip: context canceled")
+}
