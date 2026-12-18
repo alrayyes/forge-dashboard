@@ -11,6 +11,7 @@ component, a command to a button, from a single offer, with no menu to open.
 -->
 <script lang="ts">
   import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
+  import InfoButton from "#lib/InfoButton.svelte";
   import type { DependabotCommand, DependabotOffer } from "#lib/offers.js";
   import LockedReason from "./LockedReason.svelte";
 
@@ -88,8 +89,7 @@ component, a command to a button, from a single offer, with no menu to open.
         aria-describedby={`${reasonId}-${key}`}
         aria-disabled="true"
         >{c.label}</button
-      >{#if bar}<span class="row-action-locked-hint" aria-hidden="true">i</span
-      ><span class="row-action-reason" id={`${reasonId}-${key}`} role="tooltip">{c.reason}</span
+      >{#if bar}<span class="row-action-reason-text" id={`${reasonId}-${key}`} hidden>{c.reason}</span
       >{:else}<LockedReason id={`${reasonId}-${key}`} name={c.label} reason={c.reason}
       />{/if}</span
     >{/if}
@@ -146,7 +146,9 @@ component, a command to a button, from a single offer, with no menu to open.
             stroke-linejoin="round"
           /></svg
         ></button
-    ></span
+    >{#if offer.main.kind === "locked" && !offer.main.describedBy && !offer.main.printed}<span class="row-action-locked split-button-why"
+      ><InfoButton label="Why {offer.main.label} is locked" align="end">{offer.main.reason}</InfoButton></span
+    >{/if}</span
     >{#if offer.open}<div
         class="split-button-menu"
         id={offer.menuId}

@@ -674,7 +674,10 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const rebase = row.getByRole('button', { name: 'Dependabot: Rebase' });
+    const rebase = row.getByRole('button', {
+      name: 'Dependabot: Rebase',
+      exact: true,
+    });
     await expect(rebase).toHaveAttribute('aria-disabled', 'true');
     await expect(rebase).toHaveAccessibleDescription(reason);
     await rebase.click({ force: true });

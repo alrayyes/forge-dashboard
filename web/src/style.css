@@ -6082,23 +6082,10 @@ footer a[aria-current="page"] {
   align-items: flex-start;
   text-align: left;
 }
-/* The locked Rebase's info badge sits on the bar's outer corner, clear of the
-   chevron, and its hover bubble steps aside while the menu prints the same
-   reason, so the words show once. The bubble stays in the tree and keeps
-   opacity 0, since it is still what the button is described by. */
-.split-button-bar > .row-action-locked .row-action-locked-hint {
-  right: auto;
-  left: -5px;
-}
-.split-button:has(.split-button-menu .row-action-note)
-  .split-button-bar
-  .row-action-locked:hover
-  .row-action-reason,
-.split-button:has(.split-button-menu .row-action-note)
-  .split-button-bar
-  .row-action-locked:focus-within
-  .row-action-reason {
-  opacity: 0;
+/* A locked Rebase keeps its info button past the chevron, so the chevron
+   stays against the button it belongs to (#5883). */
+.split-button-why {
+  margin-inline-start: 2px;
 }
 
 /* A check's output, opened under it by Show output. */
