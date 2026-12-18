@@ -890,8 +890,10 @@ dispatch time as the source ref, not the tag's commit, so verify with
 
 ### Area labels
 
-Every issue and pull request carries `backend` (server, API, forge clients,
-storage), `frontend` (web app, Help pages) or both when it spans the two,
-next to its type label (such as `bug` or `enhancement`). It makes
-`gh issue list --label backend` an exact filter, so neither side has to read
-titles to find its queue. Don't make a new area label.
+Label by what the change touches. Anything that touches Go gets `backend`.
+Anything that touches the UI (`web/`, Svelte, Help pages, Playwright or
+component tests of the UI) gets `frontend`. A change that touches both gets
+both. Every issue and pull request carries at least one, next to its type label
+(such as `bug` or `enhancement`), so `gh issue list --label backend` is an
+exact filter. Judge a pull request by its changed files and an issue by the
+files it says it will change. Don't make a new area label.
