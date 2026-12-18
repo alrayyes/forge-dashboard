@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
@@ -881,5 +881,57 @@ test('with reduced motion nothing counts and the bars are full at once', async (
     ).toEqual(['100%', '0%', '0%', '0%', '0%']);
   } finally {
     window.matchMedia = realMatchMedia;
+  }
+});
+
+// A count going down starts wider than it ends: in a column of counts it has
+// to grow leftwards, away from the next column and the card's edge.
+test('a count going down stays anchored to its column, and left under a heading', async () => {
+  await open({
+    closed: {
+      items: [
+        ...Array.from({ length: 12 }, () => closedIssue(3, 24 * 20)),
+        closedIssue(48),
+      ],
+    },
+  });
+  await expect.poll(() => figures().Closed).toBe('13');
+  await expect
+    .poll(() => timeCard().querySelectorAll('.counting').length)
+    .toBe(0);
+
+  // No frames and no time passing, so the draw stays on its first step.
+  const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  try {
+    await timePill(7).click();
+    const overlay = (selector: string) => {
+      const count = timeCard().querySelector(
+        `${selector} .counting`,
+      ) as HTMLElement;
+      const style = getComputedStyle(count, '::after');
+      return {
+        step: count.dataset.step,
+        left: Number.parseFloat(style.left),
+        right: Number.parseFloat(style.right),
+      };
+    };
+    for (const [column, step] of [
+      ['.age-count', '12'],
+      ['.ttc-share', '92%'],
+    ]) {
+      const drawn = overlay(`[data-age-bucket="lt1"] ${column}`);
+      expect(drawn.step).toBe(step);
+      expect(drawn.right).toBe(0);
+      expect(drawn.left).toBeLessThan(0);
+    }
+    const heading = overlay('.ttc-figures > div:last-child');
+    expect(heading.step).toBe('13');
+    expect(heading.left).toBe(0);
+  } finally {
+    vi.useRealTimers();
+    now.mockRestore();
   }
 });

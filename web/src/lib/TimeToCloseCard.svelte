@@ -238,6 +238,7 @@
   /* The share is a fourth column after the count. */
   .ttc-row {
     grid-template-columns: 88px 1fr 32px 40px;
+    --count-left: auto;
   }
   .ttc-share {
     font-family: "IBM Plex Mono", ui-monospace, monospace;

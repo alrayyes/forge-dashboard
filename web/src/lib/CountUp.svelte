@@ -26,10 +26,11 @@
     content: attr(data-step) / "";
     position: absolute;
     top: 0;
-    left: 0;
+    /* Under a heading the steps start where the value does. A column of counts
+       sets --count-left to auto, so a count going down, wider than the value it
+       ends on, grows leftwards and not into the next column. */
+    left: var(--count-left, 0);
     right: 0;
-    /* Right-aligned in a column of counts, left under a heading. */
-    text-align: inherit;
     white-space: nowrap;
   }
 </style>
