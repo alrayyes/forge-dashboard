@@ -242,7 +242,6 @@ test('draws the whole row into its element at once, with no text between', () =>
     'title',
     'label-chip',
     'linked-prs',
-    'linked-prs',
     'release-version',
   ]);
   expect(shape(at(row, '.row-meta'))).toEqual(['activity', 'status-cell']);
@@ -552,10 +551,10 @@ test.each(['light', 'dark'])(
     const [closed, ...others] =
       row.querySelectorAll<HTMLElement>('button.linked-pr');
 
-    expect(closed.textContent).toContain('Closes #20');
+    expect(closed.textContent).toContain('#20');
     expect(others.map((pill) => pill.textContent?.trim())).toEqual([
-      'Closes #21',
-      'Closes #22',
+      '#21',
+      '#22',
     ]);
     expect(others.map((pill) => pill.getAttribute('aria-label'))).toEqual([
       'Closes #21, opens the issue',

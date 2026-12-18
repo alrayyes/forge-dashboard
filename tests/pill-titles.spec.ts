@@ -159,13 +159,17 @@ test.describe('a pill on a pull request row names what it points at', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(prRow(page, 1).locator('.closing-issue')).toHaveAttribute(
-      'title',
+    // The tip carries the text, in place of a native title.
+    const tips = prRow(page, 1).locator('[role="tooltip"]');
+    await expect(tips.nth(0)).toHaveText(
       'Show titles\nCloses the issue when it merges',
     );
-    await expect(prRow(page, 1).locator('.refs-issue')).toHaveAttribute(
-      'title',
+    await expect(tips.nth(1)).toHaveText(
       'Tidy the band\nReferences the issue, does not close it',
+    );
+    await expect(prRow(page, 1).locator('.closing-issue')).not.toHaveAttribute(
+      'title',
+      /.*/,
     );
   });
 
@@ -182,10 +186,7 @@ test.describe('a pill on a pull request row names what it points at', () => {
     const pills = prRow(page, 1).locator('.closing-issue');
     await expect(pills).toHaveCount(2);
     for (const pill of await pills.all()) {
-      await expect(pill).toHaveAttribute(
-        'title',
-        'Closes the issue when it merges',
-      );
+      await expect(pill).not.toHaveAttribute('title', /.*/);
     }
     await expect(prRow(page, 1).locator('[role="tooltip"]')).toHaveCount(0);
     await expect(prRow(page, 1)).not.toContainText('undefined');
@@ -285,10 +286,6 @@ test.describe('a pill on an issue row names its pull request', () => {
     const named = page
       .locator('#issue-rows .row', { hasText: 'Issue 5' })
       .locator('.linked-pr');
-    await expect(named).toHaveAttribute(
-      'title',
-      'Show titles\nCloses this issue when it merges',
-    );
     await focusByKeyboard(page, named);
     const tip = page
       .locator('#issue-rows .row', { hasText: 'Issue 5' })
@@ -303,10 +300,13 @@ test.describe('a pill on an issue row names its pull request', () => {
     const unnamed = page
       .locator('#issue-rows .row', { hasText: 'Issue 6' })
       .locator('.linked-pr');
-    await expect(unnamed).toHaveAttribute(
-      'title',
-      'Closes this issue when it merges',
-    );
+    // No known title and nothing to warn of: no tip, and no native title.
+    await expect(unnamed).not.toHaveAttribute('title', /.*/);
+    await expect(
+      page
+        .locator('#issue-rows .row', { hasText: 'Issue 6' })
+        .locator('[role="tooltip"]'),
+    ).toHaveCount(0);
   });
 });
 

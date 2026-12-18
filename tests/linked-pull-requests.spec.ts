@@ -1,7 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -102,6 +105,13 @@ async function mockBoard(page: Page, board: Board) {
       ),
     });
   });
+  await page.route('**/api/v1/issues/details*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(issueDetailsBody({ ...details })),
+    }),
+  );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -136,7 +146,7 @@ test.describe('the pill on an issue row', () => {
     await expect(pills(page, 1)).toHaveCount(1);
     await expect(pills(page, 1)).toHaveText('#12');
     await expect(pills(page, 1)).toHaveAccessibleName(
-      'Fixed by #12, pull request, closes this issue',
+      'Closed by #12, pull request, closes this issue',
     );
     await expect(pills(page, 3)).toHaveText('#13 draft');
     await expect(pills(page, 2)).toHaveCount(0);
@@ -153,38 +163,94 @@ test.describe('the pill on an issue row', () => {
 
     await expect(pills(page, 1)).toHaveText('alrayyes/other#4');
     await expect(pills(page, 1)).toHaveAccessibleName(
-      'Fixed by alrayyes/other#4, pull request, closes this issue',
+      'Closed by alrayyes/other#4, pull request, closes this issue',
     );
   });
 
-  test('shows two of several and a count that opens the rest', async ({
+  test('shows three of several and a +N that opens the related list', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await mockBoard(page, {
       shown: [],
-      issues: [issue(1, [linked(10), linked(11), linked(12), linked(13)])],
+      issues: [
+        issue(1, [linked(10), linked(11), linked(12), linked(13)]),
+        issue(2, [linked(14)]),
+      ],
     });
     await page.goto('/issues.html');
 
-    await expect(pills(page, 1)).toHaveCount(2);
-    const more = page.getByRole('button', { name: /^2 more/ });
-    await expect(more).toHaveText('2 more');
+    await expect(pills(page, 1)).toHaveCount(3);
+    const more = page.getByRole('button', { name: /^1 more/ });
+    await expect(more).toHaveText('+1');
     await expect(more).toHaveAccessibleName(
-      '2 more pull requests that will close this issue',
+      '1 more linked pull request, opens the related list',
     );
-    // Opening the rest adds no more than a line to the row.
-    const row = page.locator('#issue-rows .row').first();
-    const height = async () => (await row.boundingBox())?.height ?? 0;
-    const before = await height();
+    // Many references take no more room than one.
+    const heightOf = async (n: number) =>
+      (
+        await page
+          .locator('#issue-rows .row', { hasText: `Issue ${n}` })
+          .boundingBox()
+      )?.height ?? 0;
+    expect(
+      Math.abs((await heightOf(1)) - (await heightOf(2))),
+    ).toBeLessThanOrEqual(2);
 
     await more.click();
 
-    await expect(pills(page, 1)).toHaveCount(4);
-    await expect(more).toHaveCount(0);
-    await expect(pills(page, 1).nth(2)).toBeFocused();
-    expect(await height()).toBeLessThanOrEqual(before + 40);
+    await expect(
+      page.locator('.related-band .related-head-button').first(),
+    ).toHaveAttribute('aria-expanded', 'true');
   });
+
+  test('the +N lands on the Related band with focus on its header', async ({
+    page,
+  }) => {
+    await mockBoard(page, {
+      shown: [],
+      issues: [
+        issue(1, [linked(10), linked(11), linked(12), linked(13), linked(14)]),
+      ],
+    });
+    await page.goto('/issues.html');
+
+    await page.getByRole('button', { name: /^2 more/ }).click();
+
+    const head = page.locator('.related-band .related-head-button').first();
+    await expect(head).toBeFocused();
+    await expect(head).toBeInViewport();
+  });
+
+  for (const width of [1280, 390]) {
+    test(`a row is as tall with eight references as with one at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockBoard(page, {
+        shown: [],
+        issues: [
+          issue(1, [linked(10)]),
+          issue(
+            2,
+            [10, 11, 12, 13, 14, 15, 16, 17].map((n) => linked(n)),
+          ),
+        ],
+      });
+      await page.goto('/issues.html');
+      const heightOf = async (n: number) =>
+        (
+          await page
+            .locator('#issue-rows .row', { hasText: `Issue ${n}` })
+            .boundingBox()
+        )?.height ?? 0;
+
+      // Sub-pixel rounding may differ by a hair; a wrapped line is far more.
+      expect(
+        Math.abs((await heightOf(2)) - (await heightOf(1))),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
 
   test('has no accessibility violations in light, dark and at 390 px', async ({
     page,

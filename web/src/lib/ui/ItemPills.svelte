@@ -1,73 +1,89 @@
-<script module lang="ts">
-  // Which rows the reader opened. A redraw rebuilds the pills, so this
-  // outlives them.
-  const expanded = new Set<string>();
-</script>
-
 <script lang="ts" generics="T">
-  import { flushSync, untrack } from "svelte";
-  import { focusPill } from "../pill-tip.js";
+  import { untrack } from "svelte";
   import ItemPill from "./ItemPill.svelte";
-  import type { PillModel, PillRow } from "./pill-model.js";
+  import { type PillModel, type PillRow, SHOWN_REFS } from "./pill-model.js";
   import { uniqueKeys } from "./unique-keys.js";
 
   let {
-    row,
+    rows,
     onopen,
-  }: { row: PillRow<T>; onopen: (item: T, triggerId: string) => void } =
-    $props();
+    onmore,
+    moreName,
+  }: {
+    rows: PillRow<T>[];
+    onopen: (item: T, triggerId: string) => void;
+    /** Opens the item's dialog at its Related band. */
+    onmore?: (triggerId: string) => void;
+    /** What the "+N" button says it opens, from the count it hides. */
+    moreName?: (count: number) => string;
+  } = $props();
 
-  let open = $state(untrack(() => expanded.has(row.expandKey)));
-  let visible = $derived(open ? row.items : row.items.slice(0, row.limit));
-  let rest = $derived(row.items.length - visible.length);
-
-  // Each pill of one draw of the row is read once, whenever it comes to show.
+  // Each pill of one draw of the rows is read once, whenever it comes to show.
   let read = $derived.by(() => {
-    const drawn = row;
-    const models = new Map<number, PillModel>();
-    return (item: T, i: number) => {
-      let model = models.get(i);
-      if (!model) models.set(i, (model = untrack(() => drawn.pill(item))));
+    const drawn = rows;
+    const models = new Map<string, PillModel>();
+    return (group: number, item: T, i: number) => {
+      const at = group + ":" + i;
+      let model = models.get(at);
+      if (!model) {
+        model = untrack(() => drawn[group].pill(item));
+        models.set(at, model);
+      }
       return model;
     };
   });
-  let pills = $derived.by(() => {
-    const shown = visible.map((item, i) => ({ item, model: read(item, i) }));
-    // A pill keeps the tip it was first given, so one with another tip is
-    // another pill.
-    const keys = uniqueKeys(
-      shown.map(({ model }) =>
-        JSON.stringify([model.id, model.tipped, model.title]),
-      ),
-    );
-    return shown.map((pill, i) => ({ ...pill, key: keys[i] }));
-  });
 
-  function reveal(event: MouseEvent & { currentTarget: HTMLElement }) {
-    // The count goes with the click, so hold its parent first.
-    const wrap = event.currentTarget.parentElement!;
-    expanded.add(row.expandKey);
-    open = true;
-    flushSync();
-    focusPill(wrap.children[row.limit + (row.lead ? 1 : 0)] as HTMLElement);
-  }
+  // The first few numbers across the groups, each group's lead word once.
+  let groups = $derived.by(() => {
+    let room = SHOWN_REFS;
+    const shown = [];
+    for (const [g, row] of rows.entries()) {
+      const items = row.items.slice(0, room);
+      room -= items.length;
+      if (items.length === 0) continue;
+      const pills = items.map((item, i) => ({
+        item,
+        model: read(g, item, i),
+      }));
+      // A pill keeps the tip it was first given, so one with another tip is
+      // another pill.
+      const keys = uniqueKeys(
+        pills.map(({ model }) =>
+          JSON.stringify([model.id, model.tipped, model.title]),
+        ),
+      );
+      shown.push({
+        key: row.key,
+        lead: row.lead,
+        tone: row.tone,
+        pills: pills.map((pill, i) => ({ ...pill, key: keys[i] })),
+      });
+    }
+    return shown;
+  });
+  let total = $derived(rows.reduce((sum, row) => sum + row.items.length, 0));
+  let rest = $derived(total - SHOWN_REFS);
 </script>
 
-<!-- No whitespace between the pills. A pill is read once: its words come from
+<!-- No whitespace between the nodes. A pill is read once: its words come from
      the page's live state, and only the board's redraw, which hands in a new
-     `row`, may change a row. Keyed, so a pill that stays keeps its button. -->
-<span class="linked-prs">
-  {#if row.lead}<span class="linked-pr-lead" aria-hidden="true">
-      {row.lead}
-    </span>{/if}{#each pills as { item, model, key } (key)}<ItemPill
-      pill={model}
-      onopen={(id) => onopen(item, id)}
-    />{/each}{#if rest > 0}<button
-      type="button"
-      class="linked-pr-more"
-      aria-label={row.moreName(rest)}
-      onclick={reveal}
-    >
-      {rest} more
-    </button>{/if}
-</span>
+     `rows`, may change a row. Keyed, so a pill that stays keeps its button. -->
+{#if groups.length > 0}<span class="linked-prs">
+    {#each groups as group (group.key)}<span
+        class="linked-pr-lead {group.tone}"
+        aria-hidden="true"
+      >
+        {group.lead}
+      </span>{#each group.pills as { item, model, key } (key)}<ItemPill
+          pill={model}
+          onopen={(id) => onopen(item, id)}
+        />{/each}{/each}{#if rest > 0 && onmore}<button
+        type="button"
+        class="linked-pr-more"
+        aria-label={moreName?.(rest) ?? `${rest} more, open the related list`}
+        id={"related-more-" + rows[0].key}
+        onclick={(e) => onmore(e.currentTarget.id)}
+      >
+        +{rest}
+      </button>{/if}
+  </span>{/if}

@@ -100,7 +100,6 @@ test('draws the whole row into its element at once, with no text between', () =>
     'title',
     'label-chip',
     'linked-prs',
-    'linked-prs',
   ]);
   expect(shape(row.querySelector('.row-meta') as Element)).toEqual([
     'activity',

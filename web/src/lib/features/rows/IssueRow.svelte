@@ -30,6 +30,7 @@
     dated,
     pills,
     onOpenLinked,
+    onOpenRelated,
     milestoneOpens,
     closed = false,
     closedBy,
@@ -54,6 +55,8 @@
     /** The linked pull requests, one row per relation; an empty one is left out. */
     pills: PillRow<T>[];
     onOpenLinked: (linked: T, triggerId: string) => void;
+    /** Opens the row's pop-up at its Related band, from the "+N" button. */
+    onOpenRelated?: (triggerId: string) => void;
     /** What the milestone dialog asks of the page: open an issue's or a pull
      * request's pop-up. Rows that draw no milestone chip leave it out. */
     milestoneOpens?: Pick<
@@ -96,10 +99,13 @@
           },
         ]}
         {...milestoneOpens}
-      />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
-          {row}
-          onopen={onOpenLinked}
-        />{/if}{/each}</div><div class="row-meta"><AuthorAndTimes
+      />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}<ItemPills
+        rows={pills}
+        onopen={onOpenLinked}
+        onmore={onOpenRelated}
+        moreName={(count) =>
+          `${count} more linked pull ${count === 1 ? 'request' : 'requests'}, opens the related list`}
+      /></div><div class="row-meta"><AuthorAndTimes
       {item}
       {fields}
       {ago}

@@ -82,7 +82,7 @@ test.describe('the pipeline on an issue row pill', () => {
       useInnerText: true,
     });
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'Fixed by #12 Running 4/6. 4 of 6 checks done, pull request, closes this issue',
+      'Closed by #12 Running 4/6. 4 of 6 checks done, pull request, closes this issue',
     );
   });
 
@@ -104,7 +104,7 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await expect(pill(page, 1)).toHaveText('#12 Running');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      /^Fixed by #12 Running\. The list of checks is not complete yet\., pull request, closes this issue$/,
+      /^Closed by #12 Running\. The list of checks is not complete yet\., pull request, closes this issue$/,
     );
   });
 
@@ -181,7 +181,7 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await expect(pill(page, 1)).toHaveText('#12');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'Fixed by #12, pull request, closes this issue',
+      'Closed by #12, pull request, closes this issue',
     );
     await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
   });
@@ -207,7 +207,7 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await expect(pill(page, 1)).toHaveText('#12 Cancelled');
     await expect(pill(page, 1)).toHaveAccessibleName(
-      /^Fixed by #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
+      /^Closed by #12 Cancelled\. 4 passed, 9 cancelled, pull request, closes this issue$/,
     );
     await expect(pill(page, 2)).toHaveText('#13 Skipped');
   });
@@ -222,13 +222,13 @@ test.describe('the pipeline on an issue row pill', () => {
 
     await expect(pill(page, 1).first()).toHaveText('#12');
     await expect(pill(page, 1).first()).toHaveAccessibleName(
-      'Fixed by #12, pull request, closes this issue',
+      'Closed by #12, pull request, closes this issue',
     );
     await expect(pill(page, 1).nth(1)).toHaveText('#13');
     await expect(page.locator('.linked-pr .ci-pill')).toHaveCount(0);
   });
 
-  test('shows the pipeline on the pills kept behind "N more"', async ({
+  test('shows the pipeline on the third number, and a +1 after it', async ({
     page,
   }) => {
     await mockBoard(page, [
@@ -239,14 +239,17 @@ test.describe('the pipeline on an issue row pill', () => {
           ci: 'failure',
           checks: { passed: 1, running: 0, waiting: 0, failed: 2 },
         }),
+        linked(13),
       ]),
     ]);
     await page.goto('/issues.html');
-    await expect(pill(page, 1)).toHaveCount(2);
 
-    await page.getByRole('button', { name: /^1 more/ }).click();
-
-    await expect(pill(page, 1).nth(2)).toHaveText('#12 Failed');
+    await expect(pill(page, 1)).toHaveCount(3);
+    await expect(pill(page, 1).nth(2).locator('.ci-glyph')).toHaveCount(1);
+    await expect(pill(page, 1).nth(2)).toHaveAccessibleName(/#12 Failed/);
+    await expect(page.getByRole('button', { name: /^1 more/ })).toHaveText(
+      '+1',
+    );
   });
 
   test('cuts a long cross-repo name short instead of scrolling sideways at 390 px', async ({
@@ -278,7 +281,7 @@ test.describe('the pipeline on an issue row pill', () => {
       // The visible text and the name still carry the whole repo.
       await expect(first).toContainText(`${longRepo}#123 Running`);
       await expect(first).toHaveAccessibleName(
-        new RegExp(`^Fixed by ${longRepo}#123 Running`),
+        new RegExp(`^Closed by ${longRepo}#123 Running`),
       );
       // Only the repo is cut: the number, state and pipeline sit inside the pill.
       const pillBox = await first.boundingBox();

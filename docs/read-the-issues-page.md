@@ -33,7 +33,7 @@ A row lists the open pull requests that point at the issue.
 [Which pull requests count](which-pull-requests-fix-an-issue.md) depends on
 how they refer to it.
 
-- **Fixed by** marks a pull request that closes the issue when it merges.
+- **Closed by** marks a pull request that closes the issue when it merges.
 - **Refs** marks one that only references it.
 
 Each pull request is a pill with its number, `draft` when it is one, and a
@@ -41,10 +41,10 @@ glyph for its checks: a check for passed, a cross for failed, an arc for
 running. A pull request with no checks has no glyph. A pull request in another
 repository adds the repo name before the number.
 
-A row shows the first two pills. A link such as "2 more" shows the rest in
-place. Press a pill to open that pull request's pop-up on this page, so your
-filters and place in the list stay as they were. Escape returns focus to the
-pill.
+A row shows the first three numbers. When there are more, a "+N" button
+opens the pop-up at its Related list. Press a pill to open that pull
+request's pop-up on this page, so your filters and place in the list stay as
+they were. Escape returns focus to the pill.
 
 ## Find the issue you want
 

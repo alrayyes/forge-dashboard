@@ -35,6 +35,7 @@
     dated,
     pills,
     onOpenLinked,
+    onOpenRelated,
     milestoneOpens,
     release,
     armed,
@@ -87,6 +88,8 @@
       /** The linked issues, one row per relation; an empty one is left out. */
       pills: PillRow<T>[];
       onOpenLinked: (linked: T, triggerId: string) => void;
+      /** Opens the row's pop-up at its Related band, from the "+N" button. */
+      onOpenRelated?: (triggerId: string) => void;
       /** The Releases page's version and behind note end the title cell. */
       release: boolean;
       /** A stacked row's lines; null where the pull request is in no stack. */
@@ -117,10 +120,13 @@
           },
         ]}
         {...milestoneOpens}
-      />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
-          {row}
-          onopen={onOpenLinked}
-        />{/if}{/each}{#if release}<ReleaseDetails {item} />{/if}</div><div
+      />{/if}<ItemPills
+        rows={pills}
+        onopen={onOpenLinked}
+        onmore={onOpenRelated}
+        moreName={(count) =>
+          `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
+      />{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}

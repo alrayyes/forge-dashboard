@@ -121,9 +121,15 @@ export type RowPartsPage = Pick<
     triggerId: string,
     fallbackFocusId?: string,
     atNewestComment?: boolean,
+    atRelated?: boolean,
   ) => void;
   openClosingIssue: (pr: Item, issue: ClosingIssue, triggerId: string) => void;
-  openIssueDialog: (issue: IssueItem, triggerId: string) => void;
+  openIssueDialog: (
+    issue: IssueItem,
+    triggerId: string,
+    fallbackFocusId?: string,
+    atRelated?: boolean,
+  ) => void;
   openLinkedPullRequest: (linked: LinkedPullRequest, triggerId: string) => void;
 };
 
@@ -369,6 +375,8 @@ export function createRowParts(page: RowPartsPage) {
       ],
       onOpenLinked: (issue: ClosingIssue, triggerId: string) =>
         openClosingIssue(pr, issue, triggerId),
+      onOpenRelated: (triggerId: string) =>
+        openDetailsDialog(pr, triggerId, '', false, true),
       // The comment pill opens the dialog at the comments, the newest one it
       // lists (#3744, #5002).
       review: {
@@ -500,7 +508,6 @@ export function createRowParts(page: RowPartsPage) {
           issue.linkedPullRequests,
           linkedCi,
           'closes',
-          true,
         ),
         linkedRow(
           `${key}:refs`,
@@ -508,10 +515,11 @@ export function createRowParts(page: RowPartsPage) {
           issue.referencedByPullRequests,
           linkedCi,
           'refs',
-          true,
         ),
       ],
       onOpenLinked: openLinkedPullRequest,
+      onOpenRelated: (triggerId: string) =>
+        openIssueDialog(issue, triggerId, '', true),
       milestoneOpens,
     };
     return { kind: 'row', row };

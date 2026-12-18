@@ -421,7 +421,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'which-pull-requests-fix-an-issue',
     title: 'Which pull requests fix an issue',
-    description: 'Fixed by, Refs and Mentioned by, and how each is decided.',
+    description: 'Closed by, Refs and Mentioned by, and how each is decided.',
     group: 'understand',
   },
   {

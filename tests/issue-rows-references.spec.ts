@@ -76,7 +76,7 @@ for (const width of [1280, 1920, 390]) {
       const row = page.locator('#issue-rows .row');
       await expect(row.locator('.label-chip')).toHaveCount(2);
       await expect(row.locator('.linked-pr-lead')).toHaveText([
-        'Fixed by',
+        'Closed by',
         'Refs',
       ]);
       const fixed = row.locator('.linked-pr');
@@ -85,7 +85,7 @@ for (const width of [1280, 1920, 390]) {
       await expect(fixed.nth(1)).toHaveText('#27 Failed');
       await expect(fixed.nth(2)).toHaveText('#26 Running');
       await expect(fixed.nth(1)).toHaveAccessibleName(
-        'Fixed by #27 Failed. 1 of 4 checks failed, pull request, closes this issue',
+        'Closed by #27 Failed. 1 of 4 checks failed, pull request, closes this issue',
       );
       await expect(
         row.locator('.ci-pill, .status-cell, .row-action-bar'),
@@ -99,7 +99,7 @@ for (const width of [1280, 1920, 390]) {
       await open(page);
       const row = page.locator('#issue-rows .row');
       const box = await row.boundingBox();
-      expect(box?.height ?? 0).toBeLessThanOrEqual(width === 390 ? 190 : 100);
+      expect(box?.height ?? 0).toBeLessThanOrEqual(width === 390 ? 240 : 100);
       const title = await row
         .locator('.title-cell')
         .evaluate((el) => el.getBoundingClientRect().width);

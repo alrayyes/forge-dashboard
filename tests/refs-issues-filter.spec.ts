@@ -207,7 +207,7 @@ test.describe('the refs pill on an issue row', () => {
       /^Refs #2.*, pull request, references, does not close this issue$/,
     );
     await expect(closePills(page, 'Fixed and referenced')).toHaveAccessibleName(
-      /^Fixed by #1.*, pull request, closes this issue$/,
+      /^Closed by #1.*, pull request, closes this issue$/,
     );
     await expect(refPills(page, 'Nobody on it')).toHaveCount(0);
     await expect(refPills(page, 'Has a fix coming')).toHaveCount(0);
@@ -229,7 +229,7 @@ test.describe('the refs pill on an issue row', () => {
       .locator('#issue-rows .row')
       .filter({ hasText: 'Draft reference' })
       .locator('.linked-pr-lead');
-    await expect(lead).toHaveText(['Fixed by', 'Refs']);
+    await expect(lead).toHaveText(['Closed by', 'Refs']);
     await expect(lead.first()).toHaveCSS('font-weight', '700');
     await expect(draft).toHaveCSS('border-top-style', 'dashed');
     await expect(closePills(page, 'Draft reference')).toHaveCSS(
@@ -289,7 +289,7 @@ test.describe('the refs pill on an issue row', () => {
         expect(unresolved).toEqual([]);
       });
 
-  test('keeps the pills behind a count, worded for references', async ({
+  test('keeps the fourth number behind a +N, worded for references', async ({
     page,
   }) => {
     await open(page, '/issues.html', [
@@ -301,31 +301,24 @@ test.describe('the refs pill on an issue row', () => {
       ),
     ]);
     const more = rowOf(page, 'Many references').getByRole('button', {
-      name: /^2 more/,
+      name: /^1 more/,
     });
 
-    await expect(refPills(page, 'Many references')).toHaveCount(2);
-    await expect(more).toHaveAccessibleName(
-      '2 more pull requests that reference this issue',
-    );
-    await more.click();
-    await expect(refPills(page, 'Many references')).toHaveCount(4);
+    await expect(refPills(page, 'Many references')).toHaveCount(3);
+    await expect(more).toHaveText('+1');
   });
 
-  test('a refs pill says in its tooltip that it does not close the issue', async ({
+  test('a refs pill says in its name that it does not close the issue', async ({
     page,
   }) => {
     await open(page, '/issues.html');
     const pill = refPills(page, 'Fixed and referenced').first();
-    await expect(pill).toHaveAttribute(
-      'title',
-      'References this issue, does not close it',
-    );
+    await expect(pill).toHaveAccessibleName(/does not close/);
     await expect(
       rowOf(page, 'Fixed and referenced')
         .locator('.linked-pr:not(.refs-pill)')
         .first(),
-    ).toHaveAttribute('title', 'Closes this issue when it merges');
+    ).toHaveAccessibleName(/, closes this issue$/);
   });
 
   test('a refs pill shows its explanation on keyboard focus, and Escape dismisses it', async ({
@@ -365,16 +358,6 @@ test.describe('the refs pill on an issue row', () => {
     await page.keyboard.press('Tab');
     await expect(pill).toBeFocused();
     await expect(tip).toBeVisible();
-  });
-
-  test('a closing pill has no focus tooltip', async ({ page }) => {
-    await open(page, '/issues.html');
-    const pill = closePills(page, 'Fixed and referenced');
-    await pill.focus();
-    await expect(
-      rowOf(page, 'Fixed and referenced').locator('[role="tooltip"]'),
-    ).toHaveCount(2);
-    await expect(pill.locator('xpath=following-sibling::*')).toHaveCount(0);
   });
 
   test('is in the issue pop-up under Referenced by, with no axe violations', async ({

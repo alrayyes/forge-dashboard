@@ -9,7 +9,7 @@ forge no request.
 A pull request has one relation to an issue, the strongest it qualifies for:
 closes, then references, then mentions.
 
-- **Fixed by** (closes). The description has a closing keyword such as
+- **Closed by** (closes). The description has a closing keyword such as
   "closes" or "fixes", and the pull request aims at its repo's default branch.
   It counts even as a draft, or one you hid. It doesn't count in a repo whose
   pull requests you ignore.
@@ -19,7 +19,7 @@ closes, then references, then mentions.
 - **Mentioned by** (mentions). Any other link to the issue: a plain `#12` or a
   URL.
 
-A pull request that closes the issue appears only as **Fixed by**, even if it
+A pull request that closes the issue appears only as **Closed by**, even if it
 also says `Refs #12`. One that references it appears only as **Refs**, even
 if it also links `#12`.
 
@@ -27,8 +27,9 @@ When a pull request merges or closes, its pill goes with the next refresh.
 
 ## Where each one shows
 
-- **On the row**: **Fixed by** pills, then **Refs** pills. A row shows two and
-  a count opens the rest. Mentions aren't on the row.
+- **On the row**: **Closed by** once, then the numbers of the pull requests,
+  then **Refs** once and its numbers. A row shows three numbers in all and a
+  "+N" button opens the pop-up at its Related list. Mentions aren't on the row.
 - **In the pop-up**: the Related band lists all three, under **Closed by**,
   **Referenced by** and **Mentioned by**. It shows six and a "+N more" toggle
   that folds back. See [Read an issue's pop-up](read-an-issue-pop-up.md).

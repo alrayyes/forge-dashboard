@@ -333,12 +333,13 @@ It comes back when a second row arrives, with no reload.
 
 A pull request that closes issues shows a "Closes" link for each, after
 its title on the row and among the attributes in the pop-up. The row shows the
-first two and, when there are more, a link such as "2 more" that shows the rest
-in place. An issue in another repository than the pull request's names its
-repo. On a row, each pill is a button that opens that issue's pop-up on this page,
-and Escape puts focus back on the pill. An issue the board doesn't list still
-opens, with a link to its forge, and the pop-up says plainly if the forge can't
-show it. Inside a pull request's own pop-up the pill is a link to the
+first three numbers and, when there are more, a "+N" button that opens the
+pop-up at its Related list. An issue in another repository than the pull
+request's names its repo. On a row, each pill is a button that opens that
+issue's pop-up on this page, and Escape puts focus back on the pill. An issue
+the board doesn't list still opens, with a link to its forge, and the pop-up
+says plainly if the forge can't show it. Inside a pull request's own pop-up
+the pill is a link to the
 [Issues page](../read-an-issue-pop-up.md#open-one-from-a-link), so a middle or
 modified click opens that page in a new tab. A plain click closes the pull
 request's pop-up and opens the issue's in its place without leaving the
@@ -376,9 +377,10 @@ A row shows a "Refs" pill for each, after the "Closes" ones. It is drawn like a
 closing pill, so its word is what tells them apart. Its tooltip and accessible
 name say it references the ticket and
 doesn't close it. The tooltip also shows under the pill on keyboard focus, and
-Escape hides it. It behaves like a closing pill: the first two show, a count
-opens the rest, a press opens the ticket's pop-up in place and Escape returns
-focus to the pill, and on a phone the hit area is 44 pixels. The pull
+Escape hides it. It behaves like a closing pill: the first three numbers
+show, a "+N" button opens the pop-up at its Related list, a press opens the
+ticket's pop-up in place and Escape returns focus to the pill, and on a phone
+the hit area is 44 pixels. The pull
 request's pop-up lists them among the attributes too. The pop-up's Related band
 has no line of its own under the Refs or Mentions row: the row's label and the
 pill's name say it.

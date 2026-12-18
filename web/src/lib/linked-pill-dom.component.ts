@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   type LinkedPullRequest,
@@ -56,13 +57,15 @@ async function drawRow(
   key = 'row',
 ) {
   const { container } = await render(ItemPills, {
-    row: linkedRow(
-      key,
-      REPO,
-      list,
-      renderCi,
-      relation,
-    ) as unknown as PillRow<unknown>,
+    rows: [
+      linkedRow(
+        key,
+        REPO,
+        list,
+        renderCi,
+        relation,
+      ) as unknown as PillRow<unknown>,
+    ],
     onopen: () => {},
   });
   return container;
@@ -76,7 +79,6 @@ const span = (name: string, ...kids: Tree[]) => ({
   class: name,
   kids,
 });
-const relationWord = span('linked-pr-relation', 'closes');
 
 test('a cross-repo pill puts the repo and the number in their own nodes, the rest around them', async () => {
   const pill = await rowPill(
@@ -85,10 +87,9 @@ test('a cross-repo pill puts the repo and the number in their own nodes, the res
 
   expect(tree(pill)).toEqual({
     tag: 'button',
-    class: 'linked-pr',
+    class: 'linked-pr linked-ref',
     kids: [
-      relationWord,
-      ' PR ',
+      'PR ',
       span(
         'linked-pr-ref',
         span('linked-pr-repo', 'alrayyes/other'),
@@ -114,20 +115,14 @@ test('only a merged state gets the purple word', async () => {
   expect(
     tree(await rowPill(pr({ kind: 'pullRequest', state: 'merged' }))),
   ).toMatchObject({
-    kids: [relationWord, ' PR #12 · ', span('linked-pr-merged', 'Merged')],
+    kids: ['PR #12 · ', span('linked-pr-merged', 'Merged')],
   });
 });
 
-test('the relation leads the text when the repo follows it', async () => {
-  expect(tree(await rowPill(pr({ repo: 'alrayyes/other' })))).toMatchObject({
-    kids: [relationWord, ' ', { class: 'linked-pr-ref' }],
-  });
-});
-
-test('a same-repo pill is the relation and one plain text node', async () => {
+test('a same-repo pill is one plain text node', async () => {
   expect(
     tree(await rowPill(pr({ kind: 'pullRequest', state: 'open' }))),
-  ).toMatchObject({ kids: [relationWord, ' PR #12 · Open'] });
+  ).toMatchObject({ kids: ['PR #12 · Open'] });
 });
 
 test('in the band there is no relation word', async () => {
@@ -144,28 +139,31 @@ test('in the band there is no relation word', async () => {
   expect(link.textContent).toBe('alrayyes/other#12');
 });
 
-test('the pipeline badge follows the text after a space', async () => {
+test('the band pill, not the row pill, carries the pipeline as a pill after a space', async () => {
   const badge = {
     model: ciPillModel({ cls: 'none', glyph: '', word: 'Running' }),
   };
-  const pill = await rowPill(pr(), () => ({
-    badge,
-    label: 'Running',
-    said: 'Running',
-  }));
+  const [pill] =
+    linkedFold('k', REPO, [pr()], () => ({
+      badge,
+      label: 'Running',
+      said: 'Running',
+    }))?.pills ?? [];
+  const { container } = await render(ItemPill, { pill });
+  const link = container.querySelector('.linked-pr') as HTMLElement;
 
-  expect(pill.className).toBe('linked-pr with-ci');
-  expect(tree(pill)).toMatchObject({
-    kids: [relationWord, ' #12', ' ', { class: 'ci-pill none' }],
+  expect(link.className).toBe('linked-pr with-ci');
+  expect(tree(link)).toMatchObject({
+    kids: ['#12', ' ', { class: 'ci-pill none' }],
   });
 });
 
-test('a pill with no pipeline has neither space, badge nor class', async () => {
+test('a row pill with no pipeline is the number alone', async () => {
   const pill = await rowPill(pr());
 
-  expect(pill.className).toBe('linked-pr');
-  expect(tree(pill)).toMatchObject({ kids: [relationWord, ' #12'] });
-  expect(pill.textContent).toBe('closes #12');
+  expect(pill.className).toBe('linked-pr linked-ref');
+  expect(tree(pill)).toMatchObject({ kids: ['#12'] });
+  expect(pill.textContent).toBe('#12');
 });
 
 test('a title is text in the tip, never markup', async () => {
@@ -181,34 +179,98 @@ test('a title is text in the tip, never markup', async () => {
 
 const many = (n: number) =>
   Array.from({ length: n }, (_, i) => pr({ number: i + 1 }));
+const leads = (row: Element) =>
+  [...row.querySelectorAll('.linked-pr-lead')].map((l) =>
+    l.textContent?.trim(),
+  );
 
-test('two pills have no count behind them', async () => {
-  const row = await drawRow(many(2), noCi, 'closes', 'two');
-
-  expect(row.querySelectorAll('.linked-pr')).toHaveLength(2);
-  expect(row.querySelector('.linked-pr-more')).toBeNull();
-});
-
-test('more than two keep the rest behind a count that names them', async () => {
-  const row = await drawRow(many(5), noCi, 'mentions', 'five');
-  const more = row.querySelector<HTMLButtonElement>('.linked-pr-more');
+test('three numbers have no count behind them, and the lead is said once', async () => {
+  const row = await drawRow(many(3), noCi, 'closes', 'three');
 
   expect(
     [...row.querySelectorAll('.linked-pr')].map((p) => p.textContent),
-  ).toEqual(['mentions #1', 'mentions #2']);
-  expect(more?.textContent).toBe('3 more');
+  ).toEqual(['#1', '#2', '#3']);
+  expect(leads(row)).toEqual(['Closed by']);
+  expect(row.querySelector('.linked-pr-more')).toBeNull();
+});
+
+test('more than three keep the rest behind a +N button that opens the related list', async () => {
+  const opened: string[] = [];
+  const { container } = await render(ItemPills, {
+    rows: [
+      linkedRow('eight', REPO, many(8), noCi),
+    ] as unknown as PillRow<unknown>[],
+    onopen: () => {},
+    onmore: (id: string) => opened.push(id),
+  });
+  const more = container.querySelector<HTMLButtonElement>('.linked-pr-more');
+
+  expect(
+    [...container.querySelectorAll('.linked-pr')].map((p) => p.textContent),
+  ).toEqual(['#1', '#2', '#3']);
+  expect(more?.textContent?.trim()).toBe('+5');
   expect(more?.type).toBe('button');
-  expect(more?.getAttribute('class')).toBe('linked-pr-more');
   expect(more?.getAttribute('aria-label')).toBe(
-    '3 more pull requests that mention this issue',
+    '5 more, open the related list',
+  );
+
+  more?.click();
+  expect(opened).toEqual(['related-more-eight:closes']);
+});
+
+test('closes then refs share the three: each lead once, strong then muted', async () => {
+  const { container } = await render(ItemPills, {
+    rows: [
+      linkedRow('mix', REPO, many(2), noCi),
+      linkedRow(
+        'mix',
+        REPO,
+        [pr({ number: 7 }), pr({ number: 8 })],
+        noCi,
+        'refs',
+      ),
+    ] as unknown as PillRow<unknown>[],
+    onopen: () => {},
+    onmore: () => {},
+  });
+
+  expect(leads(container)).toEqual(['Closed by', 'Refs']);
+  expect(
+    [...container.querySelectorAll('.linked-pr-lead')].map((l) => l.className),
+  ).toEqual([
+    expect.stringContaining('strong'),
+    expect.stringContaining('muted'),
+  ]);
+  expect(
+    [...container.querySelectorAll('.linked-pr')].map((p) => p.textContent),
+  ).toEqual(['#1', '#2', '#7']);
+  expect(container.querySelector('.linked-pr-more')?.textContent?.trim()).toBe(
+    '+1',
   );
 });
 
-test('a ref pill that was held back is focused through its host', async () => {
-  const row = await drawRow(many(3), noCi, 'refs', 'held-ref');
+test('a number is its own target at least 24px tall', async () => {
+  const row = await drawRow(many(1), noCi, 'closes', 'target');
+  const box = row.querySelector('.linked-pr')?.getBoundingClientRect();
 
-  row.querySelector<HTMLButtonElement>('.linked-pr-more')?.click();
+  expect(box?.height).toBeGreaterThanOrEqual(24);
+});
 
-  const host = row.querySelectorAll('.pill-tip-host')[2];
-  expect(document.activeElement).toBe(host.querySelector('.linked-pr'));
+test('a number answers the pointer with its tip and keeps it while the pointer is on it', async () => {
+  const row = await drawRow([pr({ title: 'A title' })]);
+  const host = row.querySelector('.pill-tip-host') as HTMLElement;
+  const tip = host.querySelector('.pill-tip') as HTMLElement;
+
+  expect(host.classList.contains('ref-host')).toBe(true);
+  // The tip alone says the title: no native title doubles it.
+  expect(row.querySelector('.linked-pr')?.getAttribute('title')).toBeNull();
+  expect(getComputedStyle(tip).display).toBe('none');
+
+  await userEvent.hover(host.querySelector('.linked-pr') as HTMLElement);
+  await expect.poll(() => getComputedStyle(tip).display).not.toBe('none');
+  expect(getComputedStyle(tip).pointerEvents).toBe('auto');
+
+  // Moving onto the tip keeps it open (WCAG 1.4.13).
+  await userEvent.hover(tip);
+  await expect.poll(() => getComputedStyle(tip).display).not.toBe('none');
 });

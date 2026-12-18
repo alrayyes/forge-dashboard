@@ -294,7 +294,7 @@ describe('a closed issue', () => {
   test('draws the row pill struck with a visible closed cue', () => {
     const pill = closingRow('k', 'alrayyes/app', [closed()]).pill(closed());
     expect(pill.closed).toBe('closed');
-    expect(pill.text).toBe('Closes #12');
+    expect(pill.text).toBe('#12');
   });
 
   test('draws the band pill struck with a visible closed cue', () => {

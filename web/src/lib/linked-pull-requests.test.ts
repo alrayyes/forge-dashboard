@@ -4,7 +4,6 @@ import { teachShippedForges } from './forges-fixture';
 import {
   type LinkedPullRequest,
   linkedDialogName,
-  linkedMoreName,
   linkedPillClass,
   linkedPillId,
   linkedPillName,
@@ -371,20 +370,6 @@ describe('linkedPillClass', () => {
     expect(linkedPillClass(pr(), 'refs')).toBe('linked-pr refs-pill');
     expect(linkedPillClass(pr({ draft: true }), 'refs')).toBe(
       'linked-pr draft refs-pill',
-    );
-  });
-});
-
-describe('linkedMoreName', () => {
-  test('says which relation the hidden pull requests have', () => {
-    expect(linkedMoreName(3, 'closes')).toBe(
-      '3 more pull requests that will close this issue',
-    );
-    expect(linkedMoreName(3, 'mentions')).toBe(
-      '3 more pull requests that mention this issue',
-    );
-    expect(linkedMoreName(3, 'refs')).toBe(
-      '3 more pull requests that reference this issue',
     );
   });
 });
