@@ -17,18 +17,31 @@ export const DEFAULT_CLOSE_PERIOD: ClosePeriod = 30;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
+// One formatter per zone: building one costs far more than using it, and
+// closedPerDay asks once per issue (#7900).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(zone: string): Intl.DateTimeFormat {
+  let formatter = formatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    formatters.set(zone, formatter);
+  }
+  return formatter;
+}
+
 // The calendar date, and the clock, the zone shows at an instant.
 export function zoneClock(ms: number, zone: string) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(ms);
+  const parts = formatterFor(zone).formatToParts(ms);
   const at = (type: string) =>
     Number(parts.find((p) => p.type === type)?.value);
   return {

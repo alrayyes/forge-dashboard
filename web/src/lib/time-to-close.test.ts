@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import type { Schema } from './data/api.js';
 import {
   CLOSE_PERIODS,
@@ -8,6 +8,7 @@ import {
   formatSpan,
   timeToClose,
   windowStart,
+  zoneClock,
 } from './time-to-close';
 
 // What the Time to close card works out from the closed issues the API gives:
@@ -222,5 +223,20 @@ describe('closeHint', () => {
     expect(closeHint(90, true)).toBe(
       "How long issues closed in the last 90 days had been open. Leaves out issues closed as not planned. Where a forge can't say why an issue closed, those closes are counted, so a not-planned close there still shows.",
     );
+  });
+});
+
+describe('zoneClock formatters', () => {
+  test('builds one formatter per zone, however often it is used (#7900)', () => {
+    const made = spyOn(Intl, 'DateTimeFormat');
+    try {
+      for (let i = 0; i < 50; i++) {
+        zoneClock(NOW + i * HOUR, 'Asia/Tokyo');
+        zoneClock(NOW + i * HOUR, 'America/Lima');
+      }
+      expect(made.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      made.mockRestore();
+    }
   });
 });
