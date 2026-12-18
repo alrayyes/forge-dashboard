@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
 import {
@@ -172,8 +172,8 @@ test('a screen reader gets each chart number once, from its table', async () => 
   }
   for (const id of ['ci-status', 'pr-age', 'issue-age']) {
     const chart = document.getElementById(`${id}-chart`);
-    if (id !== 'ci-status')
-      expect(chart?.getAttribute('aria-hidden'), id).toBe('true');
+    // The age charts are read row by row, so a keyboard can walk them (#7422).
+    expect(chart?.closest('[aria-hidden]'), id).toBeNull();
     expect(
       document.getElementById(`${id}-table`)?.closest('[aria-hidden]'),
       id,
@@ -841,6 +841,163 @@ test.each([
       const beside = card('Closed per day').top === card('API rate limits').top;
       expect(beside).toBe(width >= 1100);
       expect(card('Closed per day').right).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
+// Six pull requests under a day old and two about two days old: 75% and 25%.
+const aged = [
+  ...[1, 2, 3, 4, 5, 6].map((n) => pull('foundry', n)),
+  ...[7, 8].map((n) =>
+    pull('foundry', n, {
+      createdAt: new Date(Date.now() - 48 * 3_600_000).toISOString(),
+    }),
+  ),
+];
+
+const ageRow = (bucket: string, chart = 'pr-age') =>
+  document.querySelector<HTMLElement>(
+    `#${chart}-chart [data-age-bucket="${bucket}"]`,
+  ) as HTMLElement;
+const labelOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('[data-chart-label]') as HTMLElement;
+const shownLabels = () =>
+  all('[data-chart-label]')
+    .filter((label) => getComputedStyle(label).visibility === 'visible')
+    .map((label) => label.textContent?.trim());
+const barOpacity = (bucket: string) =>
+  getComputedStyle(
+    ageRow(bucket).querySelector('[data-chart-bar]') as HTMLElement,
+  ).opacity;
+
+async function openAged(width = 1280) {
+  await open({ pullRequests: aged, issues: [pull('foundry', 9)], width });
+  await expect.poll(() => all('#pr-age-chart [data-chart-row]').length).toBe(5);
+}
+
+test('pointing at an age row shows its share and fades only the other bars', async () => {
+  await openAged();
+  expect(shownLabels()).toEqual([]);
+
+  await userEvent.hover(ageRow('1to3'));
+
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+  await expect.poll(() => barOpacity('lt1')).toBe('0.4');
+  expect(barOpacity('1to3')).toBe('1');
+  expect(getComputedStyle(ageRow('1to3')).backgroundColor).not.toBe(
+    getComputedStyle(ageRow('lt1')).backgroundColor,
+  );
+  for (const text of ageRow('lt1').querySelectorAll('span'))
+    expect(getComputedStyle(text).opacity).toBe('1');
+
+  // The label is part of its row, so the pointer can go onto it (WCAG 1.4.13).
+  await userEvent.hover(labelOf(ageRow('1to3')));
+  expect(shownLabels()).toEqual(['2 of 8 · 25%']);
+
+  await userEvent.unhover(ageRow('1to3'));
+  await expect.poll(shownLabels).toEqual([]);
+  await expect.poll(() => barOpacity('lt1')).toBe('1');
+});
+
+test('an age chart is one tab stop, arrows move between rows and Escape clears', async () => {
+  await openAged();
+  const stops = () =>
+    all('#pr-age-chart [data-chart-row]').filter((row) => row.tabIndex === 0);
+  await expect.poll(() => stops().length).toBe(1);
+
+  ageRow('lt1').focus();
+  await expect.poll(shownLabels).toEqual(['6 of 8 · 75%']);
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(ageRow('1to3'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+  expect(stops()).toEqual([ageRow('1to3')]);
+  await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  expect(document.activeElement).toBe(ageRow('lt1'));
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(ageRow('30plus'));
+
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(shownLabels).toEqual([]);
+  expect(document.activeElement).toBe(ageRow('30plus'));
+});
+
+test('Escape dismisses a hovered label without moving the pointer', async () => {
+  await openAged();
+  await userEvent.hover(ageRow('1to3'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('a tap shows an age label and a tap elsewhere clears it', async () => {
+  await openAged(390);
+  const tap = (target: Element) => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerup'])
+      target.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: 'touch' }),
+      );
+    target.dispatchEvent(
+      new PointerEvent('pointerleave', { pointerType: 'touch' }),
+    );
+  };
+
+  tap(ageRow('1to3'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+
+  tap(document.querySelector('h1') as Element);
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('each age chart has a name, rows that say their share, and a share column', async () => {
+  await openAged();
+  const chart = document.getElementById('pr-age-chart') as HTMLElement;
+  expect(chart.getAttribute('role')).toBe('group');
+  expect(chart.getAttribute('aria-label')).toBe('Pull request age');
+  expect(ageRow('1to3').getAttribute('role')).toBe('img');
+  expect(ageRow('1to3').getAttribute('aria-label')).toBe(
+    '1-3 days: 2 of 8 · 25%',
+  );
+  expect(
+    all('#pr-age-table tbody tr:nth-child(2) td').map((td) => td.textContent),
+  ).toEqual(['1-3 days', '2', '25%']);
+  expect(
+    document.getElementById('issue-age-chart')?.getAttribute('aria-label'),
+  ).toBe('Issue age');
+});
+
+test.each([
+  [390, 'light'],
+  [390, 'dark'],
+  [768, 'light'],
+  [768, 'dark'],
+  [1280, 'light'],
+  [1280, 'dark'],
+])(
+  'a shown age label stays in its row and is clean in axe at %ipx in %s',
+  async (width, theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await openAged(width);
+      // The full bar, the short one and an empty one.
+      for (const bucket of ['lt1', '1to3', '30plus']) {
+        const row = ageRow(bucket);
+        row.focus();
+        await expect.poll(() => shownLabels().length).toBe(1);
+        const outer = row.getBoundingClientRect();
+        const inner = labelOf(row).getBoundingClientRect();
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+        expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
         window.innerWidth,
       );
       expect(await axeViolations()).toEqual([]);

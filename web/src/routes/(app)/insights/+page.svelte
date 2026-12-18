@@ -30,8 +30,8 @@
   } from "#lib/filter-wiring.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
+  import AgeChart from "#lib/AgeChart.svelte";
   import {
-    AGE_BUCKETS,
     bucketAges,
     type ChartScope,
     CI_STATES,
@@ -1202,43 +1202,13 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="pr-age-empty">{noPulls}</p>
     {:else}
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
-        {#each AGE_BUCKETS as bucket (bucket.key)}
-          {@const count = prAgeHistogram.counts[bucket.key]}
-          {@const pct =
-            prAgeHistogram.maxCount > 0
-              ? (count / prAgeHistogram.maxCount) * 100
-              : 0}
-          <div class="age-bar-row" data-age-bucket={bucket.key}>
-            <span class="age-bar-label">{bucket.label}</span>
-            <div class="age-bar-track">
-              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
-            </div>
-            <span class="age-count">{count}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="sr-only">
-        <table id="pr-age-table">
-          <caption class="sr-only">Open pull request counts by age</caption>
-          <thead>
-            <tr>
-              <th scope="col">Age</th>
-              <th scope="col">Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each AGE_BUCKETS as bucket (bucket.key)}
-              <tr>
-                <td>{bucket.label}</td>
-                <td class="num">{prAgeHistogram.counts[bucket.key]}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <AgeChart
+        id="pr-age"
+        name="Pull request age"
+        caption="Open pull request counts by age"
+        counts={prAgeHistogram.counts}
+        maxCount={prAgeHistogram.maxCount}
+      />
     {/if}
   </div>
 
@@ -1253,43 +1223,13 @@
     {:else if issueItems.length === 0}
       <p class="empty-state" id="issue-age-empty">{noIssues}</p>
     {:else}
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
-        {#each AGE_BUCKETS as bucket (bucket.key)}
-          {@const count = issueAgeHistogram.counts[bucket.key]}
-          {@const pct =
-            issueAgeHistogram.maxCount > 0
-              ? (count / issueAgeHistogram.maxCount) * 100
-              : 0}
-          <div class="age-bar-row" data-age-bucket={bucket.key}>
-            <span class="age-bar-label">{bucket.label}</span>
-            <div class="age-bar-track">
-              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
-            </div>
-            <span class="age-count">{count}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="sr-only">
-        <table id="issue-age-table">
-          <caption class="sr-only">Open issue counts by age</caption>
-          <thead>
-            <tr>
-              <th scope="col">Age</th>
-              <th scope="col">Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each AGE_BUCKETS as bucket (bucket.key)}
-              <tr>
-                <td>{bucket.label}</td>
-                <td class="num">{issueAgeHistogram.counts[bucket.key]}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <AgeChart
+        id="issue-age"
+        name="Issue age"
+        caption="Open issue counts by age"
+        counts={issueAgeHistogram.counts}
+        maxCount={issueAgeHistogram.maxCount}
+      />
     {/if}
   </div>
 

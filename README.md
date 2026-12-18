@@ -292,6 +292,7 @@ phone](docs/filter-on-a-phone.md).
   [how to read the gauges](docs/read-the-rate-limit-gauges.md),
   [what to do when the limit is reached](docs/when-the-rate-limit-is-reached.md)
   and [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
+- Insights: [read the age charts](docs/read-the-age-charts.md).
 - Accounts and sign-in:
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
   [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),
