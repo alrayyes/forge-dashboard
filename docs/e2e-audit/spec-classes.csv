@@ -163,7 +163,7 @@ label-chip-pill-overlap.spec.ts,10.917,2,2,A,,0.0
 label-chips-row.spec.ts,30.241,6,5,A,,5.0
 label-filter-chips.spec.ts,6.143,10,5,A,web/src/lib/label-filter.test.ts,3.1
 label-in-name.spec.ts,2.066,7,6,A,,0.3
-label-multi-select.spec.ts,22.438,26,5,C,,18.1
+label-multi-select.spec.ts,22.438,22,4,C,,18.4
 landscape-first-row.spec.ts,13.74,5,4,A,,2.7
 legal.spec.ts,23.166,13,6,C,web/src/lib/legal-back.test.ts,12.5
 linked-pill-progress.spec.ts,25.995,4,3,A,web/src/lib/linked-pill-model.test.ts,6.5
