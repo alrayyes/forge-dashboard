@@ -15,4 +15,24 @@ describe('pull request keys', () => {
     expect(prKey(pr)).toBe('github:o/Repo#7');
     expect(domSafeId(prKey(pr))).toBe('github-o-Repo-7');
   });
+
+  // A shared id points a locked button's aria-describedby at another pull
+  // request's reason, and focus at another row's button.
+  test('different keys never share a DOM-safe form', () => {
+    const repos = [
+      'o/r.js',
+      'o/r-js',
+      'o/r_js',
+      'a-b/c',
+      'a/b-c',
+      'a/b.c',
+      'a/b_hc',
+      'a/b__c',
+      'a/b c',
+      'a/b_x20_c',
+    ];
+    const ids = repos.map((repo) => domSafeId(prKey({ ...pr, repo })));
+    expect(new Set(ids).size).toBe(repos.length);
+    for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9_-]+$/);
+  });
 });
