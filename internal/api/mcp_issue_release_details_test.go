@@ -80,25 +80,49 @@ func TestMCP_GetReleaseDetails_ReturnsTheSameJSONAsTheHTTPEndpoint(t *testing.T)
 	assert.Equal(t, "v1.2.3", source.lastTag)
 }
 
-func TestMCP_GetIssueAndReleaseDetails_RefuseBadInput(t *testing.T) {
+// refusedByTool asserts the tool itself answered with an error that contains
+// want, and that the session didn't just fail to find the tool.
+func refusedByTool(t *testing.T, session *mcp.ClientSession, name string, args map[string]any, want string) {
+	t.Helper()
+
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		assert.NotContains(t, err.Error(), "unknown tool", "the tool is registered")
+		assert.Contains(t, err.Error(), want)
+
+		return
+	}
+	require.True(t, result.IsError, "the tool should refuse as the endpoint answers an error")
+	require.NotEmpty(t, result.Content)
+	text, ok := result.Content[0].(*mcp.TextContent)
+	require.True(t, ok)
+	assert.Contains(t, text.Text, want)
+}
+
+func TestMCP_GetIssueDetails_RefusesBadInput(t *testing.T) {
 	t.Parallel()
 
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails()})
+	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
 
-	for name, call := range map[string]mcp.CallToolParams{
-		"issue unknown forge":        {Name: "get_issue_details", Arguments: map[string]any{"forge": "gitlab", "fullName": "a/b", "number": 1}},
-		"issue malformed fullName":   {Name: "get_issue_details", Arguments: map[string]any{"forge": "github", "fullName": "nope", "number": 1}},
-		"issue number not integer":   {Name: "get_issue_details", Arguments: map[string]any{"forge": "github", "fullName": "a/b", "number": "abc"}},
-		"release unknown forge":      {Name: "get_release_details", Arguments: map[string]any{"forge": "gitlab", "fullName": "a/b", "tag": "v1"}},
-		"release malformed fullName": {Name: "get_release_details", Arguments: map[string]any{"forge": "github", "fullName": "nope", "tag": "v1"}},
-		"release empty tag":          {Name: "get_release_details", Arguments: map[string]any{"forge": "github", "fullName": "a/b", "tag": ""}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			result, err := session.CallTool(t.Context(), &call)
+	refusedByTool(t, session, "get_issue_details", map[string]any{"forge": "github", "fullName": "nope", "number": 1}, `owner/repo`)
+	refusedByTool(t, session, "get_issue_details", map[string]any{"forge": "gitlab", "fullName": "a/b", "number": 1}, "gitlab")
+	refusedByTool(t, session, "get_issue_details", map[string]any{"forge": "github", "fullName": "a/b", "number": "abc"}, "number")
+	refusedByTool(t, session, "get_issue_details", map[string]any{"forge": "github", "fullName": "a/b"}, "number")
+	assert.Zero(t, source.lastNumber, "nothing reached the forge")
+}
 
-			refused := err != nil || (result != nil && result.IsError)
-			assert.True(t, refused, "the tool should refuse as the endpoint answers an error")
-		})
-	}
+func TestMCP_GetReleaseDetails_RefusesBadInput(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeReleaseDetailerSource{forge: dashboard.ForgeGitHub, details: sampleReleaseDetails()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
+
+	refusedByTool(t, session, "get_release_details", map[string]any{"forge": "github", "fullName": "nope", "tag": "v1"}, `owner/repo`)
+	refusedByTool(t, session, "get_release_details", map[string]any{"forge": "gitlab", "fullName": "a/b", "tag": "v1"}, "gitlab")
+	refusedByTool(t, session, "get_release_details", map[string]any{"forge": "github", "fullName": "a/b", "tag": ""}, "tag is required")
+	refusedByTool(t, session, "get_release_details", map[string]any{"forge": "github", "fullName": "a/b"}, "tag")
+	assert.Empty(t, source.lastTag, "nothing reached the forge")
 }
