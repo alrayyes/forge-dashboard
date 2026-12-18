@@ -16,20 +16,6 @@ import { test } from './server-fixture';
 
 const NOW = new Date('2026-10-05T10:00:00Z');
 const TODAY_RESET = '2026-10-05T12:00:00Z';
-const TOMORROW_RESET = '2026-10-06T12:00:00Z';
-
-// The server's saved zone, stood in for so a test can say what it was.
-function mockSavedZone(page: Page, timezone: string) {
-  return page.route('**/api/v1/settings/timezone', (route: Route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ timezone }),
-        })
-      : route.continue(),
-  );
-}
 
 function mockExhausted(page: Page, resetsAt: string) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
@@ -68,90 +54,17 @@ async function showResetOnDashboard(page: Page, resetsAt: string) {
 
 const header = (page: Page) => page.locator('#forge-health');
 
-test.describe('times in the viewer zone (#996)', () => {
+// What moved below the browser: the zone's naming and fallbacks (time-zone.test.ts),
+// the control's options, save, refusal and preview (DisplaySection.component.ts), and the
+// header's time (RateLimitGauge.component.ts). What stays here is the real settings round
+// trip: a save the server keeps across a reload, and the dashboard header drawing it.
+test.describe('the saved time zone survives a reload (#996)', () => {
   test.use({ locale: 'en-GB', timezoneId: 'Europe/Amsterdam' });
 
-  test('with no saved zone, the browser zone is used and named', async ({
-    page,
-  }) => {
-    await mockSavedZone(page, '');
-    await showResetOnDashboard(page, TODAY_RESET);
-    await expect(header(page)).toContainText('resets 14:00 CEST');
-  });
-
-  test('a saved zone shows its own time and name', async ({ page }) => {
-    await mockSavedZone(page, 'UTC');
-    await showResetOnDashboard(page, TODAY_RESET);
-    await expect(header(page)).toContainText('resets 12:00 UTC');
-  });
-
-  test('a time on another day carries its date', async ({ page }) => {
-    await mockSavedZone(page, '');
-    await showResetOnDashboard(page, TOMORROW_RESET);
-    await expect(header(page)).toContainText(/resets 6 Oct.*14:00 CEST/);
-  });
-
-  test('a zone that arrives after the first draw redraws the time without a reload', async ({
-    page,
-  }) => {
-    let answer: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
-    await page.route('**/api/v1/settings/timezone', async (route: Route) => {
-      await gate;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ timezone: 'UTC' }),
-      });
-    });
-    await showResetOnDashboard(page, TODAY_RESET);
-    await expect(header(page)).toContainText('resets 14:00 CEST');
-    answer();
-    await expect(header(page)).toContainText('resets 12:00 UTC');
-  });
-
-  test('an answer that fails falls back to the browser zone', async ({
-    page,
-  }) => {
-    await page.route('**/api/v1/settings/timezone', (route) =>
-      route.fulfill({ status: 500, body: 'nope' }),
-    );
-    await showResetOnDashboard(page, TODAY_RESET);
-    await expect(header(page)).toContainText('resets 14:00 CEST');
-  });
-});
-
-test.describe('a browser that reports UTC (#996)', () => {
-  test.use({ locale: 'en-GB', timezoneId: 'UTC' });
-
-  test('a saved zone overrides it', async ({ page }) => {
-    await mockSavedZone(page, 'Europe/Amsterdam');
-    await showResetOnDashboard(page, TODAY_RESET);
-    await expect(header(page)).toContainText('resets 14:00 CEST');
-  });
-});
-
-test.describe('the time zone control on Settings (#996)', () => {
-  test.use({ locale: 'en-GB', timezoneId: 'Europe/Amsterdam' });
-
-  // The preview shows the current time, so without a fixed clock these
-  // specs assert CEST only while Amsterdam is in summer time.
+  // The preview shows the current time, so without a fixed clock this spec
+  // asserts CEST only while Amsterdam is in summer time.
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(NOW);
-  });
-
-  test('defaults to the browser zone, named in the option', async ({
-    page,
-  }) => {
-    await page.goto('/settings.html#display');
-    const select = page.getByLabel('Time zone');
-    await expect(select).toHaveValue('');
-    await expect(select.locator('option[value=""]')).toHaveText(
-      'Browser default (Europe/Amsterdam)',
-    );
-    await expect(select.locator('option[value="UTC"]')).toHaveCount(1);
   });
 
   test('saves at once, previews the zone, and the dashboard picks it up', async ({
@@ -188,48 +101,5 @@ test.describe('the time zone control on Settings (#996)', () => {
 
     await showResetOnDashboard(page, TODAY_RESET);
     await expect(header(page)).toContainText('resets 12:00 UTC');
-  });
-
-  test('choosing the browser default saves an empty name', async ({ page }) => {
-    // The preview reads CEST from the browser's own zone before the saved zone
-    // arrives, so that can't say the read is done. A saved zone that differs
-    // from the browser's can: once the preview shows it, a pick can't be
-    // overwritten by a late answer (#5396).
-    await mockSavedZone(page, 'Asia/Tokyo');
-    await page.goto('/settings.html#display');
-    await expect(page.locator('#timezone-preview')).toContainText('Asia/Tokyo');
-    await page.getByLabel('Time zone').selectOption('UTC');
-    await expect(page.locator('#timezone-preview')).toContainText('UTC');
-
-    const saved = page.waitForRequest(
-      (req) =>
-        req.url().includes('/api/v1/settings/timezone') &&
-        req.method() === 'PUT',
-    );
-    await page.getByLabel('Time zone').selectOption('');
-    expect((await saved).postDataJSON()).toEqual({ timezone: '' });
-    await expect(page.locator('#timezone-preview')).toContainText('CEST');
-  });
-
-  test('a refused name shows a failure line and keeps the old zone', async ({
-    page,
-  }) => {
-    await page.route('**/api/v1/settings/timezone', (route: Route) =>
-      route.request().method() === 'PUT'
-        ? route.fulfill({
-            status: 400,
-            contentType: 'application/json',
-            body: JSON.stringify({ error: 'unknown time zone' }),
-          })
-        : route.continue(),
-    );
-    await page.goto('/settings.html#display');
-    await expect(page.locator('#timezone-preview')).toContainText('CEST');
-    await page.getByLabel('Time zone').selectOption('UTC');
-    await expect(page.locator('#timezone-status')).toHaveText(
-      'Could not save time zone.',
-    );
-    await expect(page.getByLabel('Time zone')).toHaveValue('');
-    await expect(page.locator('#timezone-preview')).toContainText('CEST');
   });
 });

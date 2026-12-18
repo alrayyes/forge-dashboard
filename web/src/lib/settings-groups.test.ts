@@ -78,4 +78,9 @@ describe('settings groups', () => {
       anchor: 'timezone-select',
     });
   });
+
+  test('there is no Sharing group, and an old #sharing link opens Display', () => {
+    expect(SETTINGS_GROUPS.map((g) => g.id)).not.toContain('sharing');
+    expect(groupFromHash('#sharing')).toEqual({ group: 'display' });
+  });
 });

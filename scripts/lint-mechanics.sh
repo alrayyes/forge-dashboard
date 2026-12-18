@@ -76,9 +76,20 @@ fi
 echo "Checking:"
 echo "$files"
 
-# shellcheck disable=SC2086
-run_ltex --client-configuration=.ltex.json $files
-status=$?
+# One ltex run over the whole tree stops finishing somewhere past 120 files
+# (#7873), so the files go in batches, each file in exactly one.
+status=0
+batch=()
+flush() {
+  [ ${#batch[@]} -eq 0 ] && return
+  run_ltex --client-configuration=.ltex.json "${batch[@]}" || status=$?
+  batch=()
+}
+while IFS= read -r f; do
+  batch+=("$f")
+  [ ${#batch[@]} -ge 50 ] && flush
+done <<<"$files"
+flush
 
 # ltex-cli-plus exits 3 when it finds something, not 1. Testing for a specific
 # code would pass a failing document, so this tests for non-zero.

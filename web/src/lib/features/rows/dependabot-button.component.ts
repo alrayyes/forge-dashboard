@@ -230,6 +230,46 @@ test('a locked Rebase stays reachable and says why on hover', () => {
   );
 });
 
+test('a locked Rebase beside the menu toggle says why by the info button after it', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { dependabot: split(locked(), open('recreate')) }));
+
+  const bar = find('.split-button-bar');
+  expect(classes(bar)).toEqual([
+    'row-action-locked',
+    'row-action split-button-toggle',
+    'row-action-locked split-button-why',
+  ]);
+  const button = bar.querySelector('button') as HTMLButtonElement;
+  const reason = find('.row-action-reason-text');
+  expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+  expect(reason.textContent).toBe('The token may not write here.');
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe(
+    'Why Dependabot: Recreate is locked',
+  );
+  info.click();
+  flushSync();
+  expect(find('.split-button-why [role="status"]').textContent).toContain(
+    'The token may not write here.',
+  );
+});
+
+test.each([
+  ['the status explains', { describedBy: 'status-1' }],
+  ['prints its note', { printed: true }],
+])('a locked split Rebase that %s gets no info button', (_name, over) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { dependabot: split(locked(over), open('recreate')) }));
+
+  expect(find('.split-button-bar .info')).toBeNull();
+  expect(find('.split-button-why')).toBeNull();
+});
+
 test('a locked Rebase that prints its note gets no info button', () => {
   const { draw, find } = setup();
 

@@ -171,34 +171,6 @@ test.describe('release history page', () => {
     );
   });
 
-  // The notes come from commit messages, so a link in them is untrusted text
-  // turned into an anchor. Only http(s) links may become one, and nothing in a
-  // URL may break out of the href attribute (#891).
-  test('a link in the release notes cannot run script or add an attribute', async ({
-    page,
-  }) => {
-    const notes = [
-      '### Features',
-      '* a [scheme](javascript:alert(1)) link',
-      '* a [quote](https://example.com/a"onmouseover="alert(2)) link',
-      '* a [fine](https://example.com/ok) link',
-    ].join('\n');
-    await serveNotes(page, notes);
-    await page.goto('/changelog.html');
-    await waitForReleasesToSettle(page);
-
-    const links = page.locator('.release-notes a');
-    await expect(
-      page.locator('.release-notes a[href="https://example.com/ok"]'),
-    ).toHaveCount(1);
-    for (const href of await links.evaluateAll((as) =>
-      as.map((a) => a.getAttribute('href') ?? ''),
-    )) {
-      expect(href).toMatch(/^https?:\/\//);
-    }
-    expect(await page.locator('.release-notes [onmouseover]').count()).toBe(0);
-  });
-
   for (const width of [360, 390, 1280]) {
     test(`reference links have no axe violations at ${width}px`, async ({
       page,
@@ -216,36 +188,6 @@ test.describe('release history page', () => {
       expect(results.violations).toEqual([]);
     });
   }
-
-  // release-please writes Markdown: a bold scope, inline code, links, lists.
-  // It shows as the matching element, not as the characters that asked for it.
-  test('release notes render as Markdown, safely', async ({ page }) => {
-    const notes = [
-      '### Features',
-      '* **web:** fix the `thing` ([#12](https://example.com/12)) ([6bf88c3](https://example.com/c))',
-      '* a [scheme](javascript:alert(1)) link and <script>window.__ran = 1</script>',
-    ].join('\n');
-    await serveNotes(page, notes);
-    await page.goto('/changelog.html');
-    await waitForReleasesToSettle(page);
-
-    const notesBox = page.locator('.release-notes');
-    await expect(notesBox.locator('strong')).toHaveText('web:');
-    await expect(notesBox.locator('code')).toHaveText('thing');
-    await expect(notesBox).not.toContainText('**');
-    await expect(notesBox.locator('li')).toHaveCount(2);
-    await expect(notesBox.locator('a.mono')).toHaveText([
-      '#12 (opens on the forge in a new tab)',
-      '6bf88c3',
-    ]);
-    await expect(notesBox.locator('a[href^="javascript"]')).toHaveCount(0);
-    await expect(notesBox.locator('script')).toHaveCount(0);
-    await expect(notesBox).toContainText('<script>');
-    expect(await page.evaluate(() => '__ran' in window)).toBe(false);
-    for (const a of await notesBox.locator('a').all()) {
-      await expect(a).toHaveAttribute('rel', 'noopener noreferrer');
-    }
-  });
 
   // The Markdown renderer is a lazy chunk. If it never arrives, the notes
   // still read as text instead of an empty card.

@@ -84,3 +84,9 @@ describe("the dialog's auto-merge switch", () => {
       ).toBe(MERGE_UNDER_WAY);
   });
 });
+
+describe('the dialog switch where the server lists no auto_merge', () => {
+  test('is absent when only Merge and Close are listed', () => {
+    expect(offers().dialogOffer(pr('merge', 'close'), undefined)).toBeNull();
+  });
+});

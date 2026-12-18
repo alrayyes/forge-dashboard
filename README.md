@@ -62,7 +62,9 @@ The pages:
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
 - **Insights**. Charts of CI state, the busiest repos, how long issues take to
-  close, how many close each day and API rate limits.
+  close, how many close each day and API rate limits. Time to close and Closed
+  per day grow their bars and count their numbers up, unless your device asks
+  for reduced motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
   who asked for each. Filter by action, outcome, target, who asked and time; each

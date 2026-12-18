@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
@@ -69,12 +69,13 @@ async function open({
   issues = [] as object[],
   width = 1280,
   closed = undefined as Parameters<typeof serveClosed>[0] | undefined,
+  forges = [] as object[],
 } = {}) {
   if (closed) serveClosed(closed);
   await page.viewport(width, 844);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
-    forges: [],
+    forges,
     pullRequests,
     issues,
     repos: [],
@@ -1048,4 +1049,192 @@ test('age labels never make the page scroll sideways at 400% and 320px', async (
   } finally {
     root.style.fontSize = '';
   }
+});
+
+// ---- Motion (#7423) ----
+
+test('the figures hold their final text while they count, so nothing moves', async () => {
+  await open({ closed: { items: [closedIssue(48), closedIssue(48)] } });
+  await expect.poll(() => figures().Closed).toBe('2');
+  expect(figures()['Half closed within']).toBe('2 days');
+
+  const count = timeCard().querySelector('.ttc-figures .count-up');
+  const width = () => (count as HTMLElement).getBoundingClientRect().width;
+  const first = width();
+  await expect
+    .poll(() => timeCard().querySelectorAll('.counting').length)
+    .toBe(0);
+  expect(width()).toBe(first);
+});
+
+test('with reduced motion nothing counts and the bars are full at once', async () => {
+  const realMatchMedia = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query.includes('prefers-reduced-motion')
+      ? ({ matches: true } as MediaQueryList)
+      : realMatchMedia(query);
+  try {
+    await open({ closed: { items: [closedIssue(2)] } });
+    await expect.poll(() => rows().length).toBe(5);
+    expect(document.querySelectorAll('.counting').length).toBe(0);
+    expect(
+      all('#time-to-close-chart .age-bar-fill').map((bar) => bar.style.width),
+    ).toEqual(['100%', '0%', '0%', '0%', '0%']);
+  } finally {
+    window.matchMedia = realMatchMedia;
+  }
+});
+
+// A count going down starts wider than it ends: in a column of counts it has
+// to grow leftwards, away from the next column and the card's edge.
+test('a count going down stays anchored to its column, and left under a heading', async () => {
+  await open({
+    closed: {
+      items: [
+        ...Array.from({ length: 12 }, () => closedIssue(3, 24 * 20)),
+        closedIssue(48),
+      ],
+    },
+  });
+  await expect.poll(() => figures().Closed).toBe('13');
+  await expect
+    .poll(() => timeCard().querySelectorAll('.counting').length)
+    .toBe(0);
+
+  // No frames and no time passing, so the draw stays on its first step.
+  const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  try {
+    await timePill(7).click();
+    const overlay = (selector: string) => {
+      const count = timeCard().querySelector(
+        `${selector} .counting`,
+      ) as HTMLElement;
+      const style = getComputedStyle(count, '::after');
+      return {
+        step: count.dataset.step,
+        left: Number.parseFloat(style.left),
+        right: Number.parseFloat(style.right),
+      };
+    };
+    for (const [column, step] of [
+      ['.age-count', '12'],
+      ['.ttc-share', '92%'],
+    ]) {
+      const drawn = overlay(`[data-age-bucket="lt1"] ${column}`);
+      expect(drawn.step).toBe(step);
+      expect(drawn.right).toBe(0);
+      expect(drawn.left).toBeLessThan(0);
+    }
+    const heading = overlay('.ttc-figures > div:last-child');
+    expect(heading.step).toBe('13');
+    expect(heading.left).toBe(0);
+  } finally {
+    vi.useRealTimers();
+    now.mockRestore();
+  }
+});
+
+// Rate-limit headroom: one row per forge, a gauge for each budget it reports.
+const budget = (
+  limit: number,
+  remaining: number,
+  extra: { secs?: number; pollCost?: object } = {},
+) => ({
+  limit,
+  remaining,
+  resetsAt: new Date(Date.now() + (extra.secs ?? 41 * 60) * 1000).toISOString(),
+  ...(extra.pollCost ? { pollCost: extra.pollCost } : {}),
+});
+const forgeRow = (forge: string, rateLimits: { name: string }[] = []) => ({
+  forge,
+  reachable: true,
+  repoCount: 3,
+  rateLimits,
+});
+const gauge = (forge: string, kind: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-forge="${forge}"] [data-rate-limit-kind="${kind}"]`,
+  );
+
+test('Rate-limit headroom shows remaining and limit for each budget a forge reports', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        { name: 'graphql', ...budget(5000, 4321) },
+        { name: 'rest', ...budget(5000, 4922) },
+      ]),
+    ],
+  });
+
+  const graphql = gauge('github', 'GraphQL');
+  const rest = gauge('github', 'REST');
+  expect(graphql?.textContent).toContain('4,321');
+  expect(graphql?.textContent).toContain('5,000');
+  expect(rest?.textContent).toContain('4,922');
+  expect(rest?.textContent).toContain('5,000');
+});
+
+test("Rate-limit headroom shows the last poll's point cost on GraphQL only (#440)", async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        {
+          name: 'graphql',
+          ...budget(5000, 4321, { pollCost: { state: 'known', points: 7 } }),
+        },
+        { name: 'rest', ...budget(5000, 4922) },
+      ]),
+    ],
+  });
+
+  expect(gauge('github', 'GraphQL')?.textContent).toContain(
+    'Last poll cost 7 points',
+  );
+  expect(gauge('github', 'REST')?.textContent).not.toContain('Last poll cost');
+});
+
+test('Rate-limit headroom never words an unknown poll cost as zero points', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        {
+          name: 'graphql',
+          ...budget(5000, 4321, { pollCost: { state: 'unknown' } }),
+        },
+      ]),
+    ],
+  });
+
+  const text = gauge('github', 'GraphQL')?.textContent ?? '';
+  expect(text).toContain('4,321');
+  expect(text).not.toContain('Last poll cost');
+  // "5,000 points left" is right and ends in "0 points".
+  expect(text).not.toMatch(/\b0 points/);
+});
+
+test("Rate-limit headroom says a budget isn't reported, with no bar", async () => {
+  await open({ forges: [forgeRow('forgejo')] });
+
+  const row = document.querySelector<HTMLElement>('[data-forge="forgejo"]');
+  expect(row?.textContent).toContain('Not reported.');
+  expect(gauge('forgejo', 'GraphQL')).toBeNull();
+  expect(gauge('forgejo', 'REST')).toBeNull();
+  expect(row?.querySelector('.rate-limit-bar')).toBeNull();
+});
+
+test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from a low one', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [{ name: 'rest', ...budget(5000, 0, { secs: 90 }) }]),
+    ],
+  });
+
+  const rest = gauge('github', 'REST');
+  expect(rest?.className).toMatch(/rl-exhausted/);
+  expect(rest?.querySelector('.rate-limit-reset')?.textContent).toContain(
+    'Rate limit exceeded',
+  );
 });

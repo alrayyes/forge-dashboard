@@ -30,3 +30,8 @@ test('an armed Close offers no second button', () => {
 test('the row draws Close only when the server marks it primary', () => {
   expect(closeWith({}).rowOffer(item)).toBeNull();
 });
+
+test('Close is offered only when the server lists it', () => {
+  const none = { ...item, allowedActions: [{ action: 'merge' }] };
+  expect(closeWith({}).offer(none as unknown as PullRequestItem)).toBeNull();
+});

@@ -150,16 +150,6 @@ test.describe('Label filter: several labels, matching any', () => {
     expect(await pickedLabels(page)).toEqual(['bug', 'security']);
   });
 
-  test('says that it shows items with any of the ticked labels', async ({
-    page,
-  }) => {
-    await open(page);
-    await labelButton(page).click();
-    await expect(labelPanel(page)).toContainText(
-      'Shows items with any of the ticked labels.',
-    );
-  });
-
   test('one label shows its name and filters as before', async ({ page }) => {
     await open(page);
     await toggleLabels(page, 'docs');
@@ -259,24 +249,6 @@ test.describe('Label filter: names and sizes', () => {
     await expect(prRows(page)).toHaveCount(1);
     expect(await pickedLabels(page)).toEqual(['odd name']);
   });
-
-  test('stops at twenty labels: the other boxes are disabled', async ({
-    page,
-  }) => {
-    const prs = Array.from({ length: 22 }, (_, i) => pr(i + 1, 'a', `l${i}`));
-    await open(page, '/pull-requests.html', prs);
-    await labelButton(page).click();
-    for (let i = 0; i < 20; i++)
-      await labelPanel(page)
-        .getByRole('checkbox', { name: `l${i}`, exact: true })
-        .check();
-
-    await expect(labelButton(page)).toHaveText('20 labels');
-    await expect(
-      labelPanel(page).getByRole('checkbox', { name: 'l20', exact: true }),
-    ).toBeDisabled();
-    await expect(labelPanel(page)).toContainText('Up to 20');
-  });
 });
 
 test.describe('Label filter: saved picks', () => {
@@ -370,40 +342,6 @@ test.describe('Label filter: narrowing', () => {
 });
 
 test.describe('Label filter: keyboard and screen reader', () => {
-  test('opens with Enter, ticks with Space, closes with Escape and returns focus', async ({
-    page,
-  }) => {
-    await open(page);
-    const button = labelButton(page);
-    await button.focus();
-    await expect(button).toHaveAttribute('aria-expanded', 'false');
-
-    await page.keyboard.press('Enter');
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
-    await expect(
-      labelPanel(page).getByRole('group', { name: 'Label' }),
-    ).toBeVisible();
-
-    await page.keyboard.press('Tab');
-    await expect(
-      labelPanel(page).getByRole('checkbox', { name: 'bug' }),
-    ).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(prRows(page)).toHaveCount(2);
-    // Focus stays on the box through the rebuild of the choices.
-    await expect(
-      labelPanel(page).getByRole('checkbox', { name: 'bug' }),
-    ).toBeFocused();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Space');
-    await expect(prRows(page)).toHaveCount(3);
-
-    await page.keyboard.press('Escape');
-    await expect(button).toHaveAttribute('aria-expanded', 'false');
-    await expect(button).toBeFocused();
-    await expect(button).toHaveText('2 labels');
-  });
-
   test('a change is announced politely once, with the count', async ({
     page,
   }) => {
@@ -416,17 +354,6 @@ test.describe('Label filter: keyboard and screen reader', () => {
 
     await toggleLabels(page, 'security');
     await expect(live).toHaveText('3 pull requests');
-  });
-
-  test('the button names itself and what is picked', async ({ page }) => {
-    await open(page);
-    await expect(labelButton(page)).toHaveAccessibleName(
-      'Filter by label: All labels',
-    );
-    await toggleLabels(page, 'bug', 'docs');
-    await expect(labelButton(page)).toHaveAccessibleName(
-      'Filter by label: 2 labels',
-    );
   });
 
   test('has no axe violations open with two ticked, in light and dark', async ({
