@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -108,6 +109,33 @@ func TestServerEvents_ReadyzWhileDraining_IsRecordedAsInfo(t *testing.T) {
 	events := sink.events()
 	require.Len(t, events, 1)
 	assert.Equal(t, serverevent.SeverityInfo, events[0].Severity, "a planned restart isn't a failure")
+}
+
+func TestServerEvents_AWatchForAnUnknownStream_IsRecordedAsInfo(t *testing.T) {
+	t.Parallel()
+
+	sink := &eventSink{}
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+		func(d *api.Deps) { d.ServerEvents = sink })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/api/v1/dashboard/stream/watch",
+		strings.NewReader(`{"streamId":"ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40","subjects":[]}`))
+	require.NoError(t, err)
+	req.AddCookie(cookie)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+	require.Equal(t, http.StatusNotFound, res.StatusCode)
+
+	var severities []serverevent.Severity
+	for _, e := range sink.events() {
+		if e.Status == http.StatusNotFound {
+			severities = append(severities, e.Severity)
+		}
+	}
+	assert.Equal(t, []serverevent.Severity{serverevent.SeverityInfo}, severities, "the page opens a new stream, so nobody has to look")
 }
 
 func TestServerEvents_WhatIsRecordedFollowsTheRouteAndTheOutcome(t *testing.T) {
