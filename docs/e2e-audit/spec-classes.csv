@@ -240,7 +240,7 @@ pipeline-check-states.spec.ts,7.193,9,5,A,,3.2
 pipeline-controls-follow-row.spec.ts,7.774,4,2,A,,3.9
 pipeline-kept-checks.spec.ts,3.722,4,1,C,web/src/lib/pipeline-kept.test.ts,2.8
 pipeline-panel-live.spec.ts,10.034,14,7,A,,5.0
-pipeline-run-output.spec.ts,88.03,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),25.2
+pipeline-run-output.spec.ts,88.03,81,57,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),26.1
 placeholder-contrast.spec.ts,2.016,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
 polling-only.spec.ts,10.04,14,5,C,web/src/lib/polling-only.test.ts,6.5
 popup-focus-fallback-sites.spec.ts,3.537,7,0,C,,3.5
