@@ -19,11 +19,14 @@ They wait only while something would be disturbed, and land the moment it ends:
 
 A refresh you asked for, with **Refresh now** or after your own merge, lands at
 once. When rows land ahead of what you read, the page scrolls by the same
-amount so nothing you can see moves. A screen reader hears
-"List updated: 1 added, 2 removed".
+amount. A screen reader hears "List updated: 1 added, 2 removed".
+
+A row that changed where it stands gets an accent bar and a faint tint for
+two seconds, and the pill that changed rings for a second. With reduced motion
+on, they appear and clear at once.
 
 The pull request pop-up doesn't hold the board. It follows its own pull
-request, and a change to any other row leaves it as it is.
+request and ignores changes to other rows.
 
 ## The live control
 
@@ -34,10 +37,10 @@ scrolls.
 
 The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**
 or **Not updating**. [Read the live control](read-the-live-control.md) explains
-each.
+them.
 
-The switch is yours. Turning it off stops every automatic update until you turn
-it on again, which applies what waited. **Refresh now** still works while
+The switch is yours. Turning it off stops automatic updates until you turn it on
+again, which applies what waited. **Refresh now** still works while
 paused. The pause isn't saved: a reload, or moving to another list, goes back
 to live.
 
@@ -45,15 +48,15 @@ to live.
 
 The server rests its schedule after 15 minutes with no one using the
 dashboard. A tab counts as use only while it's visible and you've touched it
-recently. A forgotten background tab, a closed laptop or a crashed browser lets
-the schedule rest. The first visible tab afterwards makes one refresh, and the
-stream pushes it to the board a moment later. A client with no stream, such as
-the API or MCP, gets the data from before the rest. A webhook still refreshes
-the repository it names.
+recently, so a background tab or a closed laptop lets the schedule
+rest. The first visible tab afterwards makes one refresh, which the
+stream pushes to the board. A client with no stream gets the data from before
+the rest. A webhook still refreshes the repository it
+names.
 
 ## Your own changes and page switches
 
 Hiding a pull request, ignoring a repository and changing an auto-update switch
-go out on every open stream as soon as they're saved. Moving to another page
-draws the last answer on the first frame, so rows don't blank. The live control
+go out on every open stream once saved. Moving to another page draws the last
+answer first, so rows don't blank. The live control
 says "last snapshot, may be out of date" until the server answers.

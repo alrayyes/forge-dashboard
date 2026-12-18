@@ -39,9 +39,19 @@ failure line). A change to any other row leaves the pop-up exactly as it is,
 buttons included, so a click in it lands on what you were pointing at.
 Keyboard focus on a row doesn't hold either, and stays on the row
 when the list redraws. When rows land, one polite line tells a screen reader
-what changed ("List updated: 1 added, 2 removed"). One live control leads the
-right-hand controls in the header of every list card (Pull requests, Bots,
-Issues, Releases and Main branches): a status word reading "Live", "Paused",
+what changed ("List updated: 1 added, 2 removed"). A row that changed
+in place also shows a cue for what changed: a 3px accent
+`border-inline-start` and a tint (6% in dark, 14% in light) fading over 2
+seconds, and a ring on the changed pill (label chip, Behind, milestone, CI)
+fading over 1.2 seconds. A row whose only change is CI gets the pill ring and
+no bar. The cue comes from the per-field change set of `diffItems`, never from
+the row's text, shows only when a change lands (a held change shows none), and
+under `prefers-reduced-motion` appears and clears at once (`steps(1)`).
+Lengths and easing live in `web/src/lib/motion.ts`. It announces nothing.
+
+One live control leads the right-hand controls in the header of every
+list card (Pull requests, Bots, Issues, Releases and Main branches): a
+status word reading "Live", "Paused",
 "Slow to answer", "Starting up" or "Not updating", "12 seconds ago",
 a **Live updates** switch and a refresh button. On the Pull requests, Bots,
 Releases and Issues cards the header stays at the top of the screen while the

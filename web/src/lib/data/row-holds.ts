@@ -45,7 +45,44 @@ type ListPage<T> = {
   offer(change: 'none' | 'titles' | 'all'): void;
   // A pass that drew nothing.
   idle(): void;
+  // Rows whose content just landed in place, once they are drawn: the page
+  // marks them (#7896).
+  cue(changes: LandedChange<T>[]): void;
 };
+
+// A row that changed and is on screen with its new content: which fields
+// differ, and the row as it was and as it is.
+type LandedChange<T> = {
+  key: string;
+  fields: string[];
+  before: T;
+  after: T;
+};
+
+function landed<T extends Row>(
+  changed: Map<string, string[]>,
+  before: T[],
+  after: T[],
+): LandedChange<T>[] {
+  const was = new Map(before.map((i) => [itemKey(i), i]));
+  const now = new Map(after.map((i) => [itemKey(i), i]));
+  return [...changed].flatMap(([key, fields]) => {
+    const b = was.get(key);
+    const a = now.get(key);
+    return a && b && a !== b ? [{ key, fields, before: b, after: a }] : [];
+  });
+}
+
+// The page marks what landed, if anything did.
+function cueLanded<T extends Row>(
+  page: ListPage<T>,
+  changed: Map<string, string[]>,
+  before: T[],
+  after: T[],
+) {
+  const changes = landed(changed, before, after);
+  if (changes.length) page.cue(changes);
+}
 
 export type PullRowsPage<T> = ListPage<T> & {
   // Draws the shown list. keepPage false goes back to the first page.
@@ -212,6 +249,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     if (moved) {
       list.shown.land(next);
       page.draw(true);
+      cueLanded(page, changed, before, next);
     }
     page.refreshDialogChrome();
     return moved;
@@ -228,8 +266,10 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     const moved =
       changed.size > 0 || next.some((row, at) => row !== placed[at]);
     if (moved) {
+      const before = list.shown.items;
       list.shown.land(next);
       page.draw(true);
+      cueLanded(page, changed, before, next);
     }
     if (structural === 0) list.latest = null;
     return moved;
@@ -252,11 +292,13 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       // Retiring a failure can settle the board itself, which empties
       // latest, so the snapshot is held in hand first.
       const next = list.latest;
+      const before = list.shown.items;
       retireFailuresOfRemoved(next);
       list.shown.land(next);
       list.latest = null;
       list.asked = false;
       page.draw(false);
+      cueLanded(page, diff.changed, before, next);
       return true;
     }
     if (structural > 0 && !page.pointerOnList()) {
@@ -267,10 +309,12 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
         listed(list.latest),
       );
       const next = list.latest;
+      const before = list.shown.items;
       retireFailuresOfRemoved(next);
       list.shown.land(next);
       list.latest = null;
       page.draw(true);
+      cueLanded(page, diff.changed, before, next);
       page.announce(shownDiff);
       return true;
     }
@@ -349,10 +393,12 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     structural: number,
   ): boolean {
     if (changed.size > 0) {
-      const next = inPlace(list.shown.items, latest);
+      const before = list.shown.items;
+      const next = inPlace(before, latest);
       const replaced = next.filter((i) => changed.has(itemKey(i)));
       list.shown.land(next);
       page.replaceRows(replaced);
+      cueLanded(page, changed, before, next);
     }
     if (structural === 0) list.latest = null;
     return changed.size > 0;
@@ -372,11 +418,14 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     const held = !userAsked && page.holds();
     if (!held && (structural > 0 || userAsked)) {
       if (!userAsked) page.announce(diff);
-      list.shown.land(list.latest);
+      const before = list.shown.items;
+      const next = list.latest;
+      list.shown.land(next);
       list.latest = null;
       list.asked = false;
       drawn = true;
       page.draw();
+      cueLanded(page, diff.changed, before, next);
       return true;
     }
     return landContent(list.latest, diff.changed, structural);
