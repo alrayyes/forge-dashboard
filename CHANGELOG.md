@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.67.0](https://github.com/alrayyes/forge-dashboard/compare/v18.66.0...v18.67.0) (2026-12-18)
+
+
+### Features
+
+* **api:** open pull request and issue details from the description a delivery stated ([#7905](https://github.com/alrayyes/forge-dashboard/issues/7905)) ([923a277](https://github.com/alrayyes/forge-dashboard/commit/923a27724f31eb2c151920d954dece1a45995c83))
+
 ## [18.66.0](https://github.com/alrayyes/forge-dashboard/compare/v18.65.0...v18.66.0) (2026-12-18)
 
 
