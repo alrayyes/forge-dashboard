@@ -868,7 +868,7 @@ const labelOf = (row: HTMLElement) =>
   row.querySelector<HTMLElement>('[data-chart-label]') as HTMLElement;
 const shownLabels = () =>
   all('[data-chart-label]')
-    .filter((label) => getComputedStyle(label).visibility === 'visible')
+    .filter((label) => label.checkVisibility({ visibilityProperty: true }))
     .map((label) => label.textContent?.trim());
 const barOpacity = (bucket: string) =>
   getComputedStyle(
@@ -1031,3 +1031,21 @@ test.each([
     }
   },
 );
+
+// WCAG 1.4.10: the text four times over on the narrowest phone.
+test('age labels never make the page scroll sideways at 400% and 320px', async () => {
+  const root = document.documentElement;
+  const sideways = () => root.scrollWidth - root.clientWidth;
+  root.style.fontSize = '400%';
+  try {
+    await openAged(320);
+    expect(sideways(), 'with no label shown').toBeLessThanOrEqual(0);
+    for (const bucket of ['lt1', '1to3', '30plus']) {
+      ageRow(bucket).focus();
+      await expect.poll(() => shownLabels().length).toBe(1);
+      expect(sideways(), `with ${bucket} shown`).toBeLessThanOrEqual(0);
+    }
+  } finally {
+    root.style.fontSize = '';
+  }
+});

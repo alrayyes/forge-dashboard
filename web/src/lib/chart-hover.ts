@@ -12,7 +12,8 @@ const AFTER_GAP = 8;
 const END_SHOWING = 12;
 
 // Where a label starts, from the track's left edge: after the bar if it fits,
-// else inside the bar, else at the track's right edge.
+// else inside the bar, else ending at the track's right edge. That last one is
+// negative for a label wider than the track, which then covers the row's name.
 export function labelLeft({
   track,
   bar,
@@ -24,7 +25,7 @@ export function labelLeft({
 }): number {
   if (bar + AFTER_GAP + label <= track) return bar + AFTER_GAP;
   if (bar - END_SHOWING - label >= 0) return bar - END_SHOWING - label;
-  return Math.max(0, track - label);
+  return track - label;
 }
 
 export function shareLabel(count: number, total: number): string {
@@ -56,8 +57,12 @@ export function chartHover(chart: HTMLElement): () => void {
     const bar = part(row, 'bar');
     const label = part(row, 'label');
     if (!track || !bar || !label) return;
+    const box = track.getBoundingClientRect();
+    // No wider than from the row's edge to the track's end: at large text the
+    // label wraps there instead of widening the page.
+    label.style.maxWidth = `${box.right - row.getBoundingClientRect().left}px`;
     const left = labelLeft({
-      track: track.getBoundingClientRect().width,
+      track: box.width,
       bar: bar.getBoundingClientRect().width,
       label: label.offsetWidth,
     });

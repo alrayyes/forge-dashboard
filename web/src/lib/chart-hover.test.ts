@@ -15,8 +15,8 @@ describe('where a chart row label goes', () => {
     expect(labelLeft({ track: 120, bar: 60, label: 80 })).toBe(40);
   });
 
-  test('never left of the track', () => {
-    expect(labelLeft({ track: 60, bar: 30, label: 80 })).toBe(0);
+  test('ending at the right edge when wider than the track', () => {
+    expect(labelLeft({ track: 60, bar: 30, label: 80 })).toBe(-20);
   });
 });
 

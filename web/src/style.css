@@ -7157,9 +7157,9 @@ div[data-chart]:has(:focus-visible) {
   font-size: 0.71875rem;
   font-weight: 600;
   line-height: 1.5;
-  white-space: nowrap;
-  visibility: hidden;
+  /* Not visibility: a hidden box still widens the page at large text. */
+  display: none;
 }
 [data-active] [data-chart-label] {
-  visibility: visible;
+  display: block;
 }
