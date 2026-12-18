@@ -3,7 +3,7 @@
 ## Logos
 
 A row, and the Repositories page, show a repository's own logo before its name
-if it has one. On Forgejo, that's the avatar set on the repository. On GitHub,
+when it has one. On Forgejo, that's the avatar set on the repository. On GitHub,
 it's the custom social preview image from the repository's settings, cropped
 to a small square. The card GitHub generates for a repository with no image is never
 shown, and neither is the owner's avatar.

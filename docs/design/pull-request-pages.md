@@ -586,15 +586,15 @@ A row leaves out a field that the filters have already made the same on every
 row, so the list shows what differs. This holds on the Pull requests and Issues
 lists and for a group's heading. The Releases and Bots lists draw the same pull
 request row, so they follow it, except that a Bots row always has its forge
-pill: bot pull requests are often all on one forge while others are connected,
-and the pill says where a merge goes.
+mark: bot pull requests are often all on one forge while others are connected,
+and the mark says where a merge goes.
 
-- **Forge pill:** shown while the rows drawn in the list come from more than one
+- **Forge mark:** shown while the rows drawn in the list come from more than one
   forge. The list counts the forges of its own rows, not the forges the server
   reports. With one forge in the rows, or the Forge filter on one forge, the rows
-  have no pill. It comes back when the filter is cleared. The Pull requests and
-  Issues lists count their own rows, so one can show the pill while the other
-  doesn't.
+  have no mark. It comes back when the filter is cleared. The Pull requests and
+  Issues lists count their own rows, so one can show the mark while the other
+  doesn't. A forge with no mark of its own keeps its word badge.
 - **Name of the repo:** left off when the repo filter has exactly one repo ticked,
   and when the list is grouped by repo, since each heading already states it.
   Several repos, or none, in a flat list, and every row shows it. The repo's
@@ -606,7 +606,7 @@ The decision counts values and never names a forge, a repo or a person. A field
 left off is not lost: the filter that settled it still shows the pick (the
 ticked box in the repo or author list, the pressed Forge pill when there are
 several forges), and that is where a screen reader finds it. When a row's repo
-column has nothing left in it (no repo name and no forge badge), the title takes
+column has nothing left in it (no repo name and no forge mark), the title takes
 that space on a screen wider than a phone. The other columns keep their width,
 so rows stay aligned.
 
