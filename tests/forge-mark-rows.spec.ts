@@ -1,8 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // Every row that names a repository leads with its forge's mark, named for a
@@ -15,6 +14,8 @@ const REPOS = [
   { forge: 'github', repo: 'example-org/sample-app', word: 'GitHub' },
   { forge: 'forgejo', repo: 'demo-team/widget-kit', word: 'Forgejo' },
 ];
+
+type Row = Parameters<typeof fullDashboard>[0][number];
 
 const ago = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
 
@@ -51,22 +52,16 @@ const BOTS = REPOS.map((r, i) =>
 );
 const ISSUES = REPOS.map((r, i) => issue(i + 1, r));
 
-async function mock(page: Page, pullRequests: unknown[], issues: unknown[]) {
+async function mock(page: Page, pullRequests: Row[], issues: unknown[]) {
   await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests,
-          issues,
-          openIssueCount: issues.length,
-          ...countFields(navCountsFor(pullRequests, issues.length)),
-        }),
-      ),
+      body: JSON.stringify({
+        ...fullDashboard(pullRequests, issues as never[]),
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
+      }),
     }),
   );
 }
@@ -112,7 +107,11 @@ test.describe('the forge mark on every row that names a repository (#7860)', () 
 
   test('Audit log targets', async ({ page }) => {
     await page.route('**/api/v1/server-events/facets*', (route) =>
-      route.fulfill({ status: 400, body: '{}' }),
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'counts are off in this test' }),
+      }),
     );
     await page.route('**/api/v1/server-events*', (route) =>
       route.fulfill({

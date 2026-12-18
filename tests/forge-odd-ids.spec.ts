@@ -88,7 +88,18 @@ test.describe('a forge named like an inherited key (#4179)', () => {
   test('the overview badges and the budget text name the id', async ({
     page,
   }) => {
+    // No mark either, so a row falls back to the word badge.
+    const unmarked = (id: string) => {
+      const forge = unlabelled(id, {
+        restBudget: rateLimit(5000, 10, inMinutes(30)),
+      });
+      return {
+        ...forge,
+        capabilities: { ...forge.capabilities, brandMark: null },
+      };
+    };
     await mockDashboard(page, {
+      forges: IDS.map(unmarked),
       pullRequests: IDS.map((id, i) => pr(i + 1, id)),
     });
     await page.goto('/pull-requests.html');

@@ -173,7 +173,7 @@ test.describe('Out of date badge and quick filter', () => {
     await expect(
       rows(page)
         .filter({ hasText: 'Bot behind without a rebase' })
-        .locator('.sr-only'),
+        .locator('.sr-only:not(.forge-mark-cell *)'),
     ).toHaveCount(1);
   });
 

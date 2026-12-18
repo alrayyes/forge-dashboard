@@ -81,7 +81,6 @@ const PROBES = [
   '#pr-rows .activity-when',
   '#pr-rows .ci-pill',
   '#pr-rows .row-action',
-  '#pr-rows .forge-badge',
 ];
 
 async function sizes(page: Page, selectors: string[]) {
@@ -159,7 +158,6 @@ const BASELINE: Record<string, string> = {
   '#pr-rows .activity-when': '12px',
   '#pr-rows .ci-pill': '11.5px',
   '#pr-rows .row-action': '11.5px',
-  '#pr-rows .forge-badge': '11px',
 };
 
 for (const route of ['/', '/issues.html', '/settings.html']) {

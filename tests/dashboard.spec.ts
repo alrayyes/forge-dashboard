@@ -2119,15 +2119,17 @@ test.describe('dashboard page', () => {
         pr({ number: 1, mergeStatus: 'conflicting' }),
         pr({ number: 2, autoMergeEnabled: true }),
         pr({ number: 3, mergeStatus: 'blocked' }),
-        // Regression test for #235: a real orange .forge-badge element has to be
-        // in a scanned state too, so a Forgejo row rides along here.
+        // Regression test for #235: a Forgejo mark has to be in a
+        // scanned state too, so a Forgejo row rides along here.
         pr({ number: 4, forge: 'forgejo', repo: 'alrayyes/a' }),
         // The failing CI pill, with the Blocked pill left off (#1561).
         pr({ number: 5, mergeStatus: 'blocked', ci: 'failure' }),
       ]);
       await page.goto('/pull-requests.html');
       await expect(page.locator('#pr-rows > .row')).toHaveCount(5);
-      await expect(page.locator('.forge-badge.tone-orange')).toBeVisible();
+      await expect(
+        page.locator('#pr-rows svg.forge-mark[data-mark="forgejo"]'),
+      ).toBeVisible();
       await expect(page.locator('#pr-rows .ci-pill.failure')).toBeVisible();
 
       const results = await new AxeBuilder({ page })
