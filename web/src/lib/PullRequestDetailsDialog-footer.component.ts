@@ -216,7 +216,7 @@ const dialogEl = () => document.querySelector('dialog') as HTMLDialogElement;
 test('a long description still grows the dialog on a desktop', async () => {
   await openWith(1280, 1000, 4000, null);
   const body = dialogEl().querySelector('.details-body') as HTMLElement;
-  // Capped at 92dvh (920px) or 900px, not collapsed to the body's floor.
+  // Capped at 92dvh (920px), not collapsed to the body's floor.
   expect(dialogEl().getBoundingClientRect().height).toBeGreaterThan(850);
   expect(body.clientHeight).toBeGreaterThan(600);
   expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
