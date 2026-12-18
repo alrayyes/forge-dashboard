@@ -26,6 +26,15 @@ const CI_FIELDS = new Set([
   'navConflict',
   'status',
   'allowedActions',
+  // What the forge says about merging moves with its checks: blocked until
+  // they pass, mergeable after.
+  'mergeStatus',
+  'mergeState',
+  'mergeability',
+  'queued',
+  'autoMerge',
+  'autoMergeAllowed',
+  'autoMergeHeldBy',
 ]);
 
 // The fields whose own change is a pill the reader can look at.
@@ -77,7 +86,11 @@ function pillsOf(
     Array.from(row.querySelectorAll<HTMLElement>(selector));
   switch (kind) {
     case 'ci':
-      return all('.ci-pill');
+      // The capsule is the drawn pill; the button around it is wider and
+      // square, so a ring on it would not hug the pill.
+      return all('.ci-pill').map(
+        (pill) => pill.querySelector<HTMLElement>('.ci-track') ?? pill,
+      );
     case 'behind':
       return all('.attr-chip.behind, .merge-pill.behind');
     case 'milestone':

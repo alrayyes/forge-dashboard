@@ -7284,15 +7284,12 @@ div[data-chart]:has(:focus-visible) {
 @keyframes cue-row {
   from {
     border-inline-start-color: var(--accent);
-    background-color: color-mix(
-      in srgb,
-      var(--accent) var(--cue-tint),
-      transparent
-    );
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--accent) var(--cue-tint), transparent);
   }
   to {
     border-inline-start-color: transparent;
-    background-color: transparent;
+    box-shadow: inset 0 0 0 100vmax transparent;
   }
 }
 @keyframes cue-pill {

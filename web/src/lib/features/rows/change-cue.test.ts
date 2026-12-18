@@ -37,6 +37,24 @@ describe('cueFor', () => {
     });
   });
 
+  test('a real CI flip, with the merge state and counts that move with it', () => {
+    // A failing run turning green on the same head: the forge's merge status
+    // follows its checks, and so do the counts and what the row may do.
+    expect(
+      cueFor([
+        'ci',
+        'checks',
+        'pendingChecks',
+        'mergeStatus',
+        'status',
+        'readyToMerge',
+        'failingCi',
+        'allowedActions',
+        'autoMergeHeldBy',
+      ]),
+    ).toEqual({ row: false, pills: ['ci'] });
+  });
+
   test('CI with another change marks the row too, and both pills ring', () => {
     expect(cueFor(['ci', 'labels'])).toEqual({
       row: true,

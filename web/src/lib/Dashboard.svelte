@@ -1370,9 +1370,6 @@
       return prRows.reconcile();
     }
 
-    // The header's bulk buttons count the rows still to be acted on. A row's
-    // own action calls this as it starts, so its count drops without waiting
-    // for the answer or redrawing the row under the pointer.
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).

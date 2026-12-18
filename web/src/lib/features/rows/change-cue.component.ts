@@ -66,7 +66,26 @@ test('a CI-only change rings the CI pill and leaves the row alone', () => {
     { key: KEY, fields: ['ci', 'checks', 'status'], labelsAdded: [] },
   ]);
   expect(row.hasAttribute('data-cue-row')).toBe(false);
-  expect(marks(row, 'data-cue-pill')).toEqual(['ci-pill']);
+  // The ring goes on the drawn capsule, not the wider square button around it.
+  expect(marks(row, 'data-cue-pill')).toEqual(['ci-track']);
+  expect(
+    row.querySelector('.ci-pill > [data-cue-pill], .ci-pill [data-cue-pill]'),
+  ).not.toBeNull();
+});
+
+test('the cue tint is a shadow layer, so a hover background is not overridden', () => {
+  const row = drawPull();
+  markChanges(document, [{ key: KEY, fields: ['title'], labelsAdded: [] }]);
+  const keyframes = [...document.styleSheets]
+    .flatMap((s) => [...s.cssRules])
+    .find((r) => r instanceof CSSKeyframesRule && r.name === 'cue-row');
+  expect(row.hasAttribute('data-cue-row')).toBe(true);
+  if (keyframes) {
+    for (const frame of (keyframes as CSSKeyframesRule).cssRules)
+      expect(
+        (frame as CSSKeyframeRule).style.getPropertyValue('background-color'),
+      ).toBe('');
+  }
 });
 
 test('Behind marks the row and rings the Behind chip', () => {
