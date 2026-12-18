@@ -1,6 +1,6 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { cdp, page } from 'vitest/browser';
 import FilterPill, { type CiFilterStatus } from './FilterPill.svelte';
 
 // The pull request overview's CI filter draws the same glyphs, tones and
@@ -215,6 +215,32 @@ test('the Running glyph spins', () => {
     'none',
     'check-spin',
   ]);
+});
+
+test('under reduced motion the Running glyph shows a still clock', async () => {
+  const running = pillOf(draw(), 'Running');
+  const style = (name: string) =>
+    getComputedStyle(running.querySelector(`.check-glyph-${name}`) as Element);
+  expect([style('arc').display, style('clock').display]).toEqual([
+    'block',
+    'none',
+  ]);
+
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  try {
+    await expect
+      .poll(() => [style('arc').display, style('clock').display])
+      .toEqual(['none', 'block']);
+    await expect
+      .element(running.querySelector('svg[data-glyph="clock"]') as SVGElement)
+      .toBeVisible();
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+    });
+  }
 });
 
 test('pressing a pill does not change its width, not even for a moment', async () => {
