@@ -32,12 +32,19 @@ test('a refused time zone save puts the old zone back and says so', async () => 
       new Response('{}', { status: 400 }),
     )) as unknown as typeof fetch;
   await render(DisplaySection, { theme: '' });
+  const previewBefore =
+    document.getElementById('timezone-preview')?.textContent;
+  expect(previewBefore).toBeTruthy();
   await page
     .getByRole('combobox', { name: 'Time zone' })
     .selectOptions('Europe/Amsterdam');
   await expect
     .element(page.getByText('Could not save time zone.'))
     .toBeVisible();
+  // The preview keeps the browser's zone name, as the old zone is put back.
+  expect(document.getElementById('timezone-preview')?.textContent).toBe(
+    previewBefore,
+  );
   await expect
     .element(page.getByRole('combobox', { name: 'Time zone' }))
     .toHaveValue('');

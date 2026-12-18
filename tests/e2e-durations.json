@@ -371,6 +371,7 @@
   "stopped-merge-chip.spec.ts": 7,
   "stream-after-first-poll.spec.ts": 3.688,
   "stream-subject-events.spec.ts": 1.198,
+  "timezone.spec.ts": 13.801,
   "tip-in-viewport.spec.ts": 13.057,
   "title-filter-clear.spec.ts": 19.969,
   "title-hover-text.spec.ts": 4.077,

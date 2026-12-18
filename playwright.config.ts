@@ -73,6 +73,7 @@ const singleUserSpecs = [
   '**/first-refresh-loading.spec.ts',
   '**/startup-state.spec.ts',
   '**/quiet-restart.spec.ts',
+  '**/timezone.spec.ts',
   '**/auth-single-user.spec.ts',
   '**/board-title-width.spec.ts',
   '**/pr-row-centering.spec.ts',

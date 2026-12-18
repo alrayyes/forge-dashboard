@@ -34,6 +34,10 @@ describe('which zone is used', () => {
   test('a saved zone wins over the browser zone, even one that reports UTC', () => {
     setTimezoneSetting('Europe/Amsterdam');
     expect(effectiveZone()).toBe('Europe/Amsterdam');
+    // The time the header draws is the saved zone's, whatever the browser says.
+    expect(formatTime(TODAY_RESET, undefined, NOW)).toMatch(
+      new RegExp(`^${AMSTERDAM_TWO_PM}$`),
+    );
   });
 
   test('a saved name the engine cannot format falls back to the browser zone', () => {

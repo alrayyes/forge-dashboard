@@ -79,6 +79,21 @@ test('a known poll cost is shown, an unknown one is left out', async () => {
   );
 });
 
+// A saved zone is the one the reset time reads in, whatever zone the browser
+// reports (#996). Moved from tests/timezone.spec.ts (#5931).
+test('a saved zone sets the reset time shown, not the browser zone', async () => {
+  setTimezoneSetting('Europe/Amsterdam');
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: budget(0, '2026-01-01T13:00:00Z'),
+    now: NOW,
+  });
+  expect(gauge().querySelector('.rate-limit-reset')?.textContent).toMatch(
+    /14:00 (?:CEST|CET|GMT\+1)|02:00 PM (?:CET|GMT\+1)/,
+  );
+  setTimezoneSetting('');
+});
+
 // A zone that arrives after the first draw redraws the time without a reload
 // (#996). Moved from tests/timezone.spec.ts (#5931).
 test('a saved zone that arrives after the first draw redraws the reset time', async () => {
