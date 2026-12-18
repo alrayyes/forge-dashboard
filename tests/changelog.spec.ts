@@ -379,6 +379,24 @@ test.describe('release history page', () => {
 
   // #5353: a heading in the notes can't add an h2 beside the release title, and
   // one huge release can't blow the element budget.
+  test('headings in the notes stay below the release title', async ({
+    page,
+  }) => {
+    await serveNotes(
+      page,
+      '## Upgrading\n\n### Features\n* a\n\n* **BREAKING:** x\n\n## Nested\n\n* kept',
+    );
+    await page.goto('/changelog.html');
+    await waitForReleasesToSettle(page);
+    await expect(page.locator('.release h2')).toHaveCount(1);
+    await expect(page.locator('.release-notes')).toContainText('Upgrading');
+    await expect(page.locator('.release-notes')).toContainText('Nested');
+    await expect(
+      page.locator('.release-notes h3', { hasText: 'Upgrading' }),
+    ).toHaveCount(1);
+    await expect(page.locator('.release-notes')).toContainText('kept');
+  });
+
   test('one release with hundreds of entries stays small until asked', async ({
     page,
   }) => {
