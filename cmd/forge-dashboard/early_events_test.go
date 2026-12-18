@@ -71,3 +71,34 @@ func TestEarlySink_DoesNotChangeTheMapTheCallerPassed(t *testing.T) {
 
 	assert.NotContains(t, attrs, "after_start")
 }
+
+func slowListing(outcome string) serverevent.Event {
+	return serverevent.Event{
+		Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityWarn, Subject: "list_checks", Code: "slow",
+		Attrs: map[string]string{"outcome": outcome},
+	}
+}
+
+func TestEarlySink_ASlowListingSoonAfterTheStartIsInfo(t *testing.T) {
+	t.Parallel()
+
+	got := recordEarly(t, slowListing("listed"), 30*time.Second)
+
+	assert.Equal(t, serverevent.SeverityInfo, got.Severity)
+}
+
+func TestEarlySink_AFailedSlowListingAfterTheStartStaysAWarning(t *testing.T) {
+	t.Parallel()
+
+	got := recordEarly(t, slowListing("failed"), 30*time.Second)
+
+	assert.Equal(t, serverevent.SeverityWarn, got.Severity)
+}
+
+func TestEarlySink_ALaterSlowListingStaysAWarning(t *testing.T) {
+	t.Parallel()
+
+	got := recordEarly(t, slowListing("listed"), 3*time.Minute)
+
+	assert.Equal(t, serverevent.SeverityWarn, got.Severity)
+}

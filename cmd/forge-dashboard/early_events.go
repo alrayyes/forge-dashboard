@@ -37,6 +37,11 @@ func (s *earlySink) Record(ctx context.Context, e serverevent.Event) error {
 		maps.Copy(attrs, e.Attrs)
 		attrs["after_start"] = "true"
 		e.Attrs = attrs
+		// A slow listing is expected while every open page asks again, so only
+		// one that failed is left to warn about.
+		if e.Subject == "list_checks" && e.Code == "slow" && attrs["outcome"] == "listed" {
+			e.Severity = serverevent.SeverityInfo
+		}
 	}
 
 	if err := s.next.Record(ctx, e); err != nil {
