@@ -3815,7 +3815,6 @@ paths:
   /api/v1/issues/details:
     get:
       operationId: getIssueDetails
-      x-mcp-excluded: "Not offered to MCP clients yet: only the Issues page's dialog reads it. The pull request one (get_pull_request_details) is the model if that changes."
       summary: Read an issue's description, comments and reactions, on demand
       description: |
         What the issue dialog shows: the description, the conversation in
@@ -4429,7 +4428,6 @@ paths:
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
-      x-mcp-excluded: "Not offered to MCP clients yet: only the Main branches page's release dialog reads it. The pull request one (get_pull_request_details) is the model if that changes."
       summary: Read a published release's title and notes, on demand
       description: |
         What the release dialog on the Main branches page shows for a

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -8,10 +9,50 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
-// handleIssueDetails serves one issue's description, comments and reactions,
-// the sibling of handlePullRequestDetails. A GET that fetches on demand and
-// writes nothing, never part of the snapshot, so a thread nobody opens costs
-// no budget.
+// resolveIssueDetailsFor reads one issue's description, comments and reactions
+// for u: it resolves which source answers, has dashboard.IssueDetailer do the
+// per-forge fetch and shapes the result. Shared by handleIssueDetails and the
+// MCP get_issue_details tool so the two can't drift. The *statusError carries
+// the HTTP status the handler answers with.
+func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName string, number int, cached bool) (dashboard.IssueDetails, *statusError) {
+	owner, name, ok := splitFullName(fullName)
+	if !ok {
+		return dashboard.IssueDetails{}, &statusError{status: http.StatusBadRequest, message: `fullName must be "owner/repo"`}
+	}
+
+	src, _, serr := lookupForgeSource(ctx, deps, forge)
+	if serr != nil {
+		return dashboard.IssueDetails{}, serr
+	}
+	detailer, serr := capabilityFor[dashboard.IssueDetailer](src, forge, "doesn't support reading issue details")
+	if serr != nil {
+		return dashboard.IssueDetails{}, serr
+	}
+
+	ref := settings.DetailsRef{Forge: forge, Kind: "issue", Repo: fullName, ID: strconv.Itoa(number)}
+	details, serr := readDetails(ctx, deps, ref, cached, issueFreshness, func() (dashboard.IssueDetails, *statusError) {
+		details, err := detailer.GetIssueDetails(ctx, owner, name, number)
+		if err != nil {
+			warnReadFailed("issue details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
+
+			return details, forgeReadErrorFor(ctx, deps, src, owner, name, err)
+		}
+
+		return shapeIssueDetails(details, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), fullName, number), nil
+	})
+	if serr != nil {
+		return dashboard.IssueDetails{}, serr
+	}
+	// Set on the way out, so a kept read says it too.
+	caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
+	details.CloseReasonSupported = caps.IssueCloseReasons && details.Kind != dashboard.ItemKindPullRequest
+
+	return details, nil
+}
+
+// handleIssueDetails serves resolveIssueDetailsFor over HTTP, the sibling of
+// handlePullRequestDetails. A GET that fetches on demand and writes nothing,
+// never part of the snapshot, so a thread nobody opens costs no budget.
 func handleIssueDetails(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		number, err := strconv.Atoi(r.URL.Query().Get("number"))
@@ -20,46 +61,14 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		forge, fullName := r.URL.Query().Get("forge"), r.URL.Query().Get("fullName")
-		owner, name, ok := splitFullName(fullName)
-		if !ok {
-			writeJSON(w, http.StatusBadRequest, errorBody(`fullName must be "owner/repo"`))
 
-			return
-		}
-
-		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
-		if serr != nil {
-			serr.write(w)
-
-			return
-		}
-		detailer, serr := capabilityFor[dashboard.IssueDetailer](src, forge, "doesn't support reading issue details")
+		details, serr := resolveIssueDetailsFor(r.Context(), deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), number, cachedOnly(r))
 		if serr != nil {
 			serr.write(w)
 
 			return
 		}
 
-		ref := settings.DetailsRef{Forge: forge, Kind: "issue", Repo: fullName, ID: strconv.Itoa(number)}
-		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), issueFreshness, func() (dashboard.IssueDetails, *statusError) {
-			details, err := detailer.GetIssueDetails(r.Context(), owner, name, number)
-			if err != nil {
-				warnReadFailed("issue details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
-
-				return details, forgeReadErrorFor(r.Context(), deps, src, owner, name, err)
-			}
-
-			return shapeIssueDetails(details, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), fullName, number), nil
-		})
-		if serr != nil {
-			serr.write(w)
-
-			return
-		}
-		// Set on the way out, so a kept read says it too.
-		caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
-		details.CloseReasonSupported = caps.IssueCloseReasons && details.Kind != dashboard.ItemKindPullRequest
 		writeJSON(w, http.StatusOK, details)
 	}
 }
