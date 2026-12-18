@@ -306,7 +306,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
     await open(page, both);
 
     await rowFor(page, 613)
-      .getByRole('button', { name: 'Update branch' })
+      .getByRole('button', { name: 'Update branch', exact: true })
       .click();
     await dismissToasts(page);
     await expect(rowFor(page, 613).locator('.row-feedback-line')).toBeVisible();
@@ -316,12 +316,14 @@ test.describe('a failure line stays until dismissed (#918)', () => {
     // #613's own Update branch stays locked, with its reason.
     const refused = rowFor(page, 613).getByRole('button', {
       name: 'Update branch',
+      exact: true,
     });
     await expect(refused).toHaveAttribute('aria-disabled', 'true');
 
     // The other pull request's is still a real, clickable one.
     const other = rowFor(page, 603).getByRole('button', {
       name: 'Update branch',
+      exact: true,
     });
     await expect(other).toBeVisible();
     await expect(other).not.toHaveAttribute('aria-disabled', 'true');
@@ -336,7 +338,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
     await open(page, [pr(613)]);
 
     await rowFor(page, 613)
-      .getByRole('button', { name: 'Update branch' })
+      .getByRole('button', { name: 'Update branch', exact: true })
       .click();
     const line = rowFor(page, 613).locator('.row-feedback-line');
     await dismissToasts(page);
@@ -345,6 +347,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
 
     const again = rowFor(page, 613).getByRole('button', {
       name: 'Update branch',
+      exact: true,
     });
     await expect(again).not.toHaveAttribute('aria-disabled', 'true');
   });

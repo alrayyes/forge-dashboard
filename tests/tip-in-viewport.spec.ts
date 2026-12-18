@@ -192,10 +192,34 @@ for (const width of [320, 390, 768, 1280]) {
       await expect(info).toBeFocused();
     });
 
-    test("a locked button's reason stays on screen", async ({ page }) => {
+    test("a locked Update branch's reason opens from its info button, on screen (#5883)", async ({
+      page,
+    }) => {
       const row = await open(page, lockedPR);
-      await row.getByRole('button', { name: 'Update branch' }).focus();
-      await expectOnScreen(row.locator('.row-action-reason').first());
+      const update = row.getByRole('button', {
+        name: 'Update branch',
+        exact: true,
+      });
+      const info = row.getByRole('button', {
+        name: 'Why Update branch is locked',
+        exact: true,
+      });
+      await expect(update).toHaveAccessibleDescription(
+        'Wait for the runs to start',
+      );
+      await update.hover();
+      await expect(info).toHaveAttribute('aria-expanded', 'false');
+
+      await info.click();
+      await expectOnScreen(
+        row
+          .getByRole('status')
+          .filter({ hasText: 'Wait for the runs to start' }),
+      );
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
     });
   });
 }
@@ -205,13 +229,10 @@ for (const width of [320, 390, 768, 1280]) {
 
 /** Points across the reason where something else is drawn, or nothing is. */
 async function expectUncovered(reason: Locator) {
-  await expect(reason).toHaveCSS('opacity', '1');
   await reason.scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
       reason.evaluate((el: HTMLElement) => {
-        // It takes no pointer, so it has to for a hit test to find it.
-        el.style.pointerEvents = 'auto';
         const box = el.getBoundingClientRect();
         let missed = 0;
         for (const fx of [0.05, 0.25, 0.5, 0.75, 0.95]) {
@@ -223,7 +244,6 @@ async function expectUncovered(reason: Locator) {
             if (!hit || !el.contains(hit)) missed++;
           }
         }
-        el.style.pointerEvents = '';
         return missed;
       }),
     )
@@ -264,8 +284,13 @@ for (const width of [390, 768, 1280]) {
       test(`it ${name}`, async ({ page }) => {
         await open(page, longLock, second);
         const row = page.locator('#pr-rows .row').nth(index);
-        await row.getByRole('button', { name: 'Update branch' }).focus();
-        await expectUncovered(row.locator('.row-action-reason').first());
+        await row
+          .getByRole('button', {
+            name: 'Why Update branch is locked',
+            exact: true,
+          })
+          .click();
+        await expectUncovered(row.locator('.info-text'));
 
         // Lifting the card's clip must not make the page scroll sideways.
         expect(
