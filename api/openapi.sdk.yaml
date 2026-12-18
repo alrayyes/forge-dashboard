@@ -2805,6 +2805,12 @@ paths:
             moment a dialog opens, before the live read answers. A pull request
             or issue answer may carry `current`, which says the live read can be
             skipped.
+
+            Where nothing was kept but the repository's `pull_request` or
+            `issues` webhook delivered the item, the answer is built from that
+            delivery with no forge read: the description, and an issue's state,
+            with `partial` set and no `current`. The live read still fills in
+            the comments, reactions and references.
       responses:
         "200":
           description: The pull request's description, conversation and, for a release pull request, release notes.
@@ -2922,6 +2928,12 @@ paths:
             moment a dialog opens, before the live read answers. A pull request
             or issue answer may carry `current`, which says the live read can be
             skipped.
+
+            Where nothing was kept but the repository's `pull_request` or
+            `issues` webhook delivered the item, the answer is built from that
+            delivery with no forge read: the description, and an issue's state,
+            with `partial` set and no `current`. The live read still fills in
+            the comments, reactions and references.
       responses:
         "200":
           description: The issue's description and conversation.
@@ -7372,6 +7384,18 @@ components:
             created or repaired by the dashboard, withdraws earlier reads. A
             client may then skip the live read. Absent means read live. Always
             absent on Forgejo and after a restart.
+        partial:
+          type: boolean
+          description: |
+            Set only on a `cached=true` answer that nothing was read for, built
+            from the description a GitHub webhook delivery stated. The
+            description (and an issue's state) are the forge's own words as of
+            that delivery. Comments, reactions, references and the review
+            comment count were not read, so the lists are empty and the counts
+            are zero, and that is not a claim about the forge. `current` is
+            never set with it: the client reads live for the rest. Absent on any
+            answer from a read, and where no delivery was held (after a restart,
+            or on a forge that sends no such events).
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -7477,6 +7501,18 @@ components:
             created or repaired by the dashboard, withdraws earlier reads. A
             client may then skip the live read. Absent means read live. Always
             absent on Forgejo and after a restart.
+        partial:
+          type: boolean
+          description: |
+            Set only on a `cached=true` answer that nothing was read for, built
+            from the description a GitHub webhook delivery stated. The
+            description (and an issue's state) are the forge's own words as of
+            that delivery. Comments, reactions, references and the review
+            comment count were not read, so the lists are empty and the counts
+            are zero, and that is not a claim about the forge. `current` is
+            never set with it: the client reads live for the rest. Absent on any
+            answer from a read, and where no delivery was held (after a restart,
+            or on a forge that sends no such events).
         kind:
           type: string
           enum: [issue, pullRequest]

@@ -31,6 +31,11 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 	}
 
 	ref := settings.DetailsRef{Forge: forge, Kind: "pull-request", Repo: fullName, ID: strconv.Itoa(number)}
+	if cached {
+		if held, ok := heldPullRequestFor(ctx, deps, ref, number); ok {
+			return held, nil
+		}
+	}
 
 	return readDetails(ctx, deps, ref, cached, prFreshness, func() (dashboard.PullRequestDetails, *statusError) {
 		details, err := detailer.GetPullRequestDetails(ctx, owner, name, number)
@@ -44,6 +49,28 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 
 		return details, nil
 	})
+}
+
+// heldPullRequestFor answers a kept-only read, where nothing was kept, from the
+// description a delivery stated: no forge read, and never current, since the
+// comments and reactions were not read. ok is false where none is held or a read
+// is kept, which answers as before.
+func heldPullRequestFor(ctx context.Context, deps Deps, ref settings.DetailsRef, number int) (dashboard.PullRequestDetails, bool) {
+	if _, _, kept := keptDetails(ctx, deps, ref, prFreshness); kept {
+		return dashboard.PullRequestDetails{}, false
+	}
+	held, ok := deps.Service.HeldItem(dashboard.Forge(ref.Forge), ref.Repo, dashboard.ItemPullRequest, number)
+	if !ok {
+		return dashboard.PullRequestDetails{}, false
+	}
+	description := held.Description()
+
+	return dashboard.PullRequestDetails{
+		Partial:      true,
+		Description:  description,
+		Comments:     []dashboard.DetailsComment{},
+		ReleaseNotes: releaseNotesOf(deps, dashboard.Forge(ref.Forge), ref.Repo, number, description),
+	}, true
 }
 
 // handlePullRequestDetails serves resolvePullRequestDetailsFor over HTTP. A GET

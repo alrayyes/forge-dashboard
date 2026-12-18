@@ -32,21 +32,27 @@ func TestReadDelivery(t *testing.T) {
 			Facts: []dashboard.Fact{{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: number}},
 		}
 	}
+	// The description rides along, empty here: webhook_item_held_test.go covers it.
+	withItem := func(c *dashboard.RepoChange, row dashboard.ItemKindRow, number int) *dashboard.RepoChange {
+		c.Item = &dashboard.ItemDelivery{Row: row, Number: number}
+
+		return c
+	}
 	closed := named("pull_request", "closed")
 	closed.Class, closed.PullRequest, closed.Closed = dashboard.EventClassPullRequest, 7, true
-	closed.Change = moved(dashboard.FactPullRequestMerged, 7)
+	closed.Change = withItem(moved(dashboard.FactPullRequestMerged, 7), dashboard.ItemPullRequest, 7)
 	reopened := named("pull_request", "reopened")
 	reopened.Class, reopened.PullRequest, reopened.Reopened = dashboard.EventClassPullRequest, 7, true
-	reopened.Change = moved(dashboard.FactPullRequestReopened, 7)
+	reopened.Change = withItem(moved(dashboard.FactPullRequestReopened, 7), dashboard.ItemPullRequest, 7)
 	commented := named("pull_request_review", "closed")
 	commented.PullRequest, commented.Closed = 7, true
 	// Not a pull_request event, so what it says is fetched without narrowing.
-	commented.Change = moved(dashboard.FactPullRequestMerged, 7)
+	commented.Change = withItem(moved(dashboard.FactPullRequestMerged, 7), dashboard.ItemPullRequest, 7)
 	commented.Change.Unfiltered = true
 	closedIssue := named("issues", "closed")
-	closedIssue.Change = moved(dashboard.FactIssueClosed, 3)
+	closedIssue.Change = withItem(moved(dashboard.FactIssueClosed, 3), dashboard.ItemIssueRow, 3)
 	reopenedIssue := named("issues", "reopened")
-	reopenedIssue.Change = moved(dashboard.FactIssueReopened, 3)
+	reopenedIssue.Change = withItem(moved(dashboard.FactIssueReopened, 3), dashboard.ItemIssueRow, 3)
 	run := named("check_run", "completed")
 	run.Class, run.CheckCommit = dashboard.EventClassCheck, sha
 	status := named("status", "")

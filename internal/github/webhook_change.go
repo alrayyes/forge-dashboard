@@ -65,12 +65,15 @@ type webhookBody struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
 		Title     string         `json:"title"`
+		Body      string         `json:"body"`
 		Labels    *webhookLabels `json:"labels"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
 		Number    int            `json:"number"`
 		Title     string         `json:"title"`
+		Body      string         `json:"body"`
+		State     string         `json:"state"`
 		Labels    *webhookLabels `json:"labels"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
@@ -285,8 +288,29 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	}
 	addNumbered(c, kind, number)
 	p.addStates(c, number, s)
+	p.carryItem(c)
 
 	return true
+}
+
+// carryItem hands over the description the delivery states, so the dialog opens
+// with no forge read. Comments, reactions and references are not in the event.
+// A deleted or transferred issue is carried as gone, so a copy held before is
+// not served.
+func (p *webhookBody) carryItem(c *dashboard.RepoChange) {
+	switch {
+	case p.PullRequest != nil:
+		c.Item = &dashboard.ItemDelivery{
+			Row: dashboard.ItemPullRequest, Number: p.PullRequest.Number, Body: p.PullRequest.Body,
+			At: unixOf(p.PullRequest.UpdatedAt),
+		}
+	case p.Issue != nil:
+		c.Item = &dashboard.ItemDelivery{
+			Row: dashboard.ItemIssueRow, Number: p.Issue.Number, Body: p.Issue.Body,
+			State: dashboard.IssueState(p.Issue.State), At: unixOf(p.Issue.UpdatedAt),
+			Gone: p.Action == "deleted" || p.Action == "transferred",
+		}
+	}
 }
 
 // subjectStates is what a delivery of a pull request or an issue says the
