@@ -497,6 +497,12 @@ describe('detailsOf: the state pill', () => {
     ).toBe('Budget spent');
   });
 
+  test('a nearly spent budget is not called spent', () => {
+    expect(
+      detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW).pill.label,
+    ).not.toBe('Budget spent');
+  });
+
   test('says a degraded forge with a warning tone', () => {
     const d = detailsOf(
       { forge: 'github', reachable: false, errorKind: 'upstream_error' },
