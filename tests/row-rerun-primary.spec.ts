@@ -3,9 +3,8 @@ import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // #5886: on a pull request with failing CI the server marks Rerun failed
-// primary. The row has no Rerun button (the pop-up and the pipeline dialog
-// have it), so it must draw what it drew with no primary: the Renovate
-// Cancel rebase or a locked Dependabot Rebase. A failing row never draws
+// primary, and the row draws it as its button. A Renovate Cancel rebase or a
+// locked Dependabot Rebase keeps the place instead. A failing row never draws
 // Merge, locked or not.
 //
 // No lower layer catches this. rowPrimaryAction has a unit test, but the bug
@@ -129,21 +128,56 @@ test.describe('a failing row whose primary is Rerun failed (#5886)', () => {
     await expect(row.getByRole('button', { name: /^Rerun/ })).toHaveCount(0);
   });
 
-  test('a row with Merge locked draws neither Merge nor Rerun', async ({
+  test('a row with Merge locked draws Rerun failed and no Merge', async ({
     page,
   }) => {
-    // Failing CI never draws Merge on the row (#4953), so this is the one
-    // case where nothing is the right answer.
     const row = await open(page, 'a-person', [
       mergeNeedsReview,
       { action: 'close' },
       rerun,
     ]);
-    await expect(row.getByRole('button', { name: ROW_ACTION })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: ROW_ACTION })).toHaveText([
+      'Rerun failed',
+    ]);
   });
 
-  test('a row with only Rerun failed draws no action', async ({ page }) => {
+  test('Rerun failed asks for the rerun and keeps focus', async ({ page }) => {
+    const asked: unknown[] = [];
+    await page.route('**/api/v1/pull-requests/rerun-checks', (route: Route) => {
+      asked.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    });
     const row = await open(page, 'a-person', [rerun]);
-    await expect(row.getByRole('button', { name: ROW_ACTION })).toHaveCount(0);
+    await row.getByRole('button', { name: 'Rerun failed' }).press('Enter');
+    const queued = row.getByRole('button', { name: 'Rerun queued' });
+    await expect(queued).toBeFocused();
+    await expect(queued).toHaveAttribute('aria-disabled', 'true');
+    expect(asked).toHaveLength(1);
+  });
+
+  test('a refused rerun says why on the row until dismissed', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/rerun-checks', (route: Route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'forge_rejected',
+          message: 'The token may not rerun',
+          error: 'The token may not rerun',
+        }),
+      }),
+    );
+    const row = await open(page, 'a-person', [rerun]);
+    await row.getByRole('button', { name: 'Rerun failed' }).click();
+    await expect(row.locator('.row-feedback-text')).toContainText(
+      "couldn't rerun the checks",
+    );
+    await row.getByRole('button', { name: /^Dismiss failure/ }).click();
+    await expect(row.locator('.row-feedback-text')).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: 'Rerun failed' }),
+    ).toBeVisible();
   });
 });
