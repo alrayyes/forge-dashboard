@@ -13,7 +13,8 @@
   } = $props();
 </script>
 
-<ol class="install-steps" aria-label="Setup, step 3 of 3">
+<!-- The role stays: Safari drops list semantics with list-style: none. -->
+<ol class="install-steps" role="list" aria-label="Setup, step 3 of 3">
   {#each ["Set up the app", "Sign in with GitHub"] as name (name)}
     <li class="done">
       <span class="marker" aria-hidden="true">

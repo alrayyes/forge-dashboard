@@ -57,6 +57,7 @@ async function expectNoAxeViolations(node: Element) {
 test('not installed: install is the next step, under a warning, as the solid button', async () => {
   const screen = await card();
 
+  await expect.element(steps(screen)).toHaveAttribute('role', 'list');
   const items = steps(screen).getByRole('listitem');
   await expect.poll(() => items.elements().length).toBe(3);
   await expect
@@ -105,6 +106,7 @@ const noList = [
   ['an installation ID in use', { githubAppInstallationId: 7 }, {}, {}],
   ['installations unreadable', {}, { installationsUnavailable: true }, {}],
   ['setup details failed', {}, {}, { factsFailed: true }],
+  ['came back unreadable', {}, {}, { installationsUnreadable: true }],
   ['setup details not loaded', {}, {}, { facts: null }],
   [
     'installed',

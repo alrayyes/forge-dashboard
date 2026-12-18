@@ -149,14 +149,6 @@
       ? githubInstall(facts.github, installRequested)
       : null,
   );
-  // A saved installation ID is used when sign-in finds none, so no step is
-  // missing then. A token isn't used while signed in.
-  const showSteps = $derived(
-    (install?.state === "not-installed" || install?.state === "waiting") &&
-      !factsFailed &&
-      settings.githubOAuthConfigured &&
-      settings.githubAppInstallationId === 0,
-  );
   // Waits for the setup details: a listing that has a saved installation by
   // now leaves nothing to say.
   const returnedUnreadable = $derived(
@@ -168,6 +160,15 @@
   );
   const unreadable = $derived(
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
+  );
+  // A saved installation ID is used when sign-in finds none, so no step is
+  // missing then. A token isn't used while signed in.
+  const showSteps = $derived(
+    (install?.state === "not-installed" || install?.state === "waiting") &&
+      !factsFailed &&
+      !unreadable &&
+      settings.githubOAuthConfigured &&
+      settings.githubAppInstallationId === 0,
   );
 </script>
 
