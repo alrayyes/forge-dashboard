@@ -927,6 +927,18 @@ and the cost are in
   browser's network tab and watch it call only this app's own routes
   (`/api/v1/...` and the static `/changelog.json`), never a forge — and that
   `/api/v1/settings` never echoes a forge token back, only whether one is set.
+- **The release dialog opens from the release a delivery stated.** A GitHub
+  `release` delivery carries the release itself, so `internal/github/webhook_change.go`
+  hands it on in `RepoChange.Release` and the aggregator holds it per
+  repository and tag, 256 at most, oldest first (`internal/dashboard/held_release.go`).
+  `GET /api/v1/releases/details?cached=true` answers from it with no forge read
+  and `current` set (`internal/api/release_details.go`), unless a live read
+  saved since is newer. Reactions are the one thing no event carries, so they
+  are empty until the live read. A later delivery for the tag replaces the
+  held release; a deletion, an unpublish, or a release left a draft or
+  pre-release holds a removal, which answers 404. Held releases live in memory
+  and go with a restart, and a forge that sends no release events holds none:
+  the kept read and the live read (`GetReleaseDetails`) answer as before.
 - **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
   itself can do far more to pull requests).**
   Authenticated the same way any other `/api/v1/*` route already
