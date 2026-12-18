@@ -263,7 +263,7 @@ for (const width of [390, 1280]) {
       allowedActions: [{ action: 'update_branch', blocked: STALE }],
     });
   const updateBranch = (page: Page) =>
-    row(page, 1).getByRole('button', { name: 'Update branch' });
+    row(page, 1).getByRole('button', { name: 'Update branch', exact: true });
 
   for (const [then, latest] of [
     ['is still listed', [pr(1, { behind: true })]],
