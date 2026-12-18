@@ -161,7 +161,19 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 
 		return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
 	}
-	w.fetch = c.fetcher(w, read)
+	live := c.fetcher(w, read)
+	w.fetch = func(ctx context.Context, s checkSubject, sig string, fresh bool) ([]dashboard.Check, *statusError) {
+		// A good kept copy is the list: no forge read until a delivery or a
+		// change of the row makes it a miss (#7886). A refresh asked for a
+		// read of its own, so it never takes the copy.
+		if !fresh && s.Kind == subjectPullRequest {
+			if kept, ok := keptPullRequestChecks(deps, s.Forge, s.FullName, s.Number); ok {
+				return kept.Checks, nil
+			}
+		}
+
+		return live(ctx, s, sig, fresh)
+	}
 	c.mu.Lock()
 	c.streams[id] = w
 	c.mu.Unlock()
