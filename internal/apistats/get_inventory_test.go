@@ -87,7 +87,7 @@ func isGetSite(dir string, call *ast.CallExpr) bool {
 			return false
 		}
 		root, ok := inner.X.(*ast.SelectorExpr)
-		if !ok || root.Sel.Name != "restClient" {
+		if !ok || (root.Sel.Name != "restClient" && root.Sel.Name != "hooksRestClient") {
 			return false
 		}
 
