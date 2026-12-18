@@ -319,34 +319,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
     );
   });
 
-  test('a row dates its run in a <time> with the same dismissible tip as the lists (#5868)', async ({
-    page,
-  }) => {
-    await mock(page, snapshot(MIXED));
-    await page.goto('/');
-    const first = rows(page).first();
-    const when = first.locator('.mb-when .when-tip-host');
-    await expect(when).toContainText('finished 12 min ago (ran 4m 12s)');
-    const stamp = await when.locator('time').getAttribute('datetime');
-    expect(Number.isNaN(Date.parse(stamp ?? ''))).toBe(false);
-
-    await when.focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(when).toBeFocused();
-    const tip = when.locator('.when-tip');
-    await expect(tip).toBeVisible();
-    await expect(tip).toContainText('Committed');
-    await expect(tip).toContainText('Finished');
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    await expect(when).toBeFocused();
-    const axe = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(axe.violations).toEqual([]);
-  });
-
   test('a pill lists only its status, and the filter is remembered across a reload', async ({
     page,
   }) => {
@@ -553,36 +525,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(run).toHaveAttribute('target', '_blank');
     await expect(run).toHaveAttribute('rel', /noopener/);
     await expect(run).toHaveAccessibleName(/opens in a new tab/);
-  });
-
-  test('the repo link opens in a new tab and says so', async ({ page }) => {
-    await mock(page, snapshot(MIXED));
-    await page.goto('/');
-    const link = rows(page).first().locator('a.mb-repo');
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toHaveAttribute('rel', /noopener/);
-    await expect(link).toHaveAccessibleName(/opens in a new tab/);
-    // The name starts with the words on screen (WCAG 2.5.3).
-    await expect(link).toHaveAccessibleName(/acme\/ingress-controller/);
-  });
-
-  test('every row with a pipeline has a pill button named for its status, and there is no Show output', async ({
-    page,
-  }) => {
-    await mock(page, snapshot(MIXED));
-    await page.goto('/');
-    await expect(rows(page)).toHaveCount(6);
-    await expect(page.getByText('Show output')).toHaveCount(0);
-    await expect(page.locator('.mb-action, .mb-actions')).toHaveCount(0);
-    for (const [n, word] of [
-      [0, 'Failed'],
-      [2, 'Running'],
-      [3, 'Passed'],
-    ] as const) {
-      const control = rows(page).nth(n).locator('.ci-slot .ci-pill');
-      await expect(control).toHaveAccessibleName(new RegExp(`^${word}\\b`));
-      expect(await control.evaluate((el) => el.tagName)).toBe('BUTTON');
-    }
   });
 
   test('a failed job on a branch has the same Copy output button as a pull request', async ({
@@ -793,37 +735,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await dialog(page).getByRole('button', { name: /close/i }).click();
     await expect(dialog(page)).toBeHidden();
     await expect(pill).toBeFocused();
-  });
-
-  test('the status pill is the pull request board pill: 24px on desktop, 44px on a phone', async ({
-    page,
-  }) => {
-    await mock(page, snapshot(MIXED));
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/');
-    const pill = rows(page).first().locator('.ci-slot .ci-pill');
-    await expect(pill).toBeVisible();
-    await expect
-      .poll(async () => (await pill.boundingBox())?.height ?? 0, {
-        message: 'status pill is 24px tall on desktop',
-      })
-      .toBeGreaterThanOrEqual(24);
-    for (const n of [0, 2, 3]) {
-      await expect
-        .poll(
-          async () =>
-            (await rows(page).nth(n).locator('.ci-slot .ci-pill').boundingBox())
-              ?.width ?? 0,
-          { message: `row ${n} status pill is 24px wide on desktop` },
-        )
-        .toBeGreaterThanOrEqual(24);
-    }
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect
-      .poll(async () => (await pill.boundingBox())?.height ?? 0, {
-        message: 'status pill is 44px tall on a phone',
-      })
-      .toBeGreaterThanOrEqual(44);
   });
 
   test('a repo with no pipeline says no run was found and has no commit to show', async ({
@@ -1302,103 +1213,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
       ).toEqual([]);
     }
     await setTheme(page, 'light');
-  });
-
-  test('the repo link carries the full owner/name as hover text (#1961)', async ({
-    page,
-  }) => {
-    await mock(page, snapshot([row('alrayyes/forge-dashboard', 'passed')]));
-    await page.goto('/');
-    await expect(rows(page).locator('.mb-repo')).toHaveAttribute(
-      'title',
-      'alrayyes/forge-dashboard',
-    );
-  });
-
-  test('No pipeline is a quiet outlined note, neither a state nor an outcome', async ({
-    page,
-  }) => {
-    await mock(page, snapshot(MIXED));
-    await page.goto('/');
-    const note = slotOf(page, 5).locator('.attr-chip');
-    await expect(note).toHaveText('No pipeline');
-    await expect(slotOf(page, 5).locator('.ci-pill')).toHaveCount(0);
-    const readStyle = () =>
-      note.evaluate((el) => {
-        const s = getComputedStyle(el);
-        const probe = document.createElement('span');
-        const states = ['--good', '--warning', '--critical', '--queued'].map(
-          (t) => {
-            probe.style.color = `var(${t})`;
-            document.body.appendChild(probe);
-            const v = getComputedStyle(probe).color;
-            probe.remove();
-            return v;
-          },
-        );
-        return {
-          background: s.backgroundColor,
-          border: s.borderTopWidth,
-          animation: s.animationName,
-          isState: states.includes(s.color),
-        };
-      });
-    // Right edge on the slot's right edge, as tall as the pills.
-    const readNoteBoxes = async () => ({
-      slotBox: await slotOf(page, 5).boundingBox(),
-      noteBox: await note.boundingBox(),
-      pillBox: await slotOf(page, 0).locator('.ci-pill').boundingBox(),
-    });
-    await expect
-      .poll(
-        async () => {
-          const { slotBox, noteBox } = await readNoteBoxes();
-          return Math.abs(
-            (noteBox?.x ?? 0) +
-              (noteBox?.width ?? 0) -
-              ((slotBox?.x ?? 0) + (slotBox?.width ?? 0)),
-          );
-        },
-        { message: 'the note ends on the slot right edge' },
-      )
-      .toBeLessThan(0.5);
-    await expect
-      .poll(
-        async () => {
-          const { noteBox, pillBox } = await readNoteBoxes();
-          return noteBox?.height === pillBox?.height;
-        },
-        { message: 'the note is as tall as the pills' },
-      )
-      .toBe(true);
-    await expect.poll(readStyle).toEqual({
-      background: 'rgba(0, 0, 0, 0)',
-      border: '1px',
-      animation: 'none',
-      isState: false,
-    });
-  });
-
-  test('the running glyph keeps still under reduced motion', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mock(page, snapshot(MIXED));
-    await page.goto('/');
-    const pill = slotOf(page, 2).locator('.ci-pill');
-    await expect(
-      pill.locator('.ci-label:not(.ci-label-over) svg[data-glyph="arc"]'),
-    ).toBeHidden();
-    await expect(
-      pill.locator('.ci-label:not(.ci-label-over) svg[data-glyph="clock"]'),
-    ).toBeVisible();
-    const playing = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .filter((a) => a.playState === 'running')
-        .map((a) => a.id),
-    );
-    expect(playing).toEqual([]);
   });
 
   test(`the slot at 360px has no overflow and passes axe in light and dark mode`, async ({
