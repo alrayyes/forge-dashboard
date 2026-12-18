@@ -188,7 +188,7 @@
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
-    markLanded,
+    createLiveRows,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -1226,12 +1226,12 @@
       offer: (change) => holds.offer(change),
       idle: () => rowFolds.draw(),
       paused: () => livePaused,
-      pointerOnList: () => holds.pointer.restsOnList(),
+      listHeld: () => holds.pullsHeld(),
       frozen: () => holds.freezes(),
       followDialog: (latest) => holds.followDialog(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
       refreshDialogChrome: () => boardDialog.refresh(),
-      cue: (changes) => markLanded(changes),
+      ...createLiveRows().pulls,
       answering: (forge) => carriedOverLock(dashboard.forges, forge) === null,
     });
     const prShown = prRows.shown;
@@ -1261,7 +1261,7 @@
       // Draws just these rows again, each where it stands.
       replaceRows: (items) =>
         issueList?.replace(items.map((item) => issuePart(item))),
-      cue: (changes) => markLanded(changes),
+      ...createLiveRows().issues,
     });
     const issueShown = issueRows.shown;
 

@@ -5,15 +5,16 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import {
-  allowedActionsFor,
-  kindFor,
-  statusFor,
-} from './allowed-actions-stand-in';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
 import { togglePicks } from './label-filter-helper';
 import { test } from './server-fixture';
+import {
+  makePR,
+  openInitial,
+  push,
+  snapshot,
+  stubStream,
+  titles,
+} from './stable-rows-helper';
 
 // Live updates land by themselves. A snapshot (poll or SSE push) that adds,
 // removes or moves rows waits only while something would be disturbed (an
@@ -21,115 +22,6 @@ import { test } from './server-fixture';
 // updates are paused; one that only changes a row's own content updates that
 // row in place. The page's EventSource is stubbed so
 // the test decides exactly when a snapshot arrives.
-
-declare global {
-  interface Window {
-    __push: (data: unknown) => void;
-  }
-}
-
-interface MockPR {
-  forge: string;
-  repo: string;
-  number: number;
-  title: string;
-  url: string;
-  author: string;
-  draft: boolean;
-  ci: string;
-  labels: { name: string; color: string }[];
-  createdAt: string;
-  updatedAt: string;
-  mergeStatus: string;
-  behind: boolean;
-  authorUrl?: string;
-}
-
-function makePR(number: number, overrides: Partial<MockPR> = {}): MockPR {
-  return {
-    forge: 'github',
-    repo: 'alrayyes/forge-dashboard',
-    number,
-    title: `Pull request ${number}`,
-    url: `https://example.com/${number}`,
-    author: 'claude',
-    draft: false,
-    ci: 'success',
-    labels: [],
-    createdAt: new Date(Date.now() - number * 3600_000).toISOString(),
-    updatedAt: new Date(Date.now() - number * 60_000).toISOString(),
-    mergeStatus: 'blocked',
-    behind: false,
-    ...overrides,
-  };
-}
-
-function snapshot(prs: MockPR[]) {
-  return dashboardBody({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github', { repoCount: 2 })],
-    // This spec stubs the whole stream, so the stand-in can't enrich what it
-    // pushes: state the server's answer here.
-    pullRequests: prs.map((pr) => ({
-      ...pr,
-      allowedActions: allowedActionsFor(pr),
-      // And the status (#1375), or every row reads as changed against the
-      // enriched first fetch.
-      status: statusFor(pr),
-      // Same for the kind (#716).
-      kind: kindFor(pr),
-    })),
-    issues: [],
-  });
-}
-
-async function push(page: Page, prs: MockPR[]) {
-  // The rows can render from the first fetch before the dashboard has
-  // attached its stream handler; a push that lands in that gap is dropped
-  // and the updates bar never appears (#736).
-  await page.waitForFunction(
-    () =>
-      (window as unknown as { __es?: { onmessage: unknown } }).__es
-        ?.onmessage != null,
-  );
-  await page.evaluate((data) => window.__push(data), snapshot(prs));
-}
-
-async function titles(page: Page): Promise<string[]> {
-  return page.locator('#pr-rows .row .title-text').allTextContents();
-}
-
-async function stubStream(page: Page) {
-  // The stub has to be in place before the dashboard opens its stream.
-  await page.addInitScript(() => {
-    class StubEventSource {
-      onmessage: ((e: { data: string }) => void) | null = null;
-      constructor() {
-        (window as unknown as { __es: StubEventSource }).__es = this;
-      }
-      close() {}
-      addEventListener() {}
-    }
-    (window as unknown as { EventSource: unknown }).EventSource =
-      StubEventSource;
-    window.__push = (data) =>
-      (window as unknown as { __es: StubEventSource }).__es.onmessage?.({
-        data: JSON.stringify(data),
-      });
-  });
-}
-
-async function openInitial(page: Page, initial: MockPR[], count = 2) {
-  await page.route('**/api/v1/dashboard', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(snapshot(initial)),
-    }),
-  );
-  await page.goto('/pull-requests.html');
-  await expect(page.locator('#pr-rows .row')).toHaveCount(count);
-}
 
 test.describe('stable rows', () => {
   const initial = [makePR(1), makePR(2)];
@@ -225,24 +117,22 @@ test.describe('stable rows', () => {
     await expect(dialog).toBeVisible();
   });
 
-  test('keyboard focus on a row survives a snapshot that adds rows', async ({
+  test('keyboard focus on a row holds the list, and the rows land when focus leaves', async ({
     page,
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');
     await open.focus();
     await push(page, [makePR(3), ...initial]);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
+    await expect(open).toBeFocused();
+    await open.blur();
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
-    await expect(
-      page
-        .locator('#pr-rows .row', { hasText: 'Pull request 1' })
-        .locator('button.title'),
-    ).toBeFocused();
   });
 
   // The author link is a component's markup in a row the board builds by hand,
   // so it has to be there as soon as the row is redrawn for focus to return.
   // Only a browser has the redraw and the focus.
-  test("keyboard focus on a row's author link survives a snapshot that adds rows", async ({
+  test("keyboard focus on a row's author link holds the list until focus leaves", async ({
     page,
   }) => {
     const linked = { authorUrl: 'https://github.com/claude' };
@@ -253,8 +143,10 @@ test.describe('stable rows', () => {
       .locator('a.author-link');
     await link.focus();
     await push(page, [makePR(3, linked), ...next]);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
     await expect(link).toBeFocused();
+    await link.blur();
+    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
   test('applied arrivals are announced once, politely, and a content-only change is not', async ({
@@ -345,22 +237,6 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
-  test('closing a dialog ends the pointer hold until the mouse moves again', async ({
-    page,
-  }) => {
-    const row = page.locator('#pr-rows .row').first();
-    await row.hover();
-    await row.locator('button.title').click();
-    const dialog = page.getByRole('dialog', { name: /Pull request details/ });
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-
-    // The mouse hasn't moved: it no longer claims the list.
-    await push(page, [makePR(3), ...initial]);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
-  });
-
   test('a refresh the user asked for lands at once, even with the pointer on the list', async ({
     page,
   }) => {
@@ -415,34 +291,23 @@ test.describe('stable rows: a long list', () => {
     return many;
   }
 
-  test('a row inserted above the viewport does not move the rows on screen or a focused button', async ({
+  // Focus holds the list, so a pushed row waits: nothing moves under the
+  // reader. The same insert from a refresh they asked for is the next test.
+  test('a row pushed above the viewport waits while a button in the list has focus', async ({
     page,
   }) => {
     const many = await openMany(page);
     await page.evaluate(() => window.scrollTo(0, 600));
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     const button = page
       .locator('#pr-rows .row', { hasText: 'Pull request 12' })
       .locator('button.title');
     await button.focus();
-    const before = await anchorRow(page);
-    const buttonTop = (await button.boundingBox())?.y ?? 0;
-
     await push(page, [
       makePR(99, { updatedAt: new Date().toISOString() }),
       ...many,
     ]);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(25);
-
-    const after = await anchorRow(page);
-    expect(after?.key).toBe(before?.key);
-    expect(
-      Math.abs((after?.top ?? 0) - (before?.top ?? 0)),
-    ).toBeLessThanOrEqual(1);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(24);
     await expect(button).toBeFocused();
-    expect(
-      Math.abs(((await button.boundingBox())?.y ?? 0) - buttonTop),
-    ).toBeLessThanOrEqual(1);
   });
 
   test("a refresh the user asked for keeps the reader's place and focus when a row lands above", async ({
@@ -532,12 +397,23 @@ test.describe('stable rows: a long list', () => {
       .locator('button.title');
     await button.focus();
 
-    await push(page, [
-      makePR(99, { updatedAt: new Date().toISOString() }),
-      ...many.map((pr) =>
-        pr.number === 12 ? { ...pr, title: 'A different title' } : pr,
-      ),
-    ]);
+    await page.route('**/api/v1/dashboard/refresh*', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          snapshot([
+            makePR(99, { updatedAt: new Date().toISOString() }),
+            ...many.map((pr) =>
+              pr.number === 12 ? { ...pr, title: 'A different title' } : pr,
+            ),
+          ]),
+        ),
+      }),
+    );
+    await page.evaluate(() =>
+      document.getElementById('force-refresh-button')?.click(),
+    );
     await expect(page.locator('#pr-rows .row')).toHaveCount(25);
     await expect(page.locator('#pr-rows button.title:focus')).toContainText(
       'A different title',

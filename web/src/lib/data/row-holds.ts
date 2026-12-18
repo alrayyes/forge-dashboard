@@ -7,7 +7,9 @@
 //     title) is updated where it stands, with no mark of its own; it never
 //     reorders or jumps the list;
 //   - rows added, removed or reordered apply in one render, unless the pointer
-//     rests on the list, in which case they wait and land the moment it leaves;
+//     rests on the list or a control in it has focus, in which case they wait
+//     and land the moment it leaves, as on the issue list; they glide in, out
+//     or along (#7897);
 //   - nothing is applied while an action is in flight, a menu or another modal
 //     is open, or updates are paused. A refresh the user asked for applies in
 //     full unless one of the first two holds.
@@ -27,6 +29,7 @@ import {
   type ListDiff,
 } from '../filters';
 import { choicesChange, landShown, shownList } from '../shown-list';
+import { type KeyChange, keyChange } from './key-change';
 
 export type Row = FilterableItem & {
   number: number;
@@ -48,6 +51,8 @@ type ListPage<T> = {
   // Rows whose content just landed in place, once they are drawn: the page
   // marks them (#7896).
   cue(changes: LandedChange<T>[]): void;
+  // Draws, and plays the rows that came, went or moved while it does (#7897).
+  glide(change: KeyChange, draw: () => void): void;
 };
 
 // A row that changed and is on screen with its new content: which fields
@@ -88,7 +93,9 @@ export type PullRowsPage<T> = ListPage<T> & {
   // Draws the shown list. keepPage false goes back to the first page.
   draw(keepPage: boolean): void;
   paused(): boolean;
-  pointerOnList(): boolean;
+  // The pointer rests on the list, or a control in it has focus: rows must not
+  // move under the reader.
+  listHeld(): boolean;
   // A row action is in flight, or another modal is open.
   frozen(): boolean;
   // Lets the open details dialog see the newest list, held or not, and
@@ -301,7 +308,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       cueLanded(page, diff.changed, before, next);
       return true;
     }
-    if (structural > 0 && !page.pointerOnList()) {
+    if (structural > 0 && !page.listHeld()) {
       // Only what the filters show is announced.
       const listed = (items: T[]) => items.filter((i) => page.listed(i));
       const shownDiff = diffItems(
@@ -313,7 +320,9 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       retireFailuresOfRemoved(next);
       list.shown.land(next);
       list.latest = null;
-      page.draw(true);
+      page.glide(keyChange(listed(before), listed(next)), () =>
+        page.draw(true),
+      );
       cueLanded(page, diff.changed, before, next);
       page.announce(shownDiff);
       return true;
@@ -404,6 +413,25 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     return changed.size > 0;
   }
 
+  // Structural landing: draws the new rows, with motion unless the user
+  // asked for the refresh.
+  function landStructural(
+    diff: ReturnType<typeof diffItems<T>>,
+    userAsked: boolean,
+    listed: (items: T[]) => T[],
+  ): void {
+    if (!userAsked) page.announce(diff);
+    const before = list.shown.items;
+    const next = list.latest as T[];
+    list.shown.land(next);
+    list.latest = null;
+    list.asked = false;
+    drawn = true;
+    if (userAsked) page.draw();
+    else page.glide(keyChange(listed(before), listed(next)), page.draw);
+    cueLanded(page, diff.changed, before, next);
+  }
+
   function settle(): boolean {
     if (!list.latest) return false;
     const userAsked = list.asked || list.shown.items.length === 0;
@@ -417,15 +445,7 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
       return settleUnseen(list.latest);
     const held = !userAsked && page.holds();
     if (!held && (structural > 0 || userAsked)) {
-      if (!userAsked) page.announce(diff);
-      const before = list.shown.items;
-      const next = list.latest;
-      list.shown.land(next);
-      list.latest = null;
-      list.asked = false;
-      drawn = true;
-      page.draw();
-      cueLanded(page, diff.changed, before, next);
+      landStructural(diff, userAsked, listed);
       return true;
     }
     return landContent(list.latest, diff.changed, structural);

@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { createCues, DURATION, easing } from './motion';
+import {
+  createCues,
+  DURATION,
+  EASE,
+  ENTER_DROP_PX,
+  easing,
+  MOTION_CAP,
+} from './motion';
 
 // An element as far as a cue touches it: attributes, custom properties and
 // a layout read that restarts a CSS animation.
@@ -54,6 +61,24 @@ describe('easing', () => {
   test('eases out normally and steps at once under reduced motion', () => {
     expect(easing(false)).toBe('cubic-bezier(0.2, 0, 0.2, 1)');
     expect(easing(true)).toBe('steps(1, end)');
+  });
+});
+
+describe('row motion numbers', () => {
+  test('a row enters over 250ms, leaves over 150ms and moves over 250ms', () => {
+    expect([DURATION.enter, DURATION.leave, DURATION.move]).toEqual([
+      250, 150, 250,
+    ]);
+  });
+
+  test('a joining row drops 6px, and more than 5 rows added or removed is too many', () => {
+    expect(ENTER_DROP_PX).toBe(6);
+    expect(MOTION_CAP).toBe(5);
+  });
+
+  test('entering eases out and leaving eases in', () => {
+    expect(EASE.out as string).toBe(easing(false));
+    expect(EASE.in).toBe('cubic-bezier(0.4, 0, 1, 1)');
   });
 });
 
