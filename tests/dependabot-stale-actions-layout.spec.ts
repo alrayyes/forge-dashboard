@@ -33,7 +33,7 @@ const SCENARIOS = {
   stale: {
     status: STALE,
     blocked: { merge: STALE, close: STALE, rebase: STALE, recreate: STALE },
-    words: /no action can run until it does/,
+    words: /no action can run/i,
   },
   held: {
     status: BEHIND,

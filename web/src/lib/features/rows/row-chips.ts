@@ -14,6 +14,7 @@ import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {
   EARLIER_DATA_LABEL,
+  EARLIER_ROW_WHY,
   isEarlierData,
   isEarlierRow,
   isSaidAbove,
@@ -322,8 +323,8 @@ export function createRowChips(page: RowChipsPage) {
   }
 
   // A row's marker for earlier data (#5127): two words on the row, the
-  // server's sentence for a screen reader. The notice above the list says
-  // it to everyone else. No icon: an empty one would leave a gap.
+  // reason for a screen reader. The notice above the list says it to
+  // everyone else. No icon: an empty one would leave a gap.
   function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
     const forges = page.forges();
     if (!isEarlierRow(item, forges)) return null;
@@ -336,8 +337,10 @@ export function createRowChips(page: RowChipsPage) {
       label: EARLIER_DATA_LABEL,
       stale: {
         forge: item.forge,
+        // The other way to be marked, a refused read, is in the past tense
+        // already.
         message: isEarlierData(item.status)
-          ? (item.status?.message ?? '')
+          ? EARLIER_ROW_WHY
           : page.stateClaim(item).earlier,
         id: earlierWhyId(item),
       },
