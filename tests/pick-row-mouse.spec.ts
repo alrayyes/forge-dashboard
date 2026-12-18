@@ -5,11 +5,10 @@ import { test } from './server-fixture';
 
 // The owner's report on #4093 after #4095: pressing a choice's name, picture
 // or the empty space beside it must tick it, in every pick filter (repo,
-// author, label) on every page that has them. These press at page
-// coordinates, as a hand does, not through the box: a mouse click on desktop,
-// a touch tap on a phone. The tap is the case #4095 missed: a touch moves
-// focus after pointerup, so a pointer-held flag was already clear when the
-// sheet took focus and the panel closed under the finger.
+// author, label). The spots, sizes and Space key are proved on the control in
+// web/src/lib/pick-row-press.component.ts, with real mouse and touch input.
+// What stays here is that the two pages that mount the filters (the list and
+// Insights) put a pressed name through to the page, on a desktop and a phone.
 
 function pr(repo: string, n: number, author = 'alice') {
   return {
@@ -87,7 +86,6 @@ async function rect(el: Locator) {
 const sizes = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'phone 390', width: 390, height: 844 },
-  { name: 'phone 360', width: 360, height: 740 },
 ] as const;
 const kinds = [
   { which: 'repo', first: 'alrayyes/app' },
@@ -95,7 +93,7 @@ const kinds = [
   { which: 'label', first: 'bug' },
 ] as const;
 
-const pages = ['/pull-requests.html', '/issues.html', '/insights.html'];
+const pages = ['/pull-requests.html', '/insights.html'];
 
 for (const size of sizes) {
   for (const kind of kinds) {
@@ -106,52 +104,24 @@ for (const size of sizes) {
           hasTouch: size.name !== 'desktop',
           isMobile: size.name !== 'desktop',
         });
-        // Label rows carry no picture, so there is no image to click.
-        const spots = [
-          'name',
-          ...(kind.which === 'label' ? [] : ['image']),
-          'space-right',
-          'row-left-edge',
-        ];
-        for (const spot of spots) {
-          test(`a real click on the ${spot} ticks it`, async ({ page }) => {
-            const host = await open(page, kind.which, path);
-            const row = host
-              .locator('.label-filter-option', {
-                hasText: kind.first,
-              })
-              .first();
-            const r = await rect(row);
-            const n = await rect(row.locator('.pick-name'));
-            let x = r.x + 2;
-            const y = r.y + r.height / 2;
-            if (spot === 'name') x = n.x + n.width / 2;
-            if (spot === 'image') {
-              const i = await rect(row.locator('.pick-image'));
-              x = i.x + i.width / 2;
-            }
-            if (spot === 'space-right') x = r.x + r.width - 6;
-            const input = row.getByRole('checkbox');
-            if (size.name === 'desktop') await page.mouse.click(x, y);
-            else await page.touchscreen.tap(x, y);
-            await expect(input).toBeChecked();
-            const button = host.locator('.label-filter-button').first();
-            // The panel stays open, and the pick is applied: the button no
-            // longer reads "All ...".
-            await expect(button).toHaveAttribute('aria-expanded', 'true');
-            await expect(button).not.toHaveText(/^All /);
-          });
-        }
-        test('Space on the focused row ticks it', async ({ page }) => {
+        test('a real press on the name ticks it', async ({ page }) => {
           const host = await open(page, kind.which, path);
           const row = host
-            .locator('.label-filter-option', {
-              hasText: kind.first,
-            })
+            .locator('.label-filter-option', { hasText: kind.first })
             .first();
-          await row.getByRole('checkbox').focus();
-          await page.keyboard.press('Space');
-          await expect(row.getByRole('checkbox')).toBeChecked();
+          const r = await rect(row);
+          const n = await rect(row.locator('.pick-name'));
+          const x = n.x + n.width / 2;
+          const y = r.y + r.height / 2;
+          const input = row.getByRole('checkbox');
+          if (size.name === 'desktop') await page.mouse.click(x, y);
+          else await page.touchscreen.tap(x, y);
+          await expect(input).toBeChecked();
+          const button = host.locator('.label-filter-button').first();
+          // The panel stays open, and the pick is applied: the button no
+          // longer reads "All ...".
+          await expect(button).toHaveAttribute('aria-expanded', 'true');
+          await expect(button).not.toHaveText(/^All /);
         });
       });
     }
