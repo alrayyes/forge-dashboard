@@ -14,7 +14,7 @@ const KEPT_TIMEOUT_MS = 3000;
 
 // The kept list, or undefined where there is none to draw: a 404 (nothing good
 // kept, or a forge that keeps none), any other failure, or a subject that is
-// not a pull request, or one that doesn't answer in time. Never an error, since the live read follows either way.
+// not a pull request, or one that doesn't answer in time. Never an error, since the check stream lists live only where no kept copy is good.
 export async function readKeptChecks(
   subject: Subject,
   fetcher: Fetcher = (url, init) => fetch(url, init),
