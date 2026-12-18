@@ -160,18 +160,11 @@ test.describe('Releases rows in the pull request row language (#5894)', () => {
     }) => {
       await page.setViewportSize(size);
       await open(page);
-      // The failed row draws no Rerun failed button yet (row-rerun-primary
-      // .spec.ts), so on a phone it has no action tier and is shorter. It
-      // joins the comparison when the row draws that button.
       const heights = await page
         .locator('#pr-rows > .row')
-        .evaluateAll((rows, phone) => {
-          const shown = phone
-            ? rows.filter((r) => !r.textContent?.includes('Failed'))
-            : rows;
-
-          return shown.map((r) => r.getBoundingClientRect().height);
-        }, size.width <= 760);
+        .evaluateAll((rows) =>
+          rows.map((r) => r.getBoundingClientRect().height),
+        );
       expect(
         Math.max(...heights) - Math.min(...heights),
         `heights ${heights.join(', ')}`,

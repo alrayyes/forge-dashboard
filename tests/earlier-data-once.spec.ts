@@ -256,6 +256,50 @@ for (const [name, down] of [
   });
 }
 
+for (const width of [390, 1280]) {
+  const behind = () =>
+    stale(1, {
+      behind: true,
+      allowedActions: [{ action: 'update_branch', blocked: STALE }],
+    });
+  const updateBranch = (page: Page) =>
+    row(page, 1).getByRole('button', { name: 'Update branch', exact: true });
+
+  for (const [then, latest] of [
+    ['is still listed', [pr(1, { behind: true })]],
+    ['has gone', []],
+  ] as const) {
+    test(`${width}px: a held row's locked button stops naming a recovered forge when the row ${then}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openStreamed(page, { forges: [outage()], prs: [behind()] });
+      await page.getByRole('switch', { name: 'Live updates' }).click();
+
+      await push(page, { forges: [up()], prs: [...latest] });
+
+      await expect(updateBranch(page)).toHaveAccessibleDescription(ROW_WHY);
+      await expect(updateBranch(page)).toHaveAttribute('aria-disabled', 'true');
+      await expectNoOverflow(page);
+      await expectAxeClean(page);
+    });
+  }
+
+  test(`${width}px: a held row's locked button says why while the forge is still down`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStreamed(page, { forges: [outage(), up()], prs: [behind()] });
+    await page.getByRole('switch', { name: 'Live updates' }).click();
+
+    await push(page, { forges: [outage(), up()], prs: [behind()] });
+
+    await expect(updateBranch(page)).toHaveAccessibleDescription(WHY);
+    await expectNoOverflow(page);
+    await expectAxeClean(page);
+  });
+}
+
 const markedThenNot = [
   ...Array.from({ length: 25 }, (_, i) => stale(i + 1)),
   pr(26),

@@ -13,6 +13,7 @@ import type {
 import {
   conflictWarnsAlone,
   rebaseBesideMergeWanted,
+  rerunOnRow,
   rowPrimaryAction,
   updateBranchBesidePrimary,
 } from './row-values.js';
@@ -31,6 +32,7 @@ export function createRowActionCell(page: {
   closeStepShown: (pr: PullRequestItem) => boolean;
   closeCell: Offer<HTMLElement>;
   updateBranchOffer: Offer<UpdateBranchOffer>;
+  rerunCell: Offer<HTMLElement>;
 }) {
   const dependabot = (pr: PullRequestItem) =>
     page.statusFix(pr) === 'dependabot_rebase'
@@ -50,9 +52,9 @@ export function createRowActionCell(page: {
 
   // The row's action column: the primary action (the same one the footer
   // lists first), or, with no primary and Merge locked, the greyed Merge with
-  // its reason. With neither, the row has no action; the rest are in the
-  // pop-up. Rerun failed counts as no primary (rowPrimaryAction). Update
-  // branch has its own cell (#6481).
+  // its reason. With neither, a primary Rerun failed is drawn, and else the
+  // row has no action; the rest are in the pop-up. Update branch has its own
+  // cell (#6481).
   function action(
     pr: PullRequestItem,
     settledRow: boolean,
@@ -72,7 +74,10 @@ export function createRowActionCell(page: {
         // The row draws a Close that is not yet asked, or refused, itself.
         return page.closeStepShown(pr) ? page.closeCell(pr) : null;
       case undefined:
-        return noPrimary(pr, mergeCell);
+        return (
+          noPrimary(pr, mergeCell) ??
+          (rerunOnRow(pr) ? page.rerunCell(pr) : null)
+        );
       default:
         return null;
     }
