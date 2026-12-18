@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.61.0](https://github.com/alrayyes/forge-dashboard/compare/v18.60.0...v18.61.0) (2026-12-18)
+
+
+### Features
+
+* **web:** explain a locked Update branch by the info button ([#7836](https://github.com/alrayyes/forge-dashboard/issues/7836)) ([ef1e1e4](https://github.com/alrayyes/forge-dashboard/commit/ef1e1e48c9c696e48ae3176b21c4ab6ff440ed26))
+
+
+### Bug Fixes
+
+* **web:** give every pull request its own element ids ([#7833](https://github.com/alrayyes/forge-dashboard/issues/7833)) ([e6e8d6d](https://github.com/alrayyes/forge-dashboard/commit/e6e8d6d3b232b7652ff75cfa87671d9c803368cc))
+
 ## [18.60.0](https://github.com/alrayyes/forge-dashboard/compare/v18.59.2...v18.60.0) (2026-12-18)
 
 
