@@ -671,7 +671,8 @@
       calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))
     );
     max-width: 100vw;
-    height: min(86vh, 900px);
+    height: 86vh;
+    height: 86dvh;
     max-height: 100%;
     border: 1px solid var(--border);
     border-radius: 14px;
