@@ -168,7 +168,7 @@ landscape-first-row.spec.ts,13.74,5,4,A,,2.7
 legal.spec.ts,23.166,13,6,C,web/src/lib/legal-back.test.ts,12.5
 linked-pill-progress.spec.ts,25.995,4,3,A,web/src/lib/linked-pill-model.test.ts,6.5
 linked-pull-request-pipeline.spec.ts,12.278,11,3,C,,8.9
-linked-pull-requests.spec.ts,8.674,14,5,C,web/src/lib/linked-pull-requests.test.ts,5.6
+linked-pull-requests.spec.ts,8.674,16,7,C,web/src/lib/linked-pull-requests.test.ts,4.9
 list-column-tightness.spec.ts,19.833,7,4,A,,8.5
 list-date-columns-root-font-size.spec.ts,19.989,6,4,A,,6.7
 live-control.spec.ts,29.616,16,7,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),16.7
