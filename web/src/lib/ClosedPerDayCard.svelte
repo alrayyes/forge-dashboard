@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { chartMotion } from "#lib/chart-motion.svelte.js";
+  import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
@@ -28,6 +30,7 @@
     period = $bindable(),
     now,
     showSkeleton,
+    view,
   }: {
     read: "loading" | "ready" | "failed";
     issues: ClosedIssue[];
@@ -38,6 +41,8 @@
     period: ClosePeriod;
     now: number;
     showSkeleton: boolean;
+    // The page's filters, so a change of them is told from a live update.
+    view: string;
   } = $props();
 
   const result = $derived(closedPerDay(issues, period, now, effectiveZone()));
@@ -58,6 +63,19 @@
   const day = $derived(result.days[selected]);
 
   const top = $derived(axisTop(result.maxCount));
+  const size = (count: number) => (count / top) * 100;
+  const motion = chartMotion(() => ({
+    view: `${period} ${view}`,
+    bars: Object.fromEntries(result.days.map((d) => [d.key, size(d.count)])),
+    texts: Object.fromEntries(
+      result.total === 0
+        ? []
+        : [
+            ["day", `${day.count} closed`],
+            ["typical", String(result.typical)],
+          ],
+    ),
+  }));
   // A date under the bar of each week back from today; four weeks apart at 90
   // days, where each week would not fit on a phone.
   const labelEvery = $derived(period > 30 ? 28 : 7);
@@ -127,11 +145,18 @@
         <dl class="cpd-figures" aria-live="polite">
           <div>
             <dt>{dayLabel(day.key)}</dt>
-            <dd>{day.count} closed</dd>
+            <dd>
+              <CountUp
+                value={`${day.count} closed`}
+                step={motion.text("day")}
+              />
+            </dd>
           </div>
           <div>
             <dt>Typical day</dt>
-            <dd>{result.typical}</dd>
+            <dd>
+              <CountUp value={result.typical} step={motion.text("typical")} />
+            </dd>
           </div>
         </dl>
         <div class="cpd-steps">
@@ -186,7 +211,7 @@
                 {#if d.count > 0}
                   <div
                     class="cpd-bar"
-                    style={`height: ${(d.count / top) * 100}%`}
+                    style={`height: ${motion.bar(d.key, size(d.count))}%`}
                   ></div>
                 {/if}
               </div>

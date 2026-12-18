@@ -1302,6 +1302,7 @@
     bind:period={closePeriod}
     {now}
     {showSkeleton}
+    view={JSON.stringify(scope)}
   />
 
   <ClosedPerDayCard
@@ -1313,6 +1314,7 @@
     bind:period={closePeriod}
     {now}
     {showSkeleton}
+    view={JSON.stringify(scope)}
   />
 
   <div class="card half">
