@@ -131,19 +131,26 @@ export function createRerunRun(page: RerunRunPage) {
     return row;
   }
 
+  // A refused rerun's line, which the list's row draws too.
+  function rerunLines(
+    key: string,
+    item = page.pulls().find((p) => prKey(p) === key),
+  ): HTMLElement[] {
+    const rerun = state[key];
+    if (rerun?.phase !== 'failed' || !item) return [];
+    return [
+      line(
+        item,
+        `Failed: couldn't rerun the checks: ${rerun.message}`,
+        rerun.details,
+        () => delete state[key],
+      ),
+    ];
+  }
+
   function failureLines(item: PullRequestItem): HTMLElement[] {
     const key = prKey(item);
-    const lines: HTMLElement[] = [];
-    const rerun = state[key];
-    if (rerun?.phase === 'failed')
-      lines.push(
-        line(
-          item,
-          `Failed: couldn't rerun the checks: ${rerun.message}`,
-          rerun.details,
-          () => delete state[key],
-        ),
-      );
+    const lines = rerunLines(key, item);
     for (const failures of [autoUpdateFailures, hideFailures])
       if (failures[key])
         lines.push(
@@ -162,5 +169,6 @@ export function createRerunRun(page: RerunRunPage) {
     evict,
     close,
     failureLines,
+    rerunLines,
   };
 }
