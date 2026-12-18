@@ -4,8 +4,8 @@
 //
 // Pull requests:
 //   - a row whose own content changed (CI, merge status, behind, labels,
-//     title) is updated where it stands and marked briefly; it never reorders
-//     or jumps the list;
+//     title) is updated where it stands, with no mark of its own; it never
+//     reorders or jumps the list;
 //   - rows added, removed or reordered apply in one render, unless the pointer
 //     rests on the list, in which case they wait and land the moment it leaves;
 //   - nothing is applied while an action is in flight, a menu or another modal
@@ -188,7 +188,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
   // open dialog shows, take their fresh data in place.
   function settleHeld(
     latest: T[],
-    changed: string[],
+    changed: Map<string, string[]>,
     dialogKey: string | null,
   ): boolean {
     const fresh = new Set(latest.map(itemKey));
@@ -197,7 +197,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
         .map(itemKey)
         .filter(
           (k) =>
-            (botResolved.has(k) || (k === dialogKey && changed.includes(k))) &&
+            (botResolved.has(k) || (k === dialogKey && changed.has(k))) &&
             fresh.has(k),
         ),
     );
@@ -220,13 +220,13 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
   // Only content changes land, each row where it stands.
   function landContent(
     latest: T[],
-    changed: string[],
+    changed: Map<string, string[]>,
     structural: number,
   ): boolean {
     const placed = inPlace(list.shown.items, latest);
     const next = restated(placed, latest);
     const moved =
-      changed.length > 0 || next.some((row, at) => row !== placed[at]);
+      changed.size > 0 || next.some((row, at) => row !== placed[at]);
     if (moved) {
       list.shown.land(next);
       page.draw(true);
@@ -345,17 +345,17 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
   // (held here) land when the hold lifts.
   function landContent(
     latest: T[],
-    changed: string[],
+    changed: Map<string, string[]>,
     structural: number,
   ): boolean {
-    if (changed.length > 0) {
+    if (changed.size > 0) {
       const next = inPlace(list.shown.items, latest);
-      const replaced = next.filter((i) => changed.includes(itemKey(i)));
+      const replaced = next.filter((i) => changed.has(itemKey(i)));
       list.shown.land(next);
       page.replaceRows(replaced);
     }
     if (structural === 0) list.latest = null;
-    return changed.length > 0;
+    return changed.size > 0;
   }
 
   function settle(): boolean {
@@ -367,7 +367,7 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     const diff = diffItems(listed(list.shown.items), listed(list.latest));
     const structural = diff.added + diff.removed + diff.moved;
 
-    if (structural === 0 && diff.changed.length === 0)
+    if (structural === 0 && diff.changed.size === 0)
       return settleUnseen(list.latest);
     const held = !userAsked && page.holds();
     if (!held && (structural > 0 || userAsked)) {
