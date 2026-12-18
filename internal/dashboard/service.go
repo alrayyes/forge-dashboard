@@ -1144,6 +1144,22 @@ func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBa
 	return KeptChecks{}, false
 }
 
+// branchChecksNumber stands for a default branch in the kept checks' key. No
+// pull request has number zero, so the two never share a copy.
+const branchChecksNumber = 0
+
+// KeepBranchChecks is KeepChecks for a repository's default branch. The basis
+// is the head commit of its row and a signature of that row.
+func (s *Service) KeepBranchChecks(forge Forge, repo string, basis CheckBasis, checks []Check, began time.Time) {
+	s.KeepChecks(forge, repo, branchChecksNumber, basis, checks, began)
+}
+
+// KeptBranchChecks is KeptChecks for a repository's default branch: the same
+// rules decide when the copy is good.
+func (s *Service) KeptBranchChecks(forge Forge, repo string, basis CheckBasis) (KeptChecks, bool) {
+	return s.KeptChecks(forge, repo, branchChecksNumber, basis)
+}
+
 // StartRead delegates to the Aggregator, see Aggregator.StartRead. If none is
 // running the read can't be vouched for.
 func (s *Service) StartRead(forge Forge, repo string, began time.Time) ReadStart {

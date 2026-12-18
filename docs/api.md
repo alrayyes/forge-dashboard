@@ -19,7 +19,9 @@ the last one, which never asks the forge and answers 404 where no kept copy is
 good (a minute old at most, nothing delivered for the head commit since, the
 board row unchanged; always a miss on Forgejo, which reports no status change).
 The check stream lists from the same copy while it is good and reads the forge
-only on a miss or a refresh,
+only on a miss or a refresh. It does the same for a default branch's checks,
+whose copy is good on the same terms, with the head commit of the Main branches
+row in place of a pull request's head,
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
 the same way (without release notes; for a number that is a pull request it
