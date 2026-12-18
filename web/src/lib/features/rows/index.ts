@@ -40,6 +40,7 @@ export {
   ALL_FIELDS,
   type RowFields,
   rowFields,
+  showForgePill,
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
 export { holderNote } from './row-values.js';

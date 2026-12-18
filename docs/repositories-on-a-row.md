@@ -3,7 +3,7 @@
 ## Logos
 
 A row, and the Repositories page, show a repository's own logo before its name
-when it has one. On Forgejo, that's the avatar set on the repository. On GitHub,
+if it has one. On Forgejo, that's the avatar set on the repository. On GitHub,
 it's the custom social preview image from the repository's settings, cropped
 to a small square. The card GitHub generates for a repository with no image is never
 shown, and neither is the owner's avatar.
@@ -14,6 +14,12 @@ host and scheme as the saved instance, or on Gravatar or Libravatar.
 On the Repositories page, a repository with no usable logo shows its initial in
 the same 16px box, so names line up. On a row the name is shown alone, since
 there's no room for the box. On a phone, the Repositories page leaves both out.
+
+## Forge mark
+
+Every row that names a repository, and the Audit log's target, leads with its
+forge's mark. A screen reader hears the forge's name. A forge with no mark
+keeps its name.
 
 ## Long repository names
 
@@ -34,16 +40,16 @@ name that fits has no hover text. Clicking it opens the pull request.
 
 A row leaves out a field the filters have already made the same on every row.
 This holds on Pull requests, Issues and a group's heading. Releases and Bots
-follow it, except that a Bots row always has its forge pill, because the pill
-says where a merge goes.
+follow it, except that a Bots row always has its forge mark, because the mark
+says where a merge goes. The Audit log follows it too.
 
-- **Forge pill:** shown while the rows in the list come from more than one forge.
-  With one forge in the rows, or the Forge filter on one, the rows have no pill.
+- **Forge mark:** shown while the rows in the list come from more than one forge.
+  With one forge in the rows, or the Forge filter on one, the rows have no mark.
 - **Repository name:** left off when the repo filter has exactly one repo ticked,
   and when the list is grouped by repo. The logo goes with it.
 - **Author:** left off when the author filter has exactly one author ticked.
 
-When a row has no repository name and no forge pill, the title takes their space
+When a row has no repository name and no forge mark, the title takes their space
 on a screen wider than a phone. The other columns stay where they are.
 
 A field left off isn't lost. The filter that settled it still shows the pick, and

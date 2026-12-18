@@ -3,6 +3,10 @@ import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
 import { FAILED_IMAGE_MS } from '#lib/avatar.js';
 import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
+import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
@@ -110,6 +114,7 @@ const rowOf = (el: Element, n: number) =>
   el.querySelector(`[data-issue-key$="#${n}"]`) as HTMLElement;
 
 afterEach(() => {
+  resetForgeCapabilities();
   now = 'at';
   opened.length = 0;
   cells.destroy();
@@ -357,6 +362,19 @@ test('an update elsewhere that throws leaves every row listed', async () => {
     window.removeEventListener('error', catchIt);
     await unmount(other);
   }
+});
+
+test('an issue row leads with the forge mark, named for a screen reader (#7860)', () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+  ]);
+  const el = host();
+  cells.issueList<LinkedPullRequest>(el).draw([row(issue(1))]);
+
+  const mark = rowOf(el, 1).querySelector('.repo .forge-mark-cell');
+  expect(mark?.querySelector('svg.forge-mark')).not.toBeNull();
+  expect(mark?.querySelector('.sr-only')?.textContent).toBe('GitHub');
+  expect(rowOf(el, 1).querySelector('.forge-badge')).toBeNull();
 });
 
 // A field the filters have settled is left off the row (#5857).
