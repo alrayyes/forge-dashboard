@@ -18,6 +18,8 @@
 // says the list is held, then lands by itself. A row whose own content changed
 // is replaced where it stands. A refresh the user asked for is never held, and
 // a snapshot that changes nothing renders nothing.
+
+import { restateRecovered } from '../earlier-data';
 import {
   diffItems,
   type FilterableItem,
@@ -186,12 +188,19 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
         ),
     );
     botResolved.clear();
-    if (settled.size > 0) {
-      list.shown.land(inPlace(list.shown.items, latest, (k) => settled.has(k)));
+    const before = list.shown.items;
+    const newest = new Map(latest.map((i) => [itemKey(i), i]));
+    // A held row stops saying its forge isn't answering once it has.
+    const next = inPlace(before, latest, (k) => settled.has(k)).map((row) =>
+      restateRecovered(row, newest.get(itemKey(row)) ?? row),
+    );
+    const moved = next.some((row, at) => row !== before[at]);
+    if (moved) {
+      list.shown.land(next);
       page.draw(true);
     }
     page.refreshDialogChrome();
-    return settled.size > 0;
+    return moved;
   }
 
   // Only content changes land, each row where it stands.

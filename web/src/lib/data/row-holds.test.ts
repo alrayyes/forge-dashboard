@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { EARLIER_ROW_WHY } from '../earlier-data';
 import { createIssueRows, createPullRows } from './row-holds';
 
 type Item = {
@@ -395,5 +396,69 @@ describe('issues', () => {
     expect(h.log).toEqual(['offer all', 'adopt']);
     expect(h.rows.waiting).toBe(false);
     expect(numbers(h.rows.raw)).toEqual([2, 3]);
+  });
+});
+
+// The server's sentence on a row it carried over, which stops being true once
+// the forge answers again (#7832).
+const SERVER_WHY = "The forge isn't answering yet.";
+const carried = {
+  code: 'forge_unreachable',
+  message: SERVER_WHY,
+  next: 'It updates when the forge answers.',
+};
+const stale = (n: number) => ({
+  ...item(n),
+  status: carried,
+  allowedActions: [{ action: 'merge', blocked: carried }],
+});
+const fresh = (n: number) => ({
+  ...item(n, 'renamed'),
+  allowedActions: [{ action: 'merge' }],
+});
+
+describe('held rows after their forge recovers', () => {
+  const held = () => {
+    const h = pulls();
+    h.ingest([stale(1)]);
+    h.state.paused = true;
+    return h;
+  };
+  const shown = (h: ReturnType<typeof pulls>) =>
+    h.rows.shown.items[0] as ReturnType<typeof stale>;
+
+  test('no longer say the forge is not answering, and stay held', () => {
+    const h = held();
+
+    h.ingest([fresh(1)]);
+
+    expect(shown(h).title).toBe('t1');
+    expect(shown(h).status).toEqual({
+      code: 'forge_unreachable',
+      message: EARLIER_ROW_WHY,
+    });
+    expect(shown(h).allowedActions[0].blocked).toEqual({
+      code: 'forge_unreachable',
+      message: EARLIER_ROW_WHY,
+    });
+    expect(h.log).toContain('draw keep');
+  });
+
+  test('keep the server sentence while the forge is still down', () => {
+    const h = held();
+
+    h.ingest([stale(1)]);
+
+    expect(shown(h).status.message).toBe(SERVER_WHY);
+    expect(h.log).not.toContain('draw keep');
+  });
+
+  test('are rewritten once, not on every later snapshot', () => {
+    const h = held();
+    h.ingest([fresh(1)]);
+
+    h.ingest([fresh(1)]);
+
+    expect(h.log).not.toContain('draw keep');
   });
 });

@@ -256,6 +256,39 @@ for (const [name, down] of [
   });
 }
 
+for (const width of [390, 1280]) {
+  test(`${width}px: a held row's details don't say a recovered forge isn't answering`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStreamed(page, { forges: [outage()], prs: [stale(1)] });
+    await page.getByRole('switch', { name: 'Live updates' }).click();
+    await push(page, { forges: [up()], prs: [pr(1)] });
+    await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
+
+    await title(page, 1).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(ROW_WHY);
+    await expect(dialog).not.toContainText("isn't answering");
+    await expectNoOverflow(page);
+    await expectAxeClean(page);
+  });
+
+  test(`${width}px: a held row's details say why while the forge is still down`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStreamed(page, { forges: [outage()], prs: [stale(1)] });
+    await page.getByRole('switch', { name: 'Live updates' }).click();
+    await push(page, { forges: [outage()], prs: [stale(1)] });
+
+    await title(page, 1).click();
+
+    await expect(page.getByRole('dialog')).toContainText(WHY);
+  });
+}
+
 const markedThenNot = [
   ...Array.from({ length: 25 }, (_, i) => stale(i + 1)),
   pr(26),
