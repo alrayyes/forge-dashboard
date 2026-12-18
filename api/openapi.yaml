@@ -6070,7 +6070,9 @@ paths:
         `list_failed`, `client_failed` or a failed sign-in or setup's
         `SetupErrorCode`, such as `apply_failed`. `attrs` names the provider and, where the step
         answered a request, its `request_id`, which can be the caller's own
-        `X-Request-Id`. `actor` is the account or `anonymous`, and absent when
+        `X-Request-Id`. A `forge_sign_in` whose callback
+        was read also has `attrs.issuer`, the `iss` it carried, cut to 200
+        bytes, or `none`. `actor` is the account or `anonymous`, and absent when
         no one took the step. It holds no code, state, token, credential id or
         address. An event for a 5xx answer has `severity` `error`, any other
         failure `warn`. Anything but `done` is recorded once every five minutes for

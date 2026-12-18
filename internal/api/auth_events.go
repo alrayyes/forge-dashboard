@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
@@ -102,7 +103,7 @@ func recordAuthFailure(ctx context.Context, deps Deps, step, provider, code stri
 	})
 }
 
-type authOutcome struct{ code, actor string }
+type authOutcome struct{ code, actor, issuer string }
 
 type authOutcomeKey struct{}
 
@@ -111,6 +112,27 @@ type authOutcomeKey struct{}
 func setAuthOutcome(ctx context.Context, code string) {
 	if o, ok := ctx.Value(authOutcomeKey{}).(*authOutcome); ok {
 		o.code = code
+	}
+}
+
+// maxIssuer bounds what an event keeps of an issuer, which is the caller's text.
+const maxIssuer = 200
+
+// setAuthIssuer keeps the issuer a forge's callback named (RFC 9207), "none"
+// when it named none, so the real values can be read after a sign-in.
+func setAuthIssuer(ctx context.Context, iss string) {
+	o, ok := ctx.Value(authOutcomeKey{}).(*authOutcome)
+	if !ok {
+		return
+	}
+
+	switch {
+	case iss == "":
+		o.issuer = "none"
+	case len(iss) > maxIssuer:
+		o.issuer = strings.ToValidUTF8(iss[:maxIssuer], "")
+	default:
+		o.issuer = iss
 	}
 }
 
@@ -186,6 +208,10 @@ func (deps Deps) authStep(step string, provider func(*http.Request) string, quie
 		attrs := map[string]string{"provider": provider(r)}
 		if requestID := w.Header().Get(requestIDHeader); requestID != "" {
 			attrs["request_id"] = requestID
+		}
+
+		if outcome.issuer != "" {
+			attrs["issuer"] = outcome.issuer
 		}
 
 		deps.authEvents.record(r.Context(), serverevent.Event{
