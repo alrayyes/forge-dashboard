@@ -1,5 +1,19 @@
 # Changelog
 
+## [18.59.2](https://github.com/alrayyes/forge-dashboard/compare/v18.59.1...v18.59.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **web:** keep a picked time zone over a late read ([#7827](https://github.com/alrayyes/forge-dashboard/issues/7827)) ([a92b246](https://github.com/alrayyes/forge-dashboard/commit/a92b24697979cd85486d8e7da22780f2c076503c))
+
+## [18.59.1](https://github.com/alrayyes/forge-dashboard/compare/v18.59.0...v18.59.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **api:** quiet the warnings a restart leaves ([#7825](https://github.com/alrayyes/forge-dashboard/issues/7825)) ([0cf48a3](https://github.com/alrayyes/forge-dashboard/commit/0cf48a38b85b468f878e9a671ecfdc8c795a9fde))
+
 ## [18.59.0](https://github.com/alrayyes/forge-dashboard/compare/v18.58.0...v18.59.0) (2026-12-18)
 
 

@@ -491,12 +491,12 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
      of that section's steps, restart included, and set the **Setup URL** with
      **Redirect on update** on, as it describes under **Installations**. Then
      choose **Connect GitHub** under **Settings, Connections**, sign in, and
-     choose **Install the app**. That link needs `GITHUB_APP_SLUG`; without it,
-     use **Install App** on the App's own settings page. GitHub sends your
-     browser back and the dashboard saves the installation, so there is no ID
-     to paste. If the App was installed before you signed in, signing in saves
-     the installation, and the card offers **Add or change repositories on
-     GitHub** instead.
+     choose **Install the app on GitHub**. That link needs
+     `GITHUB_APP_SLUG`; without it, use **Install App** on the App's own
+     settings page. GitHub sends your browser back and the dashboard saves the
+     installation, so there is no ID to paste. If the App was installed before
+     you signed in, signing in saves the installation, and the card offers **Add
+     or change repositories on GitHub** instead.
    - **Without sign-in**: choose **Install App**
      on the App's own settings page. Paste the installation ID into **GitHub App
      installation ID** under **Settings, Connections**, and save. The ID is the

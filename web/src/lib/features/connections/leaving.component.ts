@@ -172,7 +172,7 @@ for (const start of starts) {
 }
 
 for (const [link, over] of [
-  ['Install the app', {}],
+  ['Install the app on GitHub', {}],
   ['Add or change repositories on GitHub', installed],
 ] as const) {
   test(`"${link}" with unsaved changes warns and leaves only on Continue`, async () => {
@@ -202,7 +202,9 @@ for (const [link, over] of [
 
 test('an install link opened in another tab is not held back, as this page stays', async () => {
   const screen = await github(githubSignedIn, { unsaved });
-  const anchor = screen.getByRole('link', { name: 'Install the app' });
+  const anchor = screen.getByRole('link', {
+    name: 'Install the app on GitHub',
+  });
   let held: boolean | undefined;
   const watch = (e: Event) => {
     held = e.defaultPrevented;
@@ -225,7 +227,7 @@ test('an install link opened in another tab is not held back, as this page stays
 test('an install link does nothing while the page is writing', async () => {
   const screen = await github(githubSignedIn, { blocked: true });
 
-  await screen.getByRole('link', { name: 'Install the app' }).click();
+  await screen.getByRole('link', { name: 'Install the app on GitHub' }).click();
 
   expect(location.hash).toBe('');
   expect(sessionStorage.length).toBe(0);

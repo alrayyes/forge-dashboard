@@ -16,9 +16,12 @@ save to keep the one already saved.
 ## Link your account
 
 **Connect GitHub** takes you to GitHub and back. If the deployment has no App
-sign-in, the card says so. Signed in but not installed, the card links to
-**Install the app**. Once it is installed, the link reads **Add or change
-repositories on GitHub**. Both open in the same tab.
+sign-in, the card says so. Signed in but not installed, the card lists the steps,
+with **Install the app** marked **Next**, and warns that the board sees public
+repositories only until then. Press **Install the app on GitHub**. While an
+organization owner still has to approve the install, the step reads **Waiting for
+an owner**. Once it is installed, the link reads **Add or change repositories on
+GitHub**. Both open in the same tab.
 
 Signing in saves the installations your account already has. **Check again**
 retries if they couldn't be read, and also saves one GitHub lists for the first

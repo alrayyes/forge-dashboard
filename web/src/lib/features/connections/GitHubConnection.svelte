@@ -10,6 +10,7 @@
   import type { Disconnected } from "./disconnect.js";
   import type { CardView } from "./github-app.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
+  import InstallSteps from "./InstallSteps.svelte";
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
@@ -160,6 +161,15 @@
   const unreadable = $derived(
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
   );
+  // A saved installation ID is used when sign-in finds none, so no step is
+  // missing then. A token isn't used while signed in.
+  const showSteps = $derived(
+    (install?.state === "not-installed" || install?.state === "waiting") &&
+      !factsFailed &&
+      !unreadable &&
+      settings.githubOAuthConfigured &&
+      settings.githubAppInstallationId === 0,
+  );
 </script>
 
 <!-- The app the board signs in through, above the person's own sign-in. -->
@@ -243,6 +253,13 @@
   {/if}
 {:else if install}
   {@const unavailable = install.state === "unavailable"}
+  {#if showSteps}
+    <InstallSteps
+      waiting={install.state === "waiting"}
+      url={install.url}
+      onfollow={followInstall}
+    />
+  {/if}
   {#if installRequested}
     <p>
       Waiting for an organization owner to approve the install. After they
@@ -299,7 +316,7 @@
     {@render githubLink(install.url, "Add or change repositories on GitHub")}
   {:else if install.state === "suspended"}
     {@render githubLink(install.url, "Manage the app on GitHub")}
-  {:else if !unavailable}
+  {:else if !unavailable && !showSteps}
     {#if install.state === "not-installed"}
       <p>The app is not installed yet.</p>
     {/if}
