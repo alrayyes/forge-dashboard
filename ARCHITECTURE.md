@@ -939,7 +939,7 @@ and the cost are in
   pre-release holds a removal, which answers 404. Held releases live in memory
   and go with a restart, and a forge that sends no release events holds none:
   the kept read and the live read (`GetReleaseDetails`) answer as before.
-- **The pull request and issue dialogs open from the description a delivery
+- **The pull request and issue details open from the description a delivery
   stated.** A GitHub `pull_request` or `issues` delivery carries the body (and an
   issue's state), so `internal/github/webhook_change.go` hands it on in
   `RepoChange.Item` and the aggregator holds it per repository and number, 256
