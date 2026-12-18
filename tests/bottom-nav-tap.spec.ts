@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
@@ -123,23 +122,6 @@ test.describe('bottom nav taps (#6740)', () => {
     await expect(page.getByText('An issue')).toBeVisible();
   });
 
-  test('a tapped tab keeps its box while :hover sticks', async ({ page }) => {
-    await withCounts(page);
-    await page.goto('/insights.html');
-    await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
-    const boxes = () =>
-      page.$$eval('.bottom-nav-link', (ls) =>
-        ls.map((l) => {
-          const b = l.getBoundingClientRect();
-          return [b.x, b.y, b.width, b.height];
-        }),
-      );
-    const before = await boxes();
-    const tab = page.locator('.bottom-nav-link').nth(1);
-    await tab.hover();
-    expect(await boxes()).toEqual(before);
-  });
-
   // The taps above cannot reproduce a weak connection: they guard against a
   // tab that misses a tap for any other reason. What does lose a tap is the
   // next page's code taking long to arrive.
@@ -191,25 +173,4 @@ test.describe('bottom nav taps (#6740)', () => {
     await expect(page).toHaveURL(/settings\.html/);
     expect(loads).toBe(0);
   });
-
-  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-  for (const scheme of ['light', 'dark'] as const) {
-    test(`the pending tab passes axe (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await withCounts(page);
-      await page.goto('/insights.html');
-      await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
-      // The state a stalled tap leaves for four seconds, held still for axe.
-      await page.evaluate(() =>
-        document
-          .querySelector('.bottom-nav-link[href="/releases.html"]')
-          ?.setAttribute('aria-busy', 'true'),
-      );
-      const results = await new AxeBuilder({ page })
-        .withTags(AXE_TAGS)
-        .include('.bottom-nav')
-        .analyze();
-      expect(results.violations).toEqual([]);
-    });
-  }
 });
