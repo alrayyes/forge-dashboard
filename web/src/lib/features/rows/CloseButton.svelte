@@ -9,6 +9,7 @@ dialog's footer draws the button too, in a node of its own, from the same offer.
 -->
 <script lang="ts">
   import type { CloseOffer } from "#lib/offers.js";
+  import LockedReason from "./LockedReason.svelte";
   let { offer }: { offer: CloseOffer } = $props();
 
   const reasonId = $props.id();
@@ -62,7 +63,6 @@ dialog's footer draws the button too, in a node of its own, from the same offer.
       aria-disabled={offer.retry ? undefined : "true"}
       onclick={offer.retry}
       >{offer.retry ? "Retry" : label}</button
-    ><span class="row-action-locked-hint" aria-hidden="true">i</span
-    ><span class="row-action-reason" id={reasonId} role="tooltip">{offer.reason}</span
-    ></span
+    ><LockedReason id={reasonId} name={label} reason={offer.reason}
+    /></span
   >{/if}

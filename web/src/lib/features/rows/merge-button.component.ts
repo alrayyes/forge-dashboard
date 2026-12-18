@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type MergeOffer } from './index.js';
@@ -73,7 +73,9 @@ function setup() {
   return { draw, find, button: button as (n?: number) => HTMLButtonElement };
 }
 
-const classes = (el: Element) => [...el.children].map((c) => c.className);
+// A component's own style adds a hash class; it is not what is checked.
+const classes = (el: Element) =>
+  [...el.children].map((c) => c.className.replace(/ svelte-\w+/g, ''));
 
 afterEach(() => {
   cells.destroy();
@@ -265,7 +267,7 @@ test('a merge on its way is one pending button', () => {
   expect(confirm.getAttribute('aria-disabled')).toBe('true');
 });
 
-test('a locked one stays reachable, with its reason in a tip', () => {
+test('a locked one stays reachable, with its reason behind an info button', () => {
   const { draw, find, button } = setup();
 
   draw(row(1, { mergeAction: locked() }));
@@ -273,20 +275,42 @@ test('a locked one stays reachable, with its reason in a tip', () => {
   const wrap = find('.row-action-bar > .row-action-locked');
   expect(classes(wrap)).toEqual([
     'row-action',
-    'row-action-locked-hint',
-    'row-action-reason',
+    'row-action-reason-text',
+    'info',
   ]);
   expect(button().textContent).toBe('Merge');
   expect(button().type).toBe('button');
   expect(button().disabled).toBe(false);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  const reason = find('.row-action-reason');
+  const reason = find('.row-action-reason-text');
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
-  expect(reason.getAttribute('role')).toBe('tooltip');
   expect(reason.textContent).toBe('Checks are still running.');
-  expect(find('.row-action-locked-hint').getAttribute('aria-hidden')).toBe(
-    'true',
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe('Why Merge is locked');
+  expect(info.getAttribute('aria-expanded')).toBe('false');
+  expect(find('[role="status"]').textContent?.trim()).toBe('');
+  info.click();
+  flushSync();
+  expect(info.getAttribute('aria-expanded')).toBe('true');
+  expect(find('[role="status"]').textContent).toContain(
+    'Checks are still running.',
+  );
+});
+
+test('hovering a locked one opens nothing', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { mergeAction: locked() }));
+  find('.row-action-locked').dispatchEvent(
+    new MouseEvent('mouseover', { bubbles: true }),
+  );
+  flushSync();
+
+  expect(find('button.info-button').getAttribute('aria-expanded')).toBe(
+    'false',
   );
 });
 
@@ -340,7 +364,7 @@ test('a locked one that can be tried again is a live Retry', () => {
   expect(button().textContent).toBe('Retry');
   expect(button().getAttribute('aria-disabled')).toBeNull();
   expect(button().getAttribute('aria-describedby')).toBe(
-    find('.row-action-reason').id,
+    find('.row-action-reason-text').id,
   );
 });
 

@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type DependabotOffer } from './index.js';
@@ -100,7 +100,9 @@ function setup() {
   return { el, draw, find };
 }
 
-const classes = (el: Element) => [...el.children].map((c) => c.className);
+// A component's own style adds a hash class; it is not what is checked.
+const classes = (el: Element) =>
+  [...el.children].map((c) => c.className.replace(/ svelte-\w+/g, ''));
 
 afterEach(() => {
   cells.destroy();
@@ -206,17 +208,55 @@ test('a locked Rebase stays reachable and says why on hover', () => {
   const wrap = find('.row-action-bar > .row-action-locked');
   expect(classes(wrap)).toEqual([
     'row-action',
-    'row-action-locked-hint',
-    'row-action-reason',
+    'row-action-reason-text',
+    'info',
   ]);
   const button = wrap.querySelector('button') as HTMLButtonElement;
   expect(button.disabled).toBe(false);
   expect(button.getAttribute('aria-disabled')).toBe('true');
-  const reason = find('.row-action-reason');
+  const reason = find('.row-action-reason-text');
   expect(button.getAttribute('aria-describedby')).toBe(reason.id);
-  expect(reason.getAttribute('role')).toBe('tooltip');
   expect(reason.textContent).toBe('The token may not write here.');
-  expect(find('.row-action-locked-hint').textContent).toBe('i');
+  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
+  const info = find('button.info-button');
+  expect(info.getAttribute('aria-label')).toBe(
+    'Why Dependabot: Recreate is locked',
+  );
+  info.click();
+  flushSync();
+  expect(find('[role="status"]').textContent).toContain(
+    'The token may not write here.',
+  );
+});
+
+test('a locked Rebase that prints its note gets no info button', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { dependabot: split(locked({ printed: true }), null) }));
+
+  expect(find('.row-action-bar .info')).toBeNull();
+  expect(find('.row-action-bar .row-action-note')).not.toBeNull();
+});
+
+test('a locked item in the menu prints its reason with no info button or bubble', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { dependabot: split(open(), locked(), true) }));
+
+  const wrap = find('.split-button-menu > .row-action-locked');
+  expect(wrap.classList).toContain('row-action-locked-visible');
+  expect(classes(wrap)).toEqual(['row-action', 'row-action-note']);
+  expect(
+    wrap.querySelector('.info, [role="tooltip"], .row-action-locked-hint'),
+  ).toBeNull();
+  const button = wrap.querySelector('button') as HTMLButtonElement;
+  expect(button.getAttribute('role')).toBe('menuitem');
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(button.getAttribute('aria-describedby')).toBe(
+    (wrap.querySelector('.row-action-note') as HTMLElement).id,
+  );
+  expect(find('.split-button-menu').querySelectorAll('button')).toHaveLength(1);
 });
 
 test('a locked one the row already explains is described by that, and prints nothing', () => {
