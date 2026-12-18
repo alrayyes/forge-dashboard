@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.64.0](https://github.com/alrayyes/forge-dashboard/compare/v18.63.0...v18.64.0) (2026-12-18)
+
+
+### Features
+
+* **web:** label the top bar counters ([#7850](https://github.com/alrayyes/forge-dashboard/issues/7850)) ([5174eeb](https://github.com/alrayyes/forge-dashboard/commit/5174eeb254fe8022fc5cfac37d6bd4e976449bc9)), closes [#5869](https://github.com/alrayyes/forge-dashboard/issues/5869)
+
 ## [18.63.0](https://github.com/alrayyes/forge-dashboard/compare/v18.62.0...v18.63.0) (2026-12-18)
 
 
