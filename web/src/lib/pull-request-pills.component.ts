@@ -221,6 +221,13 @@ test('has no axe-core violations with both pills, a failing CI pill and a Forgej
   ]);
   expect(count('#pr-rows svg.forge-mark[data-mark="forgejo"]')).toBe(1);
   await expect
+    .element(
+      document.querySelector(
+        '#pr-rows svg.forge-mark[data-mark="forgejo"]',
+      ) as HTMLElement,
+    )
+    .toBeVisible();
+  await expect
     .element(document.querySelector('#pr-rows .ci-pill.failure') as HTMLElement)
     .toBeVisible();
   const { violations } = await axe.run(document, { runOnly: WCAG });
