@@ -5,6 +5,7 @@
 
 import type { CheckCounts } from './check-counts.js';
 import type { Retyped, Schema } from './data/api.js';
+import { domSafeId } from './data/pull-key.js';
 import { isKnownForge } from './forges';
 import { onPlainClick } from './in-app-links.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
@@ -359,10 +360,7 @@ export function missingNote(ref: PullRequestAddress) {
 
 /** A pill's id: stable across redraws, so a closed dialog finds it again. */
 export const linkedPillId = (issueKey: string, pr: LinkedPullRequest) =>
-  `linked-pill-${issueKey}-${pr.forge}-${pr.repo}-${pr.number}`.replace(
-    /[^A-Za-z0-9_-]/g,
-    '-',
-  );
+  `linked-pill-${domSafeId(`${issueKey}/${pr.forge}:${pr.repo}#${pr.number}`)}`;
 
 /**
  * The Related band's pills for one relation of an issue: names that lead with
