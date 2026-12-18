@@ -49,6 +49,7 @@ import {
   conflictShown,
   earlierWhyId,
   linkOutOf,
+  rerunOnRow,
   withoutAutoUpdateChip,
 } from './row-values.js';
 
@@ -245,7 +246,11 @@ export function createRowParts(page: RowPartsPage) {
     // and Update branch after them itself, so what is built here goes in
     // ahead of the Renovate one or after it.
     const controls = [merge ? null : rowAction, rebase];
-    return { armed, merge, controls };
+    // Whether the column holds Rerun failed: not when armed, nor when the
+    // forge is read only and there is no button to draw.
+    const rerun =
+      rerunOnRow(pr) && rowAction !== null && rowAction !== mergeAction;
+    return { armed, merge, controls, rerun };
   }
 
   // While the cancel runs the switch is busy and keeps its focus (#6508). An
@@ -458,7 +463,8 @@ export function createRowParts(page: RowPartsPage) {
         update,
         // A confirmed conflict or a stopped auto-merge has its one way out on
         // the forge's own page (#5886).
-        ...linkOutOf(pr, settledRow, armed, mergeBusy(pr)),
+        ...linkOutOf(pr, settledRow, armed, mergeBusy(pr), found.rerun),
+        rerun: found.rerun,
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci: ciPillProps(pr, true, true),
