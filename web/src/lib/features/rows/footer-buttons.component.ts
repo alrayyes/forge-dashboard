@@ -321,13 +321,18 @@ test('a locked Close prints its reason beside it, and Retry reaches the board', 
   buttons.destroy();
 });
 
-test('a locked Close with no note keeps its tip', () => {
+test('a locked Close with no note prints its reason, with no info button', () => {
   const buttons = createFooterButtons();
 
   const cell = buttons.close({ kind: 'locked', reason: 'Not now.' });
 
-  expect(cell.className).toBe('row-action-locked close-group');
-  expect(cell.querySelector('[role="tooltip"]')?.textContent).toBe('Not now.');
+  expect(cell.className).toBe(
+    'row-action-locked row-action-locked-visible close-group',
+  );
+  expect(cell.querySelector('.row-action-note-reason')?.textContent).toBe(
+    'Not now.',
+  );
+  expect(cell.querySelector('.info, [role="tooltip"]')).toBeNull();
   expect(cell.firstElementChild?.getAttribute('aria-disabled')).toBe('true');
   buttons.destroy();
 });

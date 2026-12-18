@@ -426,7 +426,8 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
 
     await row.getByRole('button', { name: CANCEL_NAME }).click();
 
-    const locked = row.getByRole('button', { name: CANCEL_NAME });
+    // Exact: the info button beside it is "Why <name> is locked".
+    const locked = row.getByRole('button', { name: CANCEL_NAME, exact: true });
     await expect(locked).toHaveAttribute('aria-disabled', 'true');
     await expect(locked).toHaveAccessibleDescription(
       /The token cannot edit this description/,

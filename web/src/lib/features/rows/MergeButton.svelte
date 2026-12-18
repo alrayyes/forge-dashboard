@@ -9,6 +9,7 @@ button stays focusable throughout. The details dialog's footer draws it too, in
 a node of its own, from the same offer.
 -->
 <script lang="ts">
+  import LockedReason from "./LockedReason.svelte";
   import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { MergeOffer } from "#lib/offers.js";
   let { offer }: { offer: MergeOffer } = $props();
@@ -119,7 +120,6 @@ a node of its own, from the same offer.
       aria-disabled={offer.retry ? undefined : "true"}
       onclick={offer.retry}
       >{offer.retry ? "Retry" : "Merge"}</button
-    ><span class="row-action-locked-hint" aria-hidden="true">i</span
-    ><span class="row-action-reason" id={reasonId} role="tooltip">{offer.reason}</span
-    ></span
+    ><LockedReason id={reasonId} name="Merge" reason={offer.reason}
+    /></span
   >{/if}
