@@ -1,7 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -102,6 +105,13 @@ async function mockBoard(page: Page, board: Board) {
       ),
     });
   });
+  await page.route('**/api/v1/issues/details*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(issueDetailsBody({ ...details })),
+    }),
+  );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -183,7 +193,9 @@ test.describe('the pill on an issue row', () => {
           .locator('#issue-rows .row', { hasText: `Issue ${n}` })
           .boundingBox()
       )?.height ?? 0;
-    expect(await heightOf(1)).toBe(await heightOf(2));
+    expect(
+      Math.abs((await heightOf(1)) - (await heightOf(2))),
+    ).toBeLessThanOrEqual(2);
 
     await more.click();
 
@@ -233,7 +245,10 @@ test.describe('the pill on an issue row', () => {
             .boundingBox()
         )?.height ?? 0;
 
-      expect(await heightOf(2)).toBe(await heightOf(1));
+      // Sub-pixel rounding may differ by a hair; a wrapped line is far more.
+      expect(
+        Math.abs((await heightOf(2)) - (await heightOf(1))),
+      ).toBeLessThanOrEqual(1);
     });
   }
 

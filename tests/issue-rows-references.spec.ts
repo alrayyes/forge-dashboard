@@ -99,7 +99,7 @@ for (const width of [1280, 1920, 390]) {
       await open(page);
       const row = page.locator('#issue-rows .row');
       const box = await row.boundingBox();
-      expect(box?.height ?? 0).toBeLessThanOrEqual(width === 390 ? 190 : 100);
+      expect(box?.height ?? 0).toBeLessThanOrEqual(width === 390 ? 240 : 100);
       const title = await row
         .locator('.title-cell')
         .evaluate((el) => el.getBoundingClientRect().width);

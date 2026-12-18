@@ -132,11 +132,14 @@ test.describe('the refs pill on a pull request row', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(refs(page, 1)).toHaveText('Refs #12');
+    await expect(refs(page, 1)).toHaveText('#12');
+    await expect(row(page, 1).locator('.linked-pr-lead').nth(1)).toHaveText(
+      'Refs',
+    );
     await expect(refs(page, 1)).toHaveAccessibleName(
       'Refs #12, references, does not close, opens the issue',
     );
-    await expect(closes(page, 1)).toHaveText('Closes #10');
+    await expect(closes(page, 1)).toHaveText('#10');
     await expect(refs(page, 2)).toHaveCount(0);
     // Drawn alike: the word is what tells them apart (#5073).
     for (const property of [
@@ -196,7 +199,7 @@ test.describe('the refs pill on a pull request row', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(refs(page, 1)).toHaveText('Refs alrayyes/other#4');
+    await expect(refs(page, 1)).toHaveText('alrayyes/other#4');
   });
 
   test('opens the issue dialog in place from the keyboard and returns focus on Escape', async ({
