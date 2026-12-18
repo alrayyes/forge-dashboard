@@ -174,7 +174,7 @@ test.describe('the pill on an issue row', () => {
     const more = page.getByRole('button', { name: /^1 more/ });
     await expect(more).toHaveText('+1');
     await expect(more).toHaveAccessibleName(
-      '1 more linked pull requests, opens the related list',
+      '1 more linked pull request, opens the related list',
     );
     // Many references take no more room than one.
     const heightOf = async (n: number) =>

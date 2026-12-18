@@ -160,7 +160,7 @@ export function linkedPillName(
   issueRepo: string,
   ci?: PillCi | null,
   relation: Relation = 'closes',
-  /** The word that leads the name in place of the relation's own ('Fixed by'). */
+  /** The word that leads the name in place of the relation's own ('Closed by'). */
   lead?: string,
 ) {
   const head = lead

@@ -104,7 +104,7 @@
         onopen={onOpenLinked}
         onmore={onOpenRelated}
         moreName={(count) =>
-          `${count} more linked pull requests, opens the related list`}
+          `${count} more linked pull ${count === 1 ? 'request' : 'requests'}, opens the related list`}
       /></div><div class="row-meta"><AuthorAndTimes
       {item}
       {fields}

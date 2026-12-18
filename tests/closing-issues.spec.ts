@@ -154,7 +154,7 @@ test.describe('the pill on a pull request row', () => {
     const more = page.getByRole('button', { name: /^1 more/ });
     await expect(more).toHaveText('+1');
     await expect(more).toHaveAccessibleName(
-      '1 more linked issues, opens the related list',
+      '1 more linked issue, opens the related list',
     );
   });
 

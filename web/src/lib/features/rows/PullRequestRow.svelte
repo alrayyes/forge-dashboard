@@ -125,7 +125,7 @@
         onopen={onOpenLinked}
         onmore={onOpenRelated}
         moreName={(count) =>
-          `${count} more linked issues, opens the related list`}
+          `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
       />{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes

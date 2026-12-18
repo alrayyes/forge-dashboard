@@ -8,7 +8,7 @@ import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import ItemPills from './ui/ItemPills.svelte';
 import type { PillRow } from './ui/pill-model.js';
 
-// The glyph in an issue row's Fixed by pill is an outline in the state's ink,
+// The glyph in an issue row's Closed by pill is an outline in the state's ink,
 // never the browser's default black fill (#7672, as #7371 in the nav).
 
 const REPO = 'alrayyes/app';
