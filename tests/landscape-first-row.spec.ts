@@ -296,7 +296,9 @@ const EXPECTED: Record<
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
-    header: 84,
+    // Six pixels taller again: each counter group's word sits under its
+    // numbers from 1280px (#5869).
+    header: 90,
     toolbar: 0,
     // Two pixels taller: the pills are 32px high (#4611).
     // And two pixels for the result bar (#4288).

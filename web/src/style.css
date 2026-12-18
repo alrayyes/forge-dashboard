@@ -815,6 +815,38 @@ header,
   }
 }
 
+/* A label says which page each counter opens, where there is room for the
+   words. Below that the link's name and tooltip say it. */
+.nav-label {
+  display: none;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+@media (width >= 1280px) {
+  .app-nav .nav-label {
+    display: block;
+    grid-column: 2;
+  }
+  /* The word sits under the numbers, as on the phone's tabs: beside them,
+     three digit counts would not fit on the brand's row. */
+  .app-nav .theme-toggle:has(.nav-label) {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    justify-items: center;
+    gap: 0 6px;
+    width: auto;
+    height: auto;
+    min-height: 40px;
+    padding: 1px 10px 1px 9px;
+    border-radius: 12px;
+    line-height: 1.15;
+  }
+  .app-nav .theme-toggle:has(.nav-label) > svg {
+    grid-row: span 2;
+  }
+}
+
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
    total takes its own line and the counts wrap beneath it (#1439). */
 .nav-pills.stacked {

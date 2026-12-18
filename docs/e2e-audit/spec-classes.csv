@@ -127,7 +127,7 @@ forge-health-budgets.spec.ts,5.515,7,4,A,ForgeHealth.stories.svelte (proven),2.4
 forge-odd-ids.spec.ts,2.394,6,0,C,,2.4
 forgejo-auto-merge.spec.ts,9.431,16,5,C,,6.5
 github-token-saved-hint.spec.ts,7.077,6,2,C,,4.7
-header-widths.spec.ts,9.434,12,2,C,,7.9
+header-widths.spec.ts,9.434,15,3,C,,7.5
 help.spec.ts,19.651,11,9,A,,3.6
 hidden-attribute-phone.spec.ts,4.97,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.151,5,3,A,,6.5
