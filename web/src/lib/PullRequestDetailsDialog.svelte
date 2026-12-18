@@ -1320,8 +1320,8 @@
   .details-dialog {
     width: min(720px, calc(100vw - 32px));
     max-width: 100vw;
-    max-height: min(90vh, 900px);
-    max-height: min(90dvh, 900px);
+    max-height: 90vh;
+    max-height: 90dvh;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -1361,8 +1361,9 @@
   @media (width > 480px) {
     .details-dialog[open] {
       margin: 4vh auto auto;
-      max-height: min(92vh, 900px);
-      max-height: min(92dvh, 900px);
+      margin-top: 4dvh;
+      max-height: 92vh;
+      max-height: 92dvh;
     }
   }
   /* The body takes its content's height and yields when the header and

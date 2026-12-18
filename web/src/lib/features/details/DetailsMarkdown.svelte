@@ -99,6 +99,11 @@
     overflow-wrap: anywhere;
     min-width: 0;
   }
+  /* Prose stays readable however wide the dialog is: at most 80 characters a
+     line (WCAG 1.4.8). Code, tables and images keep the full width. */
+  .markdown :global(:is(p, ul, ol, blockquote):not(:has(img, pre, table))) {
+    max-width: 65ch;
+  }
   .markdown :global(> :first-child) {
     margin-top: 0;
   }
