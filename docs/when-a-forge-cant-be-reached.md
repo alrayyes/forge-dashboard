@@ -18,9 +18,9 @@ The marker holds the full reason.
 Just after a restart the notice says instead that the dashboard is starting up
 and the rows are saved until the forge answers.
 
-When the forge answers again, the notice and the markers go, the actions come
-back, and a short message says "{forge} is reachable again, actions
-available".
+When the forge answers again, the notice and markers go (paused rows keep
+theirs), actions come back, and a short message says "{forge} is reachable
+again, actions available".
 
 ## The Forge status dialog
 

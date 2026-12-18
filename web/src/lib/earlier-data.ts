@@ -9,6 +9,11 @@ export const EARLIER_DATA_LABEL = 'Earlier data';
 // What the page header calls the app.
 const PRODUCT_NAME = 'Forge Board';
 
+// A marked row's own words for it. A held board keeps the marker after the
+// forge answers again, so they stay true then, unlike the server's (#5169).
+export const EARLIER_ROW_WHY =
+  "This may be an earlier answer, from while the forge wasn't answering. No action can run on this row until it updates.";
+
 // The server gives a row it carried over this status, with the sentence that
 // says why. A row waiting on something of its own has another code, and keeps
 // its words.

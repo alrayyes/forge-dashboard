@@ -190,13 +190,15 @@ describe('the earlier-data marker', () => {
       .attributeChips(item, true, true)
       .find((chip) => chip.name === 'earlier-data');
 
-  test('says what the server said, on the row only', () => {
+  // A held board keeps the marker after the forge answers again (#5169).
+  test('says why in words that stay true once the forge answers, on the row only', () => {
     const c = chips();
     expect(marker(c)).toMatchObject({
       label: 'Earlier data',
       stale: {
         forge: 'github',
-        message: 'Old data.',
+        message:
+          "This may be an earlier answer, from while the forge wasn't answering. No action can run on this row until it updates.",
         id: 'earlier-why-github-demo-owner-demo-repo-7',
       },
     });
