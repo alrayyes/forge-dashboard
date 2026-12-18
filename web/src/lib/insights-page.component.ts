@@ -69,12 +69,13 @@ async function open({
   issues = [] as object[],
   width = 1280,
   closed = undefined as Parameters<typeof serveClosed>[0] | undefined,
+  forges = [] as object[],
 } = {}) {
   if (closed) serveClosed(closed);
   await page.viewport(width, 844);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
-    forges: [],
+    forges,
     pullRequests,
     issues,
     repos: [],
@@ -934,4 +935,106 @@ test('a count going down stays anchored to its column, and left under a heading'
     vi.useRealTimers();
     now.mockRestore();
   }
+});
+
+// Rate-limit headroom: one row per forge, a gauge for each budget it reports.
+const budget = (
+  limit: number,
+  remaining: number,
+  extra: { secs?: number; pollCost?: object } = {},
+) => ({
+  limit,
+  remaining,
+  resetsAt: new Date(Date.now() + (extra.secs ?? 41 * 60) * 1000).toISOString(),
+  ...(extra.pollCost ? { pollCost: extra.pollCost } : {}),
+});
+const forgeRow = (forge: string, rateLimits: { name: string }[] = []) => ({
+  forge,
+  reachable: true,
+  repoCount: 3,
+  rateLimits,
+});
+const gauge = (forge: string, kind: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-forge="${forge}"] [data-rate-limit-kind="${kind}"]`,
+  );
+
+test('Rate-limit headroom shows remaining and limit for each budget a forge reports', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        { name: 'graphql', ...budget(5000, 4321) },
+        { name: 'rest', ...budget(5000, 4922) },
+      ]),
+    ],
+  });
+
+  const graphql = gauge('github', 'GraphQL');
+  const rest = gauge('github', 'REST');
+  expect(graphql?.textContent).toContain('4,321');
+  expect(graphql?.textContent).toContain('5,000');
+  expect(rest?.textContent).toContain('4,922');
+  expect(rest?.textContent).toContain('5,000');
+});
+
+test("Rate-limit headroom shows the last poll's point cost on GraphQL only (#440)", async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        {
+          name: 'graphql',
+          ...budget(5000, 4321, { pollCost: { state: 'known', points: 7 } }),
+        },
+        { name: 'rest', ...budget(5000, 4922) },
+      ]),
+    ],
+  });
+
+  expect(gauge('github', 'GraphQL')?.textContent).toContain(
+    'Last poll cost 7 points',
+  );
+  expect(gauge('github', 'REST')?.textContent).not.toContain('Last poll cost');
+});
+
+test('Rate-limit headroom never words an unknown poll cost as zero points', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [
+        {
+          name: 'graphql',
+          ...budget(5000, 4321, { pollCost: { state: 'unknown' } }),
+        },
+      ]),
+    ],
+  });
+
+  const text = gauge('github', 'GraphQL')?.textContent ?? '';
+  expect(text).toContain('4,321');
+  expect(text).not.toContain('Last poll cost');
+  // "5,000 points left" is right and ends in "0 points".
+  expect(text).not.toMatch(/\b0 points/);
+});
+
+test("Rate-limit headroom says a budget isn't reported, with no bar", async () => {
+  await open({ forges: [forgeRow('forgejo')] });
+
+  const row = document.querySelector<HTMLElement>('[data-forge="forgejo"]');
+  expect(row?.textContent).toContain('Not reported.');
+  expect(gauge('forgejo', 'GraphQL')).toBeNull();
+  expect(gauge('forgejo', 'REST')).toBeNull();
+  expect(row?.querySelector('.rate-limit-bar')).toBeNull();
+});
+
+test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from a low one', async () => {
+  await open({
+    forges: [
+      forgeRow('github', [{ name: 'rest', ...budget(5000, 0, { secs: 90 }) }]),
+    ],
+  });
+
+  const rest = gauge('github', 'REST');
+  expect(rest?.className).toMatch(/rl-exhausted/);
+  expect(rest?.querySelector('.rate-limit-reset')?.textContent).toContain(
+    'Rate limit exceeded',
+  );
 });
