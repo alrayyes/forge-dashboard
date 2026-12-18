@@ -1178,6 +1178,14 @@ func (s *Service) KeepDetails(forge Forge, repo string, number int, start ReadSt
 	}
 }
 
+// CompareThread delegates to the Aggregator, see Aggregator.CompareThread. A
+// no-op if none is running.
+func (s *Service) CompareThread(forge Forge, repo string, number int, start ReadStart, comments []DetailsComment, truncated bool) {
+	if agg := s.aggregator(); agg != nil {
+		agg.CompareThread(forge, repo, number, start, comments, truncated)
+	}
+}
+
 // DetailsCurrent delegates to the Aggregator, see Aggregator.DetailsCurrent.
 // False if none is running.
 func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt time.Time) bool {

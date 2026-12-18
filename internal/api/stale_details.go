@@ -20,10 +20,12 @@ import (
 // forge refused, or an item it says is gone, stays the error: those aren't a
 // forge that can't be read. With cachedOnly set the forge isn't asked at all:
 // the kept read, or a 404 where none is kept, so a dialog can show something
-// the moment it opens.
+// the moment it opens. thread, where given, says which comments a read lists,
+// so a whole thread is compared with the comments held from deliveries.
 func readDetails[T any](
 	ctx context.Context, deps Deps, ref settings.DetailsRef, cachedOnly bool,
 	freshness func(*T) *dashboard.DetailsFreshness, fetch func() (T, *statusError),
+	thread ...func(T) ([]dashboard.DetailsComment, bool),
 ) (T, *statusError) {
 	var zero T
 	if cachedOnly {
@@ -48,6 +50,13 @@ func readDetails[T any](
 		}
 
 		return zero, serr
+	}
+
+	if len(thread) > 0 {
+		if n, isRow := detailsRow(ref); isRow {
+			comments, truncated := thread[0](details)
+			deps.Service.CompareThread(dashboard.Forge(ref.Forge), ref.Repo, n, start, comments, truncated)
+		}
 	}
 
 	now := time.Now().UTC()

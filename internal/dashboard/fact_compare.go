@@ -56,6 +56,9 @@ type Comparison struct {
 	// Row is the kind of row compared, and Number its pull request, if it is one.
 	Row    ItemKindRow
 	Number int
+	// Field names what was compared, for a comparison that isn't of the fact's own
+	// time or state: the ids or the count of a thread's comments.
+	Field string
 	// Base is set when the commit compared is the pull request's base, not its
 	// head.
 	Base bool
@@ -448,6 +451,9 @@ func pushOutcomes(compared []Comparison, base bool) []Comparison {
 
 // comparisonKeys is every count c belongs to.
 func comparisonKeys(c Comparison) []comparisonKey {
+	if c.Field != "" {
+		return []comparisonKey{{c.Fact.Forge, factCommentList}}
+	}
 	if c.Fact.Kind == FactComment && c.Row == ItemIssueRow {
 		return []comparisonKey{{c.Fact.Forge, factIssueComment}}
 	}

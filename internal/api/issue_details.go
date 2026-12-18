@@ -44,6 +44,8 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 		}
 
 		return shapeIssueDetails(details, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), fullName, number), nil
+	}, func(d dashboard.IssueDetails) ([]dashboard.DetailsComment, bool) {
+		return d.Comments, d.CommentsTruncated
 	})
 	if serr != nil {
 		return dashboard.IssueDetails{}, serr

@@ -79,8 +79,12 @@ each; their specs are written when the ticket starts.
       into facts and apply reaches the rows. A submitted review's verdict and a
       new comment's time are compared with later reads and recorded, and so is
       a thread opened again. A proven pull request comment dates its row from the
-      delivery. Left: show the other kinds, and mark what they don't state
-      doubtful, once the comparison record proves them reliable.
+      delivery. Each comment fact also names the comment: its id, author, body,
+      time, and kind. The conversation comments of a thread are held from them,
+      and a full read of the thread is compared with them by ids and count, and
+      recorded as `commentList` (#7908). Left: show the other kinds, and mark
+      what they don't state doubtful, once the comparison record proves them
+      reliable. Serving held comments is the next slice of #7908.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits

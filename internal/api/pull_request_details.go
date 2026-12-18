@@ -48,6 +48,8 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 		linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))
 
 		return details, nil
+	}, func(d dashboard.PullRequestDetails) ([]dashboard.DetailsComment, bool) {
+		return d.Comments, d.CommentsTruncated
 	})
 }
 
