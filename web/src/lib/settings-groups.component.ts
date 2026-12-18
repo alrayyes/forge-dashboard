@@ -75,12 +75,17 @@ async function open(hash = '', width = 1280) {
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [
-      { forge: 'github', reachable: true, repoCount: 1, capabilities: {} },
+      {
+        forge: 'github',
+        reachable: true,
+        repoCount: 1,
+        capabilities: { label: 'GitHub' },
+      },
       {
         forge: 'forgejo',
         reachable: true,
         repoCount: 1,
-        capabilities: { autoMergeManager: 'app' },
+        capabilities: { label: 'Forgejo', autoMergeManager: 'app' },
       },
     ],
     pullRequests: [],
@@ -113,7 +118,9 @@ const shown = (e: Element) => (e as HTMLElement).offsetParent !== null;
 const headings = () =>
   [...document.querySelectorAll('h2')]
     .filter(shown)
-    .map((h) => h.textContent?.trim().toLowerCase());
+    .map((h) => h.textContent?.trim());
+const cardHeading = (name: string) =>
+  page.getByRole('heading', { level: 2, name, exact: true });
 const groupLink = (label: string) =>
   [
     ...document.querySelectorAll<HTMLAnchorElement>(
@@ -129,10 +136,10 @@ const current = () => [
 test('opens on Display with no hash, and an unknown hash does the same', async () => {
   for (const hash of ['', '#nonsense']) {
     const screen = await open(hash);
-    expect(headings()).toContain('appearance');
+    expect(headings()).toContain('Appearance');
     expect(document.title).toMatch(/^Settings/);
     expect(groupLink('Display').getAttribute('aria-current')).toBe('page');
-    expect(headings()).not.toContain('github');
+    expect(headings()).not.toContain('GitHub');
     expect(el('.settings-header h1').textContent?.trim()).toBe('Settings');
     await screen.unmount();
   }
@@ -143,13 +150,9 @@ test('each group shows its own cards and none of the others', async () => {
   for (const g of GROUPS) {
     await userEvent.click(groupLink(g.label));
     await expect.poll(() => window.location.hash).toBe(`#${g.id}`);
-    // The forge's name in the Forgejo auto-merge heading comes from the read's
-    // forge id, so headings compare without case.
-    await expect
-      .poll(headings)
-      .toEqual(expect.arrayContaining(g.cards.map((c) => c.toLowerCase())));
-    for (const name of g.absent)
-      expect(headings()).not.toContain(name.toLowerCase());
+    for (const name of g.cards)
+      await expect.poll(() => cardHeading(name).query()).not.toBeNull();
+    for (const name of g.absent) expect(cardHeading(name).query()).toBeNull();
     expect(groupLink(g.label).getAttribute('aria-current')).toBe('page');
     expect(current()).toHaveLength(1);
   }
@@ -163,24 +166,24 @@ test('there is no Sharing group, and an old #sharing link opens Display', async 
       /sharing/i.test(a.textContent ?? ''),
     ),
   ).toHaveLength(0);
-  expect(headings()).not.toContain('shared with you');
+  expect(headings()).not.toContain('Shared with you');
 });
 
 test('hashchange, back and forward move between groups', async () => {
   await open();
   await userEvent.click(groupLink('Connections'));
-  await expect.poll(headings).toContain('github');
+  await expect.poll(headings).toContain('GitHub');
   await userEvent.click(groupLink('Behaviour'));
-  await expect.poll(headings).toContain('issues');
+  await expect.poll(headings).toContain('Issues');
 
   history.back();
-  await expect.poll(headings).toContain('github');
-  expect(headings()).not.toContain('issues');
+  await expect.poll(headings).toContain('GitHub');
+  expect(headings()).not.toContain('Issues');
   history.forward();
-  await expect.poll(headings).toContain('issues');
+  await expect.poll(headings).toContain('Issues');
 
   window.location.hash = '#api-tokens';
-  await expect.poll(headings).toContain('api tokens');
+  await expect.poll(headings).toContain('API tokens');
 });
 
 test('Behaviour says what the closes and refs pills mean, and passes axe', async () => {
@@ -252,7 +255,7 @@ test('360px: all five groups are reachable, 44px high, with no sideways scroll',
     expect(box.right).toBeLessThanOrEqual(window.innerWidth);
   }
   await userEvent.click(groupLink('Integrations and security'));
-  await expect.poll(headings).toContain('passkeys');
+  await expect.poll(headings).toContain('Passkeys');
   expect(
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   ).toBeLessThanOrEqual(0);

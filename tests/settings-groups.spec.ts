@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // Settings is five groups, one shown at a time, the choice in the URL hash.
