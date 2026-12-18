@@ -1,5 +1,16 @@
 # Changelog
 
+## [18.63.0](https://github.com/alrayyes/forge-dashboard/compare/v18.62.0...v18.63.0) (2026-12-18)
+
+
+### Features
+
+* **api:** add get_issue_details and get_release_details MCP tools ([#7859](https://github.com/alrayyes/forge-dashboard/issues/7859)) ([f478796](https://github.com/alrayyes/forge-dashboard/commit/f47879612d958d4eb846dd01c21af7223d68c393))
+* **web:** explain a locked split rebase by the info button ([#7855](https://github.com/alrayyes/forge-dashboard/issues/7855)) ([afb7a09](https://github.com/alrayyes/forge-dashboard/commit/afb7a09160a293f48dff95c29b7f9321cf13c5fe))
+* **web:** give the title a repo column the filters have emptied ([#7852](https://github.com/alrayyes/forge-dashboard/issues/7852)) ([a8b1bdd](https://github.com/alrayyes/forge-dashboard/commit/a8b1bdd85d690c460b2b55fa4069b9a0dc4a5947))
+* **web:** grow and count up Time to close and Closed per day on Insights ([#7849](https://github.com/alrayyes/forge-dashboard/issues/7849)) ([5516d89](https://github.com/alrayyes/forge-dashboard/commit/5516d89d7c7ec34160e3f7132bc17c773f1e840e))
+* **web:** let dialogs use tall screens ([#7853](https://github.com/alrayyes/forge-dashboard/issues/7853)) ([bcb2392](https://github.com/alrayyes/forge-dashboard/commit/bcb23924d4ec70b83c16cbef40093e97b93d274b)), closes [#5220](https://github.com/alrayyes/forge-dashboard/issues/5220)
+
 ## [18.62.0](https://github.com/alrayyes/forge-dashboard/compare/v18.61.1...v18.62.0) (2026-12-18)
 
 
