@@ -106,6 +106,7 @@ test('prose has at most 80 characters a line while code spans the body', async (
       `- ${SENTENCE.repeat(3)}`,
       `> ${SENTENCE.repeat(3)}`,
       '```\nshort\n```',
+      `1. ${SENTENCE.repeat(3)}\n2. Then run:\n   \`\`\`\n   make\n   \`\`\``,
     ].join('\n\n'),
   );
   const markdown = dialogEl().querySelector('.markdown') as HTMLElement;
@@ -114,6 +115,9 @@ test('prose has at most 80 characters a line while code spans the body', async (
     expect(lengths.length, `${tag} wraps`).toBeGreaterThan(1);
     expect(Math.max(...lengths), `${tag} line`).toBeLessThanOrEqual(80);
   }
+  // A code block in one item leaves the others capped.
+  const step = markdown.querySelector('ol > li') as Element;
+  expect(Math.max(...lineLengths(step))).toBeLessThanOrEqual(80);
   const code = markdown.querySelector('pre') as HTMLElement;
   expect(code.getBoundingClientRect().width).toBeCloseTo(
     markdown.getBoundingClientRect().width,
