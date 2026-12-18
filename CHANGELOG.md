@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.68.0](https://github.com/alrayyes/forge-dashboard/compare/v18.67.0...v18.68.0) (2026-12-18)
+
+
+### Features
+
+* **web:** mark the rows and pills a live update changed ([#7909](https://github.com/alrayyes/forge-dashboard/issues/7909)) ([32b457e](https://github.com/alrayyes/forge-dashboard/commit/32b457ea4a14cd044759c47c5345dece97d3c939))
+
 ## [18.67.0](https://github.com/alrayyes/forge-dashboard/compare/v18.66.0...v18.67.0) (2026-12-18)
 
 
