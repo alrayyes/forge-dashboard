@@ -200,7 +200,7 @@ export function installAllowedActionsStandIn(
 
   // Mocked responses to the dashboard fetch and the refresh POST.
   const realFetch = window.fetch.bind(window);
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const res = await realFetch(input, init);
     const url =
       typeof input === 'string'
@@ -217,7 +217,7 @@ export function installAllowedActionsStandIn(
       statusText: res.statusText,
       headers: res.headers,
     });
-  };
+  }) as typeof fetch;
 
   // Snapshots a spec pushes by calling the stream's handler directly.
   Object.defineProperty(EventSource.prototype, 'onmessage', {
