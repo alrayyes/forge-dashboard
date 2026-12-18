@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
@@ -102,7 +104,7 @@ func recordAuthFailure(ctx context.Context, deps Deps, step, provider, code stri
 	})
 }
 
-type authOutcome struct{ code, actor string }
+type authOutcome struct{ code, actor, issuer string }
 
 type authOutcomeKey struct{}
 
@@ -112,6 +114,41 @@ func setAuthOutcome(ctx context.Context, code string) {
 	if o, ok := ctx.Value(authOutcomeKey{}).(*authOutcome); ok {
 		o.code = code
 	}
+}
+
+// maxIssuer bounds what an event keeps of an issuer, which is the caller's text.
+const maxIssuer = 200
+
+// setAuthIssuer keeps the issuer a forge's callback named (RFC 9207), so the
+// real values can be read after a sign-in: "none" when it named none, and
+// "other" for anything not shaped like one. Anyone can write the parameter.
+func setAuthIssuer(ctx context.Context, iss string) {
+	o, ok := ctx.Value(authOutcomeKey{}).(*authOutcome)
+	if !ok {
+		return
+	}
+
+	switch {
+	case iss == "":
+		o.issuer = "none"
+	case isIssuer(iss):
+		o.issuer = iss
+	default:
+		o.issuer = "other"
+	}
+}
+
+// isIssuer says whether iss is a short http(s) address of visible ASCII with no
+// user info, query or fragment, which is all RFC 9207 lets an issuer be.
+func isIssuer(iss string) bool {
+	if len(iss) > maxIssuer || strings.ContainsFunc(iss, func(r rune) bool { return r <= ' ' || r > '~' }) {
+		return false
+	}
+
+	u, err := url.Parse(iss)
+
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" &&
+		u.User == nil && !strings.ContainsAny(iss, "?#")
 }
 
 // setAuthActor names the account of a step taken before there was a session.
@@ -144,8 +181,9 @@ func forgeOfPath(r *http.Request) string {
 }
 
 // authStep records what next came to as an auth event of step. The event keeps
-// the step, the outcome, the provider, the account and the request id: never
-// the path, the query or anything of the body.
+// the step, the outcome, the provider, the account, the request id and, for a
+// forge sign-in's callback, the issuer it named: nothing else of the path, the
+// query or the body.
 //
 // An anonymous request's event stands for it, even when coalesced away, so a
 // flood adds no request events either.
@@ -186,6 +224,10 @@ func (deps Deps) authStep(step string, provider func(*http.Request) string, quie
 		attrs := map[string]string{"provider": provider(r)}
 		if requestID := w.Header().Get(requestIDHeader); requestID != "" {
 			attrs["request_id"] = requestID
+		}
+
+		if outcome.issuer != "" {
+			attrs["issuer"] = outcome.issuer
 		}
 
 		deps.authEvents.record(r.Context(), serverevent.Event{

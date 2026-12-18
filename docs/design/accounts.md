@@ -671,10 +671,10 @@ and source code, so treat it as likely, not proven:
   can't compare to anything known. The attempt's state still binds a GitHub
   callback to the browser and forge that started it.
 
-To confirm either, start a sign-in with the browser's network panel open (keep
-the log across navigations), and read the query string of the request to
-`/api/v1/connections/{forge}/callback` that the forge redirects to. Look for
-`iss` there. Redact the `code` and `state` before sharing it.
+To confirm either, sign in with that forge and then read the `forge_sign_in`
+event with the code `done` in the audit log. Its `attrs.issuer` is the `iss`
+the callback carried, `none` when it carried none, or `other` when it wasn't a
+plain web address. Only trust a `done` event: it takes the owner's own sign-in.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

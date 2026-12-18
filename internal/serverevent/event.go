@@ -75,7 +75,7 @@ type Event struct {
 	// Attrs are the facts a kind of event needs beyond the fields above: a
 	// forge call names its forge, credential and error kind here. The
 	// recorder picks every key, and a value is a fixed word or a number, or
-	// text the recorder scrubbed itself. At most MaxAttrs are kept, each key
+	// text the recorder scrubbed itself, bar a sign-in's issuer. At most MaxAttrs are kept, each key
 	// and value clipped like any other field.
 	Attrs map[string]string
 }
