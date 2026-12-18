@@ -154,7 +154,7 @@ issue-rows-references.spec.ts,,2,1,A,,0.0
 issue-settings-effect.spec.ts,9.169,16,2,C,web/src/lib/issue-settings.test.ts,8.0
 issues-dialog-close-focus.spec.ts,10.94,11,9,A,,2.0
 issues-group-milestone.spec.ts,6.785,2,1,A,,3.4
-issues-milestone-filter.spec.ts,8.0,7,5,A,,2.3
+issues-milestone-filter.spec.ts,8,7,5,A,,2.3
 issues-number-filter.spec.ts,4.332,8,2,C,,3.2
 issues-page.spec.ts,10.311,8,2,C,,7.7
 issues-steady.spec.ts,12.09,18,7,C,,7.4
@@ -288,7 +288,6 @@ queued-for-reset.spec.ts,7.448,13,3,C,web/src/lib/features/queue/queued.test.ts,
 quiet-restart.spec.ts,2.655,4,0,C,,2.7
 rate-limit-actions.spec.ts,2.804,3,0,C,web/src/lib/rate-limit.test.ts,2.8
 rate-limit-readonly.spec.ts,9.127,12,5,C,web/src/lib/rate-limit.test.ts,5.3
-rate-limit-severity.spec.ts,19.66,4,0,C,web/src/lib/rate-limit.test.ts,19.7
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1
 redundant-row-fields.spec.ts,6.963,10,6,A,,2.8

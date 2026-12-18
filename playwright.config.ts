@@ -216,7 +216,6 @@ const singleUserSpecs = [
   '**/queued-action-feedback.spec.ts',
   '**/queued-for-reset.spec.ts',
   '**/rate-limit-readonly.spec.ts',
-  '**/rate-limit-severity.spec.ts',
   '**/refresh-interval.spec.ts',
   '**/release-pr-behind.spec.ts',
   '**/releases-page.spec.ts',

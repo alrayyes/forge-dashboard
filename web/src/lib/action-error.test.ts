@@ -189,6 +189,26 @@ describe('every ActionError.code the spec lists', () => {
     });
   });
 
+  // #2929: the code decides, not the words. A message that mentions a rate
+  // limit doesn't turn a retryable refusal into a lock, so Retry stays.
+  test('a retryable code whose message mentions a rate limit is still a failure', async () => {
+    const err = await readActionFailure(
+      new Response(
+        JSON.stringify({
+          code: 'conflict',
+          message: 'Hit a rate limit of conflicting changes',
+        }),
+        { status: 409 },
+      ),
+    );
+    expect(
+      interpretActionFailure(err, () => 'Rate limited.', new Set(['conflict'])),
+    ).toEqual({
+      kind: 'failed',
+      reason: 'Hit a rate limit of conflicting changes',
+    });
+  });
+
   test('a code the client has never heard of falls back to unknown', async () => {
     const err = await decode('from_the_future');
     expect(err.code).toBe('unknown');
