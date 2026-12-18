@@ -50,7 +50,7 @@ function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
     const fake = path.join(bin, 'ltex-cli-plus');
     writeFileSync(
       fake,
-      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${dir}/received.txt"\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >> "${dir}/received.txt"\necho call >> "${dir}/calls.txt"\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
     );
     chmodSync(fake, 0o755);
   } else {
@@ -95,7 +95,21 @@ function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
       } catch {
         docker = null;
       }
-      return { status: r.status, out: r.stdout + r.stderr, received, docker };
+      let calls = 0;
+      try {
+        calls = readFileSync(path.join(dir, 'calls.txt'), 'utf8')
+          .split('\n')
+          .filter(Boolean).length;
+      } catch {
+        calls = 0;
+      }
+      return {
+        status: r.status,
+        out: r.stdout + r.stderr,
+        received,
+        docker,
+        calls,
+      };
     },
   };
 }
@@ -222,4 +236,19 @@ test('a pull that fails is named and never read as a prose finding', () => {
 test('the script fetches nothing and writes no second version', () => {
   const text = readFileSync(script, 'utf8');
   expect(text).not.toMatch(/curl|wget|VERSION=|releases\/download/);
+});
+
+test('a big tree goes to ltex in batches, every file in exactly one (#7873)', () => {
+  const many = Array.from({ length: 130 }, (_, i) => `docs/p${i}.md`);
+  const r = repo(many).run([]);
+  expect(r.status).toBe(0);
+  expect(r.calls).toBeGreaterThan(1);
+  expect([...(r.received ?? [])].sort()).toEqual([...many].sort());
+});
+
+test('a failing batch fails the run even when a later batch passes (#7873)', () => {
+  const many = Array.from({ length: 130 }, (_, i) => `docs/p${i}.md`);
+  const r = repo(many).run([], { FAKE_LTEX_STATUS: '3' });
+  expect(r.status).toBe(1);
+  expect(r.out).toContain('ltex found grammar or spelling problems');
 });
