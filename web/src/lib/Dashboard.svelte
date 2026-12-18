@@ -232,7 +232,7 @@
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
   import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
-  import { rerunBlockedLock } from "#lib/forge-lock.js";
+  import { carriedOverLock, rerunBlockedLock } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -1209,9 +1209,8 @@
       lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
     });
 
-    // Live updates land by themselves. What is shown, what waits and what
-    // holds it are in data/row-holds.ts; what follows is what the page sees
-    // and draws for it.
+    // Live updates land by themselves: data/row-holds.ts has what is shown, what
+    // waits and what holds it. Here is what the page sees and draws for that.
     const prRows = createPullRows<PullRequestItem>({
       sort: (items) => Filters.sortItems(items, sharedState.view.sort),
       listed: (item) =>
@@ -1230,6 +1229,7 @@
       followDialog: (latest) => holds.followDialog(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
       refreshDialogChrome: () => boardDialog.refresh(),
+      answering: (forge) => carriedOverLock(dashboard.forges, forge) === null,
     });
     const prShown = prRows.shown;
     // How many rows the filters leave on the current view, for the Filters

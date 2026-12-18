@@ -76,7 +76,7 @@ details-kept-current.spec.ts,5.982,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,33.871,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.328,4,1,C,,11.5
 dialog-scroll-lock.spec.ts,3.089,3,3,A,,0.0
-earlier-data-once.spec.ts,9.014,9,5,A,web/src/lib/earlier-data.test.ts,4.0
+earlier-data-once.spec.ts,9.014,11,7,A,web/src/lib/earlier-data.test.ts,3.3
 empty-filter-message.spec.ts,10.392,7,7,A,,0.0
 error-pages.spec.ts,2.845,4,2,A,ErrorPage.stories.svelte (proven),1.4
 failed-pills-clear-comment.spec.ts,4.457,4,2,A,,2.2
