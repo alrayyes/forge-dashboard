@@ -198,7 +198,7 @@ describe('the earlier-data marker', () => {
       stale: {
         forge: 'github',
         message:
-          "This may be an earlier answer, from while the forge wasn't answering. No action can run on this row until it updates.",
+          "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.",
         id: 'earlier-why-github-demo-owner-demo-repo-7',
       },
     });

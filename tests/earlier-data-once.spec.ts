@@ -13,7 +13,7 @@ const WHY =
 const STALE = { code: 'forge_unreachable', message: WHY };
 // The row's own words, which stay true on a held board (#5169).
 const ROW_WHY =
-  "This may be an earlier answer, from while the forge wasn't answering. No action can run on this row until it updates.";
+  "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.";
 const HELD = {
   code: 'held',
   message:
