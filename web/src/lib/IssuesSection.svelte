@@ -130,7 +130,6 @@
         aria-describedby={error
           ? "ignored-titles-hint ignored-titles-error"
           : "ignored-titles-hint"}
-        {disabled}
         bind:value={draft}
         onkeydown={onpatternkeydown}
       />

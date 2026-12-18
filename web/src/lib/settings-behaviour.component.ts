@@ -141,6 +141,8 @@ test('Enter in Pattern before the settings load keeps the saved list', async () 
   release();
   await loaded();
   await expect.poll(() => text('#ignored-titles code')).toBe('^Saved');
+  // What was typed stays in the field, to add now.
+  expect(el<HTMLInputElement>('#ignored-pattern').value).toBe('^Early');
   await userEvent.fill(el('#ignored-pattern'), '^Later');
   await userEvent.keyboard('{Enter}');
   await expect

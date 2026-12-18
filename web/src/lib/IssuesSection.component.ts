@@ -75,8 +75,5 @@ test('disables the controls while settings load and shows the note', async () =>
   await expect
     .element(page.getByRole('button', { name: 'Add' }))
     .toBeDisabled();
-  await expect
-    .element(page.getByRole('textbox', { name: 'Pattern' }))
-    .toBeDisabled();
   await expect.element(page.getByRole('status')).toHaveTextContent('Saved');
 });
