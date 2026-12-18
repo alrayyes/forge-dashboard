@@ -887,3 +887,13 @@ and moves no tag, but it does push the image tags for that version and
 `latest` to ghcr.io. A dispatched run's provenance attestation names `main` at
 dispatch time as the source ref, not the tag's commit, so verify with
 `gh attestation verify --repo alrayyes/forge-dashboard`, not `--source-ref`.
+
+### Area labels
+
+Label by what the change touches. Anything that touches Go gets `backend`.
+Anything that touches the UI (`web/`, Svelte, Help pages, Playwright or
+component tests of the UI) gets `frontend`. A change that touches both gets
+both. Every issue and pull request carries at least one, next to its type label
+(such as `bug` or `enhancement`), so `gh issue list --label backend` is an
+exact filter. Judge a pull request by its changed files and an issue by the
+files it says it will change. Don't make a new area label.
