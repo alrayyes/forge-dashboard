@@ -99,6 +99,44 @@ test.describe('the row draws one action (#943)', () => {
     blocked: { code: 'checks_pending', message: 'Waiting for CI to finish' },
   };
 
+  test('the primary action is the only one drawn, however many are offered', async ({
+    page,
+  }) => {
+    const row = await open(
+      page,
+      withActions([
+        { action: 'merge', primary: true },
+        { action: 'auto_merge' },
+        { action: 'close' },
+      ]),
+    );
+    expect(await rowActions(row)).toEqual(['Merge']);
+  });
+
+  test('with no primary and Merge locked for a reason a person can act on, the row shows the locked Merge and its reason', async ({
+    page,
+  }) => {
+    const row = await open(
+      page,
+      withActions([
+        {
+          action: 'merge',
+          blocked: {
+            code: 'blocked_by_protection',
+            message: 'A required review is missing',
+          },
+        },
+        { action: 'auto_merge' },
+        { action: 'close' },
+      ]),
+    );
+    expect(await rowActions(row)).toEqual(['Merge']);
+    await expect(
+      row.getByRole('button', { name: 'Merge', exact: true }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await expect(row).toContainText('A required review is missing');
+  });
+
   test('with no primary and Merge only waiting on CI, the row shows the Auto-merge switch, not a locked Merge (#4663)', async ({
     page,
   }) => {
@@ -118,6 +156,76 @@ test.describe('the row draws one action (#943)', () => {
 });
 
 test.describe('the row follows allowedActions (#805)', () => {
+  test("a blocked Merge shows the server's own reason and what unlocks it", async ({
+    page,
+  }) => {
+    // Raw fields say a clean, passing, mergeable pull request.
+    const row = await open(
+      page,
+      withActions([
+        {
+          action: 'merge',
+          blocked: {
+            code: 'blocked_by_protection',
+            message: 'Server says no',
+            next: 'Server says wait',
+          },
+        },
+        { action: 'close' },
+      ]),
+    );
+
+    await expect(row).toContainText('Server says no');
+    await expect(row).toContainText('Server says wait');
+    await expect(
+      row.getByRole('button', { name: 'Merge', exact: true }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test("Update branch listed as blocked is locked with the server's reason", async ({
+    page,
+  }) => {
+    const row = await open(
+      page,
+      makePR({
+        behind: true,
+        allowedActions: [
+          { action: 'merge' },
+          {
+            action: 'update_branch',
+            blocked: { code: 'conflict', message: 'Server conflict words' },
+          },
+          { action: 'close' },
+        ],
+      }),
+    );
+    // A blocked action is never primary, so the row draws no button for it;
+    // the pop-up's footer has it locked, with the server's reason.
+    const footer = await footerOf(row);
+    await expect(footer).toContainText('Server conflict words');
+    await expect(
+      footer.getByRole('button', { name: 'Update branch' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('a Dependabot-authored pull request with none listed has no Dependabot actions', async ({
+    page,
+  }) => {
+    const row = await open(
+      page,
+      makePR({
+        author: 'dependabot',
+        allowedActions: [{ action: 'merge' }, { action: 'close' }],
+      }),
+    );
+    await expect(row.getByRole('button', { name: /^Dependabot:/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      (await footerOf(row)).getByRole('button', { name: /^Dependabot:/ }),
+    ).toHaveCount(0);
+  });
+
   test('Renovate rebase shows when listed, whoever authored the pull request', async ({
     page,
   }) => {

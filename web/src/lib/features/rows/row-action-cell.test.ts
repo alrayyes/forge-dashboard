@@ -63,6 +63,18 @@ test('with no primary, a requested rebase offers its cancel', () => {
   expect(cells().action(pr, false, MERGE)).toBe(CANCEL);
 });
 
+test('a requested rebase leaves the cancel alone: no rebase request beside it', () => {
+  const renovate = {} as RenovateOffer;
+  const pr = pull([
+    { action: 'merge', blocked: 'behind' },
+    { action: 'close' },
+    { action: 'cancel_renovate_rebase' },
+  ]);
+  const drawn = cells({ renovate }).action(pr, false, MERGE);
+  expect(drawn).toBe(CANCEL);
+  expect(drawn).not.toBe(renovate);
+});
+
 test('with no primary, a blocked Merge stays as the only button', () => {
   const pr = pull([{ action: 'merge', blocked: 'behind' }]);
   expect(cells().action(pr, false, MERGE)).toBe(MERGE);

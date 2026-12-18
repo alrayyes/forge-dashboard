@@ -31,5 +31,8 @@ test('a command on its way leaves the row without a button', () => {
 
 test('the commands are offered for whoever the server lists them for', () => {
   const byPerson = { ...item, author: 'a-person' } as PullRequestItem;
-  expect(dependabotWith({}).offer(byPerson)).toHaveProperty('kind', 'split');
+  const offer = dependabotWith({}).offer(byPerson);
+  expect(offer).toHaveProperty('kind', 'split');
+  expect(offer).toHaveProperty('main.label', 'Dependabot: Rebase');
+  expect(offer).toHaveProperty('recreate.label', 'Dependabot: Recreate');
 });

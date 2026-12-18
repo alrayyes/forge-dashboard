@@ -86,7 +86,7 @@ describe("the dialog's auto-merge switch", () => {
 });
 
 describe('the dialog switch where the server lists no auto_merge', () => {
-  test('is absent though Merge is blocked on CI', () => {
+  test('is absent when only Merge and Close are listed', () => {
     expect(offers().dialogOffer(pr('merge', 'close'), undefined)).toBeNull();
   });
 });
