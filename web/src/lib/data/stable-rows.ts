@@ -45,8 +45,9 @@ export interface ListDiff {
   added: number;
   removed: number;
   moved: number;
-  // Keys of rows present on both sides whose own content differs.
-  changed: string[];
+  // Rows present on both sides whose own content differs: the row's key
+  // mapped to the names of the fields that differ. updatedAt is never one.
+  changed: Map<string, string[]>;
 }
 
 // Rows that aren't part of the longest run still in the same relative
@@ -70,9 +71,14 @@ function movedCount(shown: string[], latest: string[]): number {
 
 // updatedAt is left out of "changed": it moves on every touch, and the
 // row's own relative-time text is refreshed along with any real change.
-function contentSignature(item: object): string {
-  const { updatedAt: _ignored, ...rest } = item as Record<string, unknown>;
-  return JSON.stringify(rest);
+function changedFields(before: object, after: object): string[] {
+  const a = before as Record<string, unknown>;
+  const b = after as Record<string, unknown>;
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  names.delete('updatedAt');
+  return [...names].filter(
+    (n) => JSON.stringify(a[n]) !== JSON.stringify(b[n]),
+  );
 }
 
 export function diffItems<T extends SortableItem>(
@@ -82,11 +88,11 @@ export function diffItems<T extends SortableItem>(
   const shownKeys = shown.map(itemKey);
   const latestByKey = new Map(latest.map((item) => [itemKey(item), item]));
   const shownSet = new Set(shownKeys);
-  const changed: string[] = [];
+  const changed = new Map<string, string[]>();
   for (const item of shown) {
     const next = latestByKey.get(itemKey(item));
-    if (next && contentSignature(next) !== contentSignature(item))
-      changed.push(itemKey(item));
+    const fields = next ? changedFields(item, next) : [];
+    if (fields.length) changed.set(itemKey(item), fields);
   }
   return {
     added: latest.filter((item) => !shownSet.has(itemKey(item))).length,

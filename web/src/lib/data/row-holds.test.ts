@@ -42,8 +42,11 @@ function page() {
     sort: (items: Item[]) => (state.reverse ? [...items].reverse() : items),
     listed: (i: Item) => !state.hidden.includes(i.number),
     adopt: () => log.push('adopt'),
-    announce: (d: { added: number; removed: number; changed: string[] }) =>
-      log.push(`announce +${d.added} -${d.removed} ~${d.changed.length}`),
+    announce: (d: {
+      added: number;
+      removed: number;
+      changed: Map<string, string[]>;
+    }) => log.push(`announce +${d.added} -${d.removed} ~${d.changed.size}`),
     offer: (change: string) => log.push(`offer ${change}`),
     idle: () => log.push('idle'),
   };
