@@ -1,5 +1,26 @@
 # Changelog
 
+## [18.62.0](https://github.com/alrayyes/forge-dashboard/compare/v18.61.1...v18.62.0) (2026-12-18)
+
+
+### Features
+
+* **web:** draw rerun failed on a failing row ([#7842](https://github.com/alrayyes/forge-dashboard/issues/7842)) ([3b3ef98](https://github.com/alrayyes/forge-dashboard/commit/3b3ef98e33704a954b77e3a10a716eca3699d9e0))
+
+
+### Bug Fixes
+
+* a spent hooks budget stops every core call ([#7846](https://github.com/alrayyes/forge-dashboard/issues/7846)) ([713a588](https://github.com/alrayyes/forge-dashboard/commit/713a5889f0622e87afe79dc75408885346d433e4))
+* ship the third-party notices in release archives and images ([#7848](https://github.com/alrayyes/forge-dashboard/issues/7848)) ([4d3775b](https://github.com/alrayyes/forge-dashboard/commit/4d3775b5ef88b947619ad3615560f100a710f049))
+
+## [18.61.1](https://github.com/alrayyes/forge-dashboard/compare/v18.61.0...v18.61.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* newly opened pull requests never reach the board ([#7840](https://github.com/alrayyes/forge-dashboard/issues/7840)) ([80d467f](https://github.com/alrayyes/forge-dashboard/commit/80d467f68655c973ea209688ec2d7d7bd4ea233e))
+* **web:** disable the ignored title input until settings load ([#7834](https://github.com/alrayyes/forge-dashboard/issues/7834)) ([47e9f67](https://github.com/alrayyes/forge-dashboard/commit/47e9f67072545af3ce76b3bc290103bc44a03a2f))
+
 ## [18.61.0](https://github.com/alrayyes/forge-dashboard/compare/v18.60.0...v18.61.0) (2026-12-18)
 
 

@@ -105,6 +105,8 @@ type Service struct {
 	failures RefreshFailureRecorder
 	// hookFailures is nil until SetHookFailureRecorder is called.
 	hookFailures HookFailureRecorder
+	// heldRefreshes is nil until SetHeldRefreshRecorder is called.
+	heldRefreshes HeldRefreshRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
 	automationWrites AutomationWriteRecorder
 	// scheduled follows the merges forges hold, across every Aggregator.
@@ -208,6 +210,15 @@ func (s *Service) SetHookFailureRecorder(r HookFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hookFailures = r
+}
+
+// SetHeldRefreshRecorder makes every Aggregator this Service builds from here
+// on hand r the webhook refreshes a spent budget holds back. Call once, before
+// the first Ensure.
+func (s *Service) SetHeldRefreshRecorder(r HeldRefreshRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.heldRefreshes = r
 }
 
 // SetScheduledMergeRecorder makes the Service hand r each change to a merge a
@@ -474,6 +485,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	if s.hookFailures != nil {
 		opts = append(opts, WithHookFailureRecorder(s.hookFailures))
+	}
+	if s.heldRefreshes != nil {
+		opts = append(opts, WithHeldRefreshRecorder(s.heldRefreshes))
 	}
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))

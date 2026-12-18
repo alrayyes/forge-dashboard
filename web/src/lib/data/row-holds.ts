@@ -18,6 +18,8 @@
 // says the list is held, then lands by itself. A row whose own content changed
 // is replaced where it stands. A refresh the user asked for is never held, and
 // a snapshot that changes nothing renders nothing.
+
+import { restateRecovered } from '../earlier-data';
 import {
   diffItems,
   type FilterableItem,
@@ -57,6 +59,8 @@ export type PullRowsPage<T> = ListPage<T> & {
   followDialog(latest: T[]): string | null;
   dropFailures(key: string): void;
   refreshDialogChrome(): void;
+  // Whether no host of this forge kind is known to be down.
+  answering(forge: string): boolean;
 };
 
 export type IssueRowsPage<T> = ListPage<T> & {
@@ -168,6 +172,18 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       if (!keep.has(itemKey(p))) page.dropFailures(itemKey(p));
   }
 
+  // A held row stops saying its forge isn't answering once it has. A row the
+  // newest list dropped has only its forge's health to go by.
+  function restated(rows: T[], latest: T[]): T[] {
+    const newest = new Map(latest.map((i) => [itemKey(i), i]));
+    return rows.map((row) => {
+      const latestCopy =
+        newest.get(itemKey(row)) ??
+        (page.answering(row.forge) ? ({} as T) : row);
+      return restateRecovered(row, latestCopy);
+    });
+  }
+
   // Rows stay where they are, but a row a bot just acted on, and the one the
   // open dialog shows, take their fresh data in place.
   function settleHeld(
@@ -186,12 +202,19 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
         ),
     );
     botResolved.clear();
-    if (settled.size > 0) {
-      list.shown.land(inPlace(list.shown.items, latest, (k) => settled.has(k)));
+    const before = list.shown.items;
+    const newest = new Map(latest.map((i) => [itemKey(i), i]));
+    const next = restated(
+      inPlace(before, latest, (k) => settled.has(k)),
+      latest,
+    );
+    const moved = next.some((row, at) => row !== before[at]);
+    if (moved) {
+      list.shown.land(next);
       page.draw(true);
     }
     page.refreshDialogChrome();
-    return settled.size > 0;
+    return moved;
   }
 
   // Only content changes land, each row where it stands.
@@ -200,12 +223,16 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     changed: string[],
     structural: number,
   ): boolean {
-    if (changed.length > 0) {
-      list.shown.land(inPlace(list.shown.items, latest));
+    const placed = inPlace(list.shown.items, latest);
+    const next = restated(placed, latest);
+    const moved =
+      changed.length > 0 || next.some((row, at) => row !== placed[at]);
+    if (moved) {
+      list.shown.land(next);
       page.draw(true);
     }
     if (structural === 0) list.latest = null;
-    return changed.length > 0;
+    return moved;
   }
 
   function settle(): boolean {
