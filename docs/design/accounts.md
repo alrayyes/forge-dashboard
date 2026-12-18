@@ -323,8 +323,11 @@ and signs you in from there. You don't need the setup page for it.
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
   deployment's GitHub App sign-in, set up by the operator;
   without it the card says so. If you're signed in and the App isn't installed,
-  the card links to **Install the app**; once it is, to **Add or change
-  repositories on GitHub**. Both open in the same tab. GitHub always comes back
+  the card lists the steps and links to **Install the app on GitHub** (with a
+  saved installation ID, a plain **Install the app** link and no list). While an
+  owner has to approve, the step says so and there's no install link. Once it is
+  installed, the link is **Add or change repositories on GitHub**. Both open in
+  the same tab. GitHub always comes back
   to `/setup` from there, so the browser notes that Settings started it and
   `/setup` sends you back. A browser that blocks session storage stays on
   `/setup`. Signing in saves the installations your account already has. If
