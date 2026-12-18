@@ -55,3 +55,11 @@ test('a read-only forge leaves no button', () => {
   const lock = { reason: 'spent', code: 'rate_limited' };
   expect(renovateWith({}, lock).offer(item)).toBeNull();
 });
+
+test('the rebase is offered whoever authored the pull request', () => {
+  const byPerson = { ...item, author: 'a-person' } as PullRequestItem;
+  expect(renovateWith({}).offer(byPerson)).toHaveProperty(
+    'label',
+    'Renovate: Rebase',
+  );
+});

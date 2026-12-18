@@ -28,3 +28,11 @@ test('a command on its way leaves the row without a button', () => {
   const states = { 'github:o/r#1:rebase': { phase: 'queued' as const } };
   expect(dependabotWith(states).offer(item)).toBeNull();
 });
+
+test('the commands are offered for whoever the server lists them for', () => {
+  const byPerson = { ...item, author: 'a-person' } as PullRequestItem;
+  const offer = dependabotWith({}).offer(byPerson);
+  expect(offer).toHaveProperty('kind', 'split');
+  expect(offer).toHaveProperty('main.label', 'Dependabot: Rebase');
+  expect(offer).toHaveProperty('recreate.label', 'Dependabot: Recreate');
+});

@@ -26,3 +26,41 @@ test('a request on its way leaves the row without a button', () => {
   const update = updateWith({ 'github:o/r#1': { phase: 'queued' } });
   expect(update.rowOffer(item)).toBeNull();
 });
+
+test('a behind pull request the server lists no Update branch for has none', () => {
+  const update = updateWith({});
+  expect(
+    update.offer({
+      ...item,
+      behind: true,
+      allowedActions: [],
+    } as PullRequestItem),
+  ).toBeNull();
+});
+
+test('Update branch is offered when listed, though the pull request is not behind', () => {
+  const listed = { ...item, behind: false } as PullRequestItem;
+  expect(updateWith({}).offer(listed)).toHaveProperty('kind', 'open');
+});
+
+test("a blocked Update branch is locked with the server's reason", () => {
+  const blocked = {
+    ...item,
+    behind: true,
+    allowedActions: [
+      {
+        action: 'update_branch',
+        blocked: { code: 'conflict', message: 'Server conflict words' },
+      },
+    ],
+  } as unknown as PullRequestItem;
+  const update = createUpdateBranch({
+    states: {},
+    proactiveLock: () => null,
+    conflictReason: () => undefined,
+  } as unknown as Parameters<typeof createUpdateBranch>[0]);
+  expect(update.offer(blocked)).toMatchObject({
+    kind: 'locked',
+    reason: 'Server conflict words',
+  });
+});
