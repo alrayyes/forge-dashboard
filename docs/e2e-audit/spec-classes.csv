@@ -4,7 +4,7 @@ actions-menu-narrow.spec.ts,3,2,2,A,web/src/lib/features/details/actions-menu.te
 activity-cell.spec.ts,3.895,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.9
 address-open-focus.spec.ts,1.767,3,3,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.725,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.7
-allowed-actions.spec.ts,7.685,15,0,C,web/src/lib/allowed-actions.test.ts,7.7
+allowed-actions.spec.ts,7.685,2,0,C,web/src/lib/allowed-actions.test.ts,7.7
 ambiguous-action-outcome.spec.ts,8.958,7,4,A,,3.8
 armed-behind-status.spec.ts,28.578,10,3,C,,20.0
 armed-row-large-text.spec.ts,4.23,3,3,A,,0.0

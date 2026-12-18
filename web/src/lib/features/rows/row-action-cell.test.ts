@@ -163,3 +163,8 @@ test('a waiting or locked bot rebase keeps the column over Rerun failed', () => 
   ]);
   expect(cells().action(locked, false, null)).toBe(BOT);
 });
+
+test('with no primary and an unblocked Merge, the row draws nothing', () => {
+  const pr = pull([{ action: 'merge' }, { action: 'close' }]);
+  expect(cells().action(pr, false, MERGE)).toBeNull();
+});
