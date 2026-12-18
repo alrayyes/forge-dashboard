@@ -605,8 +605,10 @@ and the pill says where a merge goes.
 The decision counts values and never names a forge, a repo or a person. A field
 left off is not lost: the filter that settled it still shows the pick (the
 ticked box in the repo or author list, the pressed Forge pill when there are
-several forges), and that is where a screen reader finds it. The columns keep
-their width for now, so rows stay aligned.
+several forges), and that is where a screen reader finds it. When a row's repo
+column has nothing left in it (no repo name and no forge badge), the title takes
+that space on a screen wider than a phone. The other columns keep their width,
+so rows stay aligned.
 
 ## Releases
 

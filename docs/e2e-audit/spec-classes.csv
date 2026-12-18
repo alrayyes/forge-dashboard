@@ -258,7 +258,7 @@ pr-dialog-actions.spec.ts,38.038,33,17,A,web/src/lib/footer-order.test.ts (prove
 pr-dialog-header-follows.spec.ts,2.57,3,3,A,,0.0
 pr-filter-pill.spec.ts,12.866,12,7,A,,5.4
 pr-list-columns.spec.ts,14.365,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.2
-pr-repo-column-width.spec.ts,42.956,11,4,C,,27.3
+pr-repo-column-width.spec.ts,42.956,12,4,C,,28.6
 pr-row-action-centre.spec.ts,43.208,17,12,A,,12.7
 pr-row-callout-columns.spec.ts,2.735,1,1,A,,0.0
 pr-row-centering.spec.ts,14.198,21,8,C,,8.8
@@ -291,7 +291,7 @@ rate-limit-readonly.spec.ts,9.127,12,5,C,web/src/lib/rate-limit.test.ts,5.3
 rate-limit-severity.spec.ts,19.66,4,0,C,web/src/lib/rate-limit.test.ts,19.7
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1
-redundant-row-fields.spec.ts,6.963,7,2,C,,5.0
+redundant-row-fields.spec.ts,6.963,10,6,A,,2.8
 reference-links-open-dialog.spec.ts,10.289,12,10,A,web/src/lib/reference-links.test.ts,1.7
 reference-to-pull-request.spec.ts,16.719,19,8,C,,9.7
 refresh-interval.spec.ts,1.288,3,1,C,,0.9

@@ -231,14 +231,15 @@ const oneWidth = (rows: { repo: number }[]) =>
   new Set(rows.map((r) => Math.round(r.repo))).size;
 
 // The view, how to open it, and the repo column's width at 1280px: what it
-// was before it grew.
+// was before it grew. A grouped list on one forge has nothing to put in it, so
+// the title takes it (#5882).
 const VIEWS = [
   ['Pull requests', {}, 180],
-  ['grouped by repository', { groupBy: 'repo' }, 180],
+  ['grouped by repository', { groupBy: 'repo' }, 0],
   ['Bots', { path: '/bots.html' }, 180],
   ['Releases', { path: '/releases.html' }, 180],
   ['Issues', { path: '/issues.html' }, 280],
-  ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 280],
+  ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 0],
 ] as const;
 
 // The page column stops at 1400px (#6144), which leaves a pull request's repo
@@ -271,7 +272,7 @@ for (const [view, options, narrow] of VIEWS) {
     }
   }
 
-  test(`${view}: at 1280px the repo column stays ${narrow}px`, async ({
+  test(`${view}: at 1280px the repo column is ${narrow}px`, async ({
     page,
   }) => {
     await open(page, 1280, options);
@@ -305,6 +306,24 @@ for (const [view, options] of VIEWS.slice(0, 4)) {
     }
   }
 }
+
+// With the repo column gone, a stack's band starts where the title does (#5882).
+test('grouped by repository: a stack band starts with its title at 1280px', async ({
+  page,
+}) => {
+  await open(page, 1280, { groupBy: 'repo', stacked: true });
+  const rows = page.locator('#pr-rows .row:has(> .stack-band)');
+  await expect(rows).toHaveCount(4);
+  const offsets = await rows.evaluateAll((all) =>
+    all.map((row) => {
+      const left = (selector: string) =>
+        (row.querySelector(selector) as HTMLElement).getBoundingClientRect()
+          .left;
+      return Math.round(left(':scope > .stack-band') - left('.title-cell'));
+    }),
+  );
+  expect(offsets).toEqual([0, 0, 0, 0]);
+});
 
 // The room a row's repository name has, from where it starts to the end of the
 // column, and where the row and its title start.
