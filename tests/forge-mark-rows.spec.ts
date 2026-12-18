@@ -74,7 +74,8 @@ async function mock(page: Page, pullRequests: unknown[], issues: unknown[]) {
 async function expectMarks(page: Page, rows: string) {
   for (const { repo, forge, word } of REPOS) {
     const row = page.locator(rows, { hasText: repo });
-    const cell = row.locator('.forge-mark-cell');
+    // Rows draw it in .forge-mark-cell, the Audit log target in .target-mark.
+    const cell = row.locator('.forge-mark-cell, .target-mark');
     await expect(cell.locator('svg.forge-mark')).toHaveAttribute(
       'data-mark',
       forge,
