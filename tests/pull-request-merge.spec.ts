@@ -733,6 +733,7 @@ test.describe('pull request merge button', () => {
       const row = page.locator('#pr-rows .row').first();
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       await expect(row.locator('.row-action-reason')).toHaveCount(0);
+      await expect(row.locator('.info')).toHaveCount(0);
       const dialog = await openForgeStatus(page);
       await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(
         1,

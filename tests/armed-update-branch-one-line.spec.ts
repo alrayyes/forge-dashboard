@@ -185,7 +185,10 @@ test.describe('using Update branch on an armed row (#6360)', () => {
       return route.fulfill({ status: 202 });
     });
     await open(page, 1280, LOCKED);
-    const update = rowOf(page).getByRole('button', { name: /^Update branch/ });
+    const update = rowOf(page).getByRole('button', {
+      name: 'Update branch',
+      exact: true,
+    });
     await expect(update).toHaveAttribute('aria-disabled', 'true');
     await expect(update).toHaveAccessibleDescription(
       /Wait for the runs to start/,
