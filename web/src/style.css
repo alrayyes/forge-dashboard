@@ -1504,6 +1504,22 @@ html:has(section.board) {
   }
 }
 
+/* #5882: a repo cell with nothing left to draw (#5857) gives its track to the
+   title. The tracks keep their widths, so the other columns don't move; the
+   title and a stack's band start where the cell did. A forge badge keeps the
+   cell. The phone layout stacks its cells and is left alone. */
+@media (width > 760px) {
+  .row > .repo:not(:has(*)) {
+    display: none;
+  }
+  .row > .repo:not(:has(*)) + .title-cell {
+    grid-column: 1 / 3;
+  }
+  .row:not(:has(> .repo > *)) > .stack-band {
+    grid-column: 1 / -1;
+  }
+}
+
 /* #4502: from 1191px of list width (a 1280px window) a pull request row is
    one centred line. The status area holds three slots: the CI pill, the
    merge-state and comment pills (a Conflicting pill takes the same slot as the

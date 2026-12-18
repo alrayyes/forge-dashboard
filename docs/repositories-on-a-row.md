@@ -43,5 +43,8 @@ says where a merge goes.
   and when the list is grouped by repo. The logo goes with it.
 - **Author:** left off when the author filter has exactly one author ticked.
 
+When a row has no repository name and no forge pill, the title takes their space
+on a screen wider than a phone. The other columns stay where they are.
+
 A field left off isn't lost. The filter that settled it still shows the pick, and
 a screen reader finds it there.
