@@ -30,9 +30,12 @@ export type RerunCellsPage = {
   send: (item: PullRequestItem, fromRow: boolean) => void;
 };
 
-function rerunLabel(phase: RerunStateEntry['phase'] | undefined): string {
+function rerunLabel(
+  phase: RerunStateEntry['phase'] | undefined,
+  name: string,
+): string {
   if (phase === 'requesting') return 'Queuing the rerun…';
-  return phase === 'queued' ? 'Rerun queued' : 'Rerun failed checks';
+  return phase === 'queued' ? 'Rerun queued' : name;
 }
 
 export function createRerunCells(page: RerunCellsPage) {
@@ -53,18 +56,21 @@ export function createRerunCells(page: RerunCellsPage) {
   // The button for a row that takes no click: its lock and the reason. Null
   // where the forge is read only, which draws nothing; undefined where the row
   // is open.
-  function lockedCell(item: PullRequestItem): HTMLElement | null | undefined {
+  function lockedCell(
+    item: PullRequestItem,
+    name: string,
+  ): HTMLElement | null | undefined {
     const proactiveReason = page.proactiveLock(item);
     if (readOnlyBecauseRateLimited(proactiveReason)) return null;
     // A forge with no rerun route is the other lock.
     const lock = proactiveReason ?? page.blockedLock(item);
-    return lock ? page.lockedButton('Rerun failed checks', lock) : undefined;
+    return lock ? page.lockedButton(name, lock) : undefined;
   }
 
-  function liveButton(item: PullRequestItem): HTMLElement {
+  function liveButton(item: PullRequestItem, name: string): HTMLElement {
     const phase = queued(item) ? 'queued' : page.state[prKey(item)]?.phase;
     const pending = phase === 'requesting' || phase === 'queued';
-    const button = buttonEl('row-action', rerunLabel(phase));
+    const button = buttonEl('row-action', rerunLabel(phase, name));
     button.type = 'button';
     markPending(button, pending);
     button.addEventListener('click', () => {
@@ -75,10 +81,16 @@ export function createRerunCells(page: RerunCellsPage) {
   }
 
   // Offered where the server lists rerun_checks and something failed.
-  function cell(item: PullRequestItem): HTMLElement | null {
+  // The row says it shorter than the pop-up's footer does (#5886's table), and
+  // its button has an id, so a draw that replaces it gives it the focus back.
+  function cell(item: PullRequestItem, onRow = false): HTMLElement | null {
     if (!findAction(item, 'rerun_checks') || item.ci !== 'failure') return null;
-    const locked = lockedCell(item);
-    return locked === undefined ? liveButton(item) : locked;
+    const name = onRow ? 'Rerun failed' : 'Rerun failed checks';
+    const locked = lockedCell(item, name);
+    if (locked !== undefined) return locked;
+    const button = liveButton(item, name);
+    if (onRow) button.id = `row-rerun-${prKey(item)}`;
+    return button;
   }
 
   return { queued, cell };

@@ -27,6 +27,7 @@ values.
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
+  import { rerunOnRow } from "./row-values.js";
   import ReviewPill from "./ReviewPill.svelte";
   import AutoMergeButton from "./AutoMergeButton.svelte";
   import AutoUpdateButton from "./AutoUpdateButton.svelte";
@@ -48,7 +49,7 @@ values.
   import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
-    item: {
+    item: Parameters<typeof rerunOnRow>[0] & {
       forge: string;
       url: string;
       runAwaitingApproval?: string | null;
@@ -149,7 +150,10 @@ values.
   // An Open link is the row's one solid, so a live Merge or a bot's main
   // rebase keeps the fill and Open is not drawn (#6851).
   const openShown = $derived(open && !solidOther);
-  const updateOutlined = $derived(openShown || solidOther);
+  // A Rerun failed button on the row is solid too.
+  const updateOutlined = $derived(
+    openShown || solidOther || (!armed && rerunOnRow(item)),
+  );
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
   const resolveLink = $derived(

@@ -20,6 +20,7 @@ import {
   openOnForge,
   rebaseBesideMergeWanted,
   relativeTime,
+  rerunOnRow,
   resolveOnForge,
   rowPrimaryAction,
   snapshotWaitsOnCi,
@@ -553,13 +554,13 @@ describe('openOnForge', () => {
     ).toBe(true);
   });
 
-  test('Rerun failed has no row button, so Open stays beside it', () => {
+  test('Rerun failed is the one solid, so Open yields to it', () => {
     expect(
       openOnForge(
         stopped({ allowedActions: [act('rerun_checks', true)] }),
         false,
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   test('a busy merge, or a row that is not stopped, has none', () => {
@@ -606,4 +607,15 @@ describe('linkOutOf (the row wiring)', () => {
     });
     expect(linkOutOf(notMerged, false, true, false).open).toBe(false);
   });
+});
+
+test('Rerun failed is the row button unless a bot rebase keeps the place', () => {
+  const rerun = { action: 'rerun_checks', primary: true };
+  const on = (...actions: object[]) =>
+    rerunOnRow({ allowedActions: actions } as unknown as PullRequestItem);
+  expect(on(rerun)).toBe(true);
+  expect(on({ action: 'rerun_checks' })).toBe(false);
+  expect(on(rerun, { action: 'cancel_renovate_rebase' })).toBe(false);
+  expect(on(rerun, { action: 'dependabot_rebase', blocked: {} })).toBe(false);
+  expect(on(rerun, { action: 'dependabot_rebase' })).toBe(true);
 });

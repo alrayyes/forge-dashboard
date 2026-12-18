@@ -7,13 +7,21 @@ import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 
-// The primary action the row draws its one button for. Rerun failed is the
-// server's primary on a pull request with failing CI, but the row has no
-// Rerun button (the pop-up and the pipeline dialog do), so it counts as no
-// primary here and the row's other controls, such as Cancel rebase, still draw.
+// The primary action the row draws its one button for. Rerun failed counts as
+// none here, so a bot's waiting or locked rebase keeps its place over it
+// (rerunOnRow).
 export function rowPrimaryAction(pr: PullRequestItem): string | undefined {
   const action = primaryAction(pr)?.action;
   return action === 'rerun_checks' ? undefined : action;
+}
+
+// Whether Rerun failed is the row's button: the server's primary (#5886),
+// unless a bot's rebase is waiting to be cancelled or is locked, which the row
+// has to keep saying.
+export function rerunOnRow(pr: Parameters<typeof primaryAction>[0]): boolean {
+  if (primaryAction(pr)?.action !== 'rerun_checks') return false;
+  if (findAction(pr, 'cancel_renovate_rebase')) return false;
+  return !findAction(pr, 'dependabot_rebase')?.blocked;
 }
 
 // How old a row is, in the page's own words.
@@ -237,15 +245,15 @@ export function resolveOnForge(
 // A refused auto-merge is told by the Stopped chip, and the forge's own page
 // is where its cause is fixed: the row's one solid is a link out (#5886).
 // An empty pull request is Stopped too, but its Close is the way out. A
-// primary the row draws is its one solid, so Open yields to it (#7727). Rerun
-// failed has no row button, so a stopped row with failing CI still has Open.
+// primary the row draws is its one solid, so Open yields to it (#7727),
+// Rerun failed included.
 export function openOnForge(
   item: PullRequestItem,
   mergeBusy: boolean,
 ): boolean {
   if (mergeBusy || item.empty) return false;
   if (rowState(item).chip !== 'stopped') return false;
-  return rowPrimaryAction(item) === undefined;
+  return rowPrimaryAction(item) === undefined && !rerunOnRow(item);
 }
 
 // The links a row draws out to the forge's own page: Resolve for a conflict
