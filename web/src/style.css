@@ -7123,10 +7123,12 @@ div[data-chart]:has(:focus-visible) {
   border-radius: 8px;
   transition: background-color 120ms;
 }
-/* The chart's ring is the focus ring; the row has its own background. */
+/* The chart's ring is the focus ring; the row has its own background, which
+   stays on the keyboard's row after Escape. */
 [data-chart] [data-chart-row]:focus-visible {
   outline: none;
 }
+[data-chart] [data-chart-row]:focus-visible,
 [data-chart] [data-chart-row][data-active] {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }

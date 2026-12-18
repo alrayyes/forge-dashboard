@@ -153,7 +153,7 @@ test('with nothing open at all the cards keep their wording', async () => {
   expect(document.body.textContent).not.toContain('Your filters match');
 });
 
-test('a screen reader gets each chart number once, from its table', async () => {
+test('CI status leaves only its links to be read, and every chart has a table', async () => {
   await open({
     pullRequests: [pull('foundry', 1)],
     issues: [pull('foundry', 2)],
@@ -904,6 +904,27 @@ test('pointing at an age row shows its share and fades only the other bars', asy
   await expect.poll(() => barOpacity('lt1')).toBe('1');
 });
 
+test('a clicked age row clears when the mouse leaves it', async () => {
+  await openAged();
+  await userEvent.click(ageRow('1to3'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+
+  await userEvent.unhover(ageRow('1to3'));
+
+  await expect.poll(shownLabels).toEqual([]);
+  await expect.poll(() => barOpacity('lt1')).toBe('1');
+});
+
+test('a row the keyboard is on keeps its label when the mouse passes over', async () => {
+  await openAged();
+  ageRow('lt1').focus();
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.hover(ageRow('3to7'));
+  await userEvent.unhover(ageRow('3to7'));
+
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+});
+
 test('an age chart is one tab stop, arrows move between rows and Escape clears', async () => {
   await openAged();
   const stops = () =>
@@ -924,6 +945,10 @@ test('an age chart is one tab stop, arrows move between rows and Escape clears',
   await userEvent.keyboard('{Escape}');
   await expect.poll(shownLabels).toEqual([]);
   expect(document.activeElement).toBe(ageRow('30plus'));
+  // The label goes, but the row the keyboard is on stays marked.
+  expect(getComputedStyle(ageRow('30plus')).backgroundColor).not.toBe(
+    getComputedStyle(ageRow('lt1')).backgroundColor,
+  );
 });
 
 test('Escape dismisses a hovered label without moving the pointer', async () => {

@@ -102,6 +102,8 @@ export function chartHover(chart: HTMLElement): () => void {
     if (event.pointerType === 'touch') return;
     dismissed = null;
     pointed = null;
+    // A click focuses its row; only a keyboard's focus outlasts the pointer.
+    if (focused && !focused.matches(':focus-visible')) focused = null;
     draw();
   });
   listen(document, 'pointerdown', (event) => {
