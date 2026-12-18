@@ -356,7 +356,7 @@ settings-repositories-status-line.spec.ts,1.636,3,0,C,,1.6
 settings-repositories-toggle-filters.spec.ts,13.904,5,2,C,,8.3
 settings-repositories.spec.ts,9.541,16,5,C,,6.6
 settings-sign-in-opt-in.spec.ts,3.078,1,1,A,,0.0
-settings.spec.ts,24.556,50,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,19.6
+settings.spec.ts,24.556,40,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,18.4
 shared-dashboard-read.spec.ts,5.86,6,0,C,,5.9
 show-drafts-by-page.spec.ts,7.364,2,2,A,,0.0
 show-drafts.spec.ts,8.285,8,4,A,,4.1
