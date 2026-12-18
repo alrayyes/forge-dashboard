@@ -135,35 +135,11 @@ const issuePill = (page: Page, number: number) =>
   page
     .locator('#issue-rows .row', { hasText: `Issue ${number}` })
     .locator('.linked-pr .ci-glyph');
-const prPill = (page: Page, number: number) =>
-  page
-    .locator('#pr-rows .row', { hasText: `Pull request ${number}` })
-    .locator('.ci-pill');
-
 for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
   (['light', 'dark'] as const).map((c) => [w, c] as const),
 )) {
   test.describe(`at ${width}px, ${scheme}`, () => {
     test.use({ viewport: { width, height: 900 }, colorScheme: scheme });
-
-    test('the pill on an issue row draws a glyph, not the count and fill', async ({
-      page,
-    }) => {
-      await mockBoard(page);
-      await page.goto('/pull-requests.html');
-      await expect(
-        prPill(page, 12).locator('.ci-label:not(.ci-label-over) .ci-count'),
-      ).toHaveText('12/44');
-      await page.goto('/issues.html');
-
-      const glyph = issuePill(page, 1);
-      await expect(glyph).toBeVisible();
-      await expect(glyph).toHaveClass(/pending/);
-      await expect(glyph.locator('.sr-only')).toHaveText('Running');
-      const row = page.locator('#issue-rows .row', { hasText: 'Issue 1' });
-      await expect(row.locator('.ci-pill, .ci-fill, .ci-count')).toHaveCount(0);
-      await expect(row.locator('.linked-pr-lead')).toHaveText('Fixed by');
-    });
 
     test('the issue dialog draws the pill of its pull request the same', async ({
       page,
@@ -207,15 +183,6 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       expect(results.violations).toEqual([]);
     });
 
-    test('a settled pipeline is a glyph in its own words', async ({ page }) => {
-      await mockBoard(page);
-      await page.goto('/issues.html');
-      await expect(issuePill(page, 3).locator('.sr-only')).toHaveText('Passed');
-      await expect(issuePill(page, 3)).toHaveClass(/success/);
-      await expect(issuePill(page, 4).locator('.sr-only')).toHaveText('Failed');
-      await expect(issuePill(page, 4)).toHaveClass(/failure/);
-    });
-
     test('a check fact that arrives changes the glyph on the row', async ({
       page,
     }) => {
@@ -249,17 +216,6 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         job('d', 'completed', 'success'),
       ]);
       await expect(word).toHaveText('Passed');
-    });
-
-    test('a pull request with no checks has no glyph', async ({ page }) => {
-      await mockBoard(page);
-      await page.goto('/issues.html');
-      await expect(issuePill(page, 2)).toHaveCount(0);
-      await expect(
-        page
-          .locator('#issue-rows .row', { hasText: 'Issue 2' })
-          .locator('.linked-pr'),
-      ).toHaveText('#13');
     });
 
     test('the row stays inside the screen and axe is clean', async ({

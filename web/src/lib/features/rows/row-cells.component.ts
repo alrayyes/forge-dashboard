@@ -14,6 +14,7 @@ import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
+import { rowClaim } from '#lib/row-claim.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
@@ -25,6 +26,7 @@ import { createRowCells } from './index.js';
 import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
+import { createRowChips } from './row-chips.js';
 import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
@@ -1318,4 +1320,87 @@ test('an issue row says its relation once and draws the pipeline as a glyph with
     'Fixed by #27 Failed, pull request, closes this issue',
   );
   await Promise.all(mounted.splice(0).map((each) => unmount(each)));
+});
+
+// The pipeline of a pull request that fixes an issue, as the issue row draws it:
+// the pull request row's own state mapped to a glyph and its hidden words.
+const linkedCiOf = createRowChips({
+  pipelineLive: () => null,
+  rowFolds: () => new Map(),
+  idScope: () => '',
+  stateClaim: () => rowClaim({ kind: 'state', lock: null }),
+  openPipelineDialog: () => {},
+  proactiveActionLockReason: () => null,
+  isSettled: () => false,
+  rowUpdateBranchOffer: () => null,
+  fixRequested: () => false,
+  updateRequested: () => false,
+  queuedLive: () => null,
+  checkingLineShown: () => false,
+  forges: () => [],
+  ciWaitIsStale: () => false,
+  armedSaysCiWait: () => false,
+  mergeWaitOf: () => null,
+  statusAreaId: (item) => `status-${item.number}`,
+}).linkedCi;
+
+const issueRowOf = (...list: LinkedPullRequest[]) => {
+  const el = host();
+  drawPills(
+    el,
+    linkedRow('issue-ci', REPO, list, linkedCiOf, 'closes', true),
+    () => {},
+  );
+  return el;
+};
+
+test('an issue row draws a running pipeline as a glyph with its words, not the count and fill', () => {
+  const el = issueRowOf(
+    pull(12, {
+      ci: 'pending',
+      checks: { passed: 12, running: 2, waiting: 30, failed: 0 },
+    }),
+  );
+
+  const glyph = el.querySelector<HTMLElement>('.linked-pr .ci-glyph');
+  expect(glyph).not.toBeNull();
+  expect(glyph?.classList.contains('pending')).toBe(true);
+  expect(glyph?.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(glyph?.querySelector('.sr-only')?.textContent).toBe('Running');
+  expect(
+    linkedCiOf(
+      pull(12, {
+        ci: 'pending',
+        checks: { passed: 12, running: 2, waiting: 30, failed: 0 },
+      }),
+    )?.count,
+  ).toBe('12/44');
+  expect(el.querySelectorAll('.ci-pill, .ci-fill, .ci-count')).toHaveLength(0);
+  expect(el.querySelector('.linked-pr-lead')?.textContent).toBe('Fixed by');
+});
+
+test('an issue row says a settled pipeline in its own word and class', () => {
+  const el = issueRowOf(
+    pull(14, {
+      ci: 'success',
+      checks: { passed: 4, running: 0, waiting: 0, failed: 0 },
+    }),
+    pull(15, {
+      ci: 'failure',
+      checks: { passed: 3, running: 0, waiting: 0, failed: 1 },
+    }),
+  );
+
+  const [passed, failed] = [...el.querySelectorAll<HTMLElement>('.ci-glyph')];
+  expect(passed.querySelector('.sr-only')?.textContent).toBe('Passed');
+  expect(passed.classList.contains('success')).toBe(true);
+  expect(failed.querySelector('.sr-only')?.textContent).toBe('Failed');
+  expect(failed.classList.contains('failure')).toBe(true);
+});
+
+test('an issue row draws no glyph for a pull request with no checks', () => {
+  const el = issueRowOf(pull(13, { ci: 'none' }));
+
+  expect(el.querySelector('.ci-glyph')).toBeNull();
+  expect(el.querySelector('.linked-pr')?.textContent).toBe('#13');
 });
