@@ -16,6 +16,11 @@ type DetailsFreshness struct {
 	// (cached=true), when the server can vouch that nothing it shows has changed
 	// since the read: a client may skip the live read. Absent means read live.
 	Current bool `json:"current,omitempty"`
+	// Partial is set on a `cached=true` answer built from a webhook delivery
+	// alone: the description (and an issue's state) are the forge's own words,
+	// but comments, reactions and references were not read, so what the answer
+	// lists of them is empty and not a claim. Current is never set with it.
+	Partial bool `json:"partial,omitempty"`
 }
 
 // DetailsStale is why a dialog shows its last read.

@@ -181,6 +181,9 @@ type Aggregator struct {
 	// heldReleases are the releases deliveries stated, which open the release
 	// dialog with no forge read.
 	heldReleases heldReleaseStore
+	// heldItems are the pull request and issue descriptions deliveries stated,
+	// which open the details dialogs with no forge read.
+	heldItems heldItemStore
 
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page

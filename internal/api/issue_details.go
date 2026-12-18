@@ -30,6 +30,11 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 	}
 
 	ref := settings.DetailsRef{Forge: forge, Kind: "issue", Repo: fullName, ID: strconv.Itoa(number)}
+	if cached {
+		if held, ok := heldIssueFor(ctx, deps, ref, number); ok {
+			return held, nil
+		}
+	}
 	details, serr := readDetails(ctx, deps, ref, cached, issueFreshness, func() (dashboard.IssueDetails, *statusError) {
 		details, err := detailer.GetIssueDetails(ctx, owner, name, number)
 		if err != nil {
@@ -48,6 +53,29 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 	details.CloseReasonSupported = caps.IssueCloseReasons && details.Kind != dashboard.ItemKindPullRequest
 
 	return details, nil
+}
+
+// heldIssueFor is heldPullRequestFor for an issue: the description and state a
+// delivery stated, marked partial, with no comment or reference claimed.
+func heldIssueFor(ctx context.Context, deps Deps, ref settings.DetailsRef, number int) (dashboard.IssueDetails, bool) {
+	if _, _, kept := keptDetails(ctx, deps, ref, issueFreshness); kept {
+		return dashboard.IssueDetails{}, false
+	}
+	held, ok := deps.Service.HeldItem(dashboard.Forge(ref.Forge), ref.Repo, dashboard.ItemIssueRow, number)
+	if !ok {
+		return dashboard.IssueDetails{}, false
+	}
+	caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(ref.Forge))
+
+	return dashboard.IssueDetails{
+		Partial:              true,
+		Kind:                 dashboard.ItemKindIssue,
+		State:                held.State,
+		CloseReasonSupported: caps.IssueCloseReasons,
+		Description:          held.Description(),
+		Comments:             []dashboard.DetailsComment{},
+		References:           []dashboard.ItemReference{},
+	}, true
 }
 
 // handleIssueDetails serves resolveIssueDetailsFor over HTTP, the sibling of

@@ -26,6 +26,9 @@ type RepoChange struct {
 	// Release is the release a release delivery carries, for the details dialog
 	// to open from. Nil for any other delivery.
 	Release *ReleaseDelivery
+	// Item is the description a pull request or issue delivery carries, for the
+	// details dialog to open from. Nil for any other delivery.
+	Item *ItemDelivery
 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
@@ -53,6 +56,7 @@ type FactForgetter interface {
 func (a *Aggregator) Delivered(c RepoChange) bool {
 	a.recordDetailsDelivery(c)
 	a.holdRelease(c)
+	a.holdItem(c)
 	for _, f := range c.Facts {
 		a.forget(f)
 	}

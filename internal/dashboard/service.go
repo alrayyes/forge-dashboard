@@ -1182,6 +1182,16 @@ func (s *Service) HeldRelease(forge Forge, repo, tag string) (details ReleaseDet
 	return ReleaseDetails{}, time.Time{}, false, false
 }
 
+// HeldItem delegates to the Aggregator, see Aggregator.HeldItem. Nothing is
+// held if none is running.
+func (s *Service) HeldItem(forge Forge, repo string, row ItemKindRow, number int) (HeldItem, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.HeldItem(forge, repo, row, number)
+	}
+
+	return HeldItem{}, false
+}
+
 // KeepMilestoneIssues delegates to the Aggregator, see
 // Aggregator.KeepMilestoneIssues. A no-op if none is running.
 func (s *Service) KeepMilestoneIssues(forge Forge, repo, page string, start ReadStart, readAt time.Time) {

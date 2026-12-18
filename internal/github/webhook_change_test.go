@@ -171,6 +171,9 @@ func TestWebhookChange_PullRequestsAndIssues(t *testing.T) {
 			got, ok := github.WebhookChange([]byte(tc.body))
 
 			assert.True(t, ok)
+			// The description rides along; webhook_item_held_test.go covers it.
+			assert.NotNil(t, got.Item)
+			got.Item = nil
 			assert.Equal(t, tc.want, got)
 		})
 	}

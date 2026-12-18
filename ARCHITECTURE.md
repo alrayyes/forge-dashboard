@@ -939,6 +939,19 @@ and the cost are in
   pre-release holds a removal, which answers 404. Held releases live in memory
   and go with a restart, and a forge that sends no release events holds none:
   the kept read and the live read (`GetReleaseDetails`) answer as before.
+- **The pull request and issue dialogs open from the description a delivery
+  stated.** A GitHub `pull_request` or `issues` delivery carries the body (and an
+  issue's state), so `internal/github/webhook_change.go` hands it on in
+  `RepoChange.Item` and the aggregator holds it per repository and number, 256
+  at most, oldest first (`internal/dashboard/held_item.go`). A delivery that
+  arrives out of order, with an older update time than the one held, is
+  ignored. `GET /api/v1/pull-requests/details?cached=true` and
+  `/api/v1/issues/details?cached=true` answer from it only where no read is kept,
+  with no forge read. The answer sets `partial` and never `current`, because no
+  event carries comments, reactions or references: those come back empty and the
+  live read fills them in, so a field is never shown as current that no event
+  proved. A deleted or transferred issue drops its held description. Held
+  descriptions live in memory and go with a restart.
 - **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
   itself can do far more to pull requests).**
   Authenticated the same way any other `/api/v1/*` route already
