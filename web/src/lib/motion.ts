@@ -18,7 +18,7 @@ const EASE_OUT = 'cubic-bezier(0.2, 0, 0.2, 1)';
 // and not movement, so WCAG 2.3.3 is met.
 const INSTANT = 'steps(1, end)';
 
-export function prefersReducedMotion(): boolean {
+function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 

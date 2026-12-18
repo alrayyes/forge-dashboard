@@ -188,6 +188,7 @@
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
+    markLanded,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -1105,7 +1106,7 @@
       markSent: (key) => bulkActions.markSent("update", key),
       queuedInfo: (item) => serverRequests.queuedInfo(item),
       confirm: (key) => serverRequests.confirm(updateBranchState, key),
-      redrawButtons: updateBulkButtons,
+      redrawButtons: () => bulkActions.draw(),
       redraw: () => keepFocusAcross(renderPRBoard),
       focusWaitChip,
       refresh: () => feed.refreshQuietly(undefined, false),
@@ -1177,7 +1178,7 @@
       cancelStates: cancelRenovateRebaseState,
       feedback,
       markSent: (key) => bulkActions.markSent("rebase", key),
-      drawCounts: () => updateBulkButtons(),
+      drawCounts: () => bulkActions.draw(),
       queuedInfo: (item) => serverRequests.queuedInfo(item),
       confirm: (key) => serverRequests.confirm(renovateRebaseState, key),
       redraw: () => keepFocusAcross(renderPRBoard),
@@ -1230,6 +1231,7 @@
       followDialog: (latest) => holds.followDialog(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
       refreshDialogChrome: () => boardDialog.refresh(),
+      cue: (changes) => markLanded(changes),
       answering: (forge) => carriedOverLock(dashboard.forges, forge) === null,
     });
     const prShown = prRows.shown;
@@ -1259,6 +1261,7 @@
       // Draws just these rows again, each where it stands.
       replaceRows: (items) =>
         issueList?.replace(items.map((item) => issuePart(item))),
+      cue: (changes) => markLanded(changes),
     });
     const issueShown = issueRows.shown;
 
@@ -1370,10 +1373,6 @@
     // The header's bulk buttons count the rows still to be acted on. A row's
     // own action calls this as it starts, so its count drops without waiting
     // for the answer or redrawing the row under the pointer.
-    function updateBulkButtons() {
-      bulkActions.draw();
-    }
-
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).
@@ -1674,7 +1673,7 @@
       foldsDrawn: () => rowFolds.drawn(),
       foldsWatch: (v, isPR, container, items) =>
         rowFolds.watchFor(v, isPR, container, items),
-      updateBulkButtons,
+      updateBulkButtons: () => bulkActions.draw(),
       renderResultBar: (visible, total) => bar.renderResultBar(visible, total),
     });
 

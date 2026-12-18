@@ -24,6 +24,7 @@ export type {
 } from '#lib/offers.js';
 export { default as AutoMergeButton } from './AutoMergeButton.svelte';
 export { authorParts, type Dated, datedBy } from './activity.js';
+export { markLanded } from './change-cue.js';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export { holdingStates } from './hold-states.js';
