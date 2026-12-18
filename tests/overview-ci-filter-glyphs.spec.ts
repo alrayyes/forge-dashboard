@@ -2,58 +2,24 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { laidOutWidths, widthJumpsWhile } from './pill-width-helper';
 import { test } from './server-fixture';
 
 // The pull request overview's CI filter draws the same glyphs, tones and pressed
 // treatment as the Main branches status filter, from the one shared component,
-// so one shape means one state on every page (#4246).
+// so one shape means one state on every page (#4246). The glyph, name, colour,
+// pressed look and width checks of that pill are in FilterPill.component.ts;
+// what stays here is what needs the page: the filtering, the saved pick, axe
+// and the phone sheet.
 // https://github.com/alrayyes/forge-dashboard/issues/4246
 // https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html
 
 const STATES = [
-  {
-    ci: 'failure',
-    label: 'Failing',
-    glyph: 'cross',
-    tone: '--critical',
-    bg: '--critical-bg',
-  },
-  {
-    ci: 'pending',
-    label: 'Running',
-    glyph: 'arc',
-    tone: '--warning',
-    bg: '--warning-bg',
-  },
-  {
-    ci: 'pending',
-    label: 'Queued',
-    glyph: 'hourglass',
-    tone: '--queued',
-    bg: '--queued-bg',
-  },
-  {
-    ci: 'success',
-    label: 'Passing',
-    glyph: 'check',
-    tone: '--good',
-    bg: '--good-bg',
-  },
-  {
-    ci: 'cancelled',
-    label: 'Cancelled',
-    glyph: 'stop',
-    tone: '--ink-2',
-    bg: '--neutral-bg',
-  },
-  {
-    ci: 'none',
-    label: 'No checks',
-    glyph: 'slash',
-    tone: '--ink-2',
-    bg: '--neutral-bg',
-  },
+  { ci: 'failure', label: 'Failing' },
+  { ci: 'pending', label: 'Running' },
+  { ci: 'pending', label: 'Queued' },
+  { ci: 'success', label: 'Passing' },
+  { ci: 'cancelled', label: 'Cancelled' },
+  { ci: 'none', label: 'No checks' },
 ] as const;
 
 function pr(number: number, ci: string, extra: Record<string, unknown> = {}) {
@@ -121,208 +87,6 @@ const visible = (page: Page, label: string) =>
     .locator('.quick-pills[data-group="ci"], .sheet-pills[data-group="ci"]')
     .getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) })
     .and(page.locator(':visible'));
-
-test('each CI filter pill shows its glyph before the word, and All does not', async ({
-  page,
-}) => {
-  await open(page);
-  for (const { label, glyph } of STATES) {
-    const button = visible(page, label);
-    const svgs = button.locator('svg.check-glyph');
-    await expect(svgs.filter({ visible: true })).toHaveCount(1);
-    await expect(button.locator(`svg[data-glyph="${glyph}"]`)).toHaveCount(1);
-    await expect(svgs.first()).toHaveAttribute('aria-hidden', 'true');
-    const firstChild = await button.evaluate(
-      (b) => b.firstElementChild?.tagName,
-    );
-    expect(firstChild?.toLowerCase()).toBe('svg');
-  }
-  await expect(
-    page
-      .locator('.filter-bar .quick-pills[data-group="ci"] [data-pill="all"]')
-      .locator('svg'),
-  ).toHaveCount(0);
-  await expect(
-    page.locator('.filter-bar .quick-pills[data-group="forge"]').locator('svg'),
-  ).toHaveCount(0);
-});
-
-test('the pill is named by its word and its count, not its glyph', async ({
-  page,
-}) => {
-  await open(page);
-  for (const { label } of STATES) {
-    await expect(
-      page
-        .locator('.filter-bar .quick-pills[data-group="ci"]')
-        .getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }),
-    ).toBeVisible();
-  }
-});
-
-test('only the glyph is coloured until the pill is pressed', async ({
-  page,
-}) => {
-  await open(page);
-  const readColours = () =>
-    page
-      .locator('.filter-bar .quick-pills[data-group="ci"] .ci-filter-pill')
-      .evaluateAll((pills) =>
-        pills.map((p) => ({
-          glyph: getComputedStyle(p.querySelector('svg') as Element).color,
-          word: getComputedStyle(p).color,
-          bg: getComputedStyle(p).backgroundColor,
-        })),
-      );
-  // Cancelled and No checks share the neutral tone, so the glyph shape is
-  // what tells them apart (the other three differ by colour too). Retries
-  // until every pill is painted, so one unstyled read can't pass or fail it.
-  await expect
-    .poll(async () => {
-      const colours = await readColours();
-      return {
-        count: colours.length,
-        sameWord: colours.every((c) => c.word === colours[0].word),
-        sameBg: colours.every((c) => c.bg === colours[0].bg),
-        glyphs: new Set(colours.map((c) => c.glyph)).size,
-      };
-    })
-    .toEqual({
-      count: STATES.length,
-      sameWord: true,
-      sameBg: true,
-      glyphs: new Set(STATES.map((s) => s.tone)).size,
-    });
-});
-
-for (const scheme of ['light', 'dark'] as const) {
-  for (const { label, tone, bg } of STATES) {
-    test(`a pressed ${label} pill takes its state's pair and an inset ring, with no tick, in ${scheme}`, async ({
-      page,
-    }) => {
-      await open(page, scheme);
-      await visible(page, label).click();
-      await expect(visible(page, label)).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      await expect(visible(page, label)).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      const read = () =>
-        visible(page, label).evaluate(
-          (b, vars) => {
-            const probe = document.createElement('i');
-            document.body.append(probe);
-            const resolved = (v: string) => {
-              probe.style.color = `var(${v})`;
-
-              return getComputedStyle(probe).color;
-            };
-            const s = getComputedStyle(b);
-            const out = {
-              tone: resolved(vars.tone),
-              toneBg: resolved(vars.bg),
-              color: s.color,
-              bg: s.backgroundColor,
-              shadow: s.boxShadow,
-              tick: getComputedStyle(b, '::before').content,
-            };
-            probe.remove();
-
-            return out;
-          },
-          { tone, bg },
-        );
-      // Retries until the pill has taken its state's pair and ring.
-      await expect
-        .poll(async () => {
-          const got = await read();
-          return {
-            bg: got.bg === got.toneBg,
-            color: got.color === got.tone,
-            ring: got.shadow.includes('inset') && got.shadow.includes(got.tone),
-            // The glyph and the ring carry the pick, so the tick goes.
-            tick: ['none', 'normal'].includes(got.tick),
-          };
-        })
-        .toEqual({ bg: true, color: true, ring: true, tick: true });
-    });
-  }
-}
-
-test("All keeps the shared pill's accent tint and its tickless look when pressed", async ({
-  page,
-}) => {
-  await open(page);
-  await visible(page, 'Failing').click();
-  await page
-    .locator('.filter-bar .quick-pills[data-group="ci"]')
-    .getByRole('button', { name: /^All( \d+)?$/ })
-    .click();
-  const all = page
-    .locator('.filter-bar .quick-pills[data-group="ci"]')
-    .getByRole('button', { name: /^All( \d+)?$/ });
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
-  const tint = await page.evaluate(() => {
-    const probe = document.createElement('i');
-    probe.style.color = 'var(--accent-tint)';
-    document.body.append(probe);
-    const c = getComputedStyle(probe).color;
-    probe.remove();
-
-    return c;
-  });
-  await expect(all).toHaveCSS('background-color', tint);
-});
-
-test('the Running glyph spins, and under reduced motion shows a still clock', async ({
-  page,
-}) => {
-  await open(page);
-  const running = visible(page, 'Running');
-  const read = () =>
-    running.evaluate((b) => {
-      const style = (name: string) =>
-        getComputedStyle(b.querySelector(`.check-glyph-${name}`) as Element);
-      return {
-        arc: style('arc').display,
-        clock: style('clock').display,
-        spin: style('arc').animationName,
-      };
-    });
-  await expect.poll(read).toEqual({
-    arc: 'block',
-    clock: 'none',
-    spin: 'check-spin',
-  });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect
-    .poll(async () => {
-      const still = await read();
-      return { arc: still.arc, clock: still.clock };
-    })
-    .toEqual({ arc: 'none', clock: 'block' });
-  await expect(running.locator('svg[data-glyph="clock"]')).toBeVisible();
-});
-
-test('pressing a pill does not change its width', async ({ page }) => {
-  await open(page);
-  const group = page.locator('.filter-bar .quick-pills[data-group="ci"]');
-  const pills = group.locator('.ci-filter-pill');
-  const before = await laidOutWidths(pills);
-  for (const { label } of STATES) {
-    const jumps = await widthJumpsWhile(pills, before, async () => {
-      await visible(page, label).click();
-      await expect(visible(page, label)).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-    });
-    expect(jumps, `${label} pressed`).toEqual([]);
-  }
-});
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [390, 1280]) {

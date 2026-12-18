@@ -218,7 +218,7 @@ one-line-wait.spec.ts,12.337,4,2,A,,6.2
 one-solid-per-row.spec.ts,19.925,1,1,A,,0.0
 out-of-date-chip-fit.spec.ts,5.575,1,1,A,,0.0
 out-of-date-filter.spec.ts,9.739,10,3,C,,6.8
-overview-ci-filter-glyphs.spec.ts,27.972,18,9,A,,14.0
+overview-ci-filter-glyphs.spec.ts,27.972,11,4,C,,17.8
 page-landmarks.spec.ts,7.703,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,2.292,3,2,A,,0.8
 page-tops.spec.ts,9.311,11,1,C,,8.5
