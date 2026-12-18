@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { chartMotion } from "#lib/chart-motion.svelte.js";
+  import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
@@ -25,6 +27,7 @@
     period = $bindable(),
     now,
     showSkeleton,
+    view,
   }: {
     // Whether the closed issues have been read, or the read failed.
     read: "loading" | "ready" | "failed";
@@ -39,6 +42,8 @@
     period: ClosePeriod;
     now: number;
     showSkeleton: boolean;
+    // The page's filters, so a change of them is told from a live update.
+    view: string;
   } = $props();
 
   const result = $derived(timeToClose(issues, period, now, effectiveZone()));
@@ -48,6 +53,27 @@
     result.total === 0 &&
       timeToClose(unfiltered, period, now, effectiveZone()).total > 0,
   );
+
+  const size = (count: number) =>
+    result.maxCount > 0 ? (count / result.maxCount) * 100 : 0;
+  const motion = chartMotion(() => ({
+    view: `${period} ${view}`,
+    bars: Object.fromEntries(
+      result.rows.map((row) => [row.key, size(row.count)]),
+    ),
+    texts:
+      result.total === 0
+        ? {}
+        : Object.fromEntries([
+            ["median", formatSpan(result.median)],
+            ["p85", formatSpan(result.p85)],
+            ["total", String(result.total)],
+            ...result.rows.flatMap((row) => [
+              [`count ${row.key}`, String(row.count)],
+              [`share ${row.key}`, `${row.share}%`],
+            ]),
+          ]),
+  }));
 </script>
 
 <div
@@ -95,30 +121,48 @@
       <dl class="ttc-figures">
         <div>
           <dt>Half closed within</dt>
-          <dd>{formatSpan(result.median)}</dd>
+          <dd>
+            <CountUp
+              value={formatSpan(result.median)}
+              step={motion.text("median")}
+            />
+          </dd>
         </div>
         <div>
           <dt>85% closed within</dt>
-          <dd>{formatSpan(result.p85)}</dd>
+          <dd>
+            <CountUp value={formatSpan(result.p85)} step={motion.text("p85")} />
+          </dd>
         </div>
         <div>
           <dt>Closed</dt>
-          <dd>{result.total}</dd>
+          <dd>
+            <CountUp value={result.total} step={motion.text("total")} />
+          </dd>
         </div>
       </dl>
 
       <!-- The table below says the same to a screen reader (#6203). -->
       <div class="age-bars" id="time-to-close-chart" aria-hidden="true">
         {#each result.rows as row (row.key)}
-          {@const pct =
-            result.maxCount > 0 ? (row.count / result.maxCount) * 100 : 0}
+          {@const pct = motion.bar(row.key, size(row.count))}
           <div class="age-bar-row ttc-row" data-age-bucket={row.key}>
             <span class="age-bar-label">{row.label}</span>
             <div class="age-bar-track">
               <div class="age-bar-fill" style={`width: ${pct}%`}></div>
             </div>
-            <span class="age-count">{row.count}</span>
-            <span class="ttc-share">{row.share}%</span>
+            <span class="age-count">
+              <CountUp
+                value={row.count}
+                step={motion.text(`count ${row.key}`)}
+              />
+            </span>
+            <span class="ttc-share">
+              <CountUp
+                value={`${row.share}%`}
+                step={motion.text(`share ${row.key}`)}
+              />
+            </span>
           </div>
         {/each}
       </div>

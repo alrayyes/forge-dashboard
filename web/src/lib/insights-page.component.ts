@@ -849,3 +849,37 @@ test.each([
     }
   },
 );
+
+// ---- Motion (#7423) ----
+
+test('the figures hold their final text while they count, so nothing moves', async () => {
+  await open({ closed: { items: [closedIssue(48), closedIssue(48)] } });
+  await expect.poll(() => figures().Closed).toBe('2');
+  expect(figures()['Half closed within']).toBe('2 days');
+
+  const count = timeCard().querySelector('.ttc-figures .count-up');
+  const width = () => (count as HTMLElement).getBoundingClientRect().width;
+  const first = width();
+  await expect
+    .poll(() => timeCard().querySelectorAll('.counting').length)
+    .toBe(0);
+  expect(width()).toBe(first);
+});
+
+test('with reduced motion nothing counts and the bars are full at once', async () => {
+  const realMatchMedia = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query.includes('prefers-reduced-motion')
+      ? ({ matches: true } as MediaQueryList)
+      : realMatchMedia(query);
+  try {
+    await open({ closed: { items: [closedIssue(2)] } });
+    await expect.poll(() => rows().length).toBe(5);
+    expect(document.querySelectorAll('.counting').length).toBe(0);
+    expect(
+      all('#time-to-close-chart .age-bar-fill').map((bar) => bar.style.width),
+    ).toEqual(['100%', '0%', '0%', '0%', '0%']);
+  } finally {
+    window.matchMedia = realMatchMedia;
+  }
+});
