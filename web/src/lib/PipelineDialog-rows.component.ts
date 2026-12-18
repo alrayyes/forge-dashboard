@@ -323,3 +323,36 @@ test('a queued check from a forge that sends no reason keeps its wording (#3634)
   await open(QUEUED, { forge: 'beta' });
   expect(hint('plain-job')).toBe('Not started yet.');
 });
+
+// ---- Links to the forge's check page ----------------------------------------
+
+const done = (name: string, over: Partial<Check> = {}): Check => ({
+  name,
+  status: 'completed',
+  conclusion: 'success',
+  url: `https://alpha.example/checks/${name}`,
+  ...over,
+});
+
+const checkLinks = (name: string) =>
+  page
+    .getByRole('link', { name: checkLinkName('Open check page', name) })
+    .elements();
+
+test('a skipped check shows its status but no "Open check page" link', async () => {
+  await open([done('build'), done('deploy', { conclusion: 'skipped' })]);
+
+  expect(dialog().querySelectorAll('.pipeline-check')).toHaveLength(2);
+  expect(row('deploy').textContent).toContain('Skipped');
+  expect(checkLinks('build')).toHaveLength(1);
+  expect(checkLinks('deploy')).toHaveLength(0);
+});
+
+test('a check with no URL (a legacy commit status) shows no "Open check page" link', async () => {
+  await open([done('build'), done('legacy-ci', { url: '' })]);
+
+  expect(dialog().querySelectorAll('.pipeline-check')).toHaveLength(2);
+  expect(row('legacy-ci').textContent).toContain('legacy-ci');
+  expect(checkLinks('build')).toHaveLength(1);
+  expect(checkLinks('legacy-ci')).toHaveLength(0);
+});
