@@ -166,6 +166,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-age-charts',
+    title: 'Read the age charts',
+    description: 'What a row on an Insights age chart shows when you pick it.',
+    group: 'understand',
+  },
+  {
     slug: 'the-reserve-for-your-own-actions',
     title: 'The reserve for your own actions',
     description: 'The part of a budget background work leaves for you.',

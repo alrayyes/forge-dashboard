@@ -7140,3 +7140,61 @@ footer a[aria-current="page"] {
     min-height: 44px;
   }
 }
+
+/* The hover and focus effect of an Insights chart (#7422); lib/chart-hover.ts
+   picks the row. Only bars fade, never text: dimmed text breaks 4.5:1. */
+div[data-chart] {
+  gap: 0;
+  margin-inline: -10px;
+}
+div[data-chart]:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+[data-chart] [data-chart-row] {
+  position: relative;
+  padding: 5px 10px;
+  border-radius: 8px;
+  transition: background-color 120ms;
+}
+/* The chart's ring is the focus ring; the row has its own background, which
+   stays on the keyboard's row after Escape. */
+[data-chart] [data-chart-row]:focus-visible {
+  outline: none;
+}
+[data-chart] [data-chart-row]:focus-visible,
+[data-chart] [data-chart-row][data-active] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+[data-chart-bar] {
+  transition: opacity 120ms;
+}
+[data-showing] [data-chart-row]:not([data-active]) [data-chart-bar] {
+  opacity: 0.4;
+}
+/* Over the track's own grid cell, so showing it moves nothing. */
+[data-chart-track] {
+  grid-area: 1 / 2;
+}
+[data-chart-label] {
+  position: absolute;
+  grid-area: 1 / 2;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: max-content;
+  padding: 0 8px;
+  border: 1px solid var(--ink-3);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  /* Not visibility: a hidden box still widens the page at large text. */
+  display: none;
+}
+[data-active] [data-chart-label] {
+  display: block;
+}
