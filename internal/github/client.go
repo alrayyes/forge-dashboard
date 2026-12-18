@@ -270,14 +270,27 @@ type Client struct {
 // when a response genuinely carried no rate-limit headers at all (some
 // error paths), and a zero Limit would otherwise render as "0 of 0
 // requests," which reads as exhausted rather than as "not reported."
+//
+// A Rate naming another budget than "core" is ignored too: GitHub keeps
+// search, webhook deliveries and others apart, each far smaller, and one of
+// them read as core holds refreshes back for up to an hour.
 func (c *Client) recordRESTRate(rate ghsdk.Rate) {
-	if rate.Limit == 0 {
+	if rate.Limit == 0 || (rate.Resource != "" && rate.Resource != "core") {
 		return
 	}
 	c.lastRESTRate.Store(&dashboard.RateLimit{
 		Limit:     rate.Limit,
 		Remaining: rate.Remaining,
 		ResetsAt:  rate.Reset.Time,
+	})
+}
+
+// recordRESTHeaders is recordRESTRate for a budget read off a response's
+// headers.
+func (c *Client) recordRESTHeaders(h http.Header, rl *dashboard.RateLimit) {
+	c.recordRESTRate(ghsdk.Rate{
+		Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt},
+		Resource: h.Get("X-RateLimit-Resource"),
 	})
 }
 
@@ -5074,7 +5087,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 		if abuseErr.Response != nil {
 			if fromHeaders := rateLimitFromHeaders(abuseErr.Response.Header); fromHeaders != nil {
 				rl = fromHeaders
-				c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+				c.recordRESTHeaders(abuseErr.Response.Header, rl)
 			}
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(abuseErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
@@ -5092,7 +5105,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 			kind = forgeErrorKindFromStatus(errResp.Response.StatusCode)
 			if fromHeaders := rateLimitFromHeaders(errResp.Response.Header); fromHeaders != nil {
 				rl = fromHeaders
-				c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+				c.recordRESTHeaders(errResp.Response.Header, rl)
 			}
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(errResp.Response), string(kind), rl)
@@ -5150,7 +5163,7 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
 	rl := rateLimitFromHeaders(resp.Header)
 	if rl != nil {
-		c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})
+		c.recordRESTHeaders(resp.Header, rl)
 	}
 	c.recordRequest(ctx, method, path, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rl)
 	_, requestID := forgeFailure(resp.Response)
