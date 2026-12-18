@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.59.1](https://github.com/alrayyes/forge-dashboard/compare/v18.59.0...v18.59.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **api:** quiet the warnings a restart leaves ([#7825](https://github.com/alrayyes/forge-dashboard/issues/7825)) ([0cf48a3](https://github.com/alrayyes/forge-dashboard/commit/0cf48a38b85b468f878e9a671ecfdc8c795a9fde))
+
 ## [18.59.0](https://github.com/alrayyes/forge-dashboard/compare/v18.58.0...v18.59.0) (2026-12-18)
 
 
