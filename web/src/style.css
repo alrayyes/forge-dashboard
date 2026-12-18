@@ -1318,7 +1318,8 @@ html:has(section.board) {
   --act: max(138px, 8.625rem);
   gap: 12px;
   align-items: center;
-  padding: 12px 18px;
+  --row-pad-inline: 18px;
+  padding: 12px var(--row-pad-inline);
   border-bottom: 1px solid var(--border);
   color: inherit;
 }
@@ -4226,7 +4227,8 @@ footer a.mono:focus-visible {
       "title title"
       "meta meta";
     row-gap: 6px;
-    padding: 13px 16px;
+    --row-pad-inline: 16px;
+    padding: 13px var(--row-pad-inline);
   }
   .row .repo {
     grid-area: repo;
@@ -7252,4 +7254,71 @@ div[data-chart]:has(:focus-visible) {
 }
 [data-active] [data-chart-label] {
   display: block;
+}
+
+/* A live update that landed marks what it changed (#7896). The marks are
+   data attributes set and cleared by lib/motion.ts, which also sets how long
+   (--cue-ms) and how (--cue-ease, steps(1) under reduced motion) they fade,
+   so the stylesheet and the timer that clears them cannot disagree. The row
+   bar is a real border, so forced-colors mode keeps it; its padding gives
+   back the 3px so nothing moves. */
+:root {
+  --cue-tint: 14%;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cue-tint: 6%;
+  }
+}
+:root[data-theme="dark"] {
+  --cue-tint: 6%;
+}
+.row[data-cue-row] {
+  border-inline-start: 3px solid transparent;
+  padding-inline-start: calc(var(--row-pad-inline) - 3px);
+  animation: cue-row var(--cue-ms, 2s) var(--cue-ease, ease-out) both;
+}
+[data-cue-pill] {
+  animation: cue-pill var(--cue-ms, 1.2s) var(--cue-ease, ease-out) both;
+}
+@keyframes cue-row {
+  from {
+    border-inline-start-color: var(--accent);
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--accent) var(--cue-tint), transparent);
+  }
+  to {
+    border-inline-start-color: transparent;
+    box-shadow: inset 0 0 0 100vmax transparent;
+  }
+}
+@keyframes cue-pill {
+  from {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+@media (forced-colors: active) {
+  @keyframes cue-row {
+    from {
+      border-inline-start-color: Highlight;
+    }
+    to {
+      border-inline-start-color: transparent;
+    }
+  }
+  @keyframes cue-pill {
+    from {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+    to {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
 }

@@ -68,7 +68,7 @@ copy-while-toast-open.spec.ts,19.373,7,4,A,,8.3
 csp-img-src.spec.ts,1.279,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.387,3,1,C,,0.9
 dashboard-teardown.spec.ts,2.807,2,1,A,,1.4
-dashboard.spec.ts,56.439,97,16,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,47.1
+dashboard.spec.ts,56.439,82,15,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,46.1
 dependabot-ack.spec.ts,4.39,6,1,C,web/src/lib/features/actions/dependabot.test.ts,3.7
 dependabot-recreate-menu.spec.ts,8.051,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.4
 dependabot-stale-actions-layout.spec.ts,4.812,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
@@ -324,6 +324,7 @@ row-claim-state-pills.spec.ts,6.985,7,1,C,web/src/lib/row-claim.test.ts,6.0
 row-failure-lines.spec.ts,5.542,8,1,C,,4.8
 row-feedback-persistence.spec.ts,1.445,2,0,C,,1.4
 row-layout-fractional-width.spec.ts,2.265,3,2,A,,0.8
+row-motion.spec.ts,,3,3,A,web/src/lib/features/rows/row-motion.test.ts,0.0
 row-opens-dialog.spec.ts,8.203,14,9,A,,2.9
 row-rerun-primary.spec.ts,1.242,5,1,C,,1.0
 row-slot-table.spec.ts,,3,2,A,,0.0
@@ -362,7 +363,7 @@ show-drafts-by-page.spec.ts,7.364,2,2,A,,0.0
 show-drafts.spec.ts,8.285,8,4,A,,4.1
 show-row-clears-filters.spec.ts,1.62,2,0,C,,1.6
 signin-expired-banner.spec.ts,7.398,1,0,C,,7.4
-stable-rows.spec.ts,16.754,27,16,A,web/src/lib/data/stable-rows.test.ts,6.8
+stable-rows.spec.ts,16.754,28,17,A,web/src/lib/data/stable-rows.test.ts,6.6
 stack-note-width.spec.ts,29.428,11,10,A,,2.7
 stacked-auto-merge-lock.spec.ts,0.536,1,0,C,,0.5
 stacked-prs.spec.ts,8.117,8,3,C,,5.1
@@ -393,7 +394,7 @@ unreachable-fresh-read.spec.ts,0.599,2,0,C,,0.6
 update-all.spec.ts,14.34,23,8,C,web/src/lib/update-all.test.ts,9.4
 update-branch-on-row.spec.ts,7.516,14,5,C,web/src/lib/features/actions/update-branch.test.ts,4.8
 update-branch-one-place.spec.ts,9.321,2,1,A,web/src/lib/features/actions/update-branch.test.ts,4.7
-update-branch-request.spec.ts,5.444,10,1,C,web/src/lib/features/actions/update-branch.test.ts,4.9
+update-branch-request.spec.ts,5.444,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.4
 wait-chip-desktop.spec.ts,22.428,10,7,A,web/src/lib/wait-chip.test.ts,6.7
 wait-chip.spec.ts,18.108,19,6,C,web/src/lib/wait-chip.test.ts,12.4
 waiting-for-ci-once.spec.ts,30.264,15,5,C,,20.2

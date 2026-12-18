@@ -53,18 +53,26 @@ export function createBoardHolds<Item>(page: BoardHolds<Item>) {
     },
   });
 
+  const focusIn = (list: string) =>
+    Boolean(document.activeElement?.closest(list));
+
   // Below the top (a little slack for a resting scroll position) or a control
   // in the list has focus: rows must not move under the reader.
   function issuesHeld(): boolean {
     const scrolled = window.scrollY > 8;
-    const focusInList = Boolean(document.activeElement?.closest('#issue-rows'));
     return (
       scrolled ||
-      focusInList ||
+      focusIn('#issue-rows') ||
       pointer.restsOnList() ||
       otherModalOpen() ||
       page.paused()
     );
+  }
+
+  // The pointer rests on the list or a control in it has focus, as on the
+  // issue list (#7897): rows must not move under keyboard focus either.
+  function pullsHeld(): boolean {
+    return pointer.restsOnList() || focusIn('#pr-rows');
   }
 
   // The Repo, Author and Label choices follow the list on screen, which can
@@ -93,5 +101,5 @@ export function createBoardHolds<Item>(page: BoardHolds<Item>) {
     return key;
   }
 
-  return { pointer, freezes, issuesHeld, offer, followDialog };
+  return { pointer, freezes, issuesHeld, pullsHeld, offer, followDialog };
 }

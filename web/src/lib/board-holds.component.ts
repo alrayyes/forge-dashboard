@@ -77,6 +77,18 @@ test('the issue list is held while a row has focus or updates are paused', () =>
   expect(made.issuesHeld()).toBe(true);
 });
 
+test('the pull request list is held while a control in it has focus', () => {
+  document.body.innerHTML =
+    '<div id="pr-rows"><button>Open</button></div><button id="out">Out</button>';
+  const { made } = holds();
+  stop = () => made.pointer.stop();
+  expect(made.pullsHeld()).toBe(false);
+  document.querySelector<HTMLElement>('#pr-rows button')?.focus();
+  expect(made.pullsHeld()).toBe(true);
+  document.querySelector<HTMLElement>('#out')?.focus();
+  expect(made.pullsHeld()).toBe(false);
+});
+
 test('a landed list offers titles, or rebuilds the choices', () => {
   const { made, offered } = holds();
   stop = () => made.pointer.stop();

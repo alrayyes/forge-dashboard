@@ -29,6 +29,8 @@ const titles = (items: Item[]) => items.map((i) => i.title);
 // What the page would see and do. Every flag is off, so nothing holds.
 function page() {
   const log: string[] = [];
+  const cued: string[][] = [];
+  const glided: string[] = [];
   const state = {
     paused: false as boolean,
     pointer: false as boolean,
@@ -49,8 +51,19 @@ function page() {
     }) => log.push(`announce +${d.added} -${d.removed} ~${d.changed.size}`),
     offer: (change: string) => log.push(`offer ${change}`),
     idle: () => log.push('idle'),
+    // Kept apart from the log: what the page marks once a draw has landed.
+    cue: (changes: { key: string; fields: string[] }[]) =>
+      cued.push(changes.map((c) => `${c.key} ${c.fields.join()}`)),
+    // Rows that come, go or move are played while the draw happens.
+    glide: (
+      change: { added: Set<string>; removed: Set<string> },
+      draw: () => void,
+    ) => {
+      glided.push(`+${[...change.added]} -${[...change.removed]}`);
+      draw();
+    },
   };
-  return { log, state, base };
+  return { log, state, base, cued, glided };
 }
 
 function pulls() {
@@ -61,7 +74,7 @@ function pulls() {
     answering: () => forge.answering,
     draw: (keepPage) => p.log.push(keepPage ? 'draw keep' : 'draw first page'),
     paused: () => p.state.paused,
-    pointerOnList: () => p.state.pointer,
+    listHeld: () => p.state.pointer,
     frozen: () => p.state.frozen,
     followDialog: () => p.state.dialog,
     dropFailures: (k) => p.log.push(`drop ${k}`),
@@ -69,6 +82,8 @@ function pulls() {
   });
   const ingest = (items: Item[], asked = false, bot: number[] = []) => {
     p.log.length = 0;
+    p.cued.length = 0;
+    p.glided.length = 0;
     rows.ingest(items, asked, new Set(bot.map(key)));
   };
   return { ...p, rows, ingest, forge };
@@ -85,6 +100,8 @@ function issues() {
   });
   const ingest = (items: Item[], asked = false) => {
     p.log.length = 0;
+    p.cued.length = 0;
+    p.glided.length = 0;
     rows.ingest(items, asked);
   };
   return { ...p, rows, ingest };
@@ -215,7 +232,7 @@ describe('pull requests', () => {
       ...p.base,
       draw: () => {},
       paused: () => false,
-      pointerOnList: () => false,
+      listHeld: () => false,
       frozen: () => false,
       followDialog: () => null,
       dropFailures: () => {
@@ -496,5 +513,147 @@ describe('held rows after their forge recovers', () => {
     h.ingest([]);
 
     expect(shown(h).status.message).toBe(SERVER_WHY);
+  });
+});
+
+describe('the change cue', () => {
+  test('a pull request changed in place is cued once it is drawn', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(1, 'new'), item(2)]);
+    expect(h.cued).toEqual([[`${key(1)} title`]]);
+    expect(h.log).toEqual(['draw keep', 'offer titles']);
+  });
+
+  test('a resting pointer still lets the content change be cued', () => {
+    const h = pulls();
+    h.ingest([item(1)]);
+    h.state.pointer = true;
+    h.ingest([item(1, 'new')]);
+    expect(h.cued).toEqual([[`${key(1)} title`]]);
+  });
+
+  test('the first list, an unchanged one and a held one cue nothing', () => {
+    const h = pulls();
+    h.ingest([item(1)]);
+    expect(h.cued).toEqual([]);
+    h.ingest([item(1)]);
+    expect(h.cued).toEqual([]);
+    h.state.frozen = true;
+    h.ingest([item(1, 'new')]);
+    expect(h.cued).toEqual([]);
+  });
+
+  test('a row that lands with rows added is cued too', () => {
+    const h = pulls();
+    h.ingest([item(1)]);
+    h.ingest([item(1, 'new'), item(2)]);
+    expect(h.cued).toEqual([[`${key(1)} title`]]);
+  });
+
+  test('a refresh the user asked for cues what changed', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(1, 'new'), item(2)], true);
+    expect(h.cued).toEqual([[`${key(1)} title`]]);
+  });
+
+  test('a held board cues only the row it let through', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.state.frozen = true;
+    h.ingest([item(1, 'one'), item(2, 'two')], false, [2]);
+    expect(h.cued).toEqual([[`${key(2)} title`]]);
+  });
+
+  test('an issue changed in place is cued after its row is drawn again', () => {
+    const h = issues();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(1), item(2, 'new')]);
+    expect(h.log).toEqual(['replace 2', 'offer titles']);
+    expect(h.cued).toEqual([[`${key(2)} title`]]);
+  });
+
+  test('an issue list that redraws cues its changed rows', () => {
+    const h = issues();
+    h.ingest([item(1)]);
+    h.ingest([item(1, 'new'), item(2)]);
+    expect(h.cued).toEqual([[`${key(1)} title`]]);
+  });
+
+  test('a held issue list and the first draw cue nothing', () => {
+    const h = issues();
+    h.ingest([item(1)]);
+    expect(h.cued).toEqual([]);
+    h.state.holds = true;
+    h.ingest([item(2), item(1)]);
+    expect(h.cued).toEqual([]);
+  });
+});
+
+describe('row motion', () => {
+  test('rows added, removed or moved are glided while the list is drawn', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(3), item(1)]);
+    expect(h.glided).toEqual([`+${key(3)} -${key(2)}`]);
+    expect(h.log).toContain('draw keep');
+  });
+
+  test('a reorder alone is glided with nothing added or removed', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(2), item(1)]);
+    expect(h.glided).toEqual(['+ -']);
+  });
+
+  test('only what the filters show counts as added', () => {
+    const h = pulls();
+    h.ingest([item(1)]);
+    h.state.hidden = [2];
+    h.ingest([item(1), item(2)]);
+    expect(h.glided).toEqual(['+ -']);
+  });
+
+  test('the first list, a content change and a refresh asked for are not glided', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    expect(h.glided).toEqual([]);
+    h.ingest([item(1, 'new'), item(2)]);
+    expect(h.glided).toEqual([]);
+    h.ingest([item(3), item(1), item(2)], true);
+    expect(h.glided).toEqual([]);
+  });
+
+  test('a held list is not glided, and is when the hold lifts', () => {
+    const h = pulls();
+    h.ingest([item(1), item(2)]);
+    h.state.pointer = true;
+    h.ingest([item(3), item(1), item(2)]);
+    expect(h.glided).toEqual([]);
+    h.state.pointer = false;
+    h.rows.reconcile();
+    expect(h.glided).toEqual([`+${key(3)} -`]);
+  });
+
+  test('an issue list that lands rows is glided, a held or asked one is not', () => {
+    const h = issues();
+    h.ingest([item(1), item(2)]);
+    expect(h.glided).toEqual([]);
+    h.state.holds = true;
+    h.ingest([item(3), item(1), item(2)]);
+    expect(h.glided).toEqual([]);
+    h.state.holds = false;
+    h.rows.reconcile();
+    expect(h.glided).toEqual([`+${key(3)} -`]);
+    h.ingest([item(4), item(3), item(1), item(2)], true);
+    expect(h.glided).toEqual([]);
+  });
+
+  test('an issue changed in place is not glided', () => {
+    const h = issues();
+    h.ingest([item(1), item(2)]);
+    h.ingest([item(1, 'new'), item(2)]);
+    expect(h.glided).toEqual([]);
   });
 });
