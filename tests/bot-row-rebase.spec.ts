@@ -132,7 +132,10 @@ test('a behind bot pull request waiting for workflow approval has its rebase and
   // Recreate is locked the same way in its menu: neither can send a command
   // the server would refuse.
   const reason = 'Workflow runs are waiting for approval';
-  const rebase = row.getByRole('button', { name: 'Dependabot: Rebase' });
+  const rebase = row.getByRole('button', {
+    name: 'Dependabot: Rebase',
+    exact: true,
+  });
   await expect(rebase).toHaveAttribute('aria-disabled', 'true');
   await expect(rebase).toHaveAccessibleDescription(reason);
   await row.getByRole('button', { name: 'More Dependabot actions' }).click();

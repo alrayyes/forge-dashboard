@@ -311,7 +311,7 @@ test.describe('Dependabot Recreate beside Rebase on the Bots page row', () => {
     const row = rowOf(page);
 
     await expect(
-      row.getByRole('button', { name: 'Dependabot: Rebase' }),
+      row.getByRole('button', { name: 'Dependabot: Rebase', exact: true }),
     ).toHaveAttribute('aria-disabled', 'true');
     const menu = await openMenu(row);
     await expect(

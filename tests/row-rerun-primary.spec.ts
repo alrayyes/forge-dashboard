@@ -124,7 +124,7 @@ test.describe('a failing row whose primary is Rerun failed (#5886)', () => {
       rerun,
     ]);
     await expect(
-      row.getByRole('button', { name: 'Dependabot: Rebase' }),
+      row.getByRole('button', { name: 'Dependabot: Rebase', exact: true }),
     ).toBeVisible();
     await expect(row.getByRole('button', { name: /^Rerun/ })).toHaveCount(0);
   });

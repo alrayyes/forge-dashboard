@@ -143,7 +143,9 @@ test('a row a refusal locked is left out until a snapshot frees it', async ({
   const locked = page.locator('#pr-rows > .row', {
     hasText: 'Bump dependency 2',
   });
-  await locked.getByRole('button', { name: /Dependabot: Rebase/ }).click();
+  await locked
+    .getByRole('button', { name: 'Dependabot: Rebase', exact: true })
+    .click();
 
   await expect(
     page.getByRole('button', { name: 'Rebase all (2)' }),
@@ -161,7 +163,7 @@ test('a row a refusal locked is left out until a snapshot frees it', async ({
 
   // A locked bot command offers no Retry; any fresh snapshot clears it.
   await expect(
-    locked.getByRole('button', { name: /Dependabot: Rebase/ }),
+    locked.getByRole('button', { name: 'Dependabot: Rebase', exact: true }),
   ).toHaveAttribute('aria-disabled', 'true');
   await page.locator('#force-refresh-button').click();
   await expect(

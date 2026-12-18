@@ -129,7 +129,10 @@ for (const scenario of ['stale', 'held'] as const)
         path: info.outputPath(`${scenario}-${name}.png`),
       });
 
-      const rebase = row.getByRole('button', { name: /Dependabot: Rebase/ });
+      const rebase = row.getByRole('button', {
+        name: 'Dependabot: Rebase',
+        exact: true,
+      });
       const chevron = row.getByRole('button', {
         name: 'More Dependabot actions',
       });
@@ -149,18 +152,21 @@ for (const scenario of ['stale', 'held'] as const)
       expect(overlap(rb, cb)).toBe(false);
       expect(overlap(rb, rc)).toBe(false);
       expect(overlap(cb, rc)).toBe(false);
-      // The info badge on the locked Rebase button sits clear of the chevron.
-      // A pair described by the status block has no badge at all.
-      const badge = row.locator('.row-action-locked-hint').first();
+      // The info button of a locked Rebase sits past the chevron. A pair
+      // described by the status block has none.
+      const why = row.getByRole('button', {
+        name: 'Why Dependabot: Rebase is locked',
+      });
       if (scenario === 'held') {
-        const bb = await badge.boundingBox();
-        if (!bb) throw new Error('missing badge');
-        expect(overlap(bb, cb)).toBe(false);
+        const wb = await why.boundingBox();
+        if (!wb) throw new Error('missing info button');
+        expect(overlap(wb, cb)).toBe(false);
+        expect(wb.x).toBeGreaterThanOrEqual(cb.x + cb.width);
       } else {
-        await expect(badge).toHaveCount(0);
+        await expect(why).toHaveCount(0);
       }
-      // The reason is said once. Hovering Rebase must not raise a second copy
-      // (the bubble) over the note the menu already prints.
+      // The reason is said once. Hovering Rebase raises no second copy over
+      // the note the menu already prints.
       await rebase.hover();
       const shown = await row
         .locator('.status-area-message, .row-action-reason, .row-action-note')
@@ -187,6 +193,14 @@ for (const scenario of ['stale', 'held'] as const)
       // Both buttons are still described by it.
       for (const b of [rebase, recreate]) {
         await expect(b).toHaveAccessibleDescription(SCENARIOS[scenario].words);
+      }
+
+      // Opened, the reason stays on screen.
+      if (scenario === 'held') {
+        await why.click();
+        const popup = row.locator('.split-button-why [role="status"]');
+        await expect(popup).toContainText(SCENARIOS[scenario].words);
+        await expect(popup).toBeInViewport({ ratio: 1 });
       }
 
       const results = await new AxeBuilder({ page })
