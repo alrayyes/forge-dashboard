@@ -29,3 +29,14 @@ func TestHeldRefreshEvents(t *testing.T) {
 		"forge": "github", "repo": "o/r", "resetsAt": "2030-01-02T03:04:05Z", "limit": "5000", "remaining": "3",
 	}, e.Attrs)
 }
+
+func TestHeldRefreshEvents_AFailedReadHasNoBudget(t *testing.T) {
+	t.Parallel()
+	c := &captured{}
+
+	heldRefreshEvents{c}.RecordHeldRefresh(t.Context(), dashboard.HeldRefresh{Forge: dashboard.ForgeGitHub, Repo: "o/r", Failed: true})
+
+	require.Len(t, c.events, 1)
+	assert.Equal(t, "failed", c.events[0].Code)
+	assert.Equal(t, map[string]string{"forge": "github", "repo": "o/r"}, c.events[0].Attrs)
+}

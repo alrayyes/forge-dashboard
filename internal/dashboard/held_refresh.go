@@ -6,13 +6,17 @@ import (
 	"time"
 )
 
-// HeldRefresh is a webhook's read of a repository left undone because a budget
-// is at its reserve, so the board lags behind the forge until it resets.
+// HeldRefresh is a webhook's read of a repository left undone, because a budget
+// is at its reserve or because the read failed, so the board lags behind the
+// forge.
 type HeldRefresh struct {
 	At    time.Time
 	Forge Forge
 	// Repo is the first repository held in this window.
-	Repo     string
+	Repo string
+	// Failed is whether the read was made and failed. The fields below are zero
+	// then.
+	Failed   bool
 	ResetsAt time.Time
 	// Limit and Remaining are the budget's that holds it.
 	Limit     int
@@ -26,35 +30,49 @@ type HeldRefreshRecorder interface {
 }
 
 // WithHeldRefreshRecorder makes the aggregator hand r the first webhook refresh
-// each budget window holds back. Without it, nothing is recorded.
+// each budget window holds back, and the first that fails each hour. Without it,
+// nothing is recorded.
 func WithHeldRefreshRecorder(r HeldRefreshRecorder) AggregatorOption {
 	return func(a *Aggregator) { a.heldRefreshes.to = r }
 }
 
-// heldNotes says each forge's hold once per window.
+// heldNotes says each budget window's hold, and each hour's failures, once.
 type heldNotes struct {
 	// to is nil without WithHeldRefreshRecorder.
-	to     HeldRefreshRecorder
-	mu     sync.Mutex
-	window map[Forge]time.Time
+	to HeldRefreshRecorder
+	mu sync.Mutex
+	// said is the windows still open that have been recorded. A forge can have
+	// several, one for each installation's budget.
+	said map[heldWindow]bool
 }
 
-func (n *heldNotes) news(forge Forge, resets time.Time) bool {
+type heldWindow struct {
+	forge  Forge
+	resets time.Time
+	failed bool
+}
+
+func (n *heldNotes) news(w heldWindow, now time.Time) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if n.to == nil || n.window[forge].Equal(resets) {
+	if n.to == nil || n.said[w] {
 		return false
 	}
-	if n.window == nil {
-		n.window = make(map[Forge]time.Time)
+	for old := range n.said {
+		if !old.resets.After(now) {
+			delete(n.said, old)
+		}
 	}
-	n.window[forge] = resets
+	if n.said == nil {
+		n.said = make(map[heldWindow]bool)
+	}
+	n.said[w] = true
 
 	return true
 }
 
 func (a *Aggregator) noteHeldRefresh(ctx context.Context, forge Forge, owner, name string, resets time.Time) {
-	if !a.heldRefreshes.news(forge, resets) {
+	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: resets}, a.now()) {
 		return
 	}
 	h := HeldRefresh{At: a.now(), Forge: forge, Repo: owner + "/" + name, ResetsAt: resets}
@@ -64,4 +82,12 @@ func (a *Aggregator) noteHeldRefresh(ctx context.Context, forge Forge, owner, na
 		}
 	}
 	a.heldRefreshes.to.RecordHeldRefresh(ctx, h)
+}
+
+func (a *Aggregator) noteFailedRefresh(ctx context.Context, forge Forge, fullName string) {
+	now := a.now()
+	if !a.heldRefreshes.news(heldWindow{forge: forge, resets: now.Truncate(time.Hour).Add(time.Hour), failed: true}, now) {
+		return
+	}
+	a.heldRefreshes.to.RecordHeldRefresh(ctx, HeldRefresh{At: now, Forge: forge, Repo: fullName, Failed: true})
 }

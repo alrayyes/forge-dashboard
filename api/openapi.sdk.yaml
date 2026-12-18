@@ -4533,7 +4533,10 @@ paths:
         dashboard. The board lags behind that forge until `attrs.resetsAt`,
         when the held repositories are read. `attrs` also names the `forge`,
         the first `repo` held, and the budget's `limit` and `remaining`. It is
-        recorded once for each budget window.
+        recorded once for each budget window. With `failed` as its `code`, the
+        repository was read and the read failed. `attrs` then names only the
+        `forge` and `repo`, and it is recorded at most once an hour for each
+        forge.
 
         A `forge_call` event with `token_refresh` as its `subject` is a failure
         to renew the access token of a linked forge account, at `warn`. Its

@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -83,4 +84,47 @@ func TestService_SetHeldRefreshRecorder_ReachesTheAggregatorsItBuilds(t *testing
 	m.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
 
 	assert.Len(t, rec.all(), 1)
+}
+
+// GitHub gives each App installation its own budget, so two windows can be
+// open at once.
+func TestRefreshRepo_TwoHeldWindowsAreEachRecordedOnce(t *testing.T) {
+	t.Parallel()
+	f := newDebounceFixture(t)
+	first := dashboard.RateLimit{Limit: 5000, Remaining: 3, ResetsAt: f.clock.Now().Add(time.Minute)}
+	second := dashboard.RateLimit{Limit: 5000, Remaining: 4, ResetsAt: f.clock.Now().Add(2 * time.Minute)}
+	src := &spentSource{fakeRepoRefresherSource: f.src, rest: first}
+	rec := &heldRefreshes{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.clock.Now), dashboard.WithDebounceTimer(f.clock.After), dashboard.WithHeldRefreshRecorder(rec))
+
+	for _, rest := range []dashboard.RateLimit{first, second, first, second} {
+		src.rest = rest
+		agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+	}
+
+	assert.Len(t, rec.all(), 2)
+}
+
+func TestRefreshRepo_AFailedWebhookReadIsRecordedOnceAnHour(t *testing.T) {
+	t.Parallel()
+	f := newDebounceFixture(t)
+	src := &failingRepoSource{f.src}
+	rec := &heldRefreshes{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithClock(f.clock.Now), dashboard.WithHeldRefreshRecorder(rec))
+
+	agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+	agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")
+
+	got := rec.all()
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Failed)
+	assert.Equal(t, "alrayyes/a", got[0].Repo)
+}
+
+type failingRepoSource struct{ *fakeRepoRefresherSource }
+
+func (failingRepoSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	return nil, nil, errors.New("upstream")
 }
