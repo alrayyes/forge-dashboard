@@ -133,7 +133,7 @@ type connFixture struct {
 	conn   *oauth.Forgejo
 }
 
-func newConnFixture(t *testing.T, configured bool) *connFixture {
+func newConnFixture(t *testing.T, configured bool, configure ...func(*api.Deps)) *connFixture {
 	t.Helper()
 
 	c := &connFixture{forge: newFakeForgejoInstance(t)}
@@ -144,6 +144,9 @@ func newConnFixture(t *testing.T, configured bool) *connFixture {
 				d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, d.SettingsStore)
 				d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 				c.conn = d.ForgejoOAuth
+			}
+			for _, option := range configure {
+				option(d)
 			}
 		})
 	c.srv, c.db = srv, db

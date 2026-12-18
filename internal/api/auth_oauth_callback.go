@@ -97,6 +97,7 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 		client := loginClient(deps, forge)
 		q := r.URL.Query()
 		state, code := q.Get("state"), q.Get("code")
+		setAuthIssuer(r.Context(), q.Get("iss"))
 
 		switch {
 		case q.Get("error") != "":
