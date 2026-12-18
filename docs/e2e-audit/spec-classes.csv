@@ -258,7 +258,7 @@ pr-dialog-actions.spec.ts,38.038,33,17,A,web/src/lib/footer-order.test.ts (prove
 pr-dialog-header-follows.spec.ts,2.57,3,3,A,,0.0
 pr-filter-pill.spec.ts,12.866,12,7,A,,5.4
 pr-list-columns.spec.ts,14.365,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.2
-pr-repo-column-width.spec.ts,42.956,11,4,C,,27.3
+pr-repo-column-width.spec.ts,42.956,12,4,C,,28.6
 pr-row-action-centre.spec.ts,43.208,17,12,A,,12.7
 pr-row-callout-columns.spec.ts,2.735,1,1,A,,0.0
 pr-row-centering.spec.ts,14.198,21,8,C,,8.8

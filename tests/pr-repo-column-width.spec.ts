@@ -307,6 +307,24 @@ for (const [view, options] of VIEWS.slice(0, 4)) {
   }
 }
 
+// With the repo column gone, a stack's band starts where the title does (#5882).
+test('grouped by repository: a stack band starts with its title at 1280px', async ({
+  page,
+}) => {
+  await open(page, 1280, { groupBy: 'repo', stacked: true });
+  const rows = page.locator('#pr-rows .row:has(> .stack-band)');
+  await expect(rows).toHaveCount(4);
+  const offsets = await rows.evaluateAll((all) =>
+    all.map((row) => {
+      const left = (selector: string) =>
+        (row.querySelector(selector) as HTMLElement).getBoundingClientRect()
+          .left;
+      return Math.round(left(':scope > .stack-band') - left('.title-cell'));
+    }),
+  );
+  expect(offsets).toEqual([0, 0, 0, 0]);
+});
+
 // The room a row's repository name has, from where it starts to the end of the
 // column, and where the row and its title start.
 function nameRooms(page: Page) {
