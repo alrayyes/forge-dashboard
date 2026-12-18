@@ -22,16 +22,40 @@ test.beforeEach(async ({ page }) => {
 test('a row that joins fades in over 250ms and one that leaves leaves no ghost', async ({
   page,
 }) => {
+  // Record each animation as it starts: reading getAnimations afterwards
+  // races the end of a 250ms fade.
+  await page.addInitScript(() => {
+    const started: { text: string; duration: unknown; leaving: boolean }[] = [];
+    (window as unknown as { started: typeof started }).started = started;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...args) {
+      const timing = args[1];
+      started.push({
+        text: this.textContent ?? '',
+        duration: typeof timing === 'number' ? timing : timing?.duration,
+        leaving: this.hasAttribute('data-leaving'),
+      });
+      return animate.apply(this, args);
+    };
+  });
   await openInitial(page, initial);
   await push(page, [makePR(3), initial[1] ?? makePR(2)]);
-  const entering = page.locator('#pr-rows .row', {
-    hasText: 'Pull request 3',
-  });
-  await expect(entering).toHaveCount(1);
-  const durations = await entering.evaluate((el) =>
-    el.getAnimations().map((a) => a.effect?.getTiming().duration),
+  await expect(
+    page.locator('#pr-rows .row', { hasText: 'Pull request 3' }),
+  ).toHaveCount(1);
+  const started = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          started: { text: string; duration: unknown; leaving: boolean }[];
+        }
+      ).started,
   );
-  expect(durations).toEqual([250]);
+  const of = (text: string) => started.filter((s) => s.text.includes(text));
+  expect(of('Pull request 3').map((s) => s.duration)).toEqual([250]);
+  expect(of('Pull request 1').map((s) => [s.duration, s.leaving])).toEqual([
+    [150, true],
+  ]);
   await expect(page.locator('#pr-rows [data-leaving]')).toHaveCount(0);
   await expect(page.locator('#pr-rows .row')).toHaveCount(2);
 });

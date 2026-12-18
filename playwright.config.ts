@@ -421,9 +421,6 @@ export default defineConfig({
   // Fails the run before any server starts when ./forge-dashboard-e2e is older
   // than its inputs; skipped when E2E_BINARY is set.
   globalSetup: './tests/global-setup.ts',
-  // Rows fade and glide when a live update lands (#7897); the specs that wait
-  // on a row would otherwise wait on a fade. row-motion.spec.ts turns it on.
-  use: { reducedMotion: 'reduce' },
   projects: [{ name: 'single-user', testMatch: singleUserSpecs }],
   // CI runs the suite as shards, each writing a blob report. The final e2e job
   // merges them into the JUnit XML the pages job publishes next to the Go test

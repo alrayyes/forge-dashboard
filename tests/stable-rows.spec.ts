@@ -23,6 +23,10 @@ import {
 // row in place. The page's EventSource is stubbed so
 // the test decides exactly when a snapshot arrives.
 
+// The rows here are about holds and landing, not motion: reduced motion lets
+// them land at once instead of waiting on a fade.
+test.use({ reducedMotion: 'reduce' });
+
 test.describe('stable rows', () => {
   const initial = [makePR(1), makePR(2)];
 
@@ -122,6 +126,45 @@ test.describe('stable rows', () => {
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');
     await open.focus();
+    await push(page, [makePR(3), ...initial]);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
+    await expect(open).toBeFocused();
+    await open.blur();
+    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
+  });
+
+  // Closing a dialog opened from a row hands focus back to the button that
+  // opened it, so the list stays held on focus until focus moves.
+  test('closing a dialog leaves focus on the row button, and the rows land once it blurs', async ({
+    page,
+  }) => {
+    const open = page.locator('#pr-rows .row').first().locator('button.title');
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: /Pull request details/ });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+
+    await push(page, [makePR(3), ...initial]);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
+    await open.blur();
+    await expect(page.locator('#pr-rows .row')).toHaveCount(3);
+  });
+
+  // A click leaves focus on the button. The pointer leaving the list must not
+  // release a hold that focus still keeps.
+  test('after a click and the pointer moving away, focus alone still holds the list', async ({
+    page,
+  }) => {
+    const open = page.locator('#pr-rows .row').first().locator('button.title');
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: /Pull request details/ });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.mouse.move(2, 2);
+    await page.mouse.move(4, 4);
+
     await push(page, [makePR(3), ...initial]);
     await expect(page.locator('#pr-rows .row')).toHaveCount(2);
     await expect(open).toBeFocused();
