@@ -411,8 +411,14 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 			a.comparisons.add(a.credentialFor(c.Fact.Forge), key, field, c.Differs)
 		}
 		if c.Differs {
-			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
-				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read)
+			attrs := []any{
+				"forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
+				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read,
+			}
+			if c.Field != "" {
+				attrs = append(attrs, "field", c.Field)
+			}
+			slog.Warn("a read differs from the fact before it", attrs...)
 		}
 	}
 }

@@ -39,6 +39,9 @@ const (
 // time each was written.
 type heldThread struct {
 	written map[string]int64
+	// deleted are the ids a delivery said were deleted. A created delivery for
+	// one of them is a redelivery or one out of order, and doesn't bring it back.
+	deleted map[string]struct{}
 	// overflowed says a comment was left out for want of room.
 	overflowed bool
 }
@@ -70,13 +73,10 @@ func (s *heldThreads) note(row detailsRow, c CommentFact) {
 	}
 	t := s.threads[row]
 	if t == nil {
-		if c.Write == WriteDeleted {
-			return
-		}
 		if s.threads == nil {
 			s.threads = map[detailsRow]*heldThread{}
 		}
-		t = &heldThread{written: map[string]int64{}}
+		t = &heldThread{written: map[string]int64{}, deleted: map[string]struct{}{}}
 		s.threads[row] = t
 		s.order = append(s.order, row)
 		if len(s.order) > maxHeldThreads {
@@ -84,9 +84,16 @@ func (s *heldThreads) note(row detailsRow, c CommentFact) {
 			s.order = s.order[1:]
 		}
 	}
+	_, gone := t.deleted[c.ID]
 	switch {
 	case c.Write == WriteDeleted:
 		delete(t.written, c.ID)
+		if _, seen := t.deleted[c.ID]; !seen && len(t.deleted) >= maxHeldComments {
+			t.overflowed = true
+		} else {
+			t.deleted[c.ID] = struct{}{}
+		}
+	case gone:
 	case len(t.written) >= maxHeldComments:
 		t.overflowed = true
 	default:

@@ -183,3 +183,45 @@ func TestCompareThread_OnlyConversationCommentsAreHeld(t *testing.T) {
 	assert.Equal(t, 2, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
+
+func TestCompareThread_ARedeliveredCreateAfterADeleteStaysDeleted(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one, two := threadStart.Add(time.Minute), threadStart.Add(2*time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one), conversationFact("2", dashboard.WriteCreated, two))
+	deliverComments(agg, conversationFact("2", dashboard.WriteDeleted, two))
+	deliverComments(agg, conversationFact("2", dashboard.WriteCreated, two))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 2, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_ADeleteBeforeItsCreateStaysDeleted(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one, two := threadStart.Add(time.Minute), threadStart.Add(2*time.Minute)
+	deliverComments(agg, conversationFact("2", dashboard.WriteDeleted, two))
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one), conversationFact("2", dashboard.WriteCreated, two))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 2, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_ADuplicateCreateCountsOnce(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one), conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 2, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
