@@ -12,8 +12,9 @@ your account.
 2. Authorize the App. On the setup page, choose **Authorize with GitHub**. In
    Settings, choose **Connect GitHub**. Approve it on GitHub.
 3. Install the App. On the setup page, choose **Install on GitHub (opens in a new
-   tab)**. In Settings, choose **Install the app**. Pick the account and the
-   repositories. GitHub sends you back and the dashboard saves the installation.
+   tab)**. In Settings, choose **Install the app on GitHub**. Pick the account
+   and the repositories. GitHub sends you back and the dashboard saves the
+   installation.
 
 You should now see the installation as a row, then your repositories. If the App
 was already installed on your account before you signed in, signing in saves it
@@ -28,8 +29,8 @@ owns it. To install it on your organizations too:
    Apps** on your account, or on the organization that owns it. Choose **Edit**.
 2. Choose **Advanced**, then **Make public**, and confirm.
 3. In the dashboard, open **Settings, Connections** and use **Add or change
-   repositories on GitHub**, or **Install the app** if it isn't installed
-   anywhere yet. Then pick the organization.
+   repositories on GitHub**, or **Install the app on GitHub** if it isn't
+   installed anywhere yet. Then pick the organization.
 
 A public App can be installed by anyone, but that gives them nothing on your
 board: an installation is saved only when it's in the list of the account you
