@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.61.1](https://github.com/alrayyes/forge-dashboard/compare/v18.61.0...v18.61.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* newly opened pull requests never reach the board ([#7840](https://github.com/alrayyes/forge-dashboard/issues/7840)) ([80d467f](https://github.com/alrayyes/forge-dashboard/commit/80d467f68655c973ea209688ec2d7d7bd4ea233e))
+* **web:** disable the ignored title input until settings load ([#7834](https://github.com/alrayyes/forge-dashboard/issues/7834)) ([47e9f67](https://github.com/alrayyes/forge-dashboard/commit/47e9f67072545af3ce76b3bc290103bc44a03a2f))
+
 ## [18.61.0](https://github.com/alrayyes/forge-dashboard/compare/v18.60.0...v18.61.0) (2026-12-18)
 
 
