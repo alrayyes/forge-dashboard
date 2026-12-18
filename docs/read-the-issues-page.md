@@ -41,10 +41,10 @@ glyph for its checks: a check for passed, a cross for failed, an arc for
 running. A pull request with no checks has no glyph. A pull request in another
 repository adds the repo name before the number.
 
-A row shows the first two pills. A link such as "2 more" shows the rest in
-place. Press a pill to open that pull request's pop-up on this page, so your
-filters and place in the list stay as they were. Escape returns focus to the
-pill.
+A row shows the first three numbers. When there are more, a "+N" button
+opens the pop-up at its Related list. Press a pill to open that pull
+request's pop-up on this page, so your filters and place in the list stay as
+they were. Escape returns focus to the pill.
 
 ## Find the issue you want
 

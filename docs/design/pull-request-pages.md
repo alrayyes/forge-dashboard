@@ -333,12 +333,13 @@ It comes back when a second row arrives, with no reload.
 
 A pull request that closes issues shows a "Closes" link for each, after
 its title on the row and among the attributes in the pop-up. The row shows the
-first two and, when there are more, a link such as "2 more" that shows the rest
-in place. An issue in another repository than the pull request's names its
-repo. On a row, each pill is a button that opens that issue's pop-up on this page,
-and Escape puts focus back on the pill. An issue the board doesn't list still
-opens, with a link to its forge, and the pop-up says plainly if the forge can't
-show it. Inside a pull request's own pop-up the pill is a link to the
+first three numbers and, when there are more, a "+N" button that opens the
+pop-up at its Related list. An issue in another repository than the pull
+request's names its repo. On a row, each pill is a button that opens that
+issue's pop-up on this page, and Escape puts focus back on the pill. An issue
+the board doesn't list still opens, with a link to its forge, and the pop-up
+says plainly if the forge can't show it. Inside a pull request's own pop-up
+the pill is a link to the
 [Issues page](../read-an-issue-pop-up.md#open-one-from-a-link), so a middle or
 modified click opens that page in a new tab. A plain click closes the pull
 request's pop-up and opens the issue's in its place without leaving the
