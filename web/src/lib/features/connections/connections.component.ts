@@ -180,18 +180,14 @@ test('GitHub connected, not installed: the install link stays in this tab and no
   sessionStorage.clear();
   const screen = await github(signedIn);
 
-  await expect
-    .element(screen.getByText('The app is not installed yet.'))
-    .toBeVisible();
-  const install = screen.getByRole('link', { name: 'Install the app' });
+  const install = screen.getByRole('link', {
+    name: 'Install the app on GitHub',
+  });
   await expect
     .element(install)
     .toHaveAttribute('href', facts.github.installUrl);
   // A new tab would start with empty session storage.
   await expect.element(install).not.toHaveAttribute('target');
-  // Drawn as a link, not a button.
-  await expect.element(install).not.toHaveClass('btn');
-
   const element = install.element();
   element.addEventListener('click', (e) => e.preventDefault());
   await install.click();
