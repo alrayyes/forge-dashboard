@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -389,6 +390,7 @@ func (p *webhookBody) state(f *dashboard.Fact) {
 	var comment struct {
 		CreatedAt string `json:"created_at"`
 	}
+	f.Comment = p.commentFact()
 	switch {
 	case p.Thread != nil && p.Action == "resolved":
 		f.Thread = dashboard.ThreadResolved
@@ -412,6 +414,51 @@ func (p *webhookBody) state(f *dashboard.Fact) {
 			f.At = unixOf(comment.CreatedAt)
 		}
 	}
+}
+
+// commentFact is the comment or review the body names, or the zero value when
+// it names none with an id.
+func (p *webhookBody) commentFact() dashboard.CommentFact {
+	var raw json.RawMessage
+	var kind dashboard.CommentKind
+	var written string
+	switch {
+	case p.Review != nil:
+		raw, kind, written = p.Review, dashboard.CommentReview, "submitted_at"
+	case p.Comment != nil && p.PullRequest != nil:
+		raw, kind, written = p.Comment, dashboard.CommentOnCode, "created_at"
+	case p.Comment != nil:
+		raw, kind, written = p.Comment, dashboard.CommentConversation, "created_at"
+	default:
+		return dashboard.CommentFact{}
+	}
+	var body struct {
+		ID   int64 `json:"id"`
+		User struct {
+			Login string `json:"login"`
+		} `json:"user"`
+		Body        string `json:"body"`
+		CreatedAt   string `json:"created_at"`
+		SubmittedAt string `json:"submitted_at"`
+	}
+	if json.Unmarshal(raw, &body) != nil || body.ID <= 0 {
+		return dashboard.CommentFact{}
+	}
+	at := body.CreatedAt
+	if written == "submitted_at" {
+		at = body.SubmittedAt
+	}
+	c := dashboard.CommentFact{ID: strconv.FormatInt(body.ID, 10), Author: body.User.Login, Body: body.Body, At: unixOf(at), Kind: kind}
+	switch p.Action {
+	case "created", "submitted":
+		c.Write = dashboard.WriteCreated
+	case "edited":
+		c.Write = dashboard.WriteEdited
+	case "deleted":
+		c.Write = dashboard.WriteDeleted
+	}
+
+	return c
 }
 
 // unixOf is the Unix second of an RFC 3339 time, or 0 for any other text.

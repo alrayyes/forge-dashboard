@@ -117,6 +117,9 @@ type Fact struct {
 	Labels string `json:"labels,omitempty"`
 	// Title is what a title fact states a pull request or an issue is titled.
 	Title string `json:"title,omitempty"`
+	// Comment is the comment or review a delivery wrote, edited or deleted, whole.
+	// Comparisons with a read never use it: At, Verdict and Thread do that.
+	Comment CommentFact `json:"comment,omitzero"`
 }
 
 // ReviewVerdict is what a review decided, in no forge's words.
