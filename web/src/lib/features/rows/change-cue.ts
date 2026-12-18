@@ -1,0 +1,152 @@
+// The cue for a live update (#7896): which rows and which pills a change
+// that landed in place should mark. It reads the per-field change set of
+// diffItems (#7895), never the row's text, so a ticking relative time never
+// flashes.
+
+import { cues, DURATION } from '#lib/motion.js';
+
+export type PillKind = 'ci' | 'behind' | 'milestone' | 'labels';
+
+// The fields a CI change moves on its own: the counts and state it is made
+// of, and what the server derives from them (what the row may do, what it
+// says in its status block, which quick filters list it).
+const CI_FIELDS = new Set([
+  'ci',
+  'checks',
+  'queuedOnly',
+  'rechecking',
+  'checksIncomplete',
+  'pendingChecks',
+  'runAwaitingApproval',
+  'awaitingWorkflowApproval',
+  'readyToMerge',
+  'failingCi',
+  'greenBehindBase',
+  'navBehind',
+  'navConflict',
+  'status',
+  'allowedActions',
+  // What the forge says about merging moves with its checks: blocked until
+  // they pass, mergeable after.
+  'mergeStatus',
+  'mergeState',
+  'mergeability',
+  'queued',
+  'autoMerge',
+  'autoMergeAllowed',
+  'autoMergeHeldBy',
+]);
+
+// The fields whose own change is a pill the reader can look at.
+const PILL_OF: Record<string, PillKind> = {
+  ci: 'ci',
+  checks: 'ci',
+  behind: 'behind',
+  outOfDate: 'behind',
+  milestone: 'milestone',
+  labels: 'labels',
+};
+
+export function cueFor(fields: string[]): { row: boolean; pills: PillKind[] } {
+  const pills = [
+    ...new Set(fields.flatMap((f) => (PILL_OF[f] ? [PILL_OF[f]] : []))),
+  ];
+  // CI changes often, so a row whose only change is its CI pill leaves the
+  // row alone (owner direction, 2026-12-18).
+  // A derived field alone (status, say) is not a CI change: something else
+  // moved it.
+  const ciOnly = pills.includes('ci') && fields.every((f) => CI_FIELDS.has(f));
+  return { row: fields.length > 0 && !ciOnly, pills };
+}
+
+export function addedLabels(
+  before: { name: string }[] | undefined,
+  after: { name: string }[] | undefined,
+): string[] {
+  const had = new Set((before ?? []).map((l) => l.name));
+  return (after ?? []).map((l) => l.name).filter((name) => !had.has(name));
+}
+
+export interface RowChange {
+  key: string;
+  fields: string[];
+  // The labels the row did not have: only their chips ring.
+  labelsAdded: string[];
+}
+
+const ROW_MARK = 'data-cue-row';
+const PILL_MARK = 'data-cue-pill';
+
+function pillsOf(
+  row: HTMLElement,
+  kind: PillKind,
+  labelsAdded: string[],
+): HTMLElement[] {
+  const all = (selector: string) =>
+    Array.from(row.querySelectorAll<HTMLElement>(selector));
+  switch (kind) {
+    case 'ci':
+      // The capsule is the drawn pill; the button around it is wider and
+      // square, so a ring on it would not hug the pill.
+      return all('.ci-pill').map(
+        (pill) => pill.querySelector<HTMLElement>('.ci-track') ?? pill,
+      );
+    case 'behind':
+      return all('.attr-chip.behind, .merge-pill.behind');
+    case 'milestone':
+      return all('.milestone-pill');
+    case 'labels': {
+      const chips = all('.label-chip').filter((chip) =>
+        labelsAdded.includes(chip.dataset.label ?? ''),
+      );
+      // A new label past the two the row shows is behind the "+N".
+      return chips.length ? chips : all('.label-more');
+    }
+  }
+}
+
+function rowFor(root: ParentNode, key: string): HTMLElement | null {
+  const quoted = CSS.escape(key);
+  return root.querySelector<HTMLElement>(
+    `.row[data-pr-key="${quoted}"], .row[data-issue-key="${quoted}"]`,
+  );
+}
+
+// Marks the rows and pills that just changed. A row that isn't on screen
+// (another page, filtered out) has nothing to mark.
+export function markChanges(
+  root: ParentNode,
+  changes: RowChange[],
+  play: (el: HTMLElement, mark: string, ms: number) => void = cues.play,
+) {
+  for (const change of changes) {
+    const row = rowFor(root, change.key);
+    if (!row) continue;
+    const cue = cueFor(change.fields);
+    if (cue.row) play(row, ROW_MARK, DURATION.rowCue);
+    for (const kind of cue.pills)
+      for (const pill of pillsOf(row, kind, change.labelsAdded))
+        play(pill, PILL_MARK, DURATION.pillCue);
+  }
+}
+
+// What the page hands over when changes land: the rows' before and after, from
+// which only the labels the row gained are read.
+export function markLanded(
+  changes: {
+    key: string;
+    fields: string[];
+    before: { labels?: { name: string }[] };
+    after: { labels?: { name: string }[] };
+  }[],
+  root: ParentNode = document,
+) {
+  markChanges(
+    root,
+    changes.map((c) => ({
+      key: c.key,
+      fields: c.fields,
+      labelsAdded: addedLabels(c.before.labels, c.after.labels),
+    })),
+  );
+}

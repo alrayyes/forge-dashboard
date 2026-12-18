@@ -7,7 +7,9 @@
 //     title) is updated where it stands, with no mark of its own; it never
 //     reorders or jumps the list;
 //   - rows added, removed or reordered apply in one render, unless the pointer
-//     rests on the list, in which case they wait and land the moment it leaves;
+//     rests on the list or a control in it has focus, in which case they wait
+//     and land the moment it leaves, as on the issue list; they glide in, out
+//     or along (#7897);
 //   - nothing is applied while an action is in flight, a menu or another modal
 //     is open, or updates are paused. A refresh the user asked for applies in
 //     full unless one of the first two holds.
@@ -27,6 +29,7 @@ import {
   type ListDiff,
 } from '../filters';
 import { choicesChange, landShown, shownList } from '../shown-list';
+import { type KeyChange, keyChange } from './key-change';
 
 export type Row = FilterableItem & {
   number: number;
@@ -45,13 +48,54 @@ type ListPage<T> = {
   offer(change: 'none' | 'titles' | 'all'): void;
   // A pass that drew nothing.
   idle(): void;
+  // Rows whose content just landed in place, once they are drawn: the page
+  // marks them (#7896).
+  cue(changes: LandedChange<T>[]): void;
+  // Draws, and plays the rows that came, went or moved while it does (#7897).
+  glide(change: KeyChange, draw: () => void): void;
 };
+
+// A row that changed and is on screen with its new content: which fields
+// differ, and the row as it was and as it is.
+type LandedChange<T> = {
+  key: string;
+  fields: string[];
+  before: T;
+  after: T;
+};
+
+function landed<T extends Row>(
+  changed: Map<string, string[]>,
+  before: T[],
+  after: T[],
+): LandedChange<T>[] {
+  const was = new Map(before.map((i) => [itemKey(i), i]));
+  const now = new Map(after.map((i) => [itemKey(i), i]));
+  return [...changed].flatMap(([key, fields]) => {
+    const b = was.get(key);
+    const a = now.get(key);
+    return a && b && a !== b ? [{ key, fields, before: b, after: a }] : [];
+  });
+}
+
+// The page marks what landed, if anything did.
+function cueLanded<T extends Row>(
+  page: ListPage<T>,
+  changed: Map<string, string[]>,
+  before: T[],
+  after: T[],
+) {
+  const changes = landed(changed, before, after);
+  if (changes.length) page.cue(changes);
+}
 
 export type PullRowsPage<T> = ListPage<T> & {
   // Draws the shown list. keepPage false goes back to the first page.
   draw(keepPage: boolean): void;
   paused(): boolean;
-  pointerOnList(): boolean;
+  // The pointer rests on the list, or a control in it has focus: rows must not
+  // move under the reader.
+  listHeld(): boolean;
   // A row action is in flight, or another modal is open.
   frozen(): boolean;
   // Lets the open details dialog see the newest list, held or not, and
@@ -212,6 +256,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     if (moved) {
       list.shown.land(next);
       page.draw(true);
+      cueLanded(page, changed, before, next);
     }
     page.refreshDialogChrome();
     return moved;
@@ -228,8 +273,10 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     const moved =
       changed.size > 0 || next.some((row, at) => row !== placed[at]);
     if (moved) {
+      const before = list.shown.items;
       list.shown.land(next);
       page.draw(true);
+      cueLanded(page, changed, before, next);
     }
     if (structural === 0) list.latest = null;
     return moved;
@@ -252,14 +299,16 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       // Retiring a failure can settle the board itself, which empties
       // latest, so the snapshot is held in hand first.
       const next = list.latest;
+      const before = list.shown.items;
       retireFailuresOfRemoved(next);
       list.shown.land(next);
       list.latest = null;
       list.asked = false;
       page.draw(false);
+      cueLanded(page, diff.changed, before, next);
       return true;
     }
-    if (structural > 0 && !page.pointerOnList()) {
+    if (structural > 0 && !page.listHeld()) {
       // Only what the filters show is announced.
       const listed = (items: T[]) => items.filter((i) => page.listed(i));
       const shownDiff = diffItems(
@@ -267,10 +316,14 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
         listed(list.latest),
       );
       const next = list.latest;
+      const before = list.shown.items;
       retireFailuresOfRemoved(next);
       list.shown.land(next);
       list.latest = null;
-      page.draw(true);
+      page.glide(keyChange(listed(before), listed(next)), () =>
+        page.draw(true),
+      );
+      cueLanded(page, diff.changed, before, next);
       page.announce(shownDiff);
       return true;
     }
@@ -349,13 +402,34 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     structural: number,
   ): boolean {
     if (changed.size > 0) {
-      const next = inPlace(list.shown.items, latest);
+      const before = list.shown.items;
+      const next = inPlace(before, latest);
       const replaced = next.filter((i) => changed.has(itemKey(i)));
       list.shown.land(next);
       page.replaceRows(replaced);
+      cueLanded(page, changed, before, next);
     }
     if (structural === 0) list.latest = null;
     return changed.size > 0;
+  }
+
+  // Structural landing: draws the new rows, with motion unless the user
+  // asked for the refresh.
+  function landStructural(
+    diff: ReturnType<typeof diffItems<T>>,
+    userAsked: boolean,
+    listed: (items: T[]) => T[],
+  ): void {
+    if (!userAsked) page.announce(diff);
+    const before = list.shown.items;
+    const next = list.latest as T[];
+    list.shown.land(next);
+    list.latest = null;
+    list.asked = false;
+    drawn = true;
+    if (userAsked) page.draw();
+    else page.glide(keyChange(listed(before), listed(next)), page.draw);
+    cueLanded(page, diff.changed, before, next);
   }
 
   function settle(): boolean {
@@ -371,12 +445,7 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
       return settleUnseen(list.latest);
     const held = !userAsked && page.holds();
     if (!held && (structural > 0 || userAsked)) {
-      if (!userAsked) page.announce(diff);
-      list.shown.land(list.latest);
-      list.latest = null;
-      list.asked = false;
-      drawn = true;
-      page.draw();
+      landStructural(diff, userAsked, listed);
       return true;
     }
     return landContent(list.latest, diff.changed, structural);

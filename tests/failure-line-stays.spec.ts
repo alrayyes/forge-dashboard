@@ -248,6 +248,11 @@ test.describe('a failure line stays until dismissed (#918)', () => {
       .click();
     const toast = page.locator('#feedback-toasts li').first();
     await expect(toast).toBeVisible();
+    // Focus on the clicked button would hold the list too; this test is
+    // about the pointer alone.
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
 
     // The pointer slides from the list onto the toast that just opened.
     const box = await toast.boundingBox();

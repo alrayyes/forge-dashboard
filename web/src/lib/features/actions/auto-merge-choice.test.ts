@@ -93,11 +93,13 @@ test('a held board shows the accepted change to the dialog that reads it (#6178)
     offer: noop,
     idle: noop,
     paused: () => false,
-    pointerOnList: () => false,
+    listHeld: () => false,
+    glide: (_change: unknown, draw: () => void) => draw(),
     frozen: () => held,
     followDialog: () => null,
     dropFailures: noop,
     refreshDialogChrome: noop,
+    cue: noop,
     answering: () => true,
   });
   const offIt = () => ({ ...armed(), ...off }) as PullRequestItem;

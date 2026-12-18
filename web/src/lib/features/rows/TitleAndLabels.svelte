@@ -145,6 +145,7 @@ those, so no whitespace sits between elements.
   </span>
 </button>{#snippet chipText(chip: (typeof chips)[number])}<span
     class="label-chip"
+    data-label={chip.name}
     style={chip.style}
   >
     {#if chip.scope}<span class="label-scope">

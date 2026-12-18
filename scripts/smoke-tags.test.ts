@@ -7,7 +7,9 @@ import { specTests } from './smoke-tags';
 // the page and the real server agree, plus three core journeys from specs that
 // also mock.
 const testsDir = path.join(import.meta.dir, '..', 'tests');
-const mocks = /\.(route|routeFromHAR|routeWebSocket)\(/;
+// A spec that imports the mock helper mocks too, though its text has no route call.
+const mocks =
+  /\.(route|routeFromHAR|routeWebSocket)\(|from '\.\/stable-rows-helper'/;
 
 const coreJourneys = [
   'auth-single-user.spec.ts: an unauthenticated visitor is redirected to the login page',
