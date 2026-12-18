@@ -232,6 +232,7 @@ type Aggregator struct {
 	// automationWrites is nil without WithAutomationWriteRecorder.
 	automationWrites  AutomationWriteRecorder
 	automationRepeats repeatGuard
+	heldRefreshes     heldNotes
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -682,7 +683,12 @@ func (a *Aggregator) scopedHold(ctx context.Context, forge Forge, owner, name st
 		return time.Time{}, false
 	}
 
-	return a.holdFor(a.Get(), forge, owner, name, apistats.KindScopedWebhook)
+	until, held := a.holdFor(a.Get(), forge, owner, name, apistats.KindScopedWebhook)
+	if held {
+		a.noteHeldRefresh(ctx, forge, owner, name, until)
+	}
+
+	return until, held
 }
 
 // The ranks of the callers sharing one repo's fetch. One fetch serves them all,
@@ -729,6 +735,9 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		}
 		if err != nil {
 			slog.Warn("scoped refresh failed", append([]any{"forge", forge, "repo", fullName, "error", err}, attrs...)...)
+			if webhook {
+				a.noteFailedRefresh(ctx, forge, fullName, err)
+			}
 
 			return
 		}
