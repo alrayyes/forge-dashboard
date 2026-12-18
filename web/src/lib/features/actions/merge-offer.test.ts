@@ -74,3 +74,52 @@ test('the branch is said to go only where the server says it will', () => {
     deletesBranch: false,
   });
 });
+
+// #805: the row follows the server's list, not the raw fields.
+const noWait = {
+  stoppedReason: () => null,
+  rowWait: () => null,
+  updateRequested: () => false,
+  mergeWait: () => null,
+  ciWaitIsStale: () => false,
+  waitsOnCi: () => false,
+  armedSaysCiWait: () => false,
+};
+
+const listed = (merge: object, facts: Partial<PullRequestItem> = {}) =>
+  createMergeOffer({
+    states: {},
+    scope: () => '',
+    proactiveLock: () => null,
+    ciStatus: () => 'success',
+    elapsedMs: () => 0,
+    ...noWait,
+  } as unknown as MergeOfferPage).offer({
+    ...item,
+    ...facts,
+    allowedActions: [merge],
+  } as PullRequestItem);
+
+test("a blocked Merge carries the server's own reason and what unlocks it", () => {
+  const offer = listed({
+    action: 'merge',
+    blocked: {
+      code: 'blocked_by_protection',
+      message: 'Server says no',
+      next: 'Server says wait',
+    },
+  });
+  expect(offer).toMatchObject({
+    kind: 'locked',
+    reason: 'Server says no',
+    note: 'Server says wait',
+  });
+});
+
+test('an unblocked Merge is a button where the raw fields said blocked', () => {
+  const offer = listed({ action: 'merge' }, {
+    draft: true,
+    mergeStatus: 'blocked',
+  } as Partial<PullRequestItem>);
+  expect(offer?.kind).toBe('open');
+});
