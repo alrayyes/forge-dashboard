@@ -47,14 +47,14 @@ describe('the CI pill', () => {
     expect(c.ciPillProps(pr()).onopen).toBeFunction();
     expect(c.ciPillProps(pr(), false).onopen).toBeUndefined();
     expect(c.ciPillProps(pr()).id).toBe(
-      'pipeline-trigger-github-demo-owner-demo-repo-7',
+      'pipeline-trigger-github-demo_howner-demo_hrepo-7',
     );
   });
 
   test('has its own id in the dialog, apart from the row behind it', () => {
     const c = chips({ idScope: () => 'dialog-' });
     expect(c.ciPillProps(pr()).id).toBe(
-      'dialog-pipeline-trigger-github-demo-owner-demo-repo-7',
+      'dialog-pipeline-trigger-github-demo_howner-demo_hrepo-7',
     );
   });
 
@@ -199,7 +199,7 @@ describe('the earlier-data marker', () => {
         forge: 'github',
         message:
           "This may be an earlier answer, shown because the forge hadn't answered. No action can run on this row until it updates.",
-        id: 'earlier-why-github-demo-owner-demo-repo-7',
+        id: 'earlier-why-github-demo_howner-demo_hrepo-7',
       },
     });
     expect(c.attributeChips(stale).map((chip) => chip.name)).not.toContain(
@@ -224,7 +224,7 @@ describe('which words say why a conflict locks a button', () => {
   test('is the pill reason when the conflict is unconfirmed', () => {
     const item = conflicting({ conflictConfirmed: false });
     expect(chips({ idScope: () => 'a-' }).conflictReasonOf(item)).toBe(
-      'a-conflict-reason-github-demo-owner-demo-repo-7',
+      'a-conflict-reason-github-demo_howner-demo_hrepo-7',
     );
   });
 

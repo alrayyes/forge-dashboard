@@ -18,6 +18,7 @@
   import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
+  import { domSafeId } from "#lib/data/pull-key.js";
   import {
     createAskLedger,
     readReferenceStates,
@@ -555,8 +556,7 @@
   // The same dialog the Releases page uses, here fed a published release or an
   // item a commit subject names: it reads the forge when it opens, not before.
   let detailsDialog = $state<PullRequestDetailsDialog>();
-  const domRowKey = (b: MainBranch) =>
-    rowKey(b).replace(/[^A-Za-z0-9_-]/g, "-");
+  const domRowKey = (b: MainBranch) => domSafeId(rowKey(b));
   const releaseTriggerId = (b: MainBranch) => `release-trigger-${domRowKey(b)}`;
   const repoLinkId = (b: MainBranch) => `repo-link-${domRowKey(b)}`;
 
