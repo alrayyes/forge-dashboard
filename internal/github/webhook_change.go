@@ -12,6 +12,9 @@ import (
 
 type webhookRelease struct {
 	TagName     string `json:"tag_name"`
+	Name        string `json:"name"`
+	HTMLURL     string `json:"html_url"`
+	Body        string `json:"body"`
 	Draft       bool   `json:"draft"`
 	Prerelease  bool   `json:"prerelease"`
 	PublishedAt string `json:"published_at"`
@@ -144,6 +147,7 @@ func (run *webhookRun) addTo(c *dashboard.RepoChange) {
 // for a later read to be set against. A full one that was deleted states the
 // same, as a removal, for a read to be set against the other way round.
 func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
+	r.carryTo(c, action)
 	if at := unixOf(r.PublishedAt); action == "deleted" && !r.Draft && !r.Prerelease && r.TagName != "" && at != 0 {
 		// A deletion has no time of its own, so the release's publish time is the
 		// one stated: it tells this release from a later one with the same tag.
@@ -160,6 +164,21 @@ func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 	}
 	if r.Draft || r.Prerelease {
 		c.UnlistedTag = r.TagName
+	}
+}
+
+// carryTo hands over the release as the dialog shows it, so it opens with no
+// forge read. A release a delivery leaves unpublished (deleted, unpublished, a
+// draft, a pre-release, or one with no readable publish time) is carried as
+// gone, so a copy held before is not served.
+func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
+	if r.TagName == "" {
+		return
+	}
+	gone := action == "deleted" || action == "unpublished" || action == "prereleased" ||
+		r.Draft || r.Prerelease || unixOf(r.PublishedAt) == 0
+	c.Release = &dashboard.ReleaseDelivery{
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body, Gone: gone,
 	}
 }
 

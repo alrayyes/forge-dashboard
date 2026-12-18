@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -16,20 +17,24 @@ import (
 // dashboard.ReleaseDetailer directly, the shape the GitHub client has.
 type fakeReleaseDetailerSource struct {
 	forge      dashboard.Forge
+	repos      []dashboard.Repo
 	details    dashboard.ReleaseDetails
 	detailsErr error
 	lastOwner  string
 	lastName   string
 	lastTag    string
+	// reads counts the calls to GetReleaseDetails, the reads of the forge.
+	reads atomic.Int32
 }
 
 func (f *fakeReleaseDetailerSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *fakeReleaseDetailerSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, Repos: f.repos}
 }
 
 func (f *fakeReleaseDetailerSource) GetReleaseDetails(_ context.Context, owner, name, tag string) (dashboard.ReleaseDetails, error) {
+	f.reads.Add(1)
 	f.lastOwner, f.lastName, f.lastTag = owner, name, tag
 
 	return f.details, f.detailsErr

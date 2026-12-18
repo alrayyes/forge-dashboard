@@ -23,6 +23,9 @@ type RepoChange struct {
 	// Relisted marks a change to which repositories there are, a rename or an
 	// archive say. A scoped fetch can't take one off the board.
 	Relisted bool
+	// Release is the release a release delivery carries, for the details dialog
+	// to open from. Nil for any other delivery.
+	Release *ReleaseDelivery
 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
@@ -49,6 +52,7 @@ type FactForgetter interface {
 // fetching. Anything it can't rule out counts as moved.
 func (a *Aggregator) Delivered(c RepoChange) bool {
 	a.recordDetailsDelivery(c)
+	a.holdRelease(c)
 	for _, f := range c.Facts {
 		a.forget(f)
 	}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -32,6 +33,11 @@ func resolveReleaseDetailsFor(ctx context.Context, deps Deps, forge, fullName, t
 	}
 
 	ref := settings.DetailsRef{Forge: forge, Kind: "release", Repo: fullName, ID: tag}
+	if cached {
+		if held, serr, ok := heldReleaseFor(ctx, deps, ref); ok {
+			return held, serr
+		}
+	}
 
 	return readDetails(ctx, deps, ref, cached, releaseFreshness, func() (dashboard.ReleaseDetails, *statusError) {
 		details, err := detailer.GetReleaseDetails(ctx, owner, name, tag)
@@ -43,6 +49,27 @@ func resolveReleaseDetailsFor(ctx context.Context, deps Deps, forge, fullName, t
 
 		return details, nil
 	})
+}
+
+// heldReleaseFor answers a kept-only read from the release a delivery stated, so
+// the dialog opens with no forge read. ok is false where none is held, or where
+// a live read saved since is newer: the kept copy answers then, as before. A
+// release the last delivery took away is a 404, whatever copy was kept.
+func heldReleaseFor(ctx context.Context, deps Deps, ref settings.DetailsRef) (dashboard.ReleaseDetails, *statusError, bool) {
+	held, at, ok, gone := deps.Service.HeldRelease(dashboard.Forge(ref.Forge), ref.Repo, ref.ID)
+	if !ok {
+		return dashboard.ReleaseDetails{}, nil, false
+	}
+	if _, readAt, kept := keptDetails(ctx, deps, ref, releaseFreshness); kept && readAt.After(at) {
+		return dashboard.ReleaseDetails{}, nil, false
+	}
+	if gone {
+		return dashboard.ReleaseDetails{}, &statusError{status: http.StatusNotFound, message: "that release was taken down"}, true
+	}
+	held.ReadAt = at.UTC().Format(time.RFC3339)
+	held.Current = true
+
+	return held, nil, true
 }
 
 // handleReleaseDetails serves resolveReleaseDetailsFor over HTTP, for the Main

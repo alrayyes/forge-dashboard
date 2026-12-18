@@ -178,6 +178,9 @@ type Aggregator struct {
 	// keptDetails says whether the saved read of a pull request's or issue's
 	// details can still be called current.
 	keptDetails keptDetailsStore
+	// heldReleases are the releases deliveries stated, which open the release
+	// dialog with no forge read.
+	heldReleases heldReleaseStore
 
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
