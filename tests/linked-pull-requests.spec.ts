@@ -192,6 +192,51 @@ test.describe('the pill on an issue row', () => {
     ).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('the +N lands on the Related band with focus on its header', async ({
+    page,
+  }) => {
+    await mockBoard(page, {
+      shown: [],
+      issues: [
+        issue(1, [linked(10), linked(11), linked(12), linked(13), linked(14)]),
+      ],
+    });
+    await page.goto('/issues.html');
+
+    await page.getByRole('button', { name: /^2 more/ }).click();
+
+    const head = page.locator('.related-band .related-head-button').first();
+    await expect(head).toBeFocused();
+    await expect(head).toBeInViewport();
+  });
+
+  for (const width of [1280, 390]) {
+    test(`a row is as tall with eight references as with one at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockBoard(page, {
+        shown: [],
+        issues: [
+          issue(1, [linked(10)]),
+          issue(
+            2,
+            [10, 11, 12, 13, 14, 15, 16, 17].map((n) => linked(n)),
+          ),
+        ],
+      });
+      await page.goto('/issues.html');
+      const heightOf = async (n: number) =>
+        (
+          await page
+            .locator('#issue-rows .row', { hasText: `Issue ${n}` })
+            .boundingBox()
+        )?.height ?? 0;
+
+      expect(await heightOf(2)).toBe(await heightOf(1));
+    });
+  }
+
   test('has no accessibility violations in light, dark and at 390 px', async ({
     page,
   }) => {

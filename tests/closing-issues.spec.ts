@@ -133,10 +133,13 @@ test.describe('the pill on a pull request row', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(pills(page, 1)).toHaveText('Closes alrayyes/other#4');
+    await expect(pills(page, 1)).toHaveText('alrayyes/other#4');
+    await expect(
+      page.locator('#pr-rows .row').first().locator('.linked-pr-lead'),
+    ).toHaveText('Closes');
   });
 
-  test('shows two of several and a count that opens the rest', async ({
+  test('shows three of several and a +N that opens the related list', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 800 });

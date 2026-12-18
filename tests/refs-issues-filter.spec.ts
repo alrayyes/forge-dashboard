@@ -289,7 +289,7 @@ test.describe('the refs pill on an issue row', () => {
         expect(unresolved).toEqual([]);
       });
 
-  test('keeps the pills behind a count, worded for references', async ({
+  test('keeps the fourth number behind a +N, worded for references', async ({
     page,
   }) => {
     await open(page, '/issues.html', [

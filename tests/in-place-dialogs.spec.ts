@@ -555,7 +555,7 @@ test.describe('references inside the issue dialog', () => {
   });
 });
 
-test.describe('pills revealed by "N more", and opened from the keyboard', () => {
+test.describe('the third pill, opened from the keyboard', () => {
   test('a closing-issue pill opens its dialog on Enter, and Escape returns focus to it', async ({
     page,
   }) => {

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   type LinkedPullRequest,
@@ -265,6 +266,11 @@ test('a number answers the pointer with its tip and keeps it while the pointer i
   expect(row.querySelector('.linked-pr')?.getAttribute('title')).toBeNull();
   expect(getComputedStyle(tip).display).toBe('none');
 
-  host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-  expect(getComputedStyle(tip).pointerEvents).toBe('none');
+  await userEvent.hover(host.querySelector('.linked-pr') as HTMLElement);
+  await expect.poll(() => getComputedStyle(tip).display).not.toBe('none');
+  expect(getComputedStyle(tip).pointerEvents).toBe('auto');
+
+  // Moving onto the tip keeps it open (WCAG 1.4.13).
+  await userEvent.hover(tip);
+  await expect.poll(() => getComputedStyle(tip).display).not.toBe('none');
 });
