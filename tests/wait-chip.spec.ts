@@ -14,10 +14,7 @@ import { test } from './server-fixture';
 // The slot takes room only while a chip is in it (#4502, #4590): a phone card
 // with no chip is no taller than its content, and grows by at most the chip's
 // room (CHIP_ROOM) when the user's own tap makes one appear.
-test.use({
-  viewport: { width: 390, height: 844 },
-  reducedMotion: 'no-preference',
-});
+test.use({ viewport: { width: 390, height: 844 } });
 
 type MockPR = Record<string, unknown>;
 

@@ -30,7 +30,8 @@ disturbed, and land the moment it ends: a row action is waiting for its answer
 accepted holds nothing), a pop-up other than the
 pull request pop-up is open, the mouse rests on the list (until you move away,
 close a pop-up or leave the window), keyboard focus is on a control in the
-pull request list (until focus leaves it, as on the issue list), or a
+pull request list (until focus leaves it, as on the issue list; a click on a
+button leaves focus there, so moving the mouse away doesn't release it), or a
 finger has just touched or scrolled
 the page (for about a second). A refresh you asked for (Refresh now, or the one
 after your own merge) lands at once. When rows land ahead of what you are reading,
