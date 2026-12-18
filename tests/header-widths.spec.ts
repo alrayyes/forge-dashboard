@@ -248,7 +248,8 @@ for (const width of [1024, 1280]) {
     await open(page, width);
 
     expect(await sizes(page)).toEqual({
-      linkHeights: [36],
+      // With its label under the numbers a counter is taller (from 1280px).
+      linkHeights: width < 1280 ? [36] : [expect.any(Number), 36],
       iconOnly: [{ width: 36, height: 36 }],
       icons: [{ width: 18, height: 18 }],
       pillHeights: [24],
@@ -308,3 +309,42 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(results.violations).toEqual([]);
   });
 }
+
+// Each counter says what it counts, after its numbers so the link's name still
+// contains the text on screen. https://github.com/alrayyes/forge-dashboard/issues/5869
+const LABELS = ['Branches', 'Pull requests', 'Releases', 'Bots', 'Issues'];
+
+for (const width of [1280, 1440]) {
+  test(`at ${width}px every counter has a visible label on one row`, async ({
+    page,
+  }) => {
+    await open(page, width);
+
+    await expect(
+      page.locator('.app-nav .nav-label').filter({ visible: true }),
+    ).toHaveText(LABELS);
+    const brand = await box(page, 'header .brand');
+    const nav = await box(page, '.app-nav');
+    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
+    expect(nav.height).toBeLessThanOrEqual(44);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('below 1280px the counters have no label', async ({ page }) => {
+  await open(page, 1279);
+
+  await expect(
+    page.locator('.app-nav .nav-label').filter({ visible: true }),
+  ).toHaveCount(0);
+});
+
+test('the labelled header has no axe violations', async ({ page }) => {
+  await open(page, 1280);
+
+  const results = await new AxeBuilder({ page })
+    .include('header')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
