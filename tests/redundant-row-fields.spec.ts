@@ -74,7 +74,8 @@ async function open(page: Page, path: string, forges: string[]) {
   await expect(page.locator('.row')).toHaveCount(rows.length);
 }
 
-const badges = (page: Page) => page.locator('.row .forge-badge');
+// The forge's mark: its drawing, and the hidden word beside it.
+const badges = (page: Page) => page.locator('.row svg.forge-mark');
 const names = (page: Page) => page.locator('.row .repo-name');
 const authors = (page: Page) => page.locator('.row .author-name');
 const forgePill = (page: Page, name: string) =>
@@ -95,7 +96,6 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
     }) => {
       await open(page, path, ['github', 'forgejo']);
       await expect(badges(page)).toHaveCount(3);
-      await expect(badges(page).first()).toHaveText(/\S/);
 
       await forgePill(page, 'Forgejo').click();
       await expect(page.locator('.row')).toHaveCount(1);
@@ -268,7 +268,7 @@ test('/bots: rows of one forge keep the pill, on a phone too', async ({
     }),
   );
   await page.goto('/bots.html');
-  await expect(badges(page)).toHaveText('GitHub');
+  await expect(page.locator('.row .forge-mark-cell')).toHaveText('GitHub');
   await expect(badges(page)).toBeInViewport({ ratio: 1 });
 });
 

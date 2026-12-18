@@ -200,7 +200,7 @@ test('a release row says nothing standing about being behind (#5894)', () => {
   }
 });
 
-test('a release row leads with the forge mark, a row of another list with the badge (#5894)', () => {
+test('a release row and a row of another list both lead with the forge mark (#5894, #7860)', () => {
   const { row } = draw({});
   expect(row.querySelector('.repo .forge-mark-cell svg')).not.toBeNull();
   expect(row.querySelector('.repo .forge-badge')).toBeNull();
@@ -208,8 +208,8 @@ test('a release row leads with the forge mark, a row of another list with the ba
   document.body.replaceChildren();
 
   const other = draw({ release: false }).row;
-  expect(other.querySelector('.repo .forge-badge')).not.toBeNull();
-  expect(other.querySelector('.forge-mark-cell')).toBeNull();
+  expect(other.querySelector('.repo .forge-mark-cell svg')).not.toBeNull();
+  expect(other.querySelector('.repo .forge-badge')).toBeNull();
 });
 
 test('a conflict row carries the Resolve link to the status cell (#5886)', () => {

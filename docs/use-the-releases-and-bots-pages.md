@@ -29,8 +29,8 @@ The pop-up shows the release notes in place of the description.
 
 The Bots page lists Dependabot and Renovate pull requests, which the server marks
 as dependency updates. Its rows leave out the **Bot** pill, since every row is a
-bot's. The pop-up still shows it. A Bots row always has its forge pill, because
-the pill says where a merge goes.
+bot's. The pop-up still shows it. A Bots row always has its forge mark, because
+the mark says where a merge goes.
 
 There are no **Hide** buttons on a bot pull request, and the page has no **Show
 hidden**. Close those instead. With no bot pull requests open, the page says

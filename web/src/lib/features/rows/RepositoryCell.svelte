@@ -1,6 +1,7 @@
 <!--
 @component
-A row's Repository cell: forge badge, the repository's logo and its name. It
+A row's Repository cell: the forge's mark (its badge when the forge has no
+drawing), the repository's logo and its name. It
 goes straight into a row's grid, so no whitespace sits between elements: it
 would become text there.
 -->
@@ -20,18 +21,9 @@ would become text there.
     titleHover: TitleHover;
     /** Which of the cell's parts the list leaves out (#5857). */
     fields?: Pick<RowFields, "forge" | "repo">;
-    /** Lead with the forge's logo, named by hidden text, not the badge. A
-     * forge with no logo keeps its badge (#5894). */
-    mark?: boolean;
   }
 
-  let {
-    item,
-    logoUrl,
-    titleHover,
-    fields = ALL_FIELDS,
-    mark = false,
-  }: Props = $props();
+  let { item, logoUrl, titleHover, fields = ALL_FIELDS }: Props = $props();
 
   // The repository's own logo, only when the forge has one; a repository
   // without one draws nothing, so the row doesn't shift.
@@ -91,15 +83,13 @@ would become text there.
 
 <!-- The logo is decorative: the name beside it already says which repository. -->
 <div class="repo">
-  {#if fields.forge && mark}<span class="forge-mark-cell">
+  {#if fields.forge}<span class="forge-mark-cell">
       <ForgeMark forge={item.forge} size={18} alone>
         {#snippet children()}<span aria-hidden="true">
             <ForgeBadge forge={item.forge} />
           </span>{/snippet}
       </ForgeMark><span class="sr-only">{forgeLabelOf(item.forge)}</span>
-    </span>{:else if fields.forge}<ForgeBadge
-      forge={item.forge}
-    />{/if}{#if fields.repo}{#if src && !failed}<img
+    </span>{/if}{#if fields.repo}{#if src && !failed}<img
         class="repo-logo"
         {src}
         alt=""

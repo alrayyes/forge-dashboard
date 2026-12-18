@@ -91,12 +91,11 @@ const drawRepo = (
   shown: { forge: string; repo: string },
   logo: string | undefined,
   fields?: { forge: boolean; repo: boolean },
-  mark = false,
 ) =>
   part(
     mount(RepositoryCell, {
       target: el,
-      props: { titleHover, item: shown, logoUrl: logo, fields, mark },
+      props: { titleHover, item: shown, logoUrl: logo, fields },
     }),
   );
 
@@ -250,11 +249,11 @@ test('hovering shows the tip, Escape dismisses it, leaving brings it back', () =
 const repo = { forge: 'github', repo: 'demo-owner/demo-repo' };
 const logoUrl = 'https://avatars.githubusercontent.com/u/1';
 
-test('draws the forge badge, logo and name into the host', () => {
+test('draws the forge mark, logo and name into the host', () => {
   const el = host();
   drawRepo(el, repo, logoUrl);
 
-  expect(el.querySelector('.repo > .forge-badge > .dot')).not.toBeNull();
+  expect(el.querySelector('.repo > .forge-mark-cell > svg')).not.toBeNull();
   expect(el.querySelector('.repo > img.repo-logo + .repo-name')).not.toBeNull();
   // No whitespace: the name follows the forge's label directly.
   expect(el.textContent).toBe('GitHubdemo-owner/demo-repo');
@@ -263,8 +262,14 @@ test('draws the forge badge, logo and name into the host', () => {
 // The badge's class names its forge and nothing else, so no style of the
 // cell's may reach it and add a scoping class.
 test('the forge badge carries only its own classes', () => {
+  registerForgeCapabilities([
+    {
+      forge: 'plainforge',
+      capabilities: { label: 'Plain', badgeTone: 'slate' },
+    },
+  ]);
   const el = host();
-  drawRepo(el, repo, logoUrl);
+  drawRepo(el, { ...repo, forge: 'plainforge' }, logoUrl);
 
   expect(el.querySelector('.forge-badge')?.className).toBe(
     'forge-badge tone-slate',
@@ -585,22 +590,40 @@ test('a behind release draws no standing note about it', () => {
   expect(el.textContent).not.toMatch(/Behind the base branch/);
 });
 
-test('a repository cell asked for the mark leads with the forge logo, named for a screen reader', () => {
+test('a repository cell leads with the forge logo, named for a screen reader (#7860)', () => {
   const el = host();
-  drawRepo(el, repo, undefined, undefined, true);
+  drawRepo(el, repo, undefined);
 
   const mark = el.querySelector('.forge-mark-cell');
   expect(mark?.querySelector('svg.forge-mark')).not.toBeNull();
+  expect(
+    mark?.querySelector('svg.forge-mark')?.getAttribute('aria-hidden'),
+  ).toBe('true');
   expect(mark?.querySelector('.sr-only')?.textContent).toBe('GitHub');
   expect(el.querySelector('.forge-badge')).toBeNull();
 });
 
-test('a repository cell not asked for the mark keeps the badge', () => {
+test('a repository cell for a forge with no vendored drawing keeps its word (#7860)', () => {
+  registerForgeCapabilities([
+    {
+      forge: 'fakeforge',
+      capabilities: { badgeTone: 'slate', label: 'Fake', brandMark: 'fake' },
+    },
+  ]);
   const el = host();
-  drawRepo(el, repo, undefined);
+  drawRepo(el, { forge: 'fakeforge', repo: 'demo-owner/demo-repo' }, undefined);
 
-  expect(el.querySelector('.forge-badge')).not.toBeNull();
+  expect(el.querySelector('svg.forge-mark')).toBeNull();
+  expect(el.querySelector('.forge-badge')?.textContent).toContain('Fake');
+});
+
+test('a repository cell the list has settled to one forge draws no mark (#7860)', () => {
+  const el = host();
+  drawRepo(el, repo, undefined, { forge: false, repo: true });
+
   expect(el.querySelector('.forge-mark-cell')).toBeNull();
+  expect(el.querySelector('.forge-badge')).toBeNull();
+  expect(el.querySelector('.repo-name')?.textContent?.trim()).toBe(repo.repo);
 });
 
 test('a title with no version, up to date, draws no release details', () => {
@@ -1280,11 +1303,11 @@ test('a settled forge alone leaves the logo and name', () => {
   expect(el.querySelector('.repo-name')?.textContent).toBe(repo.repo);
 });
 
-test('a settled repo alone leaves the forge badge', () => {
+test('a settled repo alone leaves the forge mark', () => {
   const el = host();
   drawRepo(el, repo, logoUrl, { forge: true, repo: false });
 
-  expect(el.querySelector('.forge-badge')).not.toBeNull();
+  expect(el.querySelector('.forge-mark-cell svg')).not.toBeNull();
   expect(el.querySelector('.repo-name, .repo-logo')).toBeNull();
 });
 

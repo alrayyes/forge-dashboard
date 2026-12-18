@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';
 import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { setTimezoneSetting } from './time.svelte';
 
 // The audit log page reading /api/v1/server-events and drawing it (#7072).
@@ -17,6 +18,7 @@ beforeEach(async () => {
   setTimezoneSetting('Pacific/Auckland');
 });
 afterEach(() => {
+  resetForgeCapabilities();
   window.fetch = realFetch;
   setTimezoneSetting('');
   history.replaceState(history.state, '', location.pathname);
@@ -311,6 +313,66 @@ test('an API request row shows its method and duration', async () => {
   await expect.element(page.getByText('POST', { exact: true })).toBeVisible();
   await expect.element(page.getByText('1.2 s')).toBeVisible();
   await expect.element(page.getByText('409 Conflict')).toBeVisible();
+});
+
+const markOf = (forge: string, repo: string) =>
+  [...document.querySelectorAll('.event-row .target')]
+    .find((t) => t.textContent?.includes(repo))
+    ?.querySelector(`svg.forge-mark[data-mark="${forge}"]`);
+
+test('a target leads with its forge mark while the events come from more than one forge (#7860)', async () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+    {
+      forge: 'forgejo',
+      capabilities: { label: 'Forgejo', brandMark: 'forgejo' },
+    },
+  ]);
+  serve({
+    events: [
+      event(1, {
+        attrs: { forge: 'github', repo: 'acme/widgets', number: '1' },
+      }),
+      event(2, {
+        attrs: { forge: 'forgejo', repo: 'team/tools', number: '2' },
+      }),
+    ],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.element(page.getByText('acme/widgets#1')).toBeVisible();
+
+  expect(markOf('github', 'acme/widgets')).not.toBeNull();
+  expect(markOf('forgejo', 'team/tools')).not.toBeNull();
+  const target = markOf('github', 'acme/widgets')?.closest('.target');
+  expect(
+    target?.firstElementChild?.querySelector('svg.forge-mark'),
+  ).not.toBeNull();
+  expect(target?.querySelector('.sr-only')?.textContent).toBe('GitHub');
+  expect(
+    target?.querySelector('svg.forge-mark')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+  expect(document.querySelector('.event-row .forge-badge')).toBeNull();
+});
+
+test('a target draws no forge mark once the events come from one forge (#7860)', async () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+  ]);
+  serve({
+    events: [
+      event(1, {
+        attrs: { forge: 'github', repo: 'acme/widgets', number: '1' },
+      }),
+      event(2, { attrs: { forge: 'github', repo: 'acme/tools', number: '2' } }),
+    ],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.element(page.getByText('acme/widgets#1')).toBeVisible();
+
+  expect(document.querySelector('.event-row svg.forge-mark')).toBeNull();
+  expect(document.querySelector('.event-row .forge-badge')).toBeNull();
 });
 
 test('a target with a tracked repo is a link to the item', async () => {

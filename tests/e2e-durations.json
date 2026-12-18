@@ -122,6 +122,7 @@
   "forge-cause.spec.ts": 9.316,
   "forge-filter-single-forge.spec.ts": 6.154,
   "forge-health-budgets.spec.ts": 5.515,
+  "forge-mark-rows.spec.ts": 4,
   "forge-odd-ids.spec.ts": 2.394,
   "forgejo-auto-merge.spec.ts": 9.431,
   "github-token-saved-hint.spec.ts": 7.077,
