@@ -29,6 +29,8 @@ let refuse: { status: number; body: object } | null = null;
 let unstubbed: string[] = [];
 // Holds each Settings save until released, to type while one is in flight.
 let gate: Promise<void> | null = null;
+// Holds the Settings read until released, to type before it lands.
+let loadGate: Promise<void> | null = null;
 
 function stub(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
@@ -42,7 +44,8 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
       return json(stored);
     });
   }
-  if (path === '/api/v1/settings') return json(stored);
+  if (path === '/api/v1/settings')
+    return (loadGate ?? Promise.resolve()).then(() => json(stored));
   if (path === '/api/v1/settings/theme' && method === 'PUT') return json({});
   if (path === '/api/v1/settings/timezone' && method === 'PUT') return json({});
   if (path === '/api/v1/tokens') return json([]);
@@ -52,8 +55,8 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
   return json({ error: 'not stubbed' }, 404);
 }
 
-async function open(group = 'behaviour') {
-  stored = { ...FIXTURE.answers['/api/v1/settings'] };
+async function mount(group = 'behaviour', saved: object = {}) {
+  stored = { ...FIXTURE.answers['/api/v1/settings'], ...saved };
   window.fetch = stub as typeof fetch;
   history.replaceState(history.state, '', `#${group}`);
   settleDashboardRead({
@@ -64,10 +67,17 @@ async function open(group = 'behaviour') {
     repos: [],
     firstRefreshDone: true,
   } as never);
-  const screen = await render(Settings);
-  await expect
+  return render(Settings);
+}
+
+const loaded = () =>
+  expect
     .poll(() => document.querySelector<HTMLInputElement>('#forgejo-url')?.value)
     .toBe('https://forge.example.test');
+
+async function open(group = 'behaviour') {
+  const screen = await mount(group);
+  await loaded();
   return screen;
 }
 
@@ -77,6 +87,7 @@ afterEach(() => {
   puts = [];
   refuse = null;
   gate = null;
+  loadGate = null;
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', window.location.pathname);
@@ -118,6 +129,23 @@ test('Enter in Pattern adds and saves, and does not save Connections', async () 
   await userEvent.fill(el('#ignored-pattern'), '^Weekly');
   await userEvent.keyboard('{Enter}');
   await expect.poll(() => puts).toEqual([{ ignoredTitles: ['^Weekly'] }]);
+});
+
+test('Enter in Pattern before the settings load keeps the saved list', async () => {
+  let release = () => {};
+  loadGate = new Promise<void>((resolve) => (release = resolve));
+  await mount('behaviour', { ignoredTitles: ['^Saved'] });
+  el('#ignored-pattern').focus();
+  await userEvent.keyboard('^Early{Enter}');
+  expect(document.querySelectorAll('#ignored-titles li')).toHaveLength(0);
+  release();
+  await loaded();
+  await expect.poll(() => text('#ignored-titles code')).toBe('^Saved');
+  await userEvent.fill(el('#ignored-pattern'), '^Later');
+  await userEvent.keyboard('{Enter}');
+  await expect
+    .poll(() => puts)
+    .toEqual([{ ignoredTitles: ['^Saved', '^Later'] }]);
 });
 
 test('a refused pattern is taken back and put in the field', async () => {
