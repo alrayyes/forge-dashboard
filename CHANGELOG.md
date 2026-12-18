@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.59.0](https://github.com/alrayyes/forge-dashboard/compare/v18.58.0...v18.59.0) (2026-12-18)
+
+
+### Features
+
+* **web:** explain a locked row button by the info button ([#7822](https://github.com/alrayyes/forge-dashboard/issues/7822)) ([813ce9a](https://github.com/alrayyes/forge-dashboard/commit/813ce9a3ea72596dea7d44826d269e3332cb6f43))
+
 ## [18.58.0](https://github.com/alrayyes/forge-dashboard/compare/v18.57.1...v18.58.0) (2026-12-17)
 
 
