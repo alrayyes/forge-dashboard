@@ -9,6 +9,10 @@ import {
 } from './nav-counts-helper';
 import { test } from './server-fixture';
 
+// The suite runs with reduced motion on; these tests compare it with the
+// default.
+test.use({ reducedMotion: 'no-preference' });
+
 // #1439: the Pull requests, Bots and Releases items show the total and how
 // many pull requests are failing, running and passing, as one pill: a neutral
 // total, then the non-zero counts, each with its own glyph. Zero is never

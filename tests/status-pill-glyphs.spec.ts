@@ -6,6 +6,10 @@ import { mainBranchesBody } from './main-branches-body-helper';
 import { laidOutWidths, widthJumpsWhile } from './pill-width-helper';
 import { test } from './server-fixture';
 
+// The suite runs with reduced motion on; these tests compare it with the
+// default.
+test.use({ reducedMotion: 'no-preference' });
+
 // The status filter on the Main branches page draws the same glyphs and colours
 // as the CI pills in its rows, so the filter reads as the key to them and a
 // failing branch differs from a passing one by shape as well as colour (#4221).

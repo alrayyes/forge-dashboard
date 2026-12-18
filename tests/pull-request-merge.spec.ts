@@ -302,6 +302,10 @@ test.describe('pull request merge button', () => {
     // behind the armed row lands by itself once the pointer, which just
     // clicked Cancel on the list, moves off it.
     await row.getByRole('button', { name: 'Cancel' }).click();
+    // Focus left on a control in the list holds it too, so let go of it.
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
     await page.mouse.move(2, 2);
     await expect(page.locator('#pr-rows .row')).toHaveCount(2);
   });
