@@ -2746,7 +2746,7 @@ select.col-filter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-style: dashed;
+  font-weight: 600;
 }
 /* The tip of a number answers the pointer as well as the keyboard, and stays
    while the pointer is over it (WCAG 1.4.13): a bridge covers the gap. */
