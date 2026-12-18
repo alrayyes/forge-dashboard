@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.60.0](https://github.com/alrayyes/forge-dashboard/compare/v18.59.2...v18.60.0) (2026-12-18)
+
+
+### Features
+
+* **api:** record the issuer a sign-in callback named ([#7831](https://github.com/alrayyes/forge-dashboard/issues/7831)) ([1a233a5](https://github.com/alrayyes/forge-dashboard/commit/1a233a5838cc5ddf67a0c7144d37a5f066cbbbd3))
+
 ## [18.59.2](https://github.com/alrayyes/forge-dashboard/compare/v18.59.1...v18.59.2) (2026-12-18)
 
 
