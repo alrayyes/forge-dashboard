@@ -1291,6 +1291,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   a change. It returns the rows and their shown lists. The page passes what it
   has made, and its own state, the boards and the holds as functions read
   when used.
+  `web/src/lib/wire-action-feedback.ts` (`wireActionFeedback`) is where the
+  page wires the feedback its actions leave and the locks that keep a row's
+  actions off: `createActionFeedback` and `createActionLocks`, joined to the
+  forge health lock and the open dialog. It returns the feedback store, its
+  UI, `failAction` and the locks. The board dialog, the reruns and the row
+  reveal come after it, so the page passes them as functions read when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

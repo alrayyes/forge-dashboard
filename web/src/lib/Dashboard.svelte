@@ -36,6 +36,7 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
+  import { wireActionFeedback } from "#lib/wire-action-feedback.js";
   import { wireBanners } from "#lib/wire-banners.js";
   import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
@@ -122,7 +123,6 @@
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -221,13 +221,10 @@
   import {
     createAutoMergeChoice,
     createStatusFix,
-    createActionFeedback,
-    createActionLocks,
     createActionRefusal,
     createAutoUpdate,
     wireFixActions,
     wireMergeClose,
-    refreshCountdown,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
@@ -415,41 +412,19 @@
     });
     const feed = reads.feed;
 
-    // Per-pull-request action feedback (#714): inline row lines and the
-    // toast stack. State lives here, outside the DOM, so it
-    // outlasts every redraw and snapshot.
-    // Finished entries survive a reload in this tab (#724); a blocked
-    // sessionStorage just means nothing is restored.
-    const { feedback, feedbackUI, failAction } = createActionFeedback({
-      liveTarget: () =>
-        boardDialog.key() !== null
-          ? (detailsDialog?.liveElement() ?? null)
-          : null,
-      countdownText: () => refreshCountdown(feed.nextPollAt),
-      rowLines: (key) => reruns.rerunLines(key),
-      revealRow: (key) => revealRow(key),
-      // The write may have landed before the connection dropped, so the row
-      // is read again from the server before the action is offered anew.
-      onTransientFailureCleared: () => {
-        reads.refreshNow().catch(() => {});
-      },
-      // A wait that has run two minutes: read the row again (#1229).
-      onCheckAgain: () => {
-        reads.refreshNow().catch((err: Error) => {
-          showError(`Could not refresh: ${err.message}`);
-        });
-      },
-    });
-    const locks = createActionLocks({
-      idScope: () => ids.current(),
-      updatingLock: () => (updating.on ? UPDATING_LOCK : null),
-      forges: () => dashboard.forges,
-      failureShown: (actionKey) =>
-        feedback
-          .entries()
-          .some((e) => e.actionKey === actionKey && e.phase === "failed"),
-      refresh: () => reads.refreshNow(),
+    // The action feedback and the locks, in wire-action-feedback.ts. What is
+    // made further down is read when used.
+    const { feedback, feedbackUI, failAction, locks } = wireActionFeedback({
+      dashboard,
+      ids,
+      feed,
+      updating,
+      reads,
       showError: (message) => showError(message),
+      boardDialog: () => boardDialog,
+      liveElement: () => detailsDialog?.liveElement() ?? null,
+      reruns: () => reruns,
+      revealRow: (key) => revealRow(key),
     });
 
     // ---- pull request merge action ----
