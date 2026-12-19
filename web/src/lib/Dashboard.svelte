@@ -37,6 +37,7 @@
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
+  import { createBoardState, wireBoards } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
@@ -138,21 +139,14 @@
   import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
-    ALL_FIELDS,
     createRowCells,
     wireRowParts,
     datedBy,
     ListPager,
     createFooterButtons,
-    createBoardDraw,
-    createBoardFactory,
-    createAroundDraw,
     createBoardRedraw,
-    createBoardShown,
-    createPauseToggle,
     createRevealRow,
     holderNote,
-    type RowFields,
     relativeTime,
     onePage,
     unconfirmedConflict,
@@ -166,7 +160,6 @@
     mergePhaseReaders,
     createLiveRows,
     boardHoldsPage,
-    createRenderBoth,
   } from "#lib/features/rows/index.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
@@ -730,16 +723,7 @@
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
     // New rows take the placement the last resize measured; the observer below
     // measures once the list is laid out, before the next paint.
-    const boardState = {
-      oneLineKnown: false,
-      // Rows the filters leave on the view, for "Show N results" (#828).
-      visibleResultCount: 0,
-      // The rows, for controls over a spread of repos or forges (#4680).
-      visibleRows: [] as { forge: string; repo: string }[],
-      // Fields each list leaves off its rows, set by its render (#5857).
-      pullFields: ALL_FIELDS as RowFields,
-      issueFields: ALL_FIELDS as RowFields,
-    };
+    const boardState = createBoardState();
 
     leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
     const stopLocks = feedback.subscribe(() => {
@@ -1336,100 +1320,46 @@
       draftsButton: reads.draftsButton,
     });
 
-    const renderBoth = createRenderBoth(renderPRBoard, () =>
-      issueBoard.render(),
-    );
-
-    // ---- the boards, in features/rows ----
-    // Around one draw of the pull request list (#4971).
-    const aroundDraw = createAroundDraw({
-      unlock,
-      fitChips: fitArmedChips,
-      renderEarlierData,
-    });
-
-    // What the page shows about a list once it is drawn.
-    const boardShown = createBoardShown({
-      pullsView: () => pullsView,
-      view: () => view,
-      setVisible: (rows) => {
-        boardState.visibleResultCount = rows.length;
-        boardState.visibleRows = rows;
-      },
-      setBulkRows: (rows) => bulkActions.setRows(rows as PullRequestItem[]),
-      refilterHidden: () => hiddenPulls.refilter(boardState.visibleResultCount),
-      foldsDrawn: () => rowFolds.drawn(),
-      foldsWatch: (v, isPR, container, items) =>
-        rowFolds.watchFor(v, isPR, container, items),
-      updateBulkButtons: () => bulkActions.draw(),
-      renderResultBar: (visible, total) => bar.renderResultBar(visible, total),
-    });
-
-    const createBoard = createBoardFactory({
-      ...createBoardDraw({
-        pullList,
-        issueList,
-        pullPart,
-        issuePart,
-        placeAllNotes,
-        layout: () => ({ oneLine: boardState.oneLineKnown, phone: onPhone() }),
-      }),
+    // ---- the boards and the pause toggle, in features/rows ----
+    const boards = wireBoards({
+      state: boardState,
       sharedState,
       dashboard,
       view: () => view,
-      served: (isPR) => (isPR ? prRows.raw : issueRows.raw),
-      withSettings,
-      setFields: (isPR, fields) => {
-        if (isPR) boardState.pullFields = fields;
-        else boardState.issueFields = fields;
-      },
-      fields: (isPR) => (isPR ? boardState.pullFields : boardState.issueFields),
-      pager: (idPrefix, pager) => {
-        pagers[idPrefix] = pager;
-      },
-      aroundDraw,
-      shown: boardShown,
-      // Every state change this app makes ends in a render() on one or both
-      // boards, so this stays the one place the Clear filters button's
-      // disabled state can go stale. The open details dialog follows its pull
-      // request's row.
-      drawn: (isPR) => {
-        chrome.updateClearFiltersButton();
-        if (isPR) boardDialog.refresh();
-      },
-      choicesChanged: () => updateSharedFilterOptions(),
-    });
-
-    const prBoard = createBoard(
-      "pr-rows",
-      "pr-empty",
-      (none) => empty.set("pr", none),
-      true,
-      "pr",
-      sharedState.pr,
-      () => prRows.applyPending(),
-    );
-    const issueBoard = createBoard(
-      "issue-rows",
-      "issue-empty",
-      (none) => empty.set("issue", none),
-      false,
-      "issue",
-      sharedState.issue,
-      () => issueRows.applyPending(),
-    );
-
-    togglePause = createPauseToggle({
+      pullsView: () => pullsView,
       paused: () => livePaused,
       setPaused: (paused) => {
         livePaused = paused;
       },
-      say: announcer.say,
+      onPhone,
+      fitChips: fitArmedChips,
+      renderPRBoard,
+      renderEarlierData,
+      unlock,
+      prRows,
+      issueRows,
+      pullList,
+      issueList,
+      pullPart,
+      issuePart,
+      placeAllNotes,
+      bulkActions,
+      hiddenPulls,
+      rowFolds,
+      bar,
+      empty,
+      announcer,
+      withSettings,
+      pager: (idPrefix, pager) => {
+        pagers[idPrefix] = pager;
+      },
+      choicesChanged: () => updateSharedFilterOptions(),
       resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
-      view: () => view,
-      reconcilePulls: () => prRows.reconcile(),
-      reconcileIssues: () => issueRows.reconcile(),
+      clearFiltersChanged: () => chrome.updateClearFiltersButton(),
+      refreshDialog: () => boardDialog.refresh(),
     });
+    const { renderBoth, prBoard, issueBoard } = boards;
+    togglePause = boards.togglePause;
     reads.syncDraftsToggle();
     wireHoldRelease({
       view,

@@ -1262,6 +1262,13 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   one snapshot: it makes the auto-merge announcer and `createSnapshotPage` over
   the banners, locks, queued actions, choices and rows the page has made.
   The page's own state comes as functions read when a snapshot is applied.
+  `web/src/lib/wire-boards.ts` (`wireBoards`) is where the page wires its two
+  boards: the draw of both (`createRenderBoth`), what is done around and after
+  one draw, the board each list gets and the live control's pause toggle. The
+  board's counters (rows shown, the one-line placement and the fields each list
+  leaves off) are one `createBoardState` object that the page and the boards
+  share, so a reader asks it when it needs the number. The page passes what it
+  has made, and its own state as functions read when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
