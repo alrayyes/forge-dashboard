@@ -356,11 +356,12 @@ again works too). An App you create or save from Settings with **Set up instant
 updates** ticked gets its webhook set by the dashboard, with the right secret,
 so it is told at once. See [GitHub App webhooks and addresses](github-app-webhooks.md).
 
-To drop a removed one that shows in the **GitHub App installation ID** field,
-clear the field and save. The field then shows the next saved one, if any. A save
-removes an installation only when you clear its ID or type another over it, so a
-page opened before an installation was saved can't take it away. Your saved token
-stays. For any other, [disconnect](disconnect-a-forge.md) GitHub, which
+To drop a removed one that shows in the **GitHub App installation ID** field
+(under **Advanced: installation ID**), clear the field and save. The field
+then shows the next saved one, if any. A save removes an installation only
+when you clear its ID or type another over it, so a page opened before an
+installation was saved can't take it away. Your saved token stays. For any
+other, [disconnect](disconnect-a-forge.md) GitHub, which
 clears everything saved for it, and sign in again. That saves the ones still
 installed.
 
@@ -499,7 +500,8 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
      or change repositories on GitHub** instead.
    - **Without sign-in**: choose **Install App**
      on the App's own settings page. Paste the installation ID into **GitHub App
-     installation ID** under **Settings, Connections**, and save. The ID is the
+     installation ID** under **Advanced: installation ID** in **Settings,
+     Connections**, and save. The ID is the
      number at the end of the address of the installation's settings page on
      GitHub. This way holds
      one installation: saving another ID replaces it. For a second account or

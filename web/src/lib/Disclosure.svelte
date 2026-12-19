@@ -4,13 +4,21 @@
   // A show/hide control for secondary help: a real button with aria-expanded
   // and aria-controls, closed by default, chevron up when open. The panel is
   // always in the DOM (hidden when closed) so aria-describedby can point at it.
+  // open starts the panel shown; plain drops the small hint type for a panel
+  // that holds a field.
   let {
     id,
     label,
+    open = $bindable(false),
+    plain = false,
     children,
-  }: { id: string; label: string; children: Snippet } = $props();
-
-  let open = $state(false);
+  }: {
+    id: string;
+    label: string;
+    open?: boolean;
+    plain?: boolean;
+    children: Snippet;
+  } = $props();
 </script>
 
 <div class="disclosure">
@@ -42,7 +50,7 @@
       />
     </svg>
   </button>
-  <div class="disclosure-panel field-hint" {id} hidden={!open}>
+  <div class="disclosure-panel" class:field-hint={!plain} {id} hidden={!open}>
     {@render children()}
   </div>
 </div>

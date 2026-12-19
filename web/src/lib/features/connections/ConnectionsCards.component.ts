@@ -130,6 +130,9 @@ test('shows the App installation field only when the App is configured', async (
     .element(page.getByLabelText(/GitHub App installation ID/))
     .not.toBeVisible();
   await rerender({ ...base, githubAppConfigured: true });
+  await userEvent.click(
+    page.getByRole('button', { name: 'Advanced: installation ID' }),
+  );
   await expect
     .element(page.getByLabelText(/GitHub App installation ID/))
     .toBeVisible();
@@ -217,6 +220,9 @@ test('writes what is typed back to the page, field by field', async () => {
   const { props, values } = bound();
   props.githubAppConfigured = true;
   await render(ConnectionsCards, props);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Advanced: installation ID' }),
+  );
   await userEvent.fill(
     page.getByLabelText(/^Personal access token/),
     'ghp_demo',
@@ -504,4 +510,61 @@ test('says nothing about a saved token that is in use', async () => {
     await expect.element(page.getByText(tokenNote)).not.toBeInTheDocument();
     unmount();
   }
+});
+
+// The installation ID sits behind a disclosure (#7358).
+const advanced = () =>
+  page.getByRole('button', { name: 'Advanced: installation ID' });
+const idField = () =>
+  page.getByLabelText('GitHub App installation ID (optional)');
+const idHint =
+  "Only needed when GitHub sign-in isn't set up on this server. Signing in finds your installations by itself, and an ID here is used only when none were found.";
+const withApp = { ...base, githubAppConfigured: true };
+
+test('the installation ID is closed behind Advanced while sign-in is set up and none is saved', async () => {
+  await render(ConnectionsCards, {
+    ...withApp,
+    savedSettings: signedIn,
+  });
+  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(idField()).not.toBeVisible();
+
+  await userEvent.click(advanced());
+  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(idField()).toBeVisible();
+  await expect.element(page.getByText(idHint)).toBeVisible();
+});
+
+test('the installation ID is open when a value is saved', async () => {
+  await render(ConnectionsCards, {
+    ...withApp,
+    savedSettings: { ...signedIn, githubAppInstallationId: 12345678 },
+  });
+  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(idField()).toBeVisible();
+});
+
+test('the installation ID is open when sign-in with GitHub is not set up', async () => {
+  await render(ConnectionsCards, {
+    ...withApp,
+    savedSettings: { ...signedIn, githubOAuthConfigured: false },
+  });
+  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(idField()).toBeVisible();
+});
+
+test('the installation ID is open when the server refused it', async () => {
+  await render(ConnectionsCards, {
+    ...withApp,
+    savedSettings: signedIn,
+    fieldErrors: { githubAppInstallationId: 'Not a number' },
+  });
+  await expect.element(page.getByText('Not a number')).toBeVisible();
+});
+
+test('opening the installation ID by hand stays open when the settings load later', async () => {
+  const { rerender } = await render(ConnectionsCards, withApp);
+  await userEvent.click(advanced());
+  await rerender({ ...withApp, savedSettings: signedIn });
+  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
 });

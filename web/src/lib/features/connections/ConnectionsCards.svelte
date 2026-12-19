@@ -10,7 +10,6 @@
   import { awaitsApproval } from "#lib/setup.js";
   import type { Disconnected } from "./disconnect.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";
-  import { appPossessive } from "./github-app.js";
   import GitHubConnection from "./GitHubConnection.svelte";
   import type { SignInReturn } from "./return.js";
   import type { Forge } from "./state.js";
@@ -79,8 +78,18 @@
     ) => void | Promise<void>;
   } = $props();
 
-  // Whose rate-limit pool the hint speaks of (#5345).
-  let appOwner = $state(appPossessive(null));
+  // The installation ID opens when one is saved, when sign-in with GitHub
+  // isn't set up, or when the server refused it. Later settings never close
+  // what a person opened (#7358).
+  let idOpen = $state(false);
+  $effect(() => {
+    if (
+      (savedSettings && !savedSettings.githubOAuthConfigured) ||
+      savedSettings?.githubAppInstallationId ||
+      fieldErrors.githubAppInstallationId
+    )
+      idOpen = true;
+  });
   // The install step list is showing, so a saved token is not in use (#7358).
   let installSteps = $state(false);
 
@@ -105,7 +114,6 @@
   {#if savedSettings}
     <div class="connection">
       <GitHubConnection
-        onapp={(view) => (appOwner = appPossessive(view))}
         onsteps={(showing) => (installSteps = showing)}
         settings={savedSettings}
         facts={setupFacts}
@@ -240,46 +248,45 @@
     </Disclosure>
   </div>
   <div class="field" hidden={!githubAppConfigured}>
-    <label for="github-app-installation-id">
-      GitHub App installation ID (optional, takes precedence over the token
-      above)
-    </label>
-    <input
-      id="github-app-installation-id"
-      name="githubAppInstallationId"
-      type="text"
-      inputmode="numeric"
-      autocomplete="off"
-      placeholder="e.g. 12345678"
-      aria-invalid={fieldErrors.githubAppInstallationId ? "true" : undefined}
-      aria-describedby={describedBy(
-        "githubAppInstallationId",
-        "github-app-installation-id",
-      )}
-      bind:value={githubAppInstallationId}
-      disabled={!githubAppConfigured}
-    />
-    <p
-      class="pattern-error"
-      id="github-app-installation-id-error"
-      hidden={!fieldErrors.githubAppInstallationId}
+    <Disclosure
+      id="github-app-installation-id-panel"
+      label="Advanced: installation ID"
+      plain
+      bind:open={idOpen}
     >
-      {fieldErrors.githubAppInstallationId}
-    </p>
-    <p class="field-hint" id="github-app-installation-id-hint">
-      {#if githubAppConfigured}
-        <span>
-          Uses {appOwner} own independent rate-limit pool instead of your account's
-          shared budget.
-        </span>
-        Install the App, then paste the installation ID GitHub shows you here. Your
-        token above stays saved as a fallback but is ignored while this is set. The
-        App needs the permissions listed on the
-        <a href="/help/set-the-github-app-permissions">
-          GitHub App permissions page
-        </a>; accept the change on the installation if you added any later.
-      {/if}
-    </p>
+      <label for="github-app-installation-id">
+        GitHub App installation ID (optional)
+      </label>
+      <input
+        id="github-app-installation-id"
+        name="githubAppInstallationId"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        placeholder="e.g. 12345678"
+        aria-invalid={fieldErrors.githubAppInstallationId ? "true" : undefined}
+        aria-describedby={describedBy(
+          "githubAppInstallationId",
+          "github-app-installation-id",
+        )}
+        bind:value={githubAppInstallationId}
+        disabled={!githubAppConfigured}
+      />
+      <p
+        class="pattern-error"
+        id="github-app-installation-id-error"
+        hidden={!fieldErrors.githubAppInstallationId}
+      >
+        {fieldErrors.githubAppInstallationId}
+      </p>
+      <p class="field-hint" id="github-app-installation-id-hint">
+        {#if githubAppConfigured}
+          Only needed when GitHub sign-in isn't set up on this server. Signing
+          in finds your installations by itself, and an ID here is used only
+          when none were found.
+        {/if}
+      </p>
+    </Disclosure>
   </div>
   <div class="field">
     <label for="github-username">
