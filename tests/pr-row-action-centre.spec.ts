@@ -190,12 +190,20 @@ for (const width of [1280, 390]) {
                 (m.centres['.merge-pill'] ?? NaN) -
                   (m.centres['.review-pill'] ?? NaN),
               ) > TOLERANCE;
+            // A phone's Behind capsule, wider now that it carries Update
+            // (#7280), drops to a line with the review pill: the CI pill
+            // keeps the line above.
+            const withChip =
+              phone &&
+              stacked &&
+              Math.abs((m.centres['.review-pill'] ?? NaN) - chip) <= TOLERANCE;
             const beside = ['.review-pill', '.row-action-bar'];
             return Object.entries(m.centres)
               .filter(([n]) => !stacked || beside.includes(n))
               .filter(
                 ([n]) => !pair || !['.merge-pill', '.review-pill'].includes(n),
               )
+              .filter(([n]) => !withChip || n !== '.review-pill')
               .filter(([n]) => !phone || ['.review-pill'].includes(n))
               .filter(
                 ([n, c]) => n !== '.ci-pill' && Math.abs(c - pill) > TOLERANCE,
@@ -371,12 +379,20 @@ for (const variant of VARIANTS) {
     const buttons = row.locator('.row-action-bar button');
     const update = variant.update === true;
     const { rebase } = variant;
-    await expect(buttons).toHaveCount(update || rebase ? 2 : 1);
+    // Update branch is the Behind chip's own button now (#7280), so the bar
+    // holds the toggle and a bot's rebase only.
+    await expect(buttons).toHaveCount(rebase ? 2 : 1);
     await expect(buttons.first()).toHaveAccessibleName('Auto-merge');
     await expect(buttons.first()).toContainText('Auto-merge');
     await expect(
       row.getByRole('button', { name: 'Update branch', exact: true }),
     ).toHaveCount(update ? 1 : 0);
+    if (update)
+      await expect(
+        row
+          .locator('.behind-widget')
+          .getByRole('button', { name: 'Update branch', exact: true }),
+      ).toHaveCount(1);
     // A bot's rebase is that second button (#6380). Nothing else is on the
     // row: the behind warning keeps its words and no button of its own.
     await expect(
@@ -936,7 +952,14 @@ for (const state of ['stopped', 'waiting']) {
     ]);
     const row = page.locator('#pr-rows > .row');
     await expect(row.locator('.wait-chip')).toBeVisible();
-    await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
+    // The one Cancel. A stopped row keeps Update beside its Stopped chip
+    // (#7280); a waiting one has the wait chip instead.
+    await expect(
+      row.locator('.status-cell button.row-action:not(.behind-update)'),
+    ).toHaveCount(1);
+    await expect(row.locator('.status-cell .behind-update')).toHaveCount(
+      state === 'stopped' ? 1 : 0,
+    );
     await expect(
       row.getByRole('switch', {
         name: 'Auto-merge',

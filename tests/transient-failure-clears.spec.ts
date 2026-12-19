@@ -91,11 +91,8 @@ async function failMerge(page: Page) {
 }
 
 async function failUpdateBranch(page: Page) {
-  // Update branch isn't the row's primary action here, so it is clicked in
-  // the pop-up's footer; the failure line is drawn on the row as well.
-  await viaActionsDialog(row(page), async (footer) => {
-    await footer.getByRole('button', { name: 'Update branch' }).click();
-  });
+  // Update branch sits beside the Behind chip on the row (#7280).
+  await row(page).getByRole('button', { name: 'Update branch' }).click();
   await expect(line(page)).toContainText('Failed');
   await releasePointer(page);
 }
@@ -147,9 +144,7 @@ test.describe('a network failure line clears itself (#1206)', () => {
     await page.clock.fastForward(10_500);
     await expect(line(page)).toHaveCount(0);
     await expect(
-      actionsFooter(await openActionsDialog(row(page))).getByRole('button', {
-        name: 'Update branch',
-      }),
+      row(page).getByRole('button', { name: 'Update branch' }),
     ).toBeEnabled();
   });
 
@@ -272,7 +267,8 @@ test.describe('a network failure line clears itself (#1206)', () => {
     // The dropped request is read against a fresh snapshot before it is
     // called a failure, so the words come after that answer.
     const reread = page.waitForResponse('**/api/v1/dashboard/refresh');
-    await actionsFooter(dialog)
+    await dialog
+      .locator('.behind-widget')
       .getByRole('button', { name: 'Update branch' })
       .click();
     await reread;

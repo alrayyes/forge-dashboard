@@ -101,6 +101,7 @@ export function createBoardDialog(page: BoardDialogPage) {
   let lastSig = '';
   let lastItem: PullRequestItem | undefined;
   let switched = false;
+  let headDrawn = '';
 
   // The footer's buttons in order. A pull request found merged or closed
   // has nothing left to do, as on the row.
@@ -320,7 +321,14 @@ export function createBoardDialog(page: BoardDialogPage) {
         ? closedChrome(closedHere)
         : dialogChrome(item),
     );
+    // The header's status group says Behind and carries its Update (#7280), so
+    // a request or its failure changes it too.
+    const head =
+      item && closedHere?.key !== key ? page.detailsStatus(item) : null;
     const sig = [
+      // The words, not the markup: the ids in it are new at each draw.
+      head?.state?.textContent,
+      head?.attributes?.textContent,
       chrome.status?.outerHTML,
       chrome.feedback?.outerHTML,
       chrome.option?.outerHTML,
@@ -344,7 +352,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     }
     lastSig = sig;
     lastItem = item;
-    draw(dialog, chrome, item);
+    draw(dialog, chrome, item, head);
   }
 
   // Puts the new chrome in, keeping focus on the control it was on.
@@ -352,6 +360,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     dialog: PullRequestDetailsDialog,
     chrome: DetailsChrome,
     item: PullRequestItem | undefined,
+    head: ReturnType<typeof page.detailsStatus> | null = null,
   ) {
     const restoreFocus = holdFooterFocus(dialog);
     // A switch arriving or leaving takes the chip with it.
@@ -360,7 +369,10 @@ export function createBoardDialog(page: BoardDialogPage) {
         ? page.detailsStatus(item)
         : null;
     switched = !!chrome.autoMerge;
-    if (header) dialog.setStatus(header);
+    const shown = header ?? head;
+    const headSig = `${shown?.state?.textContent}\n${shown?.attributes?.textContent}`;
+    if (shown && (header || headSig !== headDrawn)) dialog.setStatus(shown);
+    headDrawn = headSig;
     dialog.setChrome(chrome);
     page.buttons.settle(true);
     restoreFocus();

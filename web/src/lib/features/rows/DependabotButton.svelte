@@ -13,7 +13,7 @@ component, a command to a button, from a single offer, with no menu to open.
   import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import InfoButton from "#lib/InfoButton.svelte";
   import type { DependabotCommand, DependabotOffer } from "#lib/offers.js";
-  import LockedReason from "./LockedReason.svelte";
+  import LockedReason from "#lib/ui/LockedReason.svelte";
 
   let {
     offer,

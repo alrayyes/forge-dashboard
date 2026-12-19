@@ -103,11 +103,20 @@ const measure = (page: Page) =>
     const buttons = [
       ...row.querySelectorAll('.row-action-bar button, .status-cell button'),
     ]
-      .filter((b) => /^(Merge|Update branch)/.test(b.textContent?.trim() ?? ''))
-      .map((b) => {
+      .map((b) => ({
+        el: b,
+        // The Behind chip's button reads "↻ Update" and is named Update branch.
+        label:
+          b.getAttribute('aria-label') === 'Update branch'
+            ? 'Update branch'
+            : b.textContent?.trim(),
+      }))
+      .filter(({ label }) => /^(Merge|Update branch)/.test(label ?? ''))
+      .map(({ el: b, label }) => {
         const r = b.getBoundingClientRect();
         return {
-          label: b.textContent?.trim(),
+          label,
+          inBar: !!b.closest('.row-action-bar'),
           x: r.x,
           y: r.y,
           w: r.width,
@@ -139,25 +148,17 @@ for (const [name, extra] of Object.entries(shapes)) {
         expect(b.h, msg).toBeGreaterThanOrEqual(TAP);
         expect(b.inside, msg).toBe(true);
       }
-      if (m.buttons.length === 2) {
-        const [a, b] = m.buttons;
-        // Same line, side by side, not stacked.
-        expect(Math.abs(a.y - b.y), msg).toBeLessThanOrEqual(1);
-        expect(b.x, msg).toBeGreaterThanOrEqual(a.x + a.w);
-        expect(m.barHeight, msg).toBeLessThanOrEqual(TAP + 10 + 1 + 4 + 1);
-      }
-      // The narrow rule applies at the breakpoint and not above it.
+      // Update branch is drawn in the Behind chip, never in the bar (#7280).
+      const inBar = m.buttons.filter((b) => b.inBar);
+      expect(
+        m.buttons.filter((b) => b.label === 'Update branch' && b.inBar),
+        msg,
+      ).toHaveLength(0);
       const merge = m.buttons.find((b) => b.label === 'Merge');
-      if (merge) {
-        // A lone action is as wide as its label, in the right-hand slot, not
-        // a slab across the card (#5886, which replaced #4502); with Update
-        // branch beside it the narrow rule keeps both on one line (#3691).
-        if (m.buttons.length === 1) expect(merge.w, msg).toBeLessThan(200);
-        else if (width > BREAKPOINT)
-          expect(merge.w, msg).toBeGreaterThanOrEqual(119.5);
-        else expect(merge.w, msg).toBeLessThanOrEqual(100.5);
-      }
-      if (m.buttons.length === 1 && m.barHeight > 0) {
+      // A lone action is as wide as its label, in the right-hand slot, not
+      // a slab across the card (#5886, which replaced #4502).
+      if (merge) expect(merge.w, msg).toBeLessThan(200);
+      if (inBar.length === 1 && m.barHeight > 0) {
         expect(m.barHeight, msg).toBeLessThanOrEqual(TAP + 10 + 1 + 4 + 1);
       }
     });
@@ -170,7 +171,7 @@ test('a locked Merge keeps its height and moves to the right-hand slot when Upda
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, pr(shapes['locked Merge + Update branch']));
   await expect.poll(async () => (await measure(page)).buttons.length).toBe(2);
-  const both = (await measure(page)).buttons[0];
+  const both = (await measure(page)).buttons.find((b) => b.label === 'Merge')!;
   await page.unroute('**/api/v1/dashboard*');
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -198,6 +199,7 @@ test('a locked Merge keeps its height and moves to the right-hand slot when Upda
   await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
   await expect.poll(async () => (await measure(page)).buttons.length).toBe(1);
   const alone = (await measure(page)).buttons[0];
+  expect(alone.label).toBe('Merge');
   // A lone action takes the right-hand slot (#5886): its height holds and it is
   // no wider than a slab across the card, ending where the pair ended.
   expect(alone.w).toBeLessThan(200);
@@ -252,8 +254,10 @@ for (const width of [320, 390]) {
     expect(wrap?.width, msg).toBeGreaterThanOrEqual((bar?.width ?? 0) - 1);
     const update = m.buttons.find((b) => b.label === 'Update branch');
     const merge = m.buttons.find((b) => b.label === 'Merge');
-    // Update branch wraps under the note, not beside it.
-    expect(update?.y, msg).toBeGreaterThan((merge?.y ?? 0) + (merge?.h ?? 0));
+    // Update branch is in the Behind chip above, whole inside the card.
+    expect(update?.inside, msg).toBe(true);
+    expect(update?.inBar, msg).toBe(false);
+    expect(merge?.inBar, msg).toBe(true);
     expect(m.overflow, msg).toBe(false);
   });
 }

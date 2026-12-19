@@ -176,9 +176,7 @@ test('a row Update branch still refreshes the board', async ({ page }) => {
   const row = page.locator('#pr-rows .row', { hasText: 'Change number 1' });
   await expect(row).toBeVisible();
   const readsBefore = reads.count;
-  await viaActionsDialog(row, (footer) =>
-    footer.getByRole('button', { name: 'Update branch' }).click(),
-  );
+  await row.getByRole('button', { name: 'Update branch' }).click();
   await expect.poll(() => reads.count - readsBefore).toBe(1);
 });
 
@@ -605,14 +603,16 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
   await expect(
     row(1).getByRole('button', { name: 'Update branch' }),
   ).toHaveCount(0);
+  // The pop-up has no second Update branch to press for it either (#7280).
   await viaActionsDialog(row(1), async (footer) => {
     await expect(
-      footer.getByRole('button', { name: /Queued|Update branch/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
+      footer
+        .page()
+        .getByRole('dialog')
+        .getByRole('button', { name: /Queued|Update branch/ }),
+    ).toHaveCount(0);
   });
-  await viaActionsDialog(row(3), (footer) =>
-    footer.getByRole('button', { name: 'Update branch' }).click(),
-  );
+  await row(3).getByRole('button', { name: 'Update branch' }).click();
   await expect.poll(() => sent).toEqual([1, 2, 3]);
   answer();
 

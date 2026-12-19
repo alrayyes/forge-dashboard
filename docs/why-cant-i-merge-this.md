@@ -6,8 +6,9 @@ Find the words you see on the pull request's row.
 
 ### Behind main
 
-Main has changes this pull request doesn't have yet. Press **Update branch**. On
-a Renovate or Dependabot pull request, press its rebase button.
+Main has changes this pull request doesn't have yet. Press **↻ Update**,
+beside the label. On a Renovate or Dependabot pull request, press its rebase
+button.
 
 ![Behind main label and Update branch button](pictures/behind-main.webp)
 
@@ -20,8 +21,9 @@ Forgejo.
 
 ### Conflict not confirmed
 
-Forgejo can't say whether there is a conflict. Press **Update branch** to find
-out. If the row doesn't have that button, open the pull request on Forgejo.
+Forgejo can't say whether there is a conflict. Press **↻ Update**, beside the
+label, to find out. If the row doesn't have that button, open the pull request
+on Forgejo.
 
 ### Blocked, CI is failing
 

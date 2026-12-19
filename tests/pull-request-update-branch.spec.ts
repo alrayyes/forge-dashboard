@@ -127,32 +127,21 @@ test.describe('pull request update-branch button', () => {
     );
     await page.goto('/pull-requests.html');
 
-    // A blocked action is never primary, so the row draws no Update branch;
-    // the pop-up's footer has it locked, with the reason.
+    // A conflict has nothing to update, so neither the row nor the pop-up
+    // draws an Update branch (#7280); the reason is printed once.
     const row = page.locator('#pr-rows .row').first();
     await expect(
       row.getByRole('button', { name: 'Update branch' }),
     ).toHaveCount(0);
     const dialog = await openActionsDialog(row);
     const footer = actionsFooter(dialog);
-    const button = footer.getByRole('button', { name: 'Update branch' });
-    await expect(button).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Update branch' }),
+    ).toHaveCount(0);
     await expect(footer.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
-    // The reason is printed once, by the status block the button points to.
+    await expect(dialog.locator('.behind-widget')).toHaveCount(0);
     await expect(dialog).toContainText('Resolve it on the forge');
     await expect(footer).not.toContainText('Conflicts need fixing by hand');
-
-    let requested = false;
-    await page.route(
-      '**/api/v1/pull-requests/update-branch',
-      (route: Route) => {
-        requested = true;
-        return route.fulfill({ status: 204 });
-      },
-    );
-    await button.click({ force: true });
-    expect(requested).toBe(false);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

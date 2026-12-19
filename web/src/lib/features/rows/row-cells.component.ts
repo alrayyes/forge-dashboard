@@ -1345,6 +1345,7 @@ const linkedCiOf = createRowChips({
   proactiveActionLockReason: () => null,
   isSettled: () => false,
   rowUpdateBranchOffer: () => null,
+  mergeBusy: () => false,
   fixRequested: () => false,
   updateRequested: () => false,
   queuedLive: () => null,

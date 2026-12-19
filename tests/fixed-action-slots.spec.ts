@@ -117,8 +117,9 @@ async function controls(page: Page, index: number): Promise<Box[]> {
     .poll(async () => {
       const boxes = await readControls(page, index);
       const now = JSON.stringify(boxes);
-      // An empty bar is a row that has not drawn its controls yet.
-      const settled = boxes.length > 0 && now === last;
+      // A row whose only action is Update branch has no bar controls since
+      // the Behind chip took it (#7280), so two equal reads settle it.
+      const settled = now === last;
       last = now;
       return settled;
     })
@@ -158,7 +159,7 @@ for (const width of [1280, 390] as const) {
     // A row whose only control is the switch has no primary: the switch has
     // its own column (#7406).
     const primaries = all
-      .filter((boxes) => !boxes.at(-1)?.isSwitch)
+      .filter((boxes) => boxes.length > 0 && !boxes.at(-1)?.isSwitch)
       .map((boxes) => boxes.at(-1) as Box);
     for (const p of primaries) {
       expect(Math.abs(p.right - primaries[0].right)).toBeLessThanOrEqual(
@@ -173,7 +174,7 @@ for (const width of [1280, 390] as const) {
       // Never a slab across the card.
       expect(p.width).toBeLessThan(220);
     }
-    for (const boxes of all) {
+    for (const boxes of all.filter((b) => b.length > 0)) {
       // Everything else sits to the primary's left, on the same line.
       const primary = boxes.at(-1) as Box;
       for (const other of boxes.slice(0, -1)) {
@@ -208,16 +209,23 @@ for (const width of [1280, 390] as const) {
         ),
       );
     expect(names.at(-1)).toMatch(/^Merge$/);
-    expect(names.some((n) => /^Update branch$/.test(n ?? ''))).toBe(true);
+    // Update branch is the Behind chip's now (#7280), not a bar control.
+    expect(names.some((n) => /^Update branch$/.test(n ?? ''))).toBe(false);
     const merge = await bar
       .getByRole('button', { name: 'Merge', exact: true })
       .boundingBox();
-    const update = await bar
+    const update = await page
+      .locator('#pr-rows > .row')
+      .nth(2)
+      .locator('.behind-widget')
       .getByRole('button', { name: 'Update branch', exact: true })
       .boundingBox();
-    expect(merge && update && update.x + update.width <= merge.x + 1).toBe(
-      true,
-    );
+    expect(
+      merge &&
+        update &&
+        (update.x + update.width <= merge.x + 1 ||
+          update.y + update.height <= merge.y + 1),
+    ).toBe(true);
   });
 }
 
@@ -308,8 +316,10 @@ test('the Auto-merge switch has the same x with none and one button at 1280px', 
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/pull-requests.html', ROWS.map(served));
   const rows = (await switchesAndRows(page)).filter((r) => r.left !== null);
-  // The fixture must hold both shapes, or the test proves nothing.
-  expect(new Set(rows.map((r) => r.buttons))).toEqual(new Set([0, 1]));
+  // Update branch left the bar for the Behind chip (#7280), so no switch row
+  // has a button beside it here; the bot case below holds the other shape.
+  expect(rows.length).toBeGreaterThan(1);
+  expect(new Set(rows.map((r) => r.buttons))).toEqual(new Set([0]));
   for (const r of rows)
     expect(
       Math.abs((r.left as number) - (rows[0].left as number)),
@@ -377,9 +387,10 @@ test('Auto-update takes the button slot and Auto-merge sits beside it at 1280px'
   expect(running?.fromEdge as number).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
   expect(running?.buttons).toBe(0);
   expect(await actionTrack(page)).toBe('188px');
-  // The same track as a list whose switch has Update branch beside it.
+  // An armed, behind row has no Update branch in the bar since #7280, so it
+  // keeps the floor.
   await open(page, '/pull-requests.html', [served(ROWS[5])]);
-  expect(await actionTrack(page)).toBe('188px');
+  expect(await actionTrack(page)).toBe('132px');
   // Back to Ready only: the floor comes back.
   await open(page, '/pull-requests.html', [served(ROWS[0])]);
   expect(await actionTrack(page)).toBe('132px');
@@ -415,7 +426,10 @@ for (const width of [768, 390] as const) {
     );
     expect(overflow).toBeLessThanOrEqual(0);
     const rows = await switchesAndRows(page);
-    const none = rows.filter((r) => r.left !== null && r.buttons === 0);
+    // Rows with the Behind chip are taller by its Update button (#7280).
+    const none = rows.filter(
+      (r) => r.left !== null && r.buttons === 0 && !/behind/i.test(r.title),
+    );
     expect(none.length).toBeGreaterThan(0);
     // A row with no button is no taller than one with a button.
     const tallest = Math.max(

@@ -11,9 +11,10 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// A behind row draws the Behind chip, no warning, and the fix as one button in
-// its action column: a person's Update branch, or a bot's rebase that the
-// server names on `status.action`. The pop-up's footer keeps its own list.
+// A behind row draws the Behind chip, no warning, and the fix as one button: a
+// person's Update branch, drawn beside the chip (#7280), or a bot's rebase in
+// the action column that the server names on `status.action`. The pop-up's
+// footer keeps its own list.
 // https://github.com/alrayyes/forge-dashboard/issues/1943
 
 function pr(overrides: Record<string, unknown> = {}) {
@@ -71,6 +72,8 @@ const cases = [
     name: 'a person',
     overrides: {},
     button: 'Update branch',
+    // Beside the Behind chip, not in the action column (#7280).
+    beside: true,
     path: '/pull-requests.html',
   },
   {
@@ -87,8 +90,8 @@ const cases = [
   },
 ];
 
-for (const { name, overrides, button, path } of cases) {
-  test(`a behind pull request from ${name} has ${button} in its action column, once in the row`, async ({
+for (const { name, overrides, button, path, beside } of cases) {
+  test(`a behind pull request from ${name} has ${button} ${beside ? 'beside its chip' : 'in its action column'}, once in the row`, async ({
     page,
   }) => {
     const row = await open(page, pr(overrides), path);
@@ -97,10 +100,21 @@ for (const { name, overrides, button, path } of cases) {
     await expect(row.locator('.merge-pill.behind')).toHaveText(/^Behind /);
     await expect(
       row
-        .locator('.status-cell > .row-action-bar')
+        .locator(beside ? '.behind-widget' : '.status-cell > .row-action-bar')
         .getByRole('button', { name: button }),
     ).toBeVisible();
     await expect(row.getByRole('button', { name: button })).toHaveCount(1);
+    if (beside) {
+      // The chip is plain status, and no Out of date pill repeats it.
+      await expect(
+        row.locator('.merge-pill.behind').getByRole('button'),
+      ).toHaveCount(0);
+      await expect(
+        row.locator('.status-cell > .row-action-bar').getByRole('button', {
+          name: button,
+        }),
+      ).toHaveCount(0);
+    }
 
     // The pop-up keeps its actions in the footer and the ⋯ menu, so its status block
     // doesn't repeat the button.
@@ -109,6 +123,16 @@ for (const { name, overrides, button, path } of cases) {
       // The bot rebase sits in the ⋯ menu beside Close (#7282).
       await openMoreActions(page);
       await expect(page.getByRole('menuitem', { name: button })).toBeVisible();
+    } else if (beside) {
+      // The pop-up draws the same widget under its chips, not in the footer.
+      await expect(
+        dialog.locator('.behind-widget').getByRole('button', { name: button }),
+      ).toBeVisible();
+      await expect(
+        actionsFooter(dialog).getByRole('button', { name: button }),
+      ).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: button })).toHaveCount(1);
+      await expect(dialog.locator('.attr-chip.behind')).toHaveCount(0);
     } else {
       await expect(
         actionsFooter(dialog).getByRole('button', { name: button }),
@@ -163,16 +187,19 @@ test('Update branch in the action column acts once and the row shows the Updatin
   expect(calls).toBe(1);
 });
 
-test('on a phone the pop-up keeps the fix button as a 44px target in its footer', async ({
+test('on a phone the pop-up draws the fix button beside its chip as a 44px target', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const row = await open(page, pr());
   const dialog = await openActionsDialog(row);
-  const button = actionsFooter(dialog).getByRole('button', {
-    name: 'Update branch',
-  });
+  const button = dialog
+    .locator('.behind-widget')
+    .getByRole('button', { name: 'Update branch' });
   await expect(button).toBeVisible();
+  await expect(
+    actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
+  ).toHaveCount(0);
   const box = await button.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
   await expect(
@@ -318,19 +345,24 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         };
       }),
     );
-    const plain = layout.find((r) => r.number === '1')!.chip!;
+    // A Behind chip with its Update button is a wider capsule than a chip with
+    // no offer (#7280): each kind starts where the first of its kind does.
+    const withUpdate = layout.find((r) => r.number === '1')!.chip!;
+    const narrow = layout.find((r) => r.number === '3')!.chip!;
     for (const row of layout) {
       expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
       // The Approve link sits before the chip; that card is checked below.
       if (!row.chip || row.number === String(cards.length)) continue;
-      // At 390px a Behind card's chip always fits beside the CI pill.
+      // The Behind chip carries its Update button (#7280), so it is wider than
+      // the CI pill's line leaves room for: it takes the line under it.
       if (width === 390 && ['1', '2', '3', '4'].includes(row.number!))
-        expect.soft(row.chip.x, `chip ${row.number} at 390`).not.toBe(0);
+        expect.soft(row.chip.y, `chip ${row.number} at 390`).toBeGreaterThan(0);
       // A chip too wide for the line starts the next one; else it sits
       // exactly where a plain card's does.
       // The comment pill is narrower now ("1 open", not "4 · 1 open"), so a
       // short chip (Conflict) can fit beside the CI pill at 320px where the
       // plain card's wider Behind chip cannot (#5892).
+      const plain = ['1', '2'].includes(row.number!) ? withUpdate : narrow;
       if (row.chip.x !== 0 && !(width === 320 && row.chip.y < plain.y))
         expect
           .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
@@ -392,7 +424,7 @@ test('on a phone the merge-state chip starts at the same place on every card', a
 // The chip is shorter than the comments button beside it, and was drawn flush
 // with its top, above the CI pill's middle (#7302).
 for (const width of [360, 390]) {
-  test(`on a ${width}px phone the CI pill, Behind chip and comments button share a centre line`, async ({
+  test(`on a ${width}px phone the Behind chip sits under the CI pill and, at 390px, shares a centre line with the comments button`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 830 });
@@ -406,14 +438,23 @@ for (const width of [360, 390]) {
     };
     await expect(row.locator('.review-pill')).toBeVisible();
     const ci = await middle('.ci-pill');
-    expect(
-      Math.abs((await middle('.merge-pill.behind')) - ci),
-    ).toBeLessThanOrEqual(1);
-    // At 360px the button has no room beside the chip and takes the next line.
+    // The chip and its Update button are one capsule (#7280): never above the
+    // CI pill's middle (#7302), whether it fits beside the pill or takes the
+    // line under it.
+    expect(await middle('.merge-pill.behind')).toBeGreaterThanOrEqual(ci - 1);
+    // At 360px the comments button has no room beside the capsule and takes
+    // the next line.
     if (width === 390) {
-      expect(Math.abs((await middle('.review-pill')) - ci)).toBeLessThanOrEqual(
-        1,
+      // Where they share a line, they share a centre (#7302); the capsule is
+      // wide enough now (#7280) that the button may take the line under it.
+      const chip = await row.locator('.merge-pill.behind').boundingBox();
+      const comments = await row.locator('.review-pill').boundingBox();
+      const apart = Math.abs(
+        (await middle('.review-pill')) - (await middle('.merge-pill.behind')),
       );
+      const below =
+        !!chip && !!comments && comments.y >= chip.y + chip.height - 1;
+      expect(apart <= 1 || below, `apart ${apart}`).toBe(true);
     }
     const hit = await row.locator('.review-pill').boundingBox();
     // Drawn 28px; the 44px target is its ::after (#5892).

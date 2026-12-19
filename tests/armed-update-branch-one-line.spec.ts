@@ -121,13 +121,17 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
       await expect(armed).not.toContainText('Out of date');
       // The look of every row action, after the toggle (#6481).
       await expect(updateOf(armed)).not.toHaveClass(/row-action-secondary/);
-      // Side by side the toggle is first. Where the chip has taken the line
-      // beside it, the button is on the next line instead.
-      const toggleBox = (await toggleOf(armed).boundingBox())!;
-      const updateBox = (await updateOf(armed).boundingBox())!;
-      if (Math.abs(toggleBox.y - updateBox.y) < toggleBox.height / 2)
-        expect(toggleBox.x).toBeLessThan(updateBox.x);
-      else expect(toggleBox.y).toBeLessThan(updateBox.y);
+      // Update branch is the Behind chip's button (#7280), and the toggle is
+      // the action column's: two cells, so the toggle is not in the chip.
+      await expect(
+        armed.locator('.behind-widget').getByRole('button', {
+          name: 'Update branch',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(armed.locator('.behind-widget [role="switch"]')).toHaveCount(
+        0,
+      );
       const m = await armed.evaluate((r) => ({
         row: r.getBoundingClientRect().height,
         title: r.querySelector('.title-cell')!.getBoundingClientRect().width,

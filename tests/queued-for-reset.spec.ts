@@ -278,10 +278,16 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(row(page).getByRole('button', { name: /^Queue/ })).toHaveCount(
       0,
     );
-    // Update branch isn't the primary action here, so the pop-up has it.
+    // Update branch sits beside the Behind chip, on the row and in the pop-up
+    // (#7280).
+    await expect(
+      row(page).getByRole('button', { name: 'Update branch' }),
+    ).toBeVisible();
     const dialog = await openActionsDialog(row(page));
     await expect(
-      actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
+      dialog.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+      }),
     ).toBeVisible();
     await closeActionsDialog(dialog);
 

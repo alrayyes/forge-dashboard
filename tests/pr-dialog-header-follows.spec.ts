@@ -99,7 +99,8 @@ test('the header follows CI, behind and labels, and keeps focus', async ({
     exact: true,
   });
   await expect(attributes).toContainText('bug');
-  await expect(attributes).toContainText(/out of date|behind/i);
+  // Behind is the status chip's now, not an attribute (#7280).
+  await expect(status).toContainText(/behind/i);
   await expect(closes).toBeFocused();
 
   await settle(page);

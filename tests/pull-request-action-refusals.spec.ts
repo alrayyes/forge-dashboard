@@ -147,12 +147,10 @@ const drivers: Driver[] = [
     endpoint: '**/api/v1/pull-requests/update-branch',
     pr: { behind: true, ci: 'success', mergeStatus: 'mergeable' },
     button: 'Update branch',
-    act: (row) =>
-      viaActionsDialog(row, (footer) =>
-        footer.getByRole('button', { name: 'Update branch' }).click(),
-      ),
+    // Beside the Behind chip on the row (#7280), no longer in the pop-up.
+    act: (row) => row.getByRole('button', { name: 'Update branch' }).click(),
     find: async (row) =>
-      (await footerOf(row)).getByRole('button', { name: 'Update branch' }),
+      row.getByRole('button', { name: 'Update branch', exact: true }),
     retryOnLock: true,
     specific: actionError({
       code: 'conflict',
@@ -523,14 +521,13 @@ for (const d of drivers) {
           specific.message,
         );
         if (d.retryOnLock) {
-          // The button lives in the pop-up's footer, so the Retry that
-          // replaces it does too.
-          const footer = await footerOf(row);
+          // The button sits beside the Behind chip on the row (#7280), so the
+          // Retry that replaces it does too.
           await expect(
-            footer.getByRole('button', { name: 'Retry' }),
+            row.getByRole('button', { name: 'Retry' }),
           ).toBeVisible();
           await expect(
-            footer.getByRole('button', { name: d.button, exact: true }),
+            row.getByRole('button', { name: d.button, exact: true }),
           ).toHaveCount(0);
         } else {
           const button = await d.find(row);

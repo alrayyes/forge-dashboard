@@ -476,11 +476,15 @@ test.describe('phone row, wait chip to divider (#4099)', () => {
       await page.setViewportSize({ width, height: 844 });
       const row = await open(page, pr(QUEUED));
       await expect(row.locator('.wait-chip')).toBeVisible();
-      await expect(row.locator('.row-action-bar')).toBeVisible();
       const m = await row.evaluate((r) => {
         const chip = r.querySelector('.wait-chip')!.getBoundingClientRect();
         const slot = r.querySelector('.wait-slot')!.getBoundingClientRect();
-        const bar = r.querySelector('.row-action-bar')!.getBoundingClientRect();
+        // With Update branch in the Behind chip (#7280) a queued row may have
+        // no bar: then the divider is the row's own bottom edge.
+        const barEl = r.querySelector('.row-action-bar');
+        const bar = barEl
+          ? barEl.getBoundingClientRect()
+          : { top: r.getBoundingClientRect().bottom };
         return {
           chipToDivider: bar.top - chip.bottom,
           slotMinusChip: slot.height - chip.height,

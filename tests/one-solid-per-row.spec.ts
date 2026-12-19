@@ -66,7 +66,7 @@ const PEOPLE: Entry[] = [
       mergeStatus: 'blocked',
       behind: true,
     }),
-    solid: ['Update branch'],
+    solid: [], // Update sits in the Behind chip, unfilled (#7280)
   },
   {
     pr: pr(3, { title: 'Behind, not required', behind: true }),
@@ -91,7 +91,7 @@ const PEOPLE: Entry[] = [
       autoMergeEnabled: true,
       mergeStatus: 'blocked',
     }),
-    solid: ['Update branch'],
+    solid: [], // Update sits in the Behind chip, unfilled (#7280)
   },
 ];
 
@@ -127,7 +127,7 @@ const BOTS: Entry[] = [
     // Its rebase is the armed row's secondary button (#6380), whose border is
     // only about 1.5:1 against the row. That look is older than this rule and
     // not measured here.
-    solid: ['Update branch'],
+    solid: [], // Update sits in the Behind chip, unfilled (#7280)
   },
   {
     pr: bot(17, 'dependabot', { behind: true }),
@@ -212,13 +212,23 @@ async function outlinedButton(page: Page, index: number, label: string) {
         )
       )
         surface = surface.parentElement;
+      const fillOf = (node: HTMLElement) => {
+        let n: HTMLElement | null = node;
+        while (
+          n &&
+          getComputedStyle(n).backgroundColor.match(/rgba\(.*, 0\)|transparent/)
+        )
+          n = n.parentElement;
+        return getComputedStyle(n ?? document.body).backgroundColor;
+      };
       const cs = getComputedStyle(el);
       const box = el.getBoundingClientRect();
       return {
         width: box.width,
         height: box.height,
         whole: el.scrollWidth <= el.clientWidth,
-        text: ratio(rgb(cs.color), rgb(cs.backgroundColor)),
+        // Update branch sits in the Behind chip, whose fill is its parent's.
+        text: ratio(rgb(cs.color), rgb(fillOf(el))),
         border: ratio(
           rgb(cs.borderTopColor),
           rgb(getComputedStyle(surface ?? document.body).backgroundColor),
@@ -301,7 +311,12 @@ for (const [path, list] of [
               expect.soft(m.height, at).toBeGreaterThanOrEqual(24);
               expect.soft(m.whole, `${at}: label is whole`).toBe(true);
               expect.soft(m.text, `${at}: text`).toBeGreaterThanOrEqual(4.5);
-              expect.soft(m.border, `${at}: border`).toBeGreaterThanOrEqual(3);
+              // The Behind chip's capsule is its edge (#7280), not a border of
+              // the button.
+              if (label !== 'Update branch')
+                expect
+                  .soft(m.border, `${at}: border`)
+                  .toBeGreaterThanOrEqual(3);
             }
           }
           const results = await new AxeBuilder({ page })

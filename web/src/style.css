@@ -4283,6 +4283,14 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
   }
+  /* The Behind chip with its Update button is the 44px line itself (#7280):
+     no margin, and the comment pill beside it keeps its middle. */
+  .row:not(.issue-row) .status-cell > .status-flags > .behind-widget {
+    margin-block: 0;
+  }
+  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget) {
+    align-items: center;
+  }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
   .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,

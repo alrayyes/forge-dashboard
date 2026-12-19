@@ -199,13 +199,26 @@ test.describe('the row follows allowedActions (#805)', () => {
         ],
       }),
     );
-    // A blocked action is never primary, so the row draws no button for it;
-    // the pop-up's footer has it locked, with the server's reason.
+    // A blocked Update branch stays beside the Behind chip, locked, with the
+    // server's reason behind its info button (#7280); the footer has none.
+    const update = row
+      .locator('.behind-widget')
+      .getByRole('button', { name: 'Update branch', exact: true });
+    await expect(update).toHaveAttribute('aria-disabled', 'true');
+    await expect(update).toHaveAccessibleDescription('Server conflict words');
+    const info = row.getByRole('button', {
+      name: 'Why Update branch is locked',
+      exact: true,
+    });
+    await info.click();
+    await expect(
+      row.getByRole('status').filter({ hasText: 'Server conflict words' }),
+    ).toBeVisible();
     const footer = await footerOf(row);
-    await expect(footer).toContainText('Server conflict words');
     await expect(
       footer.getByRole('button', { name: 'Update branch' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toHaveCount(0);
+    await expect(row.locator('.behind-widget')).toBeVisible();
   });
 
   test('a Dependabot-authored pull request with none listed has no Dependabot actions', async ({

@@ -9,7 +9,7 @@ button stays focusable throughout. The details dialog's footer draws it too, in
 a node of its own, from the same offer.
 -->
 <script lang="ts">
-  import LockedReason from "./LockedReason.svelte";
+  import LockedReason from "#lib/ui/LockedReason.svelte";
   import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { MergeOffer } from "#lib/offers.js";
   let { offer }: { offer: MergeOffer } = $props();

@@ -3,6 +3,7 @@
 // caller draws, so what is on screen stays as drawn.
 
 import { showBlockedChip } from '../filters.js';
+import type { UpdateBranchOffer } from '../offers.js';
 
 export type ConflictFacts = {
   confirmed?: boolean;
@@ -10,6 +11,8 @@ export type ConflictFacts = {
   // The unconfirmed pill's reason and the id Merge is described by (#3965).
   reason?: string;
   reasonId?: string;
+  /** The Update branch the unconfirmed pill carries beside it (#7280). */
+  update?: UpdateBranchOffer;
 };
 
 export type MergeFacts = {
@@ -24,13 +27,19 @@ export type MergeFacts = {
   blockSaysConflict?: boolean;
   /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
    * #6482). Its reason is drawn as text and named by the switch. */
-  stopped?: { reason: string; id: string };
+  stopped?: { reason: string; id: string; update?: UpdateBranchOffer };
   /** A confirmed conflict drawn as a chip, not a boxed note (#4655): the
    * server's words as hidden text. */
   conflictText?: { text: string; id: string };
   /** The branch is behind its base (rowState's chip is Behind, #4578). The
    * chip says the label; the longer words are visually hidden text. */
-  behind?: { label: string; text: string; id: string };
+  behind?: {
+    label: string;
+    text: string;
+    id: string;
+    /** The Update branch the chip carries beside it (#7280). */
+    update?: UpdateBranchOffer;
+  };
 };
 
 export type MergeParts = {
@@ -39,6 +48,8 @@ export type MergeParts = {
   where?: { text: string; id?: string };
   /** Words for a screen reader only, which the chip's explanation is. */
   hidden?: { text: string; id: string };
+  /** An Update branch button drawn beside a Behind chip. */
+  update?: UpdateBranchOffer;
 };
 
 const LABELS: Record<string, string> = {
@@ -60,10 +71,15 @@ function conflictWhere(files: string[]): string {
 // noise. "blocked" is also silent while ci is "pending" (#418: the forge says
 // blocked until required checks complete) or "failure" (#1561: the failing CI
 // pill says why). A real conflict is true whatever ci says.
-function stoppedParts(stopped: NonNullable<MergeFacts['stopped']>): MergeParts {
+function stoppedParts(
+  stopped: NonNullable<MergeFacts['stopped']>,
+  update?: UpdateBranchOffer,
+): MergeParts {
   return {
     pill: { status: 'stopped', label: 'Stopped', earlier: '' },
     where: { text: stopped.reason, id: stopped.id },
+    // A stopped auto-merge on a branch that is behind still has its way out.
+    ...(update ? { update } : {}),
   };
 }
 
@@ -88,6 +104,7 @@ function unconfirmedParts(
       earlier: '',
     },
     where: { text: conflict.reason, id: conflict.reasonId },
+    ...(conflict.update ? { update: conflict.update } : {}),
   };
 }
 
@@ -95,10 +112,12 @@ function behindParts(
   behind: NonNullable<MergeFacts['behind']>,
   earlier: MergeFacts['earlier'],
 ): MergeParts {
-  return {
+  const parts: MergeParts = {
     pill: { status: 'behind', label: behind.label, earlier },
     hidden: { text: behind.text, id: behind.id },
   };
+  if (behind.update) parts.update = behind.update;
+  return parts;
 }
 
 function labelledParts(
@@ -133,7 +152,8 @@ export function mergeParts({
 }: MergeFacts): MergeParts | null {
   // One chip at most: a conflict outranks Stopped, which outranks the rest
   // (#6482). The reason is text beside the chip, never behind a hover.
-  if (stopped && status !== 'conflicting') return stoppedParts(stopped);
+  if (stopped && status !== 'conflicting')
+    return stoppedParts(stopped, stopped.update);
   if (behind && status !== 'conflicting') return behindParts(behind, earlier);
   if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
   if (status === 'checking' && lineSaysChecking) return null;

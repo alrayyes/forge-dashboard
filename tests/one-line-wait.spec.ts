@@ -210,7 +210,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('the pop-up keeps its Update branch button while the update is requested', async ({
+test('the pop-up says the update is requested, and offers no second Update branch', async ({
   page,
 }) => {
   await page.route('**/api/v1/pull-requests/update-branch', (route) =>
@@ -219,7 +219,18 @@ test('the pop-up keeps its Update branch button while the update is requested', 
   const row = await open(page, pr());
   await row.getByRole('button', { name: 'Update branch' }).click();
   const dialog = await openActionsDialog(row);
+  // The footer has no Update branch (#7280); the request is said on the row
+  // and the pop-up says it once, with the wait chip standing in for the chip.
   await expect(
     actionsFooter(dialog).getByRole('button', { name: /Update branch|Queued/ }),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  // The row's wait chip says it; the pop-up keeps the Out of date attribute
+  // while the update is under way, with no button to press again.
+  await expect(row.getByText('Updating branch')).toBeVisible();
+  await expect(
+    dialog.getByRole('group', { name: 'Attributes', exact: true }),
+  ).toContainText('Out of date');
+  await expect(
+    dialog.getByRole('button', { name: /Update branch|Queued/ }),
+  ).toHaveCount(0);
 });

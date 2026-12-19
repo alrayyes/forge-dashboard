@@ -47,9 +47,9 @@ describe('the What a row offers page', () => {
   });
 
   test('names Update branch and Merge as the row draws them', () => {
-    expect(
-      source('web/src/lib/features/rows/UpdateBranchButton.svelte'),
-    ).toContain('Update branch');
+    expect(source('web/src/lib/ui/UpdateBranchButton.svelte')).toContain(
+      'Update branch',
+    );
     expect(flat).toContain('**Update branch**');
     expect(flat).toContain('**Merge**');
   });

@@ -528,6 +528,9 @@ for (const width of [1280]) {
 // On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
 // the Resolve link (#5886), which sits in the card's action tier like every
 // other row's button (4px margin, 10px padding, 1px divider, 44px target).
+// On a phone the row with Update branch beside Merge is 50px taller: Update
+// sits in the Behind chip now (#7280), which takes a line of its own where the
+// two buttons shared one in the action tier.
 // The long check pill's row is 5px taller where the comment pill sits on a
 // line of its own: the pill is 28px drawn, not 23 (#5892).
 const HEIGHTS = {
@@ -546,7 +549,12 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
     await expect
       .poll(async () =>
         (await measure(page)).flatMap((r, i) =>
-          r.height > before[i] + 1
+          r.height >
+          before[i] +
+            1 +
+            (Number(width) === 390 && /Update branch beside Merge/.test(r.title)
+              ? 50
+              : 0)
             ? [`${r.title}: ${r.height} was ${before[i]}`]
             : [],
         ),

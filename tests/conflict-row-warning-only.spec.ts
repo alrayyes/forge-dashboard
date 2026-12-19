@@ -196,9 +196,12 @@ test('AC4: a conflicting pull request pop-up footer still lists Merge and Update
     .click();
   const dialog = page.locator('dialog[open]');
   const merge = dialog.getByRole('button', { name: 'Merge', exact: true });
-  const update = dialog.getByRole('button', { name: 'Update branch' });
+  // A conflict has no way to update the branch, so no Update branch at all
+  // (#7280); Merge stays locked.
   await expect(merge).toHaveAttribute('aria-disabled', 'true');
-  await expect(update).toHaveAttribute('aria-disabled', 'true');
+  await expect(
+    dialog.getByRole('button', { name: 'Update branch' }),
+  ).toHaveCount(0);
   // The reason is printed once, by the status block both buttons point to.
   await expect(dialog).toContainText('Resolve it on the forge');
   await expect(dialog).not.toContainText('Conflicts need fixing by hand');

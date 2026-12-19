@@ -79,7 +79,7 @@ const ROWS: Entry[] = [
   {
     state: 'Behind, update required',
     pr: pr(3, { behind: true, mergeStatus: 'blocked' }),
-    solid: ['Update branch'],
+    solid: [], // Update sits in the Behind chip, unfilled (#7280)
     has: ['Update branch'],
     lacks: ['Merge'],
   },
@@ -97,7 +97,7 @@ const ROWS: Entry[] = [
       mergeStatus: 'blocked',
       autoMergeEnabled: true,
     }),
-    solid: ['Update branch'],
+    solid: [], // Update sits in the Behind chip, unfilled (#7280)
     has: ['Update branch'],
     switchChecked: 'true',
   },

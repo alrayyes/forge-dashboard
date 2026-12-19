@@ -297,8 +297,10 @@ test.describe('at 1280px', () => {
       }),
     ]);
     // Rows with the same filled columns share the action column (#5126).
+    // Update branch is the Behind chip's own button now (#7280), so it is not
+    // one of the column's.
     const lefts = await page
-      .locator('#pr-rows > .row .row-action')
+      .locator('#pr-rows > .row .row-action:not(.behind-update)')
       .evaluateAll((els) =>
         els.map((e) => {
           const r = e.closest('.row') as Element;
@@ -328,8 +330,9 @@ test.describe('at 1280px', () => {
 });
 
 // Merge and Update branch used to stack as one block inside the action slot,
-// which made that row taller than its neighbours (#4518). They now share the
-// one line, and the row is as tall as a row with a single button.
+// which made that row taller than its neighbours (#4518). Merge is the one
+// button in the action slot now, Update sits in the Behind chip (#7280), and
+// the row is as tall as a row with a single button.
 // https://github.com/alrayyes/forge-dashboard/issues/4518
 // The list is 62px narrower than the window, so a 1253px window is the 1191px
 // list where the one-line row starts.
@@ -346,21 +349,23 @@ for (const width of [1280, 1253]) {
         .poll(() =>
           page.locator('#pr-rows > .row').evaluateAll((rows) => {
             const [one, both] = rows;
-            const btns = [...both.querySelectorAll('.row-action')].map((b) =>
-              b.getBoundingClientRect(),
-            );
+            const btns = [
+              ...both.querySelectorAll('.row-action:not(.behind-update)'),
+            ].map((b) => b.getBoundingClientRect());
+            const update = both
+              .querySelector('.behind-widget .behind-update')
+              ?.getBoundingClientRect();
             return {
               buttons: btns.length,
-              sameLine:
-                btns.length === 2 &&
-                Math.abs(btns[0].top - btns[1].top) <= 1 &&
-                btns[0].right <= btns[1].left,
+              // Update stands in the status cell, left of Merge's slot.
+              updateBeforeMerge:
+                btns.length === 1 && !!update && update.right <= btns[0].left,
               // clientHeight leaves out the last row's missing bottom border.
               heightDiff: Math.abs(both.clientHeight - one.clientHeight),
             };
           }),
         )
-        .toEqual({ buttons: 2, sameLine: true, heightDiff: 0 });
+        .toEqual({ buttons: 1, updateBeforeMerge: true, heightDiff: 0 });
     });
 
     test('the buttons stay inside the row and the page does not scroll sideways', async ({
@@ -538,7 +543,9 @@ test.describe('at 390px', () => {
         const ci = box('.ci-pill');
         const rv = box('.review-pill');
         const bar = r.querySelector('.row-action-bar');
-        const action = box('.row-action');
+        // The action column's button: Update branch beside the Behind chip is
+        // not in it (#7280).
+        const action = box('.row-action-bar .row-action');
         const rowBox = r.getBoundingClientRect();
         return {
           title: r.querySelector('.title-text')?.textContent ?? '',
@@ -589,7 +596,14 @@ test.describe('at 390px', () => {
       hasText: 'only offers Update',
     });
     await expect(row.locator('.row-action')).toHaveCount(1);
-    await expect(row.locator('.row-action')).toHaveText(/Update branch/);
+    // It is the Behind chip's own button (#7280), so there is no action bar.
+    await expect(
+      row.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+        exact: true,
+      }),
+    ).toHaveText(/Update/);
+    await expect(row.locator('.row-action-bar')).toHaveCount(0);
   });
 });
 
@@ -643,7 +657,7 @@ test.describe('the one-line row and the root font size', () => {
   });
 });
 
-// Update branch is in the action column at every width (#6481), after the
+// Update branch is beside the Behind chip at every width (#7280), after the
 // pills in the status cell, so Tab reaches it last and the DOM order matches
 // the visual one. The note, where it moves under the title, holds words only.
 // Pinned so a change is a decision.
@@ -659,26 +673,26 @@ test.describe('keyboard order of a row with a fix button', () => {
               ? 'ci'
               : e.matches('.review-pill')
                 ? 'comments'
-                : (e.textContent ?? '').trim(),
+                : (e.getAttribute('aria-label') ?? e.textContent ?? '').trim(),
         ),
       );
 
-  test('at 1280px Update branch comes after the CI and comment pills', async ({
+  test('at 1280px Update branch comes after the CI pill, with the Behind chip', async ({
     page,
   }) => {
     await open(page, 1280, [BEHIND]);
     await expect
       .poll(() => order(page))
-      .toEqual(['title', 'ci', 'comments', 'Update branch']);
+      .toEqual(['title', 'ci', 'Update branch', 'comments']);
   });
 
-  test('at 390px the pills come first and Update branch last', async ({
+  test('at 390px the CI pill comes first, then Update branch with the Behind chip', async ({
     page,
   }) => {
     await open(page, 390, [BEHIND]);
     await expect
       .poll(() => order(page))
-      .toEqual(['title', 'ci', 'comments', 'Update branch']);
+      .toEqual(['title', 'ci', 'Update branch', 'comments']);
   });
 });
 
@@ -751,15 +765,23 @@ for (const width of [1280, 1253]) {
             const title = row.querySelector('.title')?.textContent ?? '';
             if (!slot) return [];
             const box = slot.getBoundingClientRect();
-            const actions = [...row.querySelectorAll('.row-action')].map((b) =>
-              b.getBoundingClientRect(),
-            );
-            return [...slot.querySelectorAll('.merge-pill, .review-pill')]
+            // Update beside the Behind chip is part of the chip (#7280): it
+            // has to fit the slot, and is no action to stay clear of.
+            const actions = [
+              ...row.querySelectorAll('.row-action:not(.behind-update)'),
+            ].map((b) => b.getBoundingClientRect());
+            return [
+              ...slot.querySelectorAll(
+                '.merge-pill, .review-pill, .behind-widget',
+              ),
+            ]
               .map((pill) => ({ pill, r: pill.getBoundingClientRect() }))
               .filter(
-                ({ r }) =>
+                ({ pill, r }) =>
                   r.right > box.right + 0.5 ||
-                  actions.some((a) => r.right > a.left && r.left < a.right),
+                  (!pill.closest('.behind-widget') &&
+                    !pill.matches('.behind-widget') &&
+                    actions.some((a) => r.right > a.left && r.left < a.right)),
               )
               .map(
                 ({ pill, r }) =>

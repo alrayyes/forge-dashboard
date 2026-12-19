@@ -88,7 +88,7 @@ for (const width of [360, 390, 1280]) {
   });
 }
 
-test('a behind pull request with the warning has Update branch once, in the action column, not the warning (#6481)', async ({
+test('a behind pull request with the warning has Update branch once, beside the chip, not the warning (#6481, #7280)', async ({
   page,
 }) => {
   const row = await open(page, 390, pr({ mergeStatus: 'blocked' }));
@@ -273,7 +273,7 @@ test('a pull request that is not behind has no Update branch on the row', async 
 });
 
 for (const width of [360, 390]) {
-  test(`on a phone at ${width}px Update branch and Merge are compact, side by side, 44px tall (#3691)`, async ({
+  test(`on a phone at ${width}px Update branch and Merge are compact, 44px tall, Update beside the chip above Merge (#3691, #7280)`, async ({
     page,
   }) => {
     const row = await open(page, width, pr());
@@ -288,7 +288,8 @@ for (const width of [360, 390]) {
       expect(b.height).toBeLessThan(56);
       expect(b.width).toBeLessThan(card.width * 0.6);
     }
-    expect(Math.abs(u.y - m.y)).toBeLessThan(2);
+    // Update sits beside the Behind chip, above the Merge tier of the card.
+    expect(u.y + u.height).toBeLessThanOrEqual(m.y);
   });
 }
 
