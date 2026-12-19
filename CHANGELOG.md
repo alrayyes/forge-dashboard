@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.77.1](https://github.com/alrayyes/forge-dashboard/compare/v18.77.0...v18.77.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **web:** hold the row height with linked numbers and test it ([#7989](https://github.com/alrayyes/forge-dashboard/issues/7989)) ([e4dfec6](https://github.com/alrayyes/forge-dashboard/commit/e4dfec6b25963c7b3467eff2d7bec7ab43b26db1))
+
 ## [18.77.0](https://github.com/alrayyes/forge-dashboard/compare/v18.76.0...v18.77.0) (2026-12-19)
 
 
