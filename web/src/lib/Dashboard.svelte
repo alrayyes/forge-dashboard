@@ -60,17 +60,8 @@
   import { wireRowsFiltersBoards } from "#lib/wire-rows-filters-boards.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
-  import PullRequestDetailsDialog, {
-    type DetailsChrome,
-  } from "#lib/PullRequestDetailsDialog.svelte";
+  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { probeReference } from "#lib/reference-probe.js";
-  import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
-  import {
-    ADDRESS_CANDIDATES,
-    createFocusChain,
-    POPUP_CANDIDATES,
-  } from "#lib/address-focus.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -97,17 +88,11 @@
 
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
-  import { type RunFacts } from "#lib/check-feed.js";
   import * as Filters from "#lib/filters.js";
-  import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
-  import { setLiveFolds } from "#lib/nav-counts.svelte.js";
 
-  import {
-    firstRefreshLoading,
-    firstRefreshPending,
-  } from "#lib/first-refresh.js";
+  import { firstRefreshLoading } from "#lib/first-refresh.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     EarlierDataNotice,
@@ -129,80 +114,28 @@
   } from "#lib/features/rows/index.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
-    interpretActionFailure,
-    readActionFailure,
-  } from "#lib/action-error.js";
-  import {
-    findAddressedIssue,
-    missingIssueNote,
-    parseIssueAddress,
-  } from "#lib/closing-issues.js";
-  import {
-    type IncomingRows,
-    type ItemReference,
-    incomingRows,
-    mergeRows,
-    type OutgoingRows,
-    outgoingRows,
-    rowsOf,
-  } from "#lib/issue-references.js";
-  import {
-    linkedFold,
-    withBoardState,
-    linkedPillId,
-    missingNote,
-    parsePullRequestAddress,
-  } from "#lib/linked-pull-requests.js";
-  import {
     HiddenPanel,
     HiddenPulls,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { createIdScope } from "#lib/id-scope.js";
-  import { chromeIsCurrent } from "#lib/dialog-chrome.js";
-  import { footerOrder } from "#lib/footer-order.js";
-  import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
   import { rerunBlockedLock } from "#lib/forge-lock.js";
-  import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
-  import type { Loose } from "#lib/data/api.js";
 
-  import { liveFacts } from "#lib/forge-starting.js";
   import type { Schema } from "#lib/data/api.js";
   import {
-    type QueuedActionItem,
     type PullRequestItem,
     type IssueItem,
     type Forge,
     type DashboardSnapshot,
-    type Board,
   } from "#lib/data/wire.js";
   import { prKey } from "#lib/data/pull-key.js";
-  import { createPopupLinks } from "#lib/popup-links.js";
-  import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
-  import {
-    drawNow,
-    el,
-    markPending,
-    isPending,
-    drawnFallback,
-    onPhone,
-  } from "#lib/ui/dom.js";
+  import { drawNow, onPhone } from "#lib/ui/dom.js";
   import {
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
     retryRefresh,
   } from "#lib/features/actions/index.js";
-  import {
-    reopenButtonId,
-    type ReadOnlyPull,
-    noOutgoing,
-    attributesSignature,
-    labelsOf,
-    addressFocus,
-    dropFromAddress,
-  } from "#lib/features/details/index.js";
   import {
     RERUN_HOLD_MS,
     postRerunChecks,
@@ -374,15 +307,10 @@
       ciPillProps,
       conflictReasonId,
       conflictReasonOf,
-      conflictFacts,
       mergeFacts,
       stoppedFacts,
-      behindPill,
       claimedChip,
-      conflictBlockShown,
-      autoMergePill,
       attributeChips,
-      statusShown,
       statusModel,
       stateClaim,
       claimed,
@@ -416,7 +344,7 @@
       cancelOpen: (pr) => cancelOpen(pr),
       enableOffered: (pr) => rowEnableOffer(pr) !== null,
     });
-    const { rowWaitOf, mergeWaitOf } = waits;
+    const { rowWaitOf } = waits;
 
     const {
       boardDialog,
@@ -519,11 +447,9 @@
         },
       },
     });
-    const { detailsStatus, dialogStatus } = dialogHeader;
     const {
       followIssueDialog,
       followReadOnlyPull,
-      followIssueFromDialog,
       followReference,
       trackedRepo,
       openIssueDialog,
@@ -579,10 +505,7 @@
       cancelOpen,
       dialogOffer,
       closeState,
-      recreateState,
       confirmArm,
-      armConfirm,
-      dropWithItsRow,
       rowCloseOffer,
       closeActionCell,
       closeStepShown,
