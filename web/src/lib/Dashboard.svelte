@@ -247,11 +247,10 @@
     type IssueDialogItem,
     type Forge,
     type DashboardSnapshot,
-    type ActionState,
     type ClosedInDialog,
     type Board,
   } from "#lib/data/wire.js";
-  import { prKey, domSafeId, sameAddress } from "#lib/data/pull-key.js";
+  import { prKey, sameAddress } from "#lib/data/pull-key.js";
   import { createSnapshotPage } from "#lib/data/snapshot-page.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
