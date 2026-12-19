@@ -108,6 +108,9 @@ type board struct {
 	// shownTitles is the title a proven delivery put on each subject's row, so
 	// that a read begun before it can't take it back.
 	shownTitles map[titleSubject]pendingFact
+	// shownLabels is the label set a proven delivery put on each subject's row,
+	// kept for the same reason.
+	shownLabels map[labelSubject]pendingFact
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
@@ -139,6 +142,7 @@ func newBoard() board {
 		settleWindow:  defaultSettleWindow,
 		rechecking:    make(map[string]recheck),
 		shownTitles:   make(map[titleSubject]pendingFact),
+		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
@@ -161,6 +165,7 @@ func (b board) clone() board {
 	b.settled = maps.Clone(b.settled)
 	b.rechecking = maps.Clone(b.rechecking)
 	b.shownTitles = maps.Clone(b.shownTitles)
+	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 
@@ -400,6 +405,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
 	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(next.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(next.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
@@ -952,6 +958,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // and is kept past the window while such a read is left behind (#5067).
 func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, covered func(Forge, string, bool) bool, behind, open map[Forge]uint64, at time.Time) ([]PullRequest, []Issue) {
 	b.keepShownTitles(prs, issues, seq, at)
+	b.keepShownLabels(prs, issues, seq, at)
 	b.keepShownComments(prs, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
