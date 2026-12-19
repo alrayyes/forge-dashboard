@@ -1353,6 +1353,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   step when used) and `wireActionRefusal`. When the page is left, the second
   ends the feedback first and then its subscription to the lock changes. It
   returns the refusal renderer.
+  `web/src/lib/wire-dialog-hooks.ts` (`createDialogHooks`) makes the hooks the
+  dialog markup calls: Escape, closed, the state and references of an issue, and
+  a followed reference. Each is inert until `connect` points it at
+  the board the page makes later.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.

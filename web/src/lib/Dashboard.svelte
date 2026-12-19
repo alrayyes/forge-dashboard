@@ -45,6 +45,7 @@
   import { stopPageInOrder } from "#lib/wire-teardown-steps.js";
   import { createBoardState } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
+  import { createDialogHooks } from "#lib/wire-dialog-hooks.js";
   import { wireRowCells } from "#lib/wire-row-cells.js";
   import {
     wireActionRefusal,
@@ -232,40 +233,9 @@
   let bulkButtons = $state<BulkButtons>();
   // Made by initDashboard, which knows the rows.
   let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
-  // The dialog's hooks into the board, set once the board exists below.
-  let escapeDetails: () => boolean = () => false;
-  let detailsClosed: () => void = () => {};
-  // Draws an issue dialog's header status once its details say whether the
-  // forge has the issue closed. Set once the board exists below.
-  let issueStateShown: (closed: boolean, reasons: boolean) => void = () => {};
-  // The dialog opened as an issue found a pull request (#4188): the issue's
-  // own actions and state go. Set once the board exists below.
-  let pullRequestFound: () => void = () => {};
-  // An issue's details listed what refers to it (#4271). Set once the board
-  // exists below.
-  let issueReferencesRead: (references: ItemReference[]) => void = () => {};
-  let foundReferencesRead: (
-    item: { forge: string; repo: string; number: number },
-    references: ItemReference[],
-  ) => void = () => {};
-  // A reference in the dialog's text was clicked (#3744), and whether the
-  // dashboard tracks a repository. Set once the board exists below.
-  let referenceFollowed: (
-    ref: {
-      forge: string;
-      repo: string;
-      number: number;
-      url: string;
-      untracked?: boolean;
-    },
-    triggerId: string,
-  ) => boolean = () => false;
-  let referenceWarmed: (ref: {
-    forge: string;
-    repo: string;
-    number: number;
-  }) => void = () => {};
-  let repoTracked: (forge: string, repo: string) => boolean = () => false;
+  // The dialog's hooks into the board; connected once the board exists below.
+  const { hooks: dialogHooks, connect: connectDialogHooks } =
+    createDialogHooks();
 
   // The latest the server said, written by one handler
   // (data/dashboard-store.svelte.ts). The markup below draws from it.
@@ -562,12 +532,6 @@
       openLinkedPullRequest,
       milestoneOpens,
     } = following;
-    referenceWarmed = following.warm;
-    issueStateShown = following.stateShown;
-    issueReferencesRead = following.referencesRead;
-    foundReferencesRead = following.foundRead;
-    pullRequestFound = following.pullRequestFound;
-
     // An armed confirm in the footer ends on the first Escape, and goes with the
     // dialog when it closes.
     const dialogHandlers = wireDialogHandlers({
@@ -577,10 +541,10 @@
       confirmArm: () => confirmArm,
       renderPRBoard: () => renderPRBoard(),
     });
-    escapeDetails = dialogHandlers.escapeDetails;
-    referenceFollowed = followReference;
-    repoTracked = trackedRepo;
-    detailsClosed = dialogHandlers.detailsClosed;
+    connectDialogHooks({
+      following: { ...following, followReference, trackedRepo },
+      handlers: dialogHandlers,
+    });
 
     // Building a row must not read layout: a read there lays the page out in
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
@@ -1417,16 +1381,18 @@
 <!-- Pull request rows and issue rows both open it. -->
 <PullRequestDetailsDialog
   bind:this={detailsDialog}
-  onEscape={() => escapeDetails()}
-  onClosed={() => detailsClosed()}
-  onIssueState={(closed, reasons) => issueStateShown(closed, reasons)}
-  onPullRequestFound={() => pullRequestFound()}
-  onReferences={(references) => issueReferencesRead(references)}
+  onEscape={() => dialogHooks.escapeDetails()}
+  onClosed={() => dialogHooks.detailsClosed()}
+  onIssueState={(closed, reasons) =>
+    dialogHooks.issueStateShown(closed, reasons)}
+  onPullRequestFound={() => dialogHooks.pullRequestFound()}
+  onReferences={(references) => dialogHooks.issueReferencesRead(references)}
   onFoundReferences={(item, references) =>
-    foundReferencesRead(item, references)}
-  onReference={(ref, triggerId) => referenceFollowed(ref, triggerId)}
-  onWarmReference={(ref) => referenceWarmed(ref)}
-  trackedRepo={(forge, repo) => repoTracked(forge, repo)}
+    dialogHooks.foundReferencesRead(item, references)}
+  onReference={(ref, triggerId) =>
+    dialogHooks.referenceFollowed(ref, triggerId)}
+  onWarmReference={(ref) => dialogHooks.referenceWarmed(ref)}
+  trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
 />
 
 {#if pullsView}
