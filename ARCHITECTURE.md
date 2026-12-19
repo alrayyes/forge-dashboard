@@ -1291,6 +1291,14 @@ can't fire a tracking pixel when the dialog opens.
   most 256 entries (the one closest to expiring makes room) and never keeps a
   failed read, so every image in one description or comment shares one API
   request. An expired body is read again, never served.
+- A `github.com/{owner}/{repo}/blob/{ref}/{path}?raw=true` or `.../raw/{ref}/{path}`
+  link answers with a redirect that needs the viewer's session, so it is never
+  fetched. `repoFileOf` maps it (capability `RepoFileURL`, server-side) to a
+  contents API read with the saved token, only when the repository the
+  request names (`fullName`, sent by the page) matches the link's, the `ref`
+  is one plain segment and the path has no `..`, escape or empty segment. A
+  `blob` link without `raw=true` and any other refusal answer 415 without a
+  request; the page shows its link fallback.
 - The scheme must match, user info is refused, and every redirect hop is
   checked against the list again. At most three are followed.
 - Like the log download in the preceding section, a dial to a non-public

@@ -156,6 +156,15 @@ async function openDialog(
     // The server decides which hosts it will fetch; the page no longer keeps a
     // list (#5240). It answers 403 for any other host, as the real proxy does.
     if (REFUSED.has(target)) return route.fulfill({ status: 403, body: '{}' });
+    // A repository page is not an image: the server answers 415 (#7917).
+    if (target === BLOB_PAGE)
+      return route.fulfill({
+        status: 415,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'that address is not a PNG, JPEG, GIF or WebP image',
+        }),
+      });
     if (target === SLOW_IMAGE) await gate;
     return route.fulfill({
       status: 200,
@@ -325,6 +334,42 @@ for (const width of [390, 1280]) {
     await expect(text.locator('img')).toHaveCount(1);
     expect(asked).toContain(GIST_LOOKALIKE);
     expect(asked).toContain(GIST_PAGE);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
+
+// A file committed in the repository, linked by its blob address (#7917). The
+// server reads it through the contents API; the mocked endpoint stands in.
+const BLOB_IMAGE =
+  'https://github.com/alrayyes/forge-dashboard/blob/0123456789abcdef0123456789abcdef01234567/docs/audit/after.png?raw=true';
+const BLOB_PAGE =
+  'https://github.com/alrayyes/forge-dashboard/blob/0123456789abcdef0123456789abcdef01234567/docs/audit/README.md';
+
+for (const width of [390, 1280]) {
+  test(`a repository file linked by its blob address shows, a page stays a link (${width}px, #7917)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const { dialog, askedFor } = await openDialog(
+      page,
+      [`![after](${BLOB_IMAGE})`, `![notes](${BLOB_PAGE})`].join('\n\n'),
+    );
+    const text = dialog.locator('.details-body .markdown').first();
+
+    await expect(text.getByRole('img', { name: 'after' })).toBeVisible();
+    await expect(text.getByRole('link', { name: 'notes' })).toHaveAttribute(
+      'href',
+      BLOB_PAGE,
+    );
+    await expect(text.locator('img')).toHaveCount(1);
+    // The server needs the item's repository to accept the address.
+    const asked = askedFor.find((p) => p.get('url') === BLOB_IMAGE);
+    expect(asked?.get('fullName')).toBe('alrayyes/forge-dashboard');
+    expect(asked?.get('forge')).toBe('github');
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

@@ -5510,7 +5510,18 @@ paths:
         there instead, without the token. If the lookup finds nothing or fails, or the signed address is on a host
         that isn't allowed or doesn't load, the link is fetched as written.
         Each such image costs one GitHub API request, which is never served from
-        the ETag cache because the signature expires. Any other host, scheme or
+        the ETag cache because the signature expires.
+
+        A GitHub link to a file in the repository that `fullName` names,
+        `github.com/{owner}/{repo}/blob/{ref}/{path}?raw=true` or
+        `github.com/{owner}/{repo}/raw/{ref}/{path}`, answers with a redirect
+        to an address that needs the viewer's session, so the server reads the
+        file through the contents API with the saved token instead, with the
+        same size limit and image check. It does so only when `fullName` names
+        the same repository as the link; the server reads only that one. A `blob` link without `raw=true`, another
+        repository, a `..` or escaped path segment or an unusual `ref` answers
+        415 without a request, a file the token can't read answers 404, and one
+        that isn't an image answers 415. The link's own query is never used. Any other host, scheme or
         address answers 403 without a request. A redirect is followed only to
         another allowed host, and at most three times. GitHub's hosts are also
         refused at connect time if they resolve to a non-public address.

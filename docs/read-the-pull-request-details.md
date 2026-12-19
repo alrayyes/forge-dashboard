@@ -38,6 +38,7 @@ is drawn, and any other tag shows as text. HTML comments are hidden.
 
 - Images load only through the dashboard's server. An image it won't fetch
   shows as a link or its alt text.
+  [Which image addresses work](which-image-addresses-work.md) lists them.
 - Only absolute `http`, `https` and `mailto` links are links. They open in a new
   tab.
 - Task list items show as read-only checkboxes. Ticking one changes nothing.
