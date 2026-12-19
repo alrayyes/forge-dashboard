@@ -93,3 +93,63 @@ func TestAggregator_PollCI_RecordsNothingWhenTheStatusIsTheSame(t *testing.T) {
 
 	assert.Empty(t, log.changed())
 }
+
+// A source whose full read answers with whatever row it is set to.
+type changingBranchSource struct {
+	*forgejoBranchSource
+}
+
+func (s *changingBranchSource) answer(row dashboard.MainBranch) {
+	row.Forge, row.FullName, row.FailingJobs = dashboard.ForgeForgejo, "o/a", []string{}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.polled = row
+}
+
+func (s *changingBranchSource) Fetch(ctx context.Context) dashboard.Result {
+	s.mu.Lock()
+	row := s.polled
+	s.mu.Unlock()
+	result := s.fakeRepoRefresherSource.Fetch(ctx)
+	result.MainBranches = []dashboard.MainBranch{row}
+
+	return result
+}
+
+// A full refresh that moves a default branch's status says so, with refresh as
+// its source (#7927).
+func TestAggregator_Refresh_RecordsABranchStatusChangeFromAFullRefresh(t *testing.T) {
+	t.Parallel()
+	log := &branchStatusLog{}
+	running, passed := branchRows(dashboard.MainBranchPassed)
+	src := &changingBranchSource{newForgejoBranchSource(running, passed)}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithBranchStatusRecorder(log))
+	agg.Refresh(t.Context())
+	require.Empty(t, log.changed(), "the first read of a row has no earlier status to change from")
+
+	src.answer(passed)
+	agg.Refresh(t.Context())
+
+	got := log.changed()
+	require.Len(t, got, 1)
+	assert.Equal(t, "o/a", got[0].Repo)
+	assert.Equal(t, "main", got[0].Branch)
+	assert.Equal(t, dashboard.MainBranchRunning, got[0].From)
+	assert.Equal(t, dashboard.MainBranchPassed, got[0].To)
+	assert.Equal(t, dashboard.BranchSourceRefresh, got[0].Source)
+}
+
+// A full refresh that finds the same status writes nothing, so the log doesn't
+// grow with every refresh.
+func TestAggregator_Refresh_RecordsNothingWhenAFullRefreshLeavesTheStatus(t *testing.T) {
+	t.Parallel()
+	log := &branchStatusLog{}
+	running, passed := branchRows(dashboard.MainBranchPassed)
+	src := &changingBranchSource{newForgejoBranchSource(running, passed)}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithBranchStatusRecorder(log))
+	agg.Refresh(t.Context())
+
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, log.changed())
+}

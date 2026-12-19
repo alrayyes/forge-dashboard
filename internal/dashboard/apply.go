@@ -508,6 +508,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	gone := goneRepos(snap.Repos, readForges)
+	branches := b.readBranchOutcomes(snap.MainBranches, c.seq, readForges, unread, gone)
 	b.snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	// Only now are the rows a newer poll or scoped read kept back on the board,
 	// so only now can what no open pull request reaches be forgotten.
@@ -528,7 +529,27 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 		return factAnswer{}, false
 	})
 
-	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
+	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared, branches: branches}
+}
+
+// readBranchOutcomes is what a full or late read did to the default branch rows
+// it carried: wrote each, or was dropped because a scoped read begun after it
+// had already written it. A row of a forge the pass didn't read, or whose branch
+// the read couldn't fetch, is an old one carried over, not a read.
+func (b *board) readBranchOutcomes(rows []MainBranch, seq uint64, readForges map[Forge]bool, unread map[repoKey]FailedRepo, gone func(repoKey) bool) []branchOutcome {
+	// keepNewerScopedRepos puts a newer branch row back only when some scoped
+	// refresh is newer than the read, so this is the same test.
+	kept := len(b.scopedSince(gone, seq)) > 0
+	var outcomes []branchOutcome
+	for _, row := range rows {
+		key := repoKey{row.Forge, row.FullName}
+		if !readForges[row.Forge] || unread[key].MainBranch || gone(key) {
+			continue
+		}
+		outcomes = append(outcomes, branchOutcome{key: key, discarded: kept && b.branchSeq[key] > seq})
+	}
+
+	return outcomes
 }
 
 // applyLate is applyFull for one forge: it replaces that forge's part of the
@@ -552,6 +573,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	snap.GeneratedAt = at.UTC()
 	asRead := slices.Clone(snap.PullRequests)
 	gone := goneRepos(snap.Repos, readForges)
+	branches := b.readBranchOutcomes(r.MainBranches, c.seq, readForges, unread, gone)
 	snap = b.keepNewerPolls(b.keepNewerScopedRepos(snap, previous, c.seq, gone), previous, c.seq, gone)
 	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
@@ -562,7 +584,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })
 
-	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared}
+	return effects{wrote: true, asRead: asRead, coveredForges: covered, compared: compared, branches: branches}
 }
 
 // keepLaterGood folds good into lastGood, per forge, keeping the later time.

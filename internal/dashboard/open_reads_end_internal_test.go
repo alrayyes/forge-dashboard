@@ -30,7 +30,7 @@ func TestAggregator_AReadIsNotOpenWhileItsOwnOutcomeIsApplied(t *testing.T) {
 		agg.MarkSettled(ForgeGitHub, "o/a", 1)
 		require.Len(t, agg.settled, 1)
 
-		_, _, ok := agg.foldLate(t.Context(), f, sourceResult{asked: true, Health: ForgeHealth{Forge: ForgeGitHub, Reachable: true}})
+		_, _, _, ok := agg.foldLate(t.Context(), f, sourceResult{asked: true, Health: ForgeHealth{Forge: ForgeGitHub, Reachable: true}})
 		require.True(t, ok)
 		assert.Empty(t, agg.settled)
 	})

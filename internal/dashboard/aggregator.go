@@ -1392,16 +1392,14 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.openReads.end(seq, "")
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
 	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
-	a.applyBotRequests(eff.asRead, seq, eff.covers)
-	// The box overrides are settled here too, under the lock every tick and
-	// cancel takes, so none can land between the settling and the swap. Rows
-	// a newer scoped refresh brought back get their requests here (#976).
-	a.annotateUnderLock(next.snap.PullRequests, seq, eff.covers, read)
+	branchNews := a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at)
+	a.settleFullRead(next, eff, seq, read)
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
 	a.comparisons.flush()
+	a.sayBranchStatus(ctx, branchNews)
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)
@@ -1412,6 +1410,15 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.publish(ctx, next.snap)
 	a.runWrites(ctx, next.snap)
 	a.startWebhookUpgrade(next.snap)
+}
+
+// settleFullRead puts the bot requests on the rows a full read wrote. The box
+// overrides are settled under the lock every tick and cancel takes, so none can
+// land between the settling and the swap. Rows a newer scoped refresh brought
+// back get their requests here (#976).
+func (a *Aggregator) settleFullRead(next board, eff effects, seq uint64, read readRows) {
+	a.applyBotRequests(eff.asRead, seq, eff.covers)
+	a.annotateUnderLock(next.snap.PullRequests, seq, eff.covers, read)
 }
 
 // forgeReadOf is what source i answered, as the plain value apply takes.
