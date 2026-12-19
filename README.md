@@ -242,7 +242,9 @@ the binary, so the pages themselves fetch nothing from GitHub. A new page is
 longer pages below are being rewritten as short ones. A link in them to another
 site opens in a new tab, and says so with an icon and, for a screen reader,
 "(opens in a new tab)".
-The footer and menu don't link to it yet.
+The footer, the phone More sheet and (on a desktop) the header link to it, and
+so do Privacy, Settings and the board's notices: nothing in `web/src` links to
+a docs file on a code host (`web/src/help-links.test.ts` checks it).
 
 - [Read a pull request row](docs/read-a-pull-request-row.md), [open a pull
 request pop-up](docs/open-a-pull-request-pop-up.md), [read the pull request

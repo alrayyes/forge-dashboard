@@ -11,10 +11,9 @@
     args: { forge: "github", reason: null },
   });
 
-  const DOCS =
-    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/fix-advisories-that-cant-be-read.md";
-  const GRANT_DOC = `${DOCS}#when-advisories-cant-be-read`;
-  const FORGEJO_DOC = `${DOCS}#osv-advisories`;
+  const DOCS = "/help/fix-advisories-that-cant-be-read";
+  const GRANT_DOC = `${DOCS}#give-the-credential-the-permission`;
+  const FORGEJO_DOC = "/help/check-advisories-on-forgejo";
 </script>
 
 <!-- Every GitHub row is unknown and the server gave no cause, or the rows
@@ -35,11 +34,8 @@
     await expect(notice).toHaveTextContent(/saving\s+Settings/i);
     const link = within(notice).getByRole("link", { name: /How to grant it/ });
     await expect(link).toHaveAttribute("href", GRANT_DOC);
-    await expect(link).toHaveAttribute("target", "_blank");
-    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    await expect(link).toHaveAccessibleName(
-      "How to grant it (opens in a new tab)",
-    );
+    await expect(link).not.toHaveAttribute("target");
+    await expect(link).toHaveAccessibleName("How to grant it");
   }}
 />
 

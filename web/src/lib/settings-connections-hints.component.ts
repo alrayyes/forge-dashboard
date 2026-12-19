@@ -143,7 +143,7 @@ test('the installation ID hint points at the full permission list (#5680)', asyn
     .toMatch(/permissions listed on the GitHub App permissions page/i);
   expect(hint.textContent).not.toContain('To create webhooks');
   expect(hint.querySelector('a')?.getAttribute('href')).toBe(
-    'https://github.com/alrayyes/forge-dashboard/blob/main/docs/set-the-github-app-permissions.md',
+    '/help/set-the-github-app-permissions',
   );
 });
 

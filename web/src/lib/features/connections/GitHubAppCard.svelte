@@ -45,8 +45,7 @@
     onapp?: (view: CardView) => void;
   } = $props();
 
-  const GUIDE =
-    "https://github.com/alrayyes/forge-dashboard/blob/main/docs/create-a-github-app-from-settings.md";
+  const GUIDE = "/help/create-a-github-app-from-settings";
 
   let view = $state.raw<CardView | null>(null);
   let readFailed = $state(false);
@@ -537,9 +536,7 @@
         </p>
       {/if}
       <p>
-        <a href={GUIDE} target="_blank" rel="noopener noreferrer">
-          Setup guide (opens in a new tab)
-        </a>
+        <a href={GUIDE}>Setup guide</a>
       </p>
       {#if missing.length > 0}
         <div class="note" id="github-app-missing">

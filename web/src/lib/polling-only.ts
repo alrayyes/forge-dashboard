@@ -22,8 +22,7 @@ export type PollingReason = {
   link: { text: string; href: string };
 };
 
-const POLLING_GUIDE =
-  'https://github.com/alrayyes/forge-dashboard/blob/main/docs/why-a-repo-has-no-webhook.md';
+const POLLING_GUIDE = '/help/why-a-repo-has-no-webhook';
 
 export const isPollingOnly = (r: PollingRepo): boolean =>
   !r.ignored && !r.hasWebhook;

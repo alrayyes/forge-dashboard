@@ -65,6 +65,10 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: "drawings keyed by the brandMark slug the API sends, never by a forge's id or name (#5698)",
   },
   {
+    allow: /'\/help\/check-advisories-on-forgejo'/g,
+    why: 'the slug of a Help page, which names the page and decides nothing',
+  },
+  {
     allow: /https:\/\/github\.com\/alrayyes\/forge-dashboard\b/g,
     why: "this project's own docs, licence and releases, not a tracked forge",
   },

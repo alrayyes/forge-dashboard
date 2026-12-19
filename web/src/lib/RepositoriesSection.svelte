@@ -736,13 +736,7 @@
     icons are Auto-update (merge arrows), Rebase bots (robot) and Ignore
     (crossed-out eye). Webhooks are set up on their own; a repo without one says
     why on its row, and the guide covers
-    <a
-      href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/why-a-repo-has-no-webhook.md"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      polling only
-    </a>.
+    <a href="/help/why-a-repo-has-no-webhook"> polling only </a>.
   </p>
 
   {#if awaiting}

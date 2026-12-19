@@ -706,13 +706,7 @@
     </ul>
     <p>
       Steps for other clients and the list of tools are in the
-      <a
-        href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/connect-an-ai-client.md"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        accounts docs<span class="sr-only"> (opens in a new tab)</span>
-      </a>.
+      <a href="/help/connect-an-ai-client"> accounts docs </a>.
     </p>
   </fieldset>
   <p
