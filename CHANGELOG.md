@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.74.0](https://github.com/alrayyes/forge-dashboard/compare/v18.73.0...v18.74.0) (2026-12-19)
+
+
+### Features
+
+* **web:** say the comments are loading when the details answer is partial ([#7953](https://github.com/alrayyes/forge-dashboard/issues/7953)) ([a89168e](https://github.com/alrayyes/forge-dashboard/commit/a89168e3511ace822c9bf249338b15e11a831ea1))
+
 ## [18.73.0](https://github.com/alrayyes/forge-dashboard/compare/v18.72.0...v18.73.0) (2026-12-19)
 
 
