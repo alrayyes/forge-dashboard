@@ -1321,6 +1321,13 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   the armed chip fit watch and `wireFixActions`, in that order. It returns
   what they made. The page passes what it has made, and the boards, rows, bulk
   buttons and choice stores as functions read when used.
+  `web/src/lib/wire-bulk-queue-checks.ts` (`wireBulkQueueChecks`) is where the
+  page wires the header bulk actions, the actions queued for a rate limit's
+  reset and the row checks: `wireBulkActions`, `wireQueuedActions`,
+  `createRowFolds` and `createPullChecks`, in that order. It returns what they
+  made. The page passes what it has made, and the bulk buttons, the bulk
+  dialog, the pipeline dialog, the view, the pause flag and the boards as
+  functions read when used.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
