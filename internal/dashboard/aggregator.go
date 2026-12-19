@@ -242,6 +242,7 @@ type Aggregator struct {
 	automationWrites  AutomationWriteRecorder
 	automationRepeats repeatGuard
 	heldRefreshes     heldNotes
+	branchStatus      branchNotes
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -824,7 +825,9 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 
 	a.mu.Lock()
 	a.openReads.end(seq, forge)
-	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), time.Now())
+	at := time.Now()
+	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
+	branchNews := a.noteBranchOutcomes(ctx, a.snap.MainBranches, next.snap.MainBranches, eff.branches, at)
 	if eff.wrote {
 		// Under mu, which every tick and request takes, so none lands between
 		// the settling and the swap (#976).
@@ -842,6 +845,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
 	a.comparisons.flush()
+	a.sayBranchStatus(ctx, branchNews)
 
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
