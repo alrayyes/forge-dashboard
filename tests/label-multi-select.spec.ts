@@ -3,12 +3,9 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
-  clearLabels,
   labelButton,
   labelPanel,
   pickedLabels,
-  pickOnly,
-  pickTexts,
   toggleLabels,
 } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -107,7 +104,6 @@ async function open(
 }
 
 const prRows = (page: Page) => page.locator('#pr-rows > .row');
-const issueRows = (page: Page) => page.locator('#issue-rows > .row');
 
 async function seedCookie(
   page: Page,
@@ -130,149 +126,11 @@ async function axe(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-test.describe('Label filter: several labels, matching any', () => {
-  test('ticking two labels lists the pull requests with either, and the button counts them', async ({
-    page,
-  }) => {
-    await open(page);
-    await expect(prRows(page)).toHaveCount(4);
-    await expect(labelButton(page)).toHaveText('All labels');
-
-    await toggleLabels(page, 'bug', 'security');
-
-    await expect(prRows(page)).toHaveCount(3);
-    await expect(prRows(page)).toContainText([
-      'Pull request 1',
-      'Pull request 2',
-      'Pull request 4',
-    ]);
-    await expect(labelButton(page)).toHaveText('2 labels');
-    expect(await pickedLabels(page)).toEqual(['bug', 'security']);
-  });
-
-  test('one label shows its name and filters as before', async ({ page }) => {
-    await open(page);
-    await toggleLabels(page, 'docs');
-
-    await expect(prRows(page)).toHaveCount(2);
-    await expect(labelButton(page)).toHaveText('docs');
-  });
-
-  test('unticking down to none shows everything again', async ({ page }) => {
-    await open(page);
-    await toggleLabels(page, 'bug', 'security');
-    await toggleLabels(page, 'bug', 'security');
-
-    await expect(prRows(page)).toHaveCount(4);
-    await expect(labelButton(page)).toHaveText('All labels');
-  });
-
-  test('Clear labels empties the pick', async ({ page }) => {
-    await open(page);
-    await toggleLabels(page, 'bug', 'docs');
-    await expect(prRows(page)).toHaveCount(3);
-
-    await clearLabels(page);
-    await expect(prRows(page)).toHaveCount(4);
-    await expect(labelButton(page)).toHaveText('All labels');
-  });
-
-  test('clicking a label on a row leaves the pick alone', async ({ page }) => {
-    await open(page);
-    await toggleLabels(page, 'bug');
-    await expect(prRows(page)).toHaveCount(2);
-
-    await prRows(page)
-      .nth(1)
-      .locator('.label-chip', { hasText: 'docs' })
-      // Forced: the row's stretched title sits over the chip, as for a user.
-      .click({ force: true });
-    await expect(labelButton(page)).toHaveText('bug');
-    await expect(prRows(page)).toHaveCount(2);
-  });
-
-  test('the pick is saved as it always was: lowercase, in the one label field', async ({
-    page,
-  }) => {
-    await open(page);
-    await toggleLabels(page, 'bug');
-    await expect
-      .poll(async () => {
-        const res = await page.request.get('/api/v1/settings/filter-state');
-        return (await res.json()).shared?.label;
-      })
-      .toBe('bug');
-
-    await toggleLabels(page, 'security');
-    await expect
-      .poll(async () => {
-        const res = await page.request.get('/api/v1/settings/filter-state');
-        return (await res.json()).shared?.label;
-      })
-      .toBe('bug\nsecurity');
-  });
-
-  test('works on the Issues page too', async ({ page }) => {
-    await open(page, '/issues.html');
-    await expect(issueRows(page)).toHaveCount(3);
-
-    await toggleLabels(page, 'bug', 'question');
-    await expect(issueRows(page)).toHaveCount(2);
-    await expect(labelButton(page)).toHaveText('2 labels');
-  });
-});
-
-test.describe('Label filter: names and sizes', () => {
-  test('a mixed-case label is ticked as written and matches in lowercase', async ({
-    page,
-  }) => {
-    await open(page, '/pull-requests.html', [
-      pr(1, 'alice', 'Kind/Bug'),
-      pr(2, 'bob', 'docs'),
-    ]);
-    await toggleLabels(page, 'Kind/Bug');
-
-    await expect(prRows(page)).toHaveCount(1);
-    await expect(labelButton(page)).toHaveText('Kind/Bug');
-    expect(await pickedLabels(page)).toEqual(['kind/bug']);
-  });
-
-  test('a label with a line break in its name stays one choice and matches', async ({
-    page,
-  }) => {
-    await open(page, '/pull-requests.html', [
-      pr(1, 'alice', 'odd\nname'),
-      pr(2, 'bob', 'docs'),
-    ]);
-    await toggleLabels(page, 'odd name');
-
-    await expect(prRows(page)).toHaveCount(1);
-    expect(await pickedLabels(page)).toEqual(['odd name']);
-  });
-});
-
+// Ticking, clearing, what is saved, what the other filters offer and the
+// announcement are component tests: web/src/lib/label-multi-select.component.ts.
+// What stays here needs the real page: a reload, axe in both schemes, the open
+// group inside the window and the Filters sheet on a phone.
 test.describe('Label filter: saved picks', () => {
-  test('a single label saved before the list existed is a one-item selection', async ({
-    page,
-    baseURL,
-  }) => {
-    await seedCookie(page, baseURL, 'bug');
-    await open(page);
-
-    await expect(prRows(page)).toHaveCount(2);
-    await expect(labelButton(page)).toHaveText('bug');
-    expect(await pickedLabels(page)).toEqual(['bug']);
-  });
-
-  test('several saved labels come back ticked', async ({ page, baseURL }) => {
-    await seedCookie(page, baseURL, 'bug\ndocs');
-    await open(page);
-
-    await expect(prRows(page)).toHaveCount(3);
-    await expect(labelButton(page)).toHaveText('2 labels');
-    expect(await pickedLabels(page)).toEqual(['bug', 'docs']);
-  });
-
   test('a pick survives a reload', async ({ page }) => {
     await open(page);
     await toggleLabels(page, 'bug', 'docs');
@@ -283,79 +141,7 @@ test.describe('Label filter: saved picks', () => {
   });
 });
 
-test.describe('Label filter: narrowing', () => {
-  test('offers only the labels on the pull requests the other filters leave', async ({
-    page,
-  }) => {
-    await open(page);
-    await pickOnly(page, 'author', 'github:alice');
-
-    await labelButton(page).click();
-    await expect(labelPanel(page).locator('.label-filter-option')).toHaveText([
-      'bug',
-      'docs',
-    ]);
-  });
-
-  test('the other filters offer only what the ticked labels leave', async ({
-    page,
-  }) => {
-    await open(page);
-    await toggleLabels(page, 'security', 'docs');
-
-    // bob wrote the security one and the bug+docs one, alice the docs one.
-    await expect
-      .poll(() => pickTexts(page, 'author'))
-      .toEqual(['alice', 'bob']);
-    await clearLabels(page);
-    await toggleLabels(page, 'security');
-    await expect.poll(() => pickTexts(page, 'author')).toEqual(['bob']);
-  });
-
-  test('a ticked label that a later filter leaves nothing for is cleared, the others stay', async ({
-    page,
-  }) => {
-    await open(page);
-    await toggleLabels(page, 'bug', 'security');
-    await expect(prRows(page)).toHaveCount(3);
-
-    await pickOnly(page, 'author', 'github:alice');
-
-    // security is bob's: alice has none, so it can no longer be ticked.
-    await expect(labelButton(page)).toHaveText('bug');
-    await expect(prRows(page)).toHaveCount(1);
-    expect(await pickedLabels(page)).toEqual(['bug']);
-  });
-
-  test('a saved label this page does not offer is said out loud, not silently kept', async ({
-    page,
-    baseURL,
-  }) => {
-    await seedCookie(page, baseURL, 'bug\nretired');
-    await open(page);
-
-    await expect(labelButton(page)).toHaveText('bug');
-    await expect(page.locator('#held-picks')).toContainText(
-      'Saved label "retired" is not on this page.',
-    );
-  });
-});
-
 test.describe('Label filter: keyboard and screen reader', () => {
-  test('a change is announced politely once, with the count', async ({
-    page,
-  }) => {
-    await open(page);
-    const live = page.locator('#shared-label-filter [role="status"]').first();
-    await expect(live).toHaveAttribute('aria-live', 'polite');
-
-    await toggleLabels(page, 'bug');
-    await expect(live).toHaveText('2 pull requests');
-
-    await toggleLabels(page, 'security');
-    await expect(live).toHaveText('3 pull requests');
-  });
-
   test('has no axe violations open with two ticked, in light and dark', async ({
     page,
   }) => {
