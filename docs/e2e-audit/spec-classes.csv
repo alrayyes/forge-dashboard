@@ -45,7 +45,7 @@ bulk-actions-header.spec.ts,15.563,9,9,A,web/src/lib/features/bulk-actions/bulk-
 cancel-run.spec.ts,27.977,2,0,C,web/src/lib/cancel-run.test.ts,28.0
 cancelled-only-row.spec.ts,8.228,5,1,C,,6.6
 changelog-reference-dialogs.spec.ts,11.072,8,7,A,,1.4
-changelog.spec.ts,33.305,20,9,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-references.test.ts,18.3
+changelog.spec.ts,33.305,21,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,17.4
 checking-for-conflicts.spec.ts,6.852,2,1,A,,3.4
 checks-incomplete-pill.spec.ts,2.934,3,1,C,,2.0
 ci-counts.spec.ts,,8,8,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0

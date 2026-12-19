@@ -11,7 +11,10 @@ makes no request to GitHub. The web build turns `CHANGELOG.md` into
 committed) and the page reads that one same-origin file. It therefore lists
 exactly the releases the running version was built from, so the footer version
 and the newest entry agree. The notes are Markdown, drawn with the same renderer
-as pull request descriptions: a bold scope shows bold, raw HTML stays text, and
+as pull request descriptions: a leading scope such as `web` shows as a chip in
+plain words ("Web app"), the commit hash links are left out, a section's
+dependency entries fold into one "N dependency updates" entry, raw HTML stays
+text, and
 only `http(s)` and `mailto` links are links. A heading in a release's notes
 becomes level three, so the release title is the only `h2` in its card, and a line
 starting with two hashes that isn't a release heading stays in the notes. A card
