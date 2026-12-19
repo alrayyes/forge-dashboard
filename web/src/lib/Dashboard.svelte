@@ -71,8 +71,6 @@
     BulkButtons,
     BulkDialogs,
     createBulkActions,
-    wireBulkActions,
-    probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
@@ -88,7 +86,6 @@
     TitleSearch,
     forgePillList,
     CI_PILL_STATUS,
-    focusFilterBar,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -189,7 +186,6 @@
   import {
     drawNow,
     el,
-    buttonEl,
     markPending,
     isPending,
     drawnFallback,
@@ -214,9 +210,6 @@
   import {
     RERUN_HOLD_MS,
     postRerunChecks,
-    createPullChecks,
-    createRowFolds,
-    rowFoldsPage,
   } from "#lib/features/pipeline/index.js";
   import { QUEUE_VERBS } from "#lib/features/queue/index.js";
 

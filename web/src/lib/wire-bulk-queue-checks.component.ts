@@ -361,14 +361,19 @@ test('the queue wiring gets the page values, and reads the claim and reads', () 
   expect(queued().actionsOpen('i')).toBe(true);
   queued().showError('text');
   queued().refresh(true);
+  queued().refresh(false);
   expect(queued().button('offer')).toBe('queue-button');
   expect(queued().lock('i')).toEqual({ reason: 'locked' });
   expect(calls.map((c) => c.name)).toEqual([
     'showError',
     'refreshNow',
+    'refreshNow',
     'footerQueue',
     'proactive',
   ]);
+  expect(
+    calls.filter((c) => c.name === 'refreshNow').map((c) => c.args),
+  ).toEqual([[true], [false]]);
 });
 
 test('the checks use the rerun state, the pill and the locked button', () => {
