@@ -61,10 +61,10 @@ test('once connected each hook calls the board and returns its answer', () => {
   expect(following.trackedRepo).toHaveBeenCalledWith('github', 'a/b');
 });
 
-test('the hooks handed to the markup before connecting reach the board after', () => {
+test('a handler the markup made before connecting reaches the board after', () => {
   const { hooks, connect } = createDialogHooks();
-  const onEscape = hooks.escapeDetails;
-  const held = () => onEscape();
+  // The markup binds `() => hooks.escapeDetails()`, read at call time.
+  const held = () => hooks.escapeDetails();
   expect(held()).toBe(false);
   connect({
     following: {
@@ -78,5 +78,5 @@ test('the hooks handed to the markup before connecting reach the board after', (
     },
     handlers: { escapeDetails: () => true, detailsClosed: vi.fn() },
   });
-  expect(hooks.escapeDetails()).toBe(true);
+  expect(held()).toBe(true);
 });
