@@ -1291,7 +1291,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/wire-page-clock.ts` (`wirePageClock`) is where the page wires
   what runs on its own clock and on outside news: the status resource's
   answers, the once-a-second redraws and a changed time zone. It returns one
-  stop for each, and the page's teardown lists end them in their own order.
+  stop for each.
+  `web/src/lib/wire-teardown-steps.ts` (`stopPageInOrder`) holds the order the
+  page ends what it started: it hands `createPageTeardown`'s `teardown` the
+  steps to run before the window listeners are aborted and after, from what the
+  page made. A test pins the order.
   `web/src/lib/wire-board-rows.ts` (`wireBoardRows`) is where the page wires
   the rows its two lists show and hold back: `createPullRows` and
   `createIssueRows`, with what each does to draw, adopt, announce and settle
