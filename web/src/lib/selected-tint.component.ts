@@ -152,6 +152,28 @@ for (const scheme of SCHEMES) {
     expect(ratio(thumb, over(bg, surface))).toBeGreaterThanOrEqual(3);
   });
 
+  // A switch that is off keeps its track edge and thumb at 3:1 (criterion 7,
+  // WCAG 1.4.11): the off state is told apart by shape and edge, not by a fill.
+  test(`a switch that is off keeps its track edge and thumb at 3:1, ${scheme}`, () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const el = html(
+      '<div class="row"><button type="button" role="switch" aria-checked="false" class="row-action row-action-secondary row-action-toggle">Auto-merge<span class="row-action-switch" aria-hidden="true"><span class="row-action-thumb"></span></span></button></div>',
+    );
+    const track = el.querySelector('.row-action-switch') as HTMLElement;
+    const surface = rgb(
+      `rgb(${scheme === 'light' ? '255 255 255' : '18 24 33'})`,
+    );
+    const edge = rgb(getComputedStyle(track).borderTopColor);
+    expect(parseFloat(getComputedStyle(track).borderTopWidth)).toBeGreaterThan(
+      0,
+    );
+    expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
+    const thumb = rgb(
+      getComputedStyle(track.firstElementChild as Element).borderTopColor,
+    );
+    expect(ratio(over(thumb, surface), surface)).toBeGreaterThanOrEqual(3);
+  });
+
   test(`the selected controls pass axe, ${scheme}`, async () => {
     document.documentElement.setAttribute('data-theme', scheme);
     for (const [, make] of controls) make();
