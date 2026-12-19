@@ -7,6 +7,7 @@ as an earlier answer, with the reason as its tooltip and, after the label, as
 text for a screen reader. mergeParts() says what to draw.
 -->
 <script lang="ts">
+  import UpdateBranchButton from "./UpdateBranchButton.svelte";
   import type { MergeParts } from "./merge-state.js";
 
   let { merge }: { merge: MergeParts } = $props();
@@ -36,7 +37,14 @@ text for a screen reader. mergeParts() says what to draw.
       {merge.hidden.text}
     </span>{/if}{/snippet}
 
-{#if merge.pill && merge.where}<span class="merge-state">
+{#snippet update()}{#if merge.update}<UpdateBranchButton
+      offer={merge.update}
+      beside
+    />{/if}{/snippet}
+
+{#if merge.update}<span class="merge-state behind-widget">
+    {@render pill()}{@render update()}{@render hidden()}
+  </span>{:else if merge.pill && merge.where}<span class="merge-state">
     {@render pill()}{@render where()}{@render hidden()}
   </span>{:else}{@render pill()}{@render where()}{@render hidden()}{/if}
 
@@ -110,6 +118,29 @@ text for a screen reader. mergeParts() says what to draw.
 
   :global(.merge-where[hidden]) {
     display: none;
+  }
+
+  /* The Behind chip and its Update button (#7280): two controls side by side,
+     the chip plain status and the button the fix. The button is outlined in
+     the chip's colours so only one thing on the row is filled. A 44px target
+     on a phone. */
+  :global(.behind-widget) {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  :global(.row-action.behind-update) {
+    background: transparent;
+    color: var(--warning);
+    border-color: currentColor;
+    gap: 4px;
+    min-height: 30px;
+  }
+
+  @media (width <= 760px) {
+    :global(.row-action.behind-update) {
+      min-height: 44px;
+    }
   }
 
   /* Stopped (#6482) is a state that needs a person, in the pair Blocked uses. */

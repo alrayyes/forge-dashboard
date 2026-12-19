@@ -57,6 +57,17 @@ describe('mergeParts with a behind chip (#4578)', () => {
     expect(mergeParts(facts({ behind, earlier }))?.pill?.earlier).toBe(earlier);
   });
 
+  test('carries the Update branch offer to draw beside the chip (#7280)', () => {
+    const update = { kind: 'open' as const, press: () => {} };
+    expect(mergeParts(facts({ behind: { ...behind, update } }))?.update).toBe(
+      update,
+    );
+  });
+
+  test('draws no update beside a chip that has no offer', () => {
+    expect(mergeParts(facts({ behind }))?.update).toBeUndefined();
+  });
+
   test('Stopped outranks it', () => {
     expect(mergeParts(facts({ behind, stopped }))?.pill?.status).toBe(
       'stopped',

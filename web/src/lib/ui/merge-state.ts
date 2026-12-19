@@ -3,6 +3,7 @@
 // caller draws, so what is on screen stays as drawn.
 
 import { showBlockedChip } from '../filters.js';
+import type { UpdateBranchOffer } from '../offers.js';
 
 export type ConflictFacts = {
   confirmed?: boolean;
@@ -30,7 +31,13 @@ export type MergeFacts = {
   conflictText?: { text: string; id: string };
   /** The branch is behind its base (rowState's chip is Behind, #4578). The
    * chip says the label; the longer words are visually hidden text. */
-  behind?: { label: string; text: string; id: string };
+  behind?: {
+    label: string;
+    text: string;
+    id: string;
+    /** The Update branch the chip carries beside it (#7280). */
+    update?: UpdateBranchOffer;
+  };
 };
 
 export type MergeParts = {
@@ -39,6 +46,8 @@ export type MergeParts = {
   where?: { text: string; id?: string };
   /** Words for a screen reader only, which the chip's explanation is. */
   hidden?: { text: string; id: string };
+  /** An Update branch button drawn beside a Behind chip. */
+  update?: UpdateBranchOffer;
 };
 
 const LABELS: Record<string, string> = {
@@ -95,10 +104,12 @@ function behindParts(
   behind: NonNullable<MergeFacts['behind']>,
   earlier: MergeFacts['earlier'],
 ): MergeParts {
-  return {
+  const parts: MergeParts = {
     pill: { status: 'behind', label: behind.label, earlier },
     hidden: { text: behind.text, id: behind.id },
   };
+  if (behind.update) parts.update = behind.update;
+  return parts;
 }
 
 function labelledParts(

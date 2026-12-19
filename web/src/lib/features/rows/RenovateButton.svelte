@@ -9,7 +9,7 @@ own.
 -->
 <script lang="ts">
   import type { RenovateOffer } from "#lib/offers.js";
-  import LockedReason from "./LockedReason.svelte";
+  import LockedReason from "#lib/ui/LockedReason.svelte";
   let {
     offer,
     outlined = false,

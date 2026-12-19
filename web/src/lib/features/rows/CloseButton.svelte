@@ -9,7 +9,7 @@ dialog's footer draws the button too, in a node of its own, from the same offer.
 -->
 <script lang="ts">
   import type { CloseOffer } from "#lib/offers.js";
-  import LockedReason from "./LockedReason.svelte";
+  import LockedReason from "#lib/ui/LockedReason.svelte";
   let { offer }: { offer: CloseOffer } = $props();
 
   const reasonId = $props.id();
