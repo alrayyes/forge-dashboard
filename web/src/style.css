@@ -4077,6 +4077,24 @@ select.col-filter {
 .details-feedback .row-feedback {
   padding-bottom: 8px;
 }
+/* A locked footer button's reason, moved to the top of the body (#7283): the
+   status block's box, the words stacked in it. */
+.details-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.details-lock-note-words {
+  display: flex;
+  flex-direction: column;
+}
+.details-lock-note-words .row-action-note-reason {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.details-lock-note-words .row-action-note-next {
+  color: var(--ink-3);
+}
 @media (max-width: 480px) {
   /* 44px targets, the primary action on a line of its own, the rest
      sharing the lines below it. */

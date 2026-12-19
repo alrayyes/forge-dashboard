@@ -109,15 +109,182 @@ test('opening draws the footer for the pull request it was opened on', () => {
 
   expect(boardDialog.key()).not.toBeNull();
   expect(dialog.open).toHaveBeenCalledTimes(1);
+  // One action in the footer (#7283): the extra goes to the ⋯ menu.
+  expect(chromes[0]?.actions).toEqual(['Merge', 'Close without mergingClose']);
+  expect(chromes[0]?.menu).toEqual([['Hide']]);
+});
+
+// The footer holds one action (#7283): Merge while the row has one, else the
+// server's primary one, else the rerun, else what a rate limit offers. The rest sit in the
+// ⋯ menu, in a group of their own before the bot and Hide groups.
+test('without Merge, the primary action alone is in the footer, the other named ones in the menu', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.named = () =>
+    [
+      ['merge', null],
+      ['dependabot_rebase', button('Rebase')],
+      ['dependabot_recreate', button('Recreate')],
+      ['rerun_checks', button('Rerun failed checks')],
+    ] as never;
+  footer.primary = () => 'rerun_checks' as never;
+  footer.extras = () => [];
+  footer.menu = () => [[button('Hide')]];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([
+    'Rerun failed checks',
+    'Rebase',
+    'Recreate',
+    'Close without mergingClose',
+  ]);
+  expect(chromes[0]?.menu).toEqual([['Hide']]);
+});
+
+test('Dependabot Rebase and Recreate stay together beside the one action', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.named = () =>
+    [
+      ['merge', button('Merge')],
+      ['dependabot_rebase', button('Rebase')],
+      ['dependabot_recreate', button('Recreate')],
+    ] as never;
+  footer.primary = () => 'merge' as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
   expect(chromes[0]?.actions).toEqual([
     'Merge',
-    'Hide',
+    'Rebase',
+    'Recreate',
     'Close without mergingClose',
   ]);
 });
 
+test('Merge is the footer action while the row has one, whatever is primary', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.named = () =>
+    [
+      ['rerun_checks', button('Rerun failed checks')],
+      ['merge', button('Merge')],
+    ] as never;
+  footer.primary = () => 'rerun_checks' as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions[0]).toBe('Merge');
+  expect(chromes[0]?.menu).toEqual([['Rerun failed checks']]);
+});
+
+test('with no named action, the first extra is the footer action', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.named = () => [['merge', null]] as never;
+  footer.primary = () => undefined;
+  footer.extras = () => [button('Queue merge for 14:00'), button('Cancel')];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([
+    'Queue merge for 14:00',
+    'Close without mergingClose',
+  ]);
+  expect(chromes[0]?.menu).toEqual([['Cancel']]);
+});
+
+test('nothing that applies leaves no footer action at all', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.named = () => [['merge', null]] as never;
+  footer.extras = () => [];
+  footer.close = () => null;
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([]);
+});
+
+// A locked action is a wrapper: the button, and the reason printed beside it.
+function locked(label: string, reason: string, next?: string): HTMLElement {
+  const wrap = document.createElement('span');
+  wrap.className = 'row-action-locked row-action-locked-visible';
+  const b = button(label);
+  b.setAttribute('aria-disabled', 'true');
+  b.setAttribute('aria-describedby', 'why-1');
+  const note = document.createElement('span');
+  note.className = 'row-action-note';
+  note.id = 'why-1';
+  const words = document.createElement('span');
+  words.className = 'row-action-note-reason';
+  words.textContent = reason;
+  note.append(words);
+  if (next) {
+    const more = document.createElement('span');
+    more.className = 'row-action-note-next';
+    more.textContent = next;
+    note.append(more);
+  }
+  wrap.append(b, note);
+  return wrap;
+}
+
+test('a locked Merge stays the footer button, and its reason is a note at the top', () => {
+  const { boardDialog, chromes, footer, host } = page();
+  footer.named = () =>
+    [
+      [
+        'merge',
+        locked('Merge', 'Checks are still running.', 'It unlocks by itself.'),
+      ],
+    ] as never;
+  footer.extras = () => [];
+  footer.menu = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  const button = host.querySelector('button');
+  expect(button?.getAttribute('aria-disabled')).toBe('true');
+  expect(host.querySelector('.row-action-note')).toBeNull();
+  const status = chromes[0]?.status ?? '';
+  expect(status).toContain('Merge is locked');
+  expect(status).toContain('Checks are still running.');
+  expect(status).toContain('It unlocks by itself.');
+});
+
+test('the note keeps the id the locked button is described by', () => {
+  const { boardDialog, drawn, footer } = page();
+  footer.named = () =>
+    [['merge', locked('Merge', 'Checks are still running.')]] as never;
+  footer.extras = () => [];
+  boardDialog.open(item, 'trigger');
+
+  const status = drawn[0]?.status as HTMLElement;
+  document.body.append(status);
+  expect(document.getElementById('why-1')?.textContent).toContain(
+    'Checks are still running.',
+  );
+});
+
+test('a note joins the status the page built, below it', () => {
+  const { boardDialog, drawn, footer, chrome } = page();
+  const built = document.createElement('p');
+  built.textContent = 'Behind main';
+  chrome.status = () => built;
+  footer.named = () =>
+    [['merge', locked('Merge', 'Checks are still running.')]] as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  const text = drawn[0]?.status?.textContent ?? '';
+  expect(text.indexOf('Behind main')).toBeLessThan(
+    text.indexOf('Merge is locked'),
+  );
+});
+
 test('Renovate: Rebase lands in the menu, not the footer', () => {
   const { boardDialog, chromes, footer } = page();
+  footer.extras = () => [];
   footer.menu = () => [[button('Renovate: Rebase')], [button('Hide')]];
 
   boardDialog.open(item, 'trigger');
@@ -129,6 +296,7 @@ test('Renovate: Rebase lands in the menu, not the footer', () => {
 test('a menu item that changes redraws the dialog, though the footer did not', () => {
   const { boardDialog, chromes, footer } = page();
   let label = 'Renovate: Rebase';
+  footer.extras = () => [];
   footer.menu = () => [[button(label)]];
   boardDialog.open(item, 'trigger');
 

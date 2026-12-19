@@ -56,7 +56,7 @@
 
   // What the footer area shows, built by the row's own builders in
   // Dashboard.svelte (the same buttons, the same state) and handed over whole:
-  // the status block under the header, the failure lines above the footer,
+  // the status block under the header, the failure lines at the top of the body,
   // and the actions in order, the primary one first and Close last.
   export type DetailsChrome = {
     status: HTMLElement | null;
@@ -1238,6 +1238,10 @@
   <!-- What the pull request is waiting on or blocked by, in words. -->
   <div class="details-status-block" bind:this={statusHost} hidden></div>
 
+  <!-- A failed action, a note at the top with the status, so the footer holds
+       only its one button (#7283). -->
+  <div class="details-feedback" bind:this={feedbackHost} hidden></div>
+
   {#if target}
     <div class="details-body" bind:this={bodyEl}>
       <div class="details-body-fill">
@@ -1330,9 +1334,6 @@
       </div>
     </div>
   {/if}
-
-  <!-- Failure lines, above the footer so there is always room for them. -->
-  <div class="details-feedback" bind:this={feedbackHost} hidden></div>
 
   <div class="details-option" bind:this={optionHost} hidden></div>
 
@@ -1482,13 +1483,12 @@
     display: none;
   }
   /* Failure lines: room for several, scrolling past a few rather than
-     pushing the footer off a short screen. */
+     pushing the description off a short screen. */
   .details-feedback {
     flex: none;
     max-height: 30vh;
     overflow-y: auto;
-    padding: 8px 18px 0;
-    border-top: 1px solid var(--border);
+    padding: 10px 18px 0;
   }
   .details-option {
     flex: none;

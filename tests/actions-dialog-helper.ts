@@ -33,7 +33,7 @@ export function autoMergeSwitch(page: Page): Locator {
     .getByRole('switch', { name: 'Auto-merge' });
 }
 
-// The failure lines the dialog shows above its footer.
+// The failure lines the dialog shows at the top of its body (#7283).
 export function actionsFeedback(dialog: Locator): Locator {
   return dialog.locator('.details-feedback');
 }
