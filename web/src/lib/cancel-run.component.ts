@@ -12,9 +12,8 @@ import type { Check } from './pipeline-checks';
 // shows when it refuses, and a run that outlasts the cancel ends as "still
 // running". Neither forge can stop one job of a run, so the run is the unit.
 // The dialog is the real one over a stubbed job list and a stubbed cancel call.
-// Moved from tests/cancel-run.spec.ts (#5931). That spec keeps the two tests
-// that need the pages: the pull request board's own cancel_run rule and the
-// Main branches page.
+// Moved from tests/cancel-run.spec.ts (#5931). The pull request board's own
+// cancel_run rule and the Main branches page are in cancel-run-pages.component.ts.
 
 const dialog = () =>
   document.getElementById('pipeline-dialog') as HTMLDialogElement;

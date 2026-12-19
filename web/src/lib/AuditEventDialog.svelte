@@ -7,6 +7,8 @@
   import type { Schema } from "./data/api";
   import { eventSections, type ChecksTarget } from "./audit-event-dialog";
   import { outcomeView, utcOffset } from "./audit-log-view";
+  import AuditIcon from "./AuditIcon.svelte";
+  import type { AuditIconName } from "./audit-event-label";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
   import { formatClock } from "./time.svelte";
 
@@ -28,7 +30,7 @@
     copiedKey,
   }: {
     zone: string;
-    heading: (e: ServerEvent) => string;
+    heading: (e: ServerEvent) => { label: string; icon: AuditIconName };
     targetOf: (e: ServerEvent) => Target;
     openChecks: (ev: MouseEvent, checks: ChecksTarget) => void;
     copy: (e: ServerEvent) => void;
@@ -63,6 +65,7 @@
     return `${date} ${formatClock(at, zone, true)} ${offset}`;
   };
 
+  const MONO = new Set(["Route", "Time", "Repository", "Number"]);
   const copied = $derived(!!event && copiedKey === event.id);
   const outcome = $derived(event ? outcomeView(event) : null);
   const target = $derived(event ? targetOf(event) : null);
@@ -138,7 +141,10 @@
           </svg>
         </button>
       </div>
-      <h2 id="ae-title">{heading(event)}</h2>
+      <h2 id="ae-title">
+        <AuditIcon name={heading(event).icon} />
+        {heading(event).label}
+      </h2>
       {#if target?.text}
         <p class="ae-target">
           {#if target.link}
@@ -173,9 +179,7 @@
               <div>
                 <dt>{row.label}</dt>
                 <dd>
-                  <span
-                    class:mono={row.label === "Route" || row.label === "Time"}
-                  >
+                  <span class:mono={MONO.has(row.label)}>
                     {row.value}
                   </span>
                   {#if row.code && row.code !== row.value}
@@ -272,6 +276,9 @@
     color: inherit;
   }
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0.4rem 0 0.2rem;
     font-size: 1.15rem;
     overflow-wrap: anywhere;

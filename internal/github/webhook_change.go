@@ -338,14 +338,25 @@ func (p *webhookBody) addStates(c *dashboard.RepoChange, number int, s subjectSt
 	if (p.Action == "labeled" || p.Action == "unlabeled") && s.labels != nil && at != 0 {
 		addNumbered(c, s.labelled, number)
 		last := &c.Facts[len(c.Facts)-1]
-		last.Labels, last.At = s.labels.set(), at
+		last.Labels, last.LabelColours, last.At = s.labels.set(), s.labels.colours(), at
 	}
 }
 
 // webhookLabels is the labels a pull request or an issue carries, as the
-// delivery lists them: objects of which only the name is read.
+// delivery lists them: objects of which only the name and colour are read.
 type webhookLabels []struct {
-	Name string `json:"name"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// colours is the colour of each label, as a fact states them.
+func (l webhookLabels) colours() string {
+	labels := make([]dashboard.Label, 0, len(l))
+	for _, label := range l {
+		labels = append(labels, dashboard.Label{Name: label.Name, Color: label.Color})
+	}
+
+	return dashboard.LabelColours(labels...)
 }
 
 // set is the labels as a fact states them.

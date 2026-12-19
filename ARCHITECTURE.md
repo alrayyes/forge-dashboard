@@ -327,8 +327,15 @@ One Go binary serves all of it. `web/` builds to static files that
   each have their own pending
   class and record of what was compared. Two statements of one subject at the
   same time that differ are remembered unseen, since neither can be told to be
-  the newer one. Nothing shows the set. GitHub reads at most 20 labels of a row,
-  so a row with more can compare as different with nothing wrong.
+  the newer one. Once the record proves a forge's label sets of that kind (twenty
+  agreeing comparisons, none that differed) the row is relabelled from the
+  delivery (`internal/dashboard/fact_labels_shown.go`), as a title is: a
+  statement with no time, or no newer than the row, one already shown or
+  compared, or one still to be compared, changes nothing, and a read that began
+  before it doesn't take it back. A row holds each label's colour, so only a
+  statement that gives one for every name is shown (GitHub's deliveries do;
+  Forgejo's wait for real ones). GitHub reads at most 20 labels of a row, so a
+  row with more can compare as different with nothing wrong.
   A check fact for a commit no row has yet is held, for a day at most and at
   most 512 at once (`maxHeldFacts`): a busy repository whose pull requests
   aren't stored would otherwise grow the list until the next full read. Past

@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.81.0](https://github.com/alrayyes/forge-dashboard/compare/v18.80.0...v18.81.0) (2026-12-19)
+
+
+### Features
+
+* **web:** hold one action in the pop-up footer, with its blockers as notes ([#8005](https://github.com/alrayyes/forge-dashboard/issues/8005)) ([298a9bb](https://github.com/alrayyes/forge-dashboard/commit/298a9bb6e22274036e125836b2edd154b2eb54d5))
+
 ## [18.80.0](https://github.com/alrayyes/forge-dashboard/compare/v18.79.0...v18.80.0) (2026-12-19)
 
 

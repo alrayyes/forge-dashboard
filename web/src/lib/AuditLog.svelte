@@ -5,6 +5,7 @@
   import {
     auditGroups,
     auditSubject,
+    auditDialogTitle,
     subjectsInGroup,
   } from "./audit-event-label";
   import {
@@ -1206,7 +1207,16 @@
 <AuditEventDialog
   bind:this={eventDialog}
   {zone}
-  heading={(e) => eventWords(e).label}
+  heading={(e) => {
+    const w = eventWords(e);
+    return {
+      label:
+        e.type === "forge_call"
+          ? auditDialogTitle(e.subject ?? "", w.label)
+          : w.label,
+      icon: w.icon,
+    };
+  }}
   targetOf={(e) => targetOf(e)}
   {openChecks}
   copy={(e) => copyText(JSON.stringify(e, null, 2), e.id)}

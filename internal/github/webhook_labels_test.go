@@ -51,6 +51,9 @@ func TestWebhookChange_ALabelChangeStatesTheWholeSet(t *testing.T) {
 			assert.Equal(t, "o/r", f.Repo)
 			assert.Equal(t, 4, f.Number)
 			assert.Equal(t, dashboard.LabelSet("bug", "enhancement"), f.Labels)
+			assert.Equal(t, dashboard.LabelColours(
+				dashboard.Label{Name: "bug", Color: "d73a4a"}, dashboard.Label{Name: "enhancement", Color: "a2eeef"},
+			), f.LabelColours, "a row holds a colour for each label")
 			assert.Equal(t, whenUnix, f.At)
 		})
 	}
