@@ -397,6 +397,12 @@ export function createRowParts(page: RowPartsPage) {
       : null;
   }
 
+  // The Behind chip carries Update branch now (#7280), and it still takes
+  // the slot the Auto-update switch would.
+  function chipUpdateOf(pr: PullRequestItem, settledRow: boolean) {
+    return settledRow ? null : page.rowUpdateBranchOffer(pr);
+  }
+
   // What the pull request list draws for one pull request.
   function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
     // Found already merged or closed: the badge replaces Merge, and nothing
@@ -433,6 +439,7 @@ export function createRowParts(page: RowPartsPage) {
       renovate,
       dependabot,
       update,
+      chipUpdateOf(pr, settledRow),
       leading.length ? leading : null,
       actions.length ? actions : null,
     ]);

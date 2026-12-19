@@ -52,6 +52,9 @@ export function wireRowChips(page: RowChipsPage) {
     proactiveActionLockReason: (item) => page.proactiveActionLockReason(item),
     isSettled: (item) => page.isSettled(item),
     rowUpdateBranchOffer: (item) => page.rowUpdateBranchOffer(item),
+    // A Merge confirming or running holds its place, with no Update beside it.
+    mergeBusy: (item) =>
+      ['confirming', 'merging'].includes(page.mergePhase(item) ?? ''),
     updateRequested: (item) => page.updateRequested(item),
     fixRequested: (item) => page.fixRequested(item),
     queuedLive: (queued) => page.queuedLive(queued),

@@ -42,7 +42,11 @@ text for a screen reader. mergeParts() says what to draw.
       beside
     />{/if}{/snippet}
 
-{#if merge.update}<span class="merge-state behind-widget">
+{#if merge.update && merge.where}<span class="merge-state">
+    <span class="behind-widget">
+      {@render pill()}{@render update()}
+    </span>{@render where()}{@render hidden()}
+  </span>{:else if merge.update}<span class="merge-state behind-widget">
     {@render pill()}{@render update()}{@render hidden()}
   </span>{:else if merge.pill && merge.where}<span class="merge-state">
     {@render pill()}{@render where()}{@render hidden()}
@@ -120,21 +124,42 @@ text for a screen reader. mergeParts() says what to draw.
     display: none;
   }
 
-  /* The Behind chip and its Update button (#7280): two controls side by side,
-     the chip plain status and the button the fix. The button is outlined in
-     the chip's colours so only one thing on the row is filled. A 44px target
+  /* The Behind chip and its Update button (#7280): one filled capsule split
+     by a divider, the chip plain status and the button the fix. A 44px target
      on a phone. */
   :global(.behind-widget) {
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 0;
+    align-items: stretch;
+    background: var(--warning-bg);
+    border-radius: 999px;
+    /* Not clipped: a locked Update's reason opens from its info button and
+       reaches past the capsule. */
+    max-width: 100%;
+  }
+
+  /* At 200% text on a phone the pair is wider than the card: the label
+     wraps and the button keeps its width. */
+  :global(.behind-widget .merge-pill) {
+    background: transparent;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   :global(.row-action.behind-update) {
     background: transparent;
     color: var(--warning);
-    border-color: currentColor;
+    border: 0;
+    border-left: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+    border-radius: 0 999px 999px 0;
     gap: 4px;
+    flex-shrink: 0;
+    white-space: nowrap;
     min-height: 30px;
+    padding-inline: 10px;
+    font-size: 0.71875rem;
+    font-weight: 500;
   }
 
   @media (width <= 760px) {

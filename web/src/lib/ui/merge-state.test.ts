@@ -64,6 +64,30 @@ describe('mergeParts with a behind chip (#4578)', () => {
     );
   });
 
+  test('an unconfirmed conflict carries its Update beside the pill too', () => {
+    const update = { kind: 'open' as const, press: () => {} };
+    const parts = mergeParts(
+      facts({
+        status: 'conflicting',
+        conflict: {
+          confirmed: false,
+          reason: 'Why',
+          reasonId: 'why-1',
+          update,
+        },
+      }),
+    );
+    expect(parts?.pill?.status).toBe('unconfirmed');
+    expect(parts?.update).toBe(update);
+  });
+
+  test('a stopped auto-merge on a behind branch keeps its Update beside Stopped', () => {
+    const update = { kind: 'open' as const, press: () => {} };
+    const parts = mergeParts(facts({ stopped: { ...stopped, update } }));
+    expect(parts?.pill?.status).toBe('stopped');
+    expect(parts?.update).toBe(update);
+  });
+
   test('draws no update beside a chip that has no offer', () => {
     expect(mergeParts(facts({ behind }))?.update).toBeUndefined();
   });

@@ -67,6 +67,7 @@ export type RowChipsPage = {
   isSettled: (item: PullRequestItem) => boolean;
   // The Update branch the Behind chip carries (#7280).
   rowUpdateBranchOffer: (item: PullRequestItem) => UpdateBranchOffer | null;
+  mergeBusy: (item: PullRequestItem) => boolean;
   fixRequested: (item: PullRequestItem) => boolean;
   // An Update branch is under way, so the checks on the row belong to the
   // head it replaces.
@@ -216,6 +217,10 @@ export function createRowChips(page: RowChipsPage) {
               answered: false,
               updateOffered: liveUpdateBranch(item),
             }).reason;
+      // Updating the branch is how to find out, so it stays beside the pill
+      // (#7280), as beside the Behind chip.
+      const update = !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
+      if (update) facts.update = update;
     }
     return facts;
   }
@@ -255,7 +260,8 @@ export function createRowChips(page: RowChipsPage) {
     facts: MergeFacts['behind'],
     item: PullRequestItem,
   ): MergeFacts['behind'] {
-    const update = facts && page.rowUpdateBranchOffer(item);
+    const update =
+      facts && !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
     return update ? { ...facts, update } : facts;
   }
 
@@ -264,9 +270,11 @@ export function createRowChips(page: RowChipsPage) {
   function stoppedFacts(item: PullRequestItem): MergeFacts['stopped'] {
     if (rowState(item).chip !== 'stopped' || !item.autoMerge) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
+    const update = !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
     return {
       reason: autoMergeWording(item.autoMerge.message, item.forge),
       id,
+      ...(update ? { update } : {}),
     };
   }
 
