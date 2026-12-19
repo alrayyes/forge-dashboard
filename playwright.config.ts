@@ -372,6 +372,7 @@ const singleUserSpecs = [
   '**/pull-request-rows-live.spec.ts',
   '**/issue-rows-live.spec.ts',
   '**/issue-rows-references.spec.ts',
+  '**/row-references-height.spec.ts',
   '**/main-branch-snapshot-runs.spec.ts',
   '**/settings-mcp-help.spec.ts',
   '**/csp-img-src.spec.ts',
