@@ -77,6 +77,41 @@ describe('a Behind chip with an Update branch offer', () => {
     const id = button?.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(id)?.textContent).toBe('The forge is busy.');
   });
+
+  // The capsule must not clip the reason that opens from its info button
+  // (#5883, #7280): every point of the open tip that is on screen paints the
+  // tip, and the tip is whole inside the viewport.
+  test("a locked offer's reason opens from its info button, whole and unclipped by the capsule", async () => {
+    await page.viewport(390, 844);
+    const reason = 'Wait for the runs to start, then update the branch.';
+    const host = await draw({ kind: 'locked', reason });
+    host.style.cssText = 'padding: 24px 0 0 160px';
+    const info = page.getByRole('button', {
+      name: 'Why Update branch is locked',
+    });
+    (info.element() as HTMLButtonElement).click();
+    await tick();
+    const tip = page
+      .getByRole('status')
+      .filter({ hasText: reason })
+      .element() as HTMLElement;
+    await expect.element(tip).toBeVisible();
+    const box = tip.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    const capsule = host.querySelector('.behind-widget') as HTMLElement;
+    expect(getComputedStyle(capsule).overflow).toBe('visible');
+    for (const fx of [0.05, 0.5, 0.95])
+      for (const fy of [0.15, 0.5, 0.85]) {
+        const hit = document.elementFromPoint(
+          box.left + box.width * fx,
+          box.top + box.height * fy,
+        );
+        expect(tip.contains(hit), `at ${fx}, ${fy}`).toBe(true);
+      }
+  });
 });
 
 test('a Behind chip with no offer is the chip alone', async () => {
