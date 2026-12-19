@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { chartHover, shareLabel } from "#lib/chart-hover.js";
+  import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -842,6 +842,22 @@
     .rank-label .forge-badge {
       margin-right: 6px;
     }
+    /* The hover label (#7422) takes the name's cell, flush right, so it sits
+       left of the count and never leaves the row. The name and count are
+       placed outright so the label does not push them to another cell. */
+    .rank-row .rank-label {
+      grid-area: 1 / 1;
+    }
+    .rank-row .rank-count {
+      grid-area: 1 / 2;
+    }
+    .rank-row [data-chart-label] {
+      position: static;
+      grid-area: 1 / 1;
+      justify-self: end;
+      max-width: 100%;
+      transform: none;
+    }
     .rank-track {
       grid-column: 1 / -1;
       height: 8px;
@@ -1330,10 +1346,18 @@
             id="repo-pr-ranking"
             role="list"
             aria-labelledby="repo-pr-ranking-heading"
+            data-chart
+            {@attach chartHover}
           >
             {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
               {@const parts = splitByList(pullsIn(entry))}
-              <li class="rank-row">
+              {@const share = openShareLabel(entry.count, prItems.length)}
+              <li
+                class="rank-row"
+                data-repo={entry.repo}
+                data-chart-row
+                aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+              >
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
@@ -1351,9 +1375,11 @@
                 <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
+                    data-chart-bar
                     style={`width: ${prRepoRanking.maxCount > 0 ? (entry.count / prRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
+                <span data-chart-label aria-hidden="true">{share}</span>
               </li>
             {/each}
           </ul>
@@ -1379,9 +1405,17 @@
             id="repo-issue-ranking"
             role="list"
             aria-labelledby="repo-issue-ranking-heading"
+            data-chart
+            {@attach chartHover}
           >
             {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <li class="rank-row">
+              {@const share = openShareLabel(entry.count, issueItems.length)}
+              <li
+                class="rank-row"
+                data-repo={entry.repo}
+                data-chart-row
+                aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+              >
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
@@ -1392,9 +1426,11 @@
                 <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
+                    data-chart-bar
                     style={`width: ${issueRepoRanking.maxCount > 0 ? (entry.count / issueRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
+                <span data-chart-label aria-hidden="true">{share}</span>
               </li>
             {/each}
           </ul>

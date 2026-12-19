@@ -12,3 +12,13 @@ its rows, Home and End jump to the first and last, and Escape hides the label.
 
 A screen reader reads each row with its share, and each chart's table has a
 **Share** column.
+
+The **Time to close** and **CI status** charts behave the same way: the same
+hover, tap and keyboard controls, and the same **Share** column in their
+tables. On Time to close the label is the running total, such as "81% within 3
+days".
+
+The two **Busiest repos** lists work like this too, with one difference. Their
+label gives the repo's share of everything open in that list, such as "31% of
+39 open", and it sits beside the count. They have no table, so a screen reader
+hears the same share when it reads the row.
