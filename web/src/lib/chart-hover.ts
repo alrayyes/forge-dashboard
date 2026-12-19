@@ -40,6 +40,13 @@ export function openShareLabel(count: number, total: number): string {
   return `${percentOf(count, total)}% of ${total} open`;
 }
 
+// A rate limit row's label gives how much of the budget is left. A count past
+// its limit means the limit is not this budget's (see budgetLeftText), so it
+// stops at 100%.
+export function leftShareLabel(remaining: number, limit: number): string {
+  return `${Math.min(100, percentOf(remaining, limit))}% left`;
+}
+
 const STEPS: Record<string, number> = {
   ArrowDown: 1,
   ArrowRight: 1,
@@ -47,7 +54,12 @@ const STEPS: Record<string, number> = {
   ArrowLeft: -1,
 };
 
-export function chartHover(chart: HTMLElement): () => void {
+// `onShow` hears each change of the shown row, or null when none is, for a
+// chart whose figures follow its rows (Closed per day).
+export function chartHover(
+  chart: HTMLElement,
+  onShow?: (row: HTMLElement | null) => void,
+): () => void {
   const rows = [...chart.querySelectorAll<HTMLElement>('[data-chart-row]')];
   // The pointer's row wins over the keyboard's while it is there.
   let pointed: HTMLElement | null = null;
@@ -81,6 +93,7 @@ export function chartHover(chart: HTMLElement): () => void {
     for (const row of rows) row.toggleAttribute('data-active', row === active);
     chart.toggleAttribute('data-showing', active !== null);
     if (active) place(active);
+    onShow?.(active);
   }
 
   function tabStop(stop: HTMLElement) {

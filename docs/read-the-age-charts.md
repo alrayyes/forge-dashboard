@@ -18,6 +18,16 @@ hover, tap and keyboard controls, and the same **Share** column in their
 tables. On Time to close the label is the running total, such as "81% within 3
 days".
 
+The **API rate limits** list is one chart too, with a row for each budget a
+forge reports. Its label says how much of the budget is left, such as "84%
+left". A screen reader hears the forge, the count, and that share when it reads
+the row.
+
+The **Closed per day** chart has no label. Point at a day, tap it, or move to it
+with the arrow keys, and the date and count over the chart show that day. The
+other bars fade. Move away, or press Escape, and they go back to the day the
+Previous day and Next day buttons picked, which starts as today.
+
 The two **Busiest repos** lists work like this too, with one difference. Their
 label gives the repo's share of everything open in that list, such as "31% of
 39 open", and it sits beside the count. They have no table, so a screen reader
