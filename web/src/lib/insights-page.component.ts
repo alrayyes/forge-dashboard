@@ -1354,3 +1354,147 @@ test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from 
     'Rate limit exceeded',
   );
 });
+
+// ---- CI status hover and focus (#7422) ----
+
+const ciRows = [
+  ...[1, 2, 3, 4].map((n) => pull('foundry', n, { ci: 'success' })),
+  ...[5, 6].map((n) => pull('foundry', n, { ci: 'failure' })),
+  ...[7, 8].map((n) => pull('foundry', n, { ci: 'pending' })),
+];
+const ciRow = (state: string) =>
+  document.querySelector<HTMLElement>(
+    `#ci-status-chart [data-ci-status="${state}"]`,
+  ) as HTMLElement;
+const ciOpacity = (state: string) =>
+  getComputedStyle(
+    ciRow(state).querySelector('[data-chart-bar]') as HTMLElement,
+  ).opacity;
+
+async function openCi(width = 1280) {
+  await open({ pullRequests: ciRows, issues: [pull('foundry', 9)], width });
+  await expect
+    .poll(() => all('#ci-status-chart [data-chart-row]').length)
+    .toBe(6);
+}
+
+test('pointing at a CI status row shows its share and fades only the other bars', async () => {
+  await openCi();
+  expect(shownLabels()).toEqual([]);
+
+  await userEvent.hover(ciRow('failure'));
+
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+  await expect.poll(() => ciOpacity('success')).toBe('0.4');
+  expect(ciOpacity('failure')).toBe('1');
+  for (const text of ciRow('success').querySelectorAll('span'))
+    expect(getComputedStyle(text).opacity).toBe('1');
+
+  await userEvent.unhover(ciRow('failure'));
+  await expect.poll(shownLabels).toEqual([]);
+  await expect.poll(() => ciOpacity('success')).toBe('1');
+});
+
+test('CI status is one named tab stop with arrows and Escape', async () => {
+  await openCi();
+  const chart = document.getElementById('ci-status-chart') as HTMLElement;
+  expect(chart.getAttribute('role')).toBe('group');
+  expect(chart.getAttribute('aria-label')).toBe('CI status');
+  const stops = () =>
+    all('#ci-status-chart [data-chart-row]').filter(
+      (row) => row.tabIndex === 0,
+    );
+  await expect.poll(() => stops().length).toBe(1);
+
+  ciRow('success').focus();
+  await expect.poll(shownLabels).toEqual(['4 of 8 · 50%']);
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(ciRow('failure'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(ciRow('none'));
+  await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
+
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('a tap shows a CI status label and a tap elsewhere clears it', async () => {
+  await openCi(390);
+  const tap = (target: Element) => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerup'])
+      target.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: 'touch' }),
+      );
+    target.dispatchEvent(
+      new PointerEvent('pointerleave', { pointerType: 'touch' }),
+    );
+  };
+  tap(ciRow('pending'));
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+  tap(document.querySelector('h1') as Element);
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('CI status rows say their share, the table has a share column, and the count links stay', async () => {
+  await openCi();
+  expect(ciRow('failure').getAttribute('aria-label')).toBe(
+    'Failing: 2 of 8 · 25%',
+  );
+  expect(all('#ci-status-table thead th').map((th) => th.textContent)).toEqual([
+    'Status',
+    'Count',
+    'Share',
+  ]);
+  expect(
+    all('#ci-status-table tbody tr:nth-child(2) td').map(
+      (td) => td.textContent,
+    ),
+  ).toEqual(['Failing', '2', '25%']);
+  const chart = document.getElementById('ci-status-chart') as HTMLElement;
+  // Nothing a keyboard can reach is hidden from a screen reader.
+  for (const hidden of chart.querySelectorAll('[aria-hidden]'))
+    expect(
+      hidden.querySelector('a, button, [tabindex]'),
+      hidden.className,
+    ).toBeNull();
+  // A count link is its own stop, and reaching it shows its row's label.
+  const link = ciRow('failure').querySelector('a') as HTMLAnchorElement;
+  expect(link.getAttribute('href')).toContain('ci=failing');
+  link.focus();
+  await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
+});
+
+test.each([
+  [390, 'light'],
+  [390, 'dark'],
+  [768, 'light'],
+  [768, 'dark'],
+  [1280, 'light'],
+  [1280, 'dark'],
+])(
+  'a shown CI status label stays in its row and is clean in axe at %ipx in %s',
+  async (width, theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await openCi(width);
+      for (const state of ['success', 'failure', 'none']) {
+        const row = ciRow(state);
+        row.focus();
+        await expect.poll(() => shownLabels().length).toBe(1);
+        const outer = row.getBoundingClientRect();
+        const inner = labelOf(row).getBoundingClientRect();
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+        expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
