@@ -45,6 +45,7 @@
   import { stopPageInOrder } from "#lib/wire-teardown-steps.js";
   import { createBoardState } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
+  import { createDialogHooks } from "#lib/wire-dialog-hooks.js";
   import { wireRowCells } from "#lib/wire-row-cells.js";
   import {
     wireActionRefusal,
@@ -59,17 +60,8 @@
   import { wireRowsFiltersBoards } from "#lib/wire-rows-filters-boards.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
-  import PullRequestDetailsDialog, {
-    type DetailsChrome,
-  } from "#lib/PullRequestDetailsDialog.svelte";
+  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { probeReference } from "#lib/reference-probe.js";
-  import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
-  import {
-    ADDRESS_CANDIDATES,
-    createFocusChain,
-    POPUP_CANDIDATES,
-  } from "#lib/address-focus.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -96,17 +88,11 @@
 
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
-  import { type RunFacts } from "#lib/check-feed.js";
   import * as Filters from "#lib/filters.js";
-  import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
-  import { setLiveFolds } from "#lib/nav-counts.svelte.js";
 
-  import {
-    firstRefreshLoading,
-    firstRefreshPending,
-  } from "#lib/first-refresh.js";
+  import { firstRefreshLoading } from "#lib/first-refresh.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     EarlierDataNotice,
@@ -128,80 +114,28 @@
   } from "#lib/features/rows/index.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
-    interpretActionFailure,
-    readActionFailure,
-  } from "#lib/action-error.js";
-  import {
-    findAddressedIssue,
-    missingIssueNote,
-    parseIssueAddress,
-  } from "#lib/closing-issues.js";
-  import {
-    type IncomingRows,
-    type ItemReference,
-    incomingRows,
-    mergeRows,
-    type OutgoingRows,
-    outgoingRows,
-    rowsOf,
-  } from "#lib/issue-references.js";
-  import {
-    linkedFold,
-    withBoardState,
-    linkedPillId,
-    missingNote,
-    parsePullRequestAddress,
-  } from "#lib/linked-pull-requests.js";
-  import {
     HiddenPanel,
     HiddenPulls,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { createIdScope } from "#lib/id-scope.js";
-  import { chromeIsCurrent } from "#lib/dialog-chrome.js";
-  import { footerOrder } from "#lib/footer-order.js";
-  import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
   import { rerunBlockedLock } from "#lib/forge-lock.js";
-  import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
-  import type { Loose } from "#lib/data/api.js";
 
-  import { liveFacts } from "#lib/forge-starting.js";
   import type { Schema } from "#lib/data/api.js";
   import {
-    type QueuedActionItem,
     type PullRequestItem,
     type IssueItem,
     type Forge,
     type DashboardSnapshot,
-    type Board,
   } from "#lib/data/wire.js";
   import { prKey } from "#lib/data/pull-key.js";
-  import { createPopupLinks } from "#lib/popup-links.js";
-  import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
-  import {
-    drawNow,
-    el,
-    markPending,
-    isPending,
-    drawnFallback,
-    onPhone,
-  } from "#lib/ui/dom.js";
+  import { drawNow, onPhone } from "#lib/ui/dom.js";
   import {
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
     retryRefresh,
   } from "#lib/features/actions/index.js";
-  import {
-    reopenButtonId,
-    type ReadOnlyPull,
-    noOutgoing,
-    attributesSignature,
-    labelsOf,
-    addressFocus,
-    dropFromAddress,
-  } from "#lib/features/details/index.js";
   import {
     RERUN_HOLD_MS,
     postRerunChecks,
@@ -232,40 +166,9 @@
   let bulkButtons = $state<BulkButtons>();
   // Made by initDashboard, which knows the rows.
   let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
-  // The dialog's hooks into the board, set once the board exists below.
-  let escapeDetails: () => boolean = () => false;
-  let detailsClosed: () => void = () => {};
-  // Draws an issue dialog's header status once its details say whether the
-  // forge has the issue closed. Set once the board exists below.
-  let issueStateShown: (closed: boolean, reasons: boolean) => void = () => {};
-  // The dialog opened as an issue found a pull request (#4188): the issue's
-  // own actions and state go. Set once the board exists below.
-  let pullRequestFound: () => void = () => {};
-  // An issue's details listed what refers to it (#4271). Set once the board
-  // exists below.
-  let issueReferencesRead: (references: ItemReference[]) => void = () => {};
-  let foundReferencesRead: (
-    item: { forge: string; repo: string; number: number },
-    references: ItemReference[],
-  ) => void = () => {};
-  // A reference in the dialog's text was clicked (#3744), and whether the
-  // dashboard tracks a repository. Set once the board exists below.
-  let referenceFollowed: (
-    ref: {
-      forge: string;
-      repo: string;
-      number: number;
-      url: string;
-      untracked?: boolean;
-    },
-    triggerId: string,
-  ) => boolean = () => false;
-  let referenceWarmed: (ref: {
-    forge: string;
-    repo: string;
-    number: number;
-  }) => void = () => {};
-  let repoTracked: (forge: string, repo: string) => boolean = () => false;
+  // The dialog's hooks into the board; connected once the board exists below.
+  const { hooks: dialogHooks, connect: connectDialogHooks } =
+    createDialogHooks();
 
   // The latest the server said, written by one handler
   // (data/dashboard-store.svelte.ts). The markup below draws from it.
@@ -404,15 +307,10 @@
       ciPillProps,
       conflictReasonId,
       conflictReasonOf,
-      conflictFacts,
       mergeFacts,
       stoppedFacts,
-      behindPill,
       claimedChip,
-      conflictBlockShown,
-      autoMergePill,
       attributeChips,
-      statusShown,
       statusModel,
       stateClaim,
       claimed,
@@ -446,114 +344,108 @@
       cancelOpen: (pr) => cancelOpen(pr),
       enableOffered: (pr) => rowEnableOffer(pr) !== null,
     });
-    const { rowWaitOf, mergeWaitOf } = waits;
+    const { rowWaitOf } = waits;
 
-    const {
-      boardDialog,
-      dialogFollow,
-      headerParts,
-      dialogHeader,
-      reruns,
-      following,
-    } = wireDetailsDialog({
-      dialog: () => detailsDialog,
-      // The cells of the dialog's footer; each is made further down.
-      footerCells: {
-        merge: (item) => {
-          const mergeNow = mergeOffer(item);
-          return mergeNow ? footerButtons.merge(mergeNow) : null;
-        },
-        updateBranch: (item) => updateBranchActionCell(item),
-        dependabotRebase: (item) => statusFix.dependabotCell(item),
-        hasAction: (item, action) => !!findAction(item, action),
-        dependabotRecreate: (item) => dependabotActionButton(item, "recreate"),
-        renovateRebase: (item) => renovateRebaseActionCell(item),
-        cancelRenovateRebase: (item) => cancelRenovateRebaseCell(item),
-        queueCell: (item) => queueActionCell(item),
-        liveQueued: (queued) => queuedCancel.live(queued),
-        cancelQueued: (item, q, text) => queuedCancelButton(item, q, text),
-        verbs: QUEUE_VERBS,
-        hideCells: (item) => hideActionCells(item),
-      },
-      boardDialog: {
-        find: (key) => prBoard.find(key) as PullRequestItem | undefined,
-        scoped: (build) => ids.scoped(build),
-        offersAutoMerge: (item) => !!dialogOffer(item, mergeState[prKey(item)]),
-        chrome: {
-          option: (item) => autoUpdate.option(item),
-          autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
-          inlineLines: (key) => feedbackUI.inlineLines(key),
-        },
-        footer: {
-          isSettled: (item) => isSettled(item),
-          settledBadge: (item) => mergeActionCell(item),
-          primary: (item) => primaryAction(item)?.action,
-          close: (item) => closeActionCell(item),
-          dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
-        },
-        buttons: { settle: (drawn) => footerButtons.settle(drawn) },
-        reopen: {
-          get feedback() {
-            return feedback;
+    const { boardDialog, dialogFollow, headerParts, reruns, following } =
+      wireDetailsDialog({
+        dialog: () => detailsDialog,
+        // The cells of the dialog's footer; each is made further down.
+        footerCells: {
+          merge: (item) => {
+            const mergeNow = mergeOffer(item);
+            return mergeNow ? footerButtons.merge(mergeNow) : null;
           },
-          failAction: (...args) => failAction(...args),
-          ref: (item) => actionRef(item),
-          context: (item, key, action) => detailsContext(item, key, action),
-          rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
-          restore: (item) => prRows.restoreReopened(item),
-          refresh: () => reads.refreshBoard(),
+          updateBranch: (item) => updateBranchActionCell(item),
+          dependabotRebase: (item) => statusFix.dependabotCell(item),
+          hasAction: (item, action) => !!findAction(item, action),
+          dependabotRecreate: (item) =>
+            dependabotActionButton(item, "recreate"),
+          renovateRebase: (item) => renovateRebaseActionCell(item),
+          cancelRenovateRebase: (item) => cancelRenovateRebaseCell(item),
+          queueCell: (item) => queueActionCell(item),
+          liveQueued: (queued) => queuedCancel.live(queued),
+          cancelQueued: (item, q, text) => queuedCancelButton(item, q, text),
+          verbs: QUEUE_VERBS,
+          hideCells: (item) => hideActionCells(item),
         },
-      },
-      header: {
-        ciPillProps,
-        mergeFacts,
-        attributeChips,
-        claimedChip,
-        statusModel,
-        // Built in the dialog's scope, so the ids are the ones the footer's
-        // buttons are described by (#4531).
-        inDialogScope: <T,>(build: () => T): T => ids.scoped(build),
-        isSettled: (item) => isSettled(item),
-        claimed: (pill, item) => claimed(pill, item),
-        armedChipOf: (item) => armedChipOf(item),
-        hasAutoMergeSwitch: (item) =>
-          !!dialogOffer(item, mergeState[prKey(item)]),
-      },
-      reruns: {
-        holdMs: RERUN_HOLD_MS,
-        pulls: () => dashboard.pulls,
-        post: postRerunChecks,
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        blockedLock: (item) => rerunBlockedLock(item),
-        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
-        markSent: (key) => bulkActions.markSent("rerun", key),
-        redraw: (key) => {
-          pullChecks.syncRerun(key);
-          keepFocusAcross(renderPRBoard);
+        boardDialog: {
+          find: (key) => prBoard.find(key) as PullRequestItem | undefined,
+          scoped: (build) => ids.scoped(build),
+          offersAutoMerge: (item) =>
+            !!dialogOffer(item, mergeState[prKey(item)]),
+          chrome: {
+            option: (item) => autoUpdate.option(item),
+            autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
+            inlineLines: (key) => feedbackUI.inlineLines(key),
+          },
+          footer: {
+            isSettled: (item) => isSettled(item),
+            settledBadge: (item) => mergeActionCell(item),
+            primary: (item) => primaryAction(item)?.action,
+            close: (item) => closeActionCell(item),
+            dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
+          },
+          buttons: { settle: (drawn) => footerButtons.settle(drawn) },
+          reopen: {
+            get feedback() {
+              return feedback;
+            },
+            failAction: (...args) => failAction(...args),
+            ref: (item) => actionRef(item),
+            context: (item, key, action) => detailsContext(item, key, action),
+            rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+            restore: (item) => prRows.restoreReopened(item),
+            refresh: () => reads.refreshBoard(),
+          },
         },
-        dismissed: () => renderPRBoard(),
-        announce: (message) => feedback.announce(message),
-      },
-      following: {
-        dashboard,
-        pullsView,
-        search: window.location.search,
-        linkedCi: (...args) => linkedCi(...args),
-        hidden: hiddenPulls,
-        announce: (text) => feedback.announce(text),
-        refresh: () => reads.refreshNow(),
-        locks: {
-          proactiveActionLockReason: ({ forge }) =>
-            locks.proactiveActionLockReason({ forge }),
-          rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+        header: {
+          ciPillProps,
+          mergeFacts,
+          attributeChips,
+          claimedChip,
+          statusModel,
+          // Built in the dialog's scope, so the ids are the ones the footer's
+          // buttons are described by (#4531).
+          inDialogScope: <T,>(build: () => T): T => ids.scoped(build),
+          isSettled: (item) => isSettled(item),
+          claimed: (pill, item) => claimed(pill, item),
+          armedChipOf: (item) => armedChipOf(item),
+          hasAutoMergeSwitch: (item) =>
+            !!dialogOffer(item, mergeState[prKey(item)]),
         },
-      },
-    });
-    const { detailsStatus, dialogStatus } = dialogHeader;
+        reruns: {
+          holdMs: RERUN_HOLD_MS,
+          pulls: () => dashboard.pulls,
+          post: postRerunChecks,
+          proactiveLock: (item) => locks.proactiveActionLockReason(item),
+          blockedLock: (item) => rerunBlockedLock(item),
+          lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
+          markSent: (key) => bulkActions.markSent("rerun", key),
+          redraw: (key) => {
+            pullChecks.syncRerun(key);
+            keepFocusAcross(renderPRBoard);
+          },
+          dismissed: () => renderPRBoard(),
+          announce: (message) => feedback.announce(message),
+        },
+        following: {
+          dashboard,
+          pullsView,
+          search: window.location.search,
+          linkedCi: (...args) => linkedCi(...args),
+          hidden: hiddenPulls,
+          announce: (text) => feedback.announce(text),
+          refresh: () => reads.refreshNow(),
+          locks: {
+            proactiveActionLockReason: ({ forge }) =>
+              locks.proactiveActionLockReason({ forge }),
+            rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+          },
+        },
+      });
     const {
       followIssueDialog,
       followReadOnlyPull,
-      followIssueFromDialog,
       followReference,
       trackedRepo,
       openIssueDialog,
@@ -562,12 +454,6 @@
       openLinkedPullRequest,
       milestoneOpens,
     } = following;
-    referenceWarmed = following.warm;
-    issueStateShown = following.stateShown;
-    issueReferencesRead = following.referencesRead;
-    foundReferencesRead = following.foundRead;
-    pullRequestFound = following.pullRequestFound;
-
     // An armed confirm in the footer ends on the first Escape, and goes with the
     // dialog when it closes.
     const dialogHandlers = wireDialogHandlers({
@@ -577,10 +463,10 @@
       confirmArm: () => confirmArm,
       renderPRBoard: () => renderPRBoard(),
     });
-    escapeDetails = dialogHandlers.escapeDetails;
-    referenceFollowed = followReference;
-    repoTracked = trackedRepo;
-    detailsClosed = dialogHandlers.detailsClosed;
+    connectDialogHooks({
+      following: { ...following, followReference, trackedRepo },
+      handlers: dialogHandlers,
+    });
 
     // Building a row must not read layout: a read there lays the page out in
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
@@ -615,10 +501,7 @@
       cancelOpen,
       dialogOffer,
       closeState,
-      recreateState,
       confirmArm,
-      armConfirm,
-      dropWithItsRow,
       rowCloseOffer,
       closeActionCell,
       closeStepShown,
@@ -1417,16 +1300,18 @@
 <!-- Pull request rows and issue rows both open it. -->
 <PullRequestDetailsDialog
   bind:this={detailsDialog}
-  onEscape={() => escapeDetails()}
-  onClosed={() => detailsClosed()}
-  onIssueState={(closed, reasons) => issueStateShown(closed, reasons)}
-  onPullRequestFound={() => pullRequestFound()}
-  onReferences={(references) => issueReferencesRead(references)}
+  onEscape={() => dialogHooks.escapeDetails()}
+  onClosed={() => dialogHooks.detailsClosed()}
+  onIssueState={(closed, reasons) =>
+    dialogHooks.issueStateShown(closed, reasons)}
+  onPullRequestFound={() => dialogHooks.pullRequestFound()}
+  onReferences={(references) => dialogHooks.issueReferencesRead(references)}
   onFoundReferences={(item, references) =>
-    foundReferencesRead(item, references)}
-  onReference={(ref, triggerId) => referenceFollowed(ref, triggerId)}
-  onWarmReference={(ref) => referenceWarmed(ref)}
-  trackedRepo={(forge, repo) => repoTracked(forge, repo)}
+    dialogHooks.foundReferencesRead(item, references)}
+  onReference={(ref, triggerId) =>
+    dialogHooks.referenceFollowed(ref, triggerId)}
+  onWarmReference={(ref) => dialogHooks.referenceWarmed(ref)}
+  trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
 />
 
 {#if pullsView}
