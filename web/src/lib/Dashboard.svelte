@@ -36,7 +36,9 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
+  import { wireBanners } from "#lib/wire-banners.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
+  import { wirePageClock } from "#lib/wire-page-clock.js";
   import { createBoardState, wireBoards } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
@@ -116,15 +118,12 @@
   } from "#lib/first-refresh.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
-    createBannerDraws,
     EarlierDataNotice,
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    createUpdatingBanner,
     UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
-  import { onServiceStatus, servicePhase } from "#lib/service-status.svelte.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
 
@@ -199,8 +198,6 @@
   import type { Loose } from "#lib/data/api.js";
 
   import { liveFacts } from "#lib/forge-starting.js";
-  import { onTimezoneChange } from "#lib/time.svelte.js";
-  import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import type { Schema } from "#lib/data/api.js";
   import {
     type QueuedActionItem,
@@ -255,7 +252,7 @@
     createRowFolds,
     rowFoldsPage,
   } from "#lib/features/pipeline/index.js";
-  import { QUEUE_VERBS, refreshResetTexts } from "#lib/features/queue/index.js";
+  import { QUEUE_VERBS } from "#lib/features/queue/index.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button) —
@@ -384,41 +381,25 @@
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
       holds.pointer.scrolledTo(y),
     );
-    // What the banners are told, and the re-enable at a rate limit's reset.
+    // What the banners are told, the re-enable at a rate limit's reset and the
+    // calm "Updating" banner, in wire-banners.ts.
     const {
       renderEarlierData,
       rateLimitsRead,
       showError,
       clearError,
       stop: stopBanners,
-    } = createBannerDraws(banners, {
-      said: dashboard,
-      listsPulls: () => !!document.getElementById("pr-rows"),
-      pulls: () => prShown.items,
-      draw: drawNow,
+      updating,
+    } = wireBanners({
+      dashboard,
+      banners,
+      drawNow,
       destroyed,
+      pulls: () => prShown.items,
       lockStates: () => locks.stateMaps(),
       redrawRows: () => renderPRBoard(),
       read: () => feed.read(true),
-      resetDone: () =>
-        feedback.notify({
-          title: "Rate limit",
-          message: "Rate limit reset, actions available again",
-          announce: "Rate limit reset, actions available again",
-        }),
-    });
-    // The calm "Updating" banner: its rows are drawn again when it comes or goes,
-    // since their actions are paused while it shows.
-    const updating = createUpdatingBanner({
-      firstRefreshDone: () => firstRefresh.done,
-      phase: servicePhase,
-      banner: () => banners.error,
-      setBanner: (banner) => (banners.error = banner),
-      redraw: (changed) => {
-        if (destroyed()) return;
-        drawNow();
-        if (changed) renderPRBoard();
-      },
+      notify: (notice) => feedback.notify(notice),
     });
     // The board's first read, poll, forced refreshes and stream, and the drafts
     // choice each read carries. Not every request is here: a merge with an
@@ -1356,15 +1337,17 @@
       renderBoth,
     });
 
-    // The status resource names the phase, so Starting up shows at once.
-    const stopServiceStatus = onServiceStatus(() => updating.sync());
-
-    const stopTick = pageSubscriptions.everySecond([
-      () => feedbackUI.tick(),
-      () => refreshResetTexts(document),
-      // The earlier-data notice's age counts.
+    // The status resource, the once-a-second redraws and the time zone, in
+    // wire-page-clock.ts. The zone's redraw is subscribed here, ahead of the
+    // first snapshot and read: nothing between sets a zone, and it draws nothing
+    // before the first snapshot has landed.
+    const { stopServiceStatus, stopTick, stopTimezone } = wirePageClock({
+      dashboard,
+      updating,
+      feedbackUI,
       renderEarlierData,
-    ]);
+      renderPRBoard,
+    });
 
     // ---- queued actions (#680, #714) ----
 
@@ -1415,13 +1398,6 @@
       dashboard.apply(data, snapshotPage),
     );
     reads.start();
-
-    const stopTimezone = pageSubscriptions.redrawOnTimezoneChange({
-      subscribe: onTimezoneChange,
-      generatedAt: () => dashboard.generatedAt,
-      renderBanner: renderEarlierData,
-      renderBoard: renderPRBoard,
-    });
 
     return teardown({
       beforeAbort: [() => following.destroy(), stopServiceStatus],
