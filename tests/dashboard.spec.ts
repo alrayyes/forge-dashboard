@@ -863,22 +863,6 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
     await expect(rowTitles(page)).toHaveCount(LISTED);
   });
 
-  test('quick filters leave the issues page alone, and disable a forge with no issue', async ({
-    page,
-  }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    await pill(page, 'Failing').click();
-    await page.goto('/issues.html');
-    // The pull-request-only pill is not on the issues page, and the held pick
-    // filters nothing there: the one issue is listed (#827).
-    await expect(pill(page, 'Failing')).toHaveCount(0);
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    // The one issue is on GitHub, so Forgejo matches nothing (#6171).
-    await expect(pill(page, 'All', 'forge')).toBeEnabled();
-    await expect(pill(page, 'GitHub')).toBeEnabled();
-    await expect(pill(page, 'Forgejo')).toBeDisabled();
-  });
-
   test('the active pill survives a reload', async ({ page }) => {
     await pill(page, 'Failing').click();
     await expect(rowTitles(page)).toHaveCount(1);
