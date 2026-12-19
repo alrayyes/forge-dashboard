@@ -1383,9 +1383,9 @@
   }
   /* Room for the skeleton and the content alike, and a dialog pinned to the
      top, so neither the swap nor a body that grows moves the header (#4194).
-     A window too short for it scrolls the body inside the dialog. A phone's
-     dialog already fills the screen. */
-  @media (width > 480px) {
+     A window too short for it scrolls the body inside the dialog. The phone
+     sheet below already fills the screen. */
+  @media (width > 760px) and (min-height: 501px) {
     .details-dialog[open] {
       margin: 4vh auto auto;
       margin-top: 4dvh;
@@ -1526,7 +1526,10 @@
     }
   }
 
-  @media (width <= 480px) {
+  /* The phone sheet (#6180): below 761px, the app's phone cut, and on a short
+     screen whatever its width, so a phone held sideways (about 844x390) gets
+     the sheet and not a dialog in a sliver of window. */
+  @media (width <= 760px), (max-height: 500px) {
     .details-dialog {
       width: 100vw;
       height: 100vh;
@@ -1545,9 +1548,13 @@
     }
     /* A sticky footer: the actions at the bottom where a thumb reaches. */
     .details-footer {
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+  }
+  @media (width <= 480px) {
+    .details-footer {
       flex-direction: column;
       align-items: stretch;
-      padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
   }
 </style>
