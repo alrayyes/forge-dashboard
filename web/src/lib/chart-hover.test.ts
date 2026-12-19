@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { labelLeft, shareLabel } from './chart-hover';
+import { labelLeft, openShareLabel, shareLabel } from './chart-hover';
 
 describe('where a chart row label goes', () => {
   test('after the end of the bar when it fits in the track', () => {
@@ -27,5 +27,15 @@ describe('the share a row label adds', () => {
 
   test('is 0% with nothing to share', () => {
     expect(shareLabel(0, 0)).toBe('0 of 0 · 0%');
+  });
+});
+
+describe('the share a busiest repo row adds', () => {
+  test('puts the rounded percentage first and the open total after it', () => {
+    expect(openShareLabel(12, 39)).toBe('31% of 39 open');
+  });
+
+  test('is 0% with nothing open', () => {
+    expect(openShareLabel(0, 0)).toBe('0% of 0 open');
   });
 });

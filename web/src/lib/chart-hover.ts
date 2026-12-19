@@ -28,9 +28,16 @@ export function labelLeft({
   return track - label;
 }
 
+const percentOf = (count: number, total: number) =>
+  total > 0 ? Math.round((count / total) * 100) : 0;
+
 export function shareLabel(count: number, total: number): string {
-  const percent = total > 0 ? Math.round((count / total) * 100) : 0;
-  return `${count} of ${total} · ${percent}%`;
+  return `${count} of ${total} · ${percentOf(count, total)}%`;
+}
+
+// A busiest repo's row already shows its count, so its label gives the share.
+export function openShareLabel(count: number, total: number): string {
+  return `${percentOf(count, total)}% of ${total} open`;
 }
 
 const STEPS: Record<string, number> = {
