@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import {
   actionsFooter,
+  closeMenuItem,
   moreActions,
   openActionsDialog,
 } from './actions-dialog-helper';
@@ -135,12 +136,7 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
       page.getByRole('menuitem', { name: 'Hide this pull request' }),
     ).toBeVisible();
     await page.keyboard.press('Escape');
-    await footer
-      .getByRole('button', { name: 'Close pull request', exact: true })
-      .click();
-    await expect(
-      footer.getByRole('button', { name: /Confirm close/ }),
-    ).toBeVisible();
+    await expect(await closeMenuItem(page.getByRole('dialog'))).toBeVisible();
     await expect(
       await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

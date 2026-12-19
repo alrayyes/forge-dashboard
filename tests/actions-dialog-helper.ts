@@ -92,3 +92,28 @@ export async function openMoreActions(page: Page) {
   if ((await button.getAttribute('aria-expanded')) !== 'true')
     await button.click();
 }
+
+// A pull request's Close lives in the menu of the dialog's state pill, with no
+// confirm step (#7278). Opens the menu and chooses it.
+export async function closeFromPill(dialog: Locator): Promise<void> {
+  await dialog.locator('#details-state-pill').click();
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
+    .click();
+}
+
+// Opens the pill's menu and returns its Close item.
+export async function closeMenuItem(dialog: Locator): Promise<Locator> {
+  await dialog.locator('#details-state-pill').click();
+  return dialog.getByRole('menuitem', {
+    name: 'Close pull request',
+    exact: true,
+  });
+}
+
+// The pill's menu, opened. A dialog whose Close is locked or gone has no menu,
+// so the pill opens nothing.
+export async function openStateMenu(dialog: Locator): Promise<Locator> {
+  await dialog.locator('#details-state-pill').click();
+  return dialog.getByRole('menu');
+}

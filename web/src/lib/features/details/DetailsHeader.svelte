@@ -103,7 +103,7 @@
           they leave the page. -->
         <div
           class="details-status"
-          hidden={!!stateMenu}
+          hidden={!!stateMenu && !stateMenu.alongside}
           {@attach adopt(target.status.state)}
         ></div>
       {:else if !stateMenu && stateWord !== null}

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
   actionsFeedback,
   actionsFooter,
@@ -120,14 +120,21 @@ async function start(
 
 async function closeFromDialog(page: Page) {
   const dialog = await openActionsDialog(page.locator('#pr-rows .row').first());
-  const footer = actionsFooter(dialog);
-  await footer
-    .getByRole('button', { name: 'Close pull request', exact: true })
-    .click();
-  await footer
-    .getByRole('button', { name: 'Confirm close pull request?', exact: true })
+  await dialog.locator('#details-state-pill').click();
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
     .click();
   return dialog;
+}
+
+const snackbar = (dialog: Locator) => dialog.locator('.issue-snackbar');
+
+// The Closed pill's menu offers Reopen as well as the snackbar's Undo.
+async function reopenFromPill(dialog: Locator) {
+  await dialog.locator('#details-state-pill').click();
+  await dialog
+    .getByRole('menuitem', { name: 'Reopen pull request', exact: true })
+    .click();
 }
 
 async function expectNoViolations(page: Page) {
@@ -139,21 +146,17 @@ async function expectNoViolations(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-test('a close from the dialog keeps it open on the closed state, with Reopen focused', async ({
+test('a close from the dialog keeps it open on the closed state, with Undo focused', async ({
   page,
 }) => {
   await start(page);
   const dialog = await closeFromDialog(page);
-  const reopen = actionsFooter(dialog).getByRole('button', {
-    name: 'Reopen pull request',
-  });
+  const undo = snackbar(dialog).getByRole('button', { name: 'Undo' });
 
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.details-state')).toContainText('Closed');
-  await expect(dialog.locator('.details-closed')).toHaveText(
-    'Closed. Reopen it if that was a mistake.',
-  );
-  await expect(reopen).toBeFocused();
+  await expect(dialog.locator('#details-state-pill')).toHaveText(/Closed/);
+  await expect(snackbar(dialog)).toContainText('Closed #42');
+  await expect(undo).toBeFocused();
   await expect(
     actionsFooter(dialog).getByRole('button', { name: 'Close pull request' }),
   ).toHaveCount(0);
@@ -170,7 +173,7 @@ test('the closed state passes axe in light, dark and at 390px', async ({
 }) => {
   await start(page);
   const dialog = await closeFromDialog(page);
-  await expect(dialog.locator('.details-closed')).toBeVisible();
+  await expect(snackbar(dialog)).toBeVisible();
 
   await page.emulateMedia({ colorScheme: 'light' });
   await expectNoViolations(page);
@@ -185,17 +188,10 @@ test('Reopen puts the pull request back and the dialog returns to its normal sta
 }) => {
   const state = await start(page);
   const dialog = await closeFromDialog(page);
-  await actionsFooter(dialog)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
-  await expect(
-    actionsFooter(dialog).getByRole('button', {
-      name: 'Close pull request',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(dialog.locator('.details-closed')).toHaveCount(0);
+  await expect(dialog.locator('#details-state-pill')).toHaveText(/Open/);
+  await expect(snackbar(dialog)).toHaveCount(0);
   await expect(dialog.locator('.details-state')).not.toContainText('Closed');
   expect(state.posted).toEqual(['close', 'reopen']);
 
@@ -209,7 +205,7 @@ test('closing the dialog without reopening leaves the row off the board', async 
 }) => {
   await start(page);
   const dialog = await closeFromDialog(page);
-  await expect(dialog.locator('.details-closed')).toBeVisible();
+  await expect(snackbar(dialog)).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -229,22 +225,19 @@ test('a reopen the forge refuses says why and leaves no Reopen to press', async 
     },
   });
   const dialog = await closeFromDialog(page);
-  await actionsFooter(dialog)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
   await expect(dialog.locator('.details-closed')).toHaveText(
     "Closed. It can't be reopened from here.",
   );
-  await expect(actionsFeedback(dialog)).toContainText(
+  await expect(snackbar(dialog)).toContainText("Couldn't reopen #42: ");
+  await expect(snackbar(dialog)).toContainText(
     'restore the branch on the forge',
   );
   await expect(
-    actionsFeedback(dialog).getByRole('button', { name: /Copy/ }),
-  ).toBeVisible();
-  await expect(
-    actionsFooter(dialog).getByRole('button', { name: /Reopen/ }),
+    snackbar(dialog).getByRole('button', { name: 'Undo' }),
   ).toHaveCount(0);
+  await expect(dialog.getByRole('menuitem')).toHaveCount(0);
   await expect(dialog.getByRole('link', { name: /Open on/ })).toHaveCount(0);
   await expect(dialog.locator('a.ref-link')).toBeVisible();
   await expectNoViolations(page);
@@ -262,19 +255,17 @@ test('a reopen of a pull request that was merged meanwhile says so and leaves no
     },
   });
   const dialog = await closeFromDialog(page);
-  await actionsFooter(dialog)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
-  await expect(actionsFeedback(dialog)).toContainText(
+  await expect(snackbar(dialog)).toContainText(
     "It was merged in the meantime, so it can't be reopened.",
   );
   await expect(
-    actionsFooter(dialog).getByRole('button', { name: /Reopen/ }),
+    snackbar(dialog).getByRole('button', { name: 'Undo' }),
   ).toHaveCount(0);
 });
 
-test('a forge error on reopen shows its reason with Copy and keeps Reopen to try again', async ({
+test('a forge error on reopen shows its reason and the Closed pill still offers Reopen', async ({
   page,
 }) => {
   await start(page, {
@@ -286,17 +277,11 @@ test('a forge error on reopen shows its reason with Copy and keeps Reopen to try
     },
   });
   const dialog = await closeFromDialog(page);
-  await actionsFooter(dialog)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
-  await expect(actionsFeedback(dialog)).toContainText('gave no reason');
-  await expect(
-    actionsFeedback(dialog).getByRole('button', { name: /Copy/ }),
-  ).toBeVisible();
-  await expect(
-    actionsFooter(dialog).getByRole('button', { name: 'Reopen pull request' }),
-  ).toBeVisible();
+  await expect(snackbar(dialog)).toContainText('gave no reason');
+  await reopenFromPill(dialog);
+  await expect(snackbar(dialog)).toContainText('gave no reason');
 });
 
 test('a page refresh that fails after a good reopen is not shown as a failed reopen', async ({
@@ -304,21 +289,11 @@ test('a page refresh that fails after a good reopen is not shown as a failed reo
 }) => {
   const state = await start(page, { status: 204 }, { refreshFails: true });
   const dialog = await closeFromDialog(page);
-  await actionsFooter(dialog)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
-  await expect(
-    actionsFooter(dialog).getByRole('button', {
-      name: 'Close pull request',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(dialog.locator('.details-closed')).toHaveCount(0);
+  await expect(dialog.locator('#details-state-pill')).toHaveText(/Open/);
+  await expect(snackbar(dialog)).toHaveCount(0);
   await expect(actionsFeedback(dialog)).not.toContainText(/fail|retry/i);
-  await expect(
-    actionsFooter(dialog).getByRole('button', { name: /Retry|Reopen/ }),
-  ).toHaveCount(0);
   expect(state.posted).toEqual(['close', 'reopen']);
 });
 
@@ -328,9 +303,9 @@ test('a page refresh that fails after a good close still shows the closed state'
   const state = await start(page, { status: 204 }, { refreshFails: true });
   const dialog = await closeFromDialog(page);
 
-  await expect(dialog.locator('.details-closed')).toBeVisible();
+  await expect(snackbar(dialog)).toContainText('Closed #42');
   await expect(
-    actionsFooter(dialog).getByRole('button', { name: 'Reopen pull request' }),
+    snackbar(dialog).getByRole('button', { name: 'Undo' }),
   ).toBeVisible();
   await expect(actionsFeedback(dialog)).not.toContainText(/fail|retry/i);
   expect(state.posted).toEqual(['close']);

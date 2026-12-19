@@ -112,11 +112,13 @@ export function createCloseRun(page: {
     });
   }
 
-  function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
+  function doClose(item: PullRequestItem, confirmButton?: HTMLButtonElement) {
     const key = prKey(item);
     page.states[key] = { phase: 'closing' };
-    markPending(confirmButton, true);
-    confirmButton.textContent = 'Closing…';
+    if (confirmButton) {
+      markPending(confirmButton, true);
+      confirmButton.textContent = 'Closing…';
+    }
     const fkey = `close:${key}`;
     page.feedback.start({
       actionKey: fkey,

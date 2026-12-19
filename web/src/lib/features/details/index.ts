@@ -6,7 +6,6 @@
 export { default as AutomationCard } from './AutomationCard.svelte';
 export { createBoardDialog } from './board-dialog.js';
 export { createBoardFooterCells } from './board-footer-cells.js';
-export { closeSection } from './close-section.js';
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
 export { default as DetailsHeader } from './DetailsHeader.svelte';

@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
-  actionsFooter,
   closeActionsDialog,
+  closeFromPill,
   openActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -91,13 +91,7 @@ async function open(page: Page, width: number) {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(PRS.length);
   const row = page.locator('#pr-rows > .row').nth(1);
   const dialog = await openActionsDialog(row);
-  const footer = actionsFooter(dialog);
-  await footer
-    .getByRole('button', { name: 'Close pull request', exact: true })
-    .click();
-  await footer
-    .getByRole('button', { name: 'Confirm close pull request?' })
-    .click();
+  await closeFromPill(dialog);
   await closeActionsDialog(dialog);
   await expect(row.locator('.row-lock-cue')).toBeVisible();
 }

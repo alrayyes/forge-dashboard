@@ -5,6 +5,8 @@ import {
   actionsFooter,
   autoMergeSwitch,
   chooseFromMenu,
+  closeFromPill,
+  closeMenuItem,
   openActionsDialog,
   openMoreActions,
   viaActionsDialog,
@@ -128,19 +130,19 @@ const drivers: Driver[] = [
     pr: {},
     button: 'Close pull request',
     act: (row) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer
-          .getByRole('button', { name: 'Close pull request', exact: true })
-          .click();
-        await footer
-          .getByRole('button', { name: 'Confirm close pull request?' })
-          .click();
+      viaActionsDialog(row, async (_footer, dialog) => {
+        await closeFromPill(dialog);
       }),
-    find: async (row) =>
-      (await footerOf(row)).getByRole('button', {
+    // A locked Close stays in the footer; an unlocked one is in the pill's menu.
+    find: async (row) => {
+      const footer = await footerOf(row);
+      const locked = footer.getByRole('button', {
         name: 'Close pull request',
         exact: true,
-      }),
+      });
+      if ((await locked.count()) > 0) return locked;
+      return closeMenuItem(row.page().getByRole('dialog'));
+    },
   },
   {
     name: 'Update branch',

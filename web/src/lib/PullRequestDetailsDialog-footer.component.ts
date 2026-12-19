@@ -2,7 +2,6 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
-import { closeSection } from './features/details/index.js';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
@@ -92,7 +91,7 @@ function tallChrome() {
       first,
       button('Update branch'),
       button('Rebase'),
-      closeSection(button('Close', 'row-action close')),
+      button('Close', 'row-action close'),
     ],
   };
 }

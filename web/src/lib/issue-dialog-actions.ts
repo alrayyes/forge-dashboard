@@ -54,7 +54,13 @@ export type IssueActionsHost = {
 // An entry of the state pill's menu, and the menu itself. No menu means a pill
 // that opens nothing.
 export type StateItem = { id: string; label: string; run: () => void };
-export type StateMenu = { label: 'Open' | 'Closed'; items: StateItem[] };
+// alongside: the header's own status chips stay beside the pill, as a pull
+// request's CI and merge state do.
+export type StateMenu = {
+  label: 'Open' | 'Closed';
+  items: StateItem[];
+  alongside?: boolean;
+};
 
 type Reason = 'completed' | 'not_planned';
 

@@ -258,6 +258,8 @@ Releases and Bots pages](docs/use-the-releases-and-bots-pages.md), [filter pull
 requests by status](docs/filter-pull-requests-by-status.md), [when no pull
 request matches](docs/when-no-pull-request-matches.md) and [hide a pull
 request](docs/hide-a-pull-request.md).
+- [Close a pull request](docs/close-a-pull-request.md): from the pop-up's state
+  pill, with a comment if you like, and undo it.
 - [Pull request pages: how they work](docs/design/pull-request-pages.md): the
   long reference behind those pages.
 - [Read the Issues page](docs/read-the-issues-page.md), [read an issue's

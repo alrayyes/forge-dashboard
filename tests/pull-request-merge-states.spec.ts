@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   actionsFooter,
   closeActionsDialog,
+  closeMenuItem,
   openActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -153,12 +154,7 @@ test.describe('Merge states on a pull request row', () => {
       row.getByRole('button', { name: 'Close pull request', exact: true }),
     ).toHaveCount(0);
     const dialog = await openActionsDialog(row);
-    await expect(
-      actionsFooter(dialog).getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 
   // The page prints the reason it is given, whatever the state. These render
@@ -221,12 +217,7 @@ test.describe('Merge states on a pull request row', () => {
 
     // Close shares the dialog footer with the Hide items (#841).
     const dialog = await openActionsDialog(row);
-    await expect(
-      actionsFooter(dialog).getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(await closeMenuItem(dialog)).toBeVisible();
     await closeActionsDialog(dialog);
 
     await merge.click();
@@ -257,12 +248,7 @@ test.describe('Merge states on a pull request row', () => {
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
     const dialog = await openActionsDialog(row);
-    await expect(
-      actionsFooter(dialog).getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 
   for (const [name, overrides] of [

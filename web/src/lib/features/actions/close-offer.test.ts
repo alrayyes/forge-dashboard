@@ -35,3 +35,42 @@ test('Close is offered only when the server lists it', () => {
   const none = { ...item, allowedActions: [{ action: 'merge' }] };
   expect(closeWith({}).offer(none as unknown as PullRequestItem)).toBeNull();
 });
+
+test('in the dialog a press closes at once, with no confirm step (#7278)', () => {
+  const closed: PullRequestItem[] = [];
+  const armed: PullRequestItem[] = [];
+  const close = createCloseOffer({
+    states: {},
+    scope: () => 'details-',
+    proactiveLock: () => null,
+    arm: (pr: PullRequestItem) => armed.push(pr),
+    close: (pr: PullRequestItem) => closed.push(pr),
+  } as unknown as Parameters<typeof createCloseOffer>[0]);
+
+  const offer = close.offer(item);
+  if (offer?.kind !== 'open') throw new Error('expected an open offer');
+  offer.press({} as HTMLButtonElement);
+
+  expect(closed).toEqual([item]);
+  expect(armed).toEqual([]);
+});
+
+test('on a row a press still arms the confirm step', () => {
+  const closed: PullRequestItem[] = [];
+  const armed: PullRequestItem[] = [];
+  const close = createCloseOffer({
+    states: {},
+    scope: () => '',
+    proactiveLock: () => null,
+    arm: (pr: PullRequestItem) => armed.push(pr),
+    close: (pr: PullRequestItem) => closed.push(pr),
+  } as unknown as Parameters<typeof createCloseOffer>[0]);
+  globalThis.document = { getElementById: () => null } as unknown as Document;
+
+  const offer = close.offer(item);
+  if (offer?.kind !== 'open') throw new Error('expected an open offer');
+  offer.press({} as HTMLButtonElement);
+
+  expect(armed).toEqual([item]);
+  expect(closed).toEqual([]);
+});

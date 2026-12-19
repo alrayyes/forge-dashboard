@@ -50,14 +50,15 @@ press Enter.
 
 The footer of the pop-up has every action a pull request offers, so it can be
 acted on from it. The row itself draws only the main one. The footer lists the
-main action first (the one the server marks primary), then the others, with
-**Close pull request** last. It sits in its own **Close without merging** section
-under a divider, on the left, so it isn't where you'd reach to dismiss the
-pop-up. It's an outlined red button with a pull-request-closed icon, so it
-doesn't pass for the pop-up's own close, which is the X at the top right. The
-two-step confirm guards it. The buttons have the same
-states on the row and in the footer: locked with the reason, queued, in flight
-and the two-step confirm for Merge and Close. A locked button stays on screen,
+main action first (the one the server marks primary), then the others.
+**Close pull request** isn't a footer button: it's a choice in the menu of the
+state pill in the header, beside **Close with a comment**. Choosing it closes the
+pull request at once, with no confirm step, and the pop-up stays open on the
+**Closed** state with an **Undo** in the notice. [Close a pull
+request](../close-a-pull-request.md) has the steps. Only a locked Close, one the
+forge refused, stays in the footer as a greyed button with its reason. The buttons
+have the same states on the row and in the footer: locked with the reason,
+queued, in flight and the two-step confirm for Merge. A locked button stays on screen,
 greyed, with the reason printed as text beside it or in the status block under
 the header, and described to screen readers. A failure shows as a line on top of
 the footer, with room for several, and leaves the buttons usable. Beside the close

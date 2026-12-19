@@ -255,7 +255,7 @@ pr-details-images.spec.ts,23.088,11,11,A,,0.0
 pr-details-restart-retry.spec.ts,7.237,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,4.572,5,5,A,,0.0
 pr-details-title-code.spec.ts,5.706,5,3,A,,2.3
-pr-dialog-actions.spec.ts,38.038,32,18,A,web/src/lib/footer-order.test.ts (proven),16.6
+pr-dialog-actions.spec.ts,38.038,31,17,A,web/src/lib/footer-order.test.ts (proven),17.2
 pr-dialog-header-follows.spec.ts,2.57,3,3,A,,0.0
 pr-filter-pill.spec.ts,12.866,12,7,A,,5.4
 pr-list-columns.spec.ts,14.365,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.2
@@ -271,8 +271,8 @@ pull-milestone-chip.spec.ts,10.822,2,2,A,,0.0
 pull-request-action-refusals.spec.ts,23.286,11,6,A,,10.6
 pull-request-auto-merge.spec.ts,5.272,4,1,C,,4.0
 pull-request-checks.spec.ts,29.867,38,17,C,,16.5
-pull-request-close.spec.ts,15.092,20,7,C,,9.8
-pull-request-confirm.spec.ts,19.784,28,18,A,,7.1
+pull-request-close.spec.ts,15.092,17,7,C,,8.9
+pull-request-confirm.spec.ts,19.784,21,15,A,,5.7
 pull-request-dependabot-action.spec.ts,10.418,18,3,C,,8.7
 pull-request-merge-refusal.spec.ts,14.558,10,4,C,,8.7
 pull-request-merge-states.spec.ts,4.937,8,3,C,,3.1

@@ -210,6 +210,8 @@ export type ClosedInDialog = {
   item: PullRequestItem;
   phase: 'closed' | 'reopening' | 'stuck';
   reason: string;
+  // The snackbar under the pill, until its × is pressed (#7278).
+  snack?: { words: string; undo: boolean; error: boolean };
 };
 
 // Each board (pull requests, issues) owns its own items, pagination,

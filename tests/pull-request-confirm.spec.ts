@@ -1,12 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { flushRequests } from './flush-requests-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// The two-step confirm on Merge and Close: an explicit way out, dismissal on
+// The two-step confirm on Merge (Close in the dialog has none, #7278): an explicit way out, dismissal on
 // an outside click, Escape and a timeout, one armed at a time, and a guard
 // against a double-click confirming.
 // https://github.com/alrayyes/forge-dashboard/issues/764
@@ -65,19 +65,6 @@ const confirmMerge = (row: Locator) =>
   row.getByRole('button', { name: 'Confirm merge?' });
 const cancelButton = (row: Locator) =>
   row.getByRole('button', { name: 'Cancel' });
-
-// Close is in the row's dialog, opened unless it already is.
-const detailsDialog = (page: Page) =>
-  page.getByRole('dialog', { name: /^Pull request details/ });
-
-async function openClose(row: Locator) {
-  const open = detailsDialog(row.page());
-  const dialog = (await open.isVisible()) ? open : await openActionsDialog(row);
-  return actionsFooter(dialog).getByRole('button', {
-    name: 'Close pull request',
-    exact: true,
-  });
-}
 
 // A request the test has to be able to say never happened.
 async function trackRequests(page: Page) {
@@ -186,75 +173,6 @@ test.describe('confirm step: leaving it', () => {
     await expect(mergeButton(rowOf(page, 0))).toBeFocused();
     await expect(confirmMerge(rowOf(page, 0))).toHaveCount(0);
     expect(calls).toEqual([]);
-  });
-
-  test('Escape on an armed Close disarms it, keeps the dialog and focuses Close; a second Escape closes the dialog', async ({
-    page,
-  }) => {
-    const calls = await trackRequests(page);
-    await mockDashboard(page, [makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    const row = rowOf(page, 0);
-    await (await openClose(row)).click();
-    const dialog = detailsDialog(page);
-    await expect(
-      dialog.getByRole('button', { name: 'Confirm close pull request?' }),
-    ).toBeFocused();
-
-    await page.keyboard.press('Escape');
-
-    await expect(
-      dialog.getByRole('button', { name: 'Close pull request', exact: true }),
-    ).toBeFocused();
-    await expect(dialog).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(row.getByRole('button', { name: /^#\d+ / })).toBeFocused();
-    expect(calls).toEqual([]);
-  });
-
-  test('Cancel on an armed Close returns focus to Close inside the open dialog', async ({
-    page,
-  }) => {
-    await mockDashboard(page, [makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    const row = rowOf(page, 0);
-    await (await openClose(row)).click();
-    const dialog = detailsDialog(page);
-    await cancelButton(dialog).click();
-
-    await expect(
-      dialog.getByRole('button', { name: 'Close pull request', exact: true }),
-    ).toBeFocused();
-    await expect(dialog).toBeVisible();
-  });
-
-  test('a click outside the open dialog closes it and disarms an armed Close', async ({
-    page,
-  }) => {
-    await mockDashboard(page, [makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    const row = rowOf(page, 0);
-    await (await openClose(row)).click();
-    const dialog = detailsDialog(page);
-    await expect(
-      dialog.getByRole('button', { name: 'Confirm close pull request?' }),
-    ).toBeVisible();
-    // Not the h1: it is the brand link, and that now leaves the page (#1279).
-    await page.locator('body').click({ position: { x: 2, y: 300 } });
-
-    await expect(dialog).toBeHidden();
-    // Reopened, the dialog finds a plain Close, not a confirm left armed.
-    await (await openClose(row)).waitFor();
-    await expect(
-      detailsDialog(page).getByRole('button', {
-        name: 'Confirm close pull request?',
-      }),
-    ).toHaveCount(0);
   });
 });
 
@@ -377,27 +295,6 @@ test.describe('confirm step: one at a time and the double-click guard', () => {
     // Each test installs its dashboard mock, then loads the page once.
   });
 
-  // Under a modal dialog the other row cannot be reached, so Merge on the
-  // first row is armed, then opening the second row's dialog disarms it, and
-  // arming Close there works.
-  test('arming Close in one row disarms Merge in another', async ({ page }) => {
-    await mockDashboard(page, [makePR(3), makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    await mergeButton(rowOf(page, 0)).click();
-    await expect(confirmMerge(rowOf(page, 0))).toBeVisible();
-
-    await (await openClose(rowOf(page, 1))).click();
-
-    await expect(
-      detailsDialog(page).getByRole('button', {
-        name: 'Confirm close pull request?',
-      }),
-    ).toBeVisible();
-    await expect(confirmMerge(rowOf(page, 0))).toHaveCount(0);
-    await expect(mergeButton(rowOf(page, 0))).toBeVisible();
-  });
-
   test('a double-click on Merge arms but does not merge', async ({ page }) => {
     const calls = await trackRequests(page);
     await mockDashboard(page, [makePR(2)]);
@@ -415,25 +312,6 @@ test.describe('confirm step: one at a time and the double-click guard', () => {
     // pill beside it (#1286): it must neither disarm the row nor open the
     // pipeline.
     await expect(page.getByRole('dialog')).toHaveCount(0);
-  });
-
-  test('a double-click on Close arms but does not close', async ({ page }) => {
-    const calls = await trackRequests(page);
-    await mockDashboard(page, [makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    const row = rowOf(page, 0);
-    await (await openClose(row)).dblclick();
-
-    await expect(
-      detailsDialog(page).getByRole('button', {
-        name: 'Confirm close pull request?',
-      }),
-    ).toBeVisible();
-    // A request the guard failed to stop has reached the route by now; the
-    // test also fails on the visible state when the guard is removed (#1382).
-    await flushRequests(page);
-    expect(calls).toEqual([]);
   });
 
   test('Confirm still merges once the guard has passed', async ({ page }) => {
@@ -610,18 +488,7 @@ test.describe('confirm step: screen readers', () => {
     );
   });
 
-  test('arming Close announces the close wording', async ({ page }) => {
-    await mockDashboard(page, [makePR(342)]);
-    await page.goto('/pull-requests.html');
-
-    await (await openClose(rowOf(page, 0))).click();
-    // The dialog is modal, so it speaks through its own live region.
-    await expect(
-      detailsDialog(page).locator('[role="status"][aria-live="polite"]'),
-    ).toHaveText('Confirm close of #342? Press Confirm or Cancel.');
-  });
-
-  test('an armed Merge and Close show how to back out, and the hint is not announced (#767)', async ({
+  test('an armed Merge shows how to back out, and the hint is not announced (#767)', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -641,14 +508,6 @@ test.describe('confirm step: screen readers', () => {
 
     await page.keyboard.press('Escape');
     await expect(hint(rowOf(page, 0))).toHaveCount(0);
-
-    await (await openClose(rowOf(page, 0))).click();
-    await expect(hint(detailsDialog(page))).toHaveText(
-      'Esc or click away to cancel',
-      { useInnerText: true },
-    );
-    // No axe scan here: this is the armed-Close-in-the-open-dialog state that
-    // the last test in this file scans, hint included (#1381).
   });
 
   test.describe('on a touch screen (#6214)', () => {
@@ -712,27 +571,6 @@ test.describe('confirm step: screen readers', () => {
 
     await mergeButton(rowOf(page, 0)).click();
     await expect(confirmMerge(rowOf(page, 0))).toBeVisible();
-
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
-  });
-
-  test('an armed Close in the open dialog has no axe-core violations', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mockDashboard(page, [makePR(2)]);
-    await page.goto('/pull-requests.html');
-
-    const row = rowOf(page, 0);
-    await (await openClose(row)).click();
-    await expect(
-      detailsDialog(page).getByRole('button', {
-        name: 'Confirm close pull request?',
-      }),
-    ).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

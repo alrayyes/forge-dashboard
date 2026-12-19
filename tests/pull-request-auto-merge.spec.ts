@@ -71,12 +71,10 @@ async function openFooter(row: Locator) {
   return actionsFooter(await openActionsDialog(row));
 }
 
-// #705: Close is always offered, so the footer never goes empty for a row
-// with nothing else to offer. What these tests pin is that the footer holds
-// Close and nothing more.
+// #705: Close is always offered, in the state pill's menu since #7278. What
+// these tests pin is that the footer holds no action beyond the row's own.
 async function expectFooterHoldsOnlyClose(row: Locator) {
-  // Hide (#841) sits in the ⋯ menu beside Close (#7282), so the footer has
-  // Close and nothing else.
+  // Hide (#841) sits in the ⋯ menu (#7282), and Close in the pill's menu.
   const footer = await openFooter(row);
   const names = await footer
     .locator('.details-actions')
@@ -87,7 +85,7 @@ async function expectFooterHoldsOnlyClose(row: Locator) {
   // they are not extra actions here.
   const onTheRow = new Set(['Merge', 'Cancel auto-merge']);
   const extras = names.map((n) => n.trim()).filter((n) => !onTheRow.has(n));
-  expect(extras.sort()).toEqual(['Close pull request']);
+  expect(extras).toEqual([]);
   return footer;
 }
 

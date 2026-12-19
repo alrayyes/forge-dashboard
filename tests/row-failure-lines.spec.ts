@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { viaActionsDialog } from './actions-dialog-helper';
+import { closeFromPill, viaActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -181,13 +181,8 @@ test.describe('row failure lines (#752)', () => {
 
     // A different action on the same row: its own start replaces the old
     // failure rather than stacking a second line beside it.
-    await viaActionsDialog(row(page), async (footer) => {
-      await footer
-        .getByRole('button', { name: 'Close pull request', exact: true })
-        .click();
-      await footer
-        .getByRole('button', { name: 'Confirm close pull request?' })
-        .click();
+    await viaActionsDialog(row(page), async (_footer, dialog) => {
+      await closeFromPill(dialog);
     });
     // The close is a wait, so it is a chip now, and the old failure line
     // is gone rather than stacked beside it.

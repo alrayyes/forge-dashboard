@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
+import {
+  autoMergeSwitch,
+  closeFromPill,
+  viaActionsDialog,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -151,11 +155,8 @@ test.describe('an action request that got no answer', () => {
     );
     await page.goto('/pull-requests.html');
     const refreshed = page.waitForRequest('**/api/v1/dashboard/refresh');
-    await viaActionsDialog(row(page), async (footer) => {
-      await footer.getByRole('button', { name: 'Close pull request' }).click();
-      await footer
-        .getByRole('button', { name: 'Confirm close pull request?' })
-        .click();
+    await viaActionsDialog(row(page), async (_footer, dialog) => {
+      await closeFromPill(dialog);
     });
     await refreshed;
     await expect(page.locator('body')).not.toContainText(

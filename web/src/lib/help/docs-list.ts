@@ -585,6 +585,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Hide one for now, see it again and restore it.',
     group: 'fix',
   },
+  {
+    slug: 'close-a-pull-request',
+    title: 'Close a pull request',
+    description: 'Close from the state pill, with a comment, and undo it.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [];

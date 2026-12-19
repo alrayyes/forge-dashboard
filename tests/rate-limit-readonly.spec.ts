@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import {
   actionsFooter,
   autoMergeSwitch,
+  closeMenuItem,
   openActionsDialog,
 } from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
@@ -329,12 +330,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await page.keyboard.press('Escape');
 
     const row = page.locator('#pr-rows .row').first();
-    const footer = actionsFooter(await openActionsDialog(row));
+    const dialog = await openActionsDialog(row);
     await expect(autoMergeSwitch(page)).toHaveCount(0);
-    const close = footer.getByRole('button', {
-      name: 'Close pull request',
-      exact: true,
-    });
+    const close = await closeMenuItem(dialog);
     await expect(close).toBeVisible();
     // A budget that isn't spent leaves its controls live, not greyed (#1380).
     await expect(close).not.toHaveAttribute('aria-disabled', 'true');
