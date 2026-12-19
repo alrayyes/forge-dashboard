@@ -26,7 +26,12 @@ function page() {
     menu: string[][];
     status: string;
   }[] = [];
-  const state = { listed: true, label: 'Merge', settled: false };
+  const state = {
+    listed: true,
+    label: 'Merge',
+    settled: false,
+    header: undefined as HTMLElement | undefined,
+  };
   const dialog = {
     open: vi.fn(),
     close: vi.fn(),
@@ -53,7 +58,7 @@ function page() {
     dialog: () => dialog,
     find: () => [item].find(() => state.listed),
     scoped: <T>(build: () => T) => build(),
-    detailsStatus: () => ({}),
+    detailsStatus: () => ({ state: state.header }),
     drawClosedChips: () => {},
     opened: () => {},
     offersAutoMerge: () => false,
@@ -124,6 +129,26 @@ test('a menu item that changes redraws the dialog, though the footer did not', (
 
   expect(chromes).toHaveLength(2);
   expect(chromes[1]?.menu).toEqual([['Rebase requested']]);
+});
+
+test('a change in the header status redraws it, so Update branch follows its request (#7280)', () => {
+  const { boardDialog, dialog, state } = page();
+  const group = (words: string) => {
+    const g = document.createElement('div');
+    g.textContent = words;
+    return g;
+  };
+  state.header = group('Behind  Update');
+  boardDialog.open(item, 'trigger');
+  dialog.setStatus.mockClear();
+
+  boardDialog.refresh();
+  expect(dialog.setStatus).not.toHaveBeenCalled();
+
+  state.header = group('Queued');
+  boardDialog.refresh();
+  expect(dialog.setStatus).toHaveBeenCalledTimes(1);
+  expect(dialog.setStatus.mock.calls[0]?.[0].state.textContent).toBe('Queued');
 });
 
 test('Close has a named section of its own, after the other actions', () => {
