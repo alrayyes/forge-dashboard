@@ -1328,6 +1328,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   made. The page passes what it has made, and the bulk buttons, the bulk
   dialog, the pipeline dialog, the view, the pause flag and the boards as
   functions read when used.
+  `web/src/lib/wire-rows-filters-boards.ts` (`wireRowsFiltersBoards`) is where
+  the page wires what its lists draw and filter by: `wireRowParts`,
+  `wireSharedFilters` and `wireBoards`, in that order. It returns the issue
+  part, the note placer, the shared filter state and controls, the bar and the
+  boards. The page passes what it has made, and its view, pause flag, pagers
+  and the sync functions made later as functions read when used.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
