@@ -161,6 +161,13 @@ async function expectNoViolations(page: Page) {
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
 
+// The dialog draws the copy the server kept first, with a note that the live
+// render removes. The description is the same in both, so seeing it does not
+// say the live render has landed: wait for the note to go before stamping,
+// or the probe counts that removal as a redraw.
+const live = (page: Page) =>
+  expect(dialog(page).getByTestId('details-kept')).toHaveCount(0);
+
 async function open(page: Page, board: Board) {
   await page.goto('/pull-requests.html');
   await page
@@ -169,6 +176,7 @@ async function open(page: Page, board: Board) {
     .click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByText('The description.')).toBeVisible();
+  await live(page);
   await watch(page);
   return board;
 }
@@ -220,6 +228,7 @@ test('a state change of the open item keeps the header, band, body, scroll and f
     .first()
     .click();
   await expect(dialog(page).getByText('Paragraph 79.')).toBeAttached();
+  await live(page);
   await watch(page);
   const pill = dialog(page).locator('.related-band .linked-pr').first();
   await pill.focus();
