@@ -74,7 +74,7 @@ describe('pollingOnlyReason', () => {
     const r = pollingOnlyReason(repo(), 'the address is private');
     expect(r.line).toBe('Polling only: the forge cannot reach this dashboard.');
     expect(r.link.text).toBe('See the guide');
-    expect(r.link.href).toContain('docs/why-a-repo-has-no-webhook.md');
+    expect(r.link.href).toBe('/help/why-a-repo-has-no-webhook');
   });
   test('a forge that refused says when it tries again', () => {
     const r = pollingOnlyReason(

@@ -946,8 +946,7 @@ export type AdvisorySourceWords = {
   dialogNeedsUrl: boolean;
 };
 
-const MAIN_BRANCHES_DOC =
-  'https://github.com/alrayyes/forge-dashboard/blob/main/docs/fix-advisories-that-cant-be-read.md';
+const MAIN_BRANCHES_DOC = '/help/fix-advisories-that-cant-be-read';
 
 export const NEUTRAL_ADVISORY_WORDS: AdvisorySourceWords = {
   testId: 'other-advisories-notice',

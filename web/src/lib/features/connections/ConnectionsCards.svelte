@@ -267,14 +267,8 @@
         Install the App, then paste the installation ID GitHub shows you here. Your
         token above stays saved as a fallback but is ignored while this is set. The
         App needs the permissions listed on the
-        <a
-          href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/set-the-github-app-permissions.md"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub App permissions page<span class="sr-only">
-            (opens in a new tab)
-          </span>
+        <a href="/help/set-the-github-app-permissions">
+          GitHub App permissions page
         </a>; accept the change on the installation if you added any later.
       {/if}
     </p>
