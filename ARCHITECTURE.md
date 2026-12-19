@@ -1258,6 +1258,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   a failed read does (`createReadFailed`), the stream hooks and the sign-in
   redirect. The page passes the Updating banner, the connection and the store,
   and the saved filters and the snapshot page as functions read when used.
+  `web/src/lib/wire-snapshot-page.ts` (`wireSnapshotPage`) is where the page wires
+  one snapshot: it makes the auto-merge announcer and `createSnapshotPage` over
+  the banners, locks, queued actions, choices and rows the page has made.
+  The page's own state comes as functions read when a snapshot is applied.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

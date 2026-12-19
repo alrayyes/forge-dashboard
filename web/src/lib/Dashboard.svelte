@@ -37,6 +37,7 @@
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
+  import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
@@ -111,16 +112,16 @@
   import * as Filters from "#lib/filters.js";
   import { createBoardHolds } from "#lib/board-holds.js";
   import { SharedPicks } from "#lib/shared-picks.js";
-  import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
-  import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
+  import { setLiveFolds } from "#lib/nav-counts.svelte.js";
 
   import {
     firstRefreshLoading,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
-  import { firstRefresh, setFirstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     createBannerDraws,
     EarlierDataNotice,
@@ -225,7 +226,6 @@
     type Board,
   } from "#lib/data/wire.js";
   import { prKey } from "#lib/data/pull-key.js";
-  import { createSnapshotPage } from "#lib/data/snapshot-page.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
@@ -247,7 +247,6 @@
     wireFixActions,
     wireMergeClose,
     refreshCountdown,
-    createAutoMergedAnnouncer,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
@@ -1522,52 +1521,42 @@
     // ---- queued actions (#680, #714) ----
 
     // ---- main fetch/render loop ----
-    const announceAutoMerged = createAutoMergedAnnouncer((message) =>
-      feedback.notify({ title: "Auto-merge", message, announce: message }),
-    );
-
-    const snapshotPage = createSnapshotPage({
+    // What the page does around each snapshot the store writes, in the order it
+    // asks, in wire-snapshot-page.ts.
+    const snapshotPage = wireSnapshotPage({
       kind: () => viewKind,
       paused: () => livePaused,
-      updating,
-      clearError,
-      followReadInterval: feed.followReadInterval,
-      registerForgeCapabilities,
+      issuesView: () => view === "issues",
       refreshForgePills,
       showHealth: (forges, failure) => {
         healthForges = forges;
         sharedFailure = failure;
       },
-      notify: feedback.notify,
-      setFirstRefresh,
-      rateLimitsRead,
-      clearStaleLocksOnSnapshot: locks.clearStaleLocksOnSnapshot,
-      announceAutoMerged,
-      setNavCounts,
-      syncQueuedActions,
-      settleQueuedCancels: queuedCancel.settle,
-      withAutoUpdateChoices: autoUpdate.withChoices,
-      withAutoMergeChoices: autoMergeChoice.withChoices,
-      offerDrafts: (pulls, hidden) =>
-        Filters.offerDrafts(reads.draftsButton, pulls, hidden),
-      syncDraftsToggle: reads.syncDraftsToggle,
+      dashboard,
+      updating,
+      reads,
+      feedback,
+      locks,
+      queuedCancel,
+      autoUpdate,
+      autoMergeChoice,
       hiddenPulls,
-      store: dashboard,
-      syncServerRequests: serverRequests.sync,
+      serverRequests,
+      waits,
+      pullChecks,
+      reruns,
+      sharedControls,
+      prRows,
+      issueRows,
+      issueBoard,
+      following,
+      clearError,
+      rateLimitsRead,
+      syncQueuedActions,
       cancelRenovateRebaseState,
-      keepOnlyWaits: waits.keepOnly,
-      followPullChecks: pullChecks.follow,
-      evictReruns: reruns.evict,
       updateSharedFilterOptions,
-      restoreSharedControls: sharedControls.restoreFromSnapshot,
-      ingestPulls: prRows.ingest,
       renderPRBoard,
       keepFocusAcross,
-      openAddressed: following.openAddressed,
-      openAddressedIssue: following.openAddressedIssue,
-      issuesView: () => view === "issues",
-      ingestIssues: issueRows.ingest,
-      setIssueBoardItems: issueBoard.setItems,
       followIssueDialog,
       followReadOnlyPull,
       renderBoth,
