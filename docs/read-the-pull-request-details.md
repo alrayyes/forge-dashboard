@@ -37,7 +37,9 @@ The text is Markdown. A short list of HTML tags such as `details`, `a` and `img`
 is drawn, and any other tag shows as text. HTML comments are hidden.
 
 - Images load only through the dashboard's server. An image it won't fetch
-  shows as a link or its alt text.
+  shows as a link or its alt text. A GitHub picture linked by its file page,
+  `github.com/<owner>/<repo>/blob/<commit>/<path>` (or `/raw/`), shows when
+  the saved token can read that repository.
 - Only absolute `http`, `https` and `mailto` links are links. They open in a new
   tab.
 - Task list items show as read-only checkboxes. Ticking one changes nothing.

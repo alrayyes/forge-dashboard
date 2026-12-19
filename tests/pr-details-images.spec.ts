@@ -64,6 +64,11 @@ const GIST_BROKEN =
 const GIST_LOOKALIKE =
   'https://gist.githubusercontent.com.evil.example/octo/0123abcd/raw/x/shot.png';
 const GIST_PAGE = 'https://gist.github.com/octo/0123abcd/raw/x/shot.png';
+// A picture committed to a repository, linked by its file page (#7917).
+const FILE_SHA = '0123456789abcdef0123456789abcdef01234567';
+const FILE_BLOB = `https://github.com/octo/repo/blob/${FILE_SHA}/docs/after.webp?raw=true`;
+const FILE_RAW = `https://github.com/octo/repo/raw/${FILE_SHA}/docs/after.webp`;
+const FILE_NOT_IMAGE = `https://github.com/octo/repo/blob/${FILE_SHA}/README.md`;
 // Hosts the server's proxy refuses to fetch (403).
 const REFUSED = new Set([STRANGER, GIST_LOOKALIKE, GIST_PAGE]);
 
@@ -153,6 +158,9 @@ async function openDialog(
     askedFor.push(params);
     if (target === BROKEN_IMAGE || target === GIST_BROKEN)
       return route.fulfill({ status: 404, body: '{}' });
+    // A file that is no image: the server answers 415.
+    if (target === FILE_NOT_IMAGE)
+      return route.fulfill({ status: 415, body: '{}' });
     // The server decides which hosts it will fetch; the page no longer keeps a
     // list (#5240). It answers 403 for any other host, as the real proxy does.
     if (REFUSED.has(target)) return route.fulfill({ status: 403, body: '{}' });
@@ -325,6 +333,45 @@ for (const width of [390, 1280]) {
     await expect(text.locator('img')).toHaveCount(1);
     expect(asked).toContain(GIST_LOOKALIKE);
     expect(asked).toContain(GIST_PAGE);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`an image linked by its repository file page shows, a non-image stays a link (${width}px, #7917)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const { dialog, asked } = await openDialog(
+      page,
+      [
+        `![after](${FILE_BLOB})`,
+        `![after raw](${FILE_RAW})`,
+        `![readme](${FILE_NOT_IMAGE})`,
+      ].join('\n\n'),
+    );
+    const text = dialog.locator('.details-body .markdown').first();
+
+    // The page sends the address as written: the server decides how to read it.
+    for (const name of ['after', 'after raw']) {
+      const image = text.getByRole('img', { name, exact: true });
+      await expect(image).toBeVisible();
+      await expect(image).toHaveAttribute(
+        'src',
+        /^\/api\/v1\/images\?forge=github&url=https%3A%2F%2Fgithub\.com%2Focto%2Frepo%2F/,
+      );
+    }
+
+    // A file the server will not show reads as a link, not a broken picture.
+    await expect(text.getByRole('img', { name: 'readme' })).toHaveCount(0);
+    await expect(text).toContainText('Image not available: readme');
+    expect(asked).toEqual(
+      expect.arrayContaining([FILE_BLOB, FILE_RAW, FILE_NOT_IMAGE]),
+    );
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
