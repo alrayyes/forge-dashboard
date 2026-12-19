@@ -1,5 +1,14 @@
 # Changelog
 
+## [18.78.0](https://github.com/alrayyes/forge-dashboard/compare/v18.77.1...v18.78.0) (2026-12-19)
+
+
+### Features
+
+* **web:** make Release history readable for end users ([#7984](https://github.com/alrayyes/forge-dashboard/issues/7984)) ([0518dfd](https://github.com/alrayyes/forge-dashboard/commit/0518dfd8935b082243402074c81c5fa83bbaa875))
+* **web:** open the checks from the target of an audit event with a run ([#7987](https://github.com/alrayyes/forge-dashboard/issues/7987)) ([45b11e7](https://github.com/alrayyes/forge-dashboard/commit/45b11e70a0f272533feceaea7dd2b5611eb67340))
+* **web:** put auto-merge and auto-update together in an Automation card ([#7988](https://github.com/alrayyes/forge-dashboard/issues/7988)) ([f5b0be4](https://github.com/alrayyes/forge-dashboard/commit/f5b0be48328635fcc6e56e6933799a7c06bf288c))
+
 ## [18.77.1](https://github.com/alrayyes/forge-dashboard/compare/v18.77.0...v18.77.1) (2026-12-19)
 
 
