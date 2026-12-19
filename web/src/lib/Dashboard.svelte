@@ -730,12 +730,16 @@
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
     // New rows take the placement the last resize measured; the observer below
     // measures once the list is laid out, before the next paint.
-    let oneLineKnown = false;
-
-    // Which fields each list leaves off its rows, set by the board's render
-    // from the rows it draws and the filters (#5857).
-    let pullFields: RowFields = ALL_FIELDS;
-    let issueFields: RowFields = ALL_FIELDS;
+    const boardState = {
+      oneLineKnown: false,
+      // Rows the filters leave on the view, for "Show N results" (#828).
+      visibleResultCount: 0,
+      // The rows, for controls over a spread of repos or forges (#4680).
+      visibleRows: [] as { forge: string; repo: string }[],
+      // Fields each list leaves off its rows, set by its render (#5857).
+      pullFields: ALL_FIELDS as RowFields,
+      issueFields: ALL_FIELDS as RowFields,
+    };
 
     leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
     const stopLocks = feedback.subscribe(() => {
@@ -870,7 +874,8 @@
     const prRowsEl = document.getElementById("pr-rows");
     if (prRowsEl) {
       watchRows(prRowsEl, leaving.signal, fitArmedChips, {
-        layout: () => `${(oneLineKnown = oneLineList())}${onPhone()}`,
+        layout: () =>
+          `${(boardState.oneLineKnown = oneLineList())}${onPhone()}`,
         changed: () => placeAllNotes(),
       });
       dropWithItsRow(prRowsEl);
@@ -950,12 +955,6 @@
       answering: (forge) => carriedOverLock(dashboard.forges, forge) === null,
     });
     const prShown = prRows.shown;
-    // How many rows the filters leave on the current view, for the Filters
-    // sheet's "Show N results" button (#828).
-    let visibleResultCount = 0;
-    // The rows themselves, for the controls that only make sense over a
-    // spread of repos or forges (#4680).
-    let visibleRows: { forge: string; repo: string }[] = [];
 
     const issueRows = createIssueRows<IssueItem>({
       sort: (items) => Filters.sortItems(items, sharedState.view.sort),
@@ -1185,9 +1184,9 @@
     // ---- what the lists draw for one item, in features/rows ----
     const { pullPart, issuePart, placeAllNotes } = wireRowParts({
       view: () => view,
-      pullFields: () => pullFields,
-      issueFields: () => issueFields,
-      oneLine: () => oneLineKnown,
+      pullFields: () => boardState.pullFields,
+      issueFields: () => boardState.issueFields,
+      oneLine: () => boardState.oneLineKnown,
       linkedCi,
       isSettled,
       mergeActionCell,
@@ -1307,8 +1306,8 @@
         renderBoards: () => renderBoth(),
         announcePick: (key) => {
           const noun = view === "issues" ? "issue" : "pull request";
-          const plural = visibleResultCount === 1 ? "" : "s";
-          picks.announce(key, `${visibleResultCount} ${noun}${plural}`);
+          const count = boardState.visibleResultCount;
+          picks.announce(key, `${count} ${noun}${count === 1 ? "" : "s"}`);
         },
       });
 
@@ -1331,8 +1330,8 @@
       listKnown: () => dashboard.listKnown,
       rowsOnScreen: () => itemsOnScreen().length,
       titlePool: sharedPoolExcluding,
-      visibleCount: () => visibleResultCount,
-      visibleRows: () => visibleRows,
+      visibleCount: () => boardState.visibleResultCount,
+      visibleRows: () => boardState.visibleRows,
       subject: () => loadingSubject,
       draftsButton: reads.draftsButton,
     });
@@ -1354,11 +1353,11 @@
       pullsView: () => pullsView,
       view: () => view,
       setVisible: (rows) => {
-        visibleResultCount = rows.length;
-        visibleRows = rows;
+        boardState.visibleResultCount = rows.length;
+        boardState.visibleRows = rows;
       },
       setBulkRows: (rows) => bulkActions.setRows(rows as PullRequestItem[]),
-      refilterHidden: () => hiddenPulls.refilter(visibleResultCount),
+      refilterHidden: () => hiddenPulls.refilter(boardState.visibleResultCount),
       foldsDrawn: () => rowFolds.drawn(),
       foldsWatch: (v, isPR, container, items) =>
         rowFolds.watchFor(v, isPR, container, items),
@@ -1373,7 +1372,7 @@
         pullPart,
         issuePart,
         placeAllNotes,
-        layout: () => ({ oneLine: oneLineKnown, phone: onPhone() }),
+        layout: () => ({ oneLine: boardState.oneLineKnown, phone: onPhone() }),
       }),
       sharedState,
       dashboard,
@@ -1381,10 +1380,10 @@
       served: (isPR) => (isPR ? prRows.raw : issueRows.raw),
       withSettings,
       setFields: (isPR, fields) => {
-        if (isPR) pullFields = fields;
-        else issueFields = fields;
+        if (isPR) boardState.pullFields = fields;
+        else boardState.issueFields = fields;
       },
-      fields: (isPR) => (isPR ? pullFields : issueFields),
+      fields: (isPR) => (isPR ? boardState.pullFields : boardState.issueFields),
       pager: (idPrefix, pager) => {
         pagers[idPrefix] = pager;
       },
@@ -1456,7 +1455,7 @@
       chrome: {
         drafts: () => reads.draftsOn(),
         draftsButton: reads.draftsButton,
-        visibleCount: () => visibleResultCount,
+        visibleCount: () => boardState.visibleResultCount,
         filtersAreDefault: bar.filtersAreDefault,
         syncBar: bar.syncFilterBar,
         drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
