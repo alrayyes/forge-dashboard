@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.73.0](https://github.com/alrayyes/forge-dashboard/compare/v18.72.0...v18.73.0) (2026-12-19)
+
+
+### Features
+
+* **api:** prove held comment text against a full read ([#7946](https://github.com/alrayyes/forge-dashboard/issues/7946)) ([6ff672a](https://github.com/alrayyes/forge-dashboard/commit/6ff672aea645db1320ee805ca83d97f44721d2ba))
+
 ## [18.72.0](https://github.com/alrayyes/forge-dashboard/compare/v18.71.1...v18.72.0) (2026-12-19)
 
 
