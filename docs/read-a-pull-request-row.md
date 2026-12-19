@@ -52,7 +52,8 @@ closes it.
 
 ## On a phone
 
-The row's buttons, Merge and Update branch when the pull request is behind, are
-the last tier of the card, after a divider, each 44 pixels tall. A locked Merge
-stays there greyed, and the status block above it says why. A confirmed
-conflict shows its warning and a **Resolve** link to the forge instead.
+The row's buttons, Merge when it is offered, are the last tier of the card,
+after a divider, each 44 pixels tall. A locked Merge stays there greyed, and
+the status block above it says why. A confirmed conflict shows its warning and a
+**Resolve** link to the forge instead. The **↻ Update** button beside the
+**Behind main** chip is 44 pixels tall too.

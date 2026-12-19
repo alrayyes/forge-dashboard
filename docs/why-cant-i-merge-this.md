@@ -6,8 +6,9 @@ Find the words you see on the pull request's row.
 
 ### Behind main
 
-Main has changes this pull request doesn't have yet. Press **Update branch**. On
-a Renovate or Dependabot pull request, press its rebase button.
+Main has changes this pull request doesn't have yet. Press **↻ Update**,
+beside the label. On a Renovate or Dependabot pull request, press its rebase
+button.
 
 ![Behind main label and Update branch button](pictures/behind-main.webp)
 

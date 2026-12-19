@@ -6,8 +6,10 @@ name instead.
 
 ## Update it yourself
 
-Press **Update branch** on the row or in the pop-up. The forge adds the base
-branch to yours.
+Press **↻ Update**, the button beside the **Behind main** chip, on the row or
+in the pop-up. Assistive technology reads it as **Update branch**. The forge
+adds the base branch to yours. The chip itself is plain status and does nothing
+when pressed.
 
 The button goes as soon as you press it, and an **Updating branch** chip takes
 its place with a countdown to the next refresh. When the branch is current, the

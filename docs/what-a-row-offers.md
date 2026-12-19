@@ -14,10 +14,10 @@ thumb's side, not by colour alone.
 | The row is                  | It offers                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------- |
 | Ready                       | **Merge**                                                                     |
-| Behind, update not required | **Update branch** and **Merge** (filled)                                      |
-| Behind, update required     | **Update branch** (filled)                                                    |
+| Behind, update not required | **Merge** (filled). **↻ Update** sits beside the **Behind main** chip         |
+| Behind, update required     | **↻ Update** beside the **Behind main** chip                                  |
 | Running checks              | The **Auto-update** and **Auto-merge** switches                               |
-| Armed and behind            | **Update branch** (filled), beside the **Auto-merge** switch, turned on       |
+| Armed and behind            | The **Auto-merge** switch, turned on. **↻ Update** sits beside the chip       |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
 | Checks failing              | No button. **Rerun failed checks** is in the pop-up                           |
 | Stopped by a refused merge  | **Open** (filled), a link to the pull request on the forge, beside the switch |
@@ -26,12 +26,13 @@ thumb's side, not by colour alone.
 | Draft                       | Nothing                                                                       |
 
 Rows of Dependabot and Renovate pull requests swap their own rebase button in
-for **Update branch**.
+for **↻ Update**.
 
 ## On a phone
 
-The switches and the buttons share one line, and **Update branch** keeps its
-full name. **Merge** is not full width.
+The switches and the buttons share one line. **↻ Update** is 44 pixels tall and
+keeps the name **Update branch** for assistive technology. **Merge**
+is not full width.
 
 ## Related pages
 
