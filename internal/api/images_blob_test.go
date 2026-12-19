@@ -45,9 +45,23 @@ func TestImages_AFilePageAddressShowsTheFileThroughTheContentsAPI(t *testing.T) 
 			require.Len(t, calls, 1)
 			assert.Equal(t, "/repos/octo/repo/contents/docs/a%20b.png?ref="+rawSHA, calls[0].uri)
 			assert.Equal(t, "Bearer "+githubToken, calls[0].auth)
-			assert.Zero(t, p.raws(), "the page address answers HTML or a redirect to a signed link, so it is never fetched")
+			assert.Equal(t, 1, p.raws(), "the link is tried as written first, and the API read follows its 404")
 		})
 	}
+}
+
+func TestImages_AFilePageAddressThatLoadsAsWrittenNeedsNoAPICall(t *testing.T) {
+	t.Parallel()
+	p := newPrivateRaw(t, true, nil, 0)
+
+	resp := p.get(t, p.blobLink("blob", "docs/a.png")+"?raw=true")
+	got, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	require.NoError(t, err)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, imagesPNG, got)
+	assert.Empty(t, p.api(), "a public file costs no API call")
 }
 
 func TestImages_AFilePageAddressThatIsNotAnImageIsRefused(t *testing.T) {
@@ -84,11 +98,8 @@ func TestImages_AFilePageAddressThatCouldEscapeItsRepositoryNeverReachesTheAPI(t
 		resp := p.get(t, link)
 		_ = resp.Body.Close()
 
-		assert.NotEqual(t, http.StatusOK, resp.StatusCode, name)
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode, name)
 	}
 
-	for _, c := range p.api() {
-		assert.NotContains(t, c.uri, "..", "a path step never reaches the API")
-		assert.NotContains(t, c.uri, "%2e", "an escaped path step never reaches the API")
-	}
+	assert.Empty(t, p.api(), "no escape attempt reaches the API")
 }

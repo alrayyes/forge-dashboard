@@ -129,13 +129,14 @@ written, the server reads the file through the API with the installation's
 token. So does one linked by its file page,
 `github.com/<owner>/<repo>/blob/<commit>/<path>` (`?raw=true` or not, or
 `/raw/` in place of `/blob/`): that address is no image, so the server reads
-the file through the API at once. It never uses the `token` in the link, which
-belongs to your browser session. A file the app can't read, or one that isn't
-a PNG, JPEG, GIF or WebP image, shows its alt text. Any other image shows as a
-link. Clicking an image opens it larger in a viewer over the dialog, with a
-Close button, Escape, and a link to open the original in a new tab; a tall image
-is capped in height in the text, with a "View larger" button under it that opens
-the same viewer, and holds its space with a placeholder while it loads.
+the file through the API once the link itself fails to load. It never uses the
+`token` in the link, which belongs to your browser session. A file the app can't
+read, or one that isn't a PNG, JPEG, GIF or WebP image, shows its alt text. Any
+other image shows as a link. Clicking an image opens it larger in a viewer over
+the dialog, with a Close button, Escape, and a link to open the original in a
+new tab; a tall image is capped in height in the text, with a "View larger"
+button under it that opens the same viewer, and holds its space with a
+placeholder while it loads.
 
 ## Install it on a phone or desktop
 

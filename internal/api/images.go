@@ -328,9 +328,6 @@ func imageWidthOf(q url.Values) (int, bool) {
 // stops loading (#3469).
 func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, proxy *imageproxy.Proxy, q url.Values, raw string, limit int) (imageproxy.Image, error) {
 	forge := q.Get("forge")
-	if img, tried, err := viewedImage(ctx, deps, creds, forge, raw, limit); tried {
-		return img, err
-	}
 	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.SignedAttachmentPrefix != "" {
 		if signed := signedImage(ctx, deps, creds, forge, caps.SignedAttachmentPrefix, q, raw); signed != "" {
 			img, err := proxy.FetchMax(ctx, signed, limit)
@@ -342,6 +339,11 @@ func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, prox
 	}
 
 	img, err := proxy.FetchMax(ctx, raw, limit)
+	// A file page address answers a private file with 404 and a public one
+	// with a page, not the image, so any failure sends it to the API (#7917).
+	if viaView, tried, verr := viewedAfterFailure(ctx, deps, creds, forge, raw, limit, err); tried {
+		return viaView, verr
+	}
 	if err == nil || (!errors.Is(err, imageproxy.ErrNotFound) && !errors.Is(err, imageproxy.ErrForbidden)) {
 		return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
 	}
@@ -354,6 +356,15 @@ func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, prox
 	}
 
 	return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
+}
+
+// viewedAfterFailure is viewedImage once the link as written has failed.
+func viewedAfterFailure(ctx context.Context, deps Deps, creds settings.Credentials, forge, raw string, limit int, failed error) (imageproxy.Image, bool, error) {
+	if failed == nil {
+		return imageproxy.Image{}, false, nil
+	}
+
+	return viewedImage(ctx, deps, creds, forge, raw, limit)
 }
 
 // viewedImage reads the file a repository file page address names through the
