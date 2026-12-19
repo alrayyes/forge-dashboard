@@ -759,7 +759,7 @@ skipped without a word.
   sync), and every page under it gets that chrome, including the
   dashboard
   (`web/src/routes/(app)/+page.svelte`) and the pages that stay
-  reachable without a session (`disclaimer`, `privacy` and `help`, a
+  reachable without a session (`disclaimer`, `licence`, `privacy` and `help`, a
   route check in the layout rather than living outside the group). The
   dashboard is the one page with header-adjacent content nothing else
   needs (forge health, the refresh

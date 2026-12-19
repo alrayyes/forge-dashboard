@@ -60,6 +60,30 @@ function helpDocs(): Plugin {
   };
 }
 
+// The repository's LICENSE, read at build time, so the licence page shows the
+// text that ships with this build and fetches nothing (#6659).
+function licenceText(): Plugin {
+  const id = 'virtual:licence';
+  return {
+    name: 'licence-text',
+    resolveId: (name) => (name === id ? `\0${id}` : null),
+    load(resolved) {
+      if (resolved !== `\0${id}`) return null;
+      const file = new URL('../LICENSE', import.meta.url);
+      let text: string;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch {
+        this.error(
+          `licence page: cannot read ${file.pathname}. Copy LICENSE into the build (see the Dockerfile web-build stage).`,
+        );
+      }
+      this.addWatchFile(file.pathname);
+      return `export default ${JSON.stringify(text)};`;
+    },
+  };
+}
+
 // The pictures Help's docs show, docs/pictures/*.webp, at /help/pictures/ in
 // the build, so they ship inside the binary and load from 'self'. Only .webp
 // files are read: nothing else in that folder can reach the build.
@@ -84,6 +108,7 @@ function helpPictures(): Plugin {
 export default defineConfig({
   plugins: [
     helpDocs(),
+    licenceText(),
     helpPictures(),
     minifiedStyleCss(),
     sveltekit({

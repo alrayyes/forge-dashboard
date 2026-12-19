@@ -7,6 +7,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const PAGES = [
   { path: '/disclaimer.html', title: 'Disclaimer' },
   { path: '/privacy.html', title: 'Privacy' },
+  { path: '/licence.html', title: 'Licence' },
 ];
 
 test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
@@ -169,15 +170,24 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
     await expect(disclaimerLink).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('disclaimer links to the licence, privacy names the webhook credentials doc', async ({
+  test('disclaimer opens the licence on the board, privacy links to the webhooks Help page', async ({
     page,
   }) => {
     await page.goto('/disclaimer.html');
-    await expect(page.locator('a[href*="LICENSE"]').first()).toBeVisible();
+    await expect(page.locator('.legal-body a[href*="github.com"]')).toHaveCount(
+      0,
+    );
+    await page.getByRole('link', { name: 'AGPL-3.0' }).click();
+    await expect(page).toHaveURL(/\/licence\.html$/);
+    await expect(page.locator('.legal-body pre')).toContainText(
+      'GNU AFFERO GENERAL PUBLIC LICENSE',
+    );
 
     await page.goto('/privacy.html');
     await expect(
-      page.locator('a[href*="docs/design/webhooks.md"]').first(),
+      page.locator(
+        'a[href="/help/how-the-dashboard-looks-after-its-webhooks"]',
+      ),
     ).toBeVisible();
   });
   // The way out of a legal page: a link named for where the visitor was.

@@ -106,7 +106,7 @@
   // each page's own, and nothing sets it once nav.js is retired here),
   // this reuses isCurrentRoute's own tolerant path matching against
   // currentPath directly: no child-to-parent signaling needed.
-  const PUBLIC_ROUTES = ["/disclaimer", "/privacy"];
+  const PUBLIC_ROUTES = ["/disclaimer", "/licence", "/privacy"];
 
   // Help and its docs: the header icon and the More sheet's row are current
   // on both, and the page needs no session.

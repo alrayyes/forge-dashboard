@@ -10,6 +10,7 @@ const NARROW_PAGES = [
   { path: '/changelog.html', wrap: '.changelog-wrap' },
   { path: '/disclaimer.html', wrap: '.legal-wrap' },
   { path: '/privacy.html', wrap: '.legal-wrap' },
+  { path: '/licence.html', wrap: '.legal-wrap' },
 ];
 
 test.describe('narrow pages share one width (#1109)', { tag: '@smoke' }, () => {

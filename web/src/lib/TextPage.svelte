@@ -192,6 +192,11 @@
     padding: 10px 14px;
     margin: 0 0 12px;
   }
+  /* Prose set as preformatted text, such as the licence: it wraps instead of
+     scrolling sideways. */
+  .legal-body :global(pre.wrap) {
+    white-space: pre-wrap;
+  }
   .legal-body :global(table) {
     border-collapse: collapse;
     font-size: var(--text-table);

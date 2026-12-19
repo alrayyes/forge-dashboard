@@ -27,7 +27,11 @@ describe('rememberedOrigin', () => {
   });
 
   test('keeps the first page when the visitor came from the other legal page', () => {
-    for (const previous of [`${ORIGIN}/privacy.html`, `${ORIGIN}/disclaimer`])
+    for (const previous of [
+      `${ORIGIN}/privacy.html`,
+      `${ORIGIN}/disclaimer`,
+      `${ORIGIN}/licence.html`,
+    ])
       expect(
         rememberedOrigin({ previous, stored: '/bots.html', origin: ORIGIN }),
       ).toBe('/bots.html');

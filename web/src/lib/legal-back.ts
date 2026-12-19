@@ -22,7 +22,7 @@ const PAGES: readonly { route: string; href: string; name: string }[] = [
   { route: '/changelog', href: '/changelog.html', name: 'Changelog' },
 ];
 
-const LEGAL = ['/disclaimer', '/privacy'];
+const LEGAL = ['/disclaimer', '/privacy', '/licence'];
 
 function pathOf(url: string, origin: string): string | null {
   try {
