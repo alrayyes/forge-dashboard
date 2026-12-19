@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { SharedPicks } from '#lib/shared-picks.js';
+import type { SharedFilterState } from './shared-filter-state.js';
+import { createToggles } from './toggles.js';
+import { wireFilterBar } from './wire-filter-bar.js';
+
+// What the page wires onto the shared bar's markup once it exists. Real
+// Chromium, since it listens for clicks and keys on the markup.
+let calls: string[];
+let onPulls: boolean;
+let state: SharedFilterState;
+let abort: AbortController;
+
+function wire() {
+  const toggles = createToggles({
+    pillPicks: () => ({ forge: 'all', ci: 'all', merge: 'all', review: 'all' }),
+    setPill: () => {},
+    resetBoards: () => calls.push('reset pulls'),
+    updateOptions: () => calls.push('options'),
+    save: () => {},
+    render: () => calls.push('render'),
+  });
+  return wireFilterBar({
+    sharedState: state,
+    pulls: () => onPulls,
+    toggles,
+    picks: new SharedPicks(() => undefined),
+    applyPicks: () => {},
+    resetPulls: () => calls.push('reset pulls'),
+    resetIssues: () => calls.push('reset issues'),
+    updateOptions: (typing) =>
+      calls.push(typing ? 'options typing' : 'options'),
+    renderBoth: () => calls.push('render'),
+    signal: abort.signal,
+    chrome: {
+      drafts: () => false,
+      draftsButton: null,
+      visibleCount: () => 0,
+      filtersAreDefault: () => true,
+      syncBar: () => {},
+      drawEmpty: () => {},
+      releaseHeld: () => [],
+      setHeld: () => {},
+      setChips: () => {},
+    },
+  });
+}
+
+beforeEach(() => {
+  calls = [];
+  onPulls = true;
+  abort = new AbortController();
+  state = { shared: {}, pr: {}, issue: {}, view: {} } as SharedFilterState;
+  document.body.innerHTML = `
+    <div class="filter-bar">
+      <input class="col-filter" data-col="title" type="text" />
+      <button id="title-filter-clear" type="button">x</button>
+    </div>
+    <div class="refs-group">
+      <button data-ref="any" type="button">Any</button>
+      <button data-ref="on" type="button">On</button>
+    </div>
+    <div class="am-group">
+      <button data-am="any" type="button">Any</button>
+      <button data-am="on" type="button">On</button>
+    </div>`;
+});
+
+afterEach(() => {
+  abort.abort();
+  document.body.replaceChildren();
+});
+
+const click = (selector: string) =>
+  document.querySelector<HTMLButtonElement>(selector)?.click();
+
+test('the refs segment writes to the board the page shows now', () => {
+  wire();
+  click('.refs-group [data-ref="on"]');
+  expect(state.pr.refs).toBe('on');
+
+  onPulls = false;
+  click('.refs-group [data-ref="on"]');
+  expect(state.issue.refBy).toBe('on');
+});
+
+test('a refs pick sends both boards to their first page and redraws', () => {
+  wire();
+  click('.refs-group [data-ref="on"]');
+  expect(calls).toEqual(['reset pulls', 'reset issues', 'options', 'render']);
+});
+
+test('the auto-merge segment is the pull request board only', () => {
+  wire();
+  click('.am-group [data-am="on"]');
+  expect(state.pr.autoMerge).toBe('on');
+  expect(calls).toEqual(['reset pulls', 'options', 'render']);
+});
+
+test('syncRefs redraws the segment from the state', () => {
+  const bar = wire();
+  state.pr.refs = 'on';
+  bar.syncRefs();
+  expect(
+    document
+      .querySelector('.refs-group [data-ref="on"]')
+      ?.getAttribute('aria-pressed'),
+  ).toBe('true');
+});
+
+test('pillsDrawn rebuilds the choices and the pills', () => {
+  const bar = wire();
+  bar.pillsDrawn();
+  expect(calls).toEqual(['options']);
+});
+
+test('a slash focuses the title box until the page goes', () => {
+  const bar = wire();
+  const title = document.querySelector<HTMLInputElement>('[data-col="title"]');
+  title?.getClientRects();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
+  expect(document.activeElement).toBe(title);
+
+  title?.blur();
+  bar.stopSlashShortcut();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
+  expect(document.activeElement).not.toBe(title);
+});
+
+test('the clear button empties the title box and nothing else', () => {
+  wire();
+  const title = document.querySelector<HTMLInputElement>('[data-col="title"]');
+  if (title) title.value = 'fix';
+  click('#title-filter-clear');
+  expect(title?.value).toBe('');
+});

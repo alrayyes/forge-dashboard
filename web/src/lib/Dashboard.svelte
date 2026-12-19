@@ -64,7 +64,6 @@
     createFocusChain,
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
-  import { wireClearBox } from "#lib/clear-box.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -95,12 +94,10 @@
     restoreSharedControls,
     createSharedControls,
     createFilterBar,
-    wireColumnFilters,
-    createFilterChrome,
+    wireFilterBar,
     wireFilterControls,
     loadServerCopy,
     createToggles,
-    createRefsSegment,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -116,8 +113,6 @@
     releaseHeldPick,
     setDrafts,
     setQuickPill,
-    setSegment,
-    setSharedControl,
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { createBoardHolds } from "#lib/board-holds.js";
@@ -243,7 +238,6 @@
   import { liveFacts } from "#lib/forge-starting.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
-  import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import type { Schema } from "#lib/data/api.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -1738,109 +1732,40 @@
       signal: leaving.signal,
     });
 
-    // The shared bar's own controls, applied to both boards at once.
-    wireColumnFilters({
-      set: (col, value) => setSharedControl(sharedState, col, value),
-      resetBoards: () => {
-        prBoard.resetPage();
-        issueBoard.resetPage();
-      },
-      updateOptions: (typing) => updateSharedFilterOptions(typing),
-      save: (col) => Filters.saveState(sharedState, col),
-      render: () => renderBoth(),
-    });
-
-    picks.mount(
-      {
-        label: document.getElementById("shared-label-filter"),
-        repo: document.getElementById("shared-repo-filter"),
-        author: document.getElementById("shared-author-filter"),
-        milestone: document.getElementById("shared-milestone-filter"),
-      },
-      applyPicks,
-    );
-
-    // ---- quick filter pills (#678, #3734) ----
-    // Four groups (Forge, CI, Merge, Review) of toggle buttons with
-    // aria-pressed: one active per group, combined with AND. The pill logic
-    // itself lives in #lib/filters (setPill/activePill).
-    pillClick = toggles.pressPill;
-    pillsDrawn = () => {
-      updateSharedFilterOptions();
-      toggles.syncQuickPills();
-    };
-    toggles.syncQuickPills();
-
-    // ---- segmented filters: auto-merge (#1455) and refs ----
-    // On and Off filter on what the forge says; the choice is the pull request
-    // board's own (sharedState.pr), so it combines with a quick pill.
-    const syncAutoMerge = toggles.wireSegment(
-      "am-group",
-      "am",
-      () => sharedState.pr.autoMerge,
-      (v) => {
-        setSegment(sharedState, "pr", "autoMerge", v);
-      },
-      () => prBoard.resetPage(),
-    );
-    // Pull requests: references (or closes) an issue or not. Issues: has a
-    // referencing (or closing) pull request or not.
-    const refsSegment = createRefsSegment({
+    // The bar's controls, pills, segments and title box, and what is drawn
+    // around the lists for the filters that are on, in features/filters.
+    const filterBar = wireFilterBar({
       sharedState,
       pulls: () => pullsView,
-    });
-    const syncRefs = toggles.wireSegment(
-      "refs-group",
-      "ref",
-      refsSegment.get,
-      refsSegment.set,
-      () => {
-        prBoard.resetPage();
-        issueBoard.resetPage();
-      },
-    );
-
-    // "/" focuses the title search, as on GitHub — only when nothing
-    // editable has focus and no modifier is held, so typing a slash into
-    // a field, or a browser/OS shortcut, is untouched.
-    const titleSearch = document.querySelector<HTMLInputElement>(
-      '.filter-bar .col-filter[data-col="title"]',
-    );
-    const stopSlashShortcut = titleSearchShortcut.focusTitleSearchOnSlash(
-      document,
-      titleSearch,
-    );
-
-    // Clear button and Escape empty the title box and nothing else (#4077).
-    // The box's own input handler then resets just that filter. Whether the
-    // button shows is CSS, off the placeholder, so it follows a restored value
-    // too.
-    const titleClear = document.getElementById("title-filter-clear");
-    if (titleSearch && titleClear) wireClearBox(titleSearch, titleClear);
-
-    // ---- what is drawn for the filters that are on, in features/filters ----
-    const chrome = createFilterChrome({
-      sharedState,
-      pulls: () => pullsView,
-      drafts: () => reads.draftsOn(),
+      toggles,
       picks,
       applyPicks,
-      draftsButton: reads.draftsButton,
-      visibleCount: () => visibleResultCount,
-      filtersAreDefault: bar.filtersAreDefault,
-      syncBar: bar.syncFilterBar,
-      drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
-      releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
-      setHeld: (held) => {
-        heldList = held;
-        drawNow();
-      },
-      setChips: (chips) => {
-        shownChips = chips;
-        drawNow();
+      resetPulls: () => prBoard.resetPage(),
+      resetIssues: () => issueBoard.resetPage(),
+      updateOptions: (typing) => updateSharedFilterOptions(typing),
+      renderBoth: () => renderBoth(),
+      signal: leaving.signal,
+      chrome: {
+        drafts: () => reads.draftsOn(),
+        draftsButton: reads.draftsButton,
+        visibleCount: () => visibleResultCount,
+        filtersAreDefault: bar.filtersAreDefault,
+        syncBar: bar.syncFilterBar,
+        drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
+        releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
+        setHeld: (held) => {
+          heldList = held;
+          drawNow();
+        },
+        setChips: (chips) => {
+          shownChips = chips;
+          drawNow();
+        },
       },
     });
-    leaving.signal.addEventListener("abort", chrome.destroy);
+    const { chrome, syncAutoMerge, syncRefs, stopSlashShortcut } = filterBar;
+    pillClick = filterBar.pillClick;
+    pillsDrawn = filterBar.pillsDrawn;
     clearHeldPick = chrome.clearHeldPick;
 
     const revealRow = createRevealRow({
