@@ -97,7 +97,112 @@ export type BoardDialogPage = {
   };
 };
 
+type FooterCells = {
+  cells: HTMLElement[];
+  // What the row offers beyond the one footer action, for the ⋯ menu.
+  demoted: HTMLElement[];
+  // Why the footer's button is locked, drawn at the top of the body.
+  notes: HTMLElement[];
+};
+
+// The one action the footer holds: Merge while the row has one, usable or
+// locked and waiting. Without it, the server's primary action when the row
+// has a button for it, else the rerun, else the first other action.
+function pickOne(
+  named: readonly (readonly [ActionName, HTMLElement | null])[],
+  primary: ActionName | undefined,
+  extras: readonly HTMLElement[],
+): HTMLElement | null {
+  const drawn = named.filter(
+    (entry): entry is readonly [ActionName, HTMLElement] => entry[1] !== null,
+  );
+  const of = (name: ActionName | undefined) =>
+    drawn.find(([action]) => action === name)?.[1];
+  return (
+    of('merge') ??
+    of(primary) ??
+    of('rerun_checks') ??
+    drawn[0]?.[1] ??
+    extras[0] ??
+    null
+  );
+}
+
+// Dependabot's Rebase and Recreate cells, bar the one picked.
+function dependabotPair(
+  named: readonly (readonly [ActionName, HTMLElement | null])[],
+  one: HTMLElement | null,
+): HTMLElement[] {
+  const cells: HTMLElement[] = [];
+  for (const [action, cell] of named) {
+    if (!cell || cell === one) continue;
+    if (action === 'dependabot_rebase' || action === 'dependabot_recreate')
+      cells.push(cell);
+  }
+  return cells;
+}
+
+// The footer's cells: the one action, the Dependabot pair, then Close in its
+// own section.
+function drawFooter(
+  one: HTMLElement | null,
+  pair: HTMLElement[],
+  close: HTMLElement | null,
+  dedupe: (holder: HTMLElement) => void,
+): HTMLElement[] {
+  const holder = el('div');
+  if (one) {
+    one.classList.add('details-action-primary');
+    holder.appendChild(one);
+  }
+  for (const cell of pair) holder.appendChild(cell);
+  if (close) holder.appendChild(close);
+  dedupe(holder);
+  // Wrapped after the dedupe, so a Close it drops leaves no empty section.
+  if (close?.parentElement === holder) holder.append(closeSection(close));
+  return Array.from(holder.children) as HTMLElement[];
+}
+
+// A locked button prints its reason beside itself. In the dialog that room is
+// the footer's, so the words move to a note at the top of the body, keeping
+// the id the button is described by.
+function lockNotes(cell: HTMLElement): HTMLElement[] {
+  const note = cell.querySelector<HTMLElement>('.row-action-note');
+  const control = cell.querySelector<HTMLElement>('button');
+  if (!note || control?.getAttribute('aria-disabled') !== 'true') return [];
+  note.remove();
+  note.className = 'details-lock-note-words';
+  const label = (control.textContent ?? '').trim();
+  const box = el('div', 'status-area details-lock-note');
+  const text = el('span', 'status-area-text');
+  text.append(el('span', 'status-area-message', `${label} is locked`), note);
+  box.append(text);
+  return [box];
+}
+
+// The status the page built, then the footer's notes, in one block.
+function withNotes(
+  status: HTMLElement | null,
+  notes: HTMLElement[],
+): HTMLElement | null {
+  if (notes.length === 0) return status;
+  const block = el('div', 'details-notes');
+  if (status) block.append(status);
+  block.append(...notes);
+  return block;
+}
+
 export function createBoardDialog(page: BoardDialogPage) {
+  // The failure lines the row holds, and the ones this dialog's own actions add.
+  function openFeedback(item: PullRequestItem): HTMLElement | null {
+    const lines = page.chrome.inlineLines(prKey(item));
+    const own = page.chrome.ownFailureLines(item);
+    if (own.length === 0) return lines;
+    const node = lines ?? el('div', 'row-feedback');
+    for (const line of own) node.appendChild(line);
+    return node;
+  }
+
   // The pull request the open dialog shows, by key (#943). Null while it is
   // closed; the footer follows this pull request's row.
   let openKey: string | null = null;
@@ -110,13 +215,16 @@ export function createBoardDialog(page: BoardDialogPage) {
   let switched = false;
   let headDrawn = '';
 
-  // The footer's buttons in order. A pull request found merged or closed
-  // has nothing left to do, as on the row.
-  function footerActionCells(item: PullRequestItem): HTMLElement[] {
+  // The footer's buttons. A pull request found merged or closed has nothing
+  // left to do, as on the row. Past that the footer holds one action (#7283):
+  // Merge, else the one the server marked primary, else the rerun, else the
+  // first of the rest. What else the row offers waits in the ⋯ menu, and a
+  // locked button's reason is a note at the top of the body.
+  function footerActionCells(item: PullRequestItem): FooterCells {
     const footer = page.footer;
     if (footer.isSettled(item)) {
       const badge = footer.settledBadge(item);
-      return badge ? [badge] : [];
+      return { cells: badge ? [badge] : [], demoted: [], notes: [] };
     }
     const named = footer.named(item);
     const primary = footer.primary(item);
@@ -125,14 +233,19 @@ export function createBoardDialog(page: BoardDialogPage) {
     if (close && primary === 'close')
       close.classList.add('details-action-primary');
     const ordered = footerOrder(named, primary, extras, close);
-    for (const cell of ordered.primary)
-      cell.classList.add('details-action-primary');
-    const holder = el('div');
-    for (const cell of ordered.cells) holder.appendChild(cell);
-    footer.dedupeRetryButtons(holder);
-    // Wrapped after the dedupe, so a Close it drops leaves no empty section.
-    if (close?.parentElement === holder) holder.append(closeSection(close));
-    return Array.from(holder.children) as HTMLElement[];
+    const one = pickOne(named, primary, extras);
+    // Dependabot's Rebase and Recreate are one pair: Recreate asks to confirm
+    // in its own cell, which a menu item would press out of sight. They stay
+    // beside the action that is there, until the menu can hold a confirm.
+    const pair = dependabotPair(named, one);
+    const demoted = ordered.cells.filter(
+      (cell) => cell !== one && cell !== close && !pair.includes(cell),
+    );
+    const notes = one ? lockNotes(one) : [];
+    const cells = drawFooter(one, pair, close, (holder) =>
+      footer.dedupeRetryButtons(holder),
+    );
+    return { cells, demoted, notes };
   }
 
   function dialogChrome(item: PullRequestItem | undefined): DetailsChrome {
@@ -144,25 +257,21 @@ export function createBoardDialog(page: BoardDialogPage) {
       );
       return { status: note, feedback: null, option: null, actions: [] };
     }
-    const lines = page.chrome.inlineLines(prKey(item));
-    const own = page.chrome.ownFailureLines(item);
-    let feedbackNode = lines;
-    if (own.length > 0) {
-      feedbackNode = lines ?? el('div', 'row-feedback');
-      for (const line of own) feedbackNode.appendChild(line);
-    }
+    const feedbackNode = openFeedback(item);
     const autoMerge = page.chrome.autoMerge(item);
     const words = autoMerge ? page.chrome.armedWords(item) : null;
+    const footer = footerActionCells(item);
+    const menu = page.footer.isSettled(item) ? [] : page.footer.menu(item);
     return {
-      status: page.chrome.status(item),
+      status: withNotes(page.chrome.status(item), footer.notes),
       feedback: feedbackNode,
       option: null,
       autoUpdate: page.chrome.option(item),
       autoMerge: autoMerge && words ? { ...autoMerge, words } : autoMerge,
       menu: menuFromCells(
-        page.footer.isSettled(item) ? [] : page.footer.menu(item),
+        footer.demoted.length > 0 ? [footer.demoted, ...menu] : menu,
       ),
-      actions: footerActionCells(item),
+      actions: footer.cells,
     };
   }
 

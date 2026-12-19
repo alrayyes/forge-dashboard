@@ -463,7 +463,7 @@ test.describe('a locked action', () => {
     expect(state.posted).toEqual([]);
   });
 
-  test('a locked action with no status block still says why beside it', async ({
+  test('a locked action with no status block says why in a note at the top', async ({
     page,
   }) => {
     await start(page, [
@@ -475,7 +475,11 @@ test.describe('a locked action', () => {
       exact: true,
     });
     await expect(merge).toHaveAccessibleDescription(new RegExp(reason));
-    await expect(footer(dialog)).toContainText(reason);
+    // The footer holds the one locked button; the reason is a note above the
+    // description (#7283).
+    await expect(dialog.locator('.details-notes')).toContainText(reason);
+    await expect(footer(dialog)).not.toContainText(reason);
+    await expect(footer(dialog).getByRole('button')).toHaveCount(1);
   });
 });
 
@@ -1134,6 +1138,63 @@ test.describe('the footer across rebuilds', () => {
       footer(dialog).getByRole('button', { name: 'Close pull request' }),
     ).toBeVisible();
   });
+});
+
+test('a locked Merge with a failed action fits a 390 by 700 phone with every footer control in view', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await start(
+    page,
+    [
+      makePR({
+        behind: true,
+        ci: 'pending',
+        status: {
+          code: 'blocked_by_protection',
+          message: 'Checks are still running, and the branch is behind main.',
+        },
+        allowedActions: [
+          {
+            action: 'merge',
+            blocked: {
+              code: 'blocked_by_protection',
+              message:
+                'Checks are still running, and the branch is behind main.',
+            },
+          },
+          { action: 'update_branch', primary: false },
+          { action: 'close' },
+        ],
+      }),
+    ],
+    {
+      '/api/v1/pull-requests/update-branch': {
+        status: 500,
+        body: { error: 'raw' },
+      },
+    },
+  );
+  const dialog = await openActionsDialog(row(page));
+  await widgetOf(dialog).click();
+  await expect(
+    dialog.locator('.details-feedback .row-feedback-line'),
+  ).toBeVisible();
+
+  const controls = footer(dialog).getByRole('button');
+  for (const control of await controls.all()) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(700);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test(`has no axe-core violations in the open dialog (light and dark, every width)`, async ({

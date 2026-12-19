@@ -9,20 +9,22 @@ generated description folded under **Generated description** until you press it.
 
 ## Actions in the footer
 
-The footer has every action the pull request offers, while the row draws only
-the main one. The main action comes first, then the others, with **Close pull
-request** last. It sits alone under a divider, as an outlined red button, so it
-can't pass for the pop-up's own X. It asks twice before it closes anything.
+The footer holds one action: **Merge** when the pull request can be merged or is
+waiting to be, else the one it calls for, such as **Rerun failed checks**.
+**Close pull request** comes last, alone under a divider, as an outlined red
+button, so it can't pass for the pop-up's own X. It asks twice.
 
-- A locked button stays on screen, greyed, with the reason beside it.
-- **Rerun failed checks** shows when CI is failing and the server offers it.
-- The **More actions** menu next to the X holds **Hide this pull request**, **Hide
-  for 7 days** and, on a Renovate pull request, its rebase or the cancel of one.
+- A locked **Merge** stays in the footer, greyed. The reason is a note at the
+  top of the pop-up.
+- A failed action is a note at the top, with Retry and Dismiss.
+- The **More actions** menu next to the X holds the rest: the other actions,
+  **Hide this pull request** and **Hide for 7 days**. A Dependabot pull request
+  keeps its Rebase and Recreate in the footer.
 - Escape first ends an armed confirm, and a second press closes the pop-up.
 
 The footer follows the pull request while it's open. If it has left the board,
-the footer says so and keeps only the link to the forge. Merging from the pop-up
-closes it. On a phone the pop-up is a full-height sheet.
+the footer says so and keeps only the link to the forge. Merging closes the
+pop-up. On a phone it's a full sheet.
 
 ## Open one from a link
 

@@ -207,11 +207,14 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(row.locator('.row-feedback-text')).toBeVisible();
 
     // The dialog's footer has no hover bubble to carry the reason, so it
-    // prints it beside the locked Merge.
+    // prints it as a note at the top of the body (#7283).
     const dialog = await openActionsDialog(row);
     await expect(
-      actionsFooter(dialog).locator('.row-action-note-reason'),
+      dialog.locator('.details-notes .row-action-note-reason'),
     ).toHaveText(/rate limit/i);
+    await expect(
+      actionsFooter(dialog).locator('.row-action-note-reason'),
+    ).toHaveCount(0);
   });
 
   test('unknown: shows the forge text and keeps Merge clickable', async ({
