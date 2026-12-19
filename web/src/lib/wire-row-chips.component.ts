@@ -3,7 +3,7 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 import { type RowChipsPage, wireRowChips } from './wire-row-chips';
 
 // What the page wires for a row's chips, claims and waits: that the ring between
-// them closes, and that each of the page\'s own functions is read when used.
+// them closes, and that each of the page's own functions is read when used.
 // Moved out of Dashboard.svelte's initDashboard (#6994).
 
 const item = {
@@ -20,6 +20,7 @@ function setup() {
     forges: [] as unknown[],
     phase: undefined as string | undefined,
     hidden: false,
+    cancel: false,
   };
   const calls: string[] = [];
   const page = {
@@ -41,7 +42,7 @@ function setup() {
     tipId: (i: PullRequestItem) => `tip-${i.number}`,
     mergePhase: () => s.phase,
     redraw: () => calls.push('redraw'),
-    cancelOpen: () => false,
+    cancelOpen: () => s.cancel,
     enableOffered: () => false,
   } as unknown as RowChipsPage;
   return { s, calls, page };
@@ -94,9 +95,23 @@ test('returns every name the page reads, from the four factories', () => {
 test('the id scope is read when used, by the chips and the waits', () => {
   const { s, page } = setup();
   const wired = wireRowChips(page);
+  const pr = {
+    ...item,
+    mergeStatus: 'checking',
+    allowedActions: [{ action: 'merge', blocked: { code: 'checks_pending' } }],
+  } as unknown as PullRequestItem;
+  const stopped = {
+    ...item,
+    autoMerge: { state: 'stopped' },
+    allowedActions: [
+      { action: 'merge', blocked: { code: 'checks_failing', message: 'why' } },
+    ],
+  } as unknown as PullRequestItem;
+  expect(wired.waits.rowWaitOf(pr)).not.toBeNull();
+  expect(wired.waits.stoppedBlockedReason(stopped)).toBe('why');
   s.scope = 'dialog-';
-  expect(wired.waits.rowWaitOf(item)).toBeNull();
-  expect(wired.waits.stoppedBlockedReason(item)).toBeNull();
+  expect(wired.waits.rowWaitOf(pr)).toBeNull();
+  expect(wired.waits.stoppedBlockedReason(stopped)).toBeNull();
 });
 
 test('the forges are read when a claim is made', () => {
@@ -138,13 +153,22 @@ test('the phase and the rate limit are read when a row is asked what it waits on
   expect(wired.waits.rowWaitOf(pr)).not.toBeNull();
 });
 
-test('the settled word is read when the chips ask for the wait', () => {
+test('the wait chips read isSettled and cancelOpen when asked', () => {
   const { s, page } = setup();
   const wired = wireRowChips(page);
   const pr = {
     ...item,
-    allowedActions: [{ action: 'merge', blocked: { code: 'checks_pending' } }],
+    autoMerge: {
+      state: 'waiting',
+      code: 'checks_pending',
+      message: 'Waiting for the forge',
+    },
   } as unknown as PullRequestItem;
+  s.cancel = true;
+  expect(wired.autoMergeWaitChip(pr)).toBeNull();
   s.settled = true;
-  expect(wired.waits.rowWaitOf(pr)).toBeNull();
+  expect(wired.autoMergeWaitChip(pr)).not.toBeNull();
+  s.settled = false;
+  s.cancel = false;
+  expect(wired.autoMergeWaitChip(pr)).not.toBeNull();
 });
