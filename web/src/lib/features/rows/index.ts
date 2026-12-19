@@ -37,7 +37,6 @@ export type {
 export type { QueueOffer } from './QueueButton.svelte';
 export { createRenderBoth } from './render-both.js';
 export { whenWritten } from './review-pill-tip.js';
-export { createRowActionCell } from './row-action-cell.js';
 export { createRowChips } from './row-chips.js';
 export {
   ALL_FIELDS,
@@ -45,9 +44,9 @@ export {
   rowFields,
   showForgePill,
 } from './row-fields.js';
-export { createRowParts } from './row-parts.js';
 export { holderNote } from './row-values.js';
 export { createRowWaits } from './row-waits.js';
+export { wireRowParts } from './wire-row-parts.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
