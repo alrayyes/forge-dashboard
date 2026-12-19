@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InstallButton from "./InstallButton.svelte";
   import WarningNote from "./WarningNote.svelte";
 
   // What comes next on the GitHub card until the App is installed (#7358).
@@ -46,16 +47,7 @@
     Until it is, the board sees public repositories only.
   </WarningNote>
   {#if url}
-    <p>
-      <a
-        class="btn btn-primary install-button"
-        href={url}
-        rel="external"
-        onclick={onfollow}
-      >
-        Install the app on GitHub <span aria-hidden="true">→</span>
-      </a>
-    </p>
+    <InstallButton {url} label="Install the app on GitHub" {onfollow} />
   {/if}
 {/if}
 
@@ -100,26 +92,5 @@
     border-radius: 999px;
     color: var(--ink);
     font-size: 0.6875rem;
-  }
-  /* Over the card's own link colour, which would hide the label. */
-  p a.install-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 8px 14px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  @media (width <= 760px) {
-    p a.install-button {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: var(--tap);
-    }
   }
 </style>
