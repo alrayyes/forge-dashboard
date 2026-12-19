@@ -225,3 +225,163 @@ func TestCompareThread_ADuplicateCreateCountsOnce(t *testing.T) {
 	assert.Equal(t, 2, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
+
+// A thread held from deliveries is served in place of a forge read once the
+// record has shown, often enough, that it matches a full read, and only for an
+// item opened after the server started: nothing before then was delivered to it.
+
+// provenThread is threadFixture with pull request 7 opened a minute after the
+// server started, and enough full reads agreeing with the deliveries to trust
+// them. Comments 1 and 2 are held.
+func provenThread(t *testing.T) (*dashboard.Aggregator, *vouchingSource) {
+	t.Helper()
+	agg, src, start := threadFixture(t)
+	agg.Delivered(dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: detailsRepo,
+		Item: &dashboard.ItemDelivery{Row: dashboard.ItemPullRequest, Number: 7, Body: "text", Created: threadStart.Add(time.Minute).Unix()},
+	})
+	one, two := threadStart.Add(2*time.Minute), threadStart.Add(3*time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one), conversationFact("2", dashboard.WriteCreated, two))
+	for range 10 {
+		agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one), threadComment("2", two)}, false)
+	}
+
+	return agg, src
+}
+
+func heldComments(agg *dashboard.Aggregator) ([]dashboard.DetailsComment, bool) {
+	return agg.HeldComments(dashboard.ForgeGitHub, detailsRepo, dashboard.ItemPullRequest, 7)
+}
+
+func TestHeldComments_ServesTheCommentsOnceTheRecordProvesThem(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+
+	got, ok := heldComments(agg)
+
+	assert.True(t, ok)
+	if assert.Len(t, got, 2) {
+		assert.Equal(t, "1", got[0].ID)
+		assert.Equal(t, "a", got[0].Author.Login)
+		assert.Equal(t, "b", got[0].Text)
+		assert.Equal(t, dashboard.FormatMarkdown, got[0].Format)
+		assert.Equal(t, threadStart.Add(2*time.Minute).Format(time.RFC3339), got[0].CreatedAt)
+		assert.False(t, got[0].Edited)
+		assert.Equal(t, "2", got[1].ID)
+	}
+}
+
+func TestHeldComments_NothingIsServedBeforeTheRecordProvesThem(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	agg.Delivered(dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: detailsRepo,
+		Item: &dashboard.ItemDelivery{Row: dashboard.ItemPullRequest, Number: 7, Created: threadStart.Add(time.Minute).Unix()},
+	})
+	one := threadStart.Add(2 * time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+	for range 9 {
+		agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
+	}
+
+	_, ok := heldComments(agg)
+
+	assert.False(t, ok, "eighteen agreements are not twenty")
+}
+
+func TestHeldComments_OneDifferenceWithdrawsTheProof(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+	one, two := threadStart.Add(2*time.Minute), threadStart.Add(3*time.Minute)
+	missed := []dashboard.DetailsComment{threadComment("1", one), threadComment("2", two), threadComment("3", threadStart.Add(4*time.Minute))}
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, threadStart.Add(10*time.Minute)), missed, false)
+
+	_, ok := heldComments(agg)
+
+	assert.False(t, ok)
+}
+
+func TestHeldComments_AnEditChangesTheTextAndMarksIt(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+	edit := conversationFact("1", dashboard.WriteEdited, threadStart.Add(2*time.Minute))
+	edit.Comment.Body = "better"
+	deliverComments(agg, edit)
+
+	got, ok := heldComments(agg)
+
+	assert.True(t, ok)
+	assert.Equal(t, "better", got[0].Text)
+	assert.True(t, got[0].Edited)
+}
+
+func TestHeldComments_AnEditOfACommentNeverHeldKeepsTheAnswerPartial(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+	deliverComments(agg, conversationFact("9", dashboard.WriteEdited, threadStart.Add(4*time.Minute)))
+
+	_, ok := heldComments(agg)
+
+	assert.False(t, ok, "its text and place in the list are unknown")
+}
+
+func TestHeldComments_ADeletedCommentIsLeftOut(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+	deliverComments(agg, conversationFact("1", dashboard.WriteDeleted, threadStart.Add(2*time.Minute)))
+
+	got, ok := heldComments(agg)
+
+	assert.True(t, ok)
+	if assert.Len(t, got, 1) {
+		assert.Equal(t, "2", got[0].ID)
+	}
+}
+
+func TestHeldComments_AnItemOpenedBeforeTheServerStartedIsNotServed(t *testing.T) {
+	t.Parallel()
+	for name, created := range map[string]int64{"before": threadStart.Add(-time.Hour).Unix(), "unknown": 0} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg, _ := provenThread(t)
+			agg.Delivered(dashboard.RepoChange{
+				Forge: dashboard.ForgeGitHub, Repo: detailsRepo,
+				Item: &dashboard.ItemDelivery{Row: dashboard.ItemPullRequest, Number: 7, Body: "text", Created: created},
+			})
+
+			_, ok := heldComments(agg)
+
+			assert.False(t, ok)
+		})
+	}
+}
+
+func TestHeldComments_NothingIsServedWhenTheDeliveriesCannotBeTrusted(t *testing.T) {
+	t.Parallel()
+	tests := map[string]func(*vouchingSource){
+		"a gap in the deliveries":                    func(src *vouchingSource) { src.gap = threadStart.Add(5 * time.Minute) },
+		"a webhook that no longer sends comments":    func(src *vouchingSource) { src.events = []string{"push"} },
+		"a repository whose webhook stopped working": func(src *vouchingSource) { src.hasWebhook = false },
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg, src := provenThread(t)
+			change(src)
+			agg.Refresh(t.Context())
+
+			_, ok := heldComments(agg)
+
+			assert.False(t, ok)
+		})
+	}
+}
+
+func TestHeldComments_AnItemNoDeliveryNamedIsNotServed(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+
+	_, ok := agg.HeldComments(dashboard.ForgeGitHub, detailsRepo, dashboard.ItemPullRequest, 8)
+
+	assert.False(t, ok)
+}
