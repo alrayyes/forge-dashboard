@@ -19,7 +19,7 @@ thumb's side, not by colour alone.
 | Running checks              | The **Auto-update** and **Auto-merge** switches                               |
 | Armed and behind            | The **Auto-merge** switch, turned on. **↻ Update** sits beside the chip       |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
-| Checks failing              | No button. **Rerun failed checks** is in the pop-up                           |
+| Checks failing              | **Rerun failed** (filled)                                                     |
 | Stopped by a refused merge  | **Open** (filled), a link to the pull request on the forge, beside the switch |
 | Waiting for the forge       | The switches only                                                             |
 | Nothing left to merge       | **Close pull request**, which asks again before it acts                       |
