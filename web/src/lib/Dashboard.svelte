@@ -43,7 +43,7 @@
   import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
   import { wirePageClock } from "#lib/wire-page-clock.js";
-  import { createBoardState, wireBoards } from "#lib/wire-boards.js";
+  import { createBoardState } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
@@ -51,8 +51,8 @@
   import { wirePullChoices } from "#lib/wire-pull-choices.js";
   import { wirePullActions } from "#lib/wire-pull-actions.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
+  import { wireRowsFiltersBoards } from "#lib/wire-rows-filters-boards.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
-  import { wireSharedFilters } from "#lib/wire-shared-filters.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
@@ -117,7 +117,6 @@
 
   import {
     createRowCells,
-    wireRowParts,
     datedBy,
     ListPager,
     createFooterButtons,
@@ -835,12 +834,23 @@
     });
     bulk = bulkActions;
 
-    // ---- what the lists draw for one item, in features/rows ----
-    const { pullPart, issuePart, placeAllNotes } = wireRowParts({
-      view: () => view,
-      pullFields: () => boardState.pullFields,
-      issueFields: () => boardState.issueFields,
-      oneLine: () => boardState.oneLineKnown,
+    // ---- what the lists draw, the filters both boards share and the boards,
+    // in wire-rows-filters-boards.ts ----
+    const {
+      issuePart,
+      placeAllNotes,
+      sharedState,
+      sharedControls,
+      page,
+      picks,
+      applyPicks,
+      offerTitles,
+      updateSharedFilterOptions,
+      toggles,
+      bar,
+      boards,
+    } = wireRowsFiltersBoards({
+      boardState,
       linkedCi,
       isSettled,
       mergeActionCell,
@@ -861,7 +871,6 @@
       rowUpdateBranchOffer,
       rowCloseOffer,
       queueOffer,
-      openDetailsDialog: (...args) => boardDialog.open(...args),
       openClosingIssue,
       openIssueDialog,
       openLinkedPullRequest,
@@ -876,84 +885,47 @@
       rowCells,
       feedbackUI,
       milestoneOpens,
-      statusFixName: (pr) => statusFix.name(pr),
-      cancelRenovateRebase: (pr) => cancelRenovateRebaseOffer(pr),
-      closeStepShown: (pr) => closeStepShown(pr),
-      closeCell: (pr) => closeActionCell(pr),
-      rerunCell: (pr) => reruns.cell(pr, true),
-    });
-    // ---- shared filter state, the choices the bar offers, the pills and the
-    // bar, in wire-shared-filters.ts ----
-    const {
-      sharedState,
-      sharedControls,
-      page,
-      picks,
-      applyPicks,
-      offerTitles,
-      updateSharedFilterOptions,
-      toggles,
-      bar,
-    } = wireSharedFilters({
-      dashboard,
       withSettings,
       destroyed,
-      view: () => view,
-      pullsView: () => pullsView,
-      loadingSubject: () => loadingSubject,
       reads,
       feedback,
       prRows,
       issueRows,
       prShown,
       issueShown,
-      boardState,
-      renderBoth: () => renderBoth(),
-      resetBoards: () => {
-        prBoard.resetPage();
-        issueBoard.resetPage();
-      },
-      syncAutoMerge: () => syncAutoMerge(),
-      syncRefs: () => syncRefs(),
-    });
-
-    // ---- the boards and the pause toggle, in features/rows ----
-    const boards = wireBoards({
-      state: boardState,
-      sharedState,
-      dashboard,
-      view: () => view,
-      pullsView: () => pullsView,
-      paused: () => livePaused,
-      setPaused: (paused) => {
-        livePaused = paused;
-      },
       onPhone,
       fitChips: fitArmedChips,
       renderPRBoard,
       renderEarlierData,
       unlock,
-      prRows,
-      issueRows,
       pullList,
       issueList,
-      pullPart,
-      issuePart,
-      placeAllNotes,
       bulkActions,
       hiddenPulls,
       rowFolds,
-      bar,
       empty,
       announcer,
-      withSettings,
+      resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+      view: () => view,
+      pullsView: () => pullsView,
+      loadingSubject: () => loadingSubject,
+      paused: () => livePaused,
+      setPaused: (paused) => {
+        livePaused = paused;
+      },
       pager: (idPrefix, pager) => {
         pagers[idPrefix] = pager;
       },
-      choicesChanged: () => updateSharedFilterOptions(),
-      resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+      syncAutoMerge: () => syncAutoMerge(),
+      syncRefs: () => syncRefs(),
       clearFiltersChanged: () => chrome.updateClearFiltersButton(),
       refreshDialog: () => boardDialog.refresh(),
+      openDetailsDialog: (...args) => boardDialog.open(...args),
+      statusFixName: (pr) => statusFix.name(pr),
+      cancelRenovateRebase: (pr) => cancelRenovateRebaseOffer(pr),
+      closeStepShown: (pr) => closeStepShown(pr),
+      closeCell: (pr) => closeActionCell(pr),
+      rerunCell: (pr) => reruns.cell(pr, true),
     });
     const { renderBoth, prBoard, issueBoard } = boards;
     togglePause = boards.togglePause;
