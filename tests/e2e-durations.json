@@ -41,7 +41,6 @@
   "branches-insights-from-snapshot.spec.ts": 1.81,
   "branches-load-failure.spec.ts": 2.311,
   "bulk-actions-header.spec.ts": 15.563,
-  "cancel-run.spec.ts": 27.977,
   "cancelled-only-row.spec.ts": 8.228,
   "changelog-reference-dialogs.spec.ts": 11.072,
   "changelog.spec.ts": 33.305,
