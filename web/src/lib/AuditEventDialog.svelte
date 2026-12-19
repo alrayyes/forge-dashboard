@@ -5,6 +5,8 @@
   // the item's forge page; the page's link rule (#7205) closes this dialog and
   // opens the pull request dialog in its place.
   import type { Schema } from "./data/api";
+  import type { AuditIconName } from "./audit-event-label";
+  import AuditIcon from "./AuditIcon.svelte";
   import { eventSections, type ChecksTarget } from "./audit-event-dialog";
   import { outcomeView, utcOffset } from "./audit-log-view";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
@@ -28,7 +30,7 @@
     copiedKey,
   }: {
     zone: string;
-    heading: (e: ServerEvent) => string;
+    heading: (e: ServerEvent) => { label: string; icon: AuditIconName };
     targetOf: (e: ServerEvent) => Target;
     openChecks: (ev: MouseEvent, checks: ChecksTarget) => void;
     copy: (e: ServerEvent) => void;
@@ -63,6 +65,8 @@
     return `${date} ${formatClock(at, zone, true)} ${offset}`;
   };
 
+  const monoLabels = new Set(["Route", "Time", "Repository", "Number"]);
+  const words = $derived(event ? heading(event) : null);
   const copied = $derived(!!event && copiedKey === event.id);
   const outcome = $derived(event ? outcomeView(event) : null);
   const target = $derived(event ? targetOf(event) : null);
@@ -91,7 +95,7 @@
     if (e.target === dialog) dialog.close();
   }}
 >
-  {#if event && outcome}
+  {#if event && outcome && words}
     <div class="ae-header">
       <div class="ae-top">
         <span class="ae-pill tone-{outcome.tone}">
@@ -138,7 +142,7 @@
           </svg>
         </button>
       </div>
-      <h2 id="ae-title">{heading(event)}</h2>
+      <h2 id="ae-title"><AuditIcon name={words.icon} />{words.label}</h2>
       {#if target?.text}
         <p class="ae-target">
           {#if target.link}
@@ -173,9 +177,7 @@
               <div>
                 <dt>{row.label}</dt>
                 <dd>
-                  <span
-                    class:mono={row.label === "Route" || row.label === "Time"}
-                  >
+                  <span class:mono={monoLabels.has(row.label)}>
                     {row.value}
                   </span>
                   {#if row.code && row.code !== row.value}
@@ -272,6 +274,9 @@
     color: inherit;
   }
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     margin: 0.4rem 0 0.2rem;
     font-size: 1.15rem;
     overflow-wrap: anywhere;

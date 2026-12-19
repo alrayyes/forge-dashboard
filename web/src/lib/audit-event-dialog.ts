@@ -39,6 +39,11 @@ const RESULTS: Record<string, string> = {
   rate_limited: 'Rate limited',
   refused: 'Refused',
 };
+const PULL_REQUEST_HEADINGS: Record<string, string> = {
+  merge: 'Merged pull request',
+  close: 'Closed pull request',
+  reopen: 'Reopened pull request',
+};
 const KNOWN_ATTRS = ['forge', 'repo', 'number', 'initiator'];
 
 function duration(ms: number): string {
@@ -103,6 +108,12 @@ function whoRows(e: ServerEvent): FieldRow[] {
   }
   if (e.actor) out.push(row('Actor', e.actor));
   return out;
+}
+
+/** The dialog's heading: a pull request action reads as a sentence. */
+export function dialogHeading(e: ServerEvent, label: string): string {
+  if (e.type !== 'forge_call') return label;
+  return PULL_REQUEST_HEADINGS[e.subject ?? ''] ?? label;
 }
 
 /** Every stored field of an event, grouped as the dialog draws it. */

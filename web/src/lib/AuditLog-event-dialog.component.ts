@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AuditLog from './AuditLog.svelte';
+import { dialogAxe } from './dialog-axe';
 import { setTimezoneSetting } from './time.svelte';
 
 // The audit log's event dialog and its copy buttons (#7073).
@@ -59,7 +60,7 @@ test('the arrow button opens a dialog with every stored field', async () => {
   await userEvent.click(
     page.getByRole('button', { name: /^Open event Merged/ }),
   );
-  const dialog = page.getByRole('dialog', { name: 'Merged' });
+  const dialog = page.getByRole('dialog', { name: 'Merged pull request' });
   await expect.element(dialog).toBeVisible();
   for (const text of ['When', 'What', 'Target', 'Who', 'colour', 'teal']) {
     await expect.element(dialog.getByText(text, { exact: true })).toBeVisible();
@@ -74,7 +75,7 @@ test('a click on the row opens it and Escape closes it', async () => {
     page.getByRole('cell', { name: 'Merged', exact: true }),
   );
   await expect
-    .element(page.getByRole('dialog', { name: 'Merged' }))
+    .element(page.getByRole('dialog', { name: 'Merged pull request' }))
     .toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(document.querySelectorAll('dialog[open]')).toHaveLength(0);
@@ -119,3 +120,59 @@ test('selecting text in a row does not open the event', async () => {
   el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(document.querySelectorAll('dialog[open]')).toHaveLength(0);
 });
+
+test('the heading of a merged pull request has the merged icon', async () => {
+  serve();
+  render(AuditLog);
+  await userEvent.click(
+    page.getByRole('button', { name: /^Open event Merged/ }),
+  );
+  const heading = page.getByRole('heading', {
+    level: 2,
+    name: 'Merged pull request',
+  });
+  await expect.element(heading).toBeVisible();
+  const icon = heading.element().querySelector('svg.audit-icon');
+  expect(icon).not.toBeNull();
+  expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  // The merge glyph: three circles joined by a path.
+  expect(icon?.querySelectorAll('circle')).toHaveLength(3);
+});
+
+test('Repository and Number use the monospace font', async () => {
+  serve();
+  render(AuditLog);
+  await userEvent.click(
+    page.getByRole('button', { name: /^Open event Merged/ }),
+  );
+  const dialog = page.getByRole('dialog', { name: 'Merged pull request' });
+  await expect.element(dialog).toBeVisible();
+  const family = (el: Element) => getComputedStyle(el).fontFamily;
+  const proportional = family(dialog.getByText('Target').element());
+  for (const value of ['octo-demo/widgets', '42']) {
+    const el = dialog.getByText(value, { exact: true }).element();
+    expect(family(el)).toMatch(/monospace/);
+    expect(family(el)).not.toBe(proportional);
+  }
+});
+
+for (const width of [390, 1280]) {
+  test(`the event dialog has no axe violations at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    serve();
+    render(AuditLog);
+    await userEvent.click(
+      page.getByRole('button', { name: /^Open event Merged/ }),
+    );
+    await expect
+      .element(page.getByRole('dialog', { name: 'Merged pull request' }))
+      .toBeVisible();
+    const axeFor = dialogAxe(
+      () =>
+        document.querySelector('dialog.ae-dialog[open]') as HTMLDialogElement,
+    );
+    expect(await axeFor.clean(), 'axe').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+    axeFor.reset();
+  });
+}

@@ -42,6 +42,7 @@
   import AuditEventDialog from "./AuditEventDialog.svelte";
   import {
     checksTargetOf,
+    dialogHeading,
     resultsJson,
     type ChecksTarget,
   } from "./audit-event-dialog";
@@ -1206,7 +1207,10 @@
 <AuditEventDialog
   bind:this={eventDialog}
   {zone}
-  heading={(e) => eventWords(e).label}
+  heading={(e) => {
+    const words = eventWords(e);
+    return { label: dialogHeading(e, words.label), icon: words.icon };
+  }}
   targetOf={(e) => targetOf(e)}
   {openChecks}
   copy={(e) => copyText(JSON.stringify(e, null, 2), e.id)}

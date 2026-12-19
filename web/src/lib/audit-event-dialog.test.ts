@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   checksTargetOf,
+  dialogHeading,
   eventSections,
   resultsJson,
 } from './audit-event-dialog';
@@ -160,5 +161,22 @@ describe('checksTargetOf', () => {
     expect(
       checksTargetOf({ ...cancel, attrs: { ...cancel.attrs, run: 'x1' } }),
     ).toBeNull();
+  });
+});
+
+describe('dialogHeading', () => {
+  test('a pull request action reads as a sentence', () => {
+    expect(dialogHeading(merge, 'Merged')).toBe('Merged pull request');
+    expect(dialogHeading({ ...merge, subject: 'close' }, 'Closed')).toBe(
+      'Closed pull request',
+    );
+  });
+  test('any other event keeps its label', () => {
+    expect(
+      dialogHeading({ ...merge, subject: 'refresh' }, 'Forge refreshed'),
+    ).toBe('Forge refreshed');
+    expect(dialogHeading({ ...merge, type: 'request' }, 'GET /x')).toBe(
+      'GET /x',
+    );
   });
 });
