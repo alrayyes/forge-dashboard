@@ -11,10 +11,12 @@
   import type { CardView } from "./github-app.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import InstallSteps from "./InstallSteps.svelte";
+  import PrimaryLink from "./PrimaryLink.svelte";
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
+  import WarningNote from "./WarningNote.svelte";
   import {
     githubInstall,
     githubStatus,
@@ -295,10 +297,15 @@
         </li>
       {/each}
     </ul>
-    <p>
-      The board does not read a suspended installation. Unsuspend it on GitHub,
-      then reload this page.
-    </p>
+    <WarningNote>
+      {#if install.state === "installed"}
+        <strong>
+          Suspended on {install.suspended.map((s) => s.account).join(", ")}.
+        </strong>
+      {/if}
+      The board does not read a suspended installation. Unsuspend it on GitHub, then
+      reload this page.
+    </WarningNote>
   {/if}
   {#if install.state === "installed"}
     <p>App installed on</p>
@@ -313,9 +320,35 @@
         </li>
       {/each}
     </ul>
-    {@render githubLink(install.url, "Add or change repositories on GitHub")}
+    {#if install.url && install.suspended.length > 0}
+      <p>
+        <a
+          class="install-link"
+          href={install.url}
+          rel="external"
+          onclick={followInstall}
+        >
+          Add or change repositories on GitHub
+        </a>
+        ·
+        <a
+          class="install-link"
+          href={install.url}
+          rel="external"
+          onclick={followInstall}
+        >
+          Manage the app on GitHub
+        </a>
+      </p>
+    {:else}
+      {@render githubLink(install.url, "Add or change repositories on GitHub")}
+    {/if}
   {:else if install.state === "suspended"}
-    {@render githubLink(install.url, "Manage the app on GitHub")}
+    {#if install.url}
+      <PrimaryLink href={install.url} onfollow={followInstall}>
+        Manage the app on GitHub
+      </PrimaryLink>
+    {/if}
   {:else if !unavailable && !showSteps}
     {#if install.state === "not-installed"}
       <p>The app is not installed yet.</p>

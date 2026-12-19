@@ -673,9 +673,40 @@ test('GitHub: a suspended installation beside a working one on the same login', 
       }),
     )
     .toBeVisible();
+});
+
+test('GitHub: every installation suspended puts the sentence in a note and Manage first', async () => {
+  const screen = await github(signedIn, { installations: [paused] });
+
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(new RegExp(unsuspend));
   await expect
     .element(screen.getByRole('link', { name: 'Manage the app on GitHub' }))
-    .not.toBeInTheDocument();
+    .toHaveClass('btn-primary');
+});
+
+test('GitHub: one suspended beside a working one names it in the note and keeps Manage a link', async () => {
+  const screen = await github(signedIn, {
+    installations: [
+      ...listed.installations,
+      { ...paused, accountLogin: 'octo-org' },
+    ],
+  });
+
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(/Suspended on octo-org\.\s+The board does not read/);
+  const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
+  await expect.element(manage).toBeVisible();
+  await expect.element(manage).not.toHaveClass('btn-primary');
+  await expect
+    .element(
+      screen.getByRole('link', {
+        name: 'Add or change repositories on GitHub',
+      }),
+    )
+    .toBeVisible();
 });
 
 test('GitHub: two working installations on one login are both listed', async () => {
