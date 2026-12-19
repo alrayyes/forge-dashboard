@@ -36,7 +36,6 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
-  import { focusBoardAfterClose } from "#lib/focus-board-after-close.js";
   import { wireActionFeedback } from "#lib/wire-action-feedback.js";
   import { wireBanners } from "#lib/wire-banners.js";
   import { wireBoardHolds } from "#lib/wire-board-holds.js";
@@ -45,6 +44,11 @@
   import { wirePageClock } from "#lib/wire-page-clock.js";
   import { createBoardState } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
+  import { wireRowCells } from "#lib/wire-row-cells.js";
+  import {
+    wireActionRefusal,
+    wireDialogHandlers,
+  } from "#lib/wire-dialog-handlers.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireBulkQueueChecks } from "#lib/wire-bulk-queue-checks.js";
@@ -58,7 +62,6 @@
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { detailsPrefetcher } from "#lib/details-cache.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
   import {
@@ -116,24 +119,18 @@
   import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
-    createRowCells,
-    datedBy,
     ListPager,
-    createFooterButtons,
     relativeTime,
     onePage,
     dedupeRetryButtons,
     createKeepPlace,
-    mergePhaseReaders,
   } from "#lib/features/rows/index.js";
-  import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
     interpretActionFailure,
     readActionFailure,
   } from "#lib/action-error.js";
   import {
-    type ClosingIssue,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
@@ -148,7 +145,6 @@
     rowsOf,
   } from "#lib/issue-references.js";
   import {
-    type LinkedPullRequest,
     linkedFold,
     withBoardState,
     linkedPillId,
@@ -191,7 +187,6 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createActionRefusal,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
@@ -389,36 +384,18 @@
       revealRow: (key) => revealRow(key),
     });
 
-    // ---- pull request merge action ----
-    // mergeState persists per-PR merge-button UI state across renders —
-    // the dashboard polls and pushes fresh snapshots (reads.apply)
-    // that build every row's controls anew, so a lock earned from a real
-    // permission/rate-limit/conflict failure has to live outside the DOM
-    // node itself, or the next poll would silently hand back a
-    // re-clickable button and undo the whole point of locking it.
-    const mergeState = locks.lockableMap();
-    const { mergeBusy, isSettled } = mergePhaseReaders(mergeState);
-
-    // ---- formatting ----
-    // ---- row rendering ----
-    const titleHover = createTitleHover();
-    const rowCells = createRowCells({
-      ago: relativeTime,
-      // The date a row shows follows the list's sort (#5868).
-      dated: () => datedBy(sharedState.view.sort),
+    // The merge state, the row cells, the footer buttons and the two lists, in
+    // wire-row-cells.ts.
+    const {
+      mergeState,
+      mergeBusy,
+      isSettled,
       titleHover,
-      prefetch: detailsPrefetcher,
-    });
-    // The row's own Merge, drawn into the details dialog's footer.
-    const footerButtons = createFooterButtons();
-    const pullContainer = document.getElementById("pr-rows");
-    const pullList = pullContainer
-      ? rowCells.pullList<ClosingIssue>(pullContainer)
-      : undefined;
-    const issueContainer = document.getElementById("issue-rows");
-    const issueList = issueContainer
-      ? rowCells.issueList<LinkedPullRequest>(issueContainer)
-      : undefined;
+      rowCells,
+      footerButtons,
+      pullList,
+      issueList,
+    } = wireRowCells({ locks, sort: () => sharedState.view.sort });
 
     const {
       ciModel,
@@ -590,20 +567,19 @@
     foundReferencesRead = following.foundRead;
     pullRequestFound = following.pullRequestFound;
 
-    // An armed confirm in the footer ends on the first Escape, and goes
-    // with the dialog when it closes.
-    escapeDetails = () => confirmArm.disarm("escape") || following.escape();
+    // An armed confirm in the footer ends on the first Escape, and goes with the
+    // dialog when it closes.
+    const dialogHandlers = wireDialogHandlers({
+      following,
+      boardDialog,
+      reruns,
+      confirmArm: () => confirmArm,
+      renderPRBoard: () => renderPRBoard(),
+    });
+    escapeDetails = dialogHandlers.escapeDetails;
     referenceFollowed = followReference;
     repoTracked = trackedRepo;
-    detailsClosed = () => {
-      following.closed();
-      const dialogKey = boardDialog.closed();
-      if (dialogKey !== null) {
-        reruns.close(dialogKey);
-      }
-      if (confirmArm.disarm("dropped")) renderPRBoard();
-      focusBoardAfterClose();
-    };
+    detailsClosed = dialogHandlers.detailsClosed;
 
     // Building a row must not read layout: a read there lays the page out in
     // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
@@ -611,24 +587,17 @@
     // measures once the list is laid out, before the next paint.
     const boardState = createBoardState();
 
-    leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
-    const stopLocks = feedback.subscribe(() => {
-      if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
-      else boardDialog.refresh();
-    });
-    leaving.signal.addEventListener("abort", stopLocks);
-
-    const renderActionRefusal = createActionRefusal({
+    const renderActionRefusal = wireActionRefusal({
+      leaving,
       feedback,
+      feedbackUI,
       failAction,
-      rateLimitedReason: (forge, known, budget) =>
-        locks.rateLimitedReason(forge, known, budget),
-      settle: (key, next) => {
-        mergeState[key] = next;
-      },
-      closeDialogOf: (key) => boardDialog.closeOf(key),
-      refresh: () => reads.refreshNow(),
-      redraw: () => keepFocusAcross(renderPRBoard),
+      locks,
+      mergeState,
+      boardDialog,
+      reads,
+      keepFocusAcross,
+      renderPRBoard: () => renderPRBoard(),
     });
 
     // Merge, Close, auto-merge, the status fix, update branch and the

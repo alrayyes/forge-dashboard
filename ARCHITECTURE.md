@@ -1334,6 +1334,14 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   part, the note placer, the shared filter state and controls, the bar and the
   boards. The page passes what it has made, and its view, pause flag, pagers
   and the sync functions made later as functions read when used.
+  `web/src/lib/wire-row-cells.ts` (`wireRowCells`) is where the page makes the
+  merge state, the title hover, the row cells, the footer buttons and the two
+  lists, each list only where its container is.
+  `web/src/lib/wire-dialog-handlers.ts` has `wireDialogHandlers` (what Escape
+  and closing do for the dialog that shows a pull request, reading the confirm
+  step when used) and `wireActionRefusal`. When the page is left, the second
+  ends the feedback first and then its subscription to the lock changes. It
+  returns the refusal renderer.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
