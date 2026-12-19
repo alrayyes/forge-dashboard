@@ -34,6 +34,19 @@
       },
       layout,
     );
+    align();
+  }
+
+  // The open rows are another grid, with columns as wide as their own content.
+  // The group takes their widths, so the author, CI and action columns of both
+  // lines up (#7403). Nothing to copy from an empty list or a narrow layout.
+  function align() {
+    const open = document.getElementById("pr-rows");
+    const tracks =
+      layout.oneLine && open?.querySelector(":scope > .row")
+        ? getComputedStyle(open).gridTemplateColumns
+        : "";
+    host.style.gridTemplateColumns = tracks === "none" ? "" : tracks;
   }
 
   // The rows are the board's own, drawn from what the server holds and with
@@ -51,6 +64,12 @@
       drawn?.destroy();
       drawn = null;
     };
+  });
+
+  // The page's own list was drawn again, so its columns may have moved.
+  $effect(() => {
+    void hidden.drawn;
+    queueMicrotask(() => drawn && hidden.open && align());
   });
 
   $effect(() => {
@@ -88,6 +107,24 @@
   hidden={!hidden.open}
 >
   <h2 class="hidden-prs-heading" id="hidden-prs-heading">
+    <svg
+      class="hidden-heading-icon"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M9.9 4.2A10 10 0 0 1 12 4c6 0 10 8 10 8a17 17 0 0 1-3.2 4.1" />
+      <path d="M6.6 6.6A17 17 0 0 0 2 12s4 8 10 8a10 10 0 0 0 5.4-1.6" />
+      <path d="M14.1 14.1a3 3 0 1 1-4.2-4.2" />
+      <path d="m2 2 20 20" />
+    </svg>
     Hidden ({hidden.list.length === 0 ? hidden.count : hidden.shown.length})
   </h2>
   <p
@@ -100,6 +137,9 @@
     <div class="hidden-rows" id="hidden-prs-list" bind:this={host}></div>
   </div>
 </div>
+<h2 class="hidden-prs-open" hidden={!hidden.open}>
+  Open ({hidden.openCount})
+</h2>
 
 <style>
   :global(.hide-status):where(*) {
@@ -133,11 +173,11 @@
     cursor: pointer;
   }
 
+  /* One surface with the list under it, so the group's rows start where the
+     open rows do: no border or margin of its own (#7403). */
   :global(.hidden-prs-panel):where(*) {
-    margin: 0 0 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    margin: 0;
+    background: var(--surface-sunken);
     overflow: hidden;
   }
 
@@ -153,6 +193,28 @@
     color: var(--ink);
     border-bottom: 1px solid var(--border);
     background: var(--surface-sunken);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  :global(.hidden-heading-icon):where(*) {
+    flex: none;
+    color: var(--ink-2);
+  }
+
+  :global(.hidden-prs-open):where(*) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  :global(.hidden-prs-open[hidden]):where(*) {
+    display: none;
   }
 
   :global(.hidden-prs-none):where(*) {
@@ -166,26 +228,36 @@
     display: none;
   }
 
-  /* These two nodes are made with createElement, so Svelte never gives them its
-     scoping class: a plain :global() rule, not :global():where(*), which
-     compiles to :where(.svelte-xxx) and matches nothing (#7403). */
-  /* The marker is text in a quiet outline, so it never rests on colour
-     alone. */
-  :global(.hidden-marker) {
-    display: inline-block;
-    padding: 0 6px;
+  /* Made with createElement, so Svelte never gives these its scoping class: a
+     plain :global() rule, not :global():where(*), which compiles to
+     :where(.svelte-xxx) and matches nothing (#7403). */
+  /* The chip is the size of a label chip with a solid outline (dashed means
+     a milestone), and its words carry the meaning, never colour alone. */
+  :global(.hidden-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    padding: 1px 7px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    font-size: 0.6875rem;
+    border-radius: 999px;
+    font-size: 0.65625rem;
     font-weight: 600;
     color: var(--ink);
   }
 
-  /* The comes-back note is plain text under the title, in the row's quiet
-     ink. */
-  :global(.hidden-note) {
-    margin: 2px 0 0;
+  :global(.hidden-rows button.title) {
     color: var(--ink-2);
-    font-size: 0.75rem;
+  }
+
+  /* Outlined, so it never competes with Merge. */
+  :global(.hidden-rows button.row-action.hidden-prs-restore) {
+    background: transparent;
+    color: var(--accent-text);
+    border: 1px solid var(--accent);
+  }
+
+  :global(.hidden-rows button.row-action.hidden-prs-restore:hover) {
+    background: var(--accent-tint);
   }
 </style>

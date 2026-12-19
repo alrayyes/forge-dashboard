@@ -747,10 +747,11 @@ its N counts the ones they let through, while the button's N counts every
 hidden one. When the filters let none through, the group says so. Each hidden
 pull request is drawn as the pull request rows below are: repository, title
 with its labels, author and times, the CI and merge-state pills and the comment
-pill, at the same widths and in the same layout. Under the title a "Hidden"
-marker in text, not colour, is followed by when it comes back ("Hidden until
-you restore it" or "Hidden · Back in 6 days"), and **Restore** sits in the
-row's action column. Switched off, the page is the main list alone. The row
+pill, at the same widths and in the same layout. An outlined "Hidden"
+chip, in text and not colour alone, comes first among the title's labels. A
+timed hide adds when it comes back ("Hidden · back in 6 days"). **Restore** is
+an outlined button in the row's action column, and an "Open (N)" heading
+follows the group. Switched off, the page is the main list alone. The row
 count, **Update all** and the other bulk actions never count or touch the
 group. With none hidden, neither the button nor the group shows.
 

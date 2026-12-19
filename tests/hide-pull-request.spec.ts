@@ -293,10 +293,10 @@ test.describe('the Hidden list (#841)', () => {
     const forever = list.locator('.row').filter({ hasText: 'Pull request 1' });
     await expect(forever).toContainText('alrayyes/forge-dashboard');
     await expect(forever).toContainText('#1');
-    await expect(forever).toContainText('Hidden until you restore it');
+    await expect(forever.locator('.hidden-chip')).toHaveText('Hidden');
     await expect(
       list.locator('.row').filter({ hasText: 'Pull request 2' }),
-    ).toContainText('Back in 6 days');
+    ).toContainText('Hidden · back in 6 days');
   });
 
   test('the toggle says whether the group is shown', async ({ page }) => {

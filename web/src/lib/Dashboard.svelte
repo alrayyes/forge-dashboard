@@ -1658,7 +1658,7 @@
         visibleRows = rows;
       },
       setBulkRows: (rows) => bulkActions.setRows(rows as PullRequestItem[]),
-      refilterHidden: () => hiddenPulls.refilter(),
+      refilterHidden: () => hiddenPulls.refilter(visibleResultCount),
       foldsDrawn: () => rowFolds.drawn(),
       foldsWatch: (v, isPR, container, items) =>
         rowFolds.watchFor(v, isPR, container, items),

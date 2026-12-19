@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   comesBack,
+  hiddenChip,
   hideFailedMessage,
   hidMessage,
   nameOf,
@@ -15,6 +16,21 @@ import {
 
 const NOW = Date.parse('2026-10-12T12:00:00Z');
 const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
+
+describe('the chip on a hidden row', () => {
+  test('one hidden until restored is just "Hidden"', () => {
+    expect(hiddenChip(undefined, NOW)).toBe('Hidden');
+  });
+
+  test('a timed hide says when it comes back, in one line', () => {
+    expect(hiddenChip(inDays(5.2), NOW)).toBe('Hidden · back in 6 days');
+    expect(hiddenChip(inDays(0.2), NOW)).toBe('Hidden · back in 1 day');
+  });
+
+  test('"Back any moment" takes the same form', () => {
+    expect(hiddenChip(inDays(-1), NOW)).toBe('Hidden · back any moment');
+  });
+});
 
 describe('when a hidden pull request comes back', () => {
   test('one hidden until restored says so', () => {
