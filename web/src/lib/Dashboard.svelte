@@ -36,6 +36,8 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
+  import { focusBoardAfterClose } from "#lib/focus-board-after-close.js";
+  import { wireActionFeedback } from "#lib/wire-action-feedback.js";
   import { wireBanners } from "#lib/wire-banners.js";
   import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
@@ -122,7 +124,6 @@
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -221,13 +222,10 @@
   import {
     createAutoMergeChoice,
     createStatusFix,
-    createActionFeedback,
-    createActionLocks,
     createActionRefusal,
     createAutoUpdate,
     wireFixActions,
     wireMergeClose,
-    refreshCountdown,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
@@ -415,41 +413,19 @@
     });
     const feed = reads.feed;
 
-    // Per-pull-request action feedback (#714): inline row lines and the
-    // toast stack. State lives here, outside the DOM, so it
-    // outlasts every redraw and snapshot.
-    // Finished entries survive a reload in this tab (#724); a blocked
-    // sessionStorage just means nothing is restored.
-    const { feedback, feedbackUI, failAction } = createActionFeedback({
-      liveTarget: () =>
-        boardDialog.key() !== null
-          ? (detailsDialog?.liveElement() ?? null)
-          : null,
-      countdownText: () => refreshCountdown(feed.nextPollAt),
-      rowLines: (key) => reruns.rerunLines(key),
-      revealRow: (key) => revealRow(key),
-      // The write may have landed before the connection dropped, so the row
-      // is read again from the server before the action is offered anew.
-      onTransientFailureCleared: () => {
-        reads.refreshNow().catch(() => {});
-      },
-      // A wait that has run two minutes: read the row again (#1229).
-      onCheckAgain: () => {
-        reads.refreshNow().catch((err: Error) => {
-          showError(`Could not refresh: ${err.message}`);
-        });
-      },
-    });
-    const locks = createActionLocks({
-      idScope: () => ids.current(),
-      updatingLock: () => (updating.on ? UPDATING_LOCK : null),
-      forges: () => dashboard.forges,
-      failureShown: (actionKey) =>
-        feedback
-          .entries()
-          .some((e) => e.actionKey === actionKey && e.phase === "failed"),
-      refresh: () => reads.refreshNow(),
+    // The action feedback and the locks, in wire-action-feedback.ts. What is
+    // made further down is read when used.
+    const { feedback, feedbackUI, failAction, locks } = wireActionFeedback({
+      dashboard,
+      ids,
+      feed,
+      updating,
+      reads,
       showError: (message) => showError(message),
+      boardDialog: () => boardDialog,
+      liveElement: () => detailsDialog?.liveElement() ?? null,
+      reruns: () => reruns,
+      revealRow: (key) => revealRow(key),
     });
 
     // ---- pull request merge action ----
@@ -665,30 +641,7 @@
         reruns.close(dialogKey);
       }
       if (confirmArm.disarm("dropped")) renderPRBoard();
-      // The dialog hands focus back to its row. When that row left the board
-      // while it was open, focus would fall to the page: put it on the first
-      // row, or the list itself, instead.
-      // Just after the "close" event the closed dialog can still be the
-      // active element for a few frames, until the browser drops focus from
-      // it; that is "lost" too, or the fallback is skipped and focus then
-      // falls to the page.
-      setTimeout(() => {
-        const active = document.activeElement;
-        const lost =
-          !active ||
-          active === document.body ||
-          active.closest("dialog:not([open])") !== null;
-        if (!lost) return;
-        const first = document.querySelector<HTMLElement>(
-          "#pr-rows button.title",
-        );
-        const list = document.getElementById("pr-rows");
-        if (first) first.focus();
-        else if (list) {
-          list.tabIndex = -1;
-          list.focus();
-        }
-      }, 0);
+      focusBoardAfterClose();
     };
 
     // Building a row must not read layout: a read there lays the page out in
