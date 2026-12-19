@@ -189,7 +189,10 @@ test('Busiest repos reads each repository and its count as one list item', async
   await expect.element(list).toBeInTheDocument();
   const items = list.getByRole('listitem').elements();
   expect(
-    items.map((li) => li.textContent?.replace(/\s+/g, ' ').trim()),
+    // The hover label is hidden until a row is pointed at, so not read here.
+    items.map((li) =>
+      (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+    ),
   ).toEqual(['foundry somebody/app 2']);
   expect(await axeViolations()).toEqual([]);
 });
@@ -1486,6 +1489,183 @@ test.each([
         const inner = labelOf(row).getBoundingClientRect();
         expect(inner.left).toBeGreaterThanOrEqual(outer.left);
         expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+        expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
+// ---- Busiest repos hover and focus (#7422) ----
+
+const rankPulls = [
+  ...[1, 2, 3, 4].map((n) => pull('foundry', n, { repo: 'acme/storefront' })),
+  ...[5, 6].map((n) => pull('foundry', n, { repo: 'acme/billing' })),
+  ...[7, 8].map((n) => pull('foundry', n, { repo: 'acme/docs' })),
+];
+const rankIssues = [
+  ...[11, 12, 13].map((n) => pull('foundry', n, { repo: 'acme/storefront' })),
+  pull('foundry', 14, { repo: 'acme/billing' }),
+];
+const rankRow = (list: 'pr' | 'issue', repo: string) =>
+  all(`#repo-${list}-ranking [data-chart-row]`).find(
+    (row) => row.dataset.repo === repo,
+  ) as HTMLElement;
+const rankOpacity = (list: 'pr' | 'issue', repo: string) =>
+  getComputedStyle(
+    rankRow(list, repo).querySelector('[data-chart-bar]') as HTMLElement,
+  ).opacity;
+
+async function openRanked(width = 1280) {
+  await open({ pullRequests: rankPulls, issues: rankIssues, width });
+  await expect
+    .poll(() => all('#repo-pr-ranking [data-chart-row]').length)
+    .toBe(3);
+  await expect
+    .poll(() => all('#repo-issue-ranking [data-chart-row]').length)
+    .toBe(2);
+  // A pointer left over a row by the last test would outrank the keyboard.
+  await userEvent.hover(document.querySelector('h1') as Element);
+}
+
+test('pointing at a busiest repo row shows its share of the open total and fades only the other bars', async () => {
+  await openRanked();
+  expect(shownLabels()).toEqual([]);
+
+  await userEvent.hover(rankRow('pr', 'acme/billing'));
+
+  await expect.poll(shownLabels).toEqual(['25% of 8 open']);
+  await expect.poll(() => rankOpacity('pr', 'acme/storefront')).toBe('0.4');
+  expect(rankOpacity('pr', 'acme/billing')).toBe('1');
+  // The other list is its own chart and keeps its bars.
+  expect(rankOpacity('issue', 'acme/storefront')).toBe('1');
+  for (const text of rankRow('pr', 'acme/storefront').querySelectorAll('span'))
+    expect(getComputedStyle(text).opacity).toBe('1');
+
+  await userEvent.unhover(rankRow('pr', 'acme/billing'));
+  await expect.poll(shownLabels).toEqual([]);
+  await expect.poll(() => rankOpacity('pr', 'acme/storefront')).toBe('1');
+
+  await userEvent.hover(rankRow('issue', 'acme/storefront'));
+  await expect.poll(shownLabels).toEqual(['75% of 4 open']);
+});
+
+test('each busiest repos list is one named tab stop with arrows and Escape', async () => {
+  await openRanked();
+  for (const [list, name] of [
+    ['pr', 'Pull requests'],
+    ['issue', 'Issues'],
+  ] as const) {
+    const chart = document.getElementById(
+      `repo-${list}-ranking`,
+    ) as HTMLElement;
+    expect(chart.getAttribute('role')).toBe('list');
+    expect(chart.hasAttribute('data-chart')).toBe(true);
+    expect(chart.getAttribute('aria-labelledby')).toBe(
+      `repo-${list}-ranking-heading`,
+    );
+    expect(
+      document.getElementById(chart.getAttribute('aria-labelledby') as string)
+        ?.textContent,
+    ).toBe(name);
+    expect(
+      all(`#repo-${list}-ranking [data-chart-row]`).filter(
+        (row) => row.tabIndex === 0,
+      ),
+    ).toHaveLength(1);
+  }
+
+  rankRow('pr', 'acme/storefront').focus();
+  await expect.poll(shownLabels).toEqual(['50% of 8 open']);
+  // The chart takes the focus ring, as the other charts do.
+  expect(
+    getComputedStyle(document.getElementById('repo-pr-ranking') as Element)
+      .outlineStyle,
+  ).toBe('solid');
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(rankRow('pr', 'acme/billing'));
+  await expect.poll(shownLabels).toEqual(['25% of 8 open']);
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(rankRow('pr', 'acme/docs'));
+
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('a tap shows a busiest repo label and a tap elsewhere clears it', async () => {
+  await openRanked(390);
+  const tap = (target: Element) => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerup'])
+      target.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: 'touch' }),
+      );
+    target.dispatchEvent(
+      new PointerEvent('pointerleave', { pointerType: 'touch' }),
+    );
+  };
+  tap(rankRow('issue', 'acme/billing'));
+  await expect.poll(shownLabels).toEqual(['25% of 4 open']);
+  tap(document.querySelector('h1') as Element);
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('busiest repo rows say their share and the count links stay', async () => {
+  await openRanked();
+  expect(rankRow('pr', 'acme/storefront').getAttribute('aria-label')).toBe(
+    'acme/storefront: 4, 50% of 8 open',
+  );
+  const chart = document.getElementById('repo-pr-ranking') as HTMLElement;
+  // Nothing a keyboard can reach is hidden from a screen reader.
+  for (const hidden of chart.querySelectorAll('[aria-hidden]'))
+    expect(
+      hidden.querySelector('a, button, [tabindex]'),
+      hidden.className,
+    ).toBeNull();
+  // A count link is its own stop, and reaching it shows its row's label.
+  const link = rankRow('pr', 'acme/billing').querySelector(
+    'a',
+  ) as HTMLAnchorElement;
+  expect(link.getAttribute('href')).toContain('repo=');
+  link.focus();
+  await expect.poll(shownLabels).toEqual(['25% of 8 open']);
+});
+
+test.each([
+  [390, 'light'],
+  [390, 'dark'],
+  [768, 'light'],
+  [768, 'dark'],
+  [1280, 'light'],
+  [1280, 'dark'],
+])(
+  'a shown busiest repo label sits left of the count, stays in its row and is clean in axe at %ipx in %s',
+  async (width, theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await openRanked(width);
+      for (const [list, repo] of [
+        ['pr', 'acme/storefront'],
+        ['pr', 'acme/docs'],
+        ['issue', 'acme/billing'],
+      ] as const) {
+        const row = rankRow(list, repo);
+        row.focus();
+        await expect.poll(() => shownLabels().length).toBe(1);
+        const outer = row.getBoundingClientRect();
+        const inner = labelOf(row).getBoundingClientRect();
+        const count = (
+          row.querySelector('.rank-count') as HTMLElement
+        ).getBoundingClientRect();
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(count.left);
+        // Flush against the count, not stranded at the row's start.
+        expect(count.left - inner.right).toBeLessThanOrEqual(10);
         expect(inner.top).toBeGreaterThanOrEqual(outer.top);
         expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
       }
