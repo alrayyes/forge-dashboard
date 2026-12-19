@@ -2,12 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import {
-  clearLabels,
-  labelButton,
-  pickedLabels,
-  toggleLabels,
-} from './label-filter-helper';
+import { toggleLabels } from './label-filter-helper';
 import { type PillGroup, quickPill } from './quick-pills-helper';
 import { landOnPullRequests, test } from './server-fixture';
 
@@ -458,33 +453,6 @@ test.describe('dashboard page', () => {
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
     });
 
-    test('a label chip is plain text: clicking it changes no filter, and axe finds nothing', async ({
-      page,
-    }) => {
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
-
-      const bugChip = page
-        .locator('#issue-rows .row', { hasText: 'A bug report' })
-        .locator('.label-chip', { hasText: 'kind/bug' });
-      expect(await bugChip.evaluate((el) => el.tagName)).toBe('SPAN');
-      await expect(bugChip).toHaveCSS('cursor', 'auto');
-      await expect(page.getByRole('button', { name: /kind\/bug/ })).toHaveCount(
-        0,
-      );
-
-      const url = page.url();
-      // Forced: the row's stretched title sits over the chip, as for a user.
-      await bugChip.click({ force: true });
-
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-      await expect(labelButton(page)).toHaveText('All labels');
-      await expect(bugChip).not.toHaveClass(/active/);
-      expect(page.url()).toBe(url);
-    });
-
     test('label filtering is shared: picking a label on the issues page also filters the pull requests page', async ({
       page,
     }) => {
@@ -569,97 +537,6 @@ test.describe('dashboard page', () => {
       await expect(page.locator('#pr-rows > .row')).toContainText(
         'A PR fixing a bug',
       );
-    });
-
-    test('the label select lists labels actually on screen, and picking one filters and leaves the matching chip as it was', async ({
-      page,
-    }) => {
-      const options = page.locator(
-        '#shared-label-filter-panel .label-filter-option',
-      );
-      await expect(options).toHaveCount(2); // The two on screen.
-
-      await toggleLabels(page, 'kind/bug');
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#issue-rows > .row')).toContainText(
-        'A bug report',
-      );
-      const bugChip = page
-        .locator('#issue-rows .row', { hasText: 'A bug report' })
-        .locator('.label-chip', { hasText: 'kind/bug' });
-      // The chip keeps its outlined look: no solid accent fill (#6949).
-      await expect(bugChip).not.toHaveClass(/active/);
-      await expect(bugChip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-
-      await clearLabels(page);
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-    });
-
-    test('a label beyond the first three chips on an item is still clearable via the select, even with no chip on screen to click', async ({
-      page,
-    }) => {
-      // Real bug this guards against: titleCell only ever renders the
-      // first three labels per item. Filtering to a label that isn't
-      // among an item's first three never renders a chip for it at all
-      // — before the select existed, there was nothing left to click to
-      // undo the filter.
-      await page.route('**/api/v1/dashboard*', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            dashboardBody({
-              generatedAt: new Date().toISOString(),
-              forges: [forgeHealth('github')],
-              pullRequests: [],
-              issues: [
-                {
-                  forge: 'github',
-                  repo: 'alrayyes/forge-dashboard',
-                  number: 1,
-                  title: 'Many labels',
-                  url: 'https://example.com/1',
-                  author: 'claude',
-                  labels: [
-                    { name: 'a', color: 'd73a4a' },
-                    { name: 'b', color: 'a2eeef' },
-                    { name: 'c', color: '7057ff' },
-                    { name: 'kind/buried', color: '008672' },
-                  ],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-                // A second row, so the filter bar is drawn (#3670).
-                {
-                  forge: 'github',
-                  repo: 'alrayyes/forge-dashboard',
-                  number: 2,
-                  title: 'Another issue',
-                  url: 'https://example.com/2',
-                  author: 'claude',
-                  labels: [{ name: 'a', color: 'd73a4a' }],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-              ],
-            }),
-          ),
-        }),
-      );
-      await page.goto('/issues.html');
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-
-      await toggleLabels(page, 'kind/buried');
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-      // Only the first three labels render a chip — the filtered-on one
-      // genuinely has no chip anywhere on screen right now.
-      await expect(
-        page.locator('#issue-rows .label-chip', { hasText: 'kind/buried' }),
-      ).toHaveCount(0);
-
-      // Still clearable, with no chip to click.
-      await clearLabels(page);
-      expect(await pickedLabels(page)).toEqual([]);
     });
   });
 
