@@ -54,10 +54,14 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     state.appendChild(slot);
     const merge = page.inDialogScope(() => page.mergeFacts(item, false));
     page.parts.drawMerge(state, merge);
-    const switched = page.hasAutoMergeSwitch(item);
+    // The switch says auto-merge is on, or else the armed block under the
+    // header does (#4655), so the chip would be a second statement.
+    const said =
+      page.hasAutoMergeSwitch(item) ||
+      (!page.isSettled(item) && page.armedChipOf(item) !== null);
     const chips = page
       .attributeChips(item)
-      .filter((chip) => !(switched && chip.name === 'auto-merge'));
+      .filter((chip) => !(said && chip.name === 'auto-merge'));
     // The dialog keeps saying a pull request is out of date even when it
     // is empty, which the row's badge leaves out. A confirmed conflict says
     // it already, here as on the row (#4531). So does a Behind chip, which

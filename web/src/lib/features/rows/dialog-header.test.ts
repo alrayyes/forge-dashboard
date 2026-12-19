@@ -129,6 +129,32 @@ describe('the dialog header', () => {
     expect(switched.drawn.chips).toEqual([]);
   });
 
+  test('leaves the auto-merge chip to the armed block where there is no switch', () => {
+    const attributeChips = () => [{ name: 'auto-merge', label: 'on' } as never];
+    const armedBlock = header({
+      attributeChips,
+      armedChipOf: () =>
+        ({
+          state: 'waiting',
+          icon: 'hourglass',
+          label: 'Waiting for CI',
+          detail: '',
+          tooltip: 'Auto-merge is waiting for checks to finish.',
+          showAgo: false,
+          countdown: false,
+        }) as never,
+    });
+    armedBlock.detailsStatus(pr());
+    expect(armedBlock.drawn.chips).toEqual([]);
+    const settled = header({
+      attributeChips,
+      isSettled: () => true,
+      armedChipOf: () => ({ label: 'x' }) as never,
+    });
+    settled.detailsStatus(pr());
+    expect(settled.drawn.chips).toEqual(['auto-merge']);
+  });
+
   test('has no status block for a settled pull request', () => {
     const h = header({
       isSettled: () => true,
