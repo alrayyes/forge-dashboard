@@ -2356,59 +2356,6 @@ test.describe('dashboard page', () => {
       await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
     });
 
-    test('is hidden from the issues board by default, without hiding a real issue', async ({
-      page,
-    }) => {
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#issue-rows > .row')).toContainText(
-        'A real bug report',
-      );
-      await expect(page.locator('#issue-rows')).not.toContainText(
-        'Dependency Dashboard',
-      );
-    });
-
-    test('unchecking the toggle brings it back, and checking it again hides it', async ({
-      page,
-    }) => {
-      var toggle = page.locator('#issue-hide-dependency-dashboard');
-      await expect(toggle).toBeChecked();
-
-      await toggle.uncheck();
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-
-      await toggle.check();
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    });
-
-    test('has no effect on the pull requests board', async ({ page }) => {
-      await mockDashboard(page, {
-        pullRequests: [
-          {
-            forge: 'github',
-            repo: 'alrayyes/forge-dashboard',
-            number: 3,
-            title: 'Dependency Dashboard',
-            url: 'https://example.com/3',
-            author: 'someone',
-            draft: false,
-            labels: [],
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            ci: 'none',
-          },
-        ],
-      });
-      await page.goto('/pull-requests.html');
-
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-      await expect(
-        page
-          .locator('section[aria-label="Open pull requests"]')
-          .locator('#issue-hide-dependency-dashboard'),
-      ).toHaveCount(0);
-    });
-
     test('the choice persists across a reload', async ({ page }) => {
       await page.locator('#issue-hide-dependency-dashboard').uncheck();
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);

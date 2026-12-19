@@ -68,7 +68,7 @@ copy-while-toast-open.spec.ts,19.373,7,4,A,,8.3
 csp-img-src.spec.ts,1.279,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.387,3,1,C,,0.9
 dashboard-teardown.spec.ts,2.807,2,1,A,,1.4
-dashboard.spec.ts,56.439,75,14,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,45.9
+dashboard.spec.ts,56.439,72,14,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,45.5
 dependabot-ack.spec.ts,4.39,6,1,C,web/src/lib/features/actions/dependabot.test.ts,3.7
 dependabot-recreate-menu.spec.ts,8.051,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.4
 dependabot-stale-actions-layout.spec.ts,4.812,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
