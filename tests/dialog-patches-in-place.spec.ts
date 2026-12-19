@@ -181,7 +181,7 @@ async function open(page: Page, board: Board) {
   return board;
 }
 
-test('a change to another item leaves the open dialog alone', async ({
+for (let rep = 0; rep < 20; rep++) test('a change to another item leaves the open dialog alone ' + rep, async ({
   page,
 }) => {
   const board: Board = {
@@ -202,7 +202,7 @@ test('a change to another item leaves the open dialog alone', async ({
   await expectNoViolations(page);
 });
 
-test('a poll that changes nothing leaves the open dialog alone', async ({
+for (let rep = 0; rep < 20; rep++) test('a poll that changes nothing leaves the open dialog alone ' + rep, async ({
   page,
 }) => {
   const board: Board = { pullRequests: [pullRequest(1)] };
@@ -214,7 +214,7 @@ test('a poll that changes nothing leaves the open dialog alone', async ({
   expect(await removed(page)).toEqual([]);
 });
 
-test('a state change of the open item keeps the header, band, body, scroll and focus', async ({
+for (let rep = 0; rep < 20; rep++) test('a state change of the open item keeps the header, band, body, scroll and focus ' + rep, async ({
   page,
 }) => {
   const board: Board = { pullRequests: [pullRequest(1)] };
@@ -267,7 +267,7 @@ test('a state change of the open item keeps the header, band, body, scroll and f
   ).toBe(scrolled);
 });
 
-test('a late answer for an item the dialog has left is ignored', async ({
+for (let rep = 0; rep < 20; rep++) test('a late answer for an item the dialog has left is ignored ' + rep, async ({
   page,
 }) => {
   const board: Board = { pullRequests: [pullRequest(1)] };
