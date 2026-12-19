@@ -1,0 +1,351 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import Dashboard from './Dashboard.svelte';
+import { resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+// The quick filter pills (Forge, CI, Merge and Review groups, each with its
+// own All) and the "/" shortcut to the title box. The real Dashboard is
+// mounted over a stand-in answer from /api/v1/dashboard, with the app's
+// styles. Moved from tests/dashboard.spec.ts, "quick filter pills and "/"
+// shortcut (#678)" (#5931). The issues page test and the reload test stay in
+// e2e: they need a second page and a real reload.
+
+const table = generated as { forges: Record<string, object> };
+
+const realFetch = window.fetch;
+let unstubbed: string[] = [];
+let answer: unknown = {};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// The pills are kept in a cookie that the next test would read too.
+function clearCookies() {
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+}
+
+beforeEach(() => {
+  // The page keeps its last answer in the tab and draws it before the first
+  // read, so a test starts with none.
+  sessionStorage.clear();
+  localStorage.clear();
+  clearCookies();
+  teachShippedForges();
+  // The live stream never connects: the page draws what the read answered.
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    },
+  );
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/v1/dashboard') return Promise.resolve(json(answer));
+    if (path === '/api/v1/status')
+      return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
+    if (path === '/api/v1/settings/filter-state')
+      return Promise.resolve(json({}));
+    unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
+    return Promise.resolve(json({ error: 'not stubbed' }, 404));
+  }) as typeof fetch;
+});
+
+afterEach(() => {
+  clearCookies();
+  localStorage.clear();
+  window.fetch = realFetch;
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  resetForgeCapabilities();
+  expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
+  unstubbed = [];
+});
+
+const stamp = new Date().toISOString();
+
+// A stand-in for the two answers the server gives each pull request
+// (readyToMerge, needsReview; internal/dashboard): the page only reads them,
+// so the fixture states them from the raw fields (#807).
+function pr(over: Record<string, unknown>) {
+  const base = {
+    forge: 'github',
+    repo: 'alrayyes/app',
+    number: 1,
+    title: 'x',
+    url: 'https://example.com/1',
+    author: 'ryan',
+    draft: false,
+    ci: 'success',
+    mergeStatus: 'mergeable',
+    labels: [],
+    createdAt: stamp,
+    updatedAt: stamp,
+    ...over,
+  } as Record<string, unknown> & {
+    draft: boolean;
+    ci: string;
+    mergeStatus: string;
+    review?: { decision: string; requestedReviewers: number };
+  };
+  const outstanding =
+    base.review?.decision === 'review_required' ||
+    (base.review?.decision === 'none' && base.review.requestedReviewers > 0);
+  return {
+    ...base,
+    readyToMerge:
+      base.mergeStatus === 'mergeable' && base.ci === 'success' && !base.draft,
+    needsReview: !base.draft && Boolean(outstanding),
+  };
+}
+
+const PRS = [
+  pr({ number: 1, title: 'Plain ready', ci: 'success' }),
+  pr({ number: 2, title: 'Broken build', ci: 'failure' }),
+  pr({
+    number: 3,
+    title: 'Bump dep',
+    author: 'dependabot[bot]',
+    kind: 'dependency',
+  }),
+  pr({
+    number: 4,
+    title: 'Renovate bump',
+    author: 'renovate',
+    ci: 'pending',
+    kind: 'dependency',
+  }),
+  pr({
+    number: 5,
+    title: 'Release 1.0',
+    labels: [{ name: 'autorelease: pending' }],
+    ci: 'pending',
+    kind: 'release',
+  }),
+  pr({ number: 6, title: 'Draft one', draft: true }),
+  pr({
+    number: 7,
+    title: 'Forgejo PR',
+    forge: 'forgejo',
+    repo: 'ryan/infra',
+    mergeStatus: 'conflicting',
+  }),
+  // Review state (#683): 8-11 have a known state, 6 (a draft), 1-5 and 7 have
+  // none, which must never match Needs Review.
+  pr({
+    number: 8,
+    ci: 'pending',
+    title: 'Awaiting review',
+    review: {
+      decision: 'review_required',
+      approvals: 0,
+      requestedReviewers: 1,
+    },
+  }),
+  pr({
+    number: 9,
+    ci: 'pending',
+    title: 'Nobody looked',
+    review: { decision: 'none', approvals: 0, requestedReviewers: 0 },
+  }),
+  pr({
+    number: 10,
+    ci: 'pending',
+    title: 'Approved already',
+    review: { decision: 'approved', approvals: 1, requestedReviewers: 0 },
+  }),
+  pr({
+    number: 11,
+    ci: 'pending',
+    title: 'Changes asked for',
+    review: {
+      decision: 'changes_requested',
+      approvals: 0,
+      requestedReviewers: 0,
+    },
+  }),
+  pr({
+    number: 12,
+    ci: 'pending',
+    title: 'Draft awaiting review',
+    draft: true,
+    review: {
+      decision: 'review_required',
+      approvals: 0,
+      requestedReviewers: 1,
+    },
+  }),
+  pr({
+    number: 13,
+    ci: 'pending',
+    title: 'Reviewer asked, no rule',
+    review: { decision: 'none', approvals: 0, requestedReviewers: 1 },
+  }),
+];
+// The Dependabot and Renovate pull requests (3, 4) are on the Bots page and
+// the release-please one (5) on the Releases page, not here: the server says
+// which kind each is.
+const LISTED = PRS.length - 3;
+
+beforeEach(async () => {
+  answer = {
+    generatedAt: stamp,
+    forges: ['github', 'forgejo'].map((forge) => ({
+      forge,
+      reachable: true,
+      repoCount: 2,
+      capabilities: { ...table.forges[forge] },
+    })),
+    repos: [],
+    pullRequests: PRS,
+    issues: [],
+    openIssueCount: 0,
+    readIntervalSeconds: 30,
+  };
+  await page.viewport(1280, 900);
+  await render(Dashboard, { view: 'pulls' });
+  await expect.poll(prRows, { timeout: 5000 }).toBe(LISTED);
+});
+
+const prRows = () => document.querySelectorAll('#pr-rows > .row').length;
+const rowsText = () => document.querySelector('#pr-rows')?.textContent ?? '';
+const group = (name: string) =>
+  document.querySelector(`.filter-bar .quick-pills[data-group="${name}"]`);
+const pill = (groupName: string, id: string) =>
+  document.querySelector(
+    `.filter-bar .quick-pills[data-group="${groupName}"] [data-pill="${id}"]`,
+  ) as HTMLButtonElement;
+const pillTexts = (groupName: string) =>
+  [...(group(groupName)?.querySelectorAll('button[aria-pressed]') ?? [])].map(
+    (b) => b.textContent ?? '',
+  );
+const titleBox = () =>
+  document.querySelector(
+    '.filter-bar .col-filter[data-col="title"]',
+  ) as HTMLInputElement;
+
+test('draws every pill in a labelled group with exactly one active', async () => {
+  // Every pill is drawn (#6171); one nothing matches is disabled. Each
+  // pill's count follows its word (#4611).
+  for (const [name, words] of [
+    ['forge', ['All', 'GitHub', 'Forgejo']],
+    ['merge', ['All', 'Conflicting', 'Out of date', 'behind the base branch']],
+    ['review', ['All', 'Ready', 'Needs review', 'Review requested']],
+  ] as const) {
+    const texts = pillTexts(name);
+    expect(texts).toHaveLength(words.length);
+    words.forEach((word, i) => {
+      expect(texts[i]).toMatch(new RegExp(word));
+    });
+  }
+  // None of these pull requests asks the signed-in user for a review.
+  expect(pill('review', 'review-requested').dataset.noMatch).toBe('true');
+  // Each group is a labelled group (#3734) with exactly its All active.
+  for (const name of ['Forge', 'CI', 'Merge', 'Review'])
+    await expect
+      .element(
+        page
+          .elementLocator(document.querySelector('.filter-bar') as Element)
+          .getByRole('group', { name, exact: true }),
+      )
+      .toBeVisible();
+  expect(
+    document.querySelectorAll('.filter-bar .quick-pills [aria-pressed="true"]'),
+  ).toHaveLength(4);
+});
+
+test('Failing CI keeps only ci=failure pull requests', async () => {
+  await page.elementLocator(pill('ci', 'failing')).click();
+  await expect
+    .element(pill('ci', 'failing'))
+    .toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .element(pill('ci', 'all'))
+    .toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(prRows).toBe(1);
+  expect(rowsText()).toContain('Broken build');
+});
+
+test('Ready to Merge keeps mergeable, passing, non-draft pull requests', async () => {
+  await page.elementLocator(pill('review', 'ready')).click();
+  await expect.poll(prRows).toBe(1);
+  expect(rowsText()).toContain('Plain ready');
+});
+
+// Review state comes from /api/v1/dashboard's review object (#683). Needs
+// Review means a review is outstanding (#713): the forge requires one, or
+// someone was asked. Not merely "no approval yet", and unknown state (no
+// review key at all) never matches.
+test('Needs Review keeps non-draft pull requests with a review outstanding', async () => {
+  await page.elementLocator(pill('review', 'needs-review')).click();
+  await expect
+    .element(pill('review', 'needs-review'))
+    .toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(prRows).toBe(2);
+  expect(rowsText()).toContain('Awaiting review');
+  expect(rowsText()).toContain('Reviewer asked, no rule');
+  for (const absent of [
+    'Nobody looked',
+    'Changes asked for',
+    'Approved already',
+    'Draft awaiting',
+    'Plain ready',
+  ])
+    expect(rowsText()).not.toContain(absent);
+});
+
+test('there is no Bot PRs filter, and bot and release pull requests are not listed', () => {
+  expect(
+    [...document.querySelectorAll('.filter-bar .quick-pills button')].filter(
+      (b) => /Bot PRs/.test(b.textContent ?? ''),
+    ),
+  ).toHaveLength(0);
+  for (const absent of ['Bump dep', 'Renovate bump', 'Release 1.0'])
+    expect(rowsText()).not.toContain(absent);
+});
+
+test('All clears its own group (#3734)', async () => {
+  await page.elementLocator(pill('forge', 'forgejo')).click();
+  await expect.poll(prRows).toBe(1);
+  await expect
+    .element(pill('forge', 'forgejo'))
+    .toHaveAttribute('aria-pressed', 'true');
+  await page.elementLocator(pill('forge', 'all')).click();
+  await expect.poll(prRows).toBe(LISTED);
+  await expect
+    .element(pill('forge', 'all'))
+    .toHaveAttribute('aria-pressed', 'true');
+  await page.elementLocator(pill('ci', 'failing')).click();
+  await expect.poll(prRows).toBe(1);
+  expect(rowsText()).toContain('Broken build');
+  await page.elementLocator(pill('ci', 'all')).click();
+  await expect.poll(prRows).toBe(LISTED);
+  await expect
+    .element(pill('ci', 'all'))
+    .toHaveAttribute('aria-pressed', 'true');
+});
+
+test('"/" focuses the title search, but types a slash once an input has focus', async () => {
+  await page.elementLocator(document.body).click({ position: { x: 1, y: 1 } });
+  await userEvent.keyboard('/');
+  await expect.element(titleBox()).toHaveFocus();
+  await expect.element(titleBox()).toHaveValue('');
+  await userEvent.keyboard('/');
+  await expect.element(titleBox()).toHaveValue('/');
+});
+
+test('"/" with a modifier held does not steal focus', async () => {
+  await page.elementLocator(document.body).click({ position: { x: 1, y: 1 } });
+  await userEvent.keyboard('{Control>}/{/Control}');
+  await expect.element(titleBox()).not.toHaveFocus();
+});
