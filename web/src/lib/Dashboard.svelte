@@ -43,6 +43,7 @@
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
+  import { wireSharedFilters } from "#lib/wire-shared-filters.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
@@ -92,16 +93,8 @@
     CI_PILL_STATUS,
     focusFilterBar,
     FILTER_CONTROLS,
-    createOptionPools,
-    createSharedOptions,
-    reportDroppedPicks,
-    restoreSharedControls,
-    createSharedControls,
-    createFilterBar,
     wireFilterBar,
     wireFilterControls,
-    loadServerCopy,
-    createToggles,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -109,10 +102,9 @@
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
   import { type RunFacts } from "#lib/check-feed.js";
-  import { releaseHeldPick, setQuickPill } from "#lib/filter-wiring.js";
+  import { releaseHeldPick } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { createBoardHolds } from "#lib/board-holds.js";
-  import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
@@ -1212,112 +1204,39 @@
       closeCell: (pr) => closeActionCell(pr),
       rerunCell: (pr) => reruns.cell(pr, true),
     });
-    // ---- shared filter state ----
-    // One object for forge/repo/label/author/title/created/updated/
-    // groupBy, applied to both boards at once, plus the two fields with
-    // no equivalent on the other entity type (status,
-    // hideDependencyDashboard). The store's pulls and issues are the pool
-    // the shared bar's dynamic controls (repo/author/label/title) are
-    // populated from — only the current page's own entity type (#1071), though a
-    // picked filter still applies to both boards, so it carries over.
-    const sharedState = Filters.loadState();
-    const sayDroppedPicks = () => reportDroppedPicks((t) => feedback.notify(t));
-    sayDroppedPicks();
-    // Drops held picks; filters in the address apply to this visit (#6196).
-    Filters.startFilterVisit(sharedState, window.location.search);
-    const sharedControls = createSharedControls({
-      quickPills: () => toggles.syncQuickPills(),
-      autoMerge: () => syncAutoMerge(),
-      refs: () => syncRefs(),
-      restore: () => restoreSharedControls(sharedState),
-    });
-    // Teardown leaves this page by the number it was entered with.
-    const page = Filters.currentPage();
-
-    loadServerCopy({
+    // ---- shared filter state, the choices the bar offers, the pills and the
+    // bar, in wire-shared-filters.ts ----
+    const {
       sharedState,
+      sharedControls,
+      page,
+      picks,
+      applyPicks,
+      offerTitles,
+      updateSharedFilterOptions,
+      toggles,
+      bar,
+    } = wireSharedFilters({
+      dashboard,
+      withSettings,
       destroyed,
-      restored: sharedControls.restored,
-      sayDroppedPicks,
-      draftsPreferenceArrived: () => reads.draftsPreferenceArrived(),
-      applyPending: () => {
-        prRows.applyPending(false);
-        if (view === "issues") issueRows.applyPending(false);
-      },
-      updateOptions: () => updateSharedFilterOptions(false, true),
-      syncControls: sharedControls.syncToState,
+      view: () => view,
+      pullsView: () => pullsView,
+      loadingSubject: () => loadingSubject,
+      reads,
+      feedback,
+      prRows,
+      issueRows,
+      prShown,
+      issueShown,
+      boardState,
       renderBoth: () => renderBoth(),
-    });
-
-    // The Label filter's control, mounted once the shared bar exists.
-    const picks = new SharedPicks(
-      (key) => dashboard.repos.get(key)?.logoUrl,
-      (from) => focusFilterBar(from),
-    );
-
-    // ---- the choices the bar offers, in features/filters ----
-    const { itemsOnScreen, sharedPoolExcluding, pillPicks, forgePillPool } =
-      createOptionPools({
-        sharedState,
-        view: () => view,
-        pulls: () => pullsView,
-        onScreen: () => (pullsView ? prShown : issueShown),
-        snapshot: () => (pullsView ? dashboard.pulls : dashboard.issues),
-        withSettings,
-      });
-    const { offerTitles, updateSharedFilterOptions, applyPicks } =
-      createSharedOptions({
-        sharedState,
-        itemsOnScreen,
-        sharedPoolExcluding,
-        pillPicks,
-        forgePillPool,
-        pulls: () => pullsView,
-        reconciling: () => !sharedControls.restored(),
-        refreshPicks: (holdPicks) =>
-          picks.refresh(
-            sharedState,
-            (key) => sharedPoolExcluding(key),
-            holdPicks,
-            !pullsView,
-          ),
-        syncPills: () => toggles.syncQuickPills(),
-        syncBar: () => bar.syncFilterBar(),
-        resetBoards: () => {
-          prBoard.resetPage();
-          issueBoard.resetPage();
-        },
-        renderBoards: () => renderBoth(),
-        announcePick: (key) => {
-          const noun = view === "issues" ? "issue" : "pull request";
-          const count = boardState.visibleResultCount;
-          picks.announce(key, `${count} ${noun}${count === 1 ? "" : "s"}`);
-        },
-      });
-
-    // ---- the pills, segments and bars, in features/filters ----
-    const toggles = createToggles({
-      pillPicks,
-      setPill: (group, value) => setQuickPill(sharedState, group, value),
       resetBoards: () => {
         prBoard.resetPage();
         issueBoard.resetPage();
       },
-      updateOptions: () => updateSharedFilterOptions(),
-      save: () => Filters.saveState(sharedState),
-      render: () => renderBoth(),
-    });
-    const bar = createFilterBar({
-      sharedState,
-      pulls: () => pullsView,
-      settings: () => dashboard,
-      listKnown: () => dashboard.listKnown,
-      rowsOnScreen: () => itemsOnScreen().length,
-      titlePool: sharedPoolExcluding,
-      visibleCount: () => boardState.visibleResultCount,
-      visibleRows: () => boardState.visibleRows,
-      subject: () => loadingSubject,
-      draftsButton: reads.draftsButton,
+      syncAutoMerge: () => syncAutoMerge(),
+      syncRefs: () => syncRefs(),
     });
 
     // ---- the boards and the pause toggle, in features/rows ----
