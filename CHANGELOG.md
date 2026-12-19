@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.87.0](https://github.com/alrayyes/forge-dashboard/compare/v18.86.0...v18.87.0) (2026-12-19)
+
+
+### Features
+
+* **web:** list the next steps before sign-in, note a saved token and fold the installation ID ([#8035](https://github.com/alrayyes/forge-dashboard/issues/8035)) ([507d843](https://github.com/alrayyes/forge-dashboard/commit/507d843a5bd75ff7855b858b7e7f3062702ab438))
+* **web:** show Busiest repos rows' share of the open total on hover and focus ([#8033](https://github.com/alrayyes/forge-dashboard/issues/8033)) ([6d13273](https://github.com/alrayyes/forge-dashboard/commit/6d13273ec849eb318a5391768bbc6530dffa58d8))
+
 ## [18.86.0](https://github.com/alrayyes/forge-dashboard/compare/v18.85.0...v18.86.0) (2026-12-19)
 
 
