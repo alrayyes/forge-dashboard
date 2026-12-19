@@ -15,7 +15,7 @@ function build(over: Record<string, unknown> = {}) {
       calls.push(name + JSON.stringify(args));
       return result;
     });
-  const late = {
+  const makeLate = (over: Record<string, unknown> = {}) => ({
     mergeOffer: note('mergeOffer', { id: 'offer' }),
     mergeActionCell: note('mergeActionCell', 'settled'),
     updateBranchActionCell: note('updateBranch', 'ub'),
@@ -36,7 +36,8 @@ function build(over: Record<string, unknown> = {}) {
     prRows: { restoreReopened: note('restore') },
     prBoard: { find: note('find', { number: 3 }) },
     ...over,
-  };
+  });
+  const late = makeLate(over);
   const now = {
     dialog: () => undefined,
     ids: { scoped: <T>(b: () => T) => b() },
@@ -91,6 +92,7 @@ function build(over: Record<string, unknown> = {}) {
     page,
     now,
     late,
+    makeLate,
     calls,
     swap: (next: typeof late) => (current = next),
   };
@@ -192,4 +194,149 @@ test('the header builds in the dialog scope and asks the page about the switch',
   expect(t.page.header.hasAutoMergeSwitch(item as never)).toBe(false);
   expect(t.page.header.armedChipOf(item as never)).toBe('ac');
   expect(t.page.header.claimed('p' as never, item as never)).toBe('cl');
+});
+
+// Each page function made after the dialog is read when the callback runs, so
+// every one is swapped for a fresh fake and must be the one called.
+type T = ReturnType<typeof build>;
+type Late = ReturnType<T['makeLate']>;
+const reads: [string, (t: T) => unknown, (late: Late) => unknown][] = [
+  [
+    'footerCells.merge',
+    (t) => t.page.footerCells.merge(item as never),
+    (l) => l.mergeOffer,
+  ],
+  [
+    'footerCells.updateBranch',
+    (t) => t.page.footerCells.updateBranch(item as never),
+    (l) => l.updateBranchActionCell,
+  ],
+  [
+    'footerCells.dependabotRebase',
+    (t) => t.page.footerCells.dependabotRebase(item as never),
+    (l) => l.statusFix.dependabotCell,
+  ],
+  [
+    'footerCells.dependabotRecreate',
+    (t) => t.page.footerCells.dependabotRecreate(item as never),
+    (l) => l.dependabotActionButton,
+  ],
+  [
+    'footerCells.renovateRebase',
+    (t) => t.page.footerCells.renovateRebase(item as never),
+    (l) => l.renovateRebaseActionCell,
+  ],
+  [
+    'footerCells.cancelRenovateRebase',
+    (t) => t.page.footerCells.cancelRenovateRebase(item as never),
+    (l) => l.cancelRenovateRebaseCell,
+  ],
+  [
+    'footerCells.queueCell',
+    (t) => t.page.footerCells.queueCell(item as never),
+    (l) => l.queueActionCell,
+  ],
+  [
+    'footerCells.liveQueued',
+    (t) => t.page.footerCells.liveQueued('q' as never),
+    (l) => l.queuedCancel.live,
+  ],
+  [
+    'footerCells.cancelQueued',
+    (t) => t.page.footerCells.cancelQueued(item as never, 'q' as never, 't'),
+    (l) => l.queuedCancelButton,
+  ],
+  [
+    'footerCells.hideCells',
+    (t) => t.page.footerCells.hideCells(item as never),
+    (l) => l.hideActionCells,
+  ],
+  [
+    'boardDialog.find',
+    (t) => t.page.boardDialog.find('k'),
+    (l) => l.prBoard.find,
+  ],
+  [
+    'boardDialog.offersAutoMerge',
+    (t) => t.page.boardDialog.offersAutoMerge(item as never),
+    (l) => l.dialogOffer,
+  ],
+  [
+    'boardDialog.chrome.autoMerge',
+    (t) => t.page.boardDialog.chrome.autoMerge(item as never),
+    (l) => l.dialogOffer,
+  ],
+  [
+    'header.hasAutoMergeSwitch',
+    (t) => t.page.header.hasAutoMergeSwitch(item as never),
+    (l) => l.dialogOffer,
+  ],
+  [
+    'boardDialog.chrome.option',
+    (t) => t.page.boardDialog.chrome.option(item as never),
+    (l) => l.autoUpdate.option,
+  ],
+  [
+    'boardDialog.footer.settledBadge',
+    (t) => t.page.boardDialog.footer.settledBadge(item as never),
+    (l) => l.mergeActionCell,
+  ],
+  [
+    'boardDialog.footer.close',
+    (t) => t.page.boardDialog.footer.close(item as never),
+    (l) => l.closeActionCell,
+  ],
+  [
+    'boardDialog.reopen.restore',
+    (t) => t.page.boardDialog.reopen.restore(item as never),
+    (l) => l.prRows.restoreReopened,
+  ],
+  [
+    'reruns.markSent',
+    (t) => t.page.reruns.markSent('k'),
+    (l) => l.bulkActions.markSent,
+  ],
+  [
+    'reruns.redraw syncs the checks',
+    (t) => t.page.reruns.redraw('k'),
+    (l) => l.pullChecks.syncRerun,
+  ],
+  [
+    'reruns.redraw redraws the board',
+    (t) => t.page.reruns.redraw('k'),
+    (l) => l.renderPRBoard,
+  ],
+  [
+    'reruns.dismissed',
+    (t) => t.page.reruns.dismissed(),
+    (l) => l.renderPRBoard,
+  ],
+];
+
+test.each(reads)(
+  '%s reads the page function when it runs',
+  (_name, call, pick) => {
+    const t = build();
+    const old = pick(t.late) as ReturnType<typeof vi.fn>;
+    const fresh = t.makeLate();
+    t.swap(fresh as never);
+    call(t);
+    expect(pick(fresh)).toHaveBeenCalled();
+    expect(old).not.toHaveBeenCalled();
+  },
+);
+
+test('the page values passed through are the ones the callbacks call', () => {
+  const t = build();
+  const { now, page } = t;
+  page.reruns.announce('m');
+  page.following.announce('n');
+  expect(now.feedback.announce).toHaveBeenCalledWith('m');
+  expect(now.feedback.announce).toHaveBeenCalledWith('n');
+  expect(page.header.isSettled(item as never)).toBe(true);
+  expect(page.boardDialog.footer.isSettled(item as never)).toBe(true);
+  expect(now.isSettled).toHaveBeenCalledTimes(2);
+  expect(page.reruns.proactiveLock(item as never)).toBe('lock');
+  expect(now.locks.proactiveActionLockReason).toHaveBeenCalledWith(item);
+  expect(page.reruns.blockedLock(item as never)).toBe('rb');
 });
