@@ -64,6 +64,8 @@ const details = (text: string) =>
     state: 'open',
   });
 
+const LIVE_READ_MS = 600;
+
 type Board = { pullRequests: unknown[] };
 
 // The board is read fresh by every poll, so a test changes it by assigning.
@@ -93,9 +95,12 @@ async function serve(
     ['issues', 'issue'],
   ])
     await page.route(`**/api/v1/${endpoint}/details*`, async (route: Route) => {
-      const number = Number(
-        new URL(route.request().url()).searchParams.get('number'),
-      );
+      const url = new URL(route.request().url());
+      const number = Number(url.searchParams.get('number'));
+      // The kept copy answers at once; the live read is the slow one, as it
+      // is on a real forge (#7975).
+      if (url.searchParams.get('cached') !== 'true')
+        await new Promise((resolve) => setTimeout(resolve, LIVE_READ_MS));
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -107,6 +112,9 @@ async function serve(
 // Stamps every element inside the open dialog and starts counting the stamped
 // ones that are removed. Returns what was removed, by class, on demand.
 async function watch(page: Page) {
+  // The copy kept earlier is drawn first, with a note the live read removes.
+  // That removal is the dialog settling, not a redraw: probe once it is done.
+  await expect(page.getByTestId('details-kept')).toHaveCount(0);
   await page.evaluate(() => {
     const dialog = document.querySelector('dialog[open]');
     if (!dialog) throw new Error('no open dialog');
