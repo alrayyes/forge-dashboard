@@ -1242,6 +1242,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `features/queue`: the one cancel state, the offer and its request, the wait
   chip with its Cancel and that announcer. The page passes the locks, the
   claims and the reads as functions read when used.
+  `web/src/lib/wire-row-chips.ts` (`wireRowChips`) is where the page wires what
+  a pull request's row says about itself: `createRowChips`, the claims, the waits
+  and the wait chips. The four read one another in a ring, so it makes them in that
+  order and closes the ring with functions read when used; the page passes the
+  locks, the offers and the folds the same way.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

@@ -40,6 +40,7 @@
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
+  import { wireRowChips } from "#lib/wire-row-chips.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
@@ -159,7 +160,6 @@
     ListPager,
     createFooterButtons,
     createRowActionCell,
-    createRowChips,
     createRowParts,
     createBoardDraw,
     createBoardFactory,
@@ -178,7 +178,6 @@
     oneLineList,
     createKeepPlace,
     wireHoldRelease,
-    createRowWaits,
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
@@ -224,7 +223,6 @@
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { createIdScope } from "#lib/id-scope.js";
-  import { createRowClaims } from "#lib/row-claims.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
@@ -259,7 +257,6 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createRowWaitChips,
     createAutoMergeChoice,
     createStatusFix,
     createActionFeedback,
@@ -578,55 +575,39 @@
       attributeChips,
       statusShown,
       statusModel,
-    } = createRowChips({
+      stateClaim,
+      claimed,
+      waits,
+      armedChipOf,
+      autoMergeWaitChip,
+      unarmedWaitChip,
+    } = wireRowChips({
       pipelineLive: () => rowFolds.live(),
       rowFolds: () => rowFolds.folds,
       idScope: () => ids.current(),
-      stateClaim: (item) => stateClaim(item),
+      forges: () => dashboard.forges,
+      statusAreaId: (item) => ids.statusAreaId(item),
       openPipelineDialog: (item) => pullChecks.open(item),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
-      isSettled: (item) => isSettled(item),
       rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
       updateRequested: (item) => updateRequested(item),
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
       checkingLineShown: (item) => waits.checkingLineShown(item),
-      forges: () => dashboard.forges,
-      ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
-      armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
-      mergeWaitOf: (item) => waits.mergeWaitOf(item),
-      statusAreaId: (item) => ids.statusAreaId(item),
-    });
-
-    const { stateClaim, claimed } = createRowClaims({
-      forges: () => dashboard.forges,
+      isSettled,
       ago: relativeTime,
-    });
-
-    const waits = createRowWaits({
-      ciModel,
-      isSettled: (pr) => isSettled(pr),
-      idScope: () => ids.current(),
-      mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
-      proactiveActionLockReason: (pr) => locks.proactiveActionLockReason(pr),
       hiddenByRateLimit: readOnlyBecauseRateLimited,
+      tipId: ids.waitChipTipId,
+      mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
       redraw: () => {
         keepFocusAcross(renderPRBoard);
         boardDialog.refresh();
       },
-    });
-    const { autoMergeCiWaitIsStale, rowWaitOf, mergeWaitOf } = waits;
-
-    const rowWaitChips = createRowWaitChips({
-      autoMergeCiWaitIsStale,
-      isSettled,
       cancelOpen: (pr) => cancelOpen(pr),
-      tipId: ids.waitChipTipId,
-      rowWaitOf,
       enableOffered: (pr) => rowEnableOffer(pr) !== null,
     });
-    const { armedChipOf, autoMergeWaitChip, unarmedWaitChip } = rowWaitChips;
+    const { rowWaitOf, mergeWaitOf } = waits;
 
     const {
       boardDialog,
