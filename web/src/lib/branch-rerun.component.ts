@@ -132,3 +132,27 @@ test('the branch subject names the branch and its repository', () => {
     fullName: 'acme/app',
   });
 });
+
+// One solid accent control per surface (#6851): Rerun failed is the dialog's
+// action, so the Copy error beside its failure line is outlined, not filled.
+test('the Copy error button beside a failed rerun is outlined, not solid', async () => {
+  vi.spyOn(window, 'fetch').mockImplementation(
+    async () => new Response('nope', { status: 500 }),
+  );
+  const rerun = createBranchRerun();
+  const control = document.body.appendChild(rerun.control(TARGET, () => 'a'));
+
+  parts(control).button.click();
+
+  const copy = await vi.waitFor(() => {
+    const found = control.querySelector<HTMLElement>('.pipeline-rerun-copy');
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
+  expect(copy.classList.contains('row-action-outlined')).toBe(true);
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = 'var(--accent)';
+  expect(getComputedStyle(copy).backgroundColor).not.toBe(
+    getComputedStyle(probe).color,
+  );
+});

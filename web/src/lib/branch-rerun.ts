@@ -127,7 +127,10 @@ function controlElements() {
     failureBox.hidden = !failed;
     if (failed)
       failureBox.appendChild(
-        copyButton(failed.details, 'row-action pipeline-rerun-copy'),
+        copyButton(
+          failed.details,
+          'row-action row-action-outlined pipeline-rerun-copy',
+        ),
       );
   };
 
