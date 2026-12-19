@@ -87,7 +87,10 @@ function drawRerunState(
   failure.textContent = state.message;
   failureBox.hidden = false;
   failureBox.appendChild(
-    copyButton(state.details, 'row-action pipeline-rerun-copy'),
+    copyButton(
+      state.details,
+      'row-action row-action-outlined pipeline-rerun-copy',
+    ),
   );
 }
 

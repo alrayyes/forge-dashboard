@@ -30,9 +30,15 @@
   // The three places the button lives, with the class names the page gives
   // them (feedback-ui.ts, Dashboard.svelte, branch-rerun.ts).
   const CLASSES: Record<Host, [string, string]> = {
-    row: ["row-feedback-line", "row-action row-feedback-copy"],
+    row: [
+      "row-feedback-line",
+      "row-action row-action-outlined row-feedback-copy",
+    ],
     toast: ["feedback-toast", "feedback-link"],
-    pipeline: ["pipeline-rerun-failure", "row-action pipeline-rerun-copy"],
+    pipeline: [
+      "pipeline-rerun-failure",
+      "row-action row-action-outlined pipeline-rerun-copy",
+    ],
   };
 
   // Puts the real button where the page puts it.
@@ -135,7 +141,9 @@
     await expect(copy.textContent).toBe("Copy error");
     await expect(copy.getAttribute("aria-label")).toBe("Copy error");
     await expect(copy.type).toBe("button");
-    await expect(copy.className).toBe("row-action row-feedback-copy");
+    await expect(copy.className).toBe(
+      "row-action row-action-outlined row-feedback-copy",
+    );
     await expect(box(canvasElement)).toBeNull();
   }}
 />
