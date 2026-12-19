@@ -115,6 +115,9 @@ type Fact struct {
 	// issue carries, as LabelSet writes it. Empty is a statement too: the set
 	// was emptied.
 	Labels string `json:"labels,omitempty"`
+	// LabelColours is the colour of each of those labels, as LabelColours writes
+	// them. Without one for every name the set is compared with reads, never shown.
+	LabelColours string `json:"labelColours,omitempty"`
 	// Title is what a title fact states a pull request or an issue is titled.
 	Title string `json:"title,omitempty"`
 	// Comment is the comment or review a delivery wrote, edited or deleted, whole.
@@ -177,7 +180,7 @@ func (a *Aggregator) proves(f Fact) bool {
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
-	case FactComment, FactPullRequestTitle, FactIssueTitle:
+	case FactComment, FactPullRequestTitle, FactIssueTitle, FactPullRequestLabels, FactIssueLabels:
 		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactVisibility:
 		return a.comparisons.proven(f.Forge, FactVisibility)
@@ -292,7 +295,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteArchive(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at) || b.showComment(c, at)
+	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at)
 	switch f.Kind {
 	case FactVisibility:
 		eff.wrote = b.noteVisibility(c, at)
