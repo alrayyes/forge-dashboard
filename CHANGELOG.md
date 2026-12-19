@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.75.0](https://github.com/alrayyes/forge-dashboard/compare/v18.74.0...v18.75.0) (2026-12-19)
+
+
+### Features
+
+* **web:** make the dialog header's reference the one link to the forge ([#7956](https://github.com/alrayyes/forge-dashboard/issues/7956)) ([eb5b103](https://github.com/alrayyes/forge-dashboard/commit/eb5b103b5c055860663c1928deb6fd46338e8319))
+
 ## [18.74.0](https://github.com/alrayyes/forge-dashboard/compare/v18.73.0...v18.74.0) (2026-12-19)
 
 
