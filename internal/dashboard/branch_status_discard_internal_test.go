@@ -80,3 +80,28 @@ func TestAggregator_AFullRefreshOvertakenByAWebhookIsRecordedAsDiscarded(t *test
 	assert.False(t, d.KeptAt.IsZero())
 	assert.Equal(t, MainBranchPassed, agg.snap.MainBranches[0].Status)
 }
+
+// A forge's late read, the part of a full refresh answered after the pass, says
+// so when it moves a default branch's status (#7927).
+func TestAggregator_ALateReadThatMovesABranchStatusIsRecordedFromARefresh(t *testing.T) {
+	t.Parallel()
+	log := &discardLog{}
+	agg := NewAggregator([]Source{githubSource{}}, WithBranchStatusRecorder(log))
+	agg.snap.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchRunning}}
+	f := leftBehind(agg, 3)
+	res := Result{
+		Health:       ForgeHealth{Forge: ForgeGitHub, Reachable: true},
+		Repos:        []Repo{{Forge: ForgeGitHub, FullName: "o/a"}},
+		MainBranches: []MainBranch{{Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchPassed}},
+	}
+
+	agg.applyLate(t.Context(), f, sourceResult{Result: res, asked: true})
+
+	require.Len(t, log.changes, 1)
+	c := log.changes[0]
+	assert.Equal(t, "o/a", c.Repo)
+	assert.Equal(t, MainBranchRunning, c.From)
+	assert.Equal(t, MainBranchPassed, c.To)
+	assert.Equal(t, BranchSourceRefresh, c.Source)
+	assert.Empty(t, log.discards)
+}

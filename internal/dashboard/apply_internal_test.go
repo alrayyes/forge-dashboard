@@ -638,7 +638,7 @@ func TestAggregator_AReadLeftBehindIsOpenUntilItsOutcomeIsFolded(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		_, _, ok := agg.foldLate(ctx, f, sourceResult{})
+		_, _, _, ok := agg.foldLate(ctx, f, sourceResult{})
 		assert.False(t, ok)
 		assert.Empty(t, agg.openReads.oldest(agg.forges()))
 	})

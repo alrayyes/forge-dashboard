@@ -147,10 +147,11 @@ func (a *Aggregator) expire(ctx context.Context, f *flight) {
 // applyLate publishes the outcome of a read its pass left behind, with the
 // writes that follow any refresh.
 func (a *Aggregator) applyLate(ctx context.Context, f *flight, sr sourceResult) {
-	previous, snap, ok := a.foldLate(ctx, f, sr)
+	previous, snap, news, ok := a.foldLate(ctx, f, sr)
 	if !ok {
 		return
 	}
+	a.sayBranchStatus(ctx, news)
 	a.noteSpendOf(f.i, sr.Result)
 	logRateLimitTransitions(previous.Forges, snap.Forges)
 	a.publish(ctx, snap)
@@ -161,7 +162,7 @@ func (a *Aggregator) applyLate(ctx context.Context, f *flight, sr sourceResult) 
 // foldLate is refreshOnce for one forge: it replaces that forge's part of the
 // snapshot and leaves the rest as it is. It drops the outcome of a run that has
 // ended, and of a read a newer full refresh has overtaken.
-func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (previous, snap Snapshot, ok bool) {
+func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (previous, snap Snapshot, news branchStatusNews, ok bool) {
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
 	a.checkDependabotAcks(ctx)
 
@@ -178,7 +179,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	before := a.board
 	a.mu.RUnlock()
 	if before.fullSeq[forge] > f.seq || ctx.Err() != nil || (a.debounceOwner != nil && a.debounceOwner.Err() != nil) {
-		return Snapshot{}, Snapshot{}, false
+		return Snapshot{}, Snapshot{}, branchStatusNews{}, false
 	}
 
 	at := time.Now()
@@ -197,17 +198,18 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
 	next, eff := apply(a.board, lateRead{seq: f.seq, read: reads[0], behind: a.behindForges(), open: a.openReads.oldest(a.forges())}, at)
 	if !eff.wrote {
-		return Snapshot{}, Snapshot{}, false
+		return Snapshot{}, Snapshot{}, branchStatusNews{}, false
 	}
 	a.applyBotRequests(eff.asRead, f.seq, eff.covers)
 	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
-	// The recorder must not block, so it is safe to call under mu.
-	a.sayBranchStatus(ctx, a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at))
+	// Handed back, not said here: the recorder writes to storage, which mu
+	// must not wait for.
+	news = a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at)
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.recordFailedRefresh(ctx, sr, forge, next.snap)
 
-	return previous, next.snap, true
+	return previous, next.snap, news, true
 }
 
 // replaceForge is snap with forge's health and rows replaced by r's, in new slices.
