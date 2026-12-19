@@ -494,6 +494,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/wire-details-adapters.ts` (`createDetailsPage`) builds that
   argument: which page function each cell, offer, lock and redraw reads, with
   what the page makes later passed as one function read at each call.
+  `web/src/lib/wire-rows-adapters.ts` (`createRowsBoardsPage`) does the same for
+  the rows, filters and boards wiring: values made earlier pass through, and the
+  page's own state and the filter bar made after the boards are read at each
+  call.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
