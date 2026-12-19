@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.88.0](https://github.com/alrayyes/forge-dashboard/compare/v18.87.0...v18.88.0) (2026-12-19)
+
+
+### Features
+
+* **web:** show rate limits' share left and Closed per day's count on hover, tap and focus ([#8038](https://github.com/alrayyes/forge-dashboard/issues/8038)) ([44b7361](https://github.com/alrayyes/forge-dashboard/commit/44b73618c97e6d19b67fb26a6a5d0b2c72e8e725))
+
 ## [18.87.0](https://github.com/alrayyes/forge-dashboard/compare/v18.86.0...v18.87.0) (2026-12-19)
 
 
