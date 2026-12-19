@@ -35,6 +35,7 @@ export type {
   PullPart,
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
+export { createRenderBoth } from './render-both.js';
 export { whenWritten } from './review-pill-tip.js';
 export { createRowActionCell } from './row-action-cell.js';
 export { createRowChips } from './row-chips.js';

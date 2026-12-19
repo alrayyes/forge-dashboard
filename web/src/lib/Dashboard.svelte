@@ -190,6 +190,7 @@
     mergePhaseReaders,
     createLiveRows,
     boardHoldsPage,
+    createRenderBoth,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -1634,10 +1635,9 @@
       draftsButton: reads.draftsButton,
     });
 
-    function renderBoth() {
-      renderPRBoard();
-      issueBoard.render();
-    }
+    const renderBoth = createRenderBoth(renderPRBoard, () =>
+      issueBoard.render(),
+    );
 
     // ---- the boards, in features/rows ----
     // Around one draw of the pull request list (#4971).
