@@ -229,7 +229,6 @@
   import { createRowClaims } from "#lib/row-claims.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
-  import { createIssueActions } from "#lib/issue-dialog-actions.js";
   import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
   import { carriedOverLock, rerunBlockedLock } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
@@ -244,13 +243,11 @@
     type QueuedActionItem,
     type PullRequestItem,
     type IssueItem,
-    type IssueDialogItem,
     type Forge,
     type DashboardSnapshot,
-    type ClosedInDialog,
     type Board,
   } from "#lib/data/wire.js";
-  import { prKey, sameAddress } from "#lib/data/pull-key.js";
+  import { prKey } from "#lib/data/pull-key.js";
   import { createSnapshotPage } from "#lib/data/snapshot-page.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
