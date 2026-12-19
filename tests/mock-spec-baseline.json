@@ -1751,7 +1751,6 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/crossRepository required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/editedByOthers required",
-    "GET /api/v1/dashboard 200 schema /pullRequests/*/empty required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/failingCi required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/greenBehindBase required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/headBranch required",

@@ -118,10 +118,3 @@ export async function closeMenuItem(dialog: Locator): Promise<Locator> {
     exact: true,
   });
 }
-
-// The pill's menu, opened. A dialog whose Close is locked or gone has no menu,
-// so the pill opens nothing.
-export async function openStateMenu(dialog: Locator): Promise<Locator> {
-  await dialog.locator('#details-state-pill').click();
-  return dialog.getByRole('menu');
-}
