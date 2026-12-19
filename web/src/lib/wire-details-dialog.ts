@@ -50,6 +50,7 @@ export type DetailsDialogPage = {
     | 'dialog'
     | 'openBoard'
     | 'leaveBoardDialog'
+    | 'escapeBoard'
     | 'detailsStatus'
     | 'headerParts'
   >;
@@ -112,6 +113,7 @@ export function wireDetailsDialog(page: DetailsDialogPage) {
     leaveBoardDialog: () => {
       boardDialog.leave();
     },
+    escapeBoard: () => boardDialog.escape(),
     detailsStatus: (item) => detailsStatus(item),
     headerParts,
   });

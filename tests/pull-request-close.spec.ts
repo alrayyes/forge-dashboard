@@ -187,10 +187,13 @@ test.describe('pull request close button', () => {
     const { dialog } = await openCloseInDialog(row);
     await expect(await closeMenuItem(dialog)).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
   });
 
   // The compose state is its own screen in the dialog (a label, a field and
@@ -210,13 +213,42 @@ test.describe('pull request close button', () => {
       .click();
     await expect(dialog.getByRole('textbox')).toBeFocused();
 
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: scheme,
+          reducedMotion: 'reduce',
+        });
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      }
     }
+  });
+
+  // Escape ends the comment box, not the whole pop-up, so the text typed so
+  // far is not lost with it (#7278).
+  test('Escape in the comment box closes the box, keeps the pop-up and returns focus to the pill', async ({
+    page,
+  }) => {
+    await mockDashboard(page, makePR());
+    await page.goto('/pull-requests.html');
+
+    const row = page.locator('#pr-rows .row').first();
+    const { dialog } = await openCloseInDialog(row);
+    await dialog.locator('#details-state-pill').click();
+    await dialog
+      .getByRole('menuitem', { name: 'Close with a comment' })
+      .click();
+    await expect(dialog.getByRole('textbox')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('#details-state-pill')).toBeFocused();
   });
 
   test('confirming calls the close API with forge/fullName/number and refreshes the board', async ({

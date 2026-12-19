@@ -9,8 +9,11 @@ Close a pull request without merging it, from the pop-up's state pill.
    notice that follows carries **Undo**.
 4. **Close with a comment** swaps the pop-up for a comment box. Write the
    comment, then choose **Comment and close**. The comment is posted first, and
-   the pull request closes after it. **Cancel** goes back to the pop-up. An empty
-   comment is refused with a note pointing at **Close pull request**.
+   the pull request closes after it. **Cancel**, or the Escape key, goes back to
+   the pop-up with focus on the pill, and the pop-up stays open. An empty
+   comment is refused with a note pointing at **Close pull request**. If the
+   comment posts but the close can't go ahead, the pop-up says "Comment posted"
+   and why, so choose **Close pull request** rather than writing it again.
 
 After a close the pop-up stays open. The pill reads **Closed**, and the notice
 says **Closed #N** with an **Undo** button, which reopens the pull request. The

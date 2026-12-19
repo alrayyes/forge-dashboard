@@ -614,3 +614,116 @@ test('a blank comment is not sent', async () => {
   expect(pressed).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain('Write a comment first');
 });
+
+// Comment-and-close, from the open field to what is said afterwards (#7278).
+async function compose() {
+  const p = page();
+  p.footer.close = () => openClose(() => {});
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
+  p.boardDialog.open(item, 'trigger');
+  p.menus[0]?.items[1]?.run();
+  const field = p.chromes.at(-1)?.option?.querySelector('textarea');
+  (field as HTMLTextAreaElement).value = 'Superseded by #2';
+  field?.dispatchEvent(new Event('input'));
+  return p;
+}
+
+const said = (p: ReturnType<typeof page>) =>
+  (p.drawn.at(-1) as { feedback?: HTMLElement | null }).feedback?.textContent ??
+  '';
+
+test('Escape in the comment field ends it and says it took the key', async () => {
+  const p = await compose();
+  expect(p.chromes.at(-1)?.option).toBeTruthy();
+
+  expect(p.boardDialog.escape()).toBe(true);
+
+  expect(p.chromes.at(-1)?.option).toBeNull();
+  expect(p.boardDialog.escape()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+test('Escape while the comment is posting is taken and does nothing', async () => {
+  const p = await compose();
+  let release: (r: Response) => void = () => {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((r) => (release = r))),
+  );
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  expect(p.boardDialog.escape()).toBe(true);
+  expect(p.chromes.at(-1)?.option).toBeTruthy();
+
+  release(new Response(null, { status: 204 }));
+  vi.unstubAllGlobals();
+});
+
+test('Escape and Cancel put focus back on the state pill', async () => {
+  const p = await compose();
+  const pill = document.createElement('button');
+  pill.id = 'details-state-pill';
+  document.body.append(pill);
+
+  p.boardDialog.escape();
+  await vi.waitFor(() => expect(document.activeElement).toBe(pill));
+
+  pill.blur();
+  p.menus.at(-1)?.items[1]?.run();
+  p.host.querySelectorAll('button')[1]?.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(pill));
+  vi.unstubAllGlobals();
+});
+
+test('a Close that is locked after the comment says the comment went out, and why', async () => {
+  const locked = document.createElement('span');
+  locked.className = 'row-action-locked';
+  const why = document.createElement('span');
+  why.className = 'row-action-note-reason';
+  why.textContent = 'read only';
+  locked.append(why);
+  const p = await compose();
+  p.footer.close = () => locked;
+
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  await vi.waitFor(() =>
+    expect(said(p)).toContain(
+      "Comment posted, but the pull request couldn't be closed: read only",
+    ),
+  );
+  vi.unstubAllGlobals();
+});
+
+test('a Close with no button and no reason still says the comment went out', async () => {
+  const p = await compose();
+  p.footer.close = () => null as never;
+
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  await vi.waitFor(() =>
+    expect(said(p)).toContain(
+      "Comment posted, but the pull request couldn't be closed: it can't be closed right now",
+    ),
+  );
+  vi.unstubAllGlobals();
+});
+
+test('a Close the forge then refuses is told after Comment posted', async () => {
+  const p = await compose();
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+  await vi.waitFor(() => expect(p.chromes.at(-1)?.option).toBeNull());
+
+  const failure = document.createElement('div');
+  failure.textContent = "Couldn't close #1: no permission";
+  p.chrome.inlineLines = () => failure;
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+
+  expect(said(p)).toContain('Comment posted, but the pull request');
+  expect(said(p)).toContain("Couldn't close #1: no permission");
+  vi.unstubAllGlobals();
+});

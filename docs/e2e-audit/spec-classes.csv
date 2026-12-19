@@ -271,7 +271,7 @@ pull-milestone-chip.spec.ts,10.822,2,2,A,,0.0
 pull-request-action-refusals.spec.ts,23.286,11,6,A,,10.6
 pull-request-auto-merge.spec.ts,5.272,4,1,C,,4.0
 pull-request-checks.spec.ts,29.867,38,17,C,,16.5
-pull-request-close.spec.ts,15.092,17,7,C,,8.9
+pull-request-close.spec.ts,15.092,18,8,C,,8.4
 pull-request-confirm.spec.ts,19.784,21,15,A,,5.7
 pull-request-dependabot-action.spec.ts,10.418,18,3,C,,8.7
 pull-request-merge-refusal.spec.ts,14.558,10,4,C,,8.7

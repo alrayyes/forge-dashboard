@@ -221,6 +221,10 @@ export function createBoardDialog(page: BoardDialogPage) {
   };
   let composing: Composing | null = null;
 
+  // The comment that went out, whose Close then failed or could not be pressed:
+  // the user must see it was posted, so they choose Close and don't retype.
+  let posted: { key: string; text: string | null } | null = null;
+
   // The footer's buttons. A pull request found merged or closed has nothing
   // left to do, as on the row. Past that the footer holds one action (#7283):
   // Merge, else the one the server marked primary, else the rerun, else the
@@ -268,7 +272,21 @@ export function createBoardDialog(page: BoardDialogPage) {
 
   const fieldId = `${DIALOG_ID_SCOPE}close-comment`;
 
+  // After the composer goes, focus goes back to the pill that opened it.
+  function focusPill() {
+    requestAnimationFrame(() =>
+      document.getElementById('details-state-pill')?.focus(),
+    );
+  }
+
+  function endComposing() {
+    composing = null;
+    refresh();
+    focusPill();
+  }
+
   function openComposer(item: PullRequestItem) {
+    posted = null;
     const mine: Composing = {
       key: prKey(item),
       text: '',
@@ -283,11 +301,18 @@ export function createBoardDialog(page: BoardDialogPage) {
     mine.field.field.focus();
   }
 
-  function pressClose(item: PullRequestItem) {
-    page
-      .scoped(() => page.footer.close(item))
-      ?.querySelector<HTMLButtonElement>('button.close')
-      ?.click();
+  // Presses the footer's Close. Null when it went out, else why it could not.
+  function pressClose(item: PullRequestItem): string | null {
+    const cell = page.scoped(() => page.footer.close(item));
+    const button = cell?.querySelector<HTMLButtonElement>('button.close');
+    if (button && !button.disabled) {
+      button.click();
+      return null;
+    }
+    return (
+      cell?.querySelector('.row-action-note-reason')?.textContent ||
+      "it can't be closed right now"
+    );
   }
 
   function sendComment(item: PullRequestItem, mine: Composing) {
@@ -310,8 +335,15 @@ export function createBoardDialog(page: BoardDialogPage) {
           return;
         }
         composing = null;
-        pressClose(item);
+        const why = pressClose(item);
+        posted = {
+          key: mine.key,
+          text:
+            why &&
+            `Comment posted, but the pull request couldn't be closed: ${why}`,
+        };
         refresh();
+        if (why) focusPill();
       },
     );
   }
@@ -330,8 +362,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     const cancel = buttonEl('row-action', 'Cancel');
     cancel.type = 'button';
     cancel.addEventListener('click', () => {
-      composing = null;
-      refresh();
+      if (!mine.sending) endComposing();
     });
     mine.field.field.readOnly = mine.sending;
     const actions: HTMLElement[] = [send, cancel];
@@ -377,6 +408,18 @@ export function createBoardDialog(page: BoardDialogPage) {
     return autoMerge && words ? { ...autoMerge, words } : autoMerge;
   }
 
+  // The failure lines, and above them what the comment did if one went out.
+  function feedbackFor(item: PullRequestItem): HTMLElement | null {
+    const node = openFeedback(item);
+    if (posted?.key !== prKey(item)) return node;
+    if (!posted.text && !node) return node;
+    const said =
+      posted.text ?? "Comment posted, but the pull request couldn't be closed.";
+    const out = node ?? el('div', 'row-feedback');
+    out.prepend(el('p', 'status-area details-issue-failure', said));
+    return out;
+  }
+
   function dialogChrome(item: PullRequestItem | undefined): DetailsChrome {
     if (!item) {
       const note = el(
@@ -388,7 +431,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     }
     if (composing && composing.key === prKey(item))
       return composeChrome(item, composing);
-    const feedbackNode = openFeedback(item);
+    const feedbackNode = feedbackFor(item);
     const footer = footerActionCells(item);
     const menu = page.footer.isSettled(item) ? [] : page.footer.menu(item);
     return {
@@ -423,6 +466,7 @@ export function createBoardDialog(page: BoardDialogPage) {
   function showClosed(item: PullRequestItem) {
     const key = prKey(item);
     composing = null;
+    posted = null;
     closedHere = {
       key,
       item,
@@ -699,6 +743,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     openKey = null;
     gone = false;
     composing = null;
+    posted = null;
     redraw();
   }
 
@@ -712,6 +757,7 @@ export function createBoardDialog(page: BoardDialogPage) {
     openKey = prKey(item);
     gone = false;
     composing = null;
+    posted = null;
     redraw();
     switched = page.offersAutoMerge(item);
     page.opened(item, triggerId);
@@ -733,6 +779,12 @@ export function createBoardDialog(page: BoardDialogPage) {
     redraw,
     leave,
     showClosed,
+    // Escape ends the comment field before it closes the dialog.
+    escape: (): boolean => {
+      if (!composing) return false;
+      if (!composing.sending) endComposing();
+      return true;
+    },
     key: () => openKey,
     closedKey: () => closedHere?.key,
     setGone: (value: boolean) => {
@@ -749,6 +801,7 @@ export function createBoardDialog(page: BoardDialogPage) {
       openKey = null;
       closedHere = null;
       composing = null;
+      posted = null;
       return was;
     },
   };

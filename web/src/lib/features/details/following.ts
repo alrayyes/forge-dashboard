@@ -79,6 +79,8 @@ export type Following = {
   ) => void;
   // Another kind of dialog is taking over from the board's.
   leaveBoardDialog: () => void;
+  // Escape ends an open comment field of the board's dialog first.
+  escapeBoard: () => boolean;
   detailsStatus: (item: PullRequestItem) => DetailsStatus;
   headerParts: Parameters<typeof createIssueHeader>[0]['headerParts'];
   linkedCi: Parameters<typeof createIssueHeader>[0]['linkedCi'];
@@ -674,6 +676,6 @@ export function createFollowing(page: Following) {
     referencesRead,
     foundRead,
     pullRequestFound,
-    escape: () => issueActions.escape(),
+    escape: () => issueActions.escape() || page.escapeBoard(),
   };
 }

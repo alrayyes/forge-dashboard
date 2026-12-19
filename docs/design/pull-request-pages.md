@@ -58,17 +58,17 @@ pull request at once, with no confirm step, and the pop-up stays open on the
 request](../close-a-pull-request.md) has the steps. Only a locked Close, one the
 forge refused, stays in the footer as a greyed button with its reason. The buttons
 have the same states on the row and in the footer: locked with the reason,
-queued, in flight and the two-step confirm for Merge. A locked button stays on screen,
-greyed, with the reason printed as text beside it or in the status block under
-the header, and described to screen readers. A failure shows as a line on top of
-the footer, with room for several, and leaves the buttons usable. Beside the close
-button, a **More actions** menu (the three dots) holds Hide this pull request and
-Hide for 7 days, and on a Renovate pull request its rebase or the cancel of
-one. The footer holds **Rerun failed
+queued, in flight and the two-step confirm for Merge. A locked button stays
+on screen, greyed, with the reason printed as text beside it or in the
+status block under the header, and described to screen readers. A failure shows
+as a line on top of the footer, with room for several, and leaves the buttons
+usable. Beside the close button, a **More actions** menu (the three dots)
+holds Hide this pull request and Hide for 7 days, and on a Renovate pull
+request its rebase or the cancel of one. The footer holds **Rerun failed
 checks** when CI is failing and the server offers it. Results are spoken
 through a status region inside the pop-up, since the page's own is out of reach
-while a modal is open. Escape first ends an armed confirm and a second press
-closes the pop-up. The footer follows its
+while a modal is open. Escape first ends an armed confirm or an open comment
+box, and a second press closes the pop-up. The footer follows its
 pull request while the pop-up is open: when a refresh changes what it offers,
 the footer changes with it, and when the pull request has left the board
 (closed or hidden, or merged somewhere else) the footer says so and keeps only
