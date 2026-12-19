@@ -4,6 +4,7 @@ import type { Schema } from './data/api.js';
 import {
   CLOSE_PERIODS,
   closeHint,
+  closeRowLabel,
   DEFAULT_CLOSE_PERIOD,
   formatSpan,
   timeToClose,
@@ -238,5 +239,25 @@ describe('zoneClock formatters', () => {
     } finally {
       made.mockRestore();
     }
+  });
+});
+
+describe('the label a Time to close row shows on hover (#7422)', () => {
+  const rows = [
+    { key: 'lt1', label: '<1 day', count: 148, share: 62 },
+    { key: '1to3', label: '1-3 days', count: 46, share: 19 },
+    { key: '3to7', label: '3-7 days', count: 27, share: 11 },
+    { key: '7to30', label: '7-30 days', count: 15, share: 6 },
+    { key: '30plus', label: '30+ days', count: 4, share: 2 },
+  ];
+
+  test('is the running total up to the end of the row', () => {
+    expect(closeRowLabel(rows, 0, 240)).toBe('62% within 1 day');
+    expect(closeRowLabel(rows, 1, 240)).toBe('81% within 3 days');
+    expect(closeRowLabel(rows, 3, 240)).toBe('98% within 30 days');
+  });
+
+  test('is the count of the whole on the last row, which has no end', () => {
+    expect(closeRowLabel(rows, 4, 240)).toBe('4 of 240');
   });
 });

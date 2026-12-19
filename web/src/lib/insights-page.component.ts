@@ -428,7 +428,9 @@ const figures = () =>
   );
 const rows = () =>
   all('#time-to-close-chart .age-bar-row').map((row) =>
-    row.textContent?.replace(/\s+/g, ' ').trim(),
+    [...row.querySelectorAll('.age-bar-label, .age-count, .ttc-share')]
+      .map((cell) => cell.textContent?.trim())
+      .join(' '),
   );
 
 test('Time to close shows the figures and the five ranges with counts and shares', async () => {
@@ -541,13 +543,12 @@ test('Time to close says when it could not read the closed issues', async () => 
     .toBe('Data unavailable');
 });
 
-test('a screen reader gets Time to close as a table, and the bars are hidden', async () => {
+test('a screen reader gets Time to close as a table, and the chart is named', async () => {
   await open({ closed: { items: [closedIssue(3), closedIssue(30)] } });
 
   await expect.poll(() => rows().length).toBe(5);
-  expect(
-    document.getElementById('time-to-close-chart')?.getAttribute('aria-hidden'),
-  ).toBe('true');
+  const chart = document.getElementById('time-to-close-chart');
+  expect(chart?.closest('[aria-hidden]')).toBeNull();
   const table = document.getElementById('time-to-close-table');
   expect(table?.closest('[aria-hidden]')).toBeNull();
   expect(table?.querySelector('caption')?.textContent).toBe(
@@ -1050,6 +1051,121 @@ test('age labels never make the page scroll sideways at 400% and 320px', async (
     root.style.fontSize = '';
   }
 });
+
+// ---- Time to close hover and focus (#7422) ----
+
+// Two closed in under a day, one in two days and one in forty: 50%, 25%, 25%.
+const closedMix = {
+  items: [
+    closedIssue(2),
+    closedIssue(10),
+    closedIssue(48),
+    closedIssue(24 * 40),
+  ],
+};
+const closeRow = (bucket: string) => ageRow(bucket, 'time-to-close');
+const closeBarOpacity = (bucket: string) =>
+  getComputedStyle(
+    closeRow(bucket).querySelector('[data-chart-bar]') as HTMLElement,
+  ).opacity;
+
+async function openClosed(width = 1280) {
+  await open({ closed: closedMix, width });
+  await expect
+    .poll(() => all('#time-to-close-chart [data-chart-row]').length)
+    .toBe(5);
+  // A pointer left over a row by the last test would outrank the keyboard.
+  await userEvent.hover(document.querySelector('h1') as Element);
+}
+
+test('pointing at a Time to close row shows its running total and fades only the other bars', async () => {
+  await openClosed();
+  expect(shownLabels()).toEqual([]);
+
+  await userEvent.hover(closeRow('1to3'));
+
+  await expect.poll(shownLabels).toEqual(['75% within 3 days']);
+  await expect.poll(() => closeBarOpacity('lt1')).toBe('0.4');
+  expect(closeBarOpacity('1to3')).toBe('1');
+  for (const text of closeRow('lt1').querySelectorAll(
+    '.age-bar-label, .age-count, .ttc-share',
+  ))
+    expect(getComputedStyle(text).opacity).toBe('1');
+
+  await userEvent.unhover(closeRow('1to3'));
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test('the last Time to close row says its count of the whole, not a running total', async () => {
+  await openClosed();
+
+  closeRow('30plus').focus();
+
+  await expect.poll(shownLabels).toEqual(['1 of 4']);
+});
+
+test('Time to close is one named tab stop with arrows and Escape, and nothing focusable is hidden', async () => {
+  await openClosed();
+  const chart = document.getElementById('time-to-close-chart') as HTMLElement;
+  expect(chart.getAttribute('role')).toBe('group');
+  expect(chart.getAttribute('aria-label')).toBe('Time to close');
+  expect(chart.closest('[aria-hidden]')).toBeNull();
+  expect(chart.querySelector('[aria-hidden]')).toBeNull();
+  expect(closeRow('1to3').getAttribute('role')).toBe('img');
+  expect(closeRow('1to3').getAttribute('aria-label')).toBe(
+    '1-3 days: 1 closed, 25%',
+  );
+  const stops = () =>
+    all('#time-to-close-chart [data-chart-row]').filter(
+      (row) => row.tabIndex === 0,
+    );
+  expect(stops()).toEqual([closeRow('lt1')]);
+
+  closeRow('lt1').focus();
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(closeRow('1to3'));
+  await expect.poll(shownLabels).toEqual(['75% within 3 days']);
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(shownLabels).toEqual([]);
+});
+
+test.each([
+  [390, 'light'],
+  [390, 'dark'],
+  [768, 'light'],
+  [768, 'dark'],
+  [1280, 'light'],
+  [1280, 'dark'],
+])(
+  'a shown Time to close label stays in its row and is clean in axe at %ipx in %s',
+  async (width, theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await openClosed(width);
+      for (const bucket of ['lt1', '1to3', '30plus']) {
+        const row = closeRow(bucket);
+        row.focus();
+        await expect
+          .poll(() =>
+            labelOf(row).checkVisibility({ visibilityProperty: true }),
+          )
+          .toBe(true);
+        const outer = row.getBoundingClientRect();
+        const inner = labelOf(row).getBoundingClientRect();
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.top).toBeGreaterThanOrEqual(outer.top);
+        expect(inner.bottom).toBeLessThanOrEqual(outer.bottom);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
 
 // ---- Motion (#7423) ----
 
