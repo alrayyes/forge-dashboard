@@ -73,7 +73,7 @@ func (s *Store) Facets(ctx context.Context, q Query) (Facets, error) {
 	f.Initiator = keepChosen(f.Initiator, q.Initiators)
 
 	own = q
-	own.Repo, own.Number = "", 0
+	own.Repo, own.Number, own.Branch = "", 0, ""
 	if f.Repo, err = s.groupCounts(ctx, own, cutoff, attrOf("$.repo")+" COLLATE NOCASE"); err != nil {
 		return f, err
 	}
