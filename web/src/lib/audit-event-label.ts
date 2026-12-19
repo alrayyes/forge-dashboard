@@ -55,6 +55,17 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
 const isKnown = (subject: string): subject is Subject =>
   Object.hasOwn(subjects, subject);
 
+const DIALOG_TITLES: Record<string, string> = {
+  merge: 'Merged pull request',
+  close: 'Closed pull request',
+  reopen: 'Reopened pull request',
+};
+
+/** The event dialog's heading: the label, with the item named where it's a pull request. */
+export function auditDialogTitle(subject: string, label: string): string {
+  return DIALOG_TITLES[subject] ?? label;
+}
+
 /** The label, group and icon for a forge call's subject. */
 export function auditSubject(subject: string): AuditSubject {
   if (isKnown(subject)) return { ...subjects[subject], known: true };

@@ -59,12 +59,29 @@ test('the arrow button opens a dialog with every stored field', async () => {
   await userEvent.click(
     page.getByRole('button', { name: /^Open event Merged/ }),
   );
-  const dialog = page.getByRole('dialog', { name: 'Merged' });
+  const dialog = page.getByRole('dialog', { name: 'Merged pull request' });
   await expect.element(dialog).toBeVisible();
   for (const text of ['When', 'What', 'Target', 'Who', 'colour', 'teal']) {
     await expect.element(dialog.getByText(text, { exact: true })).toBeVisible();
   }
   await expect.element(dialog.getByText('octo-demo/widgets')).toBeVisible();
+});
+
+test('the heading names the pull request action and Repository and Number are monospace (#7997)', async () => {
+  serve();
+  render(AuditLog);
+  await userEvent.click(
+    page.getByRole('button', { name: /^Open event Merged/ }),
+  );
+  const dialog = page.getByRole('dialog', { name: 'Merged pull request' });
+  await expect.element(dialog).toBeVisible();
+  const h2 = document.querySelector('dialog[open] h2')!;
+  expect(h2.textContent?.trim()).toBe('Merged pull request');
+  expect(h2.querySelector('svg.audit-icon')).not.toBeNull();
+  for (const value of ['octo-demo/widgets', '42']) {
+    const el = dialog.getByText(value, { exact: true }).element();
+    expect(getComputedStyle(el).fontFamily).toMatch(/mono/);
+  }
 });
 
 test('a click on the row opens it and Escape closes it', async () => {
@@ -74,7 +91,7 @@ test('a click on the row opens it and Escape closes it', async () => {
     page.getByRole('cell', { name: 'Merged', exact: true }),
   );
   await expect
-    .element(page.getByRole('dialog', { name: 'Merged' }))
+    .element(page.getByRole('dialog', { name: 'Merged pull request' }))
     .toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(document.querySelectorAll('dialog[open]')).toHaveLength(0);
