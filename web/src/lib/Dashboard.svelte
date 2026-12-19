@@ -1296,8 +1296,8 @@
       detailsOpen: () => !!detailsDialog?.isOpen(),
       paused: () => livePaused,
       reconcile: {
-        pulls: () => reconcilePRs(),
-        issues: () => reconcileIssues(),
+        pulls: (): boolean => prRows.reconcile(),
+        issues: (): boolean => issueRows.reconcile(),
       },
       titleFilterSet: () => Boolean(sharedState.shared.title),
       suggestTitles: () => offerTitles(),
@@ -1343,7 +1343,7 @@
 
     const { render: renderPRBoard, accepted: redrawAccepted } =
       createBoardRedraw({
-        reconcile: () => reconcilePRs(),
+        reconcile: () => prRows.reconcile(),
         render: () => prBoard.render(),
         dialog: {
           redraw: () => boardDialog.redraw(),
@@ -1361,14 +1361,6 @@
         readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
       doHidePullRequest,
     );
-
-    function reconcileIssues(): boolean {
-      return issueRows.reconcile();
-    }
-
-    function reconcilePRs(): boolean {
-      return prRows.reconcile();
-    }
 
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
@@ -1736,14 +1728,14 @@
       say: announcer.say,
       resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
       view: () => view,
-      reconcilePulls: reconcilePRs,
-      reconcileIssues,
+      reconcilePulls: () => prRows.reconcile(),
+      reconcileIssues: () => issueRows.reconcile(),
     });
     reads.syncDraftsToggle();
     wireHoldRelease({
       view,
-      reconcilePulls: reconcilePRs,
-      reconcileIssues,
+      reconcilePulls: () => prRows.reconcile(),
+      reconcileIssues: () => issueRows.reconcile(),
       issuesWaiting: () => issueRows.waiting,
       signal: leaving.signal,
     });
