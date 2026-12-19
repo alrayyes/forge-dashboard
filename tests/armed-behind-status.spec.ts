@@ -429,6 +429,13 @@ test('the Auto-merge switch and the Behind chip Update branch keep their cells, 
         where,
       ).toBeVisible();
 
+      // Tab order: the chip's button comes first, then the switch, and back.
+      await update.focus();
+      await page.keyboard.press('Tab');
+      await expect(toggle, where).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(update, where).toBeFocused();
+
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();

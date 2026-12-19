@@ -205,6 +205,15 @@ test.describe('the row follows allowedActions (#805)', () => {
       .locator('.behind-widget')
       .getByRole('button', { name: 'Update branch', exact: true });
     await expect(update).toHaveAttribute('aria-disabled', 'true');
+    await expect(update).toHaveAccessibleDescription('Server conflict words');
+    const info = row.getByRole('button', {
+      name: 'Why Update branch is locked',
+      exact: true,
+    });
+    await info.click();
+    await expect(
+      row.getByRole('status').filter({ hasText: 'Server conflict words' }),
+    ).toBeVisible();
     const footer = await footerOf(row);
     await expect(
       footer.getByRole('button', { name: 'Update branch' }),
