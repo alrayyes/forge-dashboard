@@ -11,7 +11,18 @@ import Footer from './Footer.svelte';
 // place on the page is body's to decide.
 let host: HTMLDivElement;
 
+function clearState() {
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+  localStorage.clear();
+  sessionStorage.clear();
+}
+
 beforeEach(() => {
+  clearState();
   vi.spyOn(window, 'fetch').mockResolvedValue(
     new Response(JSON.stringify({ version: '9.2.9' }), {
       headers: { 'Content-Type': 'application/json' },
@@ -25,6 +36,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   host.remove();
+  clearState();
 });
 
 const github = () =>
@@ -55,6 +67,58 @@ test('the external link has an icon and says it opens in a new tab', async () =>
   await expect.element(github()).toBeVisible();
   const icon = github().element().querySelector('svg.external-icon');
   expect(icon?.getAttribute('aria-hidden')).toBe('true');
+});
+
+test('the footer links the repository as GitHub, with the mark, and has no Source link', async () => {
+  await draw();
+
+  const link = github();
+  await expect.element(link).toBeVisible();
+  expect(link.element().getAttribute('href')).toBe(
+    'https://github.com/alrayyes/forge-dashboard',
+  );
+  // The mark and the new-tab icon, both decoration.
+  const icons = link.element().querySelectorAll('svg[aria-hidden="true"]');
+  expect(icons).toHaveLength(2);
+  expect(page.getByRole('link', { name: 'Source' }).elements()).toHaveLength(0);
+});
+
+// The footer's resting and failure state: no version text and no link,
+// rather than an error or a stale value.
+async function settledVersion() {
+  await render(Footer, { target: host });
+  await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled());
+  // Let the rejected or non-ok response run through the .then chain.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const slot = host.querySelector('#footer-version') as HTMLElement;
+  return slot;
+}
+
+test('the footer shows nothing version-related when /api/version fails', async () => {
+  vi.mocked(window.fetch).mockResolvedValue(
+    new Response(JSON.stringify({ version: '9.2.9' }), { status: 500 }),
+  );
+  const slot = await settledVersion();
+
+  expect(slot.childElementCount).toBe(0);
+  expect(slot.textContent?.trim()).toBe('');
+  await expect
+    .element(page.getByRole('link', { name: 'GitHub (opens in a new tab)' }))
+    .toBeVisible();
+});
+
+test('the footer shows nothing version-related when /api/version cannot be reached', async () => {
+  vi.mocked(window.fetch).mockRejectedValue(new TypeError('offline'));
+  const slot = await settledVersion();
+
+  expect(slot.textContent?.trim()).toBe('');
+});
+
+test('the footer shows nothing version-related while /api/version is unresolved', async () => {
+  vi.mocked(window.fetch).mockReturnValue(new Promise<Response>(() => {}));
+  const slot = await settledVersion();
+
+  expect(slot.textContent?.trim()).toBe('');
 });
 
 for (const [width, height] of [
