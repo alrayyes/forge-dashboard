@@ -700,7 +700,9 @@ alone records nothing, and neither does a row's first read. The board refuses a
 read that began before one it has already written. That is recorded too, as
 `discarded`, with the dropped read's source and the source and time of the read
 that stayed. The events hold names, statuses and times, never a check's name
-or output. A full refresh doesn't record a change yet.
+or output. A full refresh records the same way, with source `refresh`: a
+change when it moves the status, `discarded` when a newer scoped read already
+wrote the row.
 
 A merge a forge holds is followed from one published board to the next, with no
 call to the forge. A `scheduled_merge` event records that it was seen scheduled,

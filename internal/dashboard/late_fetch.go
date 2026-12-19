@@ -201,6 +201,8 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	}
 	a.applyBotRequests(eff.asRead, f.seq, eff.covers)
 	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
+	// The recorder must not block, so it is safe to call under mu.
+	a.sayBranchStatus(ctx, a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at))
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.recordFailedRefresh(ctx, sr, forge, next.snap)

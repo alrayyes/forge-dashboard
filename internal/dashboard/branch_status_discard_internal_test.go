@@ -52,3 +52,31 @@ func TestAggregator_APollOvertakenByAWebhookIsRecordedAsDiscarded(t *testing.T) 
 	assert.False(t, d.KeptAt.IsZero())
 	assert.Equal(t, MainBranchPassed, agg.snap.MainBranches[0].Status)
 }
+
+// A full refresh that began before a webhook's read but landed after it is
+// dropped for that row, and the log says so with both times (#7927).
+func TestAggregator_AFullRefreshOvertakenByAWebhookIsRecordedAsDiscarded(t *testing.T) {
+	t.Parallel()
+	log := &discardLog{}
+	agg := NewAggregator([]Source{githubSource{}}, WithBranchStatusRecorder(log))
+	agg.board = applyBoard()
+	agg.snap.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchRunning}}
+	webhook := apistats.WithKind(t.Context(), apistats.KindScopedWebhook)
+	read := readOfAll()
+	read.result.MainBranches = []MainBranch{{Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchFailed}}
+
+	webhookRow := MainBranch{Forge: ForgeGitHub, FullName: "o/a", Branch: "main", Status: MainBranchPassed}
+	agg.mergeRead(webhook, ForgeGitHub, 2, readRows{}, repoRead{forge: ForgeGitHub, seq: 2, fullName: "o/a", branch: &webhookRow, branchOK: true})
+	agg.mergeRead(t.Context(), ForgeGitHub, 1, readRows{}, fullRead{seq: 1, forges: []forgeRead{read}})
+
+	require.Len(t, log.changes, 1, "only the webhook's read changed the status")
+	require.Len(t, log.discards, 1)
+	d := log.discards[0]
+	assert.Equal(t, "o/a", d.Repo)
+	assert.Equal(t, "main", d.Branch)
+	assert.Equal(t, BranchSourceRefresh, d.Source)
+	assert.Equal(t, BranchSourceWebhook, d.KeptSource)
+	assert.False(t, d.At.IsZero())
+	assert.False(t, d.KeptAt.IsZero())
+	assert.Equal(t, MainBranchPassed, agg.snap.MainBranches[0].Status)
+}
