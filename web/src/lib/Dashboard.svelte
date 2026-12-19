@@ -319,6 +319,7 @@
     postRerunChecks,
     createPullChecks,
     createRowFolds,
+    rowFoldsPage,
   } from "#lib/features/pipeline/index.js";
   import {
     QUEUE_LABELS,
@@ -1449,22 +1450,20 @@
     });
 
     // ---- row checks and their dialog, in features/pipeline ----
-    const rowFolds = createRowFolds({
-      find: (key) => prBoard.find(key) as PullRequestItem | undefined,
-      held: () =>
-        destroyed() ||
-        (view !== "pulls" && view !== "issues") ||
-        livePaused ||
-        holds.freezes() ||
-        holds.pointer.restsOnList(),
-      draw: () => {
-        if (view === "issues") {
-          keepPlace(() => issueBoard.setItems(issueShown.items, true));
-        } else {
-          keepFocusAcross(renderPRBoard);
-        }
-      },
-    });
+    const rowFolds = createRowFolds(
+      rowFoldsPage({
+        find: (key) => prBoard.find(key) as PullRequestItem | undefined,
+        destroyed,
+        view: () => view,
+        paused: () => livePaused,
+        frozen: () => holds.freezes(),
+        pointerRests: () => holds.pointer.restsOnList(),
+        keepPlace,
+        keepFocusAcross,
+        drawIssues: () => issueBoard.setItems(issueShown.items, true),
+        drawPulls: renderPRBoard,
+      }),
+    );
     const pullChecks = createPullChecks({
       dialog: () => pipelineDialog,
       pulls: () => dashboard.pulls,
