@@ -144,7 +144,7 @@ export function createAutoUpdate(page: {
     page.redraw();
   }
 
-  // The dialog's switch for "Update this branch automatically", the same one
+  // The dialog's switch for "Auto-update", the same one
   // the rows draw (#6817). The label never changes; the checked state is the
   // state. Where it cannot apply it is aria-disabled, not disabled, so it
   // stays in the keyboard order and its reason is read with it.
@@ -166,7 +166,7 @@ export function createAutoUpdate(page: {
     mount(Switch, {
       target: wrap,
       props: {
-        label: 'Update this branch automatically',
+        label: 'Auto-update',
         checked,
         unavailable: control.disabled,
         onpress: () => {

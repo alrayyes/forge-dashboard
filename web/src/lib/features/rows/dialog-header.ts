@@ -92,24 +92,42 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
 
   // The armed state's whole wording, in the details dialog (#4971). The Merge
   // block's reason is left out when the status under it already says it.
-  function autoMergeDetails(
+  function armedLines(
     item: PullRequestItem,
     status: HTMLElement | null,
-  ): HTMLElement | null {
+  ): string[] | null {
     const chip = page.armedChipOf(item);
     if (!chip) return null;
     const reason = stoppedCiReason(item);
     if (reason && !status?.textContent?.includes(reason)) chip.detail = reason;
-    const [title, ...rest] = armedDetails(chip);
+    return armedDetails(chip);
+  }
+
+  // The same wording as a block of its own, for a pull request whose dialog
+  // has no switch to hold it.
+  function autoMergeDetails(
+    item: PullRequestItem,
+    status: HTMLElement | null,
+  ): HTMLElement | null {
+    const [title, ...rest] = armedLines(item, status) ?? [];
+    if (title === undefined) return null;
     const block = el('div', 'details-auto-merge');
     block.appendChild(el('strong', '', title));
     for (const words of rest) block.appendChild(el('span', '', words));
     return block;
   }
 
+  // The armed wait, said in the Auto-merge row of the Automation card (#7281).
+  // Null where there is no switch, which leaves the words in the status block.
+  function armedWords(item: PullRequestItem): string[] | null {
+    if (page.isSettled(item) || !page.hasAutoMergeSwitch(item)) return null;
+    return armedLines(item, statusArea(item));
+  }
+
   function dialogStatus(item: PullRequestItem): HTMLElement | null {
     if (page.isSettled(item)) return null;
     const status = statusArea(item);
+    if (page.hasAutoMergeSwitch(item)) return status;
     const armed = autoMergeDetails(item, status);
     if (!armed || !status) return armed ?? status;
     const both = el('div');
@@ -117,5 +135,5 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     return both;
   }
 
-  return { detailsStatus, dialogStatus };
+  return { detailsStatus, dialogStatus, armedWords };
 }

@@ -69,8 +69,12 @@ export type AutoUpdateOffer = {
   press(to: boolean): void;
 };
 
-/** The details dialog's switch, with the words it prints under itself. */
-export type DialogAutoMergeOffer = AutoMergeOffer & { note?: string };
+/** The details dialog's switch, with the words it prints under itself: the
+ * armed wait in `words` (its first line leads), then `note`. */
+export type DialogAutoMergeOffer = AutoMergeOffer & {
+  note?: string;
+  words?: string[];
+};
 
 export type CloseOffer =
   | {

@@ -22,10 +22,11 @@ release-please pull requests are left alone. It is off by default.
 
 ## Choose for one pull request
 
-In the details pop-up, the switch **Update this branch automatically** sits
-just before the buttons. It shows the value in force, and the line under it
-says whether that is the repository's setting or a choice made for this pull
-request. Changing it saves at once and applies to this pull request only.
+In the details pop-up, the switch **Auto-update** is the second row of the
+**Automation** card, under **Auto-merge**. It shows the value in force, and the
+line under it says whether that is the repository's setting or a choice made
+for this pull request. Changing it saves at once and applies to this pull
+request only.
 
 **Use the repo's setting** appears while the pull request has a choice of its
 own. A row carries an **Auto-update on** or **Auto-update off** marker only

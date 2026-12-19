@@ -246,7 +246,7 @@ placeholder-contrast.spec.ts,2.016,2,2,A,web/src/lib/placeholder-contrast.test.t
 polling-only.spec.ts,10.04,14,5,C,web/src/lib/polling-only.test.ts,6.5
 popup-focus-fallback-sites.spec.ts,3.537,7,0,C,,3.5
 pr-author-avatar.spec.ts,9.075,13,7,A,,4.2
-pr-auto-update.spec.ts,13.083,12,4,C,,8.7
+pr-auto-update.spec.ts,13.083,13,5,C,,8.1
 pr-details-cache.spec.ts,29.231,13,12,A,,2.2
 pr-details-dependabot-description.spec.ts,5.27,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,15.611,5,5,A,,0.0

@@ -25,8 +25,8 @@ export function actionsFooter(dialog: Locator): Locator {
   return dialog.locator('.details-footer');
 }
 
-// The dialog's auto-merge switch (#6183). It sits in the header, not the
-// footer.
+// The dialog's auto-merge switch (#6183). It is the first row of the Automation
+// card (#7281), not in the footer.
 export function autoMergeSwitch(page: Page): Locator {
   return page
     .getByRole('dialog', { name: /^Pull request details/ })

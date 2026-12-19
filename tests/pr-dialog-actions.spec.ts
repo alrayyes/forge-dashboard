@@ -529,8 +529,9 @@ test.describe('confirming Close in the footer', () => {
     await expect.poll(() => state.posted.length).toBe(1);
   });
 
-  // #6183: the switch leaving the header must not redraw the closed state.
-  test('a closed pull request reads Closed with the switch gone', async ({
+  // #6183: the switch going off must not redraw the closed state. #7281: it
+  // stays in the Automation card, off, and says why.
+  test('a closed pull request reads Closed with the switch off and why', async ({
     page,
   }) => {
     await start(page, [
@@ -545,7 +546,17 @@ test.describe('confirming Close in the footer', () => {
     await footer(dialog)
       .getByRole('button', { name: 'Confirm close pull request?' })
       .click();
-    await expect(autoMergeSwitch(page)).toHaveCount(0);
+    await expect(autoMergeSwitch(page)).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await expect(autoMergeSwitch(page)).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(dialog.locator('.details-automation')).toContainText(
+      'Off: this pull request is closed.',
+    );
     await expect(dialog.locator('.details-state')).toContainText('Closed');
   });
 

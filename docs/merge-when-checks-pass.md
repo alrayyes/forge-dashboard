@@ -10,6 +10,11 @@ It is offered on any pull request that doesn't have a conflict. A check that is
 still running doesn't hide it, because arming it before CI finishes is the
 point.
 
+In the pop-up, Auto-merge is the first row of the **Automation** card, with
+**Auto-update** under it. While auto-merge waits or has stopped, the row says
+what it waits for or why it stopped. On a closed pull request it is off and
+says that the pull request is closed.
+
 It stays hidden when the forge itself refuses it. A pull request stacked on
 another one targets that branch, not main, so it usually has nothing to wait
 for. Merge the pull request it depends on first.
