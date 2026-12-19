@@ -81,6 +81,8 @@
 
   // Whose rate-limit pool the hint speaks of (#5345).
   let appOwner = $state(appPossessive(null));
+  // The install step list is showing, so a saved token is not in use (#7358).
+  let installSteps = $state(false);
 
   function describedBy(field: string, base: string): string {
     return fieldErrors[field] ? `${base}-hint ${base}-error` : `${base}-hint`;
@@ -104,6 +106,7 @@
     <div class="connection">
       <GitHubConnection
         onapp={(view) => (appOwner = appPossessive(view))}
+        onsteps={(showing) => (installSteps = showing)}
         settings={savedSettings}
         facts={setupFacts}
         factsFailed={setupFactsFailed}
@@ -127,6 +130,11 @@
     </div>
   {/if}
   <h3 class="token-heading">Or use a personal access token</h3>
+  {#if installSteps && githubTokenSet}
+    <p class="token-note">
+      A token is saved, but it isn't in use while you're signed in with GitHub.
+    </p>
+  {/if}
   <p class="hint">
     A token sees every repo it can push to, private included. The Save button
     below covers these fields, not the app.
@@ -492,3 +500,13 @@
     </p>
   {/if}
 </div>
+
+<style>
+  .token-note {
+    margin: 0 0 8px;
+    padding: 4px 0 4px 12px;
+    border-left: 3px solid var(--control-border);
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+  }
+</style>

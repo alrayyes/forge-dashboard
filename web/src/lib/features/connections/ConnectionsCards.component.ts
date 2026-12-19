@@ -1,6 +1,8 @@
+import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS } from '#lib/dialog-axe.js';
 import {
   type MockRoute,
   mockFetch,
@@ -419,4 +421,87 @@ test('Forgejo: tells the page when a sign-in form holds something typed', async 
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(false);
   await page.getByLabelText(/^Client ID/).fill('demo-client');
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(true);
+});
+
+// The saved-token note beside the step list (#7358).
+const signedIn = {
+  ...settings,
+  githubOAuthConfigured: true,
+  githubOAuthConnected: true,
+  githubLogin: 'octo-demo',
+  githubTokenSet: true,
+} as unknown as Schema<'SettingsResponse'>;
+
+const github = (installations: object[]) =>
+  ({
+    github: {
+      configured: true,
+      installUrl: 'https://github.com/apps/demo/installations/new',
+      account: '',
+      installations,
+      installationsUnavailable: false,
+    },
+    forgejo: {
+      redirectUri:
+        'https://board.example.com/api/v1/connections/forgejo/callback',
+      scopes: ['write:repository', 'read:user'],
+      instanceUrl: '',
+      linked: false,
+      account: '',
+      repositoryCount: 0,
+      reachable: true,
+      choices: null,
+    },
+  }) as never;
+
+const tokenNote =
+  /A token is saved, but it isn't in use while you're signed in with GitHub\./;
+
+test('says a saved token is not in use while signed in and the app is not installed', async () => {
+  await render(ConnectionsCards, {
+    ...base,
+    githubTokenSet: true,
+    savedSettings: signedIn,
+    setupFacts: github([]),
+  });
+  await expect.element(page.getByText(tokenNote)).toBeVisible();
+  // The note only: the card's other controls sit on the page background here,
+  // not on the card surface they have in Settings.
+  const result = await axe.run(page.getByText(tokenNote).element(), {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
+});
+
+test('says nothing about a saved token that is in use', async () => {
+  const installed = [
+    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+  ];
+  const cases = [
+    { savedSettings: signedIn, setupFacts: github(installed) },
+    {
+      savedSettings: { ...signedIn, githubOAuthConnected: false },
+      setupFacts: github([]),
+    },
+    { savedSettings: signedIn, setupFacts: null },
+  ];
+  const noToken = {
+    githubTokenSet: false,
+    savedSettings: { ...signedIn, githubTokenSet: false },
+    setupFacts: github([]),
+  };
+  for (const over of [...cases, noToken]) {
+    const { unmount } = await render(ConnectionsCards, {
+      ...base,
+      githubTokenSet: true,
+      ...over,
+    });
+    await expect
+      .element(
+        page.getByRole('heading', { name: 'Or use a personal access token' }),
+      )
+      .toBeVisible();
+    await expect.element(page.getByText(tokenNote)).not.toBeInTheDocument();
+    unmount();
+  }
 });

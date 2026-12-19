@@ -40,6 +40,7 @@
     typedForgejo = false,
     onbusy,
     onapp,
+    onsteps,
     ondisconnected,
   }: {
     settings: SavedConnection &
@@ -70,6 +71,8 @@
     onbusy?: (busy: boolean) => void;
     // Passed to the app card: the app in effect, as it changes.
     onapp?: (view: CardView) => void;
+    // Whether the install step list is showing, as it changes.
+    onsteps?: (showing: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
 
@@ -172,6 +175,8 @@
       settings.githubOAuthConfigured &&
       settings.githubAppInstallationId === 0,
   );
+  $effect(() => onsteps?.(showSteps));
+
   // Not signed in yet: sign-in is the next step, unless a token or an
   // installation ID already stands in for it.
   const showSignInSteps = $derived(
