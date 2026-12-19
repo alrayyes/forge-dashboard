@@ -140,7 +140,7 @@ for (const width of [390, 768, 1280]) {
       );
     });
 
-    test('Restore is in the row action bar and the comes-back note is text', async ({
+    test('Restore is in the row action bar and the chip says when it comes back', async ({
       page,
     }) => {
       await open(page);
@@ -150,7 +150,7 @@ for (const width of [390, 768, 1280]) {
           .locator('.row-action-bar')
           .getByRole('button', { name: /^Restore/ }),
       ).toBeVisible();
-      await expect(hidden).toContainText('Back in 6 days');
+      await expect(hidden).toContainText('Hidden · back in 6 days');
     });
 
     test('opening the list asks only the server for what it holds', async ({
