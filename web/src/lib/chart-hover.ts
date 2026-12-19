@@ -54,7 +54,12 @@ const STEPS: Record<string, number> = {
   ArrowLeft: -1,
 };
 
-export function chartHover(chart: HTMLElement): () => void {
+// `onShow` hears each change of the shown row, or null when none is, for a
+// chart whose figures follow its rows (Closed per day).
+export function chartHover(
+  chart: HTMLElement,
+  onShow?: (row: HTMLElement | null) => void,
+): () => void {
   const rows = [...chart.querySelectorAll<HTMLElement>('[data-chart-row]')];
   // The pointer's row wins over the keyboard's while it is there.
   let pointed: HTMLElement | null = null;
@@ -88,6 +93,7 @@ export function chartHover(chart: HTMLElement): () => void {
     for (const row of rows) row.toggleAttribute('data-active', row === active);
     chart.toggleAttribute('data-showing', active !== null);
     if (active) place(active);
+    onShow?.(active);
   }
 
   function tabStop(stop: HTMLElement) {

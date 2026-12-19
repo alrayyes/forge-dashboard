@@ -721,21 +721,142 @@ test('Closed per day opens on today and the buttons step, disabling at both ends
   );
 });
 
-test('Closed per day picks the day under the pointer', async () => {
-  await open({ closed: { items: [closedIssue(3, 0.01)] } });
-  await expect.poll(() => cols().length).toBe(30);
+const dayCol = (index: number) => cols()[index];
+const dayBarOpacity = (index: number) =>
+  getComputedStyle(dayCol(index).querySelector('.cpd-bar') as HTMLElement)
+    .opacity;
+const shownDay = () =>
+  all('#closed-per-day-chart .cpd-col.selected').map((c) => c.dataset.day);
 
-  const box = cols()[0].getBoundingClientRect();
-  cols()[0].dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      clientX: box.left + box.width / 2,
-      clientY: box.top + 5,
-    }),
+async function openDays(width = 1280) {
+  await open({
+    closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
+    width,
+  });
+  await expect.poll(() => cols().length).toBe(30);
+  // A pointer left over a column by the last test would outrank the keyboard.
+  await userEvent.hover(document.querySelector('h1') as Element);
+}
+
+test('pointing at a day shows its count, fades the other bars and goes back to the selected day on leave', async () => {
+  await openDays();
+  expect(Object.values(dayFigures())).toContain('2 closed');
+
+  await userEvent.hover(dayCol(3));
+
+  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
+  expect(shownDay()).toEqual([dayCol(3).dataset.day]);
+  await expect.poll(() => dayBarOpacity(29)).toBe('0.4');
+  for (const text of dayCard().querySelectorAll('dt, dd, .cpd-axis span'))
+    expect(getComputedStyle(text).opacity).toBe('1');
+
+  await userEvent.unhover(dayCol(3));
+  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
+  expect(shownDay()).toEqual([dayCol(29).dataset.day]);
+  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+});
+
+test('a day the buttons selected comes back after the pointer leaves', async () => {
+  await openDays();
+  await stepButton('Previous day').click();
+  expect(Object.values(dayFigures())).toContain('0 closed');
+
+  await userEvent.hover(dayCol(29));
+  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
+  await userEvent.unhover(dayCol(29));
+
+  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
+  expect(shownDay()).toEqual([dayCol(28).dataset.day]);
+});
+
+test('Closed per day is one named tab stop with arrows and Escape', async () => {
+  await openDays();
+  const chart = document.querySelector(
+    '#closed-per-day-chart [data-chart]',
+  ) as HTMLElement;
+  expect(chart.getAttribute('role')).toBe('group');
+  expect(chart.getAttribute('aria-label')).toBe('Closed per day');
+  const stops = () => cols().filter((col) => col.tabIndex === 0);
+  await expect.poll(() => stops().length).toBe(1);
+
+  dayCol(29).focus();
+  expect(shownDay()).toEqual([dayCol(29).dataset.day]);
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(dayCol(28));
+  await expect.poll(() => shownDay()).toEqual([dayCol(28).dataset.day]);
+  expect(Object.values(dayFigures())).toContain('0 closed');
+  expect(stops()).toEqual([dayCol(28)]);
+  await userEvent.keyboard('{Home}');
+  expect(document.activeElement).toBe(dayCol(0));
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(dayCol(29));
+  expect(Object.values(dayFigures())).toContain('2 closed');
+
+  await userEvent.keyboard('{ArrowLeft}{Escape}');
+  // The figures go back to the selected day, today.
+  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
+  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+  expect(getComputedStyle(chart).outlineStyle).toBe('solid');
+});
+
+test('a tap shows a day and a tap elsewhere goes back to the selected day', async () => {
+  await openDays(390);
+  const tap = (target: Element) => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerup'])
+      target.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: 'touch' }),
+      );
+    target.dispatchEvent(
+      new PointerEvent('pointerleave', { pointerType: 'touch' }),
+    );
+  };
+  tap(dayCol(5));
+  await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
+  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
+  await expect.poll(() => dayBarOpacity(29)).toBe('0.4');
+
+  tap(document.querySelector('h1') as Element);
+  await expect.poll(() => shownDay()).toEqual([dayCol(29).dataset.day]);
+  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+});
+
+test('each day names itself for a screen reader, with no focusable element hidden', async () => {
+  await openDays();
+  const plot = document.getElementById('closed-per-day-chart') as HTMLElement;
+  expect(plot.closest('[aria-hidden]')).toBeNull();
+  expect(dayCol(29).getAttribute('role')).toBe('group');
+  expect(dayCol(29).getAttribute('aria-label')).toBe(
+    `${dayCard().querySelector('.cpd-figures dt')?.textContent?.trim()}: 2 closed`,
   );
+  for (const hidden of plot.querySelectorAll('[aria-hidden]'))
+    expect(
+      hidden.querySelector('a, button, [tabindex]'),
+      hidden.className,
+    ).toBeNull();
+  // The columns fill the plot: the chart's own spacing does not move them.
+  const bars = (
+    plot.querySelector('[data-chart]') as HTMLElement
+  ).getBoundingClientRect();
+  const area = (
+    plot.querySelector('.cpd-plot') as HTMLElement
+  ).getBoundingClientRect();
+  expect(bars.left).toBe(area.left);
+  expect(bars.right).toBe(area.right);
+  expect(getComputedStyle(dayCol(0)).paddingLeft).toBe('1px');
+});
+
+test('after a change of period the new days are reached by keyboard', async () => {
+  await openDays();
+  await periodPill(7).click();
+  await expect.poll(() => cols().length).toBe(7);
+
   await expect
-    .poll(() => all('#closed-per-day-chart .cpd-col.selected')[0].dataset.day)
-    .toBe(cols()[0].dataset.day);
+    .poll(() => cols().filter((col) => col.tabIndex === 0).length)
+    .toBe(1);
+  dayCol(6).focus();
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(dayCol(5));
+  await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
 });
 
 test('one period drives Closed per day and Time to close, and the days add up to Closed', async () => {
@@ -799,17 +920,12 @@ test('Closed per day says Data unavailable when the read fails', async () => {
     .toBe('Data unavailable');
 });
 
-test('a screen reader gets Closed per day as a table, and the bars are hidden', async () => {
+test('a screen reader gets Closed per day as a table too', async () => {
   await open({
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
   });
   await expect.poll(() => cols().length).toBe(30);
 
-  expect(
-    document
-      .getElementById('closed-per-day-chart')
-      ?.getAttribute('aria-hidden'),
-  ).toBe('true');
   const table = document.getElementById('closed-per-day-table');
   expect(table?.closest('[aria-hidden]')).toBeNull();
   expect(table?.querySelector('caption')?.textContent).toBe(

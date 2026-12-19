@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chartHover } from "#lib/chart-hover.js";
   import { chartMotion } from "#lib/chart-motion.svelte.js";
   import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -51,15 +52,22 @@
       timeToClose(unfiltered, period, now, effectiveZone()).total > 0,
   );
 
-  // The day the figures are about: today until one is picked, and again when
-  // the period changes.
+  // The day the figures are about: today until the buttons pick one, and
+  // again when the period changes. Pointing at a day, tapping it or moving to
+  // it with the arrow keys shows that day for as long as it is there (#7422),
+  // then the figures go back to the picked day.
   let picked = $state<number | null>(null);
+  let shown = $state<string | null>(null);
   $effect(() => {
     void period;
     picked = null;
   });
   const last = $derived(result.days.length - 1);
-  const selected = $derived(Math.min(picked ?? last, last));
+  // The chart's rows, which change with the period and at midnight.
+  const slots = $derived(result.days.map((d) => d.key).join());
+  const chosen = $derived(Math.min(picked ?? last, last));
+  const shownAt = $derived(result.days.findIndex((d) => d.key === shown));
+  const selected = $derived(shownAt >= 0 ? shownAt : chosen);
   const day = $derived(result.days[selected]);
 
   const top = $derived(axisTop(result.maxCount));
@@ -85,15 +93,6 @@
       .filter(({ i }) => (last - i) % labelEvery === 0),
   );
   const shortDate = (key: string) => dayLabel(key).replace(/^\w+ /, "");
-
-  // Hover or a tap picks the nearest day.
-  function pick(event: PointerEvent) {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const slot = Math.floor(
-      ((event.clientX - box.left) / box.width) * result.days.length,
-    );
-    picked = Math.max(0, Math.min(last, slot));
-  }
 </script>
 
 <div
@@ -164,8 +163,8 @@
             type="button"
             class="cpd-step"
             aria-label="Previous day"
-            disabled={selected === 0}
-            onclick={() => (picked = selected - 1)}
+            disabled={chosen === 0}
+            onclick={() => (picked = chosen - 1)}
           >
             ‹
           </button>
@@ -173,17 +172,18 @@
             type="button"
             class="cpd-step"
             aria-label="Next day"
-            disabled={selected === last}
-            onclick={() => (picked = selected + 1)}
+            disabled={chosen === last}
+            onclick={() => (picked = chosen + 1)}
           >
             ›
           </button>
         </div>
       </div>
 
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="cpd-chart" id="closed-per-day-chart" aria-hidden="true">
-        <div class="cpd-axis">
+      <!-- Each day names itself, and the table below says the same as a table
+           (#6203). The axis and dates only repeat what those say. -->
+      <div class="cpd-chart" id="closed-per-day-chart">
+        <div class="cpd-axis" aria-hidden="true">
           {#each [top, top / 2, 0] as tick (tick)}
             <span style={`bottom: ${(tick / top) * 100}%`}>{tick}</span>
           {/each}
@@ -192,32 +192,46 @@
           {#each [top, top / 2, 0] as tick (tick)}
             <div
               class="cpd-grid"
+              aria-hidden="true"
               style={`bottom: ${(tick / top) * 100}%`}
             ></div>
           {/each}
           <div
             class="cpd-bars"
-            role="presentation"
-            onpointermove={pick}
-            onpointerdown={pick}
+            role="group"
+            aria-label="Closed per day"
+            data-chart
+            {@attach (bars) => {
+              void slots;
+              // Later, since a focused column that goes with the card reports
+              // its focus lost while Svelte is tearing the card down.
+              return chartHover(bars, (row) => {
+                const day = row?.dataset.day ?? null;
+                queueMicrotask(() => (shown = day));
+              });
+            }}
           >
             {#each result.days as d, i (d.key)}
               <div
                 class="cpd-col"
                 class:selected={i === selected}
+                data-chart-row
+                role="group"
+                aria-label={`${dayLabel(d.key)}: ${d.count} closed`}
                 data-day={d.key}
                 data-count={d.count}
               >
                 {#if d.count > 0}
                   <div
                     class="cpd-bar"
+                    data-chart-bar
                     style={`height: ${motion.bar(d.key, size(d.count))}%`}
                   ></div>
                 {/if}
               </div>
             {/each}
           </div>
-          <div class="cpd-dates">
+          <div class="cpd-dates" aria-hidden="true">
             {#each labelled as { d, i } (d.key)}
               <span style={`left: ${((i + 0.5) / result.days.length) * 100}%`}>
                 {shortDate(d.key)}
@@ -344,10 +358,13 @@
     right: 0;
     border-top: 1px solid var(--border);
   }
-  .cpd-bars {
+  /* The chart rules (#7422) pad a row and pull the chart out by 10px, which
+     suits a list; a column is one slot of the plot. */
+  .cpd-bars[data-chart] {
     position: absolute;
     inset: 0;
     display: flex;
+    margin-inline: 0;
     touch-action: pan-y;
   }
   .cpd-col {
