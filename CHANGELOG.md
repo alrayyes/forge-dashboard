@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.77.0](https://github.com/alrayyes/forge-dashboard/compare/v18.76.0...v18.77.0) (2026-12-19)
+
+
+### Features
+
+* **web:** put the suspended notice in a warning and make Manage the main action ([#7983](https://github.com/alrayyes/forge-dashboard/issues/7983)) ([aa8f5e1](https://github.com/alrayyes/forge-dashboard/commit/aa8f5e12e760e0994964c7b2d04cff8603ef4989))
+
 ## [18.76.0](https://github.com/alrayyes/forge-dashboard/compare/v18.75.0...v18.76.0) (2026-12-19)
 
 
