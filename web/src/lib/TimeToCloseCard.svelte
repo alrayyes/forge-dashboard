@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chartHover } from "#lib/chart-hover.js";
   import { chartMotion } from "#lib/chart-motion.svelte.js";
   import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -9,6 +10,7 @@
     type ClosedIssue,
     type ClosePeriod,
     closeHint,
+    closeRowLabel,
     formatSpan,
     timeToClose,
   } from "#lib/time-to-close.js";
@@ -142,14 +144,32 @@
         </div>
       </dl>
 
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="age-bars" id="time-to-close-chart" aria-hidden="true">
-        {#each result.rows as row (row.key)}
+      <!-- Hover and focus show a running total (#7422); the table below
+           gives a screen reader every share (#6203). -->
+      <div
+        class="age-bars"
+        id="time-to-close-chart"
+        role="group"
+        aria-label="Time to close"
+        data-chart
+        {@attach chartHover}
+      >
+        {#each result.rows as row, index (row.key)}
           {@const pct = motion.bar(row.key, size(row.count))}
-          <div class="age-bar-row ttc-row" data-age-bucket={row.key}>
+          <div
+            class="age-bar-row ttc-row"
+            data-age-bucket={row.key}
+            data-chart-row
+            role="img"
+            aria-label={`${row.label}: ${row.count} closed, ${row.share}%`}
+          >
             <span class="age-bar-label">{row.label}</span>
-            <div class="age-bar-track">
-              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
+            <div class="age-bar-track" data-chart-track>
+              <div
+                class="age-bar-fill"
+                data-chart-bar
+                style={`width: ${pct}%`}
+              ></div>
             </div>
             <span class="age-count">
               <CountUp
@@ -162,6 +182,9 @@
                 value={`${row.share}%`}
                 step={motion.text(`share ${row.key}`)}
               />
+            </span>
+            <span data-chart-label>
+              {closeRowLabel(result.rows, index, result.total)}
             </span>
           </div>
         {/each}
