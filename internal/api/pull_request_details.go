@@ -55,7 +55,9 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 
 // heldPullRequestFor answers a kept-only read, where nothing was kept, from the
 // description a delivery stated: no forge read, and never current, since the
-// comments and reactions were not read. ok is false where none is held or a read
+// reactions were not read. The comments are the ones the deliveries wrote once
+// the record proves them complete; until then the answer is partial and lists
+// none. ok is false where none is held or a read
 // is kept, which answers as before.
 func heldPullRequestFor(ctx context.Context, deps Deps, ref settings.DetailsRef, number int) (dashboard.PullRequestDetails, bool) {
 	if _, _, kept := keptDetails(ctx, deps, ref, prFreshness); kept {
@@ -66,12 +68,19 @@ func heldPullRequestFor(ctx context.Context, deps Deps, ref settings.DetailsRef,
 		return dashboard.PullRequestDetails{}, false
 	}
 	description := held.Description()
+	comments, whole := deps.Service.HeldComments(dashboard.Forge(ref.Forge), ref.Repo, dashboard.ItemPullRequest, number)
+	if whole {
+		linkCommenters(comments, dashboard.Forge(ref.Forge), boardWebBase(deps, dashboard.Forge(ref.Forge), ref.Repo))
+	} else {
+		comments = []dashboard.DetailsComment{}
+	}
 
 	return dashboard.PullRequestDetails{
-		Partial:      true,
 		Description:  description,
-		Comments:     []dashboard.DetailsComment{},
+		Comments:     comments,
+		CommentCount: len(comments),
 		ReleaseNotes: releaseNotesOf(deps, dashboard.Forge(ref.Forge), ref.Repo, number, description),
+		Partial:      !whole,
 	}, true
 }
 

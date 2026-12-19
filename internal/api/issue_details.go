@@ -58,7 +58,8 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 }
 
 // heldIssueFor is heldPullRequestFor for an issue: the description and state a
-// delivery stated, marked partial, with no comment or reference claimed.
+// delivery stated, with the comments the deliveries wrote once the record proves
+// them complete, else marked partial with none. No reference is claimed.
 func heldIssueFor(ctx context.Context, deps Deps, ref settings.DetailsRef, number int) (dashboard.IssueDetails, bool) {
 	if _, _, kept := keptDetails(ctx, deps, ref, issueFreshness); kept {
 		return dashboard.IssueDetails{}, false
@@ -68,15 +69,22 @@ func heldIssueFor(ctx context.Context, deps Deps, ref settings.DetailsRef, numbe
 		return dashboard.IssueDetails{}, false
 	}
 	caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(ref.Forge))
+	comments, whole := deps.Service.HeldComments(dashboard.Forge(ref.Forge), ref.Repo, dashboard.ItemIssueRow, number)
+	if whole {
+		linkCommenters(comments, dashboard.Forge(ref.Forge), boardWebBase(deps, dashboard.Forge(ref.Forge), ref.Repo))
+	} else {
+		comments = []dashboard.DetailsComment{}
+	}
 
 	return dashboard.IssueDetails{
-		Partial:              true,
 		Kind:                 dashboard.ItemKindIssue,
 		State:                held.State,
 		CloseReasonSupported: caps.IssueCloseReasons,
 		Description:          held.Description(),
-		Comments:             []dashboard.DetailsComment{},
+		Comments:             comments,
+		CommentCount:         len(comments),
 		References:           []dashboard.ItemReference{},
+		Partial:              !whole,
 	}, true
 }
 

@@ -82,9 +82,12 @@ each; their specs are written when the ticket starts.
       delivery. Each comment fact also names the comment: its id, author, body,
       time, and kind. The conversation comments of a thread are held from them,
       and a full read of the thread is compared with them by ids and count, and
-      recorded as `commentList` (#7908). Left: show the other kinds, and mark
-      what they don't state doubtful, once the comparison record proves them
-      reliable. Serving held comments is the next slice of #7908.
+      recorded as `commentList` (#7908). Once `commentList` has twenty agreeing
+      comparisons and none that differed, a kept-only read of an item opened
+      after the server started is answered with the held comments, and without
+      `partial` (#7908). An edit of a comment never held keeps it partial.
+      Left: show the other kinds, and mark what they don't state doubtful, once
+      the comparison record proves them reliable.
 - [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits

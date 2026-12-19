@@ -1219,6 +1219,16 @@ func (s *Service) HeldRelease(forge Forge, repo, tag string) (details ReleaseDet
 	return ReleaseDetails{}, time.Time{}, false, false
 }
 
+// HeldComments delegates to the Aggregator, see Aggregator.HeldComments. None
+// is given if none is running.
+func (s *Service) HeldComments(forge Forge, repo string, row ItemKindRow, number int) ([]DetailsComment, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.HeldComments(forge, repo, row, number)
+	}
+
+	return nil, false
+}
+
 // HeldItem delegates to the Aggregator, see Aggregator.HeldItem. Nothing is
 // held if none is running.
 func (s *Service) HeldItem(forge Forge, repo string, row ItemKindRow, number int) (HeldItem, bool) {
