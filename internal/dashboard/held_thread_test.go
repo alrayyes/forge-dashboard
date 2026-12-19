@@ -1,6 +1,7 @@
 package dashboard_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -9,7 +10,8 @@ import (
 )
 
 // A thread read in full is set against the comments held from deliveries, by
-// their ids and their count. Each is its own field of the commentList kind, and
+// their ids, their count, and the author and text of each comment both sides
+// have. Each is its own field of the commentList kind, and
 // every read counts once for each.
 
 var threadStart = time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
@@ -39,8 +41,29 @@ func deliverComments(agg *dashboard.Aggregator, facts ...dashboard.Fact) {
 	agg.Delivered(dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Facts: facts})
 }
 
+// threadComment is a comment a full read gives, by the author and text that
+// conversationFact delivers.
 func threadComment(id string, written time.Time) dashboard.DetailsComment {
-	return dashboard.DetailsComment{ID: id, CreatedAt: written.UTC().Format(time.RFC3339)}
+	return threadCommentBy(id, written, "a", "b")
+}
+
+func threadCommentBy(id string, written time.Time, author, text string) dashboard.DetailsComment {
+	c := dashboard.DetailsComment{ID: id, CreatedAt: written.UTC().Format(time.RFC3339), Text: text}
+	if author != "" {
+		c.Author = &dashboard.Person{Login: author}
+	}
+
+	return c
+}
+
+func differedFields(agg *dashboard.Aggregator) map[string]int {
+	got, _ := commentListOf(agg)
+	out := map[string]int{}
+	for _, f := range got.DifferedFields {
+		out[f.Field] = f.Differed
+	}
+
+	return out
 }
 
 func commentListOf(agg *dashboard.Aggregator) (dashboard.FactKindCount, bool) {
@@ -63,8 +86,89 @@ func TestCompareThread_AgreesWhenEveryCommentWasDelivered(t *testing.T) {
 
 	got, ok := commentListOf(agg)
 	assert.True(t, ok)
-	assert.Equal(t, 2, got.Agreed, "ids and count")
+	assert.Equal(t, 3, got.Agreed, "ids, count and text")
 	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_AgreesOnTheTextAndTheAuthor(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 3, got.Agreed, "ids, count and text")
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_RecordsABodyThatChangedWithNoDelivery(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "a", "edited")}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 2, got.Agreed, "the ids and the count still agree")
+	assert.Equal(t, 1, got.Differed)
+	assert.Equal(t, map[string]int{"commentBody": 1}, differedFields(agg))
+}
+
+func TestCompareThread_RecordsADifferentAuthor(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "bob", "b")}, false)
+
+	assert.Equal(t, map[string]int{"commentBody": 1}, differedFields(agg))
+}
+
+func TestCompareThread_AnEditDeliveredKeepsTheTextInStep(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	edit := conversationFact("1", dashboard.WriteEdited, one)
+	edit.Comment.Body = "better"
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one), edit)
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "a", "better")}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 3, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_ATextCutAtTheCapAgreesWithItsCutRead(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	long := strings.Repeat("x", dashboard.MaxDetailsBodyRunes+5)
+	created := conversationFact("1", dashboard.WriteCreated, one)
+	created.Comment.Body = long
+	deliverComments(agg, created)
+	cut, _ := dashboard.CapText(long, dashboard.MaxDetailsBodyRunes)
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "a", cut)}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 3, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_NoTextIsComparedForACommentOnlyOneSideHas(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one, two := threadStart.Add(time.Minute), threadStart.Add(2*time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one), threadCommentBy("2", two, "z", "other")}, false)
+
+	assert.Equal(t, map[string]int{"commentIds": 1, "commentCount": 1}, differedFields(agg), "a missing comment is a list difference, not a text one")
 }
 
 func TestCompareThread_RecordsAMissedDelivery(t *testing.T) {
@@ -91,7 +195,7 @@ func TestCompareThread_ADeletedCommentLeavesTheHeldList(t *testing.T) {
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -104,7 +208,7 @@ func TestCompareThread_AnEditedCommentIsStillOne(t *testing.T) {
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 }
 
 func TestCompareThread_LeavesOutWhatNoDeliveryCouldHaveCovered(t *testing.T) {
@@ -120,7 +224,7 @@ func TestCompareThread_LeavesOutWhatNoDeliveryCouldHaveCovered(t *testing.T) {
 		[]dashboard.DetailsComment{threadComment("1", before), threadComment("2", threadStart.Add(time.Minute)), threadComment("3", justNow)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -180,7 +284,7 @@ func TestCompareThread_OnlyConversationCommentsAreHeld(t *testing.T) {
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -195,7 +299,7 @@ func TestCompareThread_ARedeliveredCreateAfterADeleteStaysDeleted(t *testing.T) 
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -209,7 +313,7 @@ func TestCompareThread_ADeleteBeforeItsCreateStaysDeleted(t *testing.T) {
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -222,7 +326,7 @@ func TestCompareThread_ADuplicateCreateCountsOnce(t *testing.T) {
 	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 
 	got, _ := commentListOf(agg)
-	assert.Equal(t, 2, got.Agreed)
+	assert.Equal(t, 3, got.Agreed)
 	assert.Zero(t, got.Differed)
 }
 
@@ -280,7 +384,7 @@ func TestHeldComments_NothingIsServedBeforeTheRecordProvesThem(t *testing.T) {
 	})
 	one := threadStart.Add(2 * time.Minute)
 	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
-	for range 9 {
+	for range 6 {
 		agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadComment("1", one)}, false)
 	}
 
@@ -299,6 +403,18 @@ func TestHeldComments_OneDifferenceWithdrawsTheProof(t *testing.T) {
 	_, ok := heldComments(agg)
 
 	assert.False(t, ok)
+}
+
+func TestHeldComments_AMissedEditWithdrawsTheProof(t *testing.T) {
+	t.Parallel()
+	agg, _ := provenThread(t)
+	one, two := threadStart.Add(2*time.Minute), threadStart.Add(3*time.Minute)
+	read := []dashboard.DetailsComment{threadCommentBy("1", one, "a", "edited upstream"), threadComment("2", two)}
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, threadStart.Add(10*time.Minute)), read, false)
+
+	_, ok := heldComments(agg)
+
+	assert.False(t, ok, "the next cached answer reads the forge again")
 }
 
 func TestHeldComments_AnEditChangesTheTextAndMarksIt(t *testing.T) {
