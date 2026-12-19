@@ -43,7 +43,7 @@
   import PullRequestDetailsDialog, {
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
-  import { fixRequestedIn, updateRequestedIn } from "#lib/behind-signals.js";
+  import { fixRequestedIn } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { watchRows } from "#lib/row-fit-watch.js";
   import {
@@ -238,7 +238,6 @@
   import { liveFacts } from "#lib/forge-starting.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
-  import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import type { Schema } from "#lib/data/api.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
@@ -274,7 +273,6 @@
     createAutoMergeOffers,
     createCloseOffer,
     createCloseRun,
-    createUpdateBranch,
     createStatusFix,
     createMergeOffer,
     createMergeRun,
@@ -284,10 +282,8 @@
     createActionLocks,
     createActionRefusal,
     createAutoUpdate,
-    createDependabot,
-    createRenovate,
+    wireFixActions,
     createQueuedAnnouncer,
-    createServerRequests,
     refreshCountdown,
     createAutoMergedAnnouncer,
     queuedCancels,
@@ -1084,128 +1080,54 @@
       close: doClose,
     });
 
-    // ---- pull request update-branch action ----
-    // Its own state map, parallel to mergeState — a Forgejo pull request
-    // can be mergeable and behind at once, so both actions can
-    // legitimately show on the same row at the same time and need
-    // independent lock/in-flight state rather than sharing one.
-    const updateBranchState = locks.lockableMap();
-    const updateRequested = updateRequestedIn(updateBranchState);
-
+    // Update branch, the Dependabot and Renovate rebases and the record of what
+    // each asked of the server, in features/actions. The board, bulk buttons and
+    // the rest are made further down, so each is read when it is used.
     const {
-      send: doUpdateBranch,
-      hidden: updateBranchHidden,
-      rowOffer: rowUpdateBranchOffer,
-      cell: updateBranchActionCell,
-    } = createUpdateBranch({
-      states: updateBranchState,
+      updateBranchState,
+      updateRequested,
+      doUpdateBranch,
+      updateBranchHidden,
+      rowUpdateBranchOffer,
+      updateBranchActionCell,
+      dependabotActionState,
+      doDependabotAction,
+      dependabotCommand,
+      dependabotActionButton,
+      dependabotOffer,
+      renovateRebaseState,
+      cancelRenovateRebaseState,
+      doRenovateRebase,
+      rowRenovateRebase,
+      renovateRebaseActionCell,
+      cancelRenovateRebaseOffer,
+      cancelRenovateRebaseCell,
+      serverRequests,
+    } = wireFixActions({
+      locks,
       feedback,
-      markSent: (key) => bulkActions.markSent("update", key),
-      queuedInfo: (item) => serverRequests.queuedInfo(item),
-      confirm: (key) => serverRequests.confirm(updateBranchState, key),
-      redrawButtons: () => bulkActions.draw(),
-      redraw: () => keepFocusAcross(renderPRBoard),
-      focusWaitChip,
-      refresh: () => feed.refreshQuietly(undefined, false),
-      refreshSnapshot: reads.refreshSnapshot,
-      applySnapshot: reads.apply,
-      refusal: renderActionRefusal,
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      retryLockedAction: () => locks.retryLockedAction(),
-      lockedButton: (...args) => locks.lockedActionButton(...args),
-      conflictReason: conflictReasonOf,
-    });
-
-    // ---- Dependabot rebase/recreate actions ----
-    // Keyed by `${prKey}:${action}`, not just prKey — Rebase and
-    // Recreate are independent actions on the same PR, each with its
-    // own in-flight/locked state, so one locking can't hide the other
-    // still being clickable.
-    const dependabotActionState = locks.lockableMap();
-
-    const {
-      send: doDependabotAction,
-      command: dependabotCommand,
-      button: dependabotActionButton,
-      offer: dependabotOffer,
-      closeMenu: closeBotMenu,
-      isMenuOpen: isBotMenuOpen,
-    } = createDependabot({
-      states: dependabotActionState,
       recreateState,
-      feedback,
-      markSent: (key) => bulkActions.markSent("rebase", key),
-      queuedInfo: (item) => serverRequests.queuedInfo(item),
-      confirm: (key) => serverRequests.confirm(dependabotActionState, key),
+      bulk: {
+        markSent: (kind, key) => bulkActions.markSent(kind, key),
+        draw: () => bulkActions.draw(),
+      },
       render: () => renderPRBoard(),
-      redraw: () => keepFocusAcross(renderPRBoard),
+      keepFocusAcross: (draw) => keepFocusAcross(draw),
       focusWaitChip,
       refusal: renderActionRefusal,
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      scope: () => ids.current(),
-      statusAreaId: (item) => ids.statusAreaId(item),
+      conflictReason: conflictReasonOf,
       earlierWhyId,
+      statusAreaId: (item) => ids.statusAreaId(item),
+      scope: () => ids.current(),
       armConfirm: (kind, item) => armConfirm(kind, item),
       confirmArm: () => confirmArm,
-      button: (offer) => footerButtons.dependabot(offer),
-    });
-
-    dismissHandlers.dismissBotMenu(document, {
-      isOpen: isBotMenuOpen,
-      close: closeBotMenu,
-      signal: leaving.signal,
-    });
-
-    // ---- Renovate rebase action ----
-    // Unlike Dependabot, Renovate runs on both forges and has only the
-    // one trigger (no separate "recreate") — the server resolves which
-    // label to add from the signed-in user's own saved setting, so the
-    // request here carries no action field the way the Dependabot one
-    // does.
-    const renovateRebaseState = locks.lockableMap();
-    const cancelRenovateRebaseState = locks.lockableMap();
-    const {
-      send: doRenovateRebase,
-      offer: rowRenovateRebase,
-      cell: renovateRebaseActionCell,
-      cancelOffer: cancelRenovateRebaseOffer,
-      cancelCell: cancelRenovateRebaseCell,
-    } = createRenovate({
-      states: renovateRebaseState,
-      cancelStates: cancelRenovateRebaseState,
-      feedback,
-      markSent: (key) => bulkActions.markSent("rebase", key),
-      drawCounts: () => bulkActions.draw(),
-      queuedInfo: (item) => serverRequests.queuedInfo(item),
-      confirm: (key) => serverRequests.confirm(renovateRebaseState, key),
-      redraw: () => keepFocusAcross(renderPRBoard),
-      refresh: () => reads.refreshBoard(true),
-      focusWaitChip,
-      refusal: renderActionRefusal,
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
-      requestedCell: (rebase) => serverRequests.requestedCell(rebase),
-    });
-
-    // The page only calls this after its setup, so it can sit below the
-    // three actions whose states it follows.
-    const serverRequests = createServerRequests({
-      states: {
-        dependabot: dependabotActionState,
-        renovate: renovateRebaseState,
-        updateBranch: updateBranchState,
-      },
-      feedback,
-      seq: () => feed.seq,
+      footerButton: (offer) => footerButtons.dependabot(offer),
+      reads,
+      feed,
       shown: () => prShown.items,
-      retry: {
-        dependabot: (item, action) =>
-          doDependabotAction(item, action, buttonEl("row-action")),
-        renovate: (item) => doRenovateRebase(item),
-        updateBranch: (item) => doUpdateBranch(item, buttonEl("row-action")),
-      },
       inDialog: () => ids.current() !== "",
-      lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
+      doc: document,
+      signal: leaving.signal,
     });
 
     // Live updates land by themselves: data/row-holds.ts has what is shown, what
