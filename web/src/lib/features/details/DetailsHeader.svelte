@@ -1,7 +1,8 @@
 <script lang="ts">
   // The details dialog's header (#5182): the forge, the repository and the
-  // number, the title, the status the row drew, who opened it, and Close. The
-  // dialog hands over what it worked out and closes itself on `onClose`.
+  // number as one link to the forge (#7277), the title, the status the row
+  // drew, who opened it, and Close. The dialog hands over what it worked out
+  // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -9,7 +10,7 @@
   import { profileHref } from "#lib/profile-link.js";
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
   import { titleSegments } from "#lib/title-code.js";
-  import { repoUrlOf } from "#lib/repo-url.js";
+  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import { adopt, STATE_WORDS, type Byline } from "./header.js";
   import StateMenuPill from "./StateMenu.svelte";
   import ActionsMenuButton from "./ActionsMenu.svelte";
@@ -20,7 +21,6 @@
     target,
     title,
     refText,
-    isRelease,
     stateWord,
     byline,
     brokenFilerAvatar = $bindable(),
@@ -38,7 +38,6 @@
     };
     title: string;
     refText: string;
-    isRelease: boolean;
     // null: the row drew its own chip; "": held at the chip's height.
     stateWord: string | null;
     byline: Byline | null;
@@ -60,48 +59,34 @@
 
 <div class="details-header">
   <div class="details-heading">
-    <p class="details-ref">
-      <span class="forge-badge {forgeToneClassOf(target.forge)}">
-        <ForgeMark forge={target.forge} size={14} alone />{forgeLabel}
-      </span>
-      <!-- The repository is a link to it on the forge, named by its own
-        text. A pull request's or issue's number is plain text (#3744): the dialog is already
-        this item's, and "Open on <forge>" in the footer is the way to
-        the forge. Without a repository address (an item address of an
-        unknown shape) both stay plain text. -->
-      <span class="mono">
-        {#if repoUrlOf(target.url)}
+    <div class="details-refs">
+      <p class="details-ref">
+        <span class="forge-badge {forgeToneClassOf(target.forge)}">
+          <ForgeMark forge={target.forge} size={14} alone />{forgeLabel}
+        </span>
+      </p>
+      <!-- One link to the item on the forge (#7277), so the footer needs no
+      "Open on <forge>" button. The pill above stays outside it. An address
+      that is not a web address leaves the reference as plain text. -->
+      <p class="details-reference mono">
+        {#if /^https?:\/\//i.test(target.url)}
           <a
             class="ref-link"
-            href={repoUrlOf(target.url) ?? undefined}
+            href={target.url}
+            data-forge-link
             target="_blank"
             rel="noopener noreferrer"
           >
-            {target.repo}<span class="visually-hidden">
-              (opens in a new tab)
+            {target.repo}
+            {refText}<ExternalLinkIcon /><span class="visually-hidden">
+              {" (opens in a new tab)"}
             </span>
           </a>
-          {#if isRelease}
-            <a
-              class="ref-link"
-              href={target.url}
-              data-forge-link
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {refText}<span class="visually-hidden">
-                (opens in a new tab)
-              </span>
-            </a>
-          {:else}
-            {refText}
-          {/if}
         {:else}
-          {target.repo}
-          {refText}
+          {target.repo} {refText}
         {/if}
-      </span>
-    </p>
+      </p>
+    </div>
     <h2 class="details-title">
       {#each titleSegments(title) as seg}{#if seg.code}<code class="title-code">
             {seg.text}
@@ -236,9 +221,11 @@
   }
   .details-ref {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+  }
+  .details-reference {
     margin: 0 0 6px;
     font-size: 0.78125rem;
     color: var(--ink-2);
@@ -362,6 +349,7 @@
   .ref-link {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     min-height: 24px;
     min-width: 24px;
     max-width: 100%;
@@ -388,6 +376,31 @@
   @media (max-height: 500px) {
     .details-header {
       padding: 10px 18px 8px;
+    }
+    /* A short window cannot spare a line: the pill and the reference share
+       one, as before (#3271). */
+    .details-refs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 10px;
+      margin: 0 0 6px;
+    }
+    .details-refs p {
+      margin: 0;
+    }
+  }
+  /* The same short window on a phone: the link keeps its 44px target but
+     lends 10px above and below to the layout, over the header's padding and
+     the title's line, so the row costs what a plain line costs. Positioned,
+     it paints over the title and takes the taps there. */
+  @media (max-height: 500px) and (width <= 760px) {
+    .details-refs {
+      margin-bottom: 2px;
+    }
+    .details-refs .ref-link {
+      position: relative;
+      margin-block: -10px;
     }
   }
 </style>

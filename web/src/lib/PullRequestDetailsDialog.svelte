@@ -81,7 +81,6 @@
   // GET /api/v1/pull-requests/details or GET /api/v1/issues/details, fetched when
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
-  import ForgeMark from "#lib/ForgeMark.svelte";
   import RelatedBand from "#lib/RelatedBand.svelte";
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
@@ -1199,7 +1198,6 @@
       {target}
       title={facts?.title ?? target.title}
       {refText}
-      isRelease={releaseTarget !== null}
       {stateWord}
       {byline}
       bind:brokenFilerAvatar
@@ -1328,21 +1326,6 @@
   <div class="details-option" bind:this={optionHost} hidden></div>
 
   <div class="details-footer">
-    {#if target}
-      <a
-        class="details-open-link"
-        href={target.url}
-        data-forge-link
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <ForgeMark forge={target.forge} />Open on {forgeLabel}<span
-          class="visually-hidden"
-        >
-          (opens in a new tab)
-        </span>
-      </a>
-    {/if}
     <div class="details-actions" bind:this={actionsHost}></div>
   </div>
 </dialog>
@@ -1369,8 +1352,7 @@
   .details-dialog::backdrop {
     background: var(--backdrop);
   }
-  .details-retry:focus-visible,
-  .details-open-link:focus-visible {
+  .details-retry:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
@@ -1447,8 +1429,7 @@
   .details-error p {
     margin: 0;
   }
-  .details-retry,
-  .details-open-link {
+  .details-retry {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1473,6 +1454,11 @@
     padding: 12px 18px;
     border-top: 1px solid var(--border);
     background: var(--surface);
+  }
+  /* With no action to draw (a release, a closed item) the footer is only a
+     border and padding: leave it out. */
+  .details-footer:has(.details-actions:empty) {
+    display: none;
   }
   /* The status block sits under the header, outside the scrolling body. */
   .details-status-block {
@@ -1521,8 +1507,7 @@
   /* The 44px target applies under 761px, the same cut as style.css, so the
      centred dialog at 700px gets it too, not just the full-height sheet. */
   @media (width <= 760px) {
-    .details-retry,
-    .details-open-link {
+    .details-retry {
       min-height: 44px;
       min-width: 44px;
     }
@@ -1559,8 +1544,7 @@
     .details-body-fill {
       min-height: 0;
     }
-    /* A sticky footer: the link to the forge, then the actions at the bottom
-       where a thumb reaches. */
+    /* A sticky footer: the actions at the bottom where a thumb reaches. */
     .details-footer {
       flex-direction: column;
       align-items: stretch;

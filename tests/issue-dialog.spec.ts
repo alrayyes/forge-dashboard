@@ -162,7 +162,7 @@ test.describe('an issue row opens its dialog', () => {
       /^Open\b/,
     );
     await expect(dialog(page).locator('.attr-chip.label')).toHaveText('bug');
-    const link = dialog(page).getByRole('link', { name: /Open on GitHub/ });
+    const link = dialog(page).locator('a.ref-link');
     await expect(link).toHaveAttribute('href', 'https://example.com/issues/7');
     await expect(link).toHaveAttribute('target', '_blank');
     // An issue has no merge or rebase: it closes, with or without a comment,

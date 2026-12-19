@@ -348,7 +348,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
 
     await expect(prDialog(page)).toBeVisible();
     await expect(
-      prDialog(page).locator(`a.details-open-link[href="${url}"]`),
+      prDialog(page).locator(`a.ref-link[href="${url}"]`),
     ).toBeVisible();
     release();
   });

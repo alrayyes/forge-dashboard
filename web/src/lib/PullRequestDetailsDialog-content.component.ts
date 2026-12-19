@@ -136,7 +136,7 @@ test('past 50 comments it says so and links to the forge', async () => {
   // It means to leave, so the in-app link rule passes it by (#7205).
   await expect.element(rest).toHaveAttribute('data-forge-link');
   await expect
-    .element(dialogEl().querySelector('.details-open-link') as HTMLElement)
+    .element(dialogEl().querySelector('a.ref-link') as HTMLElement)
     .toHaveAttribute('data-forge-link', '');
 });
 

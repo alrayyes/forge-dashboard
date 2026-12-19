@@ -155,9 +155,7 @@ test.describe('Branches page latest release link', () => {
     await expect(dialog.getByRole('heading', { name: /Comments/ })).toHaveCount(
       0,
     );
-    await expect(
-      dialog.getByRole('link', { name: /Open on GitHub/ }),
-    ).toHaveAttribute(
+    await expect(dialog.locator('a.ref-link')).toHaveAttribute(
       'href',
       'https://example.com/acme/shipped/releases/tag/v1.2.3',
     );

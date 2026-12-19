@@ -90,9 +90,10 @@ test.describe('openActionsDialog', () => {
     const dialog = await openActionsDialog(row(page, 43));
     await expect(dialog).toContainText('Pull request 43');
     await expect(dialog).not.toContainText('Pull request 42');
-    await expect(
-      dialog.getByRole('link', { name: /Open on GitHub/ }),
-    ).toHaveAttribute('href', 'https://example.com/43');
+    await expect(dialog.locator('a.ref-link')).toHaveAttribute(
+      'href',
+      'https://example.com/43',
+    );
   });
 
   test('the returned scope is the open dialog, hidden again on Escape', async ({
