@@ -74,7 +74,7 @@ test('a number the forge cannot answer for says so and offers the forge', async 
   const dialog = screen.getByRole('dialog', { name: /^Issue details/ });
   await expect.element(dialog.getByRole('alert')).toBeVisible();
   await expect
-    .element(dialog.getByRole('link', { name: /Open on github/i }))
+    .element(dialog.getByRole('link', { name: /opens in a new tab/i }))
     .toHaveAttribute('href', `${FORGE}/issues/14`);
 });
 

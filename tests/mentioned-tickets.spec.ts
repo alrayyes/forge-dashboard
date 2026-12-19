@@ -607,9 +607,10 @@ test.describe('the pull request dialog', () => {
         await expect(issueDialog(page).getByRole('alert')).toContainText(
           'Could not load the details: not found',
         );
-        await expect(
-          issueDialog(page).getByRole('link', { name: /^Open on GitHub/ }),
-        ).toHaveAttribute('href', gone().url);
+        await expect(issueDialog(page).locator('a.ref-link')).toHaveAttribute(
+          'href',
+          gone().url,
+        );
         await expectNothingToActOn(page);
         expect(page.context().pages()).toHaveLength(1);
       });

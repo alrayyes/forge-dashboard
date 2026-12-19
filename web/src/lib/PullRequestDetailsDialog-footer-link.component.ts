@@ -6,8 +6,8 @@ import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
 
-// The dialog's footer keeps the link out to the forge, and the dialog carries
-// its own polite live region from the first paint, so a first message is not
+// The footer has no "Open on <forge>" button: the header's reference is the
+// link out to the forge (#7277). The dialog carries its own polite live region from the first paint, so a first message is not
 // lost to a region that is only just inserted (#5931, criterion 3).
 
 const TARGET: ItemTarget = {
@@ -39,8 +39,21 @@ test('the dialog has its own live region from the first paint', async () => {
   ).toHaveLength(1);
 });
 
-test('"Open on GitHub" stays in the footer, pointing at the pull request', async () => {
-  // The server names a forge; the link reads that name.
+test('a footer with no actions takes no room', async () => {
+  window.fetch = (async () =>
+    new Response(JSON.stringify({}), {
+      status: 404,
+    })) as unknown as typeof fetch;
+  const screen = await render(PullRequestDetailsDialog);
+  screen.component.open(TARGET, 'none');
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+
+  const footer = document.querySelector('.details-footer') as HTMLElement;
+  expect(footer.getBoundingClientRect().height).toBe(0);
+});
+
+test('the footer has no "Open on GitHub" button; the header reference is the link', async () => {
+  // The server names a forge; the pill reads that name.
   FORGE_LABELS.github = 'GitHub';
   window.fetch = (async () =>
     new Response(JSON.stringify({}), {
@@ -50,12 +63,15 @@ test('"Open on GitHub" stays in the footer, pointing at the pull request', async
   screen.component.open(TARGET, 'none');
   await expect.element(page.getByRole('dialog')).toBeVisible();
 
-  const footer = document.querySelector(
-    'dialog .details-footer',
-  ) as HTMLElement;
-  const open = [...footer.querySelectorAll('a')].filter((a) =>
-    /Open on GitHub/.test(a.textContent ?? ''),
+  const dialog = document.querySelector('dialog') as HTMLElement;
+  expect(dialog.querySelector('.details-footer a')).toBeNull();
+  const open = [...dialog.querySelectorAll('a')].filter((a) =>
+    /Open on/.test(a.textContent ?? ''),
   );
-  expect(open).toHaveLength(1);
-  expect(open[0].getAttribute('href')).toBe('https://example.com/42');
+  expect(open).toHaveLength(0);
+  const ref = page.getByRole('link', {
+    name: 'alrayyes/forge-dashboard #42 (opens in a new tab)',
+  });
+  await expect.element(ref).toBeVisible();
+  await expect.element(ref).toHaveAttribute('href', 'https://example.com/42');
 });

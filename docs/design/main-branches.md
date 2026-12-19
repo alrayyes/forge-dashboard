@@ -55,9 +55,10 @@ is a `<time>` element holding the exact value, and hovering it or tabbing to it
 shows a tip with the exact commit and finish times, which Escape hides. A GitHub
 repo with a published release also shows its tag (for example `v1.2.3`) as a
 button beside the repo name. It opens the same details dialog as the Releases
-page, showing the release's title and notes, with an "Open on GitHub" link to
-the release itself. The notes are read when the dialog opens, not with the page.
-Escape or Close puts focus back on the tag. A screen reader hears it as "Latest
+page, showing the release's title and notes, with the repository and tag in its
+header as one link to the release itself. The notes are read when the dialog
+opens, not with the page. Escape or Close puts focus back on the tag. A screen
+reader hears it as "Latest
 release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
 underlined like the repo name, and a tag too long for the row is cut to one
 line, with the whole tag on hover. A repo with no release, or only drafts and

@@ -1,5 +1,6 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { teachShippedForges } from '../../forges-fixture';
 import DetailsHeader from './DetailsHeader.svelte';
 import { adopt } from './header.js';
@@ -31,7 +32,6 @@ function draw(over: Partial<Props> = {}) {
     },
     title: 'Fix the `parser` crash',
     refText: '#7',
-    isRelease: false,
     stateWord: null,
     byline: null,
     brokenFilerAvatar: false,
@@ -49,22 +49,47 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('words the forge, a repository link, the number and the title', () => {
+test('words the forge, one reference link to the item, and the title', () => {
   const { el } = draw();
 
   expect(el.querySelector('.forge-badge')?.textContent?.trim()).toBe('GitHub');
-  const repo = el.querySelector<HTMLAnchorElement>('a.ref-link');
-  expect(repo?.getAttribute('href')).toBe('https://github.com/acme/widgets');
-  expect(repo?.target).toBe('_blank');
-  expect(repo?.rel).toBe('noopener noreferrer');
-  expect(repo?.textContent).toContain('acme/widgets');
-  expect(repo?.textContent).toContain('(opens in a new tab)');
-  expect(el.querySelector('.details-ref .mono')?.textContent).toContain('#7');
-  expect(el.querySelectorAll('a.ref-link').length).toBe(1);
+  const links = el.querySelectorAll<HTMLAnchorElement>('a.ref-link');
+  expect(links.length).toBe(1);
+  const ref = links[0];
+  expect(ref.getAttribute('href')).toBe(
+    'https://github.com/acme/widgets/pull/7',
+  );
+  expect(ref.target).toBe('_blank');
+  expect(ref.rel).toBe('noopener noreferrer');
+  expect(ref.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'acme/widgets #7 (opens in a new tab)',
+  );
+  // It means to leave, so the in-app link rule passes it by (#7205).
+  expect(ref.hasAttribute('data-forge-link')).toBe(true);
+  expect(ref.querySelector('svg.external-icon')).not.toBeNull();
   const title = el.querySelector('h2.details-title');
   expect(title?.querySelector('code.title-code')?.textContent?.trim()).toBe(
     'parser',
   );
+});
+
+test('the pill has its own line and the reference link sits below it', () => {
+  const { el } = draw();
+
+  const pill = el.querySelector('.details-ref .forge-badge') as HTMLElement;
+  const ref = el.querySelector('a.ref-link') as HTMLElement;
+  expect(ref.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    pill.getBoundingClientRect().bottom,
+  );
+  expect(el.querySelector('.details-ref')?.contains(ref)).toBe(false);
+});
+
+test('on a phone the reference link is at least 44px tall', async () => {
+  await page.viewport(390, 800);
+  const { el } = draw();
+
+  const ref = el.querySelector('a.ref-link') as HTMLElement;
+  expect(ref.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
 
 test('the forge pill swaps its dot for the forge mark and keeps its word', () => {
@@ -93,47 +118,33 @@ test('a forge with no mark shows its word alone, with no dot', () => {
   expect(pill?.textContent?.trim()).toBe('nomark');
 });
 
-test('the pill, the repository link and the number share one centre line', () => {
-  const { el } = draw();
-
-  const row = el.querySelector('.details-ref');
-  expect(row && getComputedStyle(row).display).toBe('flex');
-  expect(row && getComputedStyle(row).alignItems).toBe('center');
-});
-
-test('a release links its tag as well as the repository', () => {
+test('a release links its tag the same way, to the release', () => {
   const { el } = draw({
-    isRelease: true,
     refText: 'v1.2.0',
     target: {
       forge: 'github',
       repo: 'acme/widgets',
-      url: 'https://github.com/acme/widgets/pull/7',
+      url: 'https://github.com/acme/widgets/releases/tag/v1.2.0',
     },
   });
 
   const links = [...el.querySelectorAll<HTMLAnchorElement>('a.ref-link')];
   expect(links.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-    'acme/widgets(opens in a new tab)',
-    'v1.2.0(opens in a new tab)',
+    'acme/widgets v1.2.0 (opens in a new tab)',
   ]);
-  expect(links[1]?.getAttribute('href')).toBe(
-    'https://github.com/acme/widgets/pull/7',
+  expect(links[0]?.getAttribute('href')).toBe(
+    'https://github.com/acme/widgets/releases/tag/v1.2.0',
   );
-  for (const a of links) {
-    expect(a.target).toBe('_blank');
-    expect(a.rel).toBe('noopener noreferrer');
-  }
 });
 
-test('an address with no repository leaves the repository and number as text', () => {
+test('an address that is not a web address leaves the reference as text', () => {
   const { el } = draw({
     target: { forge: 'github', repo: 'acme/widgets', url: 'nonsense' },
   });
 
   expect(el.querySelector('a.ref-link')).toBeNull();
-  expect(el.querySelector('.details-ref .mono')?.textContent).toContain(
-    'acme/widgets',
+  expect(el.querySelector('.details-reference')?.textContent).toContain(
+    'acme/widgets #7',
   );
 });
 

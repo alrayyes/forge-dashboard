@@ -161,9 +161,10 @@ test.describe('pull request details dialog', () => {
     expect(url.searchParams.get('forge')).toBe('github');
     expect(url.searchParams.get('fullName')).toBe('alrayyes/forge-dashboard');
     expect(url.searchParams.get('number')).toBe('42');
-    await expect(
-      dialog(page).getByRole('link', { name: /Open on GitHub/ }),
-    ).toHaveAttribute('href', 'https://example.com/42');
+    await expect(dialog(page).locator('a.ref-link')).toHaveAttribute(
+      'href',
+      'https://example.com/42',
+    );
   });
 
   // The release pull request's description opens with :robot: (#1995).
@@ -228,7 +229,7 @@ test.describe('pull request details dialog', () => {
     }
   });
 
-  // The header names the repository and the item as two links, and #N in
+  // The header names the repository and the item as one link, and #N in
   // running text links to the item on the same forge. Each forge keeps its
   // own address scheme.
   test(`links the repository, the number and #N references to the forge in light and dark mode, with no axe violations`, async ({
@@ -257,19 +258,19 @@ test.describe('pull request details dialog', () => {
 
         await trigger(page).click();
 
-        const header = dialog(page).locator('.details-ref');
+        const header = dialog(page).locator('.details-heading');
 
-        await expect(
-          header.getByRole('link', { name: /^alrayyes\/forge-dashboard/ }),
-        ).toHaveAttribute(
+        // The repository and the number are one link to the item on the forge
+        // (#7277); there is no "Open on <forge>" button.
+        const reference = header.locator('a.ref-link');
+        await expect(reference).toHaveAttribute(
           'href',
-          'https://github.com/alrayyes/forge-dashboard',
+          'https://github.com/alrayyes/forge-dashboard/pull/42',
         );
-
-        // The number is plain text, not a forge link (#3744): "Open on
-        // <forge>" in the footer is the way there.
-        await expect(header.getByRole('link')).toHaveCount(1);
-        await expect(header).toContainText('#42');
+        await expect(reference).toContainText('alrayyes/forge-dashboard #42');
+        await expect(
+          dialog(page).getByRole('link', { name: /Open on/ }),
+        ).toHaveCount(0);
 
         const text = dialog(page).locator('.markdown').first();
 
@@ -328,7 +329,7 @@ test.describe('pull request details dialog', () => {
 
         const d = dialog(page);
 
-        const links = d.locator('.details-ref').getByRole('link');
+        const links = d.locator('.details-heading a.ref-link');
 
         await expect(links).toHaveCount(1);
 
@@ -362,8 +363,8 @@ test.describe('pull request details dialog', () => {
   });
 
   // The header's forge pill draws the forge's mark beside its word, and the
-  // pill and the repository link share one centre line (#6890).
-  test(`draws the forge mark in the header pill on one centre line at 390px and 1280px, with no axe violations`, async ({
+  // repository link sits on the line below it (#6890, #7277).
+  test(`draws the forge mark in the header pill above the repository link at 390px and 1280px, with no axe violations`, async ({
     page,
   }) => {
     for (const width of [390, 1280]) {
@@ -381,7 +382,7 @@ test.describe('pull request details dialog', () => {
           await page.goto('/pull-requests.html');
           await trigger(page).click();
 
-          const header = dialog(page).locator('.details-ref');
+          const header = dialog(page).locator('.details-refs');
           const pill = header.locator('.forge-badge');
           await expect(pill).toHaveText('GitHub');
           await expect(pill.locator('svg.forge-mark')).toHaveAttribute(
@@ -390,15 +391,15 @@ test.describe('pull request details dialog', () => {
           );
           await expect(pill.locator('.dot')).toHaveCount(0);
 
-          const centre = async (l: typeof pill) => {
+          const box = async (l: typeof pill) => {
             const b = await l.boundingBox();
-            return (b?.y ?? 0) + (b?.height ?? 0) / 2;
+            return { top: b?.y ?? 0, bottom: (b?.y ?? 0) + (b?.height ?? 0) };
           };
-          const [p, r] = [
-            await centre(pill),
-            await centre(header.getByRole('link')),
-          ];
-          expect(Math.abs(p - r)).toBeLessThanOrEqual(2);
+          const above = await box(pill);
+          const below = await box(
+            dialog(page).locator('.details-reference').getByRole('link'),
+          );
+          expect(above.bottom).toBeLessThanOrEqual(below.top + 1);
 
           await expect
             .poll(() =>
@@ -469,9 +470,9 @@ test.describe('pull request details dialog', () => {
     await trigger(page).click();
     await expect(
       dialog(page)
-        .locator('.details-ref')
+        .locator('.details-reference')
         .getByRole('link', { name: /^me\/app/ }),
-    ).toHaveAttribute('href', 'https://git.example.org/me/app');
+    ).toHaveAttribute('href', 'https://git.example.org/me/app/pulls/42');
     await expect(
       dialog(page).getByRole('link', { name: '#7' }),
     ).toHaveAttribute('href', '/issues.html?issue=forgejo/me/app/7');
@@ -1007,7 +1008,7 @@ test.describe('pull request details dialog', () => {
       .toEqual([0, 0]);
     for (const control of [
       d.getByRole('button', { name: 'Close details' }),
-      d.getByRole('link', { name: /Open on GitHub/ }),
+      d.locator('a.ref-link'),
     ]) {
       await expect
         .poll(async () => {

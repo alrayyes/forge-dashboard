@@ -7,8 +7,8 @@ import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
 
-// The pop-up's footer (the link to the forge and the action buttons) stays on
-// screen however tall the header is: the body scrolls instead. Ticket #6815.
+// The pop-up's footer (the action buttons) stays on screen however tall the
+// header is: the body scrolls instead. Ticket #6815.
 
 const TARGET: ItemTarget = {
   forge: 'alpha',
@@ -137,16 +137,14 @@ for (const [width, height] of [
   [768, 700],
   [1280, 700],
 ] as const) {
-  test(`the link to the forge and the actions are fully on screen at ${width}x${height}`, async () => {
+  test(`the actions are fully on screen at ${width}x${height}`, async () => {
     await openWith(width, height);
     const dialog = document.querySelector('dialog') as HTMLDialogElement;
     // Every control in the footer, whatever the state offers.
     const controls = [
-      ...dialog.querySelectorAll<HTMLElement>(
-        '.details-footer a[href], .details-footer button',
-      ),
+      ...dialog.querySelectorAll<HTMLElement>('.details-footer button'),
     ];
-    expect(controls).toHaveLength(5);
+    expect(controls).toHaveLength(4);
     for (const node of controls) {
       const where = insideViewport(node);
       expect(where.top, `${node.textContent} top`).toBe(true);
@@ -181,11 +179,9 @@ for (const width of [390, 768, 1280]) {
     const box = section.getBoundingClientRect();
     expect(getComputedStyle(section).borderTopWidth).toBe('1px');
     const others = [
-      ...dialogEl().querySelectorAll<HTMLElement>(
-        '.details-footer a[href], .details-actions > button',
-      ),
+      ...dialogEl().querySelectorAll<HTMLElement>('.details-actions > button'),
     ];
-    expect(others).toHaveLength(4);
+    expect(others).toHaveLength(3);
     for (const node of others) {
       expect(
         node.getBoundingClientRect().bottom,
@@ -255,7 +251,7 @@ test('a short landscape screen can scroll the dialog to a fully visible footer',
   }
 });
 
-test('a release pop-up, with no chrome, keeps its link on screen', async () => {
+test('a release pop-up, with no chrome, keeps its reference link on screen', async () => {
   const notes = body(400).description;
   window.fetch = (async () =>
     new Response(JSON.stringify({ name: 'v1.0.0', notes }), {
@@ -285,7 +281,7 @@ test('a release pop-up, with no chrome, keeps its link on screen', async () => {
   await expect
     .poll(() => document.querySelector('.details-skeleton'))
     .toBeNull();
-  const link = dialogEl().querySelector('.details-open-link') as HTMLElement;
+  const link = dialogEl().querySelector('a.ref-link') as HTMLElement;
   const box = link.getBoundingClientRect();
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(box.height).toBeGreaterThanOrEqual(44);

@@ -1,7 +1,8 @@
 # Open a pull request pop-up
 
 The pop-up shows the pull request's description, its comments and the thumbs up
-and thumbs down reactions on each, with an **Open on GitHub** (or Forgejo) link.
+and thumbs down reactions on each. The repository and number at the top are one
+link to the item on GitHub (or Forgejo).
 On the Releases page it shows the release notes in place of the description. A
 Dependabot or Renovate pull request opens the same pop-up, with its long
 generated description folded under **Generated description** until you press it.

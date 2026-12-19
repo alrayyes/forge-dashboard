@@ -43,7 +43,6 @@ function filer() {
         },
         title: 'A bug',
         refText: '#7',
-        isRelease: false,
         stateWord: null,
         byline: {
           label: 'Filed by',

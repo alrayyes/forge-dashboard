@@ -38,12 +38,13 @@ wraps, each as wide as its label and 44 pixels tall. A locked Merge stays there
 greyed, except on a confirmed conflict, which shows its warning and a Resolve
 link to the forge; the status block directly on top of it says why, and the
 button is described by it. The pop-up has the pull request's description, its
-comments and the thumbs up and thumbs down reactions on each, and an **Open on
-GitHub** (or Forgejo) link. On the Releases page the pop-up shows the release
-notes in place of the description. A Dependabot or Renovate pull request opens
-the same pop-up, with its long generated description folded under a
-**Generated description** row, set in small uppercase with a chevron like the
-Related band's, until you tap it or press Enter.
+comments and the thumbs up and thumbs down reactions on each. The repository
+name and number at the top are one link to the item on GitHub (or Forgejo). On
+the Releases page the pop-up shows the release notes in place of the
+description. A Dependabot or Renovate pull request opens the same pop-up, with
+its long generated description folded under a **Generated description** row, set
+in small uppercase with a chevron like the Related band's, until you tap it or
+press Enter.
 
 ### Actions in the footer
 
@@ -152,13 +153,15 @@ time, only when a block needs one.
 ### Links in the header
 
 The header starts with a pill naming the forge, led by the forge's own logo,
-and the pill, the repository name and the number sit on one line. A forge with
-no logo shows its name alone. The pill is always drawn, since the pop-up
-shows one item.
+and the pill has a line of its own. A forge with no logo shows its name
+alone. The pill is always drawn, since the pop-up shows one item.
 
-The header's repository name links to the repository on the forge. The number
-is plain text: the pop-up is already that item's, and the Open on button in its
-footer is the way to the forge. In the description, release notes and
+Below the pill, the repository name and the number are one link with an
+external-link arrow, `owner/repo #12`, to the item on the forge. It is the way
+out to the forge, so the footer has no Open on button, and its name says it
+opens in a new tab. It is at least 44px tall on a phone.
+
+In the description, release notes and
 comments, `#12` and `owner/repo#12` open that item's pop-up in place when the
 dashboard tracks the repository. They stay real links to the dashboard's own
 address, so a middle click or copy-link still works, and closing the new pop-up
@@ -191,8 +194,8 @@ off-screen; scroll up to get it back. If you scroll or tab elsewhere while the
 comments are still loading, the pop-up stays where you put it. When
 it lists no comment, or can't load them, it opens at the top, and a successful
 **Try again** then goes to the newest one. No other way into the pop-up jumps
-to a comment. Only buttons named for the forge, such as Open on GitHub, leave
-the dashboard.
+to a comment. Only links named for the forge, such as the one in the
+header, leave the dashboard.
 
 The pill also counts review comments on lines of code. The pop-up doesn't list
 those: under **Comments** it says how many there are and links to the pull
@@ -473,11 +476,12 @@ keeps a link to its forge, which a middle or modified click follows in a new
 tab. What a plain click or tap does depends on its repository. In a tracked one
 it always opens the item's pop-up in place, at once, with a loading state, and
 screen readers hear "opens its details". If the forge can't show the item, the
-pop-up says why and its "Open on" button leads to the forge. A resting pointer,
-keyboard focus or a press held on the pill reads the item ahead, so the pop-up
-can open already filled. A quick tap asks only when the pop-up opens. Until the
-forge answers, the pop-up shows [no status and no
-buttons](../close-an-issue.md). In a repository the
+pop-up says why and the link in its header leads to the forge. A resting
+pointer, keyboard focus or a press held on the pill reads the item ahead, so
+the pop-up can open already filled. A quick tap asks only when the pop-up opens.
+Until the forge
+answers, the pop-up shows [no status and no buttons](../close-an-issue.md). In a
+repository the
 dashboard doesn't track, the pill works like a `#12` in the description: screen
 readers hear "opens on the forge", the forge is asked while the pointer rests
 on the pill or focus or a press is on it, and a plain click opens the read-only
