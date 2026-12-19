@@ -93,6 +93,7 @@
     createSharedOptions,
     reportDroppedPicks,
     restoreSharedControls,
+    createSharedControls,
     createFilterBar,
     wireColumnFilters,
     createFilterChrome,
@@ -1538,14 +1539,19 @@
     sayDroppedPicks();
     // Drops held picks; filters in the address apply to this visit (#6196).
     Filters.startFilterVisit(sharedState, window.location.search);
-    let sharedControlsRestored = false;
+    const sharedControls = createSharedControls({
+      quickPills: () => toggles.syncQuickPills(),
+      autoMerge: () => syncAutoMerge(),
+      refs: () => syncRefs(),
+      restore: () => restoreSharedControls(sharedState),
+    });
     // Teardown leaves this page by the number it was entered with.
     const page = Filters.currentPage();
 
     loadServerCopy({
       sharedState,
       destroyed,
-      restored: () => sharedControlsRestored,
+      restored: sharedControls.restored,
       sayDroppedPicks,
       draftsPreferenceArrived: () => reads.draftsPreferenceArrived(),
       applyPending: () => {
@@ -1553,7 +1559,7 @@
         if (view === "issues") issueRows.applyPending(false);
       },
       updateOptions: () => updateSharedFilterOptions(false, true),
-      syncControls: () => syncSharedControlsToState(),
+      syncControls: sharedControls.syncToState,
       renderBoth: () => renderBoth(),
     });
 
@@ -1581,7 +1587,7 @@
         pillPicks,
         forgePillPool,
         pulls: () => pullsView,
-        reconciling: () => !sharedControlsRestored,
+        reconciling: () => !sharedControls.restored(),
         refreshPicks: (holdPicks) =>
           picks.refresh(
             sharedState,
@@ -1627,13 +1633,6 @@
       subject: () => loadingSubject,
       draftsButton: reads.draftsButton,
     });
-
-    function syncSharedControlsToState() {
-      toggles.syncQuickPills();
-      syncAutoMerge();
-      syncRefs();
-      restoreSharedControls(sharedState);
-    }
 
     function renderBoth() {
       renderPRBoard();
@@ -1849,11 +1848,7 @@
       view: () => view,
       board: () => prBoard,
       controls: `${FILTER_CONTROLS}`,
-      syncPills: () => {
-        toggles.syncQuickPills();
-        syncAutoMerge();
-        syncRefs();
-      },
+      syncPills: sharedControls.syncPills,
       redraw: () => {
         updateSharedFilterOptions();
         prBoard.resetPage();
@@ -1870,11 +1865,7 @@
         hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
         ignoreTitles: dashboard.settingsIgnoreTitles,
       }),
-      syncPills: () => {
-        toggles.syncQuickPills();
-        syncAutoMerge();
-        syncRefs();
-      },
+      syncPills: sharedControls.syncPills,
       updateOptions: () => updateSharedFilterOptions(),
       resetPages: () => {
         prBoard.resetPage();
@@ -1934,10 +1925,7 @@
       followPullChecks: pullChecks.follow,
       evictReruns: reruns.evict,
       updateSharedFilterOptions,
-      restoreSharedControls: () => {
-        sharedControlsRestored = true;
-        syncSharedControlsToState();
-      },
+      restoreSharedControls: sharedControls.restoreFromSnapshot,
       ingestPulls: prRows.ingest,
       renderPRBoard,
       keepFocusAcross,
