@@ -2,9 +2,11 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { detailsCache } from './details-cache';
+import { type LinkedPullRequest, linkedFold } from './linked-pull-requests';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
+import { relatedBandData } from './related-band';
 
 // A dialog with nothing in this tab's cache opens from the copy the server
 // kept (`cached=true`, no forge call) and reads live behind it: the kept copy
@@ -506,4 +508,44 @@ test('a partial answer the next open does not inherit leaves no loading note', a
   );
   await expect.element(page.getByText('Eight')).toBeVisible();
   expect(loadingNote().elements().length).toBe(0);
+});
+
+// Opened from a row's "+N" (#5888): once the details are drawn the Related
+// band is opened, brought into view and its header takes focus.
+test('opened at the Related band, the band opens and its header takes focus', async () => {
+  localStorage.removeItem('related-band-open');
+  serve(
+    () => json(404, {}),
+    () => json(200, details('Body')),
+  );
+  const linked = [8, 9].map(
+    (number): LinkedPullRequest =>
+      ({
+        forge: 'alpha',
+        repo: 'acme/widgets',
+        number,
+        draft: false,
+        pageUrl: `/pull-requests.html?pr=alpha/acme/widgets/${number}`,
+        ci: 'none',
+        checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+        awaitingWorkflowApproval: false,
+      }) as LinkedPullRequest,
+  );
+  const screen = await render(PullRequestDetailsDialog);
+  screen.component.open(TARGET, 'none', '', false, true);
+  screen.component.setFoundRelated(
+    relatedBandData(
+      'issue',
+      { closes: linked },
+      { closes: linkedFold('band', 'acme/widgets', linked) },
+    ),
+  );
+
+  const head = () =>
+    document.querySelector<HTMLButtonElement>(
+      '.related-band .related-head-button',
+    );
+  await expect.poll(() => document.activeElement === head()).toBe(true);
+  expect(head()?.getAttribute('aria-expanded')).toBe('true');
+  localStorage.removeItem('related-band-open');
 });
