@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.82.0](https://github.com/alrayyes/forge-dashboard/compare/v18.81.0...v18.82.0) (2026-12-19)
+
+
+### Features
+
+* **dashboard:** show a proven label set from its delivery ([#8013](https://github.com/alrayyes/forge-dashboard/issues/8013)) ([5518644](https://github.com/alrayyes/forge-dashboard/commit/55186445afc09d41e2503e25d60a50904e1139a4))
+* **web:** match the audit event dialog heading and fields to the mockup ([#8012](https://github.com/alrayyes/forge-dashboard/issues/8012)) ([fcc0b85](https://github.com/alrayyes/forge-dashboard/commit/fcc0b85f34f4ac9b6c9ec13bac97a55bfae04042))
+
 ## [18.81.0](https://github.com/alrayyes/forge-dashboard/compare/v18.80.0...v18.81.0) (2026-12-19)
 
 
