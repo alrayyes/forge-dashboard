@@ -37,7 +37,8 @@ record has shown that the ids, the count, the author and the text of the ones
 held from deliveries agree with full reads of threads (twenty agreeing
 comparisons, none that differed, and an item opened after the server started).
 A difference in any of them withdraws the proof, so a missed edit stops the held
-answer at the next full read. The webhook and gap checks guard the rest. Then
+answer at the next full read. Each full read adds three comparisons, so twenty agreeing
+ones take about seven reads. The webhook and gap checks guard the rest. Then
 they are listed and `partial` is dropped. Read
 `current`, not `partial`, to tell such an answer from a full read,
 `GET /api/v1/main-branches` for

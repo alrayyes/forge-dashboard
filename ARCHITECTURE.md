@@ -1003,10 +1003,11 @@ and the cost are in
   ids, count, author and text of the held ones: then they are listed, counted,
   and `partial` is dropped (see the `commentList` kind above). The proof covers
   ids, count, author and text, so an edit whose delivery was missed withdraws it
-  at the next full read. The gap and webhook checks guard the rest. The
-  reactions on them, and the review comment count, are still not read. A deleted
-  or transferred issue drops its held description. Held descriptions live in
-  memory and go with a restart.
+  at the next full read. Each full read adds three comparisons (ids, count and
+  text), so twenty agreeing ones take about seven reads. The gap and webhook
+  checks guard the rest. The reactions on them, and the review comment count,
+  are still not read. A deleted or transferred issue drops its held
+  description. Held descriptions live in memory and go with a restart.
 - **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
   itself can do far more to pull requests).**
   Authenticated the same way any other `/api/v1/*` route already
