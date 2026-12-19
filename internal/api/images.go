@@ -328,6 +328,9 @@ func imageWidthOf(q url.Values) (int, bool) {
 // stops loading (#3469).
 func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, proxy *imageproxy.Proxy, q url.Values, raw string, limit int) (imageproxy.Image, error) {
 	forge := q.Get("forge")
+	if img, tried, err := repoFileAddress(ctx, deps, creds, forge, q.Get("fullName"), raw, limit); tried {
+		return img, err
+	}
 	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.SignedAttachmentPrefix != "" {
 		if signed := signedImage(ctx, deps, creds, forge, caps.SignedAttachmentPrefix, q, raw); signed != "" {
 			img, err := proxy.FetchMax(ctx, signed, limit)

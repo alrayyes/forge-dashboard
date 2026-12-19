@@ -419,6 +419,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'which-image-addresses-work',
+    title: 'Which image addresses work',
+    description: 'What the details dialog shows, and what stays a link.',
+    group: 'understand',
+  },
+  {
     slug: 'which-pull-requests-fix-an-issue',
     title: 'Which pull requests fix an issue',
     description: 'Closed by, Refs and Mentioned by, and how each is decided.',

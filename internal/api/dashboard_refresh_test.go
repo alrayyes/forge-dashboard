@@ -101,6 +101,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities.AvatarHosts = nil
 	wantHealth.Capabilities.SignedAttachmentPrefix = ""
 	wantHealth.Capabilities.RawFileURL = ""
+	wantHealth.Capabilities.RepoFileURL = ""
 	wantHealth.Capabilities.RateLimitDocsURL = ""
 	wantHealth.Capabilities.IssueRefSyntax = ""
 	wantHealth.Capabilities.PullRequestPathSegment = ""
