@@ -143,7 +143,7 @@ test('is the shared switch, not a checkbox, named by its fixed label', () => {
   const box = boxOf(option);
   expect(box.getAttribute('role')).toBe('switch');
   expect(box.querySelector('.row-action-switch')).not.toBeNull();
-  expect(box.textContent).toBe('Update this branch automatically');
+  expect(box.textContent).toBe('Auto-update');
 });
 
 test('following the repo, the note says so and that a change is for this pull request only', () => {

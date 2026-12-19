@@ -21,6 +21,7 @@ function button(text: string): HTMLElement {
 
 function page() {
   const host = document.createElement('div');
+  const drawn: Parameters<typeof dialog.setChrome>[0][] = [];
   const chromes: {
     actions: string[];
     menu: string[][];
@@ -44,7 +45,11 @@ function page() {
       actions: HTMLElement[];
       menu?: { label: string }[][];
       status: HTMLElement | null;
+      option?: HTMLElement | null;
+      autoUpdate?: HTMLElement | null;
+      autoMerge?: Record<string, unknown> | null;
     }) => {
+      drawn.push(c);
       host.replaceChildren(...c.actions);
       chromes.push({
         actions: c.actions.map((a) => String(a.textContent)),
@@ -66,6 +71,7 @@ function page() {
       status: () => null,
       option: () => null,
       autoMerge: () => undefined,
+      armedWords: () => null,
       inlineLines: () => null,
       ownFailureLines: () => [],
     },
@@ -85,6 +91,8 @@ function page() {
   return {
     boardDialog: createBoardDialog(deps),
     dialog,
+    drawn,
+    chrome: deps.chrome,
     chromes,
     state,
     host,
@@ -219,4 +227,59 @@ test('closing reports the pull request once, and draws nothing after', () => {
   expect(boardDialog.closed()).toBeNull();
   boardDialog.refresh();
   expect(chromes).toHaveLength(1);
+});
+
+// The Automation card (#7281): the auto-update switch is its own row, not the
+// footer's option, and the armed wait is the Auto-merge row's words.
+const offer = (over: Record<string, unknown> = {}) =>
+  ({ on: true, busy: false, press: () => {}, ...over }) as never;
+
+test('the auto-update switch goes to the card, and the footer has no option', () => {
+  const { boardDialog, drawn, chrome } = page();
+  const update = document.createElement('div');
+  chrome.option = () => update;
+
+  boardDialog.open(item, 'trigger');
+
+  expect(drawn[0]?.autoUpdate).toBe(update);
+  expect(drawn[0]?.option ?? null).toBeNull();
+});
+
+test('the armed wait rides on the auto-merge offer as its words', () => {
+  const { boardDialog, drawn, chrome } = page();
+  chrome.autoMerge = () => offer({ note: 'Scheduled on Forgejo' });
+  chrome.armedWords = () => ['Waiting for CI', 'Auto-merge is waiting.'];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(drawn[0]?.autoMerge).toMatchObject({
+    note: 'Scheduled on Forgejo',
+    words: ['Waiting for CI', 'Auto-merge is waiting.'],
+  });
+});
+
+test('a change in the armed words redraws the card', () => {
+  const { boardDialog, chromes, chrome } = page();
+  let words = ['Waiting for CI'];
+  chrome.autoMerge = () => offer();
+  chrome.armedWords = () => words;
+  boardDialog.open(item, 'trigger');
+
+  words = ['Auto-merge stopped'];
+  boardDialog.refresh();
+
+  expect(chromes).toHaveLength(2);
+});
+
+test('a pull request closed in the dialog shows Auto-merge off, and why', () => {
+  const { boardDialog, drawn } = page();
+  boardDialog.open(item, 'trigger');
+
+  boardDialog.showClosed(item);
+
+  const closed = drawn.at(-1)?.autoMerge as Record<string, unknown>;
+  expect(closed).toMatchObject({ on: false, busy: false });
+  expect(closed.unavailable).toBe('This pull request is closed.');
+  expect(closed.words).toEqual(['Off: this pull request is closed.']);
+  expect(drawn.at(-1)?.autoUpdate ?? null).toBeNull();
 });

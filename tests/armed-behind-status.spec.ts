@@ -75,7 +75,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     );
     const dialog = await openActionsDialog(row(page));
     const update = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
     await expect(update).toBeChecked();
     await expect(update).toHaveAccessibleDescription(

@@ -131,7 +131,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
 
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await expect(box).toBeChecked();
@@ -157,7 +157,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.uncheck();
@@ -227,7 +227,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await expect(box).toHaveAttribute('aria-disabled', 'true');
@@ -254,7 +254,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.click();
@@ -293,7 +293,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.click();
@@ -336,7 +336,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.uncheck();
@@ -392,7 +392,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.uncheck();
@@ -476,7 +476,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     await box.uncheck();
@@ -508,7 +508,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
     const box = dialog.getByRole('switch', {
-      name: 'Update this branch automatically',
+      name: 'Auto-update',
     });
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -567,7 +567,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
             const dialog = await openActionsDialog(row(page));
             await expect(
               dialog.getByRole('switch', {
-                name: 'Update this branch automatically',
+                name: 'Auto-update',
               }),
             ).toBeVisible();
             expect(
@@ -580,3 +580,52 @@ test.describe('A pull request can have its own automatic branch update', () => {
     }
   });
 });
+
+// #7281: the two automatic settings are rows of one Automation card, and
+// Auto-merge says where it stands inside its own row.
+for (const width of [390, 1280]) {
+  test(`the Automation card holds Auto-merge and Auto-update at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await serve(page, {
+      pr: makePR(FOLLOWS_REPO_ON, {
+        ci: 'pending',
+        autoMergeEnabled: true,
+        autoMergeManager: 'forge',
+        autoMerge: { state: 'waiting', code: '', message: 'Held for review.' },
+        allowedActions: [{ action: 'close' }, { action: 'cancel_auto_merge' }],
+      }),
+      posts: [],
+    });
+    await page.goto('/pull-requests.html');
+
+    const dialog = await openActionsDialog(row(page));
+    const card = dialog.locator('.details-automation');
+    await expect(
+      card.getByRole('heading', { name: 'Automation' }),
+    ).toBeVisible();
+    const switches = card.getByRole('switch');
+    await expect(switches).toHaveCount(2);
+    await expect(switches.nth(0)).toHaveAccessibleName('Auto-merge');
+    await expect(switches.nth(1)).toHaveAccessibleName('Auto-update');
+    // The wait is said inside the Auto-merge row, not in a block of its own.
+    await expect(card.locator('.details-auto-merge')).toContainText(
+      'Held for review.',
+    );
+    await expect(switches.nth(0)).toHaveAccessibleDescription(
+      /Held for review\./,
+    );
+    await expect(
+      dialog.locator('.details-status-block .details-auto-merge'),
+    ).toHaveCount(0);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    const results = await new AxeBuilder({ page })
+      .include('.details-automation')
+      .withTags(TAGS)
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}

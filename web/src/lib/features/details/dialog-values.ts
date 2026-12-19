@@ -4,6 +4,13 @@ import type { OutgoingRows } from '#lib/issue-references.js';
 
 export const CLOSED_STATUS = 'Closed. Reopen it if that was a mistake.';
 
+// The Auto-merge row of the Automation card for a pull request closed in the
+// dialog (#7281): off, and the reason.
+export const CLOSED_AUTO_MERGE = {
+  reason: 'This pull request is closed.',
+  words: 'Off: this pull request is closed.',
+};
+
 export function reopenButtonId(key: string): string {
   return `${DIALOG_ID_SCOPE}reopen-${domSafeId(key)}`;
 }

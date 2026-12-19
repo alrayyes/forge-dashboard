@@ -32,7 +32,11 @@ import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
 import { menuFromCells } from './actions-menu.js';
 import { closeSection } from './close-section.js';
-import { CLOSED_STATUS, reopenButtonId } from './dialog-values.js';
+import {
+  CLOSED_AUTO_MERGE,
+  CLOSED_STATUS,
+  reopenButtonId,
+} from './dialog-values.js';
 import { holdFooterFocus } from './footer-focus.js';
 
 type Cell = (item: PullRequestItem) => HTMLElement | null;
@@ -50,8 +54,11 @@ export type BoardDialogPage = {
   offersAutoMerge: (item: PullRequestItem) => boolean;
   chrome: {
     status: (item: PullRequestItem) => DetailsChrome['status'];
-    option: (item: PullRequestItem) => DetailsChrome['option'];
+    // The per-pull-request auto-update switch, a row of the Automation card.
+    option: (item: PullRequestItem) => DetailsChrome['autoUpdate'];
     autoMerge: (item: PullRequestItem) => DetailsChrome['autoMerge'];
+    // The armed wait in words, for the Auto-merge row; null where none.
+    armedWords: (item: PullRequestItem) => string[] | null;
     inlineLines: (key: string) => HTMLElement | null;
     ownFailureLines: (item: PullRequestItem) => HTMLElement[];
   };
@@ -144,11 +151,14 @@ export function createBoardDialog(page: BoardDialogPage) {
       feedbackNode = lines ?? el('div', 'row-feedback');
       for (const line of own) feedbackNode.appendChild(line);
     }
+    const autoMerge = page.chrome.autoMerge(item);
+    const words = autoMerge ? page.chrome.armedWords(item) : null;
     return {
       status: page.chrome.status(item),
       feedback: feedbackNode,
-      option: page.chrome.option(item),
-      autoMerge: page.chrome.autoMerge(item),
+      option: null,
+      autoUpdate: page.chrome.option(item),
+      autoMerge: autoMerge && words ? { ...autoMerge, words } : autoMerge,
       menu: menuFromCells(
         page.footer.isSettled(item) ? [] : page.footer.menu(item),
       ),
@@ -187,7 +197,16 @@ export function createBoardDialog(page: BoardDialogPage) {
       stuck ? "Closed. It can't be reopened from here." : CLOSED_STATUS,
     );
     const lines = page.chrome.inlineLines(closed.key);
-    if (stuck) return { status, feedback: lines, option: null, actions: [] };
+    // Auto-merge is off with the pull request, and the card says so.
+    const autoMerge: DetailsChrome['autoMerge'] = {
+      on: false,
+      busy: false,
+      unavailable: CLOSED_AUTO_MERGE.reason,
+      words: [CLOSED_AUTO_MERGE.words],
+      press: () => {},
+    };
+    if (stuck)
+      return { status, feedback: lines, option: null, autoMerge, actions: [] };
     const button = buttonEl(
       'row-action reopen details-action-primary',
       closed.phase === 'reopening' ? 'Reopening…' : 'Reopen pull request',
@@ -199,7 +218,13 @@ export function createBoardDialog(page: BoardDialogPage) {
       if (closed.phase === 'closed') doReopen(closed);
     });
 
-    return { status, feedback: lines, option: null, actions: [button] };
+    return {
+      status,
+      feedback: lines,
+      option: null,
+      autoMerge,
+      actions: [button],
+    };
   }
 
   function doReopen(closed: ClosedInDialog) {
@@ -331,7 +356,7 @@ export function createBoardDialog(page: BoardDialogPage) {
       head?.attributes?.textContent,
       chrome.status?.outerHTML,
       chrome.feedback?.outerHTML,
-      chrome.option?.outerHTML,
+      chrome.autoUpdate?.outerHTML,
       JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
       // The ⋯ menu's items, so a queued or locked one redraws it.
       JSON.stringify(

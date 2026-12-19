@@ -144,4 +144,42 @@ describe('the dialog header', () => {
     const area = h.dialogStatus(pr()) as never as Element;
     expect(area.className).toBe('status-area status-area-stacked');
   });
+
+  const armed = () =>
+    ({
+      state: 'waiting',
+      icon: 'hourglass',
+      label: 'Waiting for CI',
+      detail: '',
+      tooltip: 'Auto-merge is waiting for checks to finish.',
+      showAgo: false,
+      countdown: false,
+    }) as never;
+
+  test('says the armed wait for the Automation card, not in the status block, where there is a switch', () => {
+    const h = header({
+      armedChipOf: armed,
+      hasAutoMergeSwitch: () => true,
+      statusModel: () => ({ stacked: false, earlier: null }) as never,
+    });
+    expect(h.armedWords(pr())).toEqual([
+      'Waiting for CI',
+      'Auto-merge is waiting for checks to finish.',
+    ]);
+    const area = h.dialogStatus(pr()) as never as Element;
+    expect(area.className).toBe('status-area');
+    expect(area.children).toEqual([]);
+  });
+
+  test('keeps the armed wait in the status block where no switch can show it', () => {
+    const h = header({ armedChipOf: armed, hasAutoMergeSwitch: () => false });
+    expect(h.armedWords(pr())).toBeNull();
+    const block = h.dialogStatus(pr()) as never as Element;
+    expect(block.className).toBe('details-auto-merge');
+  });
+
+  test('has no armed words when nothing is armed', () => {
+    const h = header({ hasAutoMergeSwitch: () => true });
+    expect(h.armedWords(pr())).toBeNull();
+  });
 });

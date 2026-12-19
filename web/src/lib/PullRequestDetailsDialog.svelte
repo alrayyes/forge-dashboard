@@ -61,10 +61,14 @@
   export type DetailsChrome = {
     status: HTMLElement | null;
     feedback: HTMLElement | null;
-    // The per-pull-request switch for automatic branch updates, above the
-    // footer; null where there is none to show.
+    // A field the footer area holds above its buttons, such as the comment of
+    // Close with a comment; null where there is none.
     option: HTMLElement | null;
-    // The auto-merge switch, drawn in the header; null where there is none.
+    // The per-pull-request switch for automatic branch updates, the second row
+    // of the Automation card (#7281); null where there is none to show.
+    autoUpdate?: HTMLElement | null;
+    // The auto-merge switch and its words, the first row of the Automation
+    // card; null where there is none.
     autoMerge?: DialogAutoMergeOffer | null;
     // Makes the header's state pill a menu; only the issue dialog has one.
     stateMenu?: StateMenu | null;
@@ -82,11 +86,12 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
-  import { AutoMergeButton } from "#lib/features/rows/index.js";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
   import type { ActionsMenu } from "#lib/features/details/actions-menu.js";
+  import { AutoMergeButton } from "#lib/features/rows/index.js";
   import {
+    AutomationCard,
     DetailsComments,
     DetailsDescription,
     DetailsHeader,
@@ -233,6 +238,8 @@
   let actionsHost = $state<HTMLElement>();
   let target = $state<DetailsTarget | null>(null);
   let autoMerge = $state.raw<DialogAutoMergeOffer | null>(null);
+  let hasAutoUpdate = $state(false);
+  let automationCard = $state<ReturnType<typeof AutomationCard>>();
   let stateMenu = $state.raw<StateMenu | null>(null);
   let actionsMenu = $state.raw<ActionsMenu>([]);
   let returnFocusId = "";
@@ -356,7 +363,8 @@
 
   // The option's host, so the page can tell where focus is before it redraws.
   export function optionElement(): HTMLElement | undefined {
-    return optionHost;
+    const update = automationCard?.updateElement();
+    return update?.contains(document.activeElement) ? update : optionHost;
   }
 
   // The footer area's host, so the page can tell where focus is before it
@@ -490,7 +498,14 @@
       ".details-auto-merge-switch",
     );
     autoMerge = chrome.autoMerge ?? null;
+    hasAutoUpdate = Boolean(chrome.autoUpdate);
     if (onSwitch && !autoMerge) focusClose();
+    // The card's own host exists once it has drawn, so draw it first.
+    flushSync();
+    const updateHost = automationCard?.updateElement();
+    updateHost?.replaceChildren(
+      ...(chrome.autoUpdate ? [chrome.autoUpdate] : []),
+    );
     statusHost?.replaceChildren(...(chrome.status ? [chrome.status] : []));
     if (statusHost) statusHost.hidden = chrome.status === null;
     feedbackHost?.replaceChildren(
@@ -602,6 +617,7 @@
     landOnRetry = false;
     target = item;
     autoMerge = null;
+    hasAutoUpdate = false;
     returnFocusId = triggerId;
     returnFocusFallbackId = fallbackFocusId;
     brokenAvatars = {};
@@ -1178,21 +1194,6 @@
   onpointerdown={warmReference}
   onfocusin={warmReference}
 >
-  {#snippet autoMergeControl()}
-    {#if autoMerge}
-      <div class="details-auto-merge-switch">
-        <AutoMergeButton
-          offer={autoMerge.note
-            ? { ...autoMerge, describedby: "dialog-auto-merge-note" }
-            : autoMerge}
-        />
-        {#if autoMerge.note}
-          <span id="dialog-auto-merge-note">{autoMerge.note}</span>
-        {/if}
-      </div>
-    {/if}
-  {/snippet}
-
   {#if target}
     <DetailsHeader
       {target}
@@ -1204,7 +1205,6 @@
       {mergedGlyph}
       {stateMenu}
       {actionsMenu}
-      controls={autoMerge ? autoMergeControl : undefined}
       onClose={() => dialogEl?.close()}
     />
   {/if}
@@ -1223,6 +1223,17 @@
   {:else if foundRelated}
     <RelatedBand band={foundRelated} />
   {/if}
+
+  {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
+    <AutoMergeButton {offer} />
+  {/snippet}
+
+  <AutomationCard
+    bind:this={automationCard}
+    {autoMerge}
+    {autoMergeSwitch}
+    hasUpdate={hasAutoUpdate}
+  />
 
   <!-- What the pull request is waiting on or blocked by, in words. -->
   <div class="details-status-block" bind:this={statusHost} hidden></div>
@@ -1465,18 +1476,6 @@
     flex: none;
     padding: 10px 18px 0;
   }
-  .details-auto-merge-switch {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 0.5rem;
-  }
-
-  .details-auto-merge-switch span[id] {
-    color: var(--ink-2);
-    font-size: 0.8125rem;
-  }
-
   .details-status-block[hidden],
   .details-option[hidden],
   .details-feedback[hidden] {

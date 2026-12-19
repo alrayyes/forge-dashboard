@@ -26,10 +26,7 @@ describe('the Update branches automatically page', () => {
 
   test('names the pop-up switch and its reset link', () => {
     const style = source('web/src/lib/features/actions/auto-update.ts');
-    for (const words of [
-      'Update this branch automatically',
-      "Use the repo's setting",
-    ]) {
+    for (const words of ['Auto-update', "Use the repo's setting"]) {
       expect(style).toContain(words);
       expect(flat).toContain(words);
     }

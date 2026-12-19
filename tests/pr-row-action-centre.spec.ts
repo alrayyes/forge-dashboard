@@ -1075,6 +1075,7 @@ for (const state of SAYS) {
     for (const words of state.says) await expect(dialog).toContainText(words);
     await expect(block).toBeVisible();
     const results = await new AxeBuilder({ page })
+      .include('.details-automation')
       .include('.details-status-block')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

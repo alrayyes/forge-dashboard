@@ -3,6 +3,7 @@
 // the image viewer, the header, the description, the comments and the board's
 // own dialog.
 
+export { default as AutomationCard } from './AutomationCard.svelte';
 export { createBoardDialog } from './board-dialog.js';
 export { createBoardFooterCells } from './board-footer-cells.js';
 export { closeSection } from './close-section.js';
