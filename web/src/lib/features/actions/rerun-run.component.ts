@@ -128,3 +128,20 @@ test('a queued rerun records the listed update time, not the clicked one', async
   await run.send(item, true);
   expect(run.state[key]).toMatchObject({ updatedAt: 't2' });
 });
+
+test("a refused rerun's failure line has no solid button", async () => {
+  const { run } = setUp(refuse);
+  await run.send(item, true);
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = 'var(--accent)';
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
+  const buttons = run
+    .failureLines(item)
+    .flatMap((line) => [...line.querySelectorAll<HTMLElement>('.row-action')]);
+  expect(buttons.map((b) => b.textContent)).toEqual(['Copy error', 'Dismiss']);
+  for (const b of buttons) {
+    expect(b.classList.contains('row-action-outlined')).toBe(true);
+    expect(getComputedStyle(b).backgroundColor).not.toBe(accent);
+  }
+});
