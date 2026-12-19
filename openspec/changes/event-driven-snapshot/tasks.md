@@ -81,10 +81,10 @@ each; their specs are written when the ticket starts.
       a thread opened again. A proven pull request comment dates its row from the
       delivery. Each comment fact also names the comment: its id, author, body,
       time, and kind. The conversation comments of a thread are held from them,
-      and a full read of the thread is compared with them by ids and count, and
-      recorded as `commentList` (#7908). Once `commentList` has twenty agreeing
-      comparisons of ids and count and none that differed (text and author are not
-      compared; the gap and webhook checks guard them), a kept-only read of an item opened
+      and a full read of the thread is compared with them by ids, count, author and
+      text, and recorded as `commentList` (#7908, #7941). Once `commentList` has
+      twenty agreeing comparisons and none that differed (the gap and webhook
+      checks guard the rest), a kept-only read of an item opened
       after the server started is answered with the held comments, and without
       `partial` (#7908). An edit of a comment never held keeps it partial.
       Left: show the other kinds, and mark what they don't state doubtful, once

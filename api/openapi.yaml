@@ -3774,12 +3774,14 @@ paths:
             delivery with no forge read: the description, and the state of an
             issue, with `partial` set and no `current`. The live read still
             fills in the comments, reactions and references. Once the record has
-            shown that the ids and the count of the comments held from
-            deliveries agreed with full reads of threads, and the item was
+            shown that the ids, the count, the author and the text of the comments
+            held from deliveries agreed with full reads of threads, and the item was
             opened after the server started, the answer also lists those
             comments and counts them, and `partial` is absent. The proof
-            covers the ids and the count only. The text and author come from
-            the deliveries, guarded by the webhook and gap checks. The
+            covers the ids, the count, the author and the text of each comment,
+            and a difference in any of them withdraws it, so an edit whose
+            delivery was missed stops the held answer at the next full read.
+            The webhook and gap checks guard the rest. The
             reactions, references and review comment count are still not read.
             A client must read `current`, not `partial`, to tell an answer
             served from deliveries from one made by a full read: `current` is
@@ -3908,12 +3910,14 @@ paths:
             delivery with no forge read: the description, and the state of an
             issue, with `partial` set and no `current`. The live read still
             fills in the comments, reactions and references. Once the record has
-            shown that the ids and the count of the comments held from
-            deliveries agreed with full reads of threads, and the item was
+            shown that the ids, the count, the author and the text of the comments
+            held from deliveries agreed with full reads of threads, and the item was
             opened after the server started, the answer also lists those
             comments and counts them, and `partial` is absent. The proof
-            covers the ids and the count only. The text and author come from
-            the deliveries, guarded by the webhook and gap checks. The
+            covers the ids, the count, the author and the text of each comment,
+            and a difference in any of them withdraws it, so an edit whose
+            delivery was missed stops the held answer at the next full read.
+            The webhook and gap checks guard the rest. The
             reactions, references and review comment count are still not read.
             A client must read `current`, not `partial`, to tell an answer
             served from deliveries from one made by a full read: `current` is
@@ -9468,10 +9472,10 @@ components:
             never set with it: the client reads live for the rest. Absent on any
             answer from a read, and where no delivery was held (after a restart,
             or on a forge that sends no such events). Also absent when the
-            comments were served from the ones held from deliveries. Their ids
-            and count were proven against full reads, their text and author come
-            from the deliveries, and the reactions, references and review
-            comment count are left for the live read. `partial` absent does not
+            comments were served from the ones held from deliveries. Their ids,
+            count, author and text were proven against full reads, and the
+            reactions, references and review comment count are left for the
+            live read. `partial` absent does not
             mean a full read was made: read `current` to tell.
         description:
           $ref: "#/components/schemas/DetailsBody"
@@ -9592,10 +9596,10 @@ components:
             never set with it: the client reads live for the rest. Absent on any
             answer from a read, and where no delivery was held (after a restart,
             or on a forge that sends no such events). Also absent when the
-            comments were served from the ones held from deliveries. Their ids
-            and count were proven against full reads, their text and author come
-            from the deliveries, and the reactions, references and review
-            comment count are left for the live read. `partial` absent does not
+            comments were served from the ones held from deliveries. Their ids,
+            count, author and text were proven against full reads, and the
+            reactions, references and review comment count are left for the
+            live read. `partial` absent does not
             mean a full read was made: read `current` to tell.
         kind:
           type: string
@@ -10753,7 +10757,7 @@ components:
             What was compared. Open-ended; today `commit`, `release`,
             `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`,
             `verdict`, `lastCommentAt`, `updatedAt`, `status`, `conclusion`,
-            `commentIds` and `commentCount`.
+            `commentIds`, `commentCount` and `commentBody`.
         differed:
           type: integer
           minimum: 1

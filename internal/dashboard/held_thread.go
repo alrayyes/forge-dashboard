@@ -10,7 +10,8 @@ import (
 
 // The conversation of a pull request or an issue, as the deliveries have said
 // it so far: each comment written, with its edits, less the ones deleted. A full
-// read of the thread is set against it, by the ids and the count, so the record
+// read of the thread is set against it, by the ids, the count and the author and
+// text of each comment, so the record
 // can say whether a list kept from deliveries is complete. Once it has shown
 // that often enough, the list is served in place of a forge read (#7908).
 //
@@ -20,12 +21,14 @@ import (
 // written since the server started, and never across a gap in the deliveries.
 
 // factCommentList counts the thread reads compared with the held comments. It is
-// a kind of its own, so it can't move what the time of a new comment proved.
+// a kind of its own, so it can't move what the time of a new comment proved. A
+// read counts once for the ids, once for the count and once for the text.
 const factCommentList FactKind = "commentList"
 
 const (
 	fieldCommentIDs   = "commentIds"
 	fieldCommentCount = "commentCount"
+	fieldCommentBody  = "commentBody"
 )
 
 // maxHeldThreads bounds the threads held, and maxHeldComments the comments held
@@ -134,9 +137,9 @@ func (t *heldThread) edit(c CommentFact, gone bool) {
 	t.written[c.ID] = held
 }
 
-// heldBefore is the ids held for row that were written from since until before,
-// sorted, and whether the thread is whole enough to compare.
-func (s *heldThreads) heldBetween(row detailsRow, since, before time.Time) ([]string, bool) {
+// heldBetween is the comments held for row that were written from since until
+// before, by id, and whether the thread is whole enough to compare.
+func (s *heldThreads) heldBetween(row detailsRow, since, before time.Time) (map[string]heldComment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -144,20 +147,60 @@ func (s *heldThreads) heldBetween(row detailsRow, since, before time.Time) ([]st
 	if t == nil {
 		return nil, true
 	}
-	var ids []string
+	held := map[string]heldComment{}
 	for id, c := range t.written {
 		if at := time.Unix(c.at, 0); !at.Before(since) && at.Before(before) {
-			ids = append(ids, id)
+			held[id] = c
 		}
 	}
-	slices.Sort(ids)
 
-	return ids, !t.overflowed
+	return held, !t.overflowed
+}
+
+// sameAuthor says a held login and a read login name the same account. A bot is
+// "dependabot[bot]" in a delivery and "dependabot" in a GraphQL read, so the
+// forge's bot suffix is set aside and case is ignored. A read with no author is
+// a deleted account, which a delivery calls "ghost".
+func sameAuthor(forge Forge, held, read string) bool {
+	if read == "" {
+		return held == "" || strings.EqualFold(held, "ghost")
+	}
+	if c, _ := CapabilitiesOf(forge); c.BotLoginSuffix != "" {
+		held, read = strings.TrimSuffix(strings.ToLower(held), c.BotLoginSuffix), strings.TrimSuffix(strings.ToLower(read), c.BotLoginSuffix)
+	}
+
+	return strings.EqualFold(held, read)
+}
+
+// textDiffers is the ids, sorted, of the comments both sides have whose author
+// or text is not the same. The held text is cut as a read cuts it, so a long
+// comment is compared by the same part of it.
+func textDiffers(forge Forge, held map[string]heldComment, read []DetailsComment) []string {
+	var differ []string
+	for _, c := range read {
+		h, ok := held[c.ID]
+		if !ok {
+			continue
+		}
+		text, _ := CapText(h.body, MaxDetailsBodyRunes)
+		login := ""
+		if c.Author != nil {
+			login = c.Author.Login
+		}
+		if text != c.Text || !sameAuthor(forge, h.author, login) {
+			differ = append(differ, c.ID)
+		}
+	}
+	slices.Sort(differ)
+
+	return differ
 }
 
 // CompareThread sets a full read of a thread, one that began at start, against
-// the comments held from deliveries, by their ids and by their count, and
-// records both in the ledger under their own kind. A read the forge cut short, a
+// the comments held from deliveries, by their ids, by their count and by the
+// author and text of each comment both have, and records the three in the
+// ledger under their own kind. The text is recorded as the ids that differ,
+// never the text itself. A read the forge cut short, a
 // read that began when the webhooks didn't work or a gap in them has been seen
 // since the server started says nothing. A comment written before the server
 // started was never delivered to it, and one written within the read lag before
@@ -168,26 +211,35 @@ func (a *Aggregator) CompareThread(forge Forge, repo string, number int, start R
 		return
 	}
 	before := start.Began.Add(-detailsReadLag)
-	held, whole := a.threads.heldBetween(detailsRow{forge, repo, number}, a.started, before)
+	heldBy, whole := a.threads.heldBetween(detailsRow{forge, repo, number}, a.started, before)
 	if !whole {
 		return
 	}
+	held := make([]string, 0, len(heldBy))
+	for id := range heldBy {
+		held = append(held, id)
+	}
+	slices.Sort(held)
 	var read []string
+	var compared []DetailsComment
 	for _, c := range comments {
 		at, err := time.Parse(time.RFC3339, c.CreatedAt)
 		if err != nil || at.Before(a.started) || !at.Before(before) {
 			continue
 		}
 		read = append(read, c.ID)
+		compared = append(compared, c)
 	}
 	slices.Sort(read)
 	if len(held) == 0 && len(read) == 0 {
 		return
 	}
+	differ := textDiffers(forge, heldBy, compared)
 	fact := Fact{Kind: FactComment, Forge: forge, Repo: repo, Number: number}
 	a.recordComparisons([]Comparison{
 		{Fact: fact, Number: number, Field: fieldCommentIDs, Stated: listIDs(held), Read: listIDs(read), Differs: !slices.Equal(held, read)},
 		{Fact: fact, Number: number, Field: fieldCommentCount, Stated: strconv.Itoa(len(held)), Read: strconv.Itoa(len(read)), Differs: len(held) != len(read)},
+		{Fact: fact, Number: number, Field: fieldCommentBody, Stated: "", Read: listIDs(differ), Differs: len(differ) > 0},
 	})
 	a.comparisons.flush()
 }
@@ -205,13 +257,13 @@ func listIDs(ids []string) string {
 
 // HeldComments is the conversation of a pull request or issue as the deliveries
 // wrote it, served in place of a forge read. It is given only when the record
-// shows the ids and count of lists kept from deliveries agree with full reads
-// (the text and author are not compared; trustedAgreements agreeing
-// comparisons of commentList and none that differed), the repository's webhook
-// works and has had no gap since the server started, and the item was opened
-// after it started, so no comment came before the first delivery. A thread an
-// edit named a comment of that isn't held, or that outgrew its room, is not
-// given: the answer stays partial and the one live read fills it.
+// shows that lists kept from deliveries agree with full reads in the ids, count,
+// author and text of their comments (trustedAgreements agreeing comparisons of
+// commentList and none that differed), the repository's webhook works and has
+// had no gap since the server started, and the item was opened after it
+// started, so no comment came before the first delivery. A thread an edit named
+// a comment of that isn't held, or that outgrew its room, is not given: the
+// answer stays partial and the one live read fills it.
 func (a *Aggregator) HeldComments(forge Forge, repo string, row ItemKindRow, number int) ([]DetailsComment, bool) {
 	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
 		return nil, false
