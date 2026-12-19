@@ -714,9 +714,15 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
 
     const row = page.locator('#pr-rows .row').first();
     const footer = await openFooter(row);
+    // Update branch sits beside the Behind chip, not in the footer (#7280).
+    await expect(
+      row.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+      }),
+    ).toBeVisible();
     await expect(
       footer.getByRole('button', { name: 'Update branch' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       footer.getByRole('button', { name: 'Dependabot: Recreate' }),
     ).toBeVisible();

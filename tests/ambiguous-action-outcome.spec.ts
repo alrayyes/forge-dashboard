@@ -81,9 +81,8 @@ async function clickAutoMerge(page: Page) {
 }
 
 async function clickUpdate(page: Page) {
-  await viaActionsDialog(row(page), async (footer) => {
-    await footer.getByRole('button', { name: 'Update branch' }).click();
-  });
+  // Beside the Behind chip on the row (#7280).
+  await row(page).getByRole('button', { name: 'Update branch' }).click();
 }
 
 test.describe('an action request that got no answer', () => {

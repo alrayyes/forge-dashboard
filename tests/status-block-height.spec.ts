@@ -108,7 +108,7 @@ for (const width of [800, 1000]) {
       await expect(row.locator('.merge-pill.conflicting')).toBeVisible();
     });
 
-    test('Update branch keeps its 30px target in the action column, and a behind row has the chip, no block', async ({
+    test('Update branch keeps its 30px target beside the chip, and a behind row has the chip, no block', async ({
       page,
     }) => {
       await open(page, width);
@@ -116,7 +116,7 @@ for (const width of [800, 1000]) {
       await expect(row.locator('.status-area')).toHaveCount(0);
       await expect(row.locator('.merge-pill.behind')).toBeVisible();
       const btn = await row
-        .locator('.row-action-bar')
+        .locator('.behind-widget')
         .getByRole('button', { name: 'Update branch' })
         .boundingBox();
       expect(btn!.height).toBeGreaterThanOrEqual(30);

@@ -119,10 +119,8 @@ const ACTIONS: {
     name: 'Update branch',
     endpoint: 'update-branch',
     action: 'update-branch',
-    start: (row) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer.getByRole('button', { name: 'Update branch' }).click();
-      }),
+    // Beside the Behind chip on the row (#7280), no longer in the pop-up.
+    start: (row) => row.getByRole('button', { name: 'Update branch' }).click(),
   },
   {
     name: 'Enable auto-merge',

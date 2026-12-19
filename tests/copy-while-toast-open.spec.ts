@@ -59,10 +59,9 @@ const ACTIONS = [
   {
     name: 'Update branch',
     endpoint: 'update-branch',
+    // Beside the Behind chip on the row (#7280), no longer in the pop-up.
     start: (row: ReturnType<Page['locator']>) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer.getByRole('button', { name: 'Update branch' }).click();
-      }),
+      row.getByRole('button', { name: 'Update branch' }).click(),
   },
   {
     name: 'Merge',

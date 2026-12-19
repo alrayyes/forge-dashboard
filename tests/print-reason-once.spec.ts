@@ -162,16 +162,18 @@ for (const scheme of ['light', 'dark'] as const) {
         await expectNoHoverOnly(dialog);
 
         // The locked buttons stay, and the printed block is their reason.
-        for (const name of ['Merge', 'Update branch']) {
-          const button = actionsFooter(dialog).getByRole('button', {
-            name,
-            exact: true,
-          });
-          await expect(button).toHaveAttribute('aria-disabled', 'true');
-          await expect(button).toHaveAccessibleDescription(
-            new RegExp(`Merge conflict.*${CONFLICT_NEXT}`),
-          );
-        }
+        const merge = actionsFooter(dialog).getByRole('button', {
+          name: 'Merge',
+          exact: true,
+        });
+        await expect(merge).toHaveAttribute('aria-disabled', 'true');
+        await expect(merge).toHaveAccessibleDescription(
+          new RegExp(`Merge conflict.*${CONFLICT_NEXT}`),
+        );
+        // No update widget on a conflict (#7280).
+        await expect(
+          dialog.getByRole('button', { name: 'Update branch' }),
+        ).toHaveCount(0);
         expect((await axe(page)).violations).toEqual([]);
       });
 
@@ -222,11 +224,19 @@ for (const scheme of ['light', 'dark'] as const) {
         const dialog = await openActionsDialog(r);
         await expect(dialog.locator('.merge-where')).toBeVisible();
         await expectNoHoverOnly(dialog);
-        for (const name of ['Merge', 'Update branch']) {
-          await expect(
-            actionsFooter(dialog).getByRole('button', { name, exact: true }),
-          ).toHaveAccessibleDescription(/No merge or update has been refused/);
-        }
+        await expect(
+          actionsFooter(dialog).getByRole('button', {
+            name: 'Merge',
+            exact: true,
+          }),
+        ).toHaveAccessibleDescription(/No merge or update has been refused/);
+        // The Update beside the pill is described by the same printed words.
+        await expect(
+          dialog.getByRole('button', { name: 'Update branch', exact: true }),
+        ).toHaveAccessibleDescription(/No merge or update has been refused/);
+        await expect(
+          actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
+        ).toHaveCount(0);
         expect((await axe(page)).violations).toEqual([]);
       });
     });

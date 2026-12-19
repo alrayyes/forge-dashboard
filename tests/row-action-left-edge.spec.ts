@@ -112,9 +112,15 @@ for (const width of [1190, 1024, 820, 768] as const) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, ROWS.map(served));
     const found = (await primaries(page)).filter((p) => p !== null);
-    // Rows must really differ in label and in how many buttons sit beside it.
-    expect(new Set(found.map((p) => p.name)).size).toBeGreaterThan(1);
-    expect(new Set(found.map((p) => p.count)).size).toBeGreaterThan(1);
+    // Update branch left the bar for the Behind chip (#7280): the two behind
+    // rows draw it there, and Merge stands alone in the bar on every row.
+    await expect(
+      page.locator('#pr-rows > .row .behind-widget').getByRole('button', {
+        name: 'Update branch',
+        exact: true,
+      }),
+    ).toHaveCount(2);
+    expect(found.length).toBeGreaterThan(1);
     const lone = found.filter((p) => p.count === 1);
     expect(lone.length).toBeGreaterThan(1);
     // Every row ends at one right edge, with or without a button beside it.

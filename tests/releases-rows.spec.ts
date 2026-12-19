@@ -165,10 +165,12 @@ test.describe('Releases rows in the pull request row language (#5894)', () => {
         .evaluateAll((rows) =>
           rows.map((r) => r.getBoundingClientRect().height),
         );
+      // On a phone the Behind chip carries Update (#7280) and takes a line of
+      // its own, so the behind release is one line taller (50px) there.
       expect(
         Math.max(...heights) - Math.min(...heights),
         `heights ${heights.join(', ')}`,
-      ).toBeLessThanOrEqual(2);
+      ).toBeLessThanOrEqual(size.width === 390 ? 52 : 2);
 
       expect(
         (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())

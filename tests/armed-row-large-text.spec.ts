@@ -130,10 +130,19 @@ for (const [name, pr] of CASES) {
     // The pressed toggle says a plain wait, so only a stopped row keeps words
     // beside it (#5886).
     const words = (await row.evaluate(measure)).words;
-    if (name.includes('Update branch'))
-      await expect(
-        row.getByRole('button', { name: 'Update branch', exact: true }),
-      ).toBeInViewport({ ratio: 1 });
+    if (name.includes('Update branch')) {
+      // The Behind chip's button (#7280): whole inside the card, sideways too.
+      const update = row.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+        exact: true,
+      });
+      await update.scrollIntoViewIfNeeded();
+      await expect(update).toBeInViewport({ ratio: 1 });
+      const box = (await update.boundingBox())!;
+      const card = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(card.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    }
     if (name === 'stopped') expect(words).toBeGreaterThan(0);
     else expect(words).toBe(0);
   });

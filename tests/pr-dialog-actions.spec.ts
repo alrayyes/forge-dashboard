@@ -191,6 +191,12 @@ async function push(page: Page, prs: Record<string, unknown>[]) {
 
 const row = (page: Page) => page.locator('#pr-rows .row').first();
 const footer = (dialog: Locator) => dialog.locator('.details-footer');
+// Update branch is the Behind chip's button, beside the status (#7280), not a
+// footer action.
+const widgetOf = (dialog: Locator) =>
+  dialog
+    .locator('.behind-widget')
+    .getByRole('button', { name: 'Update branch', exact: true });
 const footerButtons = (dialog: Locator) =>
   footer(dialog).locator('.details-actions button');
 
@@ -256,7 +262,7 @@ test.describe('the dialog footer offers every action of the row (every type)', (
   ];
 
   for (const c of cases) {
-    test(`${c.action}: the footer offers "${c.button}" and sends the row's request`, async ({
+    test(`${c.action}: the dialog offers "${c.button}" and sends the row's request`, async ({
       page,
     }) => {
       const state = await start(page, [
@@ -272,10 +278,14 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       // The Renovate rebase sits in the ⋯ menu beside Close (#7282).
       const inMenu = c.button === 'Renovate: Rebase';
       if (inMenu) await openMoreActions(page);
-      const button = (inMenu ? page : footer(dialog)).getByRole(
-        inMenu ? 'menuitem' : 'button',
-        { name: c.button, exact: true },
-      );
+      // Update branch is the Behind chip's button (#7280), not the footer's.
+      const button =
+        c.action === 'update_branch'
+          ? widgetOf(dialog)
+          : (inMenu ? page : footer(dialog)).getByRole(
+              inMenu ? 'menuitem' : 'button',
+              { name: c.button, exact: true },
+            );
       await expect(button).toBeVisible();
       await expect(button).toBeEnabled();
 
@@ -365,7 +375,9 @@ test.describe('the footer order', () => {
     const list = await names(footerButtons(dialog));
     expect(list[0]).toBe('Merge');
     expect(list[list.length - 1]).toBe('Close pull request');
-    expect(list).toContain('Update branch');
+    // Update branch is the Behind chip's, not a footer action (#7280).
+    expect(list).not.toContain('Update branch');
+    await expect(widgetOf(dialog)).toBeVisible();
     await expect(autoMergeSwitch(page)).toBeVisible();
 
     // Away from the corner a dialog's own Close is looked for (#6182).
@@ -586,9 +598,7 @@ test.describe('a failure in the dialog', () => {
       },
     );
     const dialog = await openActionsDialog(row(page));
-    await footer(dialog)
-      .getByRole('button', { name: 'Update branch', exact: true })
-      .click();
+    await widgetOf(dialog).click();
 
     const line = dialog.locator('.details-feedback .row-feedback-line');
     await expect(line).toContainText('Failed');
@@ -599,10 +609,7 @@ test.describe('a failure in the dialog', () => {
     await expect(dialog).not.toContainText('POST /repos');
 
     // The footer still works: the same request goes out again.
-    const again = footer(dialog).getByRole('button', {
-      name: 'Update branch',
-      exact: true,
-    });
+    const again = widgetOf(dialog);
     await expect(again).toBeEnabled();
     await again.click();
     await expect.poll(() => state.posted.length).toBe(2);
@@ -754,9 +761,7 @@ test.describe('ids and focus', () => {
       }),
     ]);
     const dialog = await openActionsDialog(row(page));
-    await footer(dialog)
-      .getByRole('button', { name: 'Update branch', exact: true })
-      .click();
+    await widgetOf(dialog).click();
     await expect.poll(() => state.posted.length).toBe(1);
     // The footer was drawn again; focus is still on a control in the dialog,
     // not dropped to the page.
@@ -782,7 +787,9 @@ test.describe('the footer follows its pull request', () => {
     await start(page, [before]);
     const dialog = await openActionsDialog(row(page));
     await expect(
-      footer(dialog).getByRole('button', { name: 'Update branch' }),
+      dialog.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+      }),
     ).toBeVisible();
 
     await push(page, [
@@ -795,7 +802,7 @@ test.describe('the footer follows its pull request', () => {
       }),
     ]);
     await expect(
-      footer(dialog).getByRole('button', { name: 'Update branch' }),
+      dialog.getByRole('button', { name: 'Update branch' }),
     ).toHaveCount(0);
     expect((await names(footerButtons(dialog)))[0]).toBe('Merge');
     await expect(dialog).toBeVisible();
@@ -907,10 +914,7 @@ for (const scheme of ['light', 'dark'] as const) {
       name: 'Merge',
       exact: true,
     });
-    const update = footer(dialog).getByRole('button', {
-      name: 'Update branch',
-      exact: true,
-    });
+    const update = widgetOf(dialog);
     await expect
       .poll(async () => {
         const [locked, live] = [await style(merge), await style(update)];
@@ -985,9 +989,7 @@ test.describe('what is said to a screen reader inside the dialog', () => {
     ]);
     const dialog = await openActionsDialog(row(page));
     await listen(page);
-    await footer(dialog)
-      .getByRole('button', { name: 'Update branch', exact: true })
-      .click();
+    await widgetOf(dialog).click();
     await expect.poll(() => said(page)).toHaveLength(1);
     await page.waitForTimeout(500);
     expect(await said(page)).toHaveLength(1);
@@ -1013,9 +1015,7 @@ test.describe('what is said to a screen reader inside the dialog', () => {
     );
     const dialog = await openActionsDialog(row(page));
     await listen(page);
-    await footer(dialog)
-      .getByRole('button', { name: 'Update branch', exact: true })
-      .click();
+    await widgetOf(dialog).click();
     await expect(dialog.locator('.row-feedback-line')).toContainText('Failed');
     await expect.poll(() => said(page)).toHaveLength(1);
     await page.waitForTimeout(500);
@@ -1080,7 +1080,9 @@ test.describe('the footer across rebuilds', () => {
       }),
     ]);
     await expect(
-      footer(dialog).getByRole('button', { name: 'Update branch' }),
+      dialog.locator('.behind-widget').getByRole('button', {
+        name: 'Update branch',
+      }),
     ).toBeVisible();
     await expect(auto).toBeFocused();
   });
@@ -1167,9 +1169,7 @@ test(`has no axe-core violations in the open dialog (light and dark, every width
 
         const dialog = await openActionsDialog(row(page));
 
-        await footer(dialog)
-          .getByRole('button', { name: 'Update branch', exact: true })
-          .click();
+        await widgetOf(dialog).click();
 
         await expect(
           dialog.locator('.details-feedback .row-feedback-line'),

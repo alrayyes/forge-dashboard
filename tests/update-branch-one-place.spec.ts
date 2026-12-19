@@ -113,7 +113,7 @@ for (const scheme of ['light', 'dark'] as const) {
       test.use({ colorScheme: scheme });
 
       // "One look" means one look apart from the outlined modifier (#6851).
-      test('is in the action column, never in the note, one look on every row', async ({
+      test('is beside the Behind chip, never in the note, one look on every row', async ({
         page,
       }) => {
         await open(page, width);
@@ -127,11 +127,17 @@ for (const scheme of ['light', 'dark'] as const) {
           // The note holds words only.
           await expect(row.locator('.status-area button')).toHaveCount(0);
           await expect(
-            row.locator('.status-cell > .row-action-bar').getByRole('button', {
+            row.locator('.behind-widget').getByRole('button', {
               name: 'Update branch',
               exact: true,
             }),
           ).toHaveCount(1);
+          await expect(
+            row.locator('.row-action-bar').getByRole('button', {
+              name: 'Update branch',
+              exact: true,
+            }),
+          ).toHaveCount(0);
           shapes.push({
             // The same button everywhere, but for the fill: outlined beside a
             // live Merge, solid alone (#6851, one-solid-per-row.spec.ts).
@@ -166,10 +172,10 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(
             conflict.locator('.merge-pill.conflicting'),
           ).toBeVisible();
-          // The behind row keeps its action column with Update branch in it.
-          await expect(
-            noted.locator('.row-action-bar .row-action'),
-          ).toHaveCount(1);
+          // The behind row keeps its Update branch, beside the chip.
+          await expect(noted.locator('.behind-widget .row-action')).toHaveCount(
+            1,
+          );
         });
       }
     });

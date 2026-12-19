@@ -101,8 +101,13 @@ test.describe('an armed pull request that is behind (#3428)', () => {
 
     const dialog = await openActionsDialog(row(page));
     await expect(
-      actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
+      dialog
+        .locator('.behind-widget')
+        .getByRole('button', { name: 'Update branch' }),
     ).toBeVisible();
+    await expect(
+      actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
+    ).toHaveCount(0);
   });
 
   test('where the repo does not require it, being behind is not blamed and the cancelled run is named', async ({
@@ -381,7 +386,7 @@ test('a behind stacked child says so by its button, armed or not (#6339)', async
 
 // #6429: the toggle is left of the row's button, armed or not, so two rows
 // never put the pair in opposite order.
-test('the Auto-merge switch comes before Update branch, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
+test('the Auto-merge switch and the Behind chip Update branch keep their cells, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
   page,
 }) => {
   const unarmed = {
@@ -408,16 +413,21 @@ test('the Auto-merge switch comes before Update branch, armed or not, on a phone
       });
       await expect(update, where).toBeVisible();
 
-      // Side by side, or stacked where the column is too narrow for both.
-      const first = (await toggle.boundingBox())!;
-      const second = (await update.boundingBox())!;
-      if (Math.abs(first.y - second.y) < first.height / 2)
-        expect(first.x, where).toBeLessThan(second.x);
-      else expect(first.y, where).toBeLessThan(second.y);
-
-      await toggle.focus();
-      await page.keyboard.press('Tab');
-      await expect(update, where).toBeFocused();
+      // Update branch is the Behind chip's button (#7280) and the switch is
+      // the action column's: two cells, never in the other's place.
+      await expect(
+        row(page).locator('.behind-widget').getByRole('button', {
+          name: 'Update branch',
+          exact: true,
+        }),
+        where,
+      ).toBeVisible();
+      await expect(
+        row(page).locator('.row-action-bar').getByRole('switch', {
+          name: 'Auto-merge',
+        }),
+        where,
+      ).toBeVisible();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
