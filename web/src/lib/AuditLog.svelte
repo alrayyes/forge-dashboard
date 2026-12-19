@@ -30,11 +30,23 @@
   import { dashboardRead } from "./dashboard-read.svelte";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
-  import { catchItemLinks, type TrackedRepo } from "./in-app-links";
+  import {
+    catchItemLinks,
+    nameLink,
+    openPastPopup,
+    type TrackedRepo,
+  } from "./in-app-links";
+  import { isPlainClick } from "./plain-click";
   import LiveControl from "./LiveControl.svelte";
   import RepoCombobox from "./RepoCombobox.svelte";
   import AuditEventDialog from "./AuditEventDialog.svelte";
-  import { resultsJson } from "./audit-event-dialog";
+  import {
+    checksTargetOf,
+    resultsJson,
+    type ChecksTarget,
+  } from "./audit-event-dialog";
+  import PipelineDialog from "./PipelineDialog.svelte";
+  import { pipelineTarget } from "./pipeline-target";
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
   import Tabs from "./Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "./time.svelte";
@@ -395,6 +407,7 @@
         href: "",
         forge,
         link: false,
+        checks: null,
       };
     }
     const number = e.attrs?.number;
@@ -410,7 +423,30 @@
       href: base ? (number ? `${base}/issues/${number}` : base) : "",
       forge: forge || tracked?.forge || "",
       link: !!base,
+      // An event about a run opens that pull request's checks.
+      checks: base ? checksTargetOf(e) : null,
     };
+  }
+
+  let pipeline = $state<PipelineDialog>();
+
+  // A plain click on a run's target opens the checks here, past the event
+  // dialog it was clicked in. Any other click still goes to the forge.
+  function openChecks(ev: MouseEvent, checks: ChecksTarget) {
+    if (!isPlainClick(ev)) return;
+    const anchor = ev.currentTarget as HTMLAnchorElement;
+    ev.preventDefault();
+    nameLink(anchor);
+    openPastPopup(anchor, (from) =>
+      pipeline?.open({
+        ...pipelineTarget({
+          forge: checks.forge,
+          fullName: checks.repo,
+          number: checks.number,
+        }),
+        opener: document.getElementById(from) ?? anchor,
+      }),
+    );
   }
 
   function eventWords(e: ServerEvent) {
@@ -1076,7 +1112,17 @@
     </span>
   {/if}
   {#if target.link}
-    <a href={target.href}>{target.text}</a>
+    <!-- A run's target opens the checks: the rule for forge links leaves it
+      to openChecks. -->
+    <a
+      href={target.href}
+      data-forge-link={target.checks ? "" : undefined}
+      onclick={target.checks
+        ? (ev) => openChecks(ev, target.checks!)
+        : undefined}
+    >
+      {target.text}
+    </a>
   {:else if target.text}
     <span class:muted={!e.attrs?.repo}>{target.text}</span>
   {/if}
@@ -1162,9 +1208,12 @@
   {zone}
   heading={(e) => eventWords(e).label}
   targetOf={(e) => targetOf(e)}
+  {openChecks}
   copy={(e) => copyText(JSON.stringify(e, null, 2), e.id)}
   copiedKey={copied}
 />
+
+<PipelineDialog bind:this={pipeline} />
 
 <PullRequestDetailsDialog
   bind:this={dialog}

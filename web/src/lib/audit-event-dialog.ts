@@ -143,3 +143,18 @@ export function resultsJson(
     2,
   );
 }
+
+export interface ChecksTarget {
+  forge: string;
+  repo: string;
+  number: number;
+  run: number;
+}
+
+/** The checks an event with a run opens: the pull request the run belongs to. */
+export function checksTargetOf(e: ServerEvent): ChecksTarget | null {
+  const { forge, repo, number, run } = e.attrs ?? {};
+  if (!forge || !repo || !run || !number) return null;
+  if (!/^[0-9]+$/.test(run) || !/^[0-9]+$/.test(number)) return null;
+  return { forge, repo, number: Number(number), run: Number(run) };
+}

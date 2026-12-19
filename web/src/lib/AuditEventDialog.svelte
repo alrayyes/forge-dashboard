@@ -5,24 +5,32 @@
   // the item's forge page; the page's link rule (#7205) closes this dialog and
   // opens the pull request dialog in its place.
   import type { Schema } from "./data/api";
-  import { eventSections } from "./audit-event-dialog";
+  import { eventSections, type ChecksTarget } from "./audit-event-dialog";
   import { outcomeView, utcOffset } from "./audit-log-view";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
   import { formatClock } from "./time.svelte";
 
   type ServerEvent = Schema<"ServerEvent">;
-  type Target = { text: string; href: string; forge: string; link: boolean };
+  type Target = {
+    text: string;
+    href: string;
+    forge: string;
+    link: boolean;
+    checks: ChecksTarget | null;
+  };
 
   let {
     zone,
     heading,
     targetOf,
+    openChecks,
     copy,
     copiedKey,
   }: {
     zone: string;
     heading: (e: ServerEvent) => string;
     targetOf: (e: ServerEvent) => Target;
+    openChecks: (ev: MouseEvent, checks: ChecksTarget) => void;
     copy: (e: ServerEvent) => void;
     copiedKey: number | "all" | null;
   } = $props();
@@ -134,7 +142,15 @@
       {#if target?.text}
         <p class="ae-target">
           {#if target.link}
-            <a href={target.href}>{target.text}</a>
+            <a
+              href={target.href}
+              data-forge-link={target.checks ? "" : undefined}
+              onclick={target.checks
+                ? (ev) => openChecks(ev, target.checks!)
+                : undefined}
+            >
+              {target.text}
+            </a>
           {:else}
             {target.text}
           {/if}

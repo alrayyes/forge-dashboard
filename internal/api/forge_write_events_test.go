@@ -17,6 +17,12 @@ import (
 // going to the sink it returns.
 func cancelRunWithEvents(t *testing.T, cancelErr error) []serverevent.Event {
 	t.Helper()
+
+	return cancelRunBodyWithEvents(t, cancelErr, cancelBody)
+}
+
+func cancelRunBodyWithEvents(t *testing.T, cancelErr error, body string) []serverevent.Event {
+	t.Helper()
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	src := &cancelSource{err: cancelErr}
 	src.health = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}
@@ -34,7 +40,7 @@ func cancelRunWithEvents(t *testing.T, cancelErr error) []serverevent.Event {
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
-	postCancelRun(t, srv.URL, cookie, cancelBody)
+	postCancelRun(t, srv.URL, cookie, body)
 
 	return forgeCallEvents(sink)
 }
@@ -64,6 +70,15 @@ func TestForgeWrites_TheEventNamesTheOperationTheForgeAndTheRepository(t *testin
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, map[string]string{"forge": "github", "repo": "alrayyes/a", "run": "77", "initiator": "user"}, calls[0].Attrs)
+}
+
+func TestForgeWrites_ACancelMadeFromAPullRequestNamesItsNumber(t *testing.T) {
+	t.Parallel()
+
+	calls := cancelRunBodyWithEvents(t, nil, `{"forge":"github","fullName":"alrayyes/a","runId":77,"number":12}`)
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, map[string]string{"forge": "github", "repo": "alrayyes/a", "number": "12", "run": "77", "initiator": "user"}, calls[0].Attrs)
 }
 
 func TestForgeWrites_TheEventNeverHoldsTheForgesErrorText(t *testing.T) {

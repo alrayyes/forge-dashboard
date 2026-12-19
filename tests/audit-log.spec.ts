@@ -50,6 +50,8 @@ async function serve(
   forge = [forgeCall(1), forgeCall(2)],
   requests = [request(1), request(2)],
   facets: ((q: URLSearchParams) => unknown) | null = null,
+  // What the pull request dialog's read answers: open, merged or closed.
+  pullState = 'open',
 ) {
   const asked: URLSearchParams[] = [];
   // The filter counts: refused (400) unless a test gives them, so the pills of
@@ -133,7 +135,21 @@ async function serve(
             releaseNotes: null,
           }),
         }),
-        state: 'open',
+        ...(pullState === 'open'
+          ? { state: 'open' }
+          : {
+              // A pull request that is over reads as closed, merged or not;
+              // the pull request inside says which.
+              kind: 'pullRequest',
+              state: 'closed',
+              pullRequest: {
+                reviewCommentCount: 0,
+                reviewCommentsTruncated: false,
+                title: `A ${pullState} change`,
+                state: pullState,
+                author: null,
+              },
+            }),
       }),
     }),
   );
@@ -345,6 +361,100 @@ test.describe('the audit log (#7472)', () => {
       .click();
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(page.locator('dialog.ae-dialog[open]')).toHaveCount(0);
+  });
+
+  // The target of an event about a pull request that is over opens its dialog
+  // as well as an open one does (#7073).
+  for (const state of ['merged', 'closed']) {
+    test(`the target of an event about a ${state} pull request opens its dialog`, async ({
+      page,
+    }) => {
+      await serve(page, [forgeCall(1), forgeCall(2)], [], null, state);
+      await open(page);
+      await page
+        .getByRole('button', { name: /^Open event/ })
+        .first()
+        .click();
+      await page
+        .locator('dialog.ae-dialog[open]')
+        .getByRole('link', { name: `${TRACKED}#1` })
+        .click();
+      const details = page.locator('dialog[open]:not(.ae-dialog)');
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await expect(details).toContainText(`A ${state} change`);
+      await expect(
+        details.getByText(state === 'merged' ? 'Merged' : 'Closed', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(details).toContainText(`${TRACKED}`);
+    });
+  }
+
+  test('a cancelled run opens the checks of its pull request, from the event dialog and the row', async ({
+    page,
+  }) => {
+    const cancel = forgeCall(1, {
+      subject: 'cancel_run',
+      attrs: {
+        forge: 'github',
+        repo: TRACKED,
+        number: '1',
+        run: '9001',
+        initiator: 'user',
+      },
+    });
+    await serve(page, [cancel], []);
+    await open(page);
+    const checks = page.getByRole('dialog', { name: 'Pipeline checks' });
+
+    await page
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .first()
+      .click();
+    await expect(checks).toBeVisible();
+    await expect(checks).toContainText(`${TRACKED}#1`);
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await page
+      .getByRole('button', { name: /^Open event/ })
+      .first()
+      .click();
+    await page
+      .locator('dialog.ae-dialog[open]')
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .click();
+    await expect(checks).toBeVisible();
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+  });
+
+  test('a modified click on the target of a cancelled run still follows the forge link', async ({
+    page,
+  }) => {
+    await serve(
+      page,
+      [
+        forgeCall(1, {
+          subject: 'cancel_run',
+          attrs: {
+            forge: 'github',
+            repo: TRACKED,
+            number: '1',
+            run: '9001',
+            initiator: 'user',
+          },
+        }),
+      ],
+      [],
+    );
+    await open(page);
+    const link = page.getByRole('link', { name: `${TRACKED}#1` }).first();
+    await expect(link).toHaveAttribute('href', `${TRACKED_URL}/issues/1`);
+    const popup = page.context().waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    await popup;
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   for (const size of [1280, 768, 390]) {

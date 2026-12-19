@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { eventSections, resultsJson } from './audit-event-dialog';
+import {
+  checksTargetOf,
+  eventSections,
+  resultsJson,
+} from './audit-event-dialog';
 
 const fmt = { time: '2026-12-12 10:14:03 +01:00' };
 
@@ -113,5 +117,48 @@ describe('resultsJson', () => {
     });
     expect(out.cut).toBe(true);
     expect(out.events.map((e: { id: number }) => e.id)).toEqual([7, 9]);
+  });
+});
+
+describe('checksTargetOf', () => {
+  const cancel = {
+    ...merge,
+    subject: 'cancel_run',
+    attrs: { ...merge.attrs, run: '9001' },
+  };
+
+  test('an event with a run on a pull request names the checks to open', () => {
+    expect(checksTargetOf(cancel)).toEqual({
+      forge: 'github',
+      repo: 'octo-demo/widgets',
+      number: 42,
+      run: 9001,
+    });
+  });
+
+  test('an event with no run opens no checks', () => {
+    expect(checksTargetOf(merge)).toBeNull();
+  });
+
+  test('a run with no pull request number opens no checks', () => {
+    const { number: _n, ...attrs } = cancel.attrs;
+    expect(checksTargetOf({ ...cancel, attrs })).toBeNull();
+  });
+
+  test('a run with no repository opens no checks', () => {
+    const { repo: _r, ...attrs } = cancel.attrs;
+    expect(checksTargetOf({ ...cancel, attrs })).toBeNull();
+  });
+
+  test('a number that is not a whole number opens no checks', () => {
+    expect(
+      checksTargetOf({ ...cancel, attrs: { ...cancel.attrs, number: '4x' } }),
+    ).toBeNull();
+  });
+
+  test('a run that is not a whole number opens no checks', () => {
+    expect(
+      checksTargetOf({ ...cancel, attrs: { ...cancel.attrs, run: 'x1' } }),
+    ).toBeNull();
   });
 });
