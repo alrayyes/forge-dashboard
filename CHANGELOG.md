@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.70.0](https://github.com/alrayyes/forge-dashboard/compare/v18.69.1...v18.70.0) (2026-12-19)
+
+
+### Features
+
+* log every branch check-status change with its source ([#7924](https://github.com/alrayyes/forge-dashboard/issues/7924)) ([c6246b2](https://github.com/alrayyes/forge-dashboard/commit/c6246b25a3e9f4aefc8d02b1640e3a082f4901bf))
+
 ## [18.69.1](https://github.com/alrayyes/forge-dashboard/compare/v18.69.0...v18.69.1) (2026-12-19)
 
 
