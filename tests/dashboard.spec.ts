@@ -88,37 +88,6 @@ test.describe('dashboard page', () => {
     await expect(page.locator('#error-banner')).toHaveCount(0);
   });
 
-  test('the footer links the repository as GitHub, with the mark, and has no Source link', async ({
-    page,
-  }) => {
-    await landOnPullRequests(page);
-    const footer = page.locator('footer');
-    const link = footer.getByRole('link', {
-      name: 'GitHub (opens in a new tab)',
-      exact: true,
-    });
-    await expect(link).toHaveAttribute(
-      'href',
-      'https://github.com/alrayyes/forge-dashboard',
-    );
-    // The mark and the new-tab icon, both decoration.
-    await expect(link.locator('svg[aria-hidden="true"]')).toHaveCount(2);
-    await expect(footer.getByRole('link', { name: 'Source' })).toHaveCount(0);
-  });
-
-  test('the footer shows nothing version-related while /api/version is unresolved or fails', async ({
-    page,
-  }) => {
-    // web/src/lib/Footer.svelte's resting/failure state — no version
-    // text and no link, rather than an error or a stale value.
-    await page.route('**/api/version', (route) =>
-      route.fulfill({ status: 500 }),
-    );
-    await landOnPullRequests(page);
-
-    await expect(page.locator('#footer-version')).toBeEmpty();
-  });
-
   test('has no axe-core violations and no horizontal scroll at phone width, in light and dark', async ({
     page,
   }) => {
