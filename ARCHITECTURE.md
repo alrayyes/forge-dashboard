@@ -479,6 +479,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/features/details/board-dialog.ts` (`createBoardDialog`): it
   opens it, redraws its footer as the pull request changes and offers Reopen
   after a Close. The page hands it the buttons other features draw.
+  `web/src/lib/wire-details-dialog.ts` (`wireDetailsDialog`) is where the
+  page wires it: the cells of the footer, the header, the rerun requests, the
+  follower that keeps an open dialog in step with the snapshot, and
+  `createFollowing`. It says which of them opens, redraws or reloads which; the
+  page passes the rest as functions read when used.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
