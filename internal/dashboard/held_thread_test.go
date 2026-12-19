@@ -117,6 +117,48 @@ func TestCompareThread_RecordsABodyThatChangedWithNoDelivery(t *testing.T) {
 	assert.Equal(t, map[string]int{"commentBody": 1}, differedFields(agg))
 }
 
+func TestCompareThread_ABotLoginSpelledTwoWaysIsTheSameAuthor(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	created := conversationFact("1", dashboard.WriteCreated, one)
+	created.Comment.Author = "dependabot[bot]"
+	deliverComments(agg, created)
+
+	// The webhook says dependabot[bot] and the GraphQL read says dependabot.
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "dependabot", "b")}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 3, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_ADeletedUserIsGhostInTheDeliveryAndNobodyInTheRead(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	created := conversationFact("1", dashboard.WriteCreated, one)
+	created.Comment.Author = "ghost"
+	deliverComments(agg, created)
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "", "b")}, false)
+
+	got, _ := commentListOf(agg)
+	assert.Equal(t, 3, got.Agreed)
+	assert.Zero(t, got.Differed)
+}
+
+func TestCompareThread_AnAuthorMissingFromTheReadIsADifferenceUnlessGhost(t *testing.T) {
+	t.Parallel()
+	agg, _, start := threadFixture(t)
+	one := threadStart.Add(time.Minute)
+	deliverComments(agg, conversationFact("1", dashboard.WriteCreated, one))
+
+	agg.CompareThread(dashboard.ForgeGitHub, detailsRepo, 7, start, []dashboard.DetailsComment{threadCommentBy("1", one, "", "b")}, false)
+
+	assert.Equal(t, map[string]int{"commentBody": 1}, differedFields(agg))
+}
+
 func TestCompareThread_RecordsADifferentAuthor(t *testing.T) {
 	t.Parallel()
 	agg, _, start := threadFixture(t)

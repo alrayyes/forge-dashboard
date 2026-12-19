@@ -157,10 +157,25 @@ func (s *heldThreads) heldBetween(row detailsRow, since, before time.Time) (map[
 	return held, !t.overflowed
 }
 
+// sameAuthor says a held login and a read login name the same account. A bot is
+// "dependabot[bot]" in a delivery and "dependabot" in a GraphQL read, so the
+// forge's bot suffix is set aside and case is ignored. A read with no author is
+// a deleted account, which a delivery calls "ghost".
+func sameAuthor(forge Forge, held, read string) bool {
+	if read == "" {
+		return held == "" || strings.EqualFold(held, "ghost")
+	}
+	if c, _ := CapabilitiesOf(forge); c.BotLoginSuffix != "" {
+		held, read = strings.TrimSuffix(strings.ToLower(held), c.BotLoginSuffix), strings.TrimSuffix(strings.ToLower(read), c.BotLoginSuffix)
+	}
+
+	return strings.EqualFold(held, read)
+}
+
 // textDiffers is the ids, sorted, of the comments both sides have whose author
 // or text is not the same. The held text is cut as a read cuts it, so a long
 // comment is compared by the same part of it.
-func textDiffers(held map[string]heldComment, read []DetailsComment) []string {
+func textDiffers(forge Forge, held map[string]heldComment, read []DetailsComment) []string {
 	var differ []string
 	for _, c := range read {
 		h, ok := held[c.ID]
@@ -172,7 +187,7 @@ func textDiffers(held map[string]heldComment, read []DetailsComment) []string {
 		if c.Author != nil {
 			login = c.Author.Login
 		}
-		if text != c.Text || h.author != login {
+		if text != c.Text || !sameAuthor(forge, h.author, login) {
 			differ = append(differ, c.ID)
 		}
 	}
@@ -219,7 +234,7 @@ func (a *Aggregator) CompareThread(forge Forge, repo string, number int, start R
 	if len(held) == 0 && len(read) == 0 {
 		return
 	}
-	differ := textDiffers(heldBy, compared)
+	differ := textDiffers(forge, heldBy, compared)
 	fact := Fact{Kind: FactComment, Forge: forge, Repo: repo, Number: number}
 	a.recordComparisons([]Comparison{
 		{Fact: fact, Number: number, Field: fieldCommentIDs, Stated: listIDs(held), Read: listIDs(read), Differs: !slices.Equal(held, read)},
@@ -242,13 +257,13 @@ func listIDs(ids []string) string {
 
 // HeldComments is the conversation of a pull request or issue as the deliveries
 // wrote it, served in place of a forge read. It is given only when the record
-// shows the ids, count, author and text of lists kept from deliveries agree with full reads
-// (and the author and text of each comment: trustedAgreements agreeing
-// comparisons of commentList and none that differed), the repository's webhook
-// works and has had no gap since the server started, and the item was opened
-// after it started, so no comment came before the first delivery. A thread an
-// edit named a comment of that isn't held, or that outgrew its room, is not
-// given: the answer stays partial and the one live read fills it.
+// shows that lists kept from deliveries agree with full reads in the ids, count,
+// author and text of their comments (trustedAgreements agreeing comparisons of
+// commentList and none that differed), the repository's webhook works and has
+// had no gap since the server started, and the item was opened after it
+// started, so no comment came before the first delivery. A thread an edit named
+// a comment of that isn't held, or that outgrew its room, is not given: the
+// answer stays partial and the one live read fills it.
 func (a *Aggregator) HeldComments(forge Forge, repo string, row ItemKindRow, number int) ([]DetailsComment, bool) {
 	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
 		return nil, false
