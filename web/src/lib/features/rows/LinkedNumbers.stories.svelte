@@ -74,7 +74,7 @@
       l.textContent?.trim(),
     );
 
-  async function expectGrammar(canvasElement: HTMLElement) {
+  async function expectGrammar(canvasElement: HTMLElement, phone = false) {
     // Closes once, Refs once: the first three numbers share the room.
     await expect(leads(canvasElement)).toEqual(["Closes", "Refs"]);
     const numbers = [
@@ -88,16 +88,47 @@
     await expect(closed.querySelector(".linked-pr-closed")?.textContent).toBe(
       "closed",
     );
-    await expect(
-      closed.querySelector(".linked-pr-struck") ??
-        (getComputedStyle(closed).textDecorationLine.includes("line-through")
-          ? closed
-          : null),
-    ).not.toBeNull();
+    const struck = closed.querySelector<HTMLElement>(".linked-pr-struck");
+    if (!struck) throw new Error("the closed number has no struck part");
+    await expect(getComputedStyle(struck).textDecorationLine).toContain(
+      "line-through",
+    );
     const more = canvasElement.querySelector(".linked-pr-more");
     await expect(more?.textContent?.trim()).toBe("+2");
+    await expectLeadsWithNumbers(canvasElement, phone);
     await expectApart(canvasElement);
     await expectClean(canvasElement);
+  }
+
+  // A lead word wraps with its first number: "Refs" never ends a line with its
+  // number on the next (#5888's mockups).
+  // On a phone the row is checked at every width from 300 to the story's,
+  // since where a line breaks moves with the width.
+  async function expectLeadsWithNumbers(el: HTMLElement, sweep: boolean) {
+    const cell = el.querySelector<HTMLElement>(".title-cell");
+    if (!cell) throw new Error("the row draws no title cell");
+    const own = cell.style.width;
+    const widths = sweep ? [300, 310, 320, 330, 340, 350, 360, 370, 380] : [];
+    for (const width of [...widths, 0]) {
+      cell.style.width = width ? `${width}px` : own;
+      await expectLeadsShareLines(el);
+    }
+    cell.style.width = own;
+  }
+
+  async function expectLeadsShareLines(el: HTMLElement) {
+    for (const lead of el.querySelectorAll(".linked-pr-lead")) {
+      const next = lead.nextElementSibling;
+      const number = next?.matches(".linked-pr")
+        ? next
+        : next?.querySelector(".linked-pr");
+      if (!number) throw new Error("no number follows the lead word");
+      const middle = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      await expect(Math.abs(middle(lead) - middle(number))).toBeLessThan(8);
+    }
   }
 
   // The reference reads as a plain link, apart from the outlined label chips
@@ -158,7 +189,7 @@
   asChild
   name="Closes, Refs, a closed number and a +N, light, 390 px"
   beforeEach={() => theme("light")}
-  play={async ({ canvasElement }) => expectGrammar(canvasElement)}
+  play={async ({ canvasElement }) => expectGrammar(canvasElement, true)}
 >
   {@render row("390px")}
 </Story>
@@ -167,7 +198,7 @@
   asChild
   name="Closes, Refs, a closed number and a +N, dark, 390 px"
   beforeEach={() => theme("dark")}
-  play={async ({ canvasElement }) => expectGrammar(canvasElement)}
+  play={async ({ canvasElement }) => expectGrammar(canvasElement, true)}
 >
   {@render row("390px")}
 </Story>
