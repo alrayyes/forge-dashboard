@@ -20,6 +20,7 @@
     url,
     landedId,
     lineNote,
+    read = "done",
     brokenAvatars = $bindable(),
     shown = $bindable(),
   }: {
@@ -36,6 +37,9 @@
     // needs (#5002).
     landedId: string | null;
     lineNote: { text: string; link: string } | null;
+    // "loading" and "failed" stand for a conversation the answer did not carry
+    // (#7906): its empty list is not "no comments".
+    read?: "done" | "loading" | "failed";
     // Avatars that failed to load, by comment id: they fall back to an
     // initial. The dialog clears them on a full load.
     brokenAvatars: Record<string, boolean>;
@@ -53,8 +57,22 @@
   }
 </script>
 
-<DetailsSection heading={`Comments (${commentCount})`}>
-  {#if comments.length === 0}
+<DetailsSection
+  heading={read === "done" ? `Comments (${commentCount})` : "Comments"}
+>
+  {#if read === "loading"}
+    <p
+      class="details-note"
+      role="status"
+      data-testid="details-comments-loading"
+    >
+      Loading comments.
+    </p>
+  {:else if read === "failed"}
+    <p class="details-note" role="alert" data-testid="details-comments-failed">
+      The comments could not be read. Open the {forgeLabel} page to see them.
+    </p>
+  {:else if comments.length === 0}
     {#if !lineNote}
       <p class="details-note">No comments.</p>
     {/if}

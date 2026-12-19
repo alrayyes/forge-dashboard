@@ -227,6 +227,13 @@ place, with no scroll jump or loss of focus. When nothing is kept (404), the
 pop-up shows its loading state as before. If the live read fails, the kept copy
 stays with the out-of-date note.
 
+A kept answer with `partial: true` was built from a webhook delivery and has no
+conversation. The pop-up draws the description and says "Loading comments."
+where the comments go, with no count and no "No comments.", and not the
+kept-copy note. When the live read lands the comments replace the note. When it
+fails the pop-up says the comments could not be read. Whether an answer was
+made from a full read is told by `current`, not `partial`.
+
 A kept pull request or issue read carries `current: true` when the server can
 vouch that nothing it shows has changed. That holds when no comment, review,
 label, edit, close or reopen delivery named the item since the read began or in

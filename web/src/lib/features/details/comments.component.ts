@@ -153,3 +153,22 @@ test('notes a comment that was cut', () => {
     'Cut at 20,000 characters.',
   );
 });
+
+test('says the comments are loading, not that there are none, and drops the count', () => {
+  const { el } = draw({ comments: [], commentCount: 0, read: 'loading' });
+
+  expect(
+    el.querySelector('[data-testid="details-comments-loading"]')?.textContent,
+  ).toContain('Loading comments');
+  expect(el.textContent).not.toContain('No comments.');
+  expect(el.textContent).not.toContain('Comments (0)');
+});
+
+test('says the comments could not be read, never that there are none', () => {
+  const { el } = draw({ comments: [], commentCount: 0, read: 'failed' });
+
+  expect(
+    el.querySelector('[data-testid="details-comments-failed"]')?.textContent,
+  ).toContain('could not be read');
+  expect(el.textContent).not.toContain('No comments.');
+});

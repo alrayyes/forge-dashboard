@@ -19,6 +19,12 @@ place, with no scroll jump or loss of focus. If nothing is kept, you see the
 loading state. If the live read fails, the kept copy stays with the out-of-date
 note.
 
+When the server could only build the answer from a webhook delivery, it carries
+the description and no conversation (`partial`). The pop-up shows the
+description and says "Loading comments." in place of the comments, never "No
+comments." The live answer then fills them in. If the live read fails, the pop-up
+says the comments could not be read instead of showing an empty conversation.
+
 ## When the copy is current
 
 For a pull request or issue, the server can vouch that a kept copy hasn't
