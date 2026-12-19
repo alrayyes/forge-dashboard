@@ -319,6 +319,7 @@
   "row-feedback-persistence.spec.ts": 1.445,
   "row-layout-fractional-width.spec.ts": 2.265,
   "row-opens-dialog.spec.ts": 8.203,
+  "row-references-height.spec.ts": 6.5,
   "row-rerun-primary.spec.ts": 1.242,
   "row-status-grammar.spec.ts": 7.426,
   "safe-areas.spec.ts": 3.481,

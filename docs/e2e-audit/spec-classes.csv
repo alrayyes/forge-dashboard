@@ -326,6 +326,7 @@ row-feedback-persistence.spec.ts,1.445,2,0,C,,1.4
 row-layout-fractional-width.spec.ts,2.265,3,2,A,,0.8
 row-motion.spec.ts,,3,3,A,web/src/lib/features/rows/row-motion.test.ts,0.0
 row-opens-dialog.spec.ts,8.203,14,9,A,,2.9
+row-references-height.spec.ts,6.5,3,2,A,,2.2
 row-rerun-primary.spec.ts,1.242,5,1,C,,1.0
 row-slot-table.spec.ts,,3,2,A,,0.0
 row-status-grammar.spec.ts,7.426,10,8,A,,1.5

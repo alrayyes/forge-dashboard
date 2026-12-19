@@ -2744,6 +2744,9 @@ select.col-filter {
   min-width: 24px;
   min-height: 24px;
   box-sizing: border-box;
+  /* Centred like the numbers, so its half pixel doesn't grow the line (#5888). */
+  align-self: center;
+  padding-block: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
