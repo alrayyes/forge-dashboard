@@ -42,6 +42,7 @@
   import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
   import { wirePageClock } from "#lib/wire-page-clock.js";
+  import { stopPageInOrder } from "#lib/wire-teardown-steps.js";
   import { createBoardState } from "#lib/wire-boards.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { wireRowCells } from "#lib/wire-row-cells.js";
@@ -940,7 +941,7 @@
     // wire-page-clock.ts. The zone's redraw is subscribed here, ahead of the
     // first snapshot and read: nothing between sets a zone, and it draws nothing
     // before the first snapshot has landed.
-    const { stopServiceStatus, stopTick, stopTimezone } = wirePageClock({
+    const clock = wirePageClock({
       dashboard,
       updating,
       feedbackUI,
@@ -998,25 +999,22 @@
     );
     reads.start();
 
-    return teardown({
-      beforeAbort: [() => following.destroy(), stopServiceStatus],
-      afterAbort: [
-        () => Filters.leavePage(page),
-        () => titleHover.destroy(),
-        () => rowCells.destroy(),
-        () => footerButtons.destroy(),
-        () => headerParts.destroy(),
-        () => picks.destroy(),
-        stopTimezone,
-        stopSlashShortcut,
-        () => holds.pointer.stop(),
-        () => reads.stop(),
-        () => waits.destroy(),
-        stopTick,
-        stopBanners,
-        () => rowFolds.destroy(),
-        () => hiddenPulls.destroy(),
-      ],
+    return stopPageInOrder(teardown, {
+      following,
+      clock,
+      leavePage: () => Filters.leavePage(page),
+      titleHover,
+      rowCells,
+      footerButtons,
+      headerParts,
+      picks,
+      stopSlashShortcut,
+      holdsPointer: holds.pointer,
+      reads,
+      waits,
+      stopBanners,
+      rowFolds,
+      hiddenPulls,
     });
   }
 </script>
