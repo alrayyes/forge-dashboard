@@ -391,6 +391,72 @@ test.describe('the audit log (#7472)', () => {
     });
   }
 
+  test('a cancelled run opens the checks of its pull request, from the event dialog and the row', async ({
+    page,
+  }) => {
+    const cancel = forgeCall(1, {
+      subject: 'cancel_run',
+      attrs: {
+        forge: 'github',
+        repo: TRACKED,
+        number: '1',
+        run: '9001',
+        initiator: 'user',
+      },
+    });
+    await serve(page, [cancel], []);
+    await open(page);
+    const checks = page.getByRole('dialog', { name: 'Pipeline checks' });
+
+    await page
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .first()
+      .click();
+    await expect(checks).toBeVisible();
+    await expect(checks).toContainText(`${TRACKED}#1`);
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await page
+      .getByRole('button', { name: /^Open event/ })
+      .first()
+      .click();
+    await page
+      .locator('dialog.ae-dialog[open]')
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .click();
+    await expect(checks).toBeVisible();
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+  });
+
+  test('a modified click on the target of a cancelled run still follows the forge link', async ({
+    page,
+  }) => {
+    await serve(
+      page,
+      [
+        forgeCall(1, {
+          subject: 'cancel_run',
+          attrs: {
+            forge: 'github',
+            repo: TRACKED,
+            number: '1',
+            run: '9001',
+            initiator: 'user',
+          },
+        }),
+      ],
+      [],
+    );
+    await open(page);
+    const link = page.getByRole('link', { name: `${TRACKED}#1` }).first();
+    await expect(link).toHaveAttribute('href', `${TRACKED_URL}/issues/1`);
+    const popup = page.context().waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    await popup;
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   for (const size of [1280, 768, 390]) {
     test(`axe finds nothing in the event dialog (${size}px)`, async ({
       page,
