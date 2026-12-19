@@ -156,11 +156,10 @@
   import {
     ALL_FIELDS,
     createRowCells,
+    wireRowParts,
     datedBy,
     ListPager,
     createFooterButtons,
-    createRowActionCell,
-    createRowParts,
     createBoardDraw,
     createBoardFactory,
     createAroundDraw,
@@ -778,19 +777,6 @@
     let pullFields: RowFields = ALL_FIELDS;
     let issueFields: RowFields = ALL_FIELDS;
 
-    const rowCell = createRowActionCell({
-      mergeBusy,
-      isSettled: (pr) => isSettled(pr),
-      statusFix: (pr) => statusFix.name(pr),
-      dependabotOffer: (pr) => dependabotOffer(pr),
-      renovateRebase: (pr) => rowRenovateRebase(pr),
-      cancelRenovateRebase: (pr) => cancelRenovateRebaseOffer(pr),
-      closeStepShown: (pr) => closeStepShown(pr),
-      closeCell: (pr) => closeActionCell(pr),
-      updateBranchOffer: (pr) => rowUpdateBranchOffer(pr),
-      rerunCell: (pr) => reruns.cell(pr, true),
-    });
-
     leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
     const stopLocks = feedback.subscribe(() => {
       if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
@@ -1237,7 +1223,7 @@
         locks.lockedActionButton(label, lock, undefined, ""),
     });
     // ---- what the lists draw for one item, in features/rows ----
-    const { pullPart, issuePart, placeAllNotes } = createRowParts({
+    const { pullPart, issuePart, placeAllNotes } = wireRowParts({
       view: () => view,
       pullFields: () => pullFields,
       issueFields: () => issueFields,
@@ -1251,9 +1237,6 @@
       autoMergeWaitChip,
       queuedWaitChip,
       unarmedWaitChip,
-      conflictWarnsAlone: rowCell.conflictWarnsAlone,
-      rowActionCell: rowCell.action,
-      rebaseBesideMerge: rowCell.beside,
       rowCancelOffer,
       rowEnableOffer,
       rowAutoUpdateOffer: autoUpdate.rowOffer,
@@ -1262,7 +1245,6 @@
       dependabotCommand,
       dependabotOffer,
       mergeBusy,
-      rowUpdateBranch: rowCell.updateBranch,
       rowUpdateBranchOffer,
       rowCloseOffer,
       queueOffer,
@@ -1281,6 +1263,11 @@
       rowCells,
       feedbackUI,
       milestoneOpens,
+      statusFixName: (pr) => statusFix.name(pr),
+      cancelRenovateRebase: (pr) => cancelRenovateRebaseOffer(pr),
+      closeStepShown: (pr) => closeStepShown(pr),
+      closeCell: (pr) => closeActionCell(pr),
+      rerunCell: (pr) => reruns.cell(pr, true),
     });
     // ---- shared filter state ----
     // One object for forge/repo/label/author/title/created/updated/

@@ -1247,6 +1247,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   and the wait chips. The four read one another in a ring, so it makes them in that
   order and closes the ring with functions read when used; the page passes the
   locks, the offers and the folds the same way.
+  `web/src/lib/features/rows/wire-row-parts.ts` (`wireRowParts`) is where the
+  page wires what the lists draw for one item: it makes the row's action cell
+  (`createRowActionCell`) and then `createRowParts` on top of it, and returns
+  the pull request and issue parts and `placeAllNotes`. The page passes the
+  offers and cells it makes further up, and the state it owns, as functions read
+  when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
