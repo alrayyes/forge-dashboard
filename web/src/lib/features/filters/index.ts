@@ -144,6 +144,7 @@ export { createRefsSegment } from './refs-segment.js';
 export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export { loadServerCopy } from './server-copy.js';
+export { createSharedControls } from './shared-controls.js';
 export {
   groupingFor,
   type SharedFilterState,
