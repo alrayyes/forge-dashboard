@@ -39,6 +39,7 @@
   import { focusBoardAfterClose } from "#lib/focus-board-after-close.js";
   import { wireActionFeedback } from "#lib/wire-action-feedback.js";
   import { wireBanners } from "#lib/wire-banners.js";
+  import { wireBoardHolds } from "#lib/wire-board-holds.js";
   import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
   import { wirePageClock } from "#lib/wire-page-clock.js";
@@ -47,13 +48,13 @@
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
+  import { wirePullChoices } from "#lib/wire-pull-choices.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
   import { wireSharedFilters } from "#lib/wire-shared-filters.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
-  import { fixRequestedIn } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { watchRows } from "#lib/row-fit-watch.js";
   import {
@@ -63,11 +64,7 @@
   } from "#lib/details-cache.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
-  import {
-    createListAnnouncer,
-    createUnlockWatch,
-    keepCancelFocus,
-  } from "#lib/list-announcer.js";
+  import { keepCancelFocus } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
     createFocusChain,
@@ -108,7 +105,6 @@
   import { type RunFacts } from "#lib/check-feed.js";
   import { releaseHeldPick } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
-  import { createBoardHolds } from "#lib/board-holds.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
@@ -136,7 +132,6 @@
     datedBy,
     ListPager,
     createFooterButtons,
-    createBoardRedraw,
     createRevealRow,
     holderNote,
     relativeTime,
@@ -150,7 +145,6 @@
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
-    boardHoldsPage,
   } from "#lib/features/rows/index.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
@@ -184,8 +178,6 @@
   import {
     HiddenPanel,
     HiddenPulls,
-    hideActionCellsIn,
-    hideRow,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
@@ -220,16 +212,13 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createAutoMergeChoice,
     createStatusFix,
     createActionRefusal,
-    createAutoUpdate,
     wireFixActions,
     wireMergeClose,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
-    rebaseRequestedIn,
     retryRefresh,
   } from "#lib/features/actions/index.js";
   import {
@@ -861,111 +850,68 @@
       issuePart: (item) => issuePart(item),
     });
 
-    const announcer = createListAnnouncer(
-      document.getElementById("list-updates-status"),
-    );
-    leaving.signal.addEventListener("abort", announcer.destroy);
-    const unlock = createUnlockWatch({
-      unarmedWaits: (keys) =>
-        new Set(
-          dashboard.pulls
-            .filter((p) => keys.has(prKey(p)) && rowWaitOf(p))
-            .map(prKey),
-        ),
-      say: announcer.say,
-    });
-
-    // What holds a list update back, in board-holds.ts.
-    const holds = createBoardHolds<PullRequestItem>(
-      boardHoldsPage<PullRequestItem>({
-        view: () => view,
-        states: () => ({
-          merge: mergeState,
-          close: closeState,
-          updateBranch: updateBranchState,
-          dependabot: dependabotActionState,
-          renovateRebase: renovateRebaseState,
-          cancelRenovateRebase: cancelRenovateRebaseState,
-          autoMerge: autoMergeState,
-          cancelAutoMerge: cancelAutoMergeState,
-        }),
-        details: () => detailsDialog,
-        paused: () => livePaused,
-        reconcile: {
-          pulls: (): boolean => prRows.reconcile(),
-          issues: (): boolean => issueRows.reconcile(),
-        },
-        titleFilter: () => sharedState.shared.title,
-        suggestTitles: () => offerTitles(),
-        updateChoices: (typing) => updateSharedFilterOptions(typing),
-        renderBoth: () => renderBoth(),
-        dialog: {
-          key: () => boardDialog.key(),
-          closedKey: () => boardDialog.closedKey(),
-          keyOf: prKey,
-          gone: (gone) => boardDialog.setGone(gone),
-          follow: (item) => dialogFollow.follow(item),
-        },
+    // The list status, the unlock watch and what holds a list update back, in
+    // wire-board-holds.ts. The shared filters and the boards are made further
+    // down, so each is read when it is used.
+    const { announcer, unlock, holds } = wireBoardHolds({
+      dashboard,
+      signal: leaving.signal,
+      prRows,
+      issueRows,
+      boardDialog,
+      dialogFollow,
+      rowWaitOf,
+      view: () => view,
+      states: () => ({
+        merge: mergeState,
+        close: closeState,
+        updateBranch: updateBranchState,
+        dependabot: dependabotActionState,
+        renovateRebase: renovateRebaseState,
+        cancelRenovateRebase: cancelRenovateRebaseState,
+        autoMerge: autoMergeState,
+        cancelAutoMerge: cancelAutoMergeState,
       }),
-    );
-
-    hiddenPulls.connect(
-      reads.refreshBoard,
-      (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
-      { rows: prRows, feed, filters: () => sharedState },
-    );
-
-    // ---- hide one pull request (#841) ----
-    const doHidePullRequest = hideRow({
-      hidden: hiddenPulls,
-      dialogKey: () => boardDialog.key(),
-      failures: reruns.hideFailures,
-      announce: (message) => feedback.announce(message),
-      close: () => detailsDialog?.close(),
-      redraw: () => renderPRBoard(),
+      details: () => detailsDialog,
+      paused: () => livePaused,
+      titleFilter: () => sharedState.shared.title,
+      suggestTitles: () => offerTitles(),
+      updateChoices: (typing) => updateSharedFilterOptions(typing),
+      renderBoth: () => renderBoth(),
     });
 
-    const autoUpdate = createAutoUpdate({
-      failures: reruns.autoUpdateFailures,
-      seq: () => feed.seq,
-      lists: () => [dashboard.pulls, ...prRows.copies()],
-      refresh: () => reads.refreshBoard(),
-      drawDialog: () => boardDialog.refresh(),
-      redraw: () => redrawAccepted(),
-      announce: (message) => feedback.announce(message),
-      isSettled: (item) => isSettled(item),
-      scope: () => ids.current(),
-    });
-
-    const { render: renderPRBoard, accepted: redrawAccepted } =
-      createBoardRedraw({
-        reconcile: () => prRows.reconcile(),
-        render: () => prBoard.render(),
-        dialog: {
-          redraw: () => boardDialog.redraw(),
-          refresh: () => boardDialog.refresh(),
-        },
-        keepFocusAcross,
-      });
-    const autoMergeChoice = createAutoMergeChoice({
-      generatedAt: () => dashboard.generatedAt,
-      lists: () => [dashboard.pulls, ...prRows.copies()],
-      redraw: redrawAccepted,
-    });
-    const hideActionCells = hideActionCellsIn<PullRequestItem>(
-      (item) =>
-        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
-      doHidePullRequest,
-    );
-
-    // A fix the row already asked for, so its own chip says it: a bot rebase
-    // or an Update branch. The behind message and the fix button leave the
-    // row, the chip is the one sign (#4022, #4532).
-    const rebaseRequested = rebaseRequestedIn(
+    // Hiding a row, the automatic update, the auto-merge choice, the board
+    // redraw and the fixes already asked for, in wire-pull-choices.ts. The
+    // board and the shared filters are made further down.
+    const {
+      renderPRBoard,
+      redrawAccepted,
+      autoUpdate,
+      autoMergeChoice,
+      hideActionCells,
+      rebaseRequested,
+      fixRequested,
+    } = wirePullChoices({
+      hiddenPulls,
+      dashboard,
+      reads,
+      feed,
+      prRows,
+      feedback,
+      boardDialog,
+      reruns,
+      ids,
+      locks,
+      keepFocusAcross,
+      openPullRequestReadOnly,
+      isSettled,
       dependabotActionState,
       renovateRebaseState,
-    );
-    const fixRequested = fixRequestedIn(rebaseRequested, updateRequested);
+      updateRequested,
+      detailsDialog: () => detailsDialog,
+      sharedState: () => sharedState,
+      prBoard: () => prBoard,
+    });
 
     // ---- the header's bulk actions: each row goes through its own action ----
     const bulkActions = wireBulkActions<PullRequestItem>({

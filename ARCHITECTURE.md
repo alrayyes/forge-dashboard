@@ -1297,6 +1297,19 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   forge health lock and the open dialog. It returns the feedback store, its
   UI, `failAction` and the locks. The board dialog, the reruns and the row
   reveal come after it, so the page passes them as functions read when used.
+  `web/src/lib/wire-board-holds.ts` (`wireBoardHolds`) is where the page wires
+  the list status line, the unlock watch and the board holds:
+  `createListAnnouncer` (ended with the page), `createUnlockWatch` and
+  `createBoardHolds`. It returns the announcer, the watch and the holds. The
+  page passes the lists, rows and dialog it has made, and its own view, row
+  states, pause and title filter as functions read when used.
+  `web/src/lib/wire-pull-choices.ts` (`wirePullChoices`) is where the page
+  wires the choices made on a pull request row and the redraw after them: the
+  hidden pulls and `hideRow`, `createBoardRedraw`, `createAutoUpdate`,
+  `createAutoMergeChoice`, the hide buttons and the rebase and fix requests.
+  It returns the board redraws, the two choice stores and those readers. The
+  page passes what it has made, and its dialog, shared filters and boards as
+  functions read when used.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
