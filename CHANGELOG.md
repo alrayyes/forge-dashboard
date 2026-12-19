@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.71.0](https://github.com/alrayyes/forge-dashboard/compare/v18.70.0...v18.71.0) (2026-12-19)
+
+
+### Features
+
+* **dashboard:** log branch status changes a full refresh writes ([#7930](https://github.com/alrayyes/forge-dashboard/issues/7930)) ([27c56fb](https://github.com/alrayyes/forge-dashboard/commit/27c56fb46905845efbd85d1c89b47873b3863eb7))
+* **web:** draw hidden pull requests as their own group with a Hidden chip ([#7923](https://github.com/alrayyes/forge-dashboard/issues/7923)) ([10378f2](https://github.com/alrayyes/forge-dashboard/commit/10378f26890b99ad7cc4301d510968c912c8ed81))
+
 ## [18.70.0](https://github.com/alrayyes/forge-dashboard/compare/v18.69.1...v18.70.0) (2026-12-19)
 
 
