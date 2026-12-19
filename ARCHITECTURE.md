@@ -57,9 +57,12 @@ One Go binary serves all of it. `web/` builds to static files that
   shows this field. The conversation comments of each thread are held in memory
   from these facts (`internal/dashboard/held_thread.go`): a new one is added and
   a deleted one is taken out. A deleted one stays out, even if its creation is
-  delivered again. When the read behind a dialog lists a whole thread, its ids
-  and its count are set against the held ones, and each is recorded under the
-  `commentList` kind with the field `commentIds` or `commentCount`. The read
+  delivered again. When the read behind a dialog lists a whole thread, its ids,
+  its count, and the author and text of each comment both sides have are set
+  against the held ones, and each is recorded under the `commentList` kind with
+  the field `commentIds`, `commentCount` or `commentBody`. The text is cut at
+  the length a read cuts it before it is compared, and a difference is logged as
+  the ids that differ, never the text. The read
   says nothing when the forge cut the list short, when the webhooks did not
   work, or when a gap in them has been seen since the server started. It also
   leaves out a comment written before the server started, and one written in the
@@ -996,13 +999,14 @@ and the cost are in
   with no forge read. The answer sets `partial` and never `current`, because no
   event carries reactions or references: those come back empty and the live read
   fills them in, so a field is never shown as current that no event proved. The
-  comments come back empty too, until the comparison record has proven the ids and
-  count of the held ones: then they are listed, counted, and `partial` is
-  dropped (see the `commentList` kind above). The proof covers ids and count
-  only. Text and author come from the deliveries, guarded by the gap and webhook
-  checks. The reactions on them, and the review comment
-  count, are still not read. A deleted or transferred issue drops its held
-  description. Held descriptions live in memory and go with a restart.
+  comments come back empty too, until the comparison record has proven the
+  ids, count, author and text of the held ones: then they are listed, counted,
+  and `partial` is dropped (see the `commentList` kind above). The proof covers
+  ids, count, author and text, so an edit whose delivery was missed withdraws it
+  at the next full read. The gap and webhook checks guard the rest. The
+  reactions on them, and the review comment count, are still not read. A deleted
+  or transferred issue drops its held description. Held descriptions live in
+  memory and go with a restart.
 - **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
   itself can do far more to pull requests).**
   Authenticated the same way any other `/api/v1/*` route already
