@@ -44,7 +44,7 @@ export {
   rowFields,
   showForgePill,
 } from './row-fields.js';
-export { holderNote } from './row-values.js';
+export { conflictShown, holderNote } from './row-values.js';
 export { createRowWaits } from './row-waits.js';
 export { wireRowParts } from './wire-row-parts.js';
 

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
 import type { StateMenu } from '#lib/issue-dialog-actions.js';
 import { type BoardDialogPage, createBoardDialog } from './board-dialog.js';
 
@@ -36,6 +37,7 @@ function page() {
     label: 'Merge',
     settled: false,
     header: undefined as HTMLElement | undefined,
+    conflict: null as { base: string; files: string[] } | null,
   };
   const dialog = {
     open: vi.fn(),
@@ -88,6 +90,7 @@ function page() {
       armedWords: () => null,
       inlineLines: () => null,
       ownFailureLines: () => [],
+      conflict: () => state.conflict,
     },
     footer: {
       isSettled: () => state.settled,
@@ -216,6 +219,61 @@ test('nothing that applies leaves no footer action at all', () => {
   boardDialog.open(item, 'trigger');
 
   expect(chromes[0]?.actions).toEqual([]);
+});
+
+// A confirmed conflict (#7283): the footer holds nothing, and a red note at the
+// top of the body gives the reason and the files. The header's repository link
+// is the way to the forge.
+test('a confirmed conflict leaves no footer button, even a locked Merge', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: ['a.ts'] };
+  footer.named = () =>
+    [['merge', locked('Merge', 'The branch has a conflict.')]] as never;
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([]);
+  expect(chromes[0]?.status).not.toContain('Merge is locked');
+});
+
+test('a confirmed conflict is a red note naming the base, the forge and the files', () => {
+  const { boardDialog, drawn, state } = page();
+  state.conflict = { base: 'main', files: ['web/src/lib/Row.svelte', 'b.go'] };
+
+  boardDialog.open(item, 'trigger');
+
+  const status = drawn[0]?.status as HTMLElement;
+  const note = status.matches('.details-conflict')
+    ? status
+    : status.querySelector('.details-conflict');
+  expect(note?.textContent).toContain('Conflict with main');
+  expect(note?.textContent).toContain(
+    `Resolve it on ${forgeLabelOf(item.forge)}: tap the repository link above.`,
+  );
+  const files = [...(note?.querySelectorAll('code') ?? [])].map(
+    (code) => code.textContent,
+  );
+  expect(files).toEqual(['web/src/lib/Row.svelte', 'b.go']);
+});
+
+test('a conflict naming no file still says it, without a files line', () => {
+  const { boardDialog, drawn, state } = page();
+  state.conflict = { base: 'main', files: [] };
+
+  boardDialog.open(item, 'trigger');
+
+  const text = drawn[0]?.status?.textContent ?? '';
+  expect(text).toContain('Conflict with main');
+  expect(text).not.toContain('Files');
+});
+
+test('a conflict keeps the ⋯ menu, with what the footer would have held', () => {
+  const { boardDialog, chromes, state } = page();
+  state.conflict = { base: 'main', files: [] };
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.menu.flat()).toContain('Hide');
 });
 
 // A locked action is a wrapper: the button, and the reason printed beside it.

@@ -52,7 +52,13 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
       page.inDialogScope(() => page.ciPillProps(item, true)),
     );
     state.appendChild(slot);
-    const merge = page.inDialogScope(() => page.mergeFacts(item, false));
+    const facts = page.inDialogScope(() => page.mergeFacts(item, false));
+    // A confirmed conflict is a note in the body that names its files (#7283),
+    // so the header leaves them out.
+    const merge =
+      conflictShown(item) && !page.isSettled(item)
+        ? { ...facts, conflict: { ...facts.conflict, files: [] } }
+        : facts;
     page.parts.drawMerge(state, merge);
     // The switch says auto-merge is on, or else the armed block under the
     // header does (#4655), so the chip would be a second statement.

@@ -116,6 +116,36 @@ describe('the dialog header', () => {
     expect(h.drawn.chips).toEqual(['behind', 'mono']);
   });
 
+  test('leaves the conflict files to the dialog note, not the header', () => {
+    const facts: unknown[] = [];
+    const h = header({
+      mergeFacts: () =>
+        ({
+          status: 'conflicting',
+          conflict: { confirmed: true, files: ['a.ts'] },
+        }) as never,
+      parts: {
+        drawCi: () => {},
+        drawMerge: (_host, merge) => void facts.push(merge),
+        drawStatusBlock: () => null,
+        cluster: () => new Element('div') as never,
+      },
+    });
+    h.detailsStatus(
+      pr({
+        mergeStatus: 'conflicting',
+        conflictConfirmed: true,
+        conflictFiles: ['a.ts'],
+      }),
+    );
+    expect(facts).toEqual([
+      {
+        status: 'conflicting',
+        conflict: { confirmed: true, files: [] },
+      },
+    ]);
+  });
+
   test('leaves the auto-merge chip to the switch where there is one', () => {
     const attributeChips = () => [{ name: 'auto-merge', label: 'on' } as never];
     const without = header({ attributeChips });

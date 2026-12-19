@@ -13,7 +13,7 @@ import {
   createBoardFooterCells,
   createFollowing,
 } from '#lib/features/details/index.js';
-import { createDialogHeader } from '#lib/features/rows/index.js';
+import { conflictShown, createDialogHeader } from '#lib/features/rows/index.js';
 import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
 import { createHeaderParts } from '#lib/ui/drawn-parts.js';
 
@@ -39,7 +39,7 @@ export type DetailsDialogPage = {
   > & {
     chrome: Omit<
       BoardDialogPage['chrome'],
-      'status' | 'ownFailureLines' | 'armedWords'
+      'status' | 'ownFailureLines' | 'armedWords' | 'conflict'
     >;
     footer: Omit<BoardDialogPage['footer'], 'named' | 'extras' | 'menu'>;
   };
@@ -79,6 +79,13 @@ export function wireDetailsDialog(page: DetailsDialogPage) {
       status: (item) => dialogStatus(item),
       armedWords: (item) => armedWords(item),
       ownFailureLines: (item) => reruns.failureLines(item),
+      conflict: (item) =>
+        conflictShown(item)
+          ? {
+              base: item.baseBranch?.trim() || 'the base branch',
+              files: item.conflictFiles ?? [],
+            }
+          : null,
     },
     footer: {
       ...page.boardDialog.footer,
