@@ -112,6 +112,65 @@ for (const [width, scheme] of [
   });
 }
 
+// The step list, its warning and the install button are drawn at #7358's
+// widths: the all-suspended and not-connected cards are asserted in component
+// tests (install-steps, connections), which need no real page; this one pins
+// what only the real page shows, its width, theme and layout.
+for (const [width, scheme] of [
+  [390, 'dark'],
+  [768, 'light'],
+] as const) {
+  test(`the next step on a card without the app installed fits and passes axe, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await answerSetup(page, notInstalled);
+    await answerSettings(page, {
+      githubOAuthConfigured: true,
+      githubOAuthConnected: true,
+      githubLogin: 'octo-demo',
+    });
+
+    await page.goto('/settings.html#connections');
+    const github = card(page, 'GitHub');
+    await expect(
+      github.getByRole('list', { name: 'Setup, step 3 of 3' }),
+    ).toBeVisible();
+    const install = github.getByRole('link', {
+      name: 'Install the app on GitHub',
+    });
+    await expect(install).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expectNoViolations(page);
+
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    if (width !== 390) return;
+    // The install link is the one solid button and fills the card. Sign in
+    // again and Disconnect share a row, each at least 44px high, which the
+    // connected cards already pin in a component test.
+    const box = await install.evaluate((el) => ({
+      height: el.getBoundingClientRect().height,
+      width: el.getBoundingClientRect().width,
+      room: (el.parentElement as HTMLElement).getBoundingClientRect().width,
+    }));
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(box.room - 1);
+    for (const name of ['Sign in again', 'Disconnect']) {
+      const height = await github
+        .getByRole('button', { name })
+        .evaluate((el) => el.getBoundingClientRect().height);
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
+
 test('an app install started on Settings comes back to Settings from /setup', async ({
   page,
 }) => {
