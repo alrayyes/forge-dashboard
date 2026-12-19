@@ -74,3 +74,17 @@ func TestReadDelivery_ACommentCarriesNoDescription(t *testing.T) {
 	require.NotNil(t, d.Change)
 	assert.Nil(t, d.Change.Item)
 }
+
+// A delivery names when the item was opened, so the dashboard can tell a thread
+// it has seen from the start from one that began before it ran.
+func TestReadDelivery_AnItemCarriesWhenItWasOpened(t *testing.T) {
+	t.Parallel()
+
+	pr := delivery("pull_request", `{"action":"edited","pull_request":{"number":7,"title":"t","body":"b","created_at":"2026-12-09T09:00:00Z","updated_at":"`+when+`"},`+heldItemRepo+`}`)
+	issue := delivery("issues", `{"action":"edited","issue":{"number":3,"body":"b","state":"open","created_at":"2026-12-09T09:00:00Z","updated_at":"`+when+`"},`+heldItemRepo+`}`)
+
+	require.NotNil(t, pr.Change.Item)
+	require.NotNil(t, issue.Change.Item)
+	assert.Equal(t, int64(1796806800), pr.Change.Item.Created)
+	assert.Equal(t, int64(1796806800), issue.Change.Item.Created)
+}
