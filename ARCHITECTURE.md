@@ -1275,6 +1275,16 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   page passes the store, the rows and the board's counters, and what it makes
   later (the render, the board reset and the control syncs) as functions read
   when used.
+  `web/src/lib/wire-banners.ts` (`wireBanners`) is where the page wires the
+  banners above the list: it makes `createBannerDraws` and the calm Updating
+  banner (`createUpdatingBanner`), and the message said when a rate limit's
+  reset gives the actions back. The page passes the store and its banner slot,
+  and the pull requests, lock maps, row redraw, read and notice as functions
+  read when used.
+  `web/src/lib/wire-page-clock.ts` (`wirePageClock`) is where the page wires
+  what runs on its own clock and on outside news: the status resource's
+  answers, the once-a-second redraws and a changed time zone. It returns one
+  stop for each, and the page's teardown lists end them in their own order.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
