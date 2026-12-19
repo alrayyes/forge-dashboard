@@ -721,6 +721,10 @@
   let older = $state<string | null>(null);
   // The details on show are the server's kept copy, until the live read lands.
   let keptCopy = $state(false);
+  // Whether the conversation on screen was read. A partial answer (built from
+  // a webhook delivery, #7906) has the description only: its empty comment
+  // list is "not read yet", and "not read" if the live read then fails.
+  let commentsRead = $state<"done" | "loading" | "failed">("done");
   // The next change is the user's own: it is not announced.
   let ownAction = false;
   const OLDER_NOTE =
@@ -819,6 +823,7 @@
       if (!res.ok) return false;
       const data = await res.json();
       const vouched = (data as { current?: boolean }).current === true;
+      const partial = (data as { partial?: boolean }).partial === true;
       const loaded = toDetails(current, data, mine);
       // The live read has found it to be a pull request: it decides that.
       if (loaded.kind === "pullRequest" && !isReleaseTarget(current))
@@ -829,7 +834,10 @@
       html = rendered;
       details = loaded;
       phase = "ready";
-      keptCopy = !vouched;
+      // A partial answer says the comments are loading in their own place, in
+      // place of the note about a copy kept earlier.
+      keptCopy = !vouched && !partial;
+      commentsRead = partial ? "loading" : "done";
       shownReaction = null;
       showIssueState(current, loaded);
       showFoundState(target ?? current, loaded);
@@ -858,6 +866,7 @@
     updating = false;
     if (!quiet) {
       phase = "loading";
+      commentsRead = "done";
       details = null;
       html = {};
     }
@@ -942,6 +951,7 @@
         // Nothing changed: the DOM stays exactly as it is.
         older = null;
         keptCopy = false;
+        commentsRead = "done";
         ownAction = false;
         const kept = detailsCache.get(key);
         if (kept) detailsCache.set(key, { ...kept, readAt: Date.now() });
@@ -956,6 +966,7 @@
       phase = "ready";
       older = null;
       keptCopy = false;
+      commentsRead = "done";
       // Not after the user's own action began while this read was out: what
       // came back may predate it.
       if (ref && detailsCache.generation() === generation)
@@ -995,7 +1006,10 @@
           ? rateLimitResetText(forgeLabelOf(current.forge), err.resetsAt)
           : null;
       if (quiet || phase === "ready") {
-        older = limited ? `${OLDER_NOTE} ${limited}` : OLDER_NOTE;
+        // Where the conversation was never read, that is what the reader is
+        // told: the description on show is not the stale part.
+        if (commentsRead === "loading") commentsRead = "failed";
+        else older = limited ? `${OLDER_NOTE} ${limited}` : OLDER_NOTE;
         keptCopy = false;
         // What is on show is all this open gets: land on it, then stop.
         landOnNewest(true);
@@ -1286,6 +1300,7 @@
               url={target.url}
               {landedId}
               {lineNote}
+              read={commentsRead}
               bind:brokenAvatars
               bind:shown={shownReaction}
             />

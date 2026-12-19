@@ -384,3 +384,126 @@ test('closing the dialog stops the retries', async () => {
 
   expect(detailsReads(7)).toBe(after);
 });
+
+// A partial answer (`partial: true`) is built from a webhook delivery: the
+// description is real, but the conversation was not read, so its empty list
+// means "not loaded", never "no comments" (#7906). The pull request and the
+// issue dialog are the one component and answer alike.
+
+const partial = (text: string) => ({ ...details(text), partial: true });
+const loadingNote = () => page.getByTestId('details-comments-loading');
+const failedNote = () => page.getByTestId('details-comments-failed');
+const noComments = () => page.getByText('No comments.');
+const liveWithComment = (text: string) => ({
+  ...details('The live description'),
+  comments: [
+    {
+      id: 'c1',
+      author: { login: 'alice', avatarUrl: '', url: '' },
+      createdAt: new Date().toISOString(),
+      updatedAt: null,
+      edited: false,
+      truncated: false,
+      text,
+      reactions: { thumbsUp: none, thumbsDown: none },
+    },
+  ],
+  commentCount: 1,
+});
+
+for (const [name, subject] of [
+  ['pull request', 'pull-request'],
+  ['issue', 'issue'],
+] as const) {
+  const target: ItemTarget = { ...TARGET, subject };
+
+  test(`a partial answer for an ${name} shows the description and says the comments are loading`, async () => {
+    const h = hold();
+    serve(
+      () => json(200, partial('The held description')),
+      async () => {
+        await h.gate;
+        return json(200, liveWithComment('Ship it.'));
+      },
+    );
+    await openDialog(target);
+
+    await expect.element(page.getByText('The held description')).toBeVisible();
+    await expect.element(loadingNote()).toBeVisible();
+    await expect.element(page.getByText('Loading comments.')).toBeVisible();
+    expect(noComments().elements().length).toBe(0);
+    expect(page.getByText('Comments (0)').elements().length).toBe(0);
+    expect(kept().elements().length).toBe(0);
+
+    h.release();
+    await expect.element(page.getByText('Ship it.')).toBeVisible();
+    await expect.element(page.getByText('Comments (1)')).toBeVisible();
+    expect(loadingNote().elements().length).toBe(0);
+    expect(failedNote().elements().length).toBe(0);
+  });
+
+  test(`a partial answer for an ${name} with a failed live read says the comments could not be read`, async () => {
+    serve(
+      () => json(200, partial('The held description')),
+      () => json(500, { error: 'forge unreachable' }),
+    );
+    await openDialog(target);
+
+    await expect.element(failedNote()).toBeVisible();
+    await expect.element(page.getByText('The held description')).toBeVisible();
+    expect(loadingNote().elements().length).toBe(0);
+    expect(noComments().elements().length).toBe(0);
+    expect(page.getByText(/may be out of date/).elements().length).toBe(0);
+  });
+}
+
+test('a partial answer whose live read finds no comments says there are none', async () => {
+  const h = hold();
+  serve(
+    () => json(200, partial('The held description')),
+    async () => {
+      await h.gate;
+      return json(200, details('The live description'));
+    },
+  );
+  await openDialog();
+  await expect.element(loadingNote()).toBeVisible();
+
+  h.release();
+  await expect.element(noComments()).toBeVisible();
+  expect(loadingNote().elements().length).toBe(0);
+});
+
+test('an answer without partial keeps the kept note and the plain conversation', async () => {
+  const h = hold();
+  serve(
+    () => json(200, details('The kept description')),
+    async () => {
+      await h.gate;
+      return json(200, details('The live description'));
+    },
+  );
+  await openDialog();
+
+  await expect.element(kept()).toBeVisible();
+  await expect.element(noComments()).toBeVisible();
+  expect(loadingNote().elements().length).toBe(0);
+  h.release();
+  await expect.element(page.getByText('The live description')).toBeVisible();
+});
+
+test('a partial answer the next open does not inherit leaves no loading note', async () => {
+  serve(
+    () => json(200, partial('The held description')),
+    () => json(200, details('The live description')),
+  );
+  const screen = await openDialog();
+  await expect.element(page.getByText('The live description')).toBeVisible();
+  screen.component.open({ ...TARGET, number: 8 }, 'none');
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(200, details('Eight')),
+  );
+  await expect.element(page.getByText('Eight')).toBeVisible();
+  expect(loadingNote().elements().length).toBe(0);
+});
