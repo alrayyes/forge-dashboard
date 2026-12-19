@@ -133,7 +133,7 @@ test('opening draws the footer for the pull request it was opened on', () => {
   expect(boardDialog.key()).not.toBeNull();
   expect(dialog.open).toHaveBeenCalledTimes(1);
   // One action in the footer (#7283): the extra goes to the ⋯ menu.
-  expect(chromes[0]?.actions).toEqual(['Merge', 'Close without mergingClose']);
+  expect(chromes[0]?.actions).toEqual(['Merge']);
   expect(chromes[0]?.menu).toEqual([['Hide']]);
 });
 
@@ -159,7 +159,6 @@ test('without Merge, the primary action alone is in the footer, the other named 
     'Rerun failed checks',
     'Rebase',
     'Recreate',
-    'Close without mergingClose',
   ]);
   expect(chromes[0]?.menu).toEqual([['Hide']]);
 });
@@ -177,12 +176,7 @@ test('Dependabot Rebase and Recreate stay together beside the one action', () =>
 
   boardDialog.open(item, 'trigger');
 
-  expect(chromes[0]?.actions).toEqual([
-    'Merge',
-    'Rebase',
-    'Recreate',
-    'Close without mergingClose',
-  ]);
+  expect(chromes[0]?.actions).toEqual(['Merge', 'Rebase', 'Recreate']);
 });
 
 test('Merge is the footer action while the row has one, whatever is primary', () => {
@@ -209,10 +203,7 @@ test('with no named action, the first extra is the footer action', () => {
 
   boardDialog.open(item, 'trigger');
 
-  expect(chromes[0]?.actions).toEqual([
-    'Queue merge for 14:00',
-    'Close without mergingClose',
-  ]);
+  expect(chromes[0]?.actions).toEqual(['Queue merge for 14:00']);
   expect(chromes[0]?.menu).toEqual([['Cancel']]);
 });
 
@@ -350,40 +341,6 @@ test('a change in the header status redraws it, so Update branch follows its req
   expect(dialog.setStatus.mock.calls[0]?.[0].state.textContent).toBe('Queued');
 });
 
-test('Close has a named section of its own, after the other actions', () => {
-  const { boardDialog, host } = page();
-
-  boardDialog.open(item, 'trigger');
-
-  const section = host.lastElementChild as HTMLElement;
-  expect(section.tagName).toBe('SECTION');
-  const heading = document.getElementById(
-    String(section.getAttribute('aria-labelledby')),
-  );
-  expect(heading?.tagName).toBe('H3');
-  expect(heading?.textContent).toBe('Close without merging');
-  expect(section.querySelectorAll('button')).toHaveLength(1);
-  expect(section.querySelector('button')?.textContent).toBe('Close');
-});
-
-test('a row with no Close has no section for one', () => {
-  const { boardDialog, host, footer } = page();
-  footer.close = () => null;
-
-  boardDialog.open(item, 'trigger');
-
-  expect(host.querySelector('section')).toBeNull();
-});
-
-test('a Close the retry dedupe drops leaves no empty section', () => {
-  const { boardDialog, host, footer } = page();
-  footer.dedupeRetryButtons = (holder) => holder.lastElementChild?.remove();
-
-  boardDialog.open(item, 'trigger');
-
-  expect(host.querySelector('section')).toBeNull();
-});
-
 test('an unchanged board redraws nothing, a changed button keeps focus', () => {
   const { boardDialog, chromes, state, host } = page();
   boardDialog.open(item, 'trigger');
@@ -502,17 +459,16 @@ test('an open pull request that may be closed gets a menu on its pill, not a foo
   expect(chromes[0]?.actions).not.toContain('Close pull request');
 });
 
-test('a locked Close keeps its reason in the footer and the pill opens nothing', () => {
+test('a locked Close is a note at the top with its reason, and the pill opens nothing', () => {
   const { boardDialog, chromes, footer } = page();
-  const locked = document.createElement('span');
-  locked.className = 'row-action-locked';
-  locked.textContent = 'Close pull request: read only';
-  footer.close = () => locked;
+  footer.close = () => locked('Close pull request', 'Read only.');
 
   boardDialog.open(item, 'trigger');
 
   expect(chromes[0]?.stateMenu).toBeNull();
-  expect(chromes[0]?.actions.at(-1)).toContain('read only');
+  expect(chromes[0]?.actions).not.toContain('Close pull request');
+  expect(chromes[0]?.status).toContain('Close pull request is locked');
+  expect(chromes[0]?.status).toContain('Read only.');
 });
 
 test('choosing Close presses it at once, with no confirm step', () => {

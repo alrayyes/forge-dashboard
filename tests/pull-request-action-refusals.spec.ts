@@ -95,6 +95,29 @@ async function mockBoard(page: Page, prs: MockPR[]) {
   );
 }
 
+// The action is locked and says why. A button is aria-disabled and described
+// by the reason; the dialog's locked Close is a note at the top of its body.
+async function expectLocked(
+  d: Driver,
+  row: Locator,
+  reasons: (string | RegExp)[],
+): Promise<void> {
+  if (d.lockNote) {
+    await footerOf(row);
+    const note = row
+      .page()
+      .getByRole('dialog', { name: /^Pull request details/ })
+      .locator('.details-lock-note');
+    await expect(note).toContainText(`${d.button} is locked`);
+    for (const reason of reasons) await expect(note).toContainText(reason);
+    return;
+  }
+  const button = await d.find(row);
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  for (const reason of reasons)
+    await expect(button).toHaveAccessibleDescription(reason);
+}
+
 // The row's dialog footer, opened unless it already is. A spec that looks at
 // an action after a refusal reaches it here; the dialog stays open for the
 // assertions that follow.
@@ -116,6 +139,8 @@ type Driver = {
   act: (row: Locator) => Promise<void>;
   // Finds the action's button again, after a refusal.
   find: (row: Locator) => Promise<Locator>;
+  // The locked action is a note in the dialog, not a disabled button.
+  lockNote?: boolean;
   // Where an action's lock leaves a Retry that re-checks the row instead of
   // a disabled button (Update branch).
   retryOnLock?: boolean;
@@ -133,16 +158,13 @@ const drivers: Driver[] = [
       viaActionsDialog(row, async (_footer, dialog) => {
         await closeFromPill(dialog);
       }),
-    // A locked Close stays in the footer; an unlocked one is in the pill's menu.
+    // A Close that may be pressed is in the pill's menu.
     find: async (row) => {
-      const footer = await footerOf(row);
-      const locked = footer.getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      });
-      if ((await locked.count()) > 0) return locked;
+      await footerOf(row);
       return closeMenuItem(row.page().getByRole('dialog'));
     },
+    // A locked one has no menu: its reason is a note at the top of the body.
+    lockNote: true,
   },
   {
     name: 'Update branch',
@@ -417,11 +439,8 @@ for (const d of drivers) {
 
       await d.act(row);
 
-      const button = await d.find(row);
-      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expectLocked(d, row, [/rate limit reached/i, /in \d+ min/]);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await expect(button).toHaveAccessibleDescription(/rate limit reached/i);
-      await expect(button).toHaveAccessibleDescription(/in \d+ min/);
       await expect(
         page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
       ).toBeVisible();
@@ -443,10 +462,8 @@ for (const d of drivers) {
 
         await d.act(row);
 
-        const button = await d.find(row);
-        await expect(button).toHaveAttribute('aria-disabled', 'true');
+        await expectLocked(d, row, [/token in Settings/]);
         await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-        await expect(button).toHaveAccessibleDescription(/token in Settings/);
       });
     }
 
@@ -532,9 +549,7 @@ for (const d of drivers) {
             row.getByRole('button', { name: d.button, exact: true }),
           ).toHaveCount(0);
         } else {
-          const button = await d.find(row);
-          await expect(button).toHaveAttribute('aria-disabled', 'true');
-          await expect(button).toHaveAccessibleDescription(specific.message);
+          await expectLocked(d, row, [specific.message]);
         }
         // Only the Retry variant is a state the other scans don't reach.
         if (firstRetryLockDriver(d)) await axeClean(page);

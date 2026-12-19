@@ -426,9 +426,10 @@ test.describe('pull request close button', () => {
     // Nothing locked, nothing said, before any refusal.
     await expect(row.locator('.row-lock-cue')).toHaveCount(0);
     await closeFromPill(dialog);
-    await expect(
-      footer.getByRole('button', { name: 'Close pull request', exact: true }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    // The refused Close has no menu item: its reason is a note in the body.
+    await expect(dialog.locator('.details-lock-note')).toContainText(
+      'Close pull request is locked',
+    );
     await closeActionsDialog(dialog);
 
     const cue = row.locator('.row-lock-cue');
@@ -541,12 +542,12 @@ test.describe('pull request close button', () => {
     const cue = row.locator('.row-lock-cue');
     await expect(cue).toContainText("This token can't close pull requests");
 
-    // The dialog's footer has no hover bubble to carry the reason, so it
-    // prints it beside the locked Close.
+    // The dialog has no hover bubble to carry the reason, so it prints it in a
+    // note at the top, beside the locked Close's name.
     const again = await openActionsDialog(row);
-    await expect(
-      actionsFooter(again).locator('.close-group .row-action-note-reason'),
-    ).toHaveText("This token can't close pull requests on this repository.");
+    await expect(again.locator('.details-lock-note')).toContainText(
+      "This token can't close pull requests on this repository.",
+    );
     await closeActionsDialog(again);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

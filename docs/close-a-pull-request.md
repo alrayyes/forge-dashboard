@@ -21,8 +21,9 @@ pill's menu offers **Reopen pull request** as well. If the forge refuses the
 reopen, the notice says why, in red.
 
 On a row with nothing left to merge, **Close pull request** is the row's own
-button and still asks once more before it acts. A Close the forge refused stays
-in the pop-up's footer, greyed, with the reason beside it.
+button and still asks once more before it acts. A Close the forge refused has
+no menu item: the pop-up shows "Close pull request is locked" and the reason in
+a note at the top.
 
 See also [what a row offers](what-a-row-offers.md) and [read a pull request
 row](read-a-pull-request-row.md).
