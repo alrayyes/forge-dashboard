@@ -491,6 +491,9 @@ One Go binary serves all of it. `web/` builds to static files that
   follower that keeps an open dialog in step with the snapshot, and
   `createFollowing`. It says which of them opens, redraws or reloads which; the
   page passes the rest as functions read when used.
+  `web/src/lib/wire-details-adapters.ts` (`createDetailsPage`) builds that
+  argument: which page function each cell, offer, lock and redraw reads, with
+  what the page makes later passed as one function read at each call.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
