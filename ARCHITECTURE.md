@@ -1269,6 +1269,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   leaves off) are one `createBoardState` object that the page and the boards
   share, so a reader asks it when it needs the number. The page passes what it
   has made, and its own state as functions read when used.
+  `web/src/lib/wire-shared-filters.ts` (`wireSharedFilters`) is where the page wires
+  the filters both boards share: it loads the shared state and the server's copy
+  of it, and makes the choices the bar offers, the quick pills and the bar. The
+  page passes the store, the rows and the board's counters, and what it makes
+  later (the render, the board reset and the control syncs) as functions read
+  when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
