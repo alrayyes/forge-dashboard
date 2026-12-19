@@ -3,6 +3,7 @@ package forgejo
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -49,7 +50,11 @@ type webhookBody struct {
 	// Comment and Review are the keys of a delivery about a comment or a
 	// review, which name the pull request or issue they are on.
 	Comment, Review json.RawMessage
-	Repository      struct {
+	// Sender is who caused the delivery, which names the author of a review.
+	Sender struct {
+		Login string `json:"login"`
+	} `json:"sender"`
+	Repository struct {
 		FullName      string `json:"full_name"`
 		DefaultBranch string `json:"default_branch"`
 	} `json:"repository"`
@@ -231,10 +236,62 @@ func issueKind(action string) dashboard.FactKind {
 	return ""
 }
 
+// commentFact is the comment or review the body names. A comment is named by
+// its id; a review has no id or time in a Forgejo delivery, so it carries its
+// author, the sender, and its text.
+func (p *webhookBody) commentFact() dashboard.CommentFact {
+	switch {
+	case p.Review != nil:
+		var review struct {
+			Content string `json:"content"`
+		}
+		if json.Unmarshal(p.Review, &review) != nil {
+			return dashboard.CommentFact{}
+		}
+
+		if p.Sender.Login == "" && review.Content == "" {
+			return dashboard.CommentFact{}
+		}
+
+		return dashboard.CommentFact{Author: p.Sender.Login, Body: review.Content, Kind: dashboard.CommentReview, Write: dashboard.WriteCreated}
+	case p.Comment != nil:
+		var comment struct {
+			ID   int64 `json:"id"`
+			User struct {
+				Login string `json:"login"`
+			} `json:"user"`
+			Body      string    `json:"body"`
+			CreatedAt time.Time `json:"created_at"`
+		}
+		if json.Unmarshal(p.Comment, &comment) != nil || comment.ID <= 0 {
+			return dashboard.CommentFact{}
+		}
+		c := dashboard.CommentFact{
+			ID: strconv.FormatInt(comment.ID, 10), Author: comment.User.Login, Body: comment.Body, Kind: dashboard.CommentConversation,
+		}
+		if !comment.CreatedAt.IsZero() {
+			c.At = comment.CreatedAt.Unix()
+		}
+		switch p.Action {
+		case "created":
+			c.Write = dashboard.WriteCreated
+		case "edited":
+			c.Write = dashboard.WriteEdited
+		case "deleted":
+			c.Write = dashboard.WriteDeleted
+		}
+
+		return c
+	}
+
+	return dashboard.CommentFact{}
+}
+
 // state adds to f what the body says of the review or comment being written: a
 // review's verdict, which Forgejo gives without a time, and a new comment's
 // time. An edit or a deletion states nothing a row holds.
 func (p *webhookBody) state(f *dashboard.Fact) {
+	f.Comment = p.commentFact()
 	switch {
 	case p.Review != nil:
 		var review struct {

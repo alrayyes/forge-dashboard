@@ -287,6 +287,9 @@ func (l *comparisonLog) report() FactReport {
 // comparedField names what a comparison set against the read. A kind with no
 // name of its own goes by its kind.
 func comparedField(c Comparison) string {
+	if c.Field != "" {
+		return c.Field
+	}
 	switch c.Fact.Kind {
 	case FactPush:
 		return "commit"

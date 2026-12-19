@@ -49,6 +49,22 @@ One Go binary serves all of it. `web/` builds to static files that
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
   No review is shown, nor a comment on a diff.
+  A comment or review delivery also names the comment itself in the fact's
+  `Comment`: its id, author, body, time and kind (a comment in the conversation,
+  a comment on code, or a review's text), and whether it was created, edited, or
+  deleted. GitHub and Forgejo both fill it. Forgejo sends no id or time with a
+  review, so its review carries the author and text only. Nothing compares or
+  shows this field. The conversation comments of each thread are held in memory
+  from these facts (`internal/dashboard/held_thread.go`): a new one is added and
+  a deleted one is taken out. A deleted one stays out, even if its creation is
+  delivered again. When the read behind a dialog lists a whole thread, its ids
+  and its count are set against the held ones, and each is recorded under the
+  `commentList` kind with the field `commentIds` or `commentCount`. The read
+  says nothing when the forge cut the list short, when the webhooks did not
+  work, or when a gap in them has been seen since the server started. It also
+  leaves out a comment written before the server started, and one written in the
+  five seconds before the read began. The record only counts. A kept thread is
+  not served from it yet, and the answer stays `partial`.
   Once a forge's verdicts have been compared with a
   later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a

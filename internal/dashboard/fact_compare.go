@@ -56,6 +56,9 @@ type Comparison struct {
 	// Row is the kind of row compared, and Number its pull request, if it is one.
 	Row    ItemKindRow
 	Number int
+	// Field names what was compared, for a comparison that isn't of the fact's own
+	// time or state: the ids or the count of a thread's comments.
+	Field string
 	// Base is set when the commit compared is the pull request's base, not its
 	// head.
 	Base bool
@@ -408,8 +411,14 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 			a.comparisons.add(a.credentialFor(c.Fact.Forge), key, field, c.Differs)
 		}
 		if c.Differs {
-			slog.Warn("a read differs from the fact before it", "forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
-				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read)
+			attrs := []any{
+				"forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
+				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read,
+			}
+			if c.Field != "" {
+				attrs = append(attrs, "field", c.Field)
+			}
+			slog.Warn("a read differs from the fact before it", attrs...)
 		}
 	}
 }
@@ -448,6 +457,9 @@ func pushOutcomes(compared []Comparison, base bool) []Comparison {
 
 // comparisonKeys is every count c belongs to.
 func comparisonKeys(c Comparison) []comparisonKey {
+	if c.Field != "" {
+		return []comparisonKey{{c.Fact.Forge, factCommentList}}
+	}
 	if c.Fact.Kind == FactComment && c.Row == ItemIssueRow {
 		return []comparisonKey{{c.Fact.Forge, factIssueComment}}
 	}

@@ -272,6 +272,7 @@ func (a *Aggregator) RecordDetailsDoubt(forge Forge, repo string) {
 // recordDetailsDelivery notes the facts of a delivery that change what a
 // details dialog shows, against the row each names.
 func (a *Aggregator) recordDetailsDelivery(c RepoChange) {
+	a.holdComments(c)
 	var rows []int
 	for _, f := range c.Facts {
 		if !changesDetails(f.Kind) {

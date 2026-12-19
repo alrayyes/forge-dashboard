@@ -178,6 +178,9 @@ type Aggregator struct {
 	// keptDetails says whether the saved read of a pull request's or issue's
 	// details can still be called current.
 	keptDetails keptDetailsStore
+	// threads holds the comments the deliveries wrote, to set a full read of a
+	// thread against.
+	threads heldThreads
 	// heldReleases are the releases deliveries stated, which open the release
 	// dialog with no forge read.
 	heldReleases heldReleaseStore
