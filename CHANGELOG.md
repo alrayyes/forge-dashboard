@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.86.0](https://github.com/alrayyes/forge-dashboard/compare/v18.85.0...v18.86.0) (2026-12-19)
+
+
+### Features
+
+* **web:** fill the screen with the pull request dialog below 761px and on short screens ([#8028](https://github.com/alrayyes/forge-dashboard/issues/8028)) ([6705d6d](https://github.com/alrayyes/forge-dashboard/commit/6705d6de77eb4ac1c3a891207d241d5d735b3282))
+
 ## [18.85.0](https://github.com/alrayyes/forge-dashboard/compare/v18.84.0...v18.85.0) (2026-12-19)
 
 
