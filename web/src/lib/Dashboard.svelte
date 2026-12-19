@@ -39,6 +39,7 @@
   import { createBoardReads } from "#lib/board-reads.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
+  import { wireQueuedActions } from "#lib/wire-queued-actions.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
@@ -168,7 +169,6 @@
     createPauseToggle,
     createRevealRow,
     holderNote,
-    type QueueOffer,
     type RowFields,
     relativeTime,
     onePage,
@@ -259,21 +259,17 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createRowQueuedChip,
     createRowWaitChips,
     createAutoMergeChoice,
     createStatusFix,
-    createQueueOffers,
     createActionFeedback,
     createActionLocks,
     createActionRefusal,
     createAutoUpdate,
     wireFixActions,
     wireMergeClose,
-    createQueuedAnnouncer,
     refreshCountdown,
     createAutoMergedAnnouncer,
-    queuedCancels,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
@@ -297,14 +293,7 @@
     createRowFolds,
     rowFoldsPage,
   } from "#lib/features/pipeline/index.js";
-  import {
-    QUEUE_LABELS,
-    QUEUE_VERBS,
-    queueableAction,
-    queuedText,
-    refreshResetTexts,
-    resetsInText,
-  } from "#lib/features/queue/index.js";
+  import { QUEUE_VERBS, refreshResetTexts } from "#lib/features/queue/index.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, logout-button) —
@@ -1216,35 +1205,24 @@
     bulk = bulkActions;
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip is createRowQueuedChip's (#1229, #4971); the offer, its
-    // request and the cancel are createQueueOffers'.
-    const queuedCancel = queuedCancels(redrawAccepted);
-    const queueOffers = createQueueOffers({
-      cancels: queuedCancel,
+    // The waiting chip, the offer, its request and the cancel, and the toast for
+    // how a queued action ended, in wire-queued-actions.ts.
+    const {
+      queuedCancel,
+      queueOffer,
+      queueForResets,
+      queueActionCell,
+      queuedWaitChip,
+      queuedCancelButton,
+      syncQueuedActions,
+    } = wireQueuedActions({
+      feedback,
+      redraw: redrawAccepted,
       lock: (item) => locks.proactiveActionLockReason(item),
       actionsOpen: (item) => stateClaim(item).actionsOpen,
-      queueable: queueableAction,
-      verbs: QUEUE_VERBS,
-      labels: QUEUE_LABELS,
-      text: queuedText,
-      announce: (text) => feedback.announce(text),
       showError: (text) => showError(text),
       refresh: (keepFocus) => reads.refreshNow(keepFocus),
-    });
-    const { offer: queueOffer, forResets: queueForResets } = queueOffers;
-    const queueActionCell = (item: PullRequestItem) =>
-      queueOffers.cell(item, (offer: QueueOffer) => footerButtons.queue(offer));
-    const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =
-      createRowQueuedChip({
-        cancels: queuedCancel,
-        cancel: (q) => void queueOffers.cancel(q),
-        verbs: QUEUE_VERBS,
-        resetsIn: resetsInText,
-      });
-
-    const syncQueuedActions = createQueuedAnnouncer({
-      feedback,
-      text: queuedText,
+      button: (offer) => footerButtons.queue(offer),
     });
 
     // ---- row checks and their dialog, in features/pipeline ----
