@@ -1,4 +1,6 @@
 <script lang="ts">
+  import WarningNote from "./WarningNote.svelte";
+
   // What comes next on the GitHub card until the App is installed (#7358).
   let {
     waiting,
@@ -39,21 +41,10 @@
 </ol>
 
 {#if !waiting}
-  <div class="warning-note" role="note">
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path
-        d="M8 2l6.5 11.5h-13zM8 6.5v3M8 11.2v1"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.3"
-        stroke-linejoin="round"
-      />
-    </svg>
-    <span>
-      <strong>The app is not installed yet.</strong>
-      Until it is, the board sees public repositories only.
-    </span>
-  </div>
+  <WarningNote>
+    <strong>The app is not installed yet.</strong>
+    Until it is, the board sees public repositories only.
+  </WarningNote>
   {#if url}
     <p>
       <a
@@ -109,21 +100,6 @@
     border-radius: 999px;
     color: var(--ink);
     font-size: 0.6875rem;
-  }
-  .warning-note {
-    display: flex;
-    gap: 8px;
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--warning);
-    border-radius: 8px;
-    background: var(--warning-bg);
-    color: var(--ink);
-  }
-  .warning-note svg {
-    flex: none;
-    margin-top: 2px;
-    color: var(--warning);
   }
   /* Over the card's own link colour, which would hide the label. */
   p a.install-button {
