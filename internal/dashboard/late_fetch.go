@@ -167,6 +167,8 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 
 	// Deferred first, so it saves after the locks are released.
 	defer a.comparisons.flush()
+	var branchChanges []BranchStatusChange
+	defer func() { a.recordBranchStatus(ctx, branchChanges) }()
 	a.foldMu.Lock()
 	defer a.foldMu.Unlock()
 	defer f.behind.Store(false)
@@ -204,7 +206,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.recordFailedRefresh(ctx, sr, forge, next.snap)
-	defer a.recordBranchStatus(ctx, eff.branchChanges)
+	branchChanges = eff.branchChanges
 
 	return previous, next.snap, true
 }

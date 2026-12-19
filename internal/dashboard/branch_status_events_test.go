@@ -101,3 +101,38 @@ func TestAggregator_AFullReadAWebhookReadOvertookIsLoggedAsDiscarded(t *testing.
 	assert.Equal(t, dashboard.BranchSourceRefresh, got[1].Source)
 	assert.False(t, got[1].HeldObservedAt.IsZero(), "the webhook read that won began at a time")
 }
+
+func TestAggregator_AChangeNamesTheReadThatWroteTheRowItReplaced(t *testing.T) {
+	t.Parallel()
+	log := &branchLog{}
+	src := newBranchRefreshingSource()
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithAutomationWriteRecorder(log))
+	agg.Refresh(t.Context())
+	refreshA(t, agg) // the webhook writes a's row: failed to passed
+
+	src.mu.Lock()
+	src.polled["alrayyes/a"] = dashboard.MainBranchFailed
+	src.polled["alrayyes/b"] = dashboard.MainBranchPassed
+	src.mu.Unlock()
+	agg.Refresh(t.Context())
+
+	byRepo := map[string]dashboard.BranchStatusChange{}
+	for _, c := range log.seen()[1:] {
+		byRepo[c.Repo] = c
+	}
+	require.Contains(t, byRepo, "alrayyes/a")
+	require.Contains(t, byRepo, "alrayyes/b")
+	assert.False(t, byRepo["alrayyes/a"].HeldObservedAt.IsZero(), "a's old row came from a webhook read that began at a time")
+	assert.True(t, byRepo["alrayyes/b"].HeldObservedAt.IsZero(), "b's old row came from a full read, which says nothing")
+	assert.True(t, byRepo["alrayyes/a"].ObservedAt.IsZero(), "a full read has no start time to give")
+
+	src.mu.Lock()
+	src.polled["alrayyes/a"] = dashboard.MainBranchPassed
+	src.mu.Unlock()
+	agg.Refresh(t.Context())
+
+	got := log.seen()
+	last := got[len(got)-1]
+	assert.Equal(t, "alrayyes/a", last.Repo)
+	assert.True(t, last.HeldObservedAt.IsZero(), "the full read wrote the row it now replaces, so its time is gone")
+}

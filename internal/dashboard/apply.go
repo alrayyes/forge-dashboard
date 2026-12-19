@@ -384,12 +384,12 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyFull(c, at)
 		for _, f := range c.forges {
 			eff.dropped = append(eff.dropped, next.keptBranches(f.result.MainBranches, c.seq)...)
+			next.forgetBranchTimes(f.result.MainBranches, c.seq)
 		}
-		next.forgetBranchTimes(c.seq)
 	case lateRead:
 		eff = next.applyLate(c, at)
 		eff.dropped = append(eff.dropped, next.keptBranches(c.read.result.MainBranches, c.seq)...)
-		next.forgetBranchTimes(c.seq)
+		next.forgetBranchTimes(c.read.result.MainBranches, c.seq)
 	case repoRead:
 		eff = next.applyRepo(c, at)
 	case pollRead:
@@ -798,9 +798,15 @@ func (b *board) keptBranches(read []MainBranch, seq uint64) []branchDiscard {
 }
 
 // forgetBranchTimes drops when each row began for the rows a full read begun
-// at seq wrote: it does not say, and the rows a newer scoped read wrote stay.
-func (b *board) forgetBranchTimes(seq uint64) {
-	maps.DeleteFunc(b.branchAt, func(k repoKey, _ time.Time) bool { return b.branchSeq[k] <= seq })
+// at seq wrote, those in read: it does not say. A row it did not list, from
+// another forge or a failed branch read, keeps its time, and so does one a
+// newer scoped read wrote.
+func (b *board) forgetBranchTimes(read []MainBranch, seq uint64) {
+	for _, r := range read {
+		if k := (repoKey{r.Forge, r.FullName}); b.branchSeq[k] <= seq {
+			delete(b.branchAt, k)
+		}
+	}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless

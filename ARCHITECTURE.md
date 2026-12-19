@@ -705,8 +705,9 @@ status it went from and to, what read it (`webhook`, `poll` or `refresh`) and
 when that read began, with when the read that wrote the old status began. A read
 the board drops because one that began later has written the row is a
 `discarded` event, with the status it said and the one the board kept. A read of
-the same status writes nothing, no event holds a check's name or output, and the
-first full read after a start has no old status to change from.
+the same status writes nothing, and no event holds a check's name or output. A
+start with no saved snapshot has no old status for its first full read to
+change from; a saved one does, and logs the change from the saved row.
 `get_server_events` filters them by `repo`. Reads of one repository run one at
 a time, so a poll and a webhook read cannot overtake each other; a discard is a
 full read that a scoped one passed.
