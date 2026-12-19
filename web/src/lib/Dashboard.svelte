@@ -50,6 +50,7 @@
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
   import { wirePullChoices } from "#lib/wire-pull-choices.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
+  import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { wireSharedFilters } from "#lib/wire-shared-filters.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog, {
@@ -93,9 +94,6 @@
     forgePillList,
     CI_PILL_STATUS,
     focusFilterBar,
-    FILTER_CONTROLS,
-    wireFilterBar,
-    wireFilterControls,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -103,7 +101,6 @@
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
   import { type RunFacts } from "#lib/check-feed.js";
-  import { releaseHeldPick } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
@@ -132,7 +129,6 @@
     datedBy,
     ListPager,
     createFooterButtons,
-    createRevealRow,
     holderNote,
     relativeTime,
     onePage,
@@ -141,7 +137,6 @@
     dedupeRetryButtons,
     oneLineList,
     createKeepPlace,
-    wireHoldRelease,
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
@@ -1132,81 +1127,42 @@
     const { renderBoth, prBoard, issueBoard } = boards;
     togglePause = boards.togglePause;
     reads.syncDraftsToggle();
-    wireHoldRelease({
-      view,
-      reconcilePulls: () => prRows.reconcile(),
-      reconcileIssues: () => issueRows.reconcile(),
-      issuesWaiting: () => issueRows.waiting,
-      signal: leaving.signal,
-    });
 
-    // The bar's controls, pills, segments and title box, and what is drawn
-    // around the lists for the filters that are on, in features/filters.
-    const filterBar = wireFilterBar({
+    // The hold release, the filter bar, the Show row reveal and the filter
+    // controls, in wire-filter-surface.ts.
+    const { filterBar, revealRow } = wireFilterSurface({
       sharedState,
-      pulls: () => pullsView,
       toggles,
       picks,
       applyPicks,
-      resetPulls: () => prBoard.resetPage(),
-      resetIssues: () => issueBoard.resetPage(),
-      updateOptions: (typing) => updateSharedFilterOptions(typing),
-      renderBoth: () => renderBoth(),
+      bar,
+      syncPills: sharedControls.syncPills,
+      reads,
+      dashboard,
+      prRows,
+      issueRows,
       signal: leaving.signal,
-      chrome: {
-        drafts: () => reads.draftsOn(),
-        draftsButton: reads.draftsButton,
-        visibleCount: () => boardState.visibleResultCount,
-        filtersAreDefault: bar.filtersAreDefault,
-        syncBar: bar.syncFilterBar,
-        drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
-        releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
-        setHeld: (held) => {
-          heldList = held;
-          drawNow();
-        },
-        setChips: (chips) => {
-          shownChips = chips;
-          drawNow();
-        },
+      boardState,
+      prBoard,
+      issueBoard,
+      renderBoth,
+      view: () => view,
+      pullsView: () => pullsView,
+      updateSharedFilterOptions,
+      drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
+      setHeld: (held) => {
+        heldList = held;
+        drawNow();
+      },
+      setChips: (chips) => {
+        shownChips = chips;
+        drawNow();
       },
     });
     const { chrome, syncAutoMerge, syncRefs, stopSlashShortcut } = filterBar;
     pillClick = filterBar.pillClick;
     pillsDrawn = filterBar.pillsDrawn;
     clearHeldPick = chrome.clearHeldPick;
-
-    const revealRow = createRevealRow({
-      sharedState,
-      view: () => view,
-      board: () => prBoard,
-      controls: `${FILTER_CONTROLS}`,
-      syncPills: sharedControls.syncPills,
-      redraw: () => {
-        updateSharedFilterOptions();
-        prBoard.resetPage();
-        issueBoard.resetPage();
-        Filters.saveState(sharedState);
-        renderBoth();
-      },
-    });
-
-    wireFilterControls({
-      sharedState,
-      pulls: () => pullsView,
-      settings: () => ({
-        hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
-        ignoreTitles: dashboard.settingsIgnoreTitles,
-      }),
-      syncPills: sharedControls.syncPills,
-      updateOptions: () => updateSharedFilterOptions(),
-      resetPages: () => {
-        prBoard.resetPage();
-        issueBoard.resetPage();
-      },
-      save: () => Filters.saveState(sharedState),
-      renderBoth,
-    });
 
     // The status resource, the once-a-second redraws and the time zone, in
     // wire-page-clock.ts. The zone's redraw is subscribed here, ahead of the

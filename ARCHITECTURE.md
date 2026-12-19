@@ -1310,6 +1310,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   It returns the board redraws, the two choice stores and those readers. The
   page passes what it has made, and its dialog, shared filters and boards as
   functions read when used.
+  `web/src/lib/wire-filter-surface.ts` (`wireFilterSurface`) is where the
+  page wires the hold release, the filter bar, the Show row reveal and the
+  group, sort and Clear filters controls: `wireHoldRelease`, `wireFilterBar`,
+  `createRevealRow` and `wireFilterControls`, in that order. It returns the
+  bar and the reveal. The page passes what it has made, the boards, and the
+  writers for its own held picks and chips.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
