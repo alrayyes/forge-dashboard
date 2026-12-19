@@ -107,6 +107,16 @@
     forges: Forge[];
   }>({ pullRequests: [], issues: [], forges: [] });
 
+  // Which budgets each forge reports: the rows of the rate limits chart.
+  const limitRows = $derived(
+    lastSnapshot.forges
+      .map(
+        (f) =>
+          `${f.forge}:${BUDGET_NAMES.filter((n) => budgetNamed(f, n)).join()}`,
+      )
+      .join(" "),
+  );
+
   // Until the first read has an answer worth drawing, no chart may say "No
   // open ..." and the counter may not say zero (#3367). The skeleton and the
   // status line follow the Pull requests pattern, including its show delay, so
@@ -931,6 +941,12 @@
     .rate-limit-row:last-child {
       margin-bottom: 0;
     }
+    /* The chart's rows take 10px of padding and the chart gives it back as a
+       negative margin, so what sits outside a row takes it too (#7422). */
+    #rate-limit-list .rate-limit-forge-name,
+    #rate-limit-list .rate-limit-note {
+      padding-inline: 10px;
+    }
     .rate-limit-forge-name {
       font-size: 0.8125rem;
       font-weight: 600;
@@ -1304,7 +1320,18 @@
       failing. Not every forge reports one.
     </p>
 
-    <div id="rate-limit-list">
+    <!-- Each reported budget is a row; the list is one tab stop (#7422). The
+         attachment reads the budgets so a row that appears or goes is picked up. -->
+    <div
+      id="rate-limit-list"
+      role="group"
+      aria-label="API rate limits"
+      data-chart
+      {@attach (list) => {
+        void limitRows;
+        return chartHover(list);
+      }}
+    >
       {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
         {@const label = forgeLabelOf(f.forge)}
         <div class="rate-limit-row" data-forge={f.forge}>
@@ -1315,6 +1342,8 @@
                 kind={budgetLabel(name)}
                 budget={budgetNamed(f, name)}
                 {now}
+                chart
+                forge={label}
               />
             {/each}
           </div>

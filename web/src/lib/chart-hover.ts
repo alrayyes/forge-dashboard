@@ -40,6 +40,13 @@ export function openShareLabel(count: number, total: number): string {
   return `${percentOf(count, total)}% of ${total} open`;
 }
 
+// A rate limit row's label gives how much of the budget is left. A count past
+// its limit means the limit is not this budget's (see budgetLeftText), so it
+// stops at 100%.
+export function leftShareLabel(remaining: number, limit: number): string {
+  return `${Math.min(100, percentOf(remaining, limit))}% left`;
+}
+
 const STEPS: Record<string, number> = {
   ArrowDown: 1,
   ArrowRight: 1,

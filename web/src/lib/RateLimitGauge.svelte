@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { leftShareLabel } from "#lib/chart-hover.js";
   import {
     budgetLeftText,
     budgetResetText,
@@ -13,16 +14,22 @@
   // the budget's health, not forge identity (--tone-slate/--tone-orange don't
   // pass as chart-mark fills). rateLimitSeverity grades it (#2929), the same
   // grade the banner and the lock use; this only picks the colour. A spent
-  // budget (severity exceeded) wears the alert variant.
+  // budget (severity exceeded) wears the alert variant. On Insights it is also
+  // a row of the rate limits chart (#7422): `chart` gives it the hover and
+  // focus parts, and `forge` names it for a screen reader.
   let {
     kind,
     budget,
     now = Date.now(),
+    chart = false,
+    forge = "",
   }: {
     kind: string;
     // Undefined when the forge reported no such budget.
     budget: RateLimitBudget | undefined;
     now?: number;
+    chart?: boolean;
+    forge?: string;
   } = $props();
 
   const STATUS_CLASS = {
@@ -38,6 +45,14 @@
     budget && budget.limit > 0 ? (budget.remaining / budget.limit) * 100 : 0,
   );
   const cost = $derived(budget ? pollCostText(budget) : null);
+  const share = $derived(
+    budget ? leftShareLabel(budget.remaining, budget.limit) : "",
+  );
+  const rowName = $derived(
+    budget
+      ? `${forge ? `${forge} ` : ""}${kind}: ${budgetLeftText(budget)}, ${share}`
+      : undefined,
+  );
 </script>
 
 {#if !budget}
@@ -51,16 +66,25 @@
   <div
     class={`rate-limit-budget${exhausted ? " rl-exhausted" : ""}`}
     data-rate-limit-kind={kind}
+    data-chart-row={chart ? "" : undefined}
+    role={chart ? "group" : undefined}
+    aria-label={chart ? rowName : undefined}
   >
     <div class="rate-limit-head">
       <span class="rate-limit-forge">{kind}</span>
       <span class="rate-limit-count">{budgetLeftText(budget)}</span>
     </div>
-    <div class="rate-limit-bar">
-      <div
-        class={`rate-limit-fill ${STATUS_CLASS[severity]}`}
-        style={`width: ${pct}%`}
-      ></div>
+    <div class="rate-limit-track">
+      <div class="rate-limit-bar" data-chart-track={chart ? "" : undefined}>
+        <div
+          class={`rate-limit-fill ${STATUS_CLASS[severity]}`}
+          data-chart-bar={chart ? "" : undefined}
+          style={`width: ${pct}%`}
+        ></div>
+      </div>
+      {#if chart}
+        <span data-chart-label aria-hidden="true">{share}</span>
+      {/if}
     </div>
     <p class="rate-limit-reset">
       {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
@@ -110,6 +134,11 @@
   .rate-limit-budget.rl-exhausted .rate-limit-count {
     color: var(--critical);
     font-weight: 600;
+  }
+  /* The hover label (#7422) is placed along this box, which the bar's own
+     overflow would clip. */
+  .rate-limit-track {
+    position: relative;
   }
   .rate-limit-bar {
     height: 16px;

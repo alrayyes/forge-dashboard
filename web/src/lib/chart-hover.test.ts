@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { labelLeft, openShareLabel, shareLabel } from './chart-hover';
+import {
+  labelLeft,
+  leftShareLabel,
+  openShareLabel,
+  shareLabel,
+} from './chart-hover';
 
 describe('where a chart row label goes', () => {
   test('after the end of the bar when it fits in the track', () => {
@@ -37,5 +42,20 @@ describe('the share a busiest repo row adds', () => {
 
   test('is 0% with nothing open', () => {
     expect(openShareLabel(0, 0)).toBe('0% of 0 open');
+  });
+});
+
+describe('the share a rate limit row adds', () => {
+  test('is the rounded percentage of the budget that is left', () => {
+    expect(leftShareLabel(4210, 5000)).toBe('84% left');
+  });
+
+  test('is 0% when nothing is left or the limit is unknown', () => {
+    expect(leftShareLabel(0, 5000)).toBe('0% left');
+    expect(leftShareLabel(10, 0)).toBe('0% left');
+  });
+
+  test('never goes above 100%, since a count past its limit is not this budget', () => {
+    expect(leftShareLabel(6000, 5000)).toBe('100% left');
   });
 });
