@@ -1,6 +1,8 @@
+import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS } from '#lib/dialog-axe.js';
 import {
   type MockRoute,
   mockFetch,
@@ -617,6 +619,13 @@ test('GitHub: a running check is busy and keeps focus, and one that still fails 
   await expect.element(said).toHaveTextContent(stillUnreadable);
 });
 
+async function expectNoAxeViolations(node: Element) {
+  const result = await axe.run(node, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
+}
+
 const paused = {
   id: 3,
   accountLogin: 'octo-paused',
@@ -673,9 +682,42 @@ test('GitHub: a suspended installation beside a working one on the same login', 
       }),
     )
     .toBeVisible();
+});
+
+test('GitHub: every installation suspended puts the sentence in a note and Manage first', async () => {
+  const screen = await github(signedIn, { installations: [paused] });
+
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(new RegExp(unsuspend));
   await expect
     .element(screen.getByRole('link', { name: 'Manage the app on GitHub' }))
-    .not.toBeInTheDocument();
+    .toHaveClass('btn-primary');
+  await expectNoAxeViolations(document.body);
+});
+
+test('GitHub: one suspended beside a working one names it in the note and keeps Manage a link', async () => {
+  const screen = await github(signedIn, {
+    installations: [
+      ...listed.installations,
+      { ...paused, accountLogin: 'octo-org' },
+    ],
+  });
+
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(/Suspended on octo-org\.\s+The board does not read/);
+  const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
+  await expect.element(manage).toBeVisible();
+  await expect.element(manage).not.toHaveClass('btn-primary');
+  await expect
+    .element(
+      screen.getByRole('link', {
+        name: 'Add or change repositories on GitHub',
+      }),
+    )
+    .toBeVisible();
+  await expectNoAxeViolations(document.body);
 });
 
 test('GitHub: two working installations on one login are both listed', async () => {

@@ -11,10 +11,12 @@
   import type { CardView } from "./github-app.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import InstallSteps from "./InstallSteps.svelte";
+  import PrimaryLink from "./PrimaryLink.svelte";
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
+  import WarningNote from "./WarningNote.svelte";
   import {
     githubInstall,
     githubStatus,
@@ -233,13 +235,14 @@
 
 <!-- Same tab, for every link to GitHub: the note that brings the person
      back lives in this one. -->
+{#snippet githubAnchor(url: string, label: string)}
+  <a class="install-link" href={url} rel="external" onclick={followInstall}>
+    {label}
+  </a>
+{/snippet}
 {#snippet githubLink(url: string, label: string)}
   {#if url}
-    <p>
-      <a class="install-link" href={url} rel="external" onclick={followInstall}>
-        {label}
-      </a>
-    </p>
+    <p>{@render githubAnchor(url, label)}</p>
   {/if}
 {/snippet}
 
@@ -283,22 +286,34 @@
       </p>
     {/if}
   {/if}
-  {#if install.suspended.length > 0}
+  {#snippet suspendedRows()}
+    {#each install.suspended as { id, account } (id)}
+      <li>
+        <strong>{account}</strong>
+        <span class="badge suspended">{suspendedLabel(unavailable)}</span>
+      </li>
+    {/each}
+  {/snippet}
+  {#snippet suspendedNote(names: boolean)}
+    <WarningNote>
+      {#if names}
+        <strong>
+          Suspended on {install.suspended.map((s) => s.account).join(", ")}.
+        </strong>
+      {/if}
+      The board does not read a suspended installation. Unsuspend it on GitHub, then
+      reload this page.
+    </WarningNote>
+  {/snippet}
+  <!-- One suspended beside working ones joins their list, as in the ticket. -->
+  {#if install.suspended.length > 0 && install.state !== "installed"}
     {#if !unavailable}
       <p>App suspended on</p>
     {/if}
     <ul class="installs">
-      {#each install.suspended as { id, account } (id)}
-        <li>
-          <strong>{account}</strong>
-          <span class="badge suspended">{suspendedLabel(unavailable)}</span>
-        </li>
-      {/each}
+      {@render suspendedRows()}
     </ul>
-    <p>
-      The board does not read a suspended installation. Unsuspend it on GitHub,
-      then reload this page.
-    </p>
+    {@render suspendedNote(false)}
   {/if}
   {#if install.state === "installed"}
     <p>App installed on</p>
@@ -312,10 +327,29 @@
           {/if}
         </li>
       {/each}
+      {@render suspendedRows()}
     </ul>
-    {@render githubLink(install.url, "Add or change repositories on GitHub")}
+    {#if install.suspended.length > 0}
+      {@render suspendedNote(true)}
+    {/if}
+    {#if install.url && install.suspended.length > 0}
+      <p>
+        {@render githubAnchor(
+          install.url,
+          "Add or change repositories on GitHub",
+        )}
+        <span aria-hidden="true">·</span>
+        {@render githubAnchor(install.url, "Manage the app on GitHub")}
+      </p>
+    {:else}
+      {@render githubLink(install.url, "Add or change repositories on GitHub")}
+    {/if}
   {:else if install.state === "suspended"}
-    {@render githubLink(install.url, "Manage the app on GitHub")}
+    {#if install.url}
+      <PrimaryLink href={install.url} onfollow={followInstall}>
+        Manage the app on GitHub
+      </PrimaryLink>
+    {/if}
   {:else if !unavailable && !showSteps}
     {#if install.state === "not-installed"}
       <p>The app is not installed yet.</p>

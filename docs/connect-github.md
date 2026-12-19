@@ -25,8 +25,11 @@ GitHub**. Both open in the same tab.
 
 Signing in saves the installations your account already has. **Check again**
 retries if they couldn't be read, and also saves one GitHub lists for the first
-time. A suspended installation reads **Suspended**. Lift the suspension on
-GitHub, then press **Check again**. No new sign-in is needed.
+time. A suspended installation reads **Suspended**, under a warning note. When every
+installation is suspended, **Manage the app on GitHub** is the main button. With
+one suspended beside a working installation, the note names it and **Manage the
+app on GitHub** is a link beside **Add or change repositories on GitHub**. Lift
+the suspension on GitHub, then press **Check again**. No new sign-in is needed.
 
 ## Token
 
