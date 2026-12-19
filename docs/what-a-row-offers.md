@@ -30,9 +30,9 @@ for **↻ Update**.
 
 ## On a phone
 
-The switches and the buttons share one line. **↻ Update** is 44 pixels tall and
-keeps the name **Update branch** for assistive technology. **Merge**
-is not full width.
+The switches and the buttons share one line. **↻ Update** is 44 pixels tall on
+a phone (30 pixels on a desktop) and keeps the name **Update branch** for
+assistive technology. **Merge** is not full width.
 
 ## Related pages
 
