@@ -3,49 +3,73 @@
   import WarningNote from "./WarningNote.svelte";
   // What comes next on the GitHub card until the App is installed (#7358).
   let {
-    waiting,
-    url,
+    stage = "install",
+    waiting = false,
+    url = "",
     onfollow,
   }: {
+    // Which step is next: signing in, or installing the app.
+    stage?: "sign-in" | "install";
     // An organization owner still has to approve the install.
-    waiting: boolean;
+    waiting?: boolean;
     // The App's page on GitHub, "" when the server has none to give.
-    url: string;
-    onfollow: (e: MouseEvent) => void;
+    url?: string;
+    onfollow?: (e: MouseEvent) => void;
   } = $props();
+
+  const signIn = $derived(stage === "sign-in");
+  const steps = $derived([
+    { name: "Set up the app", state: "done" },
+    { name: "Sign in with GitHub", state: signIn ? "current" : "done" },
+    { name: "Install the app", state: signIn ? "todo" : "current" },
+  ]);
 </script>
 
 <!-- The role stays: Safari drops list semantics with list-style: none. -->
-<ol class="install-steps" role="list" aria-label="Setup, step 3 of 3">
-  {#each ["Set up the app", "Sign in with GitHub"] as name (name)}
-    <li class="done">
+<ol
+  class="install-steps"
+  role="list"
+  aria-label={`Setup, step ${signIn ? 2 : 3} of 3`}
+>
+  {#each steps as { name, state }, i (name)}
+    <li class={state} aria-current={state === "current" ? "step" : undefined}>
       <span class="marker" aria-hidden="true">
-        <svg viewBox="0 0 16 16" width="12" height="12">
-          <path
-            d="M3 8.5l3 3 7-7"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          />
-        </svg>
+        {#if state === "done"}
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path
+              d="M3 8.5l3 3 7-7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+          </svg>
+        {:else}
+          {i + 1}
+        {/if}
       </span>
       <span>{name}</span>
-      <span class="sr-only">(done)</span>
+      {#if state === "done"}
+        <span class="sr-only">(done)</span>
+      {:else if state === "todo"}
+        <span class="sr-only">(not done yet)</span>
+      {:else}
+        <span class="tag">{waiting ? "Waiting for an owner" : "Next"}</span>
+      {/if}
     </li>
   {/each}
-  <li class="current" aria-current="step">
-    <span class="marker" aria-hidden="true">3</span>
-    <span>Install the app</span>
-    <span class="tag">{waiting ? "Waiting for an owner" : "Next"}</span>
-  </li>
 </ol>
 
-{#if !waiting}
+{#if signIn}
+  <p>
+    Sign in with GitHub, then install the app on your account or organisation so
+    the board can read your repositories.
+  </p>
+{:else if !waiting}
   <WarningNote>
     <strong>The app is not installed yet.</strong>
     Until it is, the board sees public repositories only.
   </WarningNote>
-  {#if url}
+  {#if url && onfollow}
     <PrimaryLink href={url} {onfollow}>Install the app on GitHub</PrimaryLink>
   {/if}
 {/if}
@@ -84,6 +108,13 @@
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-ink);
+  }
+  .todo {
+    color: var(--ink-2);
+  }
+  .todo .marker {
+    border-color: var(--control-border);
+    color: var(--ink-2);
   }
   .tag {
     padding: 0 8px;

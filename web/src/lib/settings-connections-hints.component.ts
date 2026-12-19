@@ -128,22 +128,16 @@ test('the GitHub App installation ID field is disabled and hidden, with no hint,
   expect(el('#github-app-installation-id-hint').textContent).toBe('');
 });
 
-test("a configured GitHub App is called yours while its name isn't known (#5345)", async () => {
+test('a configured GitHub App has its installation ID behind Advanced, with the hint', async () => {
   await open('connections', { githubAppConfigured: true });
+  await userEvent.click(
+    page.getByRole('button', { name: 'Advanced: installation ID' }),
+  );
   await expect
     .poll(() => text('#github-app-installation-id-hint'))
-    .toContain("Uses your GitHub App's own independent rate-limit pool");
-});
-
-test('the installation ID hint points at the full permission list (#5680)', async () => {
-  await open('connections', { githubAppConfigured: true });
-  const hint = el('#github-app-installation-id-hint');
-  await expect
-    .poll(() => hint.textContent)
-    .toMatch(/permissions listed on the GitHub App permissions page/i);
-  expect(hint.textContent).not.toContain('To create webhooks');
-  expect(hint.querySelector('a')?.getAttribute('href')).toBe(
-    '/help/set-the-github-app-permissions',
+    .toContain('Only needed when GitHub sign-in isn');
+  expect(text('#github-app-installation-id-hint')).not.toContain(
+    'rate-limit pool',
   );
 });
 

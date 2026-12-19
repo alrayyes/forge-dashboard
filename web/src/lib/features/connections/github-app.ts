@@ -195,13 +195,6 @@ export function viewOf(body: unknown): CardView | null {
   };
 }
 
-// Whose rate-limit pool a hint speaks of: the app by name when the server
-// knows it, else "your GitHub App". Never the App ID, which is no name.
-export function appPossessive(view: CardView | null): string {
-  const app = view?.app;
-  return app?.named ? `${app.name}'s` : "your GitHub App's";
-}
-
 export type ReadResult =
   | { kind: 'read'; view: CardView }
   | { kind: 'failed' }

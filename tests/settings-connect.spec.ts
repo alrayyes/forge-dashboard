@@ -465,6 +465,7 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   const forgejoToken = page.locator('#forgejo-token');
   const forgejoUsername = page.locator('#forgejo-username');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+  await page.getByRole('button', { name: 'Advanced: installation ID' }).click();
   await token.fill('not-a-real-token');
   // Trimmed by the server, so its answer differs from what the field holds.
   await username.fill(' first ');

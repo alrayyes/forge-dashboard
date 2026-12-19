@@ -324,8 +324,10 @@ and signs you in from there. You don't need the setup page for it.
 
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
   deployment's GitHub App sign-in, set up by the operator;
-  without it the card says so. If you're signed in and the App isn't installed,
-  the card lists the steps and links to **Install the app on GitHub** (with a
+  without it the card says so. Before you sign in, the card lists the
+  three steps with **Sign in with GitHub** next. If you're signed in and the App
+  isn't installed, the card lists the steps, notes that a saved token isn't in
+  use while you're signed in, and links to **Install the app on GitHub** (with a
   saved installation ID, a plain **Install the app** link and no list). While an
   owner has to approve, the step says so and there's no install link. Once it is
   installed, the link is **Add or change repositories on GitHub**. Both open in
