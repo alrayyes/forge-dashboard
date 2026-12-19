@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { wireClearBox } from "#lib/clear-box.js";
+  import { chartHover, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -1133,20 +1134,35 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="ci-status-empty">{noPulls}</p>
     {:else}
-      <!-- The table below says the same to a screen reader (#6203), so only
-           the links are left for one to read here. -->
-      <div class="ci-bars" id="ci-status-chart">
+      <!-- Each row names itself with its share; the table below says the same
+           as a table (#6203). The links stay readable and reachable. -->
+      <div
+        class="ci-bars"
+        id="ci-status-chart"
+        role="group"
+        aria-label="CI status"
+        data-chart
+        {@attach chartHover}
+      >
         {#each CI_STATES as state (state.key)}
           {@const count = ciCounts[state.key]}
           {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
+          {@const share = shareLabel(count, prItems.length)}
           {@const parts = splitByList(
             prItems.filter((item) => ciBarOf(item) === state.key),
           )}
-          <div class="ci-bar-row" data-ci-status={state.key}>
+          <div
+            class="ci-bar-row"
+            data-ci-status={state.key}
+            data-chart-row
+            role="group"
+            aria-label={`${state.label}: ${share}`}
+          >
             <span class="ci-bar-label" aria-hidden="true">{state.label}</span>
-            <div class="ci-bar-track" aria-hidden="true">
+            <div class="ci-bar-track" aria-hidden="true" data-chart-track>
               <div
                 class={`ci-bar-fill ${state.className}`}
+                data-chart-bar
                 style={`width: ${pct}%`}
               ></div>
             </div>
@@ -1161,6 +1177,7 @@
               {/if}
             </span>
             {@render splitLinks(parts, { ci: state.key })}
+            <span data-chart-label aria-hidden="true">{share}</span>
           </div>
         {/each}
       </div>
@@ -1174,6 +1191,7 @@
             <tr>
               <th scope="col">Status</th>
               <th scope="col">Count</th>
+              <th scope="col">Share</th>
             </tr>
           </thead>
           <tbody>
@@ -1181,6 +1199,11 @@
               <tr>
                 <td>{state.label}</td>
                 <td class="num">{ciCounts[state.key]}</td>
+                <td class="num">
+                  {prItems.length > 0
+                    ? Math.round((ciCounts[state.key] / prItems.length) * 100)
+                    : 0}%
+                </td>
               </tr>
             {/each}
           </tbody>
