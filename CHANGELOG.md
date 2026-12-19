@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.76.0](https://github.com/alrayyes/forge-dashboard/compare/v18.75.0...v18.76.0) (2026-12-19)
+
+
+### Features
+
+* **web:** open the licence on a board page, and point Privacy into Help ([#7977](https://github.com/alrayyes/forge-dashboard/issues/7977)) ([6bfc854](https://github.com/alrayyes/forge-dashboard/commit/6bfc854bdaa122f237110aaa84277612c2a20a41))
+* **web:** put Update beside the Behind chip ([#7967](https://github.com/alrayyes/forge-dashboard/issues/7967)) ([90dd0f3](https://github.com/alrayyes/forge-dashboard/commit/90dd0f3dd37799425714c6ffaf5f4f4ec3739f72))
+
 ## [18.75.0](https://github.com/alrayyes/forge-dashboard/compare/v18.74.0...v18.75.0) (2026-12-19)
 
 
