@@ -633,10 +633,11 @@ successful read over HTTP records no request event of its own.
 Both take `initiator`, repeatable, to keep the events one kind of initiator
 caused (`user` or an automation; `none` for events with no initiator). It is
 refused together with `type=request`, which records none. Both also take
-`repo`, to keep the events naming one repository, and `number` to narrow those
-to one pull request or issue. The name is matched whole, ignoring ASCII case,
-on either forge. There is no index for either: the store reads the attributes
-while it scans in time order, and the row limit bounds that scan.
+`repo`, to keep the events naming one repository, and `number` or `branch` to
+narrow those to one pull request or issue, or to one branch. The name is matched
+whole, ignoring ASCII case, on either forge. There is no index for either: the
+store reads the attributes while it scans in time order, and the row limit
+bounds that scan.
 
 The audit log page's **By** filter, on the Forge actions tab only, sends
 `initiator`. The choice "Anyone" sends nothing, "You" sends `user`, "Automation"
@@ -689,6 +690,17 @@ server stopping is not recorded; one that times out is recorded as `failed`,
 though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
+
+A default branch's rolled-up status is followed the same way, as it is written to
+the board. When a read moves it, one `system` event with `branch_status` as its
+subject records the repository, the branch, the status before and after, and
+the source of the read: `webhook` (the scoped refresh a delivery asks for),
+`poll` (the CI poll) or `refresh` (any other). A read that leaves the status
+alone records nothing, and neither does a row's first read. The board refuses a
+read that began before one it has already written. That is recorded too, as
+`discarded`, with the dropped read's source and the source and time of the read
+that stayed. The events hold names, statuses and times, never a check's name
+or output. A full refresh doesn't record a change yet.
 
 A merge a forge holds is followed from one published board to the next, with no
 call to the forge. A `scheduled_merge` event records that it was seen scheduled,

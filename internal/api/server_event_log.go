@@ -329,7 +329,10 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"not_merged, a warn for checks passed and no merge after a few minutes. " +
 			"An automation event is what was decided about auto-merge, a queued action " +
 			"or a merge stack: armed, cleared, not done, stopped or not saved. " +
-			"A system event is the server starting or stopping, with its version. A degraded " +
+			"A system event is the server starting or stopping, with its version, or, with subject " +
+			"branch_status, a default branch's status changing (changed: from, to, source webhook, poll or " +
+			"refresh) or a read dropped for a newer one (discarded, with both times); never check output. " +
+			"A degraded " +
 			"event is a part a dashboard answer went without, never the error's text. " +
 			"An auth event is one step of signing in or setup and its outcome, never a code or token; " +
 			"repeats of a failure are coalesced.",
