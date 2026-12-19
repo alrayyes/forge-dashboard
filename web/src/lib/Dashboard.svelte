@@ -173,7 +173,6 @@
     createRevealRow,
     createDialogHeader,
     holderNote,
-    holdingStates,
     type QueueOffer,
     type RowFields,
     relativeTime,
@@ -189,6 +188,7 @@
     snapshotWaitsOnCi,
     mergePhaseReaders,
     createLiveRows,
+    boardHoldsPage,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -1281,10 +1281,10 @@
     });
 
     // What holds a list update back, in board-holds.ts.
-    const holds = createBoardHolds<PullRequestItem>({
-      view: () => view,
-      rowStates: () =>
-        holdingStates({
+    const holds = createBoardHolds<PullRequestItem>(
+      boardHoldsPage<PullRequestItem>({
+        view: () => view,
+        states: () => ({
           merge: mergeState,
           close: closeState,
           updateBranch: updateBranchState,
@@ -1294,25 +1294,25 @@
           autoMerge: autoMergeState,
           cancelAutoMerge: cancelAutoMergeState,
         }),
-      detailsOpen: () => !!detailsDialog?.isOpen(),
-      paused: () => livePaused,
-      reconcile: {
-        pulls: (): boolean => prRows.reconcile(),
-        issues: (): boolean => issueRows.reconcile(),
-      },
-      titleFilterSet: () => Boolean(sharedState.shared.title),
-      suggestTitles: () => offerTitles(),
-      rebuildChoices: (typing) => {
-        if (updateSharedFilterOptions(typing)) renderBoth();
-      },
-      dialog: {
-        key: () => boardDialog.key(),
-        closedKey: () => boardDialog.closedKey(),
-        keyOf: prKey,
-        gone: (gone) => boardDialog.setGone(gone),
-        follow: (item) => dialogFollow.follow(item),
-      },
-    });
+        details: () => detailsDialog,
+        paused: () => livePaused,
+        reconcile: {
+          pulls: (): boolean => prRows.reconcile(),
+          issues: (): boolean => issueRows.reconcile(),
+        },
+        titleFilter: () => sharedState.shared.title,
+        suggestTitles: () => offerTitles(),
+        updateChoices: (typing) => updateSharedFilterOptions(typing),
+        renderBoth: () => renderBoth(),
+        dialog: {
+          key: () => boardDialog.key(),
+          closedKey: () => boardDialog.closedKey(),
+          keyOf: prKey,
+          gone: (gone) => boardDialog.setGone(gone),
+          follow: (item) => dialogFollow.follow(item),
+        },
+      }),
+    );
 
     hiddenPulls.connect(
       reads.refreshBoard,
