@@ -112,6 +112,8 @@ export type RowPartsPage = Pick<
   ) => DependabotCommand | 'confirm' | 'requested' | null;
   dependabotOffer: (pr: Item) => DependabotOffer | null;
   mergeBusy: (pr: Item) => boolean;
+  // Drawn by the Behind chip now (#7280): the row's own action column no
+  // longer has one. Still handed over until the page stops building them.
   rowUpdateBranch: (pr: Item) => UpdateBranchOffer | null;
   rowUpdateBranchOffer: (pr: Item) => UpdateBranchOffer | null;
   rowCloseOffer: (pr: Item) => CloseOffer | null;
@@ -169,8 +171,6 @@ export function createRowParts(page: RowPartsPage) {
     rowAutoUpdateOffer,
     rowEnableOffer,
     rowRenovateRebase,
-    rowUpdateBranch,
-    rowUpdateBranchOffer,
     rowWaitOf,
     statusFixCell,
     statusModel,
@@ -289,33 +289,27 @@ export function createRowParts(page: RowPartsPage) {
   function cureOf(pr: PullRequestItem, armed: boolean) {
     if (!armed) return null;
     return armedRowActions(pr, conflictShown(pr) || mergeBusy(pr), {
-      update: () => rowUpdateBranchOffer(pr),
+      // The Behind chip carries it (#7280).
+      update: () => null,
       renovate: () => rowRenovateRebase(pr),
       dependabot: () => dependabotCommand(pr, 'rebase'),
     });
   }
 
-  // Close and Update branch, which the row draws after the others.
+  // Close, which the row draws after the others.
   function lastOffers(
     pr: PullRequestItem,
     settledRow: boolean,
-    { armed, merge, controls }: ReturnType<typeof controlsOf>,
+    { armed }: ReturnType<typeof controlsOf>,
     fix: HTMLElement | null,
-    cure: ReturnType<typeof cureOf>,
   ) {
     if (settledRow) return { close: null, update: null };
     const close =
       armed || conflictWarnsAlone(pr)
         ? null
         : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
-    const update = cure
-      ? cure.update
-      : unlessRetrySaid(
-          rowUpdateBranch(pr),
-          [fix, ...controls].filter(isBuilt),
-          [merge, close],
-        );
-    return { close, update };
+    // Update branch is the Behind chip's own button (#7280), not the row's.
+    return { close, update: null };
   }
 
   // Where each control goes: the row's Renovate or Dependabot one, and what
@@ -427,7 +421,7 @@ export function createRowParts(page: RowPartsPage) {
       ? null
       : rowCloseLock(pr, closeState[prKey(pr)]);
     const cure = cureOf(pr, armed);
-    const { close, update } = lastOffers(pr, settledRow, found, fix, cure);
+    const { close, update } = lastOffers(pr, settledRow, found, fix);
     const { renovate, dependabot, leading, actions } = barOf(found, cure);
     // An armed row never queues from the row (#4971): that is in the pop-up.
     const queue = armed ? null : queueOffer(pr);

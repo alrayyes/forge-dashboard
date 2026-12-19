@@ -24,6 +24,7 @@ import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
+import type { UpdateBranchOffer } from '#lib/offers.js';
 import {
   type PullRequestFold,
   parseRunAwaitingApproval,
@@ -64,7 +65,8 @@ export type RowChipsPage = {
   openPipelineDialog: (item: PullRequestItem) => void;
   proactiveActionLockReason: (item: PullRequestItem) => LockInfo | null;
   isSettled: (item: PullRequestItem) => boolean;
-  rowUpdateBranchOffer: (item: PullRequestItem) => unknown;
+  // The Update branch the Behind chip carries (#7280).
+  rowUpdateBranchOffer: (item: PullRequestItem) => UpdateBranchOffer | null;
   fixRequested: (item: PullRequestItem) => boolean;
   // An Update branch is under way, so the checks on the row belong to the
   // head it replaces.
@@ -229,7 +231,7 @@ export function createRowChips(page: RowChipsPage) {
       lineSaysChecking: page.checkingLineShown(item),
       blockSaysConflict: conflictBlockShown(item, onRow),
       stopped: onRow ? stoppedFacts(item) : undefined,
-      behind: behindFacts(item),
+      behind: withUpdate(behindFacts(item), item),
       conflictText: onRow
         ? conflictChipText(item, page.statusAreaId(item))
         : undefined,
@@ -247,6 +249,15 @@ export function createRowChips(page: RowChipsPage) {
       },
       page.statusAreaId(item),
     );
+
+  // The chip's own fix: the button drawn beside it, when the row offers one.
+  function withUpdate(
+    facts: MergeFacts['behind'],
+    item: PullRequestItem,
+  ): MergeFacts['behind'] {
+    const update = facts && page.rowUpdateBranchOffer(item);
+    return update ? { ...facts, update } : facts;
+  }
 
   // A refused merge or an empty pull request: the chip and its reason as
   // text (#6482). rowState decides, so a conflict is never Stopped too.

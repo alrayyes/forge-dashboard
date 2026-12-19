@@ -34,11 +34,10 @@ function page(over: Partial<BoardFooterCellsPage> = {}): BoardFooterCellsPage {
 }
 
 describe('board dialog footer cells', () => {
-  test('named cells keep the footer order and null what is not offered', () => {
+  test('named cells keep the footer order and null what is not offered, with no Update branch (#7280)', () => {
     const { named } = createBoardFooterCells(page());
     expect(named(item).map(([name, cell]) => [name, !!cell])).toEqual([
       ['merge', false],
-      ['update_branch', true],
       ['dependabot_rebase', true],
       ['dependabot_recreate', false],
       ['rerun_checks', true],

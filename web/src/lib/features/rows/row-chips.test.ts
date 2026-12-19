@@ -235,3 +235,21 @@ describe('which words say why a conflict locks a button', () => {
     expect(chips().conflictReasonOf(pr())).toBe(undefined);
   });
 });
+
+describe('the Behind chip carries the Update branch of its row (#7280)', () => {
+  const behind = pr({
+    behind: true,
+    status: { code: 'behind', message: 'Behind', next: 'x' },
+  });
+  const open = { kind: 'open' as const, press: () => {} };
+
+  test('on a row and in the dialog header', () => {
+    const c = chips({ rowUpdateBranchOffer: () => open });
+    expect(c.mergeFacts(behind, true).behind?.update).toBe(open);
+    expect(c.mergeFacts(behind, false).behind?.update).toBe(open);
+  });
+
+  test('with none where the row has no offer', () => {
+    expect(chips().mergeFacts(behind, true).behind?.update).toBeUndefined();
+  });
+});

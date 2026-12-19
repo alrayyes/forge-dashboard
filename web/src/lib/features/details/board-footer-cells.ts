@@ -9,6 +9,8 @@ type Cell = (item: PullRequestItem) => HTMLElement | null;
 export type BoardFooterCellsPage = {
   // Null when the pull request offers no Merge.
   merge: Cell;
+  // The Behind chip in the header carries Update branch now (#7280). Still
+  // handed over until the page stops building it.
   updateBranch: Cell;
   dependabotRebase: Cell;
   hasAction: (item: PullRequestItem, action: ActionName) => boolean;
@@ -33,7 +35,6 @@ export type BoardFooterCellsPage = {
 export function createBoardFooterCells(page: BoardFooterCellsPage) {
   const named = (item: PullRequestItem): [ActionName, HTMLElement | null][] => [
     ['merge', page.merge(item)],
-    ['update_branch', page.updateBranch(item)],
     ['dependabot_rebase', page.dependabotRebase(item)],
     [
       'dependabot_recreate',

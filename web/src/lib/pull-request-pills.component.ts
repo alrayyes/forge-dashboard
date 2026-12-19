@@ -245,29 +245,37 @@ for (const author of ['dependabot', 'renovate[bot]']) {
   });
 }
 
-// A behind pull request with a live Update branch button on its row has no Out
-// of date chip: the button is the signal (#3770). The pop-up's footer offers
-// Update branch as well.
-test('a behind, non-bot-managed pull request offers a live Update branch on its row and in its pop-up, with no Out of date pill', async () => {
+// A behind pull request has one Update branch, beside its Behind chip, on its
+// row and in its pop-up header, and no Out of date chip (#3770, #7280). The
+// footer has none.
+test('a behind, non-bot-managed pull request offers one live Update branch beside its Behind chip on its row and in its pop-up, with no Out of date pill', async () => {
   await open('pulls', [pr({ behind: true })]);
   const row = document.querySelector('#pr-rows .row') as HTMLElement;
   expect(row.querySelectorAll('.attr-chip.behind')).toHaveLength(0);
-  const update = [...row.querySelectorAll('button')].find(
-    (b) => b.textContent?.trim() === 'Update branch',
-  ) as HTMLButtonElement;
-  expect(update).toBeDefined();
+  const updates = (root: Element) =>
+    [...root.querySelectorAll('button')].filter(
+      (b) =>
+        (b.getAttribute('aria-label') ?? b.textContent?.trim()) ===
+        'Update branch',
+    );
+  expect(updates(row)).toHaveLength(1);
+  const [update] = updates(row);
   expect(update.disabled).toBe(false);
+  expect(
+    update.closest('.behind-widget')?.querySelector('.merge-pill.behind'),
+  ).not.toBeNull();
   await page.getByRole('button', { name: /^#1 / }).click();
+  const dialog = page.getByRole('dialog', { name: /^Pull request details/ });
+  await expect.element(dialog).toBeVisible();
   await expect
-    .element(page.getByRole('dialog', { name: /^Pull request details/ }))
-    .toBeVisible();
-  await expect
-    .poll(() =>
-      [...document.querySelectorAll('.details-footer button')].map((b) =>
-        b.textContent?.trim(),
-      ),
-    )
-    .toContain('Update branch');
+    .poll(() => updates(dialog.element() as HTMLElement).length)
+    .toBe(1);
+  const inDialog = updates(dialog.element() as HTMLElement)[0];
+  expect(inDialog.closest('.details-footer')).toBeNull();
+  expect(inDialog.closest('.behind-widget')).not.toBeNull();
+  expect(dialog.element().querySelectorAll('.attr-chip.behind')).toHaveLength(
+    0,
+  );
 });
 
 for (const [name, over] of [
