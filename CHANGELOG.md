@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.79.0](https://github.com/alrayyes/forge-dashboard/compare/v18.78.0...v18.79.0) (2026-12-19)
+
+
+### Features
+
+* **web:** draw a refused action's failure line buttons outlined ([#7995](https://github.com/alrayyes/forge-dashboard/issues/7995)) ([4b579fe](https://github.com/alrayyes/forge-dashboard/commit/4b579fe7dfa02b64385a26247fbca5eba9a09842))
+
 ## [18.78.0](https://github.com/alrayyes/forge-dashboard/compare/v18.77.1...v18.78.0) (2026-12-19)
 
 
