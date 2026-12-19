@@ -165,6 +165,22 @@ export function timeToClose(
   };
 }
 
+// What a row's hover label adds (#7422): the running total up to where the row
+// ends, as the rows' own whole percents add up. The last row has no end to
+// speak of, so it says its count of the whole.
+export function closeRowLabel(
+  rows: CloseRow[],
+  index: number,
+  total: number,
+): string {
+  if (index === rows.length - 1) return `${rows[index].count} of ${total}`;
+  const running = rows
+    .slice(0, index + 1)
+    .reduce((sum, row) => sum + row.share, 0);
+  const days = AGE_BUCKETS[index].maxHours / 24;
+  return `${running}% within ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 // "14 hours" up to two days, "4 days" after, as the figures read.
 export function formatSpan(ms: number | null): string {
   if (ms === null) return 'None';
