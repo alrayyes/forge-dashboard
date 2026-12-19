@@ -31,8 +31,14 @@ read (see [pull request pages](design/pull-request-pages.md#when-the-forge-cant-
 Where nothing was kept, a `cached=true` answer on GitHub can still show the
 description, and an issue's state, from the last `pull_request` or `issues`
 webhook delivery, with no forge read. It carries `partial: true` and never
-`current`: the delivery does not carry comments, reactions or references, so
-those come empty and the live read fills them in,
+`current`: the delivery does not carry reactions or references, so those come
+empty and the live read fills them in. Comments come empty as well until the
+record has shown that the ids and the count of the ones held from deliveries
+agree with full reads of threads (twenty agreeing comparisons, none that
+differed, and an item opened after the server started). The proof covers the ids
+and the count only: the text and author come from the deliveries, guarded by the
+webhook and gap checks. Then they are listed and `partial` is dropped. Read
+`current`, not `partial`, to tell such an answer from a full read,
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the

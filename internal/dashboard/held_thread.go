@@ -9,10 +9,10 @@ import (
 )
 
 // The conversation of a pull request or an issue, as the deliveries have said
-// it so far: the id and time of each comment written, less the ones deleted.
-// Nothing is shown from it yet. A full read of the thread is set against it, by
-// the ids and the count, so the record can say whether a list kept from
-// deliveries would have been complete (#7908).
+// it so far: each comment written, with its edits, less the ones deleted. A full
+// read of the thread is set against it, by the ids and the count, so the record
+// can say whether a list kept from deliveries is complete. Once it has shown
+// that often enough, the list is served in place of a forge read (#7908).
 //
 // Only comments in the conversation are held: a comment on code and a review's
 // text are not in the list a details read gives. The store is in memory, so a
@@ -35,15 +35,24 @@ const (
 	maxHeldComments = 1000
 )
 
-// heldThread is the comments of one thread the deliveries wrote, by id, with the
-// time each was written.
+// heldComment is one comment as the deliveries last stated it.
+type heldComment struct {
+	author, body string
+	at           int64
+	edited       bool
+}
+
+// heldThread is the comments of one thread the deliveries wrote, by id.
 type heldThread struct {
-	written map[string]int64
+	written map[string]heldComment
 	// deleted are the ids a delivery said were deleted. A created delivery for
 	// one of them is a redelivery or one out of order, and doesn't bring it back.
 	deleted map[string]struct{}
 	// overflowed says a comment was left out for want of room.
 	overflowed bool
+	// unseen says an edit named a comment that isn't held, so the list can't be
+	// shown whole. The comparison with a read is not affected.
+	unseen bool
 }
 
 // heldThreads holds the threads, oldest first. The zero value is ready.
@@ -68,7 +77,7 @@ func (a *Aggregator) holdComments(c RepoChange) {
 
 // note applies one comment to its thread. The caller holds s.mu.
 func (s *heldThreads) note(row detailsRow, c CommentFact) {
-	if c.Write != WriteCreated && c.Write != WriteDeleted {
+	if c.Write != WriteCreated && c.Write != WriteDeleted && c.Write != WriteEdited {
 		return
 	}
 	t := s.threads[row]
@@ -76,7 +85,7 @@ func (s *heldThreads) note(row detailsRow, c CommentFact) {
 		if s.threads == nil {
 			s.threads = map[detailsRow]*heldThread{}
 		}
-		t = &heldThread{written: map[string]int64{}, deleted: map[string]struct{}{}}
+		t = &heldThread{written: map[string]heldComment{}, deleted: map[string]struct{}{}}
 		s.threads[row] = t
 		s.order = append(s.order, row)
 		if len(s.order) > maxHeldThreads {
@@ -84,8 +93,15 @@ func (s *heldThreads) note(row detailsRow, c CommentFact) {
 			s.order = s.order[1:]
 		}
 	}
+	t.write(c)
+}
+
+// write applies one comment to the thread.
+func (t *heldThread) write(c CommentFact) {
 	_, gone := t.deleted[c.ID]
 	switch {
+	case c.Write == WriteEdited:
+		t.edit(c, gone)
 	case c.Write == WriteDeleted:
 		delete(t.written, c.ID)
 		if _, seen := t.deleted[c.ID]; !seen && len(t.deleted) >= maxHeldComments {
@@ -97,8 +113,25 @@ func (s *heldThreads) note(row detailsRow, c CommentFact) {
 	case len(t.written) >= maxHeldComments:
 		t.overflowed = true
 	default:
-		t.written[c.ID] = c.At
+		if _, held := t.written[c.ID]; !held {
+			t.written[c.ID] = heldComment{author: c.Author, body: c.Body, at: c.At}
+		}
 	}
+}
+
+// edit changes a comment held. One that isn't held can't be told from a gap in
+// the list, unless it was deleted.
+func (t *heldThread) edit(c CommentFact, gone bool) {
+	held, ok := t.written[c.ID]
+	if !ok {
+		if !gone {
+			t.unseen = true
+		}
+
+		return
+	}
+	held.body, held.edited = c.Body, true
+	t.written[c.ID] = held
 }
 
 // heldBefore is the ids held for row that were written from since until before,
@@ -112,8 +145,8 @@ func (s *heldThreads) heldBetween(row detailsRow, since, before time.Time) ([]st
 		return nil, true
 	}
 	var ids []string
-	for id, at := range t.written {
-		if !time.Unix(at, 0).Before(since) && time.Unix(at, 0).Before(before) {
+	for id, c := range t.written {
+		if at := time.Unix(c.at, 0); !at.Before(since) && at.Before(before) {
 			ids = append(ids, id)
 		}
 	}
@@ -168,4 +201,65 @@ func listIDs(ids []string) string {
 	}
 
 	return strings.Join(ids, ",")
+}
+
+// HeldComments is the conversation of a pull request or issue as the deliveries
+// wrote it, served in place of a forge read. It is given only when the record
+// shows the ids and count of lists kept from deliveries agree with full reads
+// (the text and author are not compared; trustedAgreements agreeing
+// comparisons of commentList and none that differed), the repository's webhook
+// works and has had no gap since the server started, and the item was opened
+// after it started, so no comment came before the first delivery. A thread an
+// edit named a comment of that isn't held, or that outgrew its room, is not
+// given: the answer stays partial and the one live read fills it.
+func (a *Aggregator) HeldComments(forge Forge, repo string, row ItemKindRow, number int) ([]DetailsComment, bool) {
+	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
+		return nil, false
+	}
+	if !a.comparisons.proven(forge, factCommentList) || !a.webhooksWork(forge, repo) || a.gapSince(forge, repo, a.started) {
+		return nil, false
+	}
+	item, ok := a.HeldItem(forge, repo, row, number)
+	if !ok || item.Created == 0 || time.Unix(item.Created, 0).Before(a.started) {
+		return nil, false
+	}
+
+	return a.threads.served(detailsRow{forge, repo, number})
+}
+
+// served is the held comments of row, oldest first, and whether they are whole.
+func (s *heldThreads) served(row detailsRow) ([]DetailsComment, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	t := s.threads[row]
+	if t == nil {
+		return []DetailsComment{}, true
+	}
+	if t.overflowed || t.unseen {
+		return nil, false
+	}
+	out := make([]DetailsComment, 0, len(t.written))
+	for id, c := range t.written {
+		text, truncated := CapText(c.body, MaxDetailsBodyRunes)
+		none := Reaction{Logins: []string{}}
+		d := DetailsComment{
+			ID: id, CreatedAt: time.Unix(c.at, 0).UTC().Format(time.RFC3339), Edited: c.edited,
+			Text: text, Format: FormatMarkdown, Truncated: truncated,
+			Reactions: Reactions{ThumbsUp: none, ThumbsDown: none},
+		}
+		if c.author != "" {
+			d.Author = &Person{Login: c.author}
+		}
+		out = append(out, d)
+	}
+	slices.SortFunc(out, func(x, y DetailsComment) int {
+		if c := strings.Compare(x.CreatedAt, y.CreatedAt); c != 0 {
+			return c
+		}
+
+		return strings.Compare(x.ID, y.ID)
+	})
+
+	return out, true
 }

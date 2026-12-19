@@ -24,6 +24,10 @@ type ItemDelivery struct {
 	// At is when the forge last updated the item, in Unix seconds, or 0 when the
 	// delivery did not say. A delivery older than the one held is ignored.
 	At int64
+	// Created is when the item was opened, in Unix seconds, or 0 when the
+	// delivery did not say. A thread is only held whole for an item opened after
+	// the server started, since no comment before then was delivered to it.
+	Created int64
 	// Gone says the item left the repository (a deleted or transferred issue), so
 	// nothing is held for it.
 	Gone bool
@@ -36,6 +40,9 @@ type HeldItem struct {
 	Truncated bool
 	State     IssueState
 	At        time.Time
+	// Created is when the item was opened, in Unix seconds, or 0 when no
+	// delivery said.
+	Created int64
 }
 
 type heldItemKey struct {
@@ -80,7 +87,7 @@ func (a *Aggregator) holdItem(c RepoChange) {
 	}
 	now := a.now()
 	text, truncated := CapText(d.Body, MaxDetailsBodyRunes)
-	s.items[key] = heldItemEntry{item: HeldItem{Body: text, Truncated: truncated, State: d.State, At: now}, stamp: d.At}
+	s.items[key] = heldItemEntry{item: HeldItem{Body: text, Truncated: truncated, State: d.State, At: now, Created: d.Created}, stamp: d.At}
 	if len(s.items) <= maxHeldItems {
 		return
 	}

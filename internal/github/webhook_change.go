@@ -68,6 +68,7 @@ type webhookBody struct {
 		Title     string         `json:"title"`
 		Body      string         `json:"body"`
 		Labels    *webhookLabels `json:"labels"`
+		CreatedAt string         `json:"created_at"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"pull_request"`
 	Issue *struct {
@@ -76,6 +77,7 @@ type webhookBody struct {
 		Body      string         `json:"body"`
 		State     string         `json:"state"`
 		Labels    *webhookLabels `json:"labels"`
+		CreatedAt string         `json:"created_at"`
 		UpdatedAt string         `json:"updated_at"`
 	} `json:"issue"`
 	// Changes names what an edit changed, and holds the old value of each.
@@ -303,12 +305,12 @@ func (p *webhookBody) carryItem(c *dashboard.RepoChange) {
 	case p.PullRequest != nil:
 		c.Item = &dashboard.ItemDelivery{
 			Row: dashboard.ItemPullRequest, Number: p.PullRequest.Number, Body: p.PullRequest.Body,
-			At: unixOf(p.PullRequest.UpdatedAt),
+			At: unixOf(p.PullRequest.UpdatedAt), Created: unixOf(p.PullRequest.CreatedAt),
 		}
 	case p.Issue != nil:
 		c.Item = &dashboard.ItemDelivery{
 			Row: dashboard.ItemIssueRow, Number: p.Issue.Number, Body: p.Issue.Body,
-			State: dashboard.IssueState(p.Issue.State), At: unixOf(p.Issue.UpdatedAt),
+			State: dashboard.IssueState(p.Issue.State), At: unixOf(p.Issue.UpdatedAt), Created: unixOf(p.Issue.CreatedAt),
 			Gone: p.Action == "deleted" || p.Action == "transferred",
 		}
 	}
