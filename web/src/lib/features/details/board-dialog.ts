@@ -267,6 +267,11 @@ export function createBoardDialog(page: BoardDialogPage) {
     const cells = drawFooter(one, pair, (holder) =>
       footer.dedupeRetryButtons(holder),
     );
+    // Any other action means the user has moved on from the comment.
+    for (const cell of cells)
+      cell.addEventListener('click', () => {
+        posted = null;
+      });
     return { cells, demoted, notes, closeButton };
   }
 

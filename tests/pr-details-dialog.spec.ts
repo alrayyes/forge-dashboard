@@ -1088,7 +1088,7 @@ test.describe('pull request details dialog', () => {
     await mockDetails(page, details());
     await page.goto('/releases.html');
     await trigger(page).click();
-    const status = dialog(page).locator('.details-status');
+    const status = dialog(page).locator('.details-status:has(.ci-pill)');
     const attributes = dialog(page).locator('.attr-cluster');
     for (const text of ['Draft', 'kind/chore', 'v1.2.0']) {
       await expect(
@@ -1201,7 +1201,7 @@ test.describe('pull request details dialog', () => {
     await page.goto('/pull-requests.html');
     await expect(page.locator('#pr-rows .row .merge-pill')).toHaveCount(0);
     await trigger(page).click();
-    await expect(dialog(page).locator('.details-status')).toBeVisible();
+    await expect(dialog(page).locator('.details-status').first()).toBeVisible();
     await expect(dialog(page).locator('.merge-pill')).toHaveCount(0);
     await expect(dialog(page)).not.toContainText('Mergeable');
   });
@@ -1335,11 +1335,13 @@ test.describe('pull request details dialog', () => {
           .boundingBox();
         const attrs = await d.locator('.attr-cluster').boundingBox();
         const title = await d.locator('.details-title').boundingBox();
+        // The state pill leads the line and the chips follow it (#7278).
+        const pill = await d.locator('#details-state-pill').boundingBox();
         return {
           slotBelowTitle:
             (slot?.y ?? -Infinity) >=
             (title?.y ?? 0) + (title?.height ?? 0) - 1,
-          slotLeftAligned: Math.abs((slot?.x ?? 0) - (title?.x ?? 1000)) <= 1,
+          slotLeftAligned: Math.abs((pill?.x ?? 0) - (title?.x ?? 1000)) <= 1,
           slotLeftOfClose:
             (slot?.x ?? 0) + (slot?.width ?? 0) <= (close?.x ?? 0),
           attrsBelowTitle:
@@ -1378,7 +1380,7 @@ test.describe('pull request details dialog', () => {
           await page.goto('/pull-requests.html');
           await trigger(page).click();
           const d = dialog(page);
-          await expect(d.locator('.details-status')).toBeVisible();
+          await expect(d.locator('.details-status').first()).toBeVisible();
           // The filer shows once the details name one; a pull request row
           // has none before that, so only what is on screen is compared.
           const order = await d.evaluate((el) => {
@@ -1409,7 +1411,9 @@ test.describe('pull request details dialog', () => {
             '.details-attributes',
           ]);
           const title = await d.locator('.details-title').boundingBox();
-          const status = await d.locator('.details-status').boundingBox();
+          const status = await d
+            .locator('.details-status:has([role="group"])')
+            .boundingBox();
           expect(status?.y ?? 0).toBeGreaterThanOrEqual(
             (title?.y ?? 0) + (title?.height ?? 0) - 1,
           );

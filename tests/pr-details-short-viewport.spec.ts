@@ -1,4 +1,4 @@
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { openActionsDialog, openMoreActions } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import {
@@ -121,15 +121,10 @@ for (const size of [
       )
       .toBeGreaterThanOrEqual(120);
 
-    // Rebase and Hide sit in the ⋯ menu beside Close (#7282), the rest in
-    // the footer: all of them have to stay reachable.
-    await openMoreActions(page);
-    const buttons = dialog
-      .locator('.details-footer')
-      .getByRole('button')
-      .or(page.getByRole('menuitem'));
-    expect(await buttons.count()).toBeGreaterThanOrEqual(3);
-    for (const button of await buttons.all()) {
+    // Close lives in the state pill's menu (#7278). Rebase and Hide sit in the
+    // ⋯ menu (#7282), the rest in the footer: all of them have to stay
+    // reachable, the pill's Close included.
+    const reachable = async (button: Locator) => {
       await button.scrollIntoViewIfNeeded();
       await expect
         .poll(async () => {
@@ -143,7 +138,23 @@ for (const size of [
           };
         })
         .toEqual({ y: true, bottom: true, x: true, right: true });
-    }
+    };
+    await dialog.locator('#details-state-pill').click();
+    const closeItem = page.getByRole('menuitem', {
+      name: 'Close pull request',
+      exact: true,
+    });
+    await expect(closeItem).toBeVisible();
+    await reachable(closeItem);
+    await page.keyboard.press('Escape');
+    await openMoreActions(page);
+    // What is left is the footer's own buttons and the ⋯ menu's items.
+    const buttons = dialog
+      .locator('.details-footer')
+      .getByRole('button')
+      .or(page.getByRole('menuitem'));
+    expect(await buttons.count()).toBeGreaterThanOrEqual(2);
+    for (const button of await buttons.all()) await reachable(button);
 
     await expect
       .poll(() =>

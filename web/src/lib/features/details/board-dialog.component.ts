@@ -727,3 +727,25 @@ test('a Close the forge then refuses is told after Comment posted', async () => 
   expect(said(p)).toContain("Couldn't close #1: no permission");
   vi.unstubAllGlobals();
 });
+
+test('pressing another footer action drops the "Comment posted" note', async () => {
+  const p = await compose();
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+  await vi.waitFor(() => expect(p.chromes.at(-1)?.option).toBeNull());
+  p.chrome.inlineLines = () => {
+    const failure = document.createElement('div');
+    failure.textContent = "Couldn't close #1: no permission";
+    return failure;
+  };
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+  expect(said(p)).toContain('Comment posted');
+
+  p.host.querySelector<HTMLButtonElement>('#cell-Merge')?.click();
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+
+  expect(said(p)).not.toContain('Comment posted');
+  expect(said(p)).toContain("Couldn't close #1: no permission");
+  vi.unstubAllGlobals();
+});
