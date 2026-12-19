@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.83.1](https://github.com/alrayyes/forge-dashboard/compare/v18.83.0...v18.83.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **web:** ignore the Issues-page references pick in the Insights charts ([#8015](https://github.com/alrayyes/forge-dashboard/issues/8015)) ([5b83e08](https://github.com/alrayyes/forge-dashboard/commit/5b83e0878a0ec5c06db91d8b9193b45e306d5fb9))
+
 ## [18.83.0](https://github.com/alrayyes/forge-dashboard/compare/v18.82.0...v18.83.0) (2026-12-19)
 
 
