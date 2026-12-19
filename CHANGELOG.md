@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.84.0](https://github.com/alrayyes/forge-dashboard/compare/v18.83.1...v18.84.0) (2026-12-19)
+
+
+### Features
+
+* **web:** close or reopen a pull request from the dialog's state pill ([#8003](https://github.com/alrayyes/forge-dashboard/issues/8003)) ([6a01466](https://github.com/alrayyes/forge-dashboard/commit/6a01466086e5c57d7845400d22aeab1ca49723ad))
+* **web:** show Time to close rows' running total on hover and focus ([#8019](https://github.com/alrayyes/forge-dashboard/issues/8019)) ([10d65a0](https://github.com/alrayyes/forge-dashboard/commit/10d65a02659d4dbed13d7506423a474d44a6ea17))
+
 ## [18.83.1](https://github.com/alrayyes/forge-dashboard/compare/v18.83.0...v18.83.1) (2026-12-19)
 
 
