@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { chooseFromMenu } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
@@ -968,10 +969,9 @@ for (const state of ['stopped', 'waiting']) {
       }),
     ).toBeVisible();
     await row.locator("button[id^='details-trigger-']").click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^Cancel queued update for/ })
-      .click();
+    // The dialog's footer holds one action, so the queue's Cancel is in the
+    // ⋯ menu (#7283).
+    await chooseFromMenu(page, 'Cancel queued update');
     await expect.poll(() => deleted).toEqual(['q7']);
   });
 }
