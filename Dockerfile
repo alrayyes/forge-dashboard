@@ -15,6 +15,8 @@ COPY web/ web/
 COPY scripts/sync-web-build.sh scripts/changelog-json.ts scripts/
 # The changelog page is built from this at build time (#813).
 COPY CHANGELOG.md ./
+# The Licence page shows this file, read at build time (#6659).
+COPY LICENSE ./
 # The Help pages are built from these; only the listed ones reach the app.
 COPY docs/*.md docs/
 # The pictures the Help pages show ship from the same build.

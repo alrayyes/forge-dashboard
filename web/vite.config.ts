@@ -70,8 +70,16 @@ function licenceText(): Plugin {
     load(resolved) {
       if (resolved !== `\0${id}`) return null;
       const file = new URL('../LICENSE', import.meta.url);
+      let text: string;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch {
+        this.error(
+          `licence page: cannot read ${file.pathname}. Copy LICENSE into the build (see the Dockerfile web-build stage).`,
+        );
+      }
       this.addWatchFile(file.pathname);
-      return `export default ${JSON.stringify(readFileSync(file, 'utf8'))};`;
+      return `export default ${JSON.stringify(text)};`;
     },
   };
 }

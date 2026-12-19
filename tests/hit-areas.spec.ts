@@ -1054,6 +1054,7 @@ test.describe('hit areas on the pages that read the server (#1753)', () => {
       '/changelog.html',
       '/disclaimer.html',
       '/privacy.html',
+      '/licence.html',
     ]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');

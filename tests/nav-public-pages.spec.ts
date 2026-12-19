@@ -59,7 +59,7 @@ function mockDashboard(
 const header = (page: Page, href: string) =>
   page.locator(`header nav a[href="${href}"]`);
 
-for (const path of ['/disclaimer.html', '/privacy.html']) {
+for (const path of ['/disclaimer.html', '/privacy.html', '/licence.html']) {
   test.describe(path, () => {
     test('a signed-in user gets the same nav as elsewhere: empty links hidden', async ({
       page,
@@ -121,7 +121,7 @@ test.describe('signed out', () => {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    for (const path of ['/disclaimer.html', '/privacy.html']) {
+    for (const path of ['/disclaimer.html', '/privacy.html', '/licence.html']) {
       test(`signed out at ${width}px, ${path} shows only the brand and no tab bar`, async ({
         page,
       }) => {
