@@ -29,6 +29,7 @@ const SIGNED_IN: Record<string, string | undefined> = {
   '/help': 'Help',
   '/disclaimer.html': 'Disclaimer',
   '/privacy.html': 'Privacy',
+  '/licence.html': undefined,
 };
 const SIGNED_OUT: Record<string, string | undefined> = {
   '/login.html': undefined,

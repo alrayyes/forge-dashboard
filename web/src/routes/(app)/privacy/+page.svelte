@@ -74,14 +74,10 @@
     The webhook token (identifies you in a webhook URL) and secret (verifies a
     delivery's signature) are stored, but not encrypted at rest, since neither
     is a third-party credential the way a forge token is — see
-    <a
-      href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/design/webhooks.md"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      docs/design/webhooks.md
+    <a href="/help/how-the-dashboard-looks-after-its-webhooks">
+      How the dashboard looks after its webhooks
     </a>
-    for what they're for.
+    in Help for what they're for.
   </p>
 
   <h2>Third-party services</h2>
