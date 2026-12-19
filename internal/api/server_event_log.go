@@ -53,7 +53,7 @@ type serverEventPage struct {
 
 // serverEventFilter is what a read asks for, as its caller wrote it.
 type serverEventFilter struct {
-	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth"`
+	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook, scheduled_merge, branch_status, automation, system, degraded or auth"`
 	Subject     []string `json:"subject,omitempty" jsonschema:"keep events about any of these"`
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
@@ -69,7 +69,7 @@ var severityNames = []string{"info", "warn", "error"}
 
 // The reasons a read is refused. Each names the parameter, and is safe to show.
 var (
-	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth")
+	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook, scheduled_merge, branch_status, automation, system, degraded or auth")
 	errEventSeverity = errors.New("minSeverity: not one of info, warn or error")
 	errEventTime     = errors.New("not an RFC 3339 time")
 	errEventLimit    = errors.New("limit: not a number of at least 1")
@@ -89,7 +89,7 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 
 	switch q.Type {
 	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook,
-		serverevent.TypeScheduledMerge, serverevent.TypeAutomation, serverevent.TypeSystem, serverevent.TypeDegraded, serverevent.TypeAuth:
+		serverevent.TypeScheduledMerge, serverevent.TypeBranchStatus, serverevent.TypeAutomation, serverevent.TypeSystem, serverevent.TypeDegraded, serverevent.TypeAuth:
 	default:
 		return q, errEventType
 	}
@@ -308,7 +308,7 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"and says done, failed or refused, never an argument or a result. " +
 			"Filter by type, subject, minSeverity, since and until; page " +
 			"back with before=nextBefore. repo keeps the webhook, forge_call, request, " +
-			"automation and scheduled_merge events naming that repository (owner/repo, " +
+			"automation, scheduled_merge and branch_status events naming that repository (owner/repo, " +
 			"the whole name, any case, either forge), and number, with repo, those of " +
 			"one pull request or issue. " + initiatorToolText() + " cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
@@ -319,6 +319,12 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"scheduled, pushed, cancelled, merged, left (no longer open, including " +
 			"a merge only a refresh saw) or " +
 			"not_merged, a warn for checks passed and no merge after a few minutes. " +
+			"A branch_status event is a change to a default branch's status, from one " +
+			"status to another, or a read of it that was dropped (code discarded) " +
+			"because a read that began later had already set it. Its attrs name the forge, repo, " +
+			"branch, from, to, source (webhook, poll or refresh) and, when known, " +
+			"observed_at and held_observed_at, the times those reads began. " +
+			"It holds no check name or output. " +
 			"An automation event is what was decided about auto-merge, a queued action " +
 			"or a merge stack: armed, cleared, not done, stopped or not saved. " +
 			"A system event is the server starting or stopping, with its version. A degraded " +

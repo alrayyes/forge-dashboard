@@ -204,6 +204,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.recordFailedRefresh(ctx, sr, forge, next.snap)
+	defer a.recordBranchStatus(ctx, eff.branchChanges)
 
 	return previous, next.snap, true
 }

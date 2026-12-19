@@ -33,6 +33,9 @@ type board struct {
 	// whose branch read failed wrote no row, so it leaves this one behind and a
 	// full read newer than the row on show can still replace it.
 	branchSeq map[repoKey]uint64
+	// branchAt is when the read that wrote each default branch row began, for
+	// the status-change log (#7919). A row a full read wrote has no entry.
+	branchAt map[repoKey]time.Time
 	// fullSeq is, per forge, the fetchSeq of the newest full refresh that read
 	// it. A scoped refresh that began before it read the forge before that
 	// refresh did, so its rows must not replace the ones the full refresh wrote:
@@ -128,6 +131,7 @@ func newBoard() board {
 		scopedSeq:     make(map[repoKey]uint64),
 		polled:        make(map[string]pollAnswer),
 		branchSeq:     make(map[repoKey]uint64),
+		branchAt:      make(map[repoKey]time.Time),
 		fullSeq:       make(map[Forge]uint64),
 		unread:        make(map[repoKey]unreadRepo),
 		skipped:       make(map[repoKey]bool),
@@ -151,6 +155,7 @@ func (b board) clone() board {
 	b.scopedSeq = maps.Clone(b.scopedSeq)
 	b.polled = maps.Clone(b.polled)
 	b.branchSeq = maps.Clone(b.branchSeq)
+	b.branchAt = maps.Clone(b.branchAt)
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
 	b.skipped = maps.Clone(b.skipped)
@@ -230,8 +235,12 @@ type repoRead struct {
 	// the branch row is still the old one.
 	branch   *MainBranch
 	branchOK bool
-	behind   map[Forge]uint64
-	open     map[Forge]uint64
+	// began and source say when the read began and what asked for it, for the
+	// status-change log.
+	began  time.Time
+	source BranchSource
+	behind map[Forge]uint64
+	open   map[Forge]uint64
 }
 
 // branchRead is a read of one repo's default branch alone: the row is replaced
@@ -354,6 +363,11 @@ type effects struct {
 	fetch []Item
 	// compared is what a read says of the facts it was set against.
 	compared []Comparison
+	// dropped is the default branch reads left out for being older than the row.
+	dropped []branchDiscard
+	// branchChanges is what the change did to default branch statuses, as the
+	// log of them takes it.
+	branchChanges []BranchStatusChange
 }
 
 // covers reports whether the change answered for repo on forge.
@@ -368,8 +382,14 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	switch c := c.(type) {
 	case fullRead:
 		eff = next.applyFull(c, at)
+		for _, f := range c.forges {
+			eff.dropped = append(eff.dropped, next.keptBranches(f.result.MainBranches, c.seq)...)
+		}
+		next.forgetBranchTimes(c.seq)
 	case lateRead:
 		eff = next.applyLate(c, at)
+		eff.dropped = append(eff.dropped, next.keptBranches(c.read.result.MainBranches, c.seq)...)
+		next.forgetBranchTimes(c.seq)
 	case repoRead:
 		eff = next.applyRepo(c, at)
 	case pollRead:
@@ -385,6 +405,11 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	case rereadAsked:
 		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
 	}
+	source := BranchSourceRefresh
+	if r, ok := c.(repoRead); ok && r.source != "" {
+		source = r.source
+	}
+	eff.branchChanges = branchStatusChanges(b, next, eff.dropped, source)
 	// A snapshot is never dated before the one it replaces. A stream drops a
 	// snapshot older than the newest it has sent, and a writer takes its time
 	// before it takes the lock, so another can stamp a later one in between;
@@ -715,12 +740,13 @@ func (c repoRead) within(o openParts, snap Snapshot) repoRead {
 func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	open := b.openParts(c.forge, c.fullName, c.seq)
 	if !open.any() {
-		return effects{overtaken: []string{c.fullName}}
+		return effects{overtaken: []string{c.fullName}, dropped: c.droppedBranch(open, true)}
 	}
 	key := repoKey{c.forge, c.fullName}
 	if b.scopedSeq[key] > c.seq {
-		return effects{}
+		return effects{dropped: c.droppedBranch(open, true)}
 	}
+	dropped := c.droppedBranch(open, false)
 	previous := b.snap
 	c = c.within(open, previous)
 	b.mergeRepoRows(c.forge, c.fullName, c.seq, c.branch, slices.Clone(c.pullRequests), slices.Clone(c.issues), func(f Forge, repo string, issue bool) bool {
@@ -730,6 +756,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	b.scopedSeq[key] = c.seq
 	if c.branch != nil {
 		b.branchSeq[key] = c.seq
+		b.branchAt[key] = c.began
 	}
 	// The repo's rows are this read's now, not an earlier poll's.
 	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return a.repo == key && a.seq < c.seq })
@@ -743,23 +770,55 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open, at)}
+	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open, at), dropped: dropped}
+}
+
+// droppedBranch is the default branch row c read, as a read left out: all of
+// it when the whole read is dropped, else only when a full read newer than c
+// listed the branch.
+func (c repoRead) droppedBranch(open openParts, whole bool) []branchDiscard {
+	if c.branch == nil || (!whole && open.branch) {
+		return nil
+	}
+
+	return []branchDiscard{{forge: c.forge, repo: c.fullName, status: c.branch.Status, began: c.began}}
+}
+
+// keptBranches is the default branch rows of a full read begun at seq that the
+// board holds a newer row over, for the status-change log.
+func (b *board) keptBranches(read []MainBranch, seq uint64) []branchDiscard {
+	var out []branchDiscard
+	for _, r := range read {
+		if b.branchSeq[repoKey{r.Forge, r.FullName}] > seq {
+			out = append(out, branchDiscard{forge: r.Forge, repo: r.FullName, status: r.Status})
+		}
+	}
+
+	return out
+}
+
+// forgetBranchTimes drops when each row began for the rows a full read begun
+// at seq wrote: it does not say, and the rows a newer scoped read wrote stay.
+func (b *board) forgetBranchTimes(seq uint64) {
+	maps.DeleteFunc(b.branchAt, func(k repoKey, _ time.Time) bool { return b.branchSeq[k] <= seq })
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless
 // a full read of its forge that began later listed it already, or a newer read
 // of the row has been written.
 func (b *board) applyBranch(c branchRead, at time.Time) effects {
+	drop := []branchDiscard{{forge: c.forge, repo: c.fullName, status: c.branch.Status}}
 	if !b.openParts(c.forge, c.fullName, c.seq).branch {
-		return effects{overtaken: []string{c.fullName}}
+		return effects{overtaken: []string{c.fullName}, dropped: drop}
 	}
 	key := repoKey{c.forge, c.fullName}
 	if b.branchSeq[key] > c.seq {
-		return effects{}
+		return effects{dropped: drop}
 	}
 	b.snap.MainBranches = withMainBranch(b.snap.MainBranches, c.forge, c.fullName, &c.branch)
 	b.snap.GeneratedAt = at.UTC()
 	b.branchSeq[key] = c.seq
+	delete(b.branchAt, key)
 
 	return effects{wrote: true}
 }

@@ -226,7 +226,7 @@ func TestFactCounts_ASlowSaveDoesNotHoldTheBoard(t *testing.T) {
 	for name, read := range map[string]func(*Aggregator){
 		"a full refresh": func(a *Aggregator) { a.Refresh(context.Background()) },
 		"a scoped refresh": func(a *Aggregator) {
-			a.mergeRepo(context.Background(), ForgeGitHub, "o/a", a.currentSeq()+1, prs, nil, nil, true)
+			a.mergeRepo(context.Background(), ForgeGitHub, "o/a", a.currentSeq()+1, time.Time{}, prs, nil, nil, true)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

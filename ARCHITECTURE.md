@@ -699,6 +699,18 @@ head, the merge status and the check state, and the row's auto-merge status says
 so. Nothing is repeated while nothing changes. The waits are held in memory, so
 a restart starts them again.
 
+A default branch's status changes by webhook refresh, by the CI poll and by a
+full refresh. Each change is a `branch_status` event with code `changed`: the
+status it went from and to, what read it (`webhook`, `poll` or `refresh`) and
+when that read began, with when the read that wrote the old status began. A read
+the board drops because one that began later has written the row is a
+`discarded` event, with the status it said and the one the board kept. A read of
+the same status writes nothing, no event holds a check's name or output, and the
+first full read after a start has no old status to change from.
+`get_server_events` filters them by `repo`. Reads of one repository run one at
+a time, so a poll and a webhook read cannot overtake each other; a discard is a
+full read that a scoped one passed.
+
 A job-list read for the checks stream that takes the forge more than two
 seconds is a `forge_call` event with `list_checks` as its subject and `slow` as
 its code, with the duration, the forge, the repository, the kind and the pull

@@ -26,6 +26,7 @@ const TYPES: Record<string, string> = {
   stream: 'Live stream',
   webhook: 'Webhook',
   scheduled_merge: 'Scheduled merge',
+  branch_status: 'Branch status',
   automation: 'Automation',
   system: 'System',
   degraded: 'Degraded answer',

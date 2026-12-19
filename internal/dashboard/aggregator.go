@@ -750,7 +750,7 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 
 			return
 		}
-		a.mergeRepo(scoped, forge, fullName, seq, prs, issues, branch, branchOK)
+		a.mergeRepo(scoped, forge, fullName, seq, started, prs, issues, branch, branchOK)
 	})
 }
 
@@ -812,8 +812,8 @@ func (a *Aggregator) fetchMainBranch(ctx context.Context, src RepoRefresher, for
 }
 
 // mergeRepo puts a scoped refresh of forge/fullName into the snapshot.
-func (a *Aggregator) mergeRepo(ctx context.Context, forge Forge, fullName string, seq uint64, prs []PullRequest, issues []Issue, branch *MainBranch, branchOK bool) {
-	a.mergeRead(ctx, forge, seq, readRows{}, repoRead{forge: forge, seq: seq, fullName: fullName, pullRequests: prs, issues: issues, branch: branch, branchOK: branchOK})
+func (a *Aggregator) mergeRepo(ctx context.Context, forge Forge, fullName string, seq uint64, began time.Time, prs []PullRequest, issues []Issue, branch *MainBranch, branchOK bool) {
+	a.mergeRead(ctx, forge, seq, readRows{}, repoRead{forge: forge, seq: seq, fullName: fullName, pullRequests: prs, issues: issues, branch: branch, branchOK: branchOK, began: began, source: branchSourceOf(ctx)})
 }
 
 // mergeRead applies a read of some of one forge's repos, then tracks the
@@ -842,6 +842,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
 	a.comparisons.flush()
+	a.recordBranchStatus(ctx, eff.branchChanges)
 
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
@@ -1398,6 +1399,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.mu.Unlock()
 	a.foldMu.Unlock()
 	a.comparisons.flush()
+	a.recordBranchStatus(ctx, eff.branchChanges)
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)

@@ -26,6 +26,9 @@ const (
 	TypeWebhook Type = "webhook"
 	// TypeScheduledMerge is one change the server saw to a merge a forge holds.
 	TypeScheduledMerge Type = "scheduled_merge"
+	// TypeBranchStatus is a change to a default branch's status, or a read of
+	// it that was dropped for being older than the row (#7919).
+	TypeBranchStatus Type = "branch_status"
 	// TypeAutomation is what was decided about an automation, short of a write
 	// to a forge: by the server, or on a user's request to arm, cancel or
 	// queue.
@@ -120,7 +123,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeScheduledMerge, TypeAutomation, TypeSystem, TypeDegraded, TypeAuth:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeScheduledMerge, TypeBranchStatus, TypeAutomation, TypeSystem, TypeDegraded, TypeAuth:
 		return true
 	}
 

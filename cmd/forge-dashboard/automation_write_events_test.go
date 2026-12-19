@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -53,6 +54,59 @@ func TestAutomationWriteEvents(t *testing.T) {
 		assert.Equal(t, "failed", e.Code)
 		assert.Equal(t, serverevent.SeverityWarn, e.Severity)
 		assert.NotContains(t, e.Attrs, "error")
+	})
+}
+
+func TestAutomationWriteEvents_ABranchStatusChangeIsRecorded(t *testing.T) {
+	t.Parallel()
+	seen := time.Date(2026, 12, 19, 6, 0, 0, 0, time.UTC)
+	held := seen.Add(-5 * time.Second)
+	change := dashboard.BranchStatusChange{
+		At: seen.Add(time.Second), Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: "main",
+		From: dashboard.MainBranchFailed, To: dashboard.MainBranchPassed, Source: dashboard.BranchSourcePoll,
+		ObservedAt: seen, HeldObservedAt: held,
+	}
+
+	t.Run("a change says from, to, what read it and when", func(t *testing.T) {
+		t.Parallel()
+		sink := &captured{}
+
+		automationWriteEvents{sink}.RecordBranchStatus(t.Context(), change)
+
+		require.Len(t, sink.events, 1)
+		e := sink.events[0]
+		assert.Equal(t, serverevent.TypeBranchStatus, e.Type)
+		assert.Equal(t, serverevent.SeverityInfo, e.Severity)
+		assert.Equal(t, "changed", e.Code)
+		assert.Equal(t, map[string]string{
+			"forge": "github", "repo": "o/r", "branch": "main", "from": "failed", "to": "passed", "source": "poll",
+			"observed_at": "2026-12-19T06:00:00.000Z", "held_observed_at": "2026-12-19T05:59:55.000Z",
+		}, e.Attrs)
+	})
+
+	t.Run("a dropped read is a discard", func(t *testing.T) {
+		t.Parallel()
+		sink := &captured{}
+		dropped := change
+		dropped.Discarded = true
+
+		automationWriteEvents{sink}.RecordBranchStatus(t.Context(), dropped)
+
+		require.Len(t, sink.events, 1)
+		assert.Equal(t, "discarded", sink.events[0].Code)
+	})
+
+	t.Run("a read with no known time leaves it out", func(t *testing.T) {
+		t.Parallel()
+		sink := &captured{}
+		unknown := change
+		unknown.ObservedAt, unknown.HeldObservedAt = time.Time{}, time.Time{}
+
+		automationWriteEvents{sink}.RecordBranchStatus(t.Context(), unknown)
+
+		require.Len(t, sink.events, 1)
+		assert.NotContains(t, sink.events[0].Attrs, "observed_at")
+		assert.NotContains(t, sink.events[0].Attrs, "held_observed_at")
 	})
 }
 

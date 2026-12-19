@@ -4868,6 +4868,7 @@ components:
           mcp_call,
           webhook,
           scheduled_merge,
+          branch_status,
           automation,
           system,
           degraded,
@@ -4890,7 +4891,7 @@ components:
         subject:
           type: string
           description: >-
-            What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. An `auth` event is about the step of signing in or setup, such as `sign_in`.
+            What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. A `branch_status` event is about `main_branch`: its `code` is `changed` or `discarded` (a read dropped because one that began later had already set the row). `attrs` name the forge, repo, branch, from, to, source (`webhook`, `poll` or `refresh`) and, when known, observed_at and held_observed_at. An `auth` event is about the step of signing in or setup, such as `sign_in`.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }

@@ -6525,6 +6525,7 @@ components:
           mcp_call,
           webhook,
           scheduled_merge,
+          branch_status,
           automation,
           system,
           degraded,
@@ -6560,6 +6561,11 @@ components:
             merge that only a refresh saw is recorded `left`, since the list of
             open pull requests doesn't say how one ended. `attrs` name the
             forge, repo, number, head, mergeStatus and ci.
+            A `branch_status` event is about `main_branch`: its `code` is
+            `changed` or `discarded` (a read dropped because one that began
+            later had already set the row). `attrs` name the forge, repo,
+            branch, from, to, source (`webhook`, `poll` or `refresh`) and,
+            when known, observed_at and held_observed_at.
             An `auth` event is about the step of signing in or setup, such as
             `sign_in`.
         method: { type: string }
