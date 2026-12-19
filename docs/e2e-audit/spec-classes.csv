@@ -139,7 +139,7 @@ insights-chart-read-failure.spec.ts,1.836,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.377,1,0,C,web/src/lib/insights.test.ts,0.4
 insights-webhooks-pending.spec.ts,4.394,6,3,A,web/src/lib/insights.test.ts,2.2
 insights-webhooks-read-failure.spec.ts,1.348,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
-insights.spec.ts,21.113,25,9,C,web/src/lib/insights.test.ts,13.5
+insights.spec.ts,21.113,25,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts,13.5
 install-app.spec.ts,1.757,3,1,C,,1.2
 issue-author-avatar.spec.ts,6.176,10,6,A,,2.5
 issue-close.spec.ts,22.711,22,12,A,,10.3
