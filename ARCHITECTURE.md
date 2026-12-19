@@ -1297,6 +1297,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   forge health lock and the open dialog. It returns the feedback store, its
   UI, `failAction` and the locks. The board dialog, the reruns and the row
   reveal come after it, so the page passes them as functions read when used.
+  `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
+  page calls once the dialog that shows a pull request has closed: a tick
+  later, if focus was lost, it goes to the first row or the list.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

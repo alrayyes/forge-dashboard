@@ -36,6 +36,7 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
+  import { focusBoardAfterClose } from "#lib/focus-board-after-close.js";
   import { wireActionFeedback } from "#lib/wire-action-feedback.js";
   import { wireBanners } from "#lib/wire-banners.js";
   import { wireBoardRows } from "#lib/wire-board-rows.js";
@@ -640,30 +641,7 @@
         reruns.close(dialogKey);
       }
       if (confirmArm.disarm("dropped")) renderPRBoard();
-      // The dialog hands focus back to its row. When that row left the board
-      // while it was open, focus would fall to the page: put it on the first
-      // row, or the list itself, instead.
-      // Just after the "close" event the closed dialog can still be the
-      // active element for a few frames, until the browser drops focus from
-      // it; that is "lost" too, or the fallback is skipped and focus then
-      // falls to the page.
-      setTimeout(() => {
-        const active = document.activeElement;
-        const lost =
-          !active ||
-          active === document.body ||
-          active.closest("dialog:not([open])") !== null;
-        if (!lost) return;
-        const first = document.querySelector<HTMLElement>(
-          "#pr-rows button.title",
-        );
-        const list = document.getElementById("pr-rows");
-        if (first) first.focus();
-        else if (list) {
-          list.tabIndex = -1;
-          list.focus();
-        }
-      }, 0);
+      focusBoardAfterClose();
     };
 
     // Building a row must not read layout: a read there lays the page out in
