@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.83.0](https://github.com/alrayyes/forge-dashboard/compare/v18.82.0...v18.83.0) (2026-12-19)
+
+
+### Features
+
+* **web:** point Settings, Repositories and the board's notices into Help ([#8011](https://github.com/alrayyes/forge-dashboard/issues/8011)) ([2c3742f](https://github.com/alrayyes/forge-dashboard/commit/2c3742fc8501b91cc628c79b2c519b89a7d129b3))
+
 ## [18.82.0](https://github.com/alrayyes/forge-dashboard/compare/v18.81.0...v18.82.0) (2026-12-19)
 
 
