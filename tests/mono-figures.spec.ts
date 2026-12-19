@@ -48,7 +48,7 @@ const RELEASES = [
 ];
 
 test.describe('mono face and tabular figures (#1754)', () => {
-  test('changelog: versions, pull request numbers and hashes are mono, prose stays sans', async ({
+  test('changelog: versions and pull request numbers are mono, hashes are left out, prose stays sans', async ({
     page,
   }) => {
     await page.route('**/changelog.json', (route: Route) =>
@@ -70,9 +70,10 @@ test.describe('mono face and tabular figures (#1754)', () => {
     await expect(prs).toHaveCount(3);
     for (let i = 0; i < 3; i++) await expectMono(prs.nth(i));
 
-    const hashes = notes.getByRole('link', { name: /^[0-9a-f]{7}$/ });
-    await expect(hashes).toHaveCount(2);
-    for (let i = 0; i < 2; i++) await expectMono(hashes.nth(i));
+    // Commit hash links are left out of the notes, so none is left to be mono.
+    await expect(
+      notes.getByRole('link', { name: /^[0-9a-f]{7}$/ }),
+    ).toHaveCount(0);
 
     // The prose around them ("3 retries", "30 seconds") and the date stay sans.
     await expectSans(notes.locator('li').first());
