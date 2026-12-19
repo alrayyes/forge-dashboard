@@ -4,6 +4,7 @@ import { actionError } from './action-error-helper';
 import {
   autoMergeSwitch,
   chooseFromMenu,
+  closeFromPill,
   viaActionsDialog,
 } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
@@ -106,13 +107,8 @@ const ACTIONS: {
     endpoint: 'close',
     action: 'close',
     start: (row) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer
-          .getByRole('button', { name: 'Close pull request', exact: true })
-          .click();
-        await footer
-          .getByRole('button', { name: 'Confirm close pull request?' })
-          .click();
+      viaActionsDialog(row, async (_footer, dialog) => {
+        await closeFromPill(dialog);
       }),
   },
   {

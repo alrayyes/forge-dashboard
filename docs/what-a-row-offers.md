@@ -22,7 +22,7 @@ thumb's side, not by colour alone.
 | Checks failing              | **Rerun failed** (filled)                                                     |
 | Stopped by a refused merge  | **Open** (filled), a link to the pull request on the forge, beside the switch |
 | Waiting for the forge       | The switches only                                                             |
-| Nothing left to merge       | **Close pull request**, which asks again before it acts                       |
+| Nothing left to merge       | **Close pull request**, which asks again before it acts on the row            |
 | Draft                       | Nothing                                                                       |
 
 Rows of Dependabot and Renovate pull requests swap their own rebase button in

@@ -3946,28 +3946,6 @@ select.col-filter {
 .details-actions .row-action-group {
   flex-wrap: wrap;
 }
-/* Close pull request's own section (#6182): a whole row of the footer under
-   the other actions, held to the left, away from the dismiss corner. */
-.details-actions:has(> .details-close-section) {
-  width: 100%;
-}
-.details-actions > .details-close-section {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 6px;
-  flex: 0 0 100%;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.details-close-heading {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
 /* The dialog's "Auto-update" switch (#6817), the one the
    rows draw. The label is fixed and the track and thumb are the state; the note
    under it says where the value comes from, or why it cannot be changed. An

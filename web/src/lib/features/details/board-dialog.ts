@@ -11,7 +11,7 @@ import {
 } from '#lib/action-error.js';
 import type { ActionName } from '#lib/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
-import { prKey } from '#lib/data/pull-key.js';
+import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ClosedInDialog, PullRequestItem } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
@@ -23,6 +23,7 @@ import type {
 } from '#lib/feedback.js';
 import { footerOrder } from '#lib/footer-order.js';
 import { forgeLabelOf } from '#lib/forges.js';
+import type { StateMenu } from '#lib/issue-dialog-actions.js';
 import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
 import type {
   DetailsChrome,
@@ -31,13 +32,14 @@ import type {
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
 import { menuFromCells } from './actions-menu.js';
-import { closeSection } from './close-section.js';
-import {
-  CLOSED_AUTO_MERGE,
-  CLOSED_STATUS,
-  reopenButtonId,
-} from './dialog-values.js';
+import { CLOSED_AUTO_MERGE, reopenButtonId } from './dialog-values.js';
 import { holdFooterFocus } from './footer-focus.js';
+import {
+  BLANK_COMMENT,
+  composer,
+  postComment,
+  snackbar,
+} from './pr-state-bar.js';
 
 type Cell = (item: PullRequestItem) => HTMLElement | null;
 
@@ -142,12 +144,10 @@ function dependabotPair(
   return cells;
 }
 
-// The footer's cells: the one action, the Dependabot pair, then Close in its
-// own section.
+// The footer's cells: the one action, then the Dependabot pair.
 function drawFooter(
   one: HTMLElement | null,
   pair: HTMLElement[],
-  close: HTMLElement | null,
   dedupe: (holder: HTMLElement) => void,
 ): HTMLElement[] {
   const holder = el('div');
@@ -156,10 +156,7 @@ function drawFooter(
     holder.appendChild(one);
   }
   for (const cell of pair) holder.appendChild(cell);
-  if (close) holder.appendChild(close);
   dedupe(holder);
-  // Wrapped after the dedupe, so a Close it drops leaves no empty section.
-  if (close?.parentElement === holder) holder.append(closeSection(close));
   return Array.from(holder.children) as HTMLElement[];
 }
 
@@ -214,38 +211,218 @@ export function createBoardDialog(page: BoardDialogPage) {
   let lastItem: PullRequestItem | undefined;
   let switched = false;
   let headDrawn = '';
+  // Close with a comment, while its field is open (#7278).
+  type Composing = {
+    key: string;
+    text: string;
+    line: string | null;
+    sending: boolean;
+    field: ReturnType<typeof composer>;
+  };
+  let composing: Composing | null = null;
+
+  // The comment that went out, whose Close then failed or could not be pressed:
+  // the user must see it was posted, so they choose Close and don't retype.
+  let posted: { key: string; text: string | null } | null = null;
 
   // The footer's buttons. A pull request found merged or closed has nothing
   // left to do, as on the row. Past that the footer holds one action (#7283):
   // Merge, else the one the server marked primary, else the rerun, else the
   // first of the rest. What else the row offers waits in the ⋯ menu, and a
-  // locked button's reason is a note at the top of the body.
-  function footerActionCells(item: PullRequestItem): FooterCells {
+  // locked button's reason is a note at the top of the body. Close is not
+  // here: a Close that may be pressed is in the menu of the header's state
+  // pill (#7278), and a locked one is a note, with its reason.
+  function footerActionCells(item: PullRequestItem): FooterCells & {
+    closeButton: HTMLButtonElement | null;
+  } {
     const footer = page.footer;
     if (footer.isSettled(item)) {
       const badge = footer.settledBadge(item);
-      return { cells: badge ? [badge] : [], demoted: [], notes: [] };
+      return {
+        cells: badge ? [badge] : [],
+        demoted: [],
+        notes: [],
+        closeButton: null,
+      };
     }
+    const close = footer.close(item);
+    const closeButton =
+      close?.querySelector<HTMLButtonElement>('button.close') ?? null;
     const named = footer.named(item);
     const primary = footer.primary(item);
     const extras = footer.extras(item);
-    const close = footer.close(item);
-    if (close && primary === 'close')
-      close.classList.add('details-action-primary');
-    const ordered = footerOrder(named, primary, extras, close);
+    const ordered = footerOrder(named, primary, extras, null);
     const one = pickOne(named, primary, extras);
     // Dependabot's Rebase and Recreate are one pair: Recreate asks to confirm
     // in its own cell, which a menu item would press out of sight. They stay
     // beside the action that is there, until the menu can hold a confirm.
     const pair = dependabotPair(named, one);
     const demoted = ordered.cells.filter(
-      (cell) => cell !== one && cell !== close && !pair.includes(cell),
+      (cell) => cell !== one && !pair.includes(cell),
     );
-    const notes = one ? lockNotes(one) : [];
-    const cells = drawFooter(one, pair, close, (holder) =>
+    const notes = [
+      ...(one ? lockNotes(one) : []),
+      ...(close && !closeButton ? lockNotes(close) : []),
+    ];
+    const cells = drawFooter(one, pair, (holder) =>
       footer.dedupeRetryButtons(holder),
     );
-    return { cells, demoted, notes };
+    // Any other action means the user has moved on from the comment.
+    for (const cell of cells)
+      cell.addEventListener('click', () => {
+        posted = null;
+      });
+    return { cells, demoted, notes, closeButton };
+  }
+
+  const fieldId = `${DIALOG_ID_SCOPE}close-comment`;
+
+  // After the composer goes, focus goes back to the pill that opened it.
+  function focusPill() {
+    requestAnimationFrame(() =>
+      document.getElementById('details-state-pill')?.focus(),
+    );
+  }
+
+  function endComposing() {
+    composing = null;
+    refresh();
+    focusPill();
+  }
+
+  function openComposer(item: PullRequestItem) {
+    posted = null;
+    const mine: Composing = {
+      key: prKey(item),
+      text: '',
+      line: null,
+      sending: false,
+      field: composer(fieldId, (text) => {
+        mine.text = text;
+      }),
+    };
+    composing = mine;
+    refresh();
+    mine.field.field.focus();
+  }
+
+  // Presses the footer's Close. Null when it went out, else why it could not.
+  function pressClose(item: PullRequestItem): string | null {
+    const cell = page.scoped(() => page.footer.close(item));
+    const button = cell?.querySelector<HTMLButtonElement>('button.close');
+    if (button && !button.disabled) {
+      button.click();
+      return null;
+    }
+    return (
+      cell?.querySelector('.row-action-note-reason')?.textContent ||
+      "it can't be closed right now"
+    );
+  }
+
+  function sendComment(item: PullRequestItem, mine: Composing) {
+    if (mine.sending) return;
+    if (mine.text.trim() === '') {
+      mine.line = BLANK_COMMENT;
+      refresh();
+      return;
+    }
+    mine.sending = true;
+    mine.line = null;
+    refresh();
+    void postComment(item, mine.text, page.reopen.rateLimitedReason).then(
+      (failure) => {
+        if (composing !== mine) return;
+        mine.sending = false;
+        if (failure) {
+          mine.line = `Couldn't post the comment: ${failure}`;
+          refresh();
+          return;
+        }
+        composing = null;
+        const why = pressClose(item);
+        posted = {
+          key: mine.key,
+          text:
+            why &&
+            `Comment posted, but the pull request couldn't be closed: ${why}`,
+        };
+        refresh();
+        if (why) focusPill();
+      },
+    );
+  }
+
+  function composeChrome(
+    item: PullRequestItem,
+    mine: Composing,
+  ): DetailsChrome {
+    const send = buttonEl(
+      'row-action details-action-primary',
+      mine.sending ? 'Posting…' : 'Comment and close',
+    );
+    send.type = 'button';
+    markPending(send, mine.sending);
+    send.addEventListener('click', () => sendComment(item, mine));
+    const cancel = buttonEl('row-action', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => {
+      if (!mine.sending) endComposing();
+    });
+    mine.field.field.readOnly = mine.sending;
+    const actions: HTMLElement[] = [send, cancel];
+    if (mine.line) {
+      const line = el('p', 'status-area details-issue-failure', mine.line);
+      line.setAttribute('role', 'alert');
+      actions.unshift(line);
+    }
+    return {
+      status: page.chrome.status(item),
+      feedback: null,
+      option: mine.field.node,
+      actions,
+    };
+  }
+
+  function openMenu(
+    item: PullRequestItem,
+    closeButton: HTMLButtonElement | null,
+  ): StateMenu | null {
+    if (!closeButton) return null;
+    return {
+      label: 'Open',
+      alongside: true,
+      items: [
+        {
+          id: `${DIALOG_ID_SCOPE}pull-action-close`,
+          label: 'Close pull request',
+          run: () => pressClose(item),
+        },
+        {
+          id: `${DIALOG_ID_SCOPE}pull-action-comment`,
+          label: 'Close with a comment',
+          run: () => openComposer(item),
+        },
+      ],
+    };
+  }
+
+  function autoMergeCard(item: PullRequestItem): DetailsChrome['autoMerge'] {
+    const autoMerge = page.chrome.autoMerge(item);
+    const words = autoMerge ? page.chrome.armedWords(item) : null;
+    return autoMerge && words ? { ...autoMerge, words } : autoMerge;
+  }
+
+  // The failure lines, and above them what the comment did if one went out.
+  function feedbackFor(item: PullRequestItem): HTMLElement | null {
+    const node = openFeedback(item);
+    if (posted?.key !== prKey(item)) return node;
+    if (!posted.text && !node) return node;
+    const said =
+      posted.text ?? "Comment posted, but the pull request couldn't be closed.";
+    const out = node ?? el('div', 'row-feedback');
+    out.prepend(el('p', 'status-area details-issue-failure', said));
+    return out;
   }
 
   function dialogChrome(item: PullRequestItem | undefined): DetailsChrome {
@@ -257,9 +434,9 @@ export function createBoardDialog(page: BoardDialogPage) {
       );
       return { status: note, feedback: null, option: null, actions: [] };
     }
-    const feedbackNode = openFeedback(item);
-    const autoMerge = page.chrome.autoMerge(item);
-    const words = autoMerge ? page.chrome.armedWords(item) : null;
+    if (composing && composing.key === prKey(item))
+      return composeChrome(item, composing);
+    const feedbackNode = feedbackFor(item);
     const footer = footerActionCells(item);
     const menu = page.footer.isSettled(item) ? [] : page.footer.menu(item);
     return {
@@ -267,10 +444,11 @@ export function createBoardDialog(page: BoardDialogPage) {
       feedback: feedbackNode,
       option: null,
       autoUpdate: page.chrome.option(item),
-      autoMerge: autoMerge && words ? { ...autoMerge, words } : autoMerge,
+      autoMerge: autoMergeCard(item),
       menu: menuFromCells(
         footer.demoted.length > 0 ? [footer.demoted, ...menu] : menu,
       ),
+      stateMenu: openMenu(item, footer.closeButton),
       actions: footer.cells,
     };
   }
@@ -292,7 +470,15 @@ export function createBoardDialog(page: BoardDialogPage) {
 
   function showClosed(item: PullRequestItem) {
     const key = prKey(item);
-    closedHere = { key, item, phase: 'closed', reason: '' };
+    composing = null;
+    posted = null;
+    closedHere = {
+      key,
+      item,
+      phase: 'closed',
+      reason: '',
+      snack: { words: `Closed #${item.number}`, undo: true, error: false },
+    };
     page.dialog()?.setHeaderState(closedHeaderState());
     refresh();
     document.getElementById(reopenButtonId(key))?.focus();
@@ -300,12 +486,50 @@ export function createBoardDialog(page: BoardDialogPage) {
 
   function closedChrome(closed: ClosedInDialog): DetailsChrome {
     const stuck = closed.phase === 'stuck';
-    const status = el(
-      'p',
-      'status-area details-closed',
-      stuck ? "Closed. It can't be reopened from here." : CLOSED_STATUS,
-    );
-    const lines = page.chrome.inlineLines(closed.key);
+    const status = stuck
+      ? el(
+          'p',
+          'status-area details-closed',
+          "Closed. It can't be reopened from here.",
+        )
+      : null;
+    const snack = closed.snack;
+    const lines = snack?.error ? null : page.chrome.inlineLines(closed.key);
+    const actions = snack
+      ? [
+          snackbar(
+            snack,
+            {
+              undo: reopenButtonId(closed.key),
+              dismiss: `${DIALOG_ID_SCOPE}reopen-dismiss-${domSafeId(closed.key)}`,
+            },
+            closed.phase === 'reopening',
+            {
+              undo: () => {
+                if (closed.phase === 'closed') doReopen(closed);
+              },
+              dismiss: () => {
+                closed.snack = undefined;
+                refresh();
+              },
+            },
+          ),
+        ]
+      : [];
+    const stateMenu: StateMenu | null =
+      closed.phase === 'closed'
+        ? {
+            label: 'Closed',
+            alongside: false,
+            items: [
+              {
+                id: `${DIALOG_ID_SCOPE}pull-action-reopen`,
+                label: 'Reopen pull request',
+                run: () => doReopen(closed),
+              },
+            ],
+          }
+        : null;
     // Auto-merge is off with the pull request, and the card says so.
     const autoMerge: DetailsChrome['autoMerge'] = {
       on: false,
@@ -314,25 +538,13 @@ export function createBoardDialog(page: BoardDialogPage) {
       words: [CLOSED_AUTO_MERGE.words],
       press: () => {},
     };
-    if (stuck)
-      return { status, feedback: lines, option: null, autoMerge, actions: [] };
-    const button = buttonEl(
-      'row-action reopen details-action-primary',
-      closed.phase === 'reopening' ? 'Reopening…' : 'Reopen pull request',
-    );
-    button.type = 'button';
-    button.id = reopenButtonId(closed.key);
-    markPending(button, closed.phase === 'reopening');
-    button.addEventListener('click', () => {
-      if (closed.phase === 'closed') doReopen(closed);
-    });
-
     return {
       status,
       feedback: lines,
       option: null,
       autoMerge,
-      actions: [button],
+      stateMenu,
+      actions,
     };
   }
 
@@ -420,8 +632,16 @@ export function createBoardDialog(page: BoardDialogPage) {
           err,
           page.reopen.context(item, fkey, 'reopen'),
         );
+        const said = (reason: string) => {
+          closed.snack = {
+            words: `Couldn't reopen #${item.number}: ${reason}`,
+            undo: false,
+            error: true,
+          };
+        };
         if (outcome.kind === 'failed') {
           closed.phase = 'closed';
+          said(outcome.reason);
           failAction(
             fkey,
             'reopen',
@@ -436,6 +656,7 @@ export function createBoardDialog(page: BoardDialogPage) {
             outcome.kind === 'settled'
               ? "It was merged in the meantime, so it can't be reopened."
               : outcome.reason;
+          said(reason);
           failAction(fkey, 'reopen', reason, false, false, details);
         }
         refresh();
@@ -467,6 +688,10 @@ export function createBoardDialog(page: BoardDialogPage) {
       chrome.feedback?.outerHTML,
       chrome.autoUpdate?.outerHTML,
       JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
+      JSON.stringify([
+        chrome.stateMenu?.label,
+        chrome.stateMenu?.items.map((i) => i.label),
+      ]),
       // The ⋯ menu's items, so a queued or locked one redraws it.
       JSON.stringify(
         (chrome.menu ?? []).map((group) =>
@@ -522,6 +747,8 @@ export function createBoardDialog(page: BoardDialogPage) {
   function leave() {
     openKey = null;
     gone = false;
+    composing = null;
+    posted = null;
     redraw();
   }
 
@@ -534,6 +761,8 @@ export function createBoardDialog(page: BoardDialogPage) {
   ) {
     openKey = prKey(item);
     gone = false;
+    composing = null;
+    posted = null;
     redraw();
     switched = page.offersAutoMerge(item);
     page.opened(item, triggerId);
@@ -555,6 +784,12 @@ export function createBoardDialog(page: BoardDialogPage) {
     redraw,
     leave,
     showClosed,
+    // Escape ends the comment field before it closes the dialog.
+    escape: (): boolean => {
+      if (!composing) return false;
+      if (!composing.sending) endComposing();
+      return true;
+    },
     key: () => openKey,
     closedKey: () => closedHere?.key,
     setGone: (value: boolean) => {
@@ -570,6 +805,8 @@ export function createBoardDialog(page: BoardDialogPage) {
       const was = openKey;
       openKey = null;
       closedHere = null;
+      composing = null;
+      posted = null;
       return was;
     },
   };

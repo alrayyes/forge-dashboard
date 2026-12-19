@@ -26,7 +26,7 @@ export function createCloseOffer(page: {
   ) => void;
   /** Builds the dialog footer's button from an offer. */
   button: (offer: CloseOffer) => HTMLElement;
-  close: (item: PullRequestItem, confirmButton: HTMLButtonElement) => void;
+  close: (item: PullRequestItem, confirmButton?: HTMLButtonElement) => void;
 }) {
   // The confirm step, or the request it sent, is on the board.
   function stepShown(item: PullRequestItem): boolean {
@@ -67,6 +67,9 @@ export function createCloseOffer(page: {
       kind: 'open',
       id: `${scope}close-arm-${domSafeId(key)}`,
       press: () => {
+        // The dialog closes at once: its pill's menu asks, and Undo follows
+        // (#7278). A row keeps the confirm step.
+        if (scope) return page.close(item);
         page.arm(item);
         document.getElementById(confirmId)?.focus();
       },

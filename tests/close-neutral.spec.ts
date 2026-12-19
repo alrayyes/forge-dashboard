@@ -1,14 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // Close pull request is an outlined danger button with a pull-request-closed
 // glyph, so it can't be taken for the dialog's own plain Close (the header X).
-// Only the confirm step carries the warning tone. The look is the same on the
-// row and in the footer, whether or not Close is the primary action.
+// Only the confirm step carries the warning tone. It is a row
+// button only when it is the primary action; otherwise it is in the state
+// pill's menu.
 // https://github.com/alrayyes/forge-dashboard/issues/2057
 
 function makePR(overrides: Record<string, unknown> = {}) {
@@ -51,13 +51,12 @@ function mockDashboard(page: Page, pr: Record<string, unknown>) {
 const row = (page: Page) => page.locator('#pr-rows .row').first();
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-const details = (page: Page) =>
-  page.getByRole('dialog', { name: /^Pull request details/ });
-
-// The Close button in the row's dialog footer, which is opened.
+// Close is a row button only when nothing is left to merge. In every other
+// state it is a choice in the dialog's state pill (#7278), which
+// pull-request-close.spec.ts covers.
+const EMPTY = { mergeStatus: 'mergeable', empty: true };
 async function closeButton(page: Page): Promise<Locator> {
-  const dialog = await openActionsDialog(row(page));
-  return actionsFooter(dialog).getByRole('button', {
+  return row(page).getByRole('button', {
     name: 'Close pull request',
     exact: true,
   });
@@ -89,10 +88,7 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
   test('it is an outlined danger button, not filled and not green', async ({
     page,
   }) => {
-    await mockDashboard(
-      page,
-      makePR({ mergeStatus: 'blocked', ci: 'failure' }),
-    );
+    await mockDashboard(page, makePR(EMPTY));
     await page.goto('/pull-requests.html');
     const close = await closeButton(page);
     await expect(close).not.toHaveClass(/suggested/);
@@ -102,29 +98,20 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
     await expect(close).toHaveCSS('border-top-color', critical);
   });
 
-  test('it carries the pull-request-closed glyph, hidden from assistive tech, and the header X stays the only plain Close', async ({
+  test('it carries the pull-request-closed glyph, hidden from assistive tech', async ({
     page,
   }) => {
-    await mockDashboard(
-      page,
-      makePR({ mergeStatus: 'blocked', ci: 'failure' }),
-    );
+    await mockDashboard(page, makePR(EMPTY));
     await page.goto('/pull-requests.html');
     const close = await closeButton(page);
     await expect(close.locator('svg[aria-hidden="true"]')).toHaveCount(1);
     await expect(close).toHaveAccessibleName('Close pull request');
-    await expect(
-      details(page).getByRole('button', { name: 'Close details' }),
-    ).toHaveCount(1);
   });
 
   test('with nothing to merge it keeps the same look when it is the primary action', async ({
     page,
   }) => {
-    await mockDashboard(
-      page,
-      makePR({ mergeStatus: 'mergeable', empty: true }),
-    );
+    await mockDashboard(page, makePR(EMPTY));
     await page.goto('/pull-requests.html');
     const close = await closeButton(page);
     await expect(close).not.toHaveClass(/suggested/);
@@ -142,10 +129,7 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
         { name: 'forge-board-theme', value: theme, url: baseURL ?? '' },
       ]);
       await page.setViewportSize({ width: 390, height: 800 });
-      await mockDashboard(
-        page,
-        makePR({ mergeStatus: 'blocked', ci: 'failure' }),
-      );
+      await mockDashboard(page, makePR(EMPTY));
       await page.goto('/pull-requests.html');
       const close = await closeButton(page);
       const measure = () =>
@@ -188,17 +172,14 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
   test('the button and its confirm name the object, and the confirm carries the warning tone', async ({
     page,
   }) => {
-    await mockDashboard(
-      page,
-      makePR({ mergeStatus: 'blocked', ci: 'failure' }),
-    );
+    await mockDashboard(page, makePR(EMPTY));
     await page.goto('/pull-requests.html');
     const close = await closeButton(page);
     await expect(close).toHaveText('Close pull request');
     await expect(close).toHaveAccessibleName('Close pull request');
 
     await close.click();
-    const confirm = details(page).getByRole('button', {
+    const confirm = row(page).getByRole('button', {
       name: 'Confirm close pull request?',
     });
     await expect(confirm).toBeVisible();
@@ -207,7 +188,7 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
       await token(page, '--warning-bg'),
     );
     await expect(
-      details(page).getByRole('button', { name: 'Cancel' }),
+      row(page).getByRole('button', { name: 'Cancel' }),
     ).toBeVisible();
   });
 
@@ -224,10 +205,7 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
 
         await page.emulateMedia({ reducedMotion: 'reduce' });
 
-        await mockDashboard(
-          page,
-          makePR({ mergeStatus: 'mergeable', empty: true }),
-        );
+        await mockDashboard(page, makePR(EMPTY));
 
         await page.goto('/pull-requests.html');
 
@@ -240,7 +218,7 @@ test.describe("Close pull request looks unlike the dialog's own close", () => {
         await close.click();
 
         await expect(
-          details(page).getByRole('button', {
+          row(page).getByRole('button', {
             name: 'Confirm close pull request?',
           }),
         ).toBeVisible();

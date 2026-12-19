@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
-  actionsFooter,
   autoMergeSwitch,
+  closeFromPill,
   openActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -298,10 +298,11 @@ for (const sc of scenarios) {
   }
 }
 
-// The merge and close confirm buttons: pending is aria-disabled, which a press
-// still reaches, so the confirm handler ignores it. Enter, Enter, Space sends
-// one request, and focus is never on BODY.
-for (const kind of ['merge', 'close'] as const) {
+// The merge confirm button: pending is aria-disabled, which a press still
+// reaches, so the confirm handler ignores it. Enter, Enter, Space sends one
+// request, and focus is never on BODY. Close in the dialog has no confirm step
+// (#7278), so only Merge is left here.
+for (const kind of ['merge'] as const) {
   test(`${kind} confirm sends one request for Enter, Enter, Space and keeps focus`, async ({
     page,
   }) => {
@@ -342,20 +343,9 @@ for (const kind of ['merge', 'close'] as const) {
     const row = page.locator('#pr-rows .row').first();
     await expect(row).toBeVisible();
 
-    let scope: Locator = row;
-    let arm: Locator;
-    let confirmName: string;
-    if (kind === 'merge') {
-      arm = row.getByRole('button', { name: 'Merge', exact: true });
-      confirmName = 'Confirm merge?';
-    } else {
-      scope = actionsFooter(await openActionsDialog(row));
-      arm = scope.getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      });
-      confirmName = 'Confirm close pull request?';
-    }
+    const scope: Locator = row;
+    const arm = row.getByRole('button', { name: 'Merge', exact: true });
+    const confirmName = 'Confirm merge?';
     await arm.click();
     const confirm = scope.getByRole('button', { name: confirmName });
     await expect(confirm).toBeVisible();
@@ -444,16 +434,7 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await page.route('**/api/v1/pull-requests/close', (route: Route) =>
     route.fulfill({ status: 204 }),
   );
-  const footer = actionsFooter(await openActionsDialog(row));
-  await footer
-    .getByRole('button', { name: 'Close pull request', exact: true })
-    .click();
-  const confirm = footer.getByRole('button', {
-    name: 'Confirm close pull request?',
-  });
-  await expect(confirm).toBeVisible();
-  await page.waitForTimeout(500);
-  await confirm.click();
+  await closeFromPill(await openActionsDialog(row));
   // The 204 takes the row off the board at once, and the re-read after it
   // brings it back, since this snapshot still lists it. Both have to be over
   // before the test focuses the row's button: either one draws the row anew,

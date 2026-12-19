@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import type { StateMenu } from '#lib/issue-dialog-actions.js';
 import { type BoardDialogPage, createBoardDialog } from './board-dialog.js';
 
 // The dialog on a row the board lists (#6993): what it draws when opened and
@@ -26,7 +27,10 @@ function page() {
     actions: string[];
     menu: string[][];
     status: string;
+    stateMenu: { label: string; items: string[]; alongside: boolean } | null;
+    option: HTMLElement | null;
   }[] = [];
+  const menus: (StateMenu | null)[] = [];
   const state = {
     listed: true,
     label: 'Merge',
@@ -48,10 +52,20 @@ function page() {
       option?: HTMLElement | null;
       autoUpdate?: HTMLElement | null;
       autoMerge?: Record<string, unknown> | null;
+      stateMenu?: StateMenu | null;
     }) => {
       drawn.push(c);
       host.replaceChildren(...c.actions);
+      menus.push(c.stateMenu ?? null);
       chromes.push({
+        stateMenu: c.stateMenu
+          ? {
+              label: c.stateMenu.label,
+              items: c.stateMenu.items.map((i) => i.label),
+              alongside: c.stateMenu.alongside === true,
+            }
+          : null,
+        option: c.option ?? null,
         actions: c.actions.map((a) => String(a.textContent)),
         menu: (c.menu ?? []).map((g) => g.map((m) => m.label)),
         status: c.status?.textContent ?? '',
@@ -86,7 +100,15 @@ function page() {
       dedupeRetryButtons: () => {},
     },
     buttons: { settle: () => {} },
-    reopen: {},
+    reopen: {
+      feedback: { start: vi.fn(), update: vi.fn(), drop: vi.fn() },
+      failAction: vi.fn(),
+      ref: () => ({}),
+      context: () => ({}),
+      rateLimitedReason: () => 'limited',
+      restore: vi.fn(),
+      refresh: () => Promise.resolve(),
+    },
   } as unknown as BoardDialogPage;
   return {
     boardDialog: createBoardDialog(deps),
@@ -94,6 +116,7 @@ function page() {
     drawn,
     chrome: deps.chrome,
     chromes,
+    menus,
     state,
     host,
     footer: deps.footer,
@@ -110,7 +133,7 @@ test('opening draws the footer for the pull request it was opened on', () => {
   expect(boardDialog.key()).not.toBeNull();
   expect(dialog.open).toHaveBeenCalledTimes(1);
   // One action in the footer (#7283): the extra goes to the ⋯ menu.
-  expect(chromes[0]?.actions).toEqual(['Merge', 'Close without mergingClose']);
+  expect(chromes[0]?.actions).toEqual(['Merge']);
   expect(chromes[0]?.menu).toEqual([['Hide']]);
 });
 
@@ -136,7 +159,6 @@ test('without Merge, the primary action alone is in the footer, the other named 
     'Rerun failed checks',
     'Rebase',
     'Recreate',
-    'Close without mergingClose',
   ]);
   expect(chromes[0]?.menu).toEqual([['Hide']]);
 });
@@ -154,12 +176,7 @@ test('Dependabot Rebase and Recreate stay together beside the one action', () =>
 
   boardDialog.open(item, 'trigger');
 
-  expect(chromes[0]?.actions).toEqual([
-    'Merge',
-    'Rebase',
-    'Recreate',
-    'Close without mergingClose',
-  ]);
+  expect(chromes[0]?.actions).toEqual(['Merge', 'Rebase', 'Recreate']);
 });
 
 test('Merge is the footer action while the row has one, whatever is primary', () => {
@@ -186,10 +203,7 @@ test('with no named action, the first extra is the footer action', () => {
 
   boardDialog.open(item, 'trigger');
 
-  expect(chromes[0]?.actions).toEqual([
-    'Queue merge for 14:00',
-    'Close without mergingClose',
-  ]);
+  expect(chromes[0]?.actions).toEqual(['Queue merge for 14:00']);
   expect(chromes[0]?.menu).toEqual([['Cancel']]);
 });
 
@@ -327,40 +341,6 @@ test('a change in the header status redraws it, so Update branch follows its req
   expect(dialog.setStatus.mock.calls[0]?.[0].state.textContent).toBe('Queued');
 });
 
-test('Close has a named section of its own, after the other actions', () => {
-  const { boardDialog, host } = page();
-
-  boardDialog.open(item, 'trigger');
-
-  const section = host.lastElementChild as HTMLElement;
-  expect(section.tagName).toBe('SECTION');
-  const heading = document.getElementById(
-    String(section.getAttribute('aria-labelledby')),
-  );
-  expect(heading?.tagName).toBe('H3');
-  expect(heading?.textContent).toBe('Close without merging');
-  expect(section.querySelectorAll('button')).toHaveLength(1);
-  expect(section.querySelector('button')?.textContent).toBe('Close');
-});
-
-test('a row with no Close has no section for one', () => {
-  const { boardDialog, host, footer } = page();
-  footer.close = () => null;
-
-  boardDialog.open(item, 'trigger');
-
-  expect(host.querySelector('section')).toBeNull();
-});
-
-test('a Close the retry dedupe drops leaves no empty section', () => {
-  const { boardDialog, host, footer } = page();
-  footer.dedupeRetryButtons = (holder) => holder.lastElementChild?.remove();
-
-  boardDialog.open(item, 'trigger');
-
-  expect(host.querySelector('section')).toBeNull();
-});
-
 test('an unchanged board redraws nothing, a changed button keeps focus', () => {
   const { boardDialog, chromes, state, host } = page();
   boardDialog.open(item, 'trigger');
@@ -450,4 +430,278 @@ test('a pull request closed in the dialog shows Auto-merge off, and why', () => 
   expect(closed.unavailable).toBe('This pull request is closed.');
   expect(closed.words).toEqual(['Off: this pull request is closed.']);
   expect(drawn.at(-1)?.autoUpdate ?? null).toBeNull();
+});
+
+// Close and Reopen live in the state pill's menu (#7278): no confirm step, an
+// Undo that stays until dismissed.
+function openClose(pressed: () => void): HTMLElement {
+  const wrap = document.createElement('span');
+  wrap.className = 'row-action-group close-group';
+  const b = document.createElement('button');
+  b.className = 'row-action close';
+  b.textContent = 'Close pull request';
+  b.addEventListener('click', pressed);
+  wrap.append(b);
+  return wrap;
+}
+
+test('an open pull request that may be closed gets a menu on its pill, not a footer button', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.close = () => openClose(() => {});
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.stateMenu).toEqual({
+    label: 'Open',
+    items: ['Close pull request', 'Close with a comment'],
+    alongside: true,
+  });
+  expect(chromes[0]?.actions).not.toContain('Close pull request');
+});
+
+test('a locked Close is a note at the top with its reason, and the pill opens nothing', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.close = () => locked('Close pull request', 'Read only.');
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.stateMenu).toBeNull();
+  expect(chromes[0]?.actions).not.toContain('Close pull request');
+  expect(chromes[0]?.status).toContain('Close pull request is locked');
+  expect(chromes[0]?.status).toContain('Read only.');
+});
+
+test('choosing Close presses it at once, with no confirm step', () => {
+  const { boardDialog, menus, footer } = page();
+  const pressed = vi.fn();
+  footer.close = () => openClose(pressed);
+  boardDialog.open(item, 'trigger');
+
+  menus[0]?.items[0]?.run();
+
+  expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+test('after a close the pill says Closed and offers Reopen, and a snackbar offers Undo', () => {
+  const { boardDialog, chromes, host } = page();
+  boardDialog.open(item, 'trigger');
+
+  boardDialog.showClosed(item);
+
+  const last = chromes.at(-1);
+  expect(last?.stateMenu).toEqual({
+    label: 'Closed',
+    items: ['Reopen pull request'],
+    alongside: false,
+  });
+  expect(host.textContent).toContain('Closed #1');
+  expect(host.querySelector('button')?.textContent).toBe('Undo');
+  expect(document.activeElement?.textContent).toBe('Undo');
+});
+
+test('the snackbar stays until its × is pressed', () => {
+  const { boardDialog, host } = page();
+  boardDialog.open(item, 'trigger');
+  boardDialog.showClosed(item);
+
+  boardDialog.refresh();
+  expect(host.textContent).toContain('Closed #1');
+
+  host
+    .querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')
+    ?.click();
+  expect(host.textContent).not.toContain('Closed #1');
+});
+
+test("a reopen the forge refuses is said in the snackbar: Couldn't reopen #1: its branch is gone.", async () => {
+  const { boardDialog, host } = page();
+  boardDialog.open(item, 'trigger');
+  boardDialog.showClosed(item);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        { code: 'unknown', message: 'its branch is gone.' },
+        { status: 409 },
+      ),
+    ),
+  );
+
+  host.querySelector<HTMLButtonElement>('button')?.click();
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain(
+      "Couldn't reopen #1: its branch is gone.",
+    ),
+  );
+  vi.unstubAllGlobals();
+});
+
+test('Close with a comment posts the comment, then presses Close', async () => {
+  const { boardDialog, menus, chromes, host, footer } = page();
+  const pressed = vi.fn();
+  footer.close = () => openClose(pressed);
+  const fetched = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetched);
+  boardDialog.open(item, 'trigger');
+
+  menus[0]?.items[1]?.run();
+  const field = chromes.at(-1)?.option?.querySelector('textarea');
+  expect(field).toBeTruthy();
+  (field as HTMLTextAreaElement).value = 'Superseded by #2';
+  field?.dispatchEvent(new Event('input'));
+  host.querySelector<HTMLButtonElement>('button')?.click();
+
+  await vi.waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
+  const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('/api/v1/issues/comment');
+  expect(JSON.parse(String(init.body)).body).toBe('Superseded by #2');
+  vi.unstubAllGlobals();
+});
+
+test('a blank comment is not sent', async () => {
+  const { boardDialog, menus, host, footer } = page();
+  const pressed = vi.fn();
+  footer.close = () => openClose(pressed);
+  boardDialog.open(item, 'trigger');
+  menus[0]?.items[1]?.run();
+
+  host.querySelector<HTMLButtonElement>('button')?.click();
+
+  expect(pressed).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('Write a comment first');
+});
+
+// Comment-and-close, from the open field to what is said afterwards (#7278).
+async function compose() {
+  const p = page();
+  p.footer.close = () => openClose(() => {});
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
+  p.boardDialog.open(item, 'trigger');
+  p.menus[0]?.items[1]?.run();
+  const field = p.chromes.at(-1)?.option?.querySelector('textarea');
+  (field as HTMLTextAreaElement).value = 'Superseded by #2';
+  field?.dispatchEvent(new Event('input'));
+  return p;
+}
+
+const said = (p: ReturnType<typeof page>) =>
+  (p.drawn.at(-1) as { feedback?: HTMLElement | null }).feedback?.textContent ??
+  '';
+
+test('Escape in the comment field ends it and says it took the key', async () => {
+  const p = await compose();
+  expect(p.chromes.at(-1)?.option).toBeTruthy();
+
+  expect(p.boardDialog.escape()).toBe(true);
+
+  expect(p.chromes.at(-1)?.option).toBeNull();
+  expect(p.boardDialog.escape()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+test('Escape while the comment is posting is taken and does nothing', async () => {
+  const p = await compose();
+  let release: (r: Response) => void = () => {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((r) => (release = r))),
+  );
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  expect(p.boardDialog.escape()).toBe(true);
+  expect(p.chromes.at(-1)?.option).toBeTruthy();
+
+  release(new Response(null, { status: 204 }));
+  vi.unstubAllGlobals();
+});
+
+test('Escape and Cancel put focus back on the state pill', async () => {
+  const p = await compose();
+  const pill = document.createElement('button');
+  pill.id = 'details-state-pill';
+  document.body.append(pill);
+
+  p.boardDialog.escape();
+  await vi.waitFor(() => expect(document.activeElement).toBe(pill));
+
+  pill.blur();
+  p.menus.at(-1)?.items[1]?.run();
+  p.host.querySelectorAll('button')[1]?.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(pill));
+  vi.unstubAllGlobals();
+});
+
+test('a Close that is locked after the comment says the comment went out, and why', async () => {
+  const locked = document.createElement('span');
+  locked.className = 'row-action-locked';
+  const why = document.createElement('span');
+  why.className = 'row-action-note-reason';
+  why.textContent = 'read only';
+  locked.append(why);
+  const p = await compose();
+  p.footer.close = () => locked;
+
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  await vi.waitFor(() =>
+    expect(said(p)).toContain(
+      "Comment posted, but the pull request couldn't be closed: read only",
+    ),
+  );
+  vi.unstubAllGlobals();
+});
+
+test('a Close with no button and no reason still says the comment went out', async () => {
+  const p = await compose();
+  p.footer.close = () => null as never;
+
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+
+  await vi.waitFor(() =>
+    expect(said(p)).toContain(
+      "Comment posted, but the pull request couldn't be closed: it can't be closed right now",
+    ),
+  );
+  vi.unstubAllGlobals();
+});
+
+test('a Close the forge then refuses is told after Comment posted', async () => {
+  const p = await compose();
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+  await vi.waitFor(() => expect(p.chromes.at(-1)?.option).toBeNull());
+
+  const failure = document.createElement('div');
+  failure.textContent = "Couldn't close #1: no permission";
+  p.chrome.inlineLines = () => failure;
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+
+  expect(said(p)).toContain('Comment posted, but the pull request');
+  expect(said(p)).toContain("Couldn't close #1: no permission");
+  vi.unstubAllGlobals();
+});
+
+test('pressing another footer action drops the "Comment posted" note', async () => {
+  const p = await compose();
+  p.host.querySelector<HTMLButtonElement>('button')?.click();
+  await vi.waitFor(() => expect(p.chromes.at(-1)?.option).toBeNull());
+  p.chrome.inlineLines = () => {
+    const failure = document.createElement('div');
+    failure.textContent = "Couldn't close #1: no permission";
+    return failure;
+  };
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+  expect(said(p)).toContain('Comment posted');
+
+  p.host.querySelector<HTMLButtonElement>('#cell-Merge')?.click();
+  p.boardDialog.redraw();
+  p.boardDialog.refresh();
+
+  expect(said(p)).not.toContain('Comment posted');
+  expect(said(p)).toContain("Couldn't close #1: no permission");
+  vi.unstubAllGlobals();
 });

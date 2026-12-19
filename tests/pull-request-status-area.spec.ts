@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { closeMenuItem, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -89,10 +89,8 @@ test.describe('the status area on a pull request row (#1375)', () => {
       0,
     );
     // Close is the way out, and is still offered (in the dialog, with Hide).
-    const footer = actionsFooter(await openActionsDialog(empty));
-    await expect(
-      footer.getByRole('button', { name: 'Close pull request', exact: true }),
-    ).toBeVisible();
+    const dialog = await openActionsDialog(empty);
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 
   test('a pull request the forge blocks keeps its reason in the status area, not beside the button', async ({

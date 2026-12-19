@@ -3,6 +3,8 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
   autoMergeSwitch,
   chooseFromMenu,
+  closeFromPill,
+  closeMenuItem,
   openActionsDialog,
   openMoreActions,
 } from './actions-dialog-helper';
@@ -226,7 +228,6 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       action: 'close',
       button: 'Close pull request',
       path: '/api/v1/pull-requests/close',
-      confirm: 'Confirm close pull request?',
     },
     {
       action: 'update_branch',
@@ -279,13 +280,16 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       const inMenu = c.button === 'Renovate: Rebase';
       if (inMenu) await openMoreActions(page);
       // Update branch is the Behind chip's button (#7280), not the footer's.
+      // Close is a choice in the state pill's menu, with no confirm (#7278).
       const button =
-        c.action === 'update_branch'
-          ? widgetOf(dialog)
-          : (inMenu ? page : footer(dialog)).getByRole(
-              inMenu ? 'menuitem' : 'button',
-              { name: c.button, exact: true },
-            );
+        c.action === 'close'
+          ? await closeMenuItem(dialog)
+          : c.action === 'update_branch'
+            ? widgetOf(dialog)
+            : (inMenu ? page : footer(dialog)).getByRole(
+                inMenu ? 'menuitem' : 'button',
+                { name: c.button, exact: true },
+              );
       await expect(button).toBeVisible();
       await expect(button).toBeEnabled();
 
@@ -367,26 +371,20 @@ test.describe('the footer order', () => {
     { action: 'merge', primary: true },
   ];
 
-  test('the primary action comes first and Close last, below the rest', async ({
+  test('the primary action comes first, and Close is in the state pill’s menu', async ({
     page,
   }) => {
     await start(page, [makePR({ behind: true, allowedActions: offered })]);
     const dialog = await openActionsDialog(row(page));
     const list = await names(footerButtons(dialog));
     expect(list[0]).toBe('Merge');
-    expect(list[list.length - 1]).toBe('Close pull request');
+    // Close is in the state pill's menu, not the footer (#7278).
+    expect(list).not.toContain('Close pull request');
     // Update branch is the Behind chip's, not a footer action (#7280).
     expect(list).not.toContain('Update branch');
     await expect(widgetOf(dialog)).toBeVisible();
     await expect(autoMergeSwitch(page)).toBeVisible();
-
-    // Away from the corner a dialog's own Close is looked for (#6182).
-    const boxes = await footerButtons(dialog).evaluateAll((els) =>
-      els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
-    );
-    const close = boxes.pop() as DOMRect;
-    expect(close.top).toBeGreaterThan(Math.max(...boxes.map((b) => b.bottom)));
-    expect(close.right).toBeLessThan(Math.max(...boxes.map((b) => b.right)));
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 });
 
@@ -483,54 +481,17 @@ test.describe('a locked action', () => {
   });
 });
 
-test.describe('confirming Close in the footer', () => {
-  test('the first click only arms it, Escape backs out and keeps the dialog', async ({
+test.describe('closing from the state pill', () => {
+  test('choosing Close sends the request at once, with no confirm step', async ({
     page,
   }) => {
     const state = await start(page, [makePR()]);
     const dialog = await openActionsDialog(row(page));
-    await footer(dialog)
-      .getByRole('button', { name: 'Close pull request' })
-      .click();
-
-    const confirm = footer(dialog).getByRole('button', {
-      name: 'Confirm close pull request?',
-    });
-    await expect(confirm).toBeFocused();
-    await expect(
-      footer(dialog).getByRole('button', { name: 'Cancel' }),
-    ).toBeVisible();
-    expect(state.posted).toEqual([]);
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeVisible();
-    await expect(confirm).toHaveCount(0);
-    await expect(
-      footer(dialog).getByRole('button', { name: 'Close pull request' }),
-    ).toBeFocused();
-
-    // A second Escape closes the dialog, as it always did.
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    expect(state.posted).toEqual([]);
-  });
-
-  test('Cancel backs out and Confirm sends the close', async ({ page }) => {
-    const state = await start(page, [makePR()]);
-    const dialog = await openActionsDialog(row(page));
-    const close = footer(dialog).getByRole('button', {
-      name: 'Close pull request',
-    });
-    await close.click();
-    await footer(dialog).getByRole('button', { name: 'Cancel' }).click();
-    await expect(close).toBeVisible();
-    expect(state.posted).toEqual([]);
-
-    await close.click();
-    await footer(dialog)
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    await closeFromPill(dialog);
     await expect.poll(() => state.posted.length).toBe(1);
+    await expect(
+      dialog.getByRole('button', { name: 'Confirm close pull request?' }),
+    ).toHaveCount(0);
   });
 
   // #6183: the switch going off must not redraw the closed state. #7281: it
@@ -544,12 +505,7 @@ test.describe('confirming Close in the footer', () => {
       }),
     ]);
     const dialog = await openActionsDialog(row(page));
-    await footer(dialog)
-      .getByRole('button', { name: 'Close pull request' })
-      .click();
-    await footer(dialog)
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    await closeFromPill(dialog);
     await expect(autoMergeSwitch(page)).toHaveAttribute(
       'aria-checked',
       'false',
@@ -599,7 +555,7 @@ test.describe('a failure in the dialog', () => {
           behind: true,
           allowedActions: [
             { action: 'update_branch', primary: true },
-            { action: 'close' },
+            { action: 'merge' },
           ],
         }),
       ],
@@ -662,7 +618,6 @@ test.describe('on a phone', () => {
     const buttons = footerButtons(dialog);
     const list = await names(buttons);
     expect(list[0]).toBe('Merge');
-    expect(list[list.length - 1]).toBe('Close pull request');
 
     const boxes = await buttons.evaluateAll((els) =>
       els.map((e) => {
@@ -715,11 +670,7 @@ test.describe('ids and focus', () => {
         ],
       }),
     ]);
-    const dialog = await openActionsDialog(row(page));
-    // Armed too, so the confirm ids are on the page twice over.
-    await footer(dialog)
-      .getByRole('button', { name: 'Close pull request' })
-      .click();
+    await openActionsDialog(row(page));
     const dupes = await page.evaluate(() => {
       const seen = new Map<string, number>();
       for (const e of document.querySelectorAll('[id]'))
@@ -1108,10 +1059,10 @@ test.describe('the footer across rebuilds', () => {
     const state = await start(page, [makePR()]);
     const dialog = await openActionsDialog(row(page));
     await footer(dialog)
-      .getByRole('button', { name: 'Close pull request' })
+      .getByRole('button', { name: 'Merge', exact: true })
       .click();
     const confirm = footer(dialog).getByRole('button', {
-      name: 'Confirm close pull request?',
+      name: 'Confirm merge?',
     });
     await expect(confirm).toBeFocused();
     await push(page, [makePR({ ci: 'pending' })]);
@@ -1134,9 +1085,7 @@ test.describe('the footer across rebuilds', () => {
     await expect(dialog.locator('.details-gone')).toBeVisible();
     await push(page, [makePR()]);
     await expect(dialog.locator('.details-gone')).toHaveCount(0);
-    await expect(
-      footer(dialog).getByRole('button', { name: 'Close pull request' }),
-    ).toBeVisible();
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 });
 

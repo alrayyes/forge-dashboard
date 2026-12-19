@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
-import { viaActionsDialog } from './actions-dialog-helper';
+import { closeFromPill, viaActionsDialog } from './actions-dialog-helper';
 import { clearPicks, pickOnly } from './label-filter-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
@@ -78,13 +78,8 @@ const ACTIONS = [
     name: 'Close',
     endpoint: 'close',
     start: (row: ReturnType<Page['locator']>) =>
-      viaActionsDialog(row, async (footer) => {
-        await footer
-          .getByRole('button', { name: 'Close pull request', exact: true })
-          .click();
-        await footer
-          .getByRole('button', { name: 'Confirm close pull request?' })
-          .click();
+      viaActionsDialog(row, async (_footer, dialog) => {
+        await closeFromPill(dialog);
       }),
   },
 ];

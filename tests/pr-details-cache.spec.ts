@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { closeFromPill } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -539,21 +540,11 @@ test.describe('what the dialog keeps and drops', () => {
     await trigger(page).click();
     await expect(dialog(page)).toContainText('Old body.');
     broken = true;
-    await dialog(page)
-      .getByRole('button', { name: 'Close pull request', exact: true })
-      .click();
-    await dialog(page)
-      .getByRole('button', { name: 'Confirm close pull request?', exact: true })
-      .click();
-    await dialog(page)
-      .getByRole('button', { name: 'Reopen pull request' })
-      .click();
-    await expect(
-      dialog(page).getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      }),
-    ).toBeVisible();
+    await closeFromPill(dialog(page));
+    await dialog(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(dialog(page).locator('#details-state-pill')).toContainText(
+      'Open',
+    );
     await page.keyboard.press('Escape');
 
     await trigger(page).click();
@@ -596,24 +587,14 @@ test('a read already out when the reader closes the pull request is not remember
   // The reopen shows the cached body while its refresh is still out.
   await trigger(page).click();
   await expect(dialog(page)).toContainText('Old body.');
-  await dialog(page)
-    .getByRole('button', { name: 'Close pull request', exact: true })
-    .click();
-  await dialog(page)
-    .getByRole('button', { name: 'Confirm close pull request?', exact: true })
-    .click();
+  await closeFromPill(dialog(page));
   await expect(
-    dialog(page).getByRole('button', { name: 'Reopen pull request' }),
+    dialog(page).getByRole('button', { name: 'Undo' }),
   ).toBeVisible();
-  await dialog(page)
-    .getByRole('button', { name: 'Reopen pull request' })
-    .click();
-  await expect(
-    dialog(page).getByRole('button', {
-      name: 'Close pull request',
-      exact: true,
-    }),
-  ).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(dialog(page).locator('#details-state-pill')).toContainText(
+    'Open',
+  );
   // The refresh answers with what it read before the close.
   await held.answer({ payload: details('Read before the close.') });
   await expect(dialog(page)).toContainText('Read before the close.');

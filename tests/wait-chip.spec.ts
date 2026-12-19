@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { closeFromPill, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -514,15 +514,19 @@ test.describe('the waiting chip on a merge and a close', () => {
 
       const row = firstRow(page);
       // Close is in the row's dialog, with the Hide items (#841).
-      const scope =
-        s.endpoint === 'close'
-          ? actionsFooter(await openActionsDialog(row))
-          : row;
-      await scope.getByRole('button', { name: s.button, exact: true }).click();
-      const confirm = scope.getByRole('button', { name: s.confirm });
-      await expect(confirm).toBeVisible();
-      const before = await layout(page);
-      await confirm.click();
+      let before: Awaited<ReturnType<typeof layout>>;
+      if (s.endpoint === 'close') {
+        // Close is one choice in the dialog's state pill, with no confirm.
+        const dialog = await openActionsDialog(row);
+        before = await layout(page);
+        await closeFromPill(dialog);
+      } else {
+        await row.getByRole('button', { name: s.button, exact: true }).click();
+        const confirm = row.getByRole('button', { name: s.confirm });
+        await expect(confirm).toBeVisible();
+        before = await layout(page);
+        await confirm.click();
+      }
 
       await expect(chipOf(page).locator('.wait-chip-label')).toHaveText(
         s.label,

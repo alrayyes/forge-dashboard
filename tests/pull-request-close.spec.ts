@@ -4,6 +4,8 @@ import { actionError } from './action-error-helper';
 import {
   actionsFooter,
   closeActionsDialog,
+  closeFromPill,
+  closeMenuItem,
   openActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -116,24 +118,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { close } = await openCloseInDialog(row);
-    await expect(close).toBeVisible();
-  });
-
-  // #1223: no green nudge any more. Close is the same outlined danger button
-  // on an empty pull request as everywhere else; Merge is locked beside it.
-  test('an empty pull request gets no special colour on Close', async ({
-    page,
-  }) => {
-    await mockDashboard(
-      page,
-      makePR({ mergeStatus: 'mergeable', empty: true }),
-    );
-    await page.goto('/pull-requests.html');
-
-    const row = page.locator('#pr-rows .row').first();
-    const { close } = await openCloseInDialog(row);
-    await expect(close).not.toHaveClass(/suggested/);
+    const { dialog } = await openCloseInDialog(row);
+    await expect(await closeMenuItem(dialog)).toBeVisible();
   });
 
   // #5886 criterion 3: on a row whose primary is Close (nothing to merge) the
@@ -190,88 +176,79 @@ test.describe('pull request close button', () => {
     });
   });
 
-  test('clicking Close arms a confirm step instead of closing immediately', async ({
+  test('the state pill and its open menu have no axe-core violations', async ({
     page,
   }) => {
-    await mockDashboard(page, makePR());
-    let closeCalled = false;
-    await page.route('**/api/v1/pull-requests/close', (route: Route) => {
-      closeCalled = true;
-      return route.fulfill({ status: 204 });
-    });
-    await page.goto('/pull-requests.html');
-
-    const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-
-    await expect(
-      footer.getByRole('button', { name: 'Confirm close pull request?' }),
-    ).toBeVisible();
-    await expect(footer.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    expect(closeCalled).toBe(false);
-  });
-
-  test('clicking Close moves keyboard focus to the new Confirm close button', async ({
-    page,
-  }) => {
-    await mockDashboard(page, makePR());
-    await page.goto('/pull-requests.html');
-
-    const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-
-    await expect(
-      footer.getByRole('button', { name: 'Confirm close pull request?' }),
-    ).toBeFocused();
-  });
-
-  test('Cancel returns to the plain Close button without calling the API', async ({
-    page,
-  }) => {
-    await mockDashboard(page, makePR());
-    let closeCalled = false;
-    await page.route('**/api/v1/pull-requests/close', (route: Route) => {
-      closeCalled = true;
-      return route.fulfill({ status: 204 });
-    });
-    await page.goto('/pull-requests.html');
-
-    const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer.getByRole('button', { name: 'Cancel' }).click();
-
-    await expect(
-      footer.getByRole('button', {
-        name: 'Close pull request',
-        exact: true,
-      }),
-    ).toBeVisible();
-    expect(closeCalled).toBe(false);
-  });
-
-  test('confirm close has no axe-core violations inside the open dialog', async ({
-    page,
-  }) => {
-    // The confirm button fades in; scanning mid-fade measures a blended
-    // colour, not the real one.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDashboard(page, makePR());
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await expect(
-      footer.getByRole('button', { name: 'Confirm close pull request?' }),
-    ).toBeVisible();
+    const { dialog } = await openCloseInDialog(row);
+    await expect(await closeMenuItem(dialog)).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+  });
+
+  // The compose state is its own screen in the dialog (a label, a field and
+  // two buttons), and no lower layer scans a real page for contrast.
+  test('the comment composer has no axe-core violations, light and dark', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockDashboard(page, makePR());
+    await page.goto('/pull-requests.html');
+
+    const row = page.locator('#pr-rows .row').first();
+    const { dialog } = await openCloseInDialog(row);
+    await dialog.locator('#details-state-pill').click();
+    await dialog
+      .getByRole('menuitem', { name: 'Close with a comment' })
+      .click();
+    await expect(dialog.getByRole('textbox')).toBeFocused();
+
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: scheme,
+          reducedMotion: 'reduce',
+        });
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      }
+    }
+  });
+
+  // Escape ends the comment box, not the whole pop-up, so the text typed so
+  // far is not lost with it (#7278).
+  test('Escape in the comment box closes the box, keeps the pop-up and returns focus to the pill', async ({
+    page,
+  }) => {
+    await mockDashboard(page, makePR());
+    await page.goto('/pull-requests.html');
+
+    const row = page.locator('#pr-rows .row').first();
+    const { dialog } = await openCloseInDialog(row);
+    await dialog.locator('#details-state-pill').click();
+    await dialog
+      .getByRole('menuitem', { name: 'Close with a comment' })
+      .click();
+    await expect(dialog.getByRole('textbox')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('#details-state-pill')).toBeFocused();
   });
 
   test('confirming calls the close API with forge/fullName/number and refreshes the board', async ({
@@ -301,11 +278,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     // The modal covers the row, so close it before asserting the row left.
     await closeActionsDialog(dialog);
 
@@ -347,11 +321,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     await closeActionsDialog(dialog);
 
     await expect(page.locator('#pr-rows .row')).toHaveCount(0, {
@@ -385,11 +356,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
 
     await expect(row.locator('.wait-chip-label')).toHaveText('Closing');
     const toast = page.locator('#feedback-toasts .feedback-toast').first();
@@ -419,11 +387,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
 
     await expect(page.locator('#feedback-toasts')).toContainText(
       'pull request already merged',
@@ -432,8 +397,9 @@ test.describe('pull request close button', () => {
       'pull request already merged',
     );
     await expect(page.locator('#error-banner')).toHaveCount(0);
-    await expect(close).toBeVisible();
-    await expect(close).toBeEnabled();
+    const again = await closeMenuItem(dialog);
+    await expect(again).toBeVisible();
+    await expect(again).toBeEnabled();
   });
 
   // A refused Close locks its button, but the button lives in the dialog. The
@@ -456,16 +422,14 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
+    const { dialog, footer } = await openCloseInDialog(row);
     // Nothing locked, nothing said, before any refusal.
     await expect(row.locator('.row-lock-cue')).toHaveCount(0);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
-    await expect(
-      footer.getByRole('button', { name: 'Close pull request', exact: true }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    await closeFromPill(dialog);
+    // The refused Close has no menu item: its reason is a note in the body.
+    await expect(dialog.locator('.details-lock-note')).toContainText(
+      'Close pull request is locked',
+    );
     await closeActionsDialog(dialog);
 
     const cue = row.locator('.row-lock-cue');
@@ -498,11 +462,8 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     await closeActionsDialog(dialog);
     await expect(row.locator('.row-lock-cue')).toBeVisible();
 
@@ -510,7 +471,7 @@ test.describe('pull request close button', () => {
     await row.getByRole('button', { name: /^Dismiss failure/ }).click();
     await expect(row.locator('.row-lock-cue')).toHaveCount(0);
     const reopened = await openCloseInDialog(row);
-    await expect(reopened.close).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(await closeMenuItem(reopened.dialog)).toBeVisible();
   });
 
   test('the Close lock cue (rate limited) is words, passes axe, and holds at a phone width', async ({
@@ -533,11 +494,8 @@ test.describe('pull request close button', () => {
       );
       await page.goto('/pull-requests.html');
       const row = page.locator('#pr-rows .row').first();
-      const { dialog, footer, close } = await openCloseInDialog(row);
-      await close.click();
-      await footer
-        .getByRole('button', { name: 'Confirm close pull request?' })
-        .click();
+      const { dialog } = await openCloseInDialog(row);
+      await closeFromPill(dialog);
       await closeActionsDialog(dialog);
       const cue = row.locator('.row-lock-cue');
       await expect(cue).toBeVisible();
@@ -578,21 +536,18 @@ test.describe('pull request close button', () => {
     await mockDashboard(page, makePR());
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     await closeActionsDialog(dialog);
     const cue = row.locator('.row-lock-cue');
     await expect(cue).toContainText("This token can't close pull requests");
 
-    // The dialog's footer has no hover bubble to carry the reason, so it
-    // prints it beside the locked Close.
+    // The dialog has no hover bubble to carry the reason, so it prints it in a
+    // note at the top, beside the locked Close's name.
     const again = await openActionsDialog(row);
-    await expect(
-      actionsFooter(again).locator('.close-group .row-action-note-reason'),
-    ).toHaveText("This token can't close pull requests on this repository.");
+    await expect(again.locator('.details-lock-note')).toContainText(
+      "This token can't close pull requests on this repository.",
+    );
     await closeActionsDialog(again);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -648,11 +603,8 @@ test.describe('pull request close button', () => {
     await expect(row.locator('.row-lock-cue')).toHaveCount(0);
 
     // Tried and succeeded: the row is gone, and no cue is left anywhere.
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     await closeActionsDialog(dialog);
     await expect(page.locator('#pr-rows .row')).toHaveCount(0);
     await expect(page.locator('.row-lock-cue')).toHaveCount(0);
@@ -714,11 +666,8 @@ test.describe('pull request close button', () => {
     );
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer, close } = await openCloseInDialog(row);
-    await close.click();
-    await footer
-      .getByRole('button', { name: 'Confirm close pull request?' })
-      .click();
+    const { dialog } = await openCloseInDialog(row);
+    await closeFromPill(dialog);
     await closeActionsDialog(dialog);
     const cue = row.locator('.row-lock-cue');
     await expect(cue).toContainText('xxxxxxxxxx');
