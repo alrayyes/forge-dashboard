@@ -116,8 +116,13 @@ export function createRerunRun(page: RerunRunPage) {
     row.dataset.phase = 'failed';
     row.appendChild(el('span', 'row-feedback-text', text));
     if (details)
-      row.appendChild(copyButton(details, 'row-action row-feedback-copy'));
-    const dismiss = buttonEl('row-action row-feedback-dismiss', 'Dismiss');
+      row.appendChild(
+        copyButton(details, 'row-action row-action-outlined row-feedback-copy'),
+      );
+    const dismiss = buttonEl(
+      'row-action row-action-outlined row-feedback-dismiss',
+      'Dismiss',
+    );
     dismiss.type = 'button';
     dismiss.setAttribute(
       'aria-label',
