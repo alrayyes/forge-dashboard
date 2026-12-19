@@ -17,6 +17,7 @@
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
   import ClosedPerDayCard from "#lib/ClosedPerDayCard.svelte";
   import { readClosedIssues } from "#lib/closed-issues.js";
+  import { insightsIssueFilters } from "#lib/insights-filters.js";
   import {
     type ClosedIssue,
     type ClosePeriod,
@@ -78,10 +79,10 @@
   // Never lets created/updated leak into a chart just because the main
   // dashboard's own board has a value stored for them — see design.md's
   // "Insights keeps masking fields it doesn't display" decision.
-  // The issue board's own rules, minus the title pattern: that box lives on
-  // the Issues page only, so the charts count what this page says they do.
+  // The issue board's own rules, minus the Issues-page-only title pattern and
+  // references pick, so the charts count what this page says they do.
   function issueFilters(): Record<string, string> {
-    return { ...sharedState.issue, hideTitleRegex: "" };
+    return insightsIssueFilters(sharedState.issue);
   }
 
   function chartFilters(): Record<string, string> {
