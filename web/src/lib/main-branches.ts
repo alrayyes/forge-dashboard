@@ -979,7 +979,7 @@ export const ADVISORY_WORDS_BY_SOURCE: Record<string, AdvisorySourceWords> = {
     grantNote:
       'A permission you just accepted can take up to an hour and a quarter to show; saving Settings reads them again at once.',
     help: {
-      href: `${MAIN_BRANCHES_DOC}#when-advisories-cant-be-read`,
+      href: `${MAIN_BRANCHES_DOC}#give-the-credential-the-permission`,
       text: () => 'How to grant it',
     },
     rowHints: {},
@@ -1002,7 +1002,7 @@ export const ADVISORY_WORDS_BY_SOURCE: Record<string, AdvisorySourceWords> = {
     },
     grantNote: null,
     help: {
-      href: `${MAIN_BRANCHES_DOC}#osv-advisories`,
+      href: '/help/check-advisories-on-forgejo',
       text: (label) => `How ${label} advisories are read`,
     },
     dialogNeedsUrl: false,

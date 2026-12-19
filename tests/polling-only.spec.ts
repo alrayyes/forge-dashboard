@@ -227,7 +227,7 @@ test.describe('settings, repositories: polling only', () => {
     );
     await expect(
       row.getByRole('link', { name: 'See the guide' }),
-    ).toHaveAttribute('href', /docs\/why-a-repo-has-no-webhook\.md$/);
+    ).toHaveAttribute('href', '/help/why-a-repo-has-no-webhook');
   });
 
   test('a deep link scrolls the pill into view', async ({ page }) => {

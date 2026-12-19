@@ -12,8 +12,8 @@
   });
 
   const DOCS = "/help/fix-advisories-that-cant-be-read";
-  const GRANT_DOC = `${DOCS}#when-advisories-cant-be-read`;
-  const FORGEJO_DOC = `${DOCS}#osv-advisories`;
+  const GRANT_DOC = `${DOCS}#give-the-credential-the-permission`;
+  const FORGEJO_DOC = "/help/check-advisories-on-forgejo";
 </script>
 
 <!-- Every GitHub row is unknown and the server gave no cause, or the rows
