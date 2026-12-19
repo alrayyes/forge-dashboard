@@ -132,7 +132,8 @@ test.describe('release history page', () => {
       CHANGELOG_VERSIONS.length,
     );
     const titles = await page.locator('.release h2').allInnerTexts();
-    expect(titles.map((t) => t.trim())).toEqual(
+    // The title link carries a screen-reader-only hint after the version.
+    expect(titles.map((t) => t.trim().split(/\s/)[0])).toEqual(
       CHANGELOG_VERSIONS.map((v) => `v${v}`),
     );
     const first = page.locator('.release').first();
@@ -216,10 +217,18 @@ test.describe('release history page', () => {
       await expect(page.locator('.release-head h2 a .sr-only')).toHaveText(
         /opens on the forge in a new tab/,
       );
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations, colorScheme).toEqual([]);
+      }
     });
   }
 
@@ -271,8 +280,8 @@ test.describe('release history page', () => {
     const before = (await second.boundingBox())?.y ?? 0;
     expect(before).toBeGreaterThan(0);
     release();
-    await expect(page.locator('.release-notes strong').first()).toHaveText(
-      'web:',
+    await expect(page.locator('.release-notes .scope-chip').first()).toHaveText(
+      'Web app',
     );
     const after = (await second.boundingBox())?.y ?? 0;
     expect(Math.abs(after - before)).toBeLessThan(12);

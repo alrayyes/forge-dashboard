@@ -28,11 +28,32 @@ function fenceTracker() {
   };
 }
 
+const HEADING = /^#{1,6}\s/;
+const BREAKING_HEADING = /^#{1,6}\s.*BREAKING/i;
+// What a folded entry takes with it: indented lines and a "closes [#N]" tail.
+const CONTINUATION = /^(?:\s{2,}\S|closes\s)/i;
+
+// The index of the last line that belongs to the entry starting at `from`.
+function lastContinuation(lines: string[], from: number): number {
+  let i = from;
+  while (i + 1 < lines.length && CONTINUATION.test(lines[i + 1])) i++;
+  return i;
+}
+
+// A dependency entry that carries a breaking change is read, not counted.
+const foldable = (line: string) =>
+  DEPS_ENTRY.test(line) && !/BREAKING/.test(line);
+
 // Takes the commit hash links off, and folds each section's dependency
 // entries into one "N dependency updates" entry where the first one stood.
+// The fold drops those entries' own item links and continuation lines. A
+// BREAKING CHANGES section, and any dependency line that says BREAKING, is
+// never folded: it holds what a reader has to act on.
 export function readableNotes(notes: string): string {
   const out: string[] = [];
+  const lines = notes.split('\n');
   const inFence = fenceTracker();
+  let breaking = false;
   let depsAt = -1;
   let deps = 0;
   const flush = () => {
@@ -40,13 +61,17 @@ export function readableNotes(notes: string): string {
     depsAt = -1;
     deps = 0;
   };
-  for (const raw of notes.split('\n')) {
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     if (inFence(raw)) {
       out.push(raw);
       continue;
     }
-    if (/^#{1,6}\s/.test(raw)) flush();
-    if (!DEPS_ENTRY.test(raw)) {
+    if (HEADING.test(raw)) {
+      flush();
+      breaking = BREAKING_HEADING.test(raw);
+    }
+    if (breaking || !foldable(raw)) {
       out.push(ENTRY.test(raw) ? raw.replace(COMMIT_LINK, '') : raw);
       continue;
     }
@@ -55,6 +80,7 @@ export function readableNotes(notes: string): string {
       out.push('');
     }
     deps++;
+    i = lastContinuation(lines, i);
   }
   flush();
   return out.join('\n');
@@ -71,14 +97,20 @@ const LABELS: Record<string, string> = {
   ui: 'Interface',
 };
 
-export function scopeLabel(scope: string): string {
+function wordLabel(scope: string): string {
   const known = LABELS[scope];
   if (known) return known;
   const words = scope.replace(/[-_]+/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const LEADING_SCOPE = /(<li>(?:<p>)?)<strong>([a-z][a-z0-9_-]*):<\/strong>/g;
+// "web/api" is two scopes in one entry, each said in plain words.
+function scopeLabel(scope: string): string {
+  return scope.split('/').map(wordLabel).join(' / ');
+}
+
+const LEADING_SCOPE =
+  /(<li>(?:<p>)?)<strong>([a-z][a-z0-9_-]*(?:\/[a-z][a-z0-9_-]*)*):<\/strong>/g;
 
 // A list entry's leading bold scope becomes a chip with the scope in plain
 // words. Only a lower-case word is taken, so no markup can reach the chip.
