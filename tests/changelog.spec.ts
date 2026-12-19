@@ -132,7 +132,8 @@ test.describe('release history page', () => {
       CHANGELOG_VERSIONS.length,
     );
     const titles = await page.locator('.release h2').allInnerTexts();
-    expect(titles.map((t) => t.trim())).toEqual(
+    // The title link carries a screen-reader-only hint after the version.
+    expect(titles.map((t) => t.trim().split(/\s/)[0])).toEqual(
       CHANGELOG_VERSIONS.map((v) => `v${v}`),
     );
     const first = page.locator('.release').first();
@@ -189,6 +190,48 @@ test.describe('release history page', () => {
     });
   }
 
+  // #6168: notes in plain words. The unit tests pin the rewriting; this proves
+  // the page wires it in, and stays axe clean at both widths.
+  for (const width of [390, 1280]) {
+    test(`release notes read in plain words at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const sha = 'a'.repeat(40);
+      await serveNotes(
+        page,
+        [
+          '### Features',
+          `* **web:** put Update beside it ([#12](https://github.com/o/r/issues/12)) ([aaaaaaa](https://github.com/o/r/commit/${sha}))`,
+          '### Miscellaneous Chores',
+          '* **deps:** bump a ([#1](https://github.com/o/r/issues/1))',
+          '* **deps-dev:** bump b ([#2](https://github.com/o/r/issues/2))',
+        ].join('\n'),
+      );
+      await page.goto('/changelog.html');
+      await waitForReleasesToSettle(page);
+      const notes = page.locator('.release-notes');
+      await expect(notes.locator('.scope-chip').first()).toHaveText('Web app');
+      await expect(notes).toContainText('2 dependency updates');
+      await expect(notes.locator('a[href*="/commit/"]')).toHaveCount(0);
+      await expect(page.locator('.release-head h2 a .sr-only')).toHaveText(
+        /opens on the forge in a new tab/,
+      );
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations, colorScheme).toEqual([]);
+      }
+    });
+  }
+
   // The Markdown renderer is a lazy chunk. If it never arrives, the notes
   // still read as text instead of an empty card.
   test('shows the notes as plain text when the renderer chunk is aborted', async ({
@@ -237,8 +280,8 @@ test.describe('release history page', () => {
     const before = (await second.boundingBox())?.y ?? 0;
     expect(before).toBeGreaterThan(0);
     release();
-    await expect(page.locator('.release-notes strong').first()).toHaveText(
-      'web:',
+    await expect(page.locator('.release-notes .scope-chip').first()).toHaveText(
+      'Web app',
     );
     const after = (await second.boundingBox())?.y ?? 0;
     expect(Math.abs(after - before)).toBeLessThan(12);

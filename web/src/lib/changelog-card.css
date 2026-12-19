@@ -94,6 +94,19 @@
 .release-notes a.ref-struck {
   text-decoration-line: underline line-through;
 }
+/* The scope of an entry, in plain words (#6168). */
+.release-notes .scope-chip {
+  display: inline-block;
+  padding: 0 8px;
+  margin-right: 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--ink-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
 .release-notes .mono {
   font-size: 0.75rem;
 }

@@ -8,6 +8,7 @@
     moreEntriesLabel,
     pickRendered,
   } from "#lib/changelog-notes.js";
+  import { readableNotes, scopeChips } from "#lib/changelog-readable.js";
   import "#lib/changelog-card.css";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
@@ -106,7 +107,7 @@
               references: project,
             }
           : {}),
-      }).then(demoteHeadings),
+      }).then((html) => scopeChips(demoteHeadings(html))),
     (version, html) => {
       if (html !== null) rendered[version] = html;
     },
@@ -303,7 +304,9 @@
           headers: { Accept: "application/json" },
         });
         if (!res.ok) throw new Error(`changelog answered ${res.status}`);
-        list = ((await res.json()) as { releases?: Release[] }).releases ?? [];
+        list = (
+          ((await res.json()) as { releases?: Release[] }).releases ?? []
+        ).map((r) => ({ ...r, notes: readableNotes(r.notes) }));
       } catch {
         if (!mounted) return;
         status = "Could not load the changelog.";
@@ -413,7 +416,9 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                v{r.version}
+                v{r.version}<span class="sr-only">
+                  (opens on the forge in a new tab)
+                </span>
               </a>{:else}<span class="mono">v{r.version}</span>{/if}
           </h2>
           <time class="release-date" datetime={r.date}>
