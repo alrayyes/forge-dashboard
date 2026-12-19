@@ -232,11 +232,13 @@ test('a short landscape screen can scroll the dialog to a fully visible footer',
   dialog.scrollTop = dialog.scrollHeight;
   const footer = dialog.querySelector('.details-footer') as HTMLElement;
   const box = footer.getBoundingClientRect();
-  expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+  // A pixel of slack: the sheet scrolls to a fractional offset the browser
+  // rounds, so the end can sit a fraction past the edge.
+  expect(box.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
   expect(box.top).toBeGreaterThanOrEqual(0);
   for (const node of footer.querySelectorAll('a[href], button')) {
     expect(node.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      window.innerHeight,
+      window.innerHeight + 1,
     );
   }
 });

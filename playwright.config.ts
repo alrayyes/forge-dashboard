@@ -202,6 +202,7 @@ const singleUserSpecs = [
   '**/pr-dialog-actions.spec.ts',
   '**/pr-dialog-header-follows.spec.ts',
   '**/dialog-scroll-lock.spec.ts',
+  '**/details-phone-sheet.spec.ts',
   '**/pull-request-auto-merge.spec.ts',
   '**/pull-request-checks.spec.ts',
   '**/pull-request-close.spec.ts',

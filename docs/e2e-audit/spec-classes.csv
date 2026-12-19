@@ -72,6 +72,7 @@ dependabot-ack.spec.ts,4.39,6,1,C,web/src/lib/features/actions/dependabot.test.t
 dependabot-recreate-menu.spec.ts,8.051,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.4
 dependabot-stale-actions-layout.spec.ts,4.812,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
 details-kept-current.spec.ts,5.982,2,2,A,,0.0
+details-phone-sheet.spec.ts,3,1,1,A,,0.0
 dialog-chain-close-focus.spec.ts,33.871,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.328,4,1,C,,11.5
 dialog-scroll-lock.spec.ts,3.089,3,3,A,,0.0
