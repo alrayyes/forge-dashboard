@@ -1218,6 +1218,14 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
   Recreate, the request a press sends, and the menu of the row. The page registers
   the menu's dismiss handlers.
+  `web/src/lib/features/actions/fix-actions.ts` (`wireFixActions`) is where the
+  page wires Update branch, the two bot rebases and the record of what each asked
+  of the server (`createServerRequests`): their state maps, the order they are
+  made in and the dismiss handler of the bot menu. `merge-close.ts`
+  (`wireMergeClose`) does the same for Merge, Close, Enable and Cancel
+  auto-merge and the confirm step: it makes the state maps and says which factory
+  arms, disarms or cancels which. The page passes the rest as functions read when
+  used.
   `web/src/lib/features/actions/renovate.ts` asks Renovate to rebase, and cancels
   that (`createRenovate`): what the row and the dialog offer, and what a press
   sends.

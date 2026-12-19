@@ -247,11 +247,10 @@
     type IssueDialogItem,
     type Forge,
     type DashboardSnapshot,
-    type ActionState,
     type ClosedInDialog,
     type Board,
   } from "#lib/data/wire.js";
-  import { prKey, domSafeId, sameAddress } from "#lib/data/pull-key.js";
+  import { prKey, sameAddress } from "#lib/data/pull-key.js";
   import { createSnapshotPage } from "#lib/data/snapshot-page.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
@@ -265,17 +264,10 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createConfirmStep,
     createRowQueuedChip,
     createRowWaitChips,
     createAutoMergeChoice,
-    createAutoMergeRequests,
-    createAutoMergeOffers,
-    createCloseOffer,
-    createCloseRun,
     createStatusFix,
-    createMergeOffer,
-    createMergeRun,
     createQueueOffers,
     createRerunRun,
     createActionFeedback,
@@ -283,6 +275,7 @@
     createActionRefusal,
     createAutoUpdate,
     wireFixActions,
+    wireMergeClose,
     createQueuedAnnouncer,
     refreshCountdown,
     createAutoMergedAnnouncer,
@@ -890,26 +883,103 @@
       redraw: () => keepFocusAcross(renderPRBoard),
     });
 
-    // Merge as a request, sent once the confirm press lands.
-    const doMerge = createMergeRun({
-      states: mergeState,
+    // Merge, Close, Enable and Cancel auto-merge and the armed confirm step they
+    // share, in features/actions. The waits, board and update-branch action are
+    // made further down, so each is read when it is used.
+    const {
+      mergeOffer,
+      mergeActionCell,
+      autoMergeState,
+      cancelAutoMergeState,
+      rowEnableOffer,
+      rowCancelOffer,
+      cancelOpen,
+      dialogOffer,
+      closeState,
+      recreateState,
+      confirmArm,
+      armConfirm,
+      dropWithItsRow,
+      rowCloseOffer,
+      closeActionCell,
+      closeStepShown,
+    } = wireMergeClose({
+      locks,
       feedback,
-      failAction,
-      refusal: renderActionRefusal,
-      rearm: (item) => {
-        const key = prKey(item);
-        armConfirm("merge", (prBoard.find(key) as PullRequestItem) ?? item);
-        renderPRBoard();
-        document
-          .getElementById(`${ids.active()}merge-confirm-${domSafeId(key)}`)
-          ?.focus();
+      mergeState,
+      signal: leaving.signal,
+      findShown: (key) => prBoard.find(key) as PullRequestItem | undefined,
+      render: () => renderPRBoard(),
+      activeScope: () => ids.active(),
+      confirmAnnounce: (message) => feedback.announce(message),
+      mergeRun: {
+        failAction,
+        refusal: renderActionRefusal,
+        redraw: () => renderPRBoard(),
+        closeDialogOf: (key) => boardDialog.closeOf(key),
+        drop: (key) => prRows.dropClosed(key),
+        refreshBoard: () => reads.refreshBoard(),
+        refreshUrl: () => reads.withDrafts("/api/v1/dashboard/refresh"),
+        applySnapshot: reads.apply,
       },
-      redraw: () => renderPRBoard(),
-      closeDialogOf: (key) => boardDialog.closeOf(key),
-      drop: (key) => prRows.dropClosed(key),
-      refreshBoard: () => reads.refreshBoard(),
-      refreshUrl: () => reads.withDrafts("/api/v1/dashboard/refresh"),
-      applySnapshot: reads.apply,
+      mergeOffer: {
+        scope: () => ids.current(),
+        proactiveLock: (item) => locks.proactiveActionLockReason(item),
+        retryLockedAction: () => locks.retryLockedAction(),
+        updateRequested: (item) => updateRequested(item),
+        ciStatus: (item) => ciModel(item).status,
+        stoppedReason: waits.stoppedBlockedReason,
+        rowWait: (item) => rowWaitOf(item),
+        mergeWait: mergeWaitOf,
+        armedLabel: (item) => armedChipOf(item)?.label,
+        ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
+        waitsOnCi: snapshotWaitsOnCi,
+        armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
+        waitChipTipId: ids.waitChipTipId,
+        unconfirmedConflict,
+        conflictReasonId,
+        earlierWhyId,
+        statusAreaId: ids.statusAreaId,
+      },
+      autoMergeRequests: {
+        accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
+        refusal: renderActionRefusal,
+        redraw: () => keepFocusAcross(renderPRBoard),
+        refreshSnapshot: reads.refreshSnapshot,
+        applySnapshot: reads.apply,
+        keepCancelFocus,
+      },
+      autoMergeOffers: {
+        proactiveLock: (item) =>
+          locks.proactiveActionLockReason(item, "graphql"),
+        isSettled: (item) => isSettled(item),
+        holderNote,
+      },
+      closeRun: {
+        refusal: renderActionRefusal,
+        forget: (item) =>
+          detailsCache.delete(
+            detailsKey({
+              forge: item.forge,
+              repo: item.repo,
+              subject: "pull-request",
+              number: item.number,
+            }),
+          ),
+        inDialog: (key) => boardDialog.key() === key,
+        showClosedInDialog: (item) => boardDialog.showClosed(item),
+        closedStatus: CLOSED_STATUS,
+        drop: (key) => prRows.dropClosed(key),
+        refreshBoard: () => reads.refreshBoard(),
+        refreshSnapshot: reads.refreshSnapshot,
+        applySnapshot: reads.apply,
+      },
+      closeOffer: {
+        scope: () => ids.current(),
+        proactiveLock: (item) => locks.proactiveActionLockReason(item),
+        retryLockedAction: () => locks.retryLockedAction(),
+        button: (offer) => footerButtons.close(offer),
+      },
     });
 
     const statusFix = createStatusFix({
@@ -919,103 +989,6 @@
       dependabotButton: (item) => dependabotActionButton(item, "rebase"),
       updateBranchCell: (item) => updateBranchActionCell(item),
       renovateRebaseCell: (item) => renovateRebaseActionCell(item),
-    });
-
-    // What Merge is on a row and in the dialog's footer, in features/actions.
-    const { offer: mergeOffer, cell: mergeActionCell } = createMergeOffer({
-      states: mergeState,
-      scope: () => ids.current(),
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      retryLockedAction: () => locks.retryLockedAction(),
-      updateRequested: (item) => updateRequested(item),
-      ciStatus: (item) => ciModel(item).status,
-      stoppedReason: waits.stoppedBlockedReason,
-      rowWait: (item) => rowWaitOf(item),
-      mergeWait: mergeWaitOf,
-      armedLabel: (item) => armedChipOf(item)?.label,
-      ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
-      waitsOnCi: snapshotWaitsOnCi,
-      armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
-      waitChipTipId: ids.waitChipTipId,
-      unconfirmedConflict,
-      conflictReasonId,
-      earlierWhyId,
-      statusAreaId: ids.statusAreaId,
-      elapsedMs: () => confirmArm.elapsedMs(),
-      tooSoonClick: (armKey, event) => tooSoonClick(armKey, event),
-      disarm: (armKey) => confirmArm.disarm("confirmed", armKey),
-      cancel: (item, event) => cancelConfirm("merge", item, event),
-      arm: (item) => {
-        armConfirm("merge", item);
-        renderPRBoard();
-      },
-      merge: (item) => doMerge(item, null),
-    });
-
-    // ---- enable auto-merge action ----
-    // GitHub only, today (#526) — Forgejo has no separate "enable
-    // auto-merge" endpoint of its own; `merge_when_checks_succeed` is a
-    // flag on the same merge call PullRequestMerger already uses, which
-    // commits to merging right now rather than arming a standing intent
-    // the way this action means "enable auto-merge" — different enough
-    // framing that it's left for a follow-up rather than folded in here.
-    const autoMergeState = locks.lockableMap();
-
-    const cancelAutoMergeState: Record<string, ActionState> = {};
-
-    // Enable and Cancel auto-merge as requests, in features/actions.
-    const autoMergeRequests = createAutoMergeRequests({
-      enabling: autoMergeState,
-      cancelling: cancelAutoMergeState,
-      feedback,
-      accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
-      refusal: renderActionRefusal,
-      redraw: () => keepFocusAcross(renderPRBoard),
-      refreshSnapshot: reads.refreshSnapshot,
-      applySnapshot: reads.apply,
-      keepCancelFocus,
-    });
-    const doEnableAutoMerge = autoMergeRequests.enable;
-    const doCancelAutoMerge = autoMergeRequests.cancel;
-
-    // ---- cancel an armed auto-merge ----
-    const {
-      enableOffer: rowEnableOffer,
-      cancelOffer: rowCancelOffer,
-      cancelOpen,
-      dialogOffer,
-    } = createAutoMergeOffers({
-      enabling: autoMergeState,
-      cancelling: cancelAutoMergeState,
-      proactiveLock: (item) => locks.proactiveActionLockReason(item, "graphql"),
-      isSettled: (item) => isSettled(item),
-      holderNote,
-      enable: (item) => doEnableAutoMerge(item),
-      cancel: (item) => doCancelAutoMerge(item),
-    });
-
-    // ---- pull request close action ----
-    // For a pull request that needn't merge at all (a duplicate, or content
-    // that landed another way, confirmed live), Close is the action that
-    // applies, not Merge. Own state map beside mergeState, the same shape
-    // updateBranchState uses for its own independent action.
-    const closeState = locks.lockableMap();
-
-    // ---- the armed confirm step (#764), in features/actions ----
-    const recreateState: Record<string, ActionState> = {};
-    const {
-      confirmArm,
-      armConfirm,
-      tooSoonClick,
-      cancelConfirm,
-      confirmGroup,
-      dropWithItsRow,
-    } = createConfirmStep({
-      signal: leaving.signal,
-      states: { merge: mergeState, close: closeState, recreate: recreateState },
-      render: () => renderPRBoard(),
-      announce: (message) => feedback.announce(message),
-      scope: () => ids.active(),
     });
 
     // Rows are built anew on every render, so the armed group is checked against
@@ -1028,57 +1001,6 @@
       });
       dropWithItsRow(prRowsEl);
     }
-
-    // Close as a request, and what Close is on a row and in the dialog, in
-    // features/actions.
-    const doClose = createCloseRun({
-      states: closeState,
-      feedback,
-      refusal: renderActionRefusal,
-      rearm: (item) => {
-        armConfirm("close", item);
-        renderPRBoard();
-        document
-          .getElementById(
-            `${ids.active()}close-confirm-${domSafeId(prKey(item))}`,
-          )
-          ?.focus();
-      },
-      forget: (item) =>
-        detailsCache.delete(
-          detailsKey({
-            forge: item.forge,
-            repo: item.repo,
-            subject: "pull-request",
-            number: item.number,
-          }),
-        ),
-      inDialog: (key) => boardDialog.key() === key,
-      showClosedInDialog: (item) => boardDialog.showClosed(item),
-      closedStatus: CLOSED_STATUS,
-      drop: (key) => prRows.dropClosed(key),
-      refreshBoard: () => reads.refreshBoard(),
-      refreshSnapshot: reads.refreshSnapshot,
-      applySnapshot: reads.apply,
-    });
-    const {
-      rowOffer: rowCloseOffer,
-      cell: closeActionCell,
-      stepShown: closeStepShown,
-    } = createCloseOffer({
-      states: closeState,
-      scope: () => ids.current(),
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      retryLockedAction: () => locks.retryLockedAction(),
-      arm: (item) => {
-        armConfirm("close", item);
-        renderPRBoard();
-      },
-      confirmGroup: (item, wrap, confirmButton, run) =>
-        confirmGroup("close", item, wrap, confirmButton, run),
-      button: (offer) => footerButtons.close(offer),
-      close: doClose,
-    });
 
     // Update branch, the Dependabot and Renovate rebases and the record of what
     // each asked of the server, in features/actions. The board, bulk buttons and

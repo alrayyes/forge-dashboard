@@ -37,11 +37,11 @@ describe('clearStaleLocks', () => {
 // The snapshot clear, the permission-lock release and the rate-limit reset all
 // walk the maps `locks.lockableMap()` handed out. A new action state map has to
 // come from there, or its lock outlives the data that caused it.
-describe('the action state maps in Dashboard.svelte', () => {
-  const source = readFileSync(
-    new URL('./Dashboard.svelte', import.meta.url),
-    'utf8',
-  );
+describe('the action state maps the page makes', () => {
+  // Dashboard.svelte and the wiring modules moved out of it (#6994).
+  const source = ['./Dashboard.svelte', './features/actions/merge-close.ts']
+    .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'))
+    .join('\n');
 
   test('are all handed out by the locks, bar those that never lock', () => {
     const byHand = [
