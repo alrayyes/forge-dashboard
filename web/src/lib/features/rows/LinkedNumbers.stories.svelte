@@ -70,7 +70,7 @@
 
   const onmore = fn();
 
-  async function play(canvasElement: HTMLElement) {
+  async function play(canvasElement: HTMLElement, phone = false) {
     const leads = [...canvasElement.querySelectorAll(".linked-pr-lead")];
     await expect(leads.map((l) => l.textContent?.trim())).toEqual([
       "Closes",
@@ -120,12 +120,43 @@
     await userEvent.click(more!);
     await expect(onmore).toHaveBeenCalledTimes(1);
 
+    await expectLeadsWithNumbers(canvasElement, phone);
     await expectClean(canvasElement);
+  }
+
+  const middle = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    return r.top + r.height / 2;
+  };
+
+  // A lead word wraps with its first number: "Refs" never ends a line with
+  // its number on the next (#5888's mockups). On a phone the row is checked at
+  // every width from 300 up, since where a line breaks moves with the width.
+  async function expectLeadsWithNumbers(el: HTMLElement, sweep: boolean) {
+    const cell = el.querySelector<HTMLElement>(".title-cell");
+    if (!cell) throw new Error("the row draws no title cell");
+    const own = cell.style.width;
+    const widths = sweep ? [300, 310, 320, 330, 340, 350, 360, 370, 380] : [];
+    for (const width of [...widths, 0]) {
+      cell.style.width = width ? `${width}px` : own;
+      for (const lead of el.querySelectorAll(".linked-pr-lead")) {
+        const next = lead.nextElementSibling;
+        const number = next?.matches(".linked-pr")
+          ? next
+          : next?.querySelector(".linked-pr");
+        if (!number) throw new Error("no number follows the lead word");
+        await expect(Math.abs(middle(lead) - middle(number))).toBeLessThan(8);
+      }
+    }
+    cell.style.width = own;
   }
 </script>
 
-{#snippet row()}
-  <div class="title-cell" style="display: flex; gap: 6px; padding: 24px">
+{#snippet row(width = "auto")}
+  <div
+    class="title-cell"
+    style="display: flex; flex-wrap: wrap; gap: 6px; padding: 24px; box-sizing: border-box; width: {width}"
+  >
     <TitleAndLabels
       item={{ number: 7, title: "Fix the thing", labels }}
       triggerId="story-row"
@@ -154,4 +185,22 @@
   play={async ({ canvasElement }) => play(canvasElement)}
 >
   {@render row()}
+</Story>
+
+<Story
+  asChild
+  name="Closes, Refs, a closed number and +N, light, 390 px"
+  beforeEach={() => theme("light")}
+  play={async ({ canvasElement }) => play(canvasElement, true)}
+>
+  {@render row("390px")}
+</Story>
+
+<Story
+  asChild
+  name="Closes, Refs, a closed number and +N, dark, 390 px"
+  beforeEach={() => theme("dark")}
+  play={async ({ canvasElement }) => play(canvasElement, true)}
+>
+  {@render row("390px")}
 </Story>

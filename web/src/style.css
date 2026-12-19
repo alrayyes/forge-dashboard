@@ -2655,6 +2655,16 @@ select.col-filter {
 .linked-prs {
   display: contents;
 }
+/* A lead word and its first number wrap as one: "Refs" never ends a line with
+   its number on the next (#5888). The gap is the title cell's own. */
+.linked-pr-unit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
 .linked-pr,
 .linked-pr-more {
   position: relative;

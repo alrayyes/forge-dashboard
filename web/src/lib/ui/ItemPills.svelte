@@ -65,19 +65,26 @@
   let rest = $derived(total - SHOWN_REFS);
 </script>
 
-<!-- No whitespace between the nodes. A pill is read once: its words come from
+<!-- A lead word and its first number are one unit, so they wrap together.
+     No whitespace between the nodes. A pill is read once: its words come from
      the page's live state, and only the board's redraw, which hands in a new
      `rows`, may change a row. Keyed, so a pill that stays keeps its button. -->
+{#snippet pill(item: T, model: PillModel)}<ItemPill
+    pill={model}
+    onopen={(id) => onopen(item, id)}
+  />{/snippet}
 {#if groups.length > 0}<span class="linked-prs">
-    {#each groups as group (group.key)}<span
-        class="linked-pr-lead {group.tone}"
-        aria-hidden="true"
-      >
-        {group.lead}
-      </span>{#each group.pills as { item, model, key } (key)}<ItemPill
-          pill={model}
-          onopen={(id) => onopen(item, id)}
-        />{/each}{/each}{#if rest > 0 && onmore}<button
+    {#each groups as group (group.key)}<span class="linked-pr-unit">
+        <span class="linked-pr-lead {group.tone}" aria-hidden="true">
+          {group.lead}
+        </span>{#each group.pills.slice(0, 1) as { item, model, key } (key)}{@render pill(
+            item,
+            model,
+          )}{/each}
+      </span>{#each group.pills.slice(1) as { item, model, key } (key)}{@render pill(
+          item,
+          model,
+        )}{/each}{/each}{#if rest > 0 && onmore}<button
         type="button"
         class="linked-pr-more"
         aria-label={moreName?.(rest) ?? `${rest} more, open the related list`}
