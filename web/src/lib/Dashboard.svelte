@@ -37,6 +37,7 @@
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
   import { wireBanners } from "#lib/wire-banners.js";
+  import { wireBoardRows } from "#lib/wire-board-rows.js";
   import { wireBoardReads } from "#lib/wire-board-reads.js";
   import { wirePageClock } from "#lib/wire-page-clock.js";
   import { createBoardState, wireBoards } from "#lib/wire-boards.js";
@@ -47,7 +48,6 @@
   import { wireRowChips } from "#lib/wire-row-chips.js";
   import { wireSharedFilters } from "#lib/wire-shared-filters.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
-  import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
@@ -149,7 +149,6 @@
     focusWaitChip,
     snapshotWaitsOnCi,
     mergePhaseReaders,
-    createLiveRows,
     boardHoldsPage,
   } from "#lib/features/rows/index.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -193,7 +192,7 @@
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { settleCancelledIn } from "#lib/cancelled-bot-rebase.js";
-  import { carriedOverLock, rerunBlockedLock } from "#lib/forge-lock.js";
+  import { rerunBlockedLock } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -889,52 +888,25 @@
     });
 
     // Live updates land by themselves: data/row-holds.ts has what is shown, what
-    // waits and what holds it. Here is what the page sees and draws for that.
-    const prRows = createPullRows<PullRequestItem>({
-      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
-      listed: (item) =>
-        Filters.matchesFilters(item, true, sharedState.shared, sharedState.pr),
-      draw: (keepPage) =>
-        keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
-      adopt: () => prBoard.replaceItems(prRows.shown.items),
-      announce: (diff) => {
-        if (view !== "issues") announcer.listUpdated(diff);
-      },
-      offer: (change) => holds.offer(change),
-      idle: () => rowFolds.draw(),
+    // waits and what holds it. Here is what the page sees and draws for that,
+    // in wire-board-rows.ts.
+    const { prRows, prShown, issueRows, issueShown } = wireBoardRows({
+      dashboard,
+      feedback,
+      boardDialog,
+      keepFocusAcross,
+      keepPlace,
+      issueList,
+      view: () => view,
       paused: () => livePaused,
-      listHeld: () => holds.pullsHeld(),
-      frozen: () => holds.freezes(),
-      followDialog: (latest) => holds.followDialog(latest),
-      dropFailures: (key) => feedback.dropFailedFor(key, ""),
-      refreshDialogChrome: () => boardDialog.refresh(),
-      ...createLiveRows().pulls,
-      answering: (forge) => carriedOverLock(dashboard.forges, forge) === null,
+      sharedState: () => sharedState,
+      prBoard: () => prBoard,
+      issueBoard: () => issueBoard,
+      holds: () => holds,
+      rowFolds: () => rowFolds,
+      announcer: () => announcer,
+      issuePart: (item) => issuePart(item),
     });
-    const prShown = prRows.shown;
-
-    const issueRows = createIssueRows<IssueItem>({
-      sort: (items) => Filters.sortItems(items, sharedState.view.sort),
-      listed: (item) =>
-        Filters.matchesFilters(
-          item,
-          false,
-          sharedState.shared,
-          sharedState.issue,
-        ),
-      draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
-      drawFirst: () => issueBoard.setItems(issueShown.items, true),
-      adopt: () => issueBoard.replaceItems(issueShown.items),
-      announce: (diff) => announcer.listUpdated(diff),
-      offer: (change) => holds.offer(change),
-      idle: () => rowFolds.draw(),
-      holds: () => holds.issuesHeld(),
-      // Draws just these rows again, each where it stands.
-      replaceRows: (items) =>
-        issueList?.replace(items.map((item) => issuePart(item))),
-      ...createLiveRows().issues,
-    });
-    const issueShown = issueRows.shown;
 
     const announcer = createListAnnouncer(
       document.getElementById("list-updates-status"),
