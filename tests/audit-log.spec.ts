@@ -50,6 +50,8 @@ async function serve(
   forge = [forgeCall(1), forgeCall(2)],
   requests = [request(1), request(2)],
   facets: ((q: URLSearchParams) => unknown) | null = null,
+  // What the pull request dialog's read answers: open, merged or closed.
+  pullState = 'open',
 ) {
   const asked: URLSearchParams[] = [];
   // The filter counts: refused (400) unless a test gives them, so the pills of
@@ -133,7 +135,21 @@ async function serve(
             releaseNotes: null,
           }),
         }),
-        state: 'open',
+        ...(pullState === 'open'
+          ? { state: 'open' }
+          : {
+              // A pull request that is over reads as closed, merged or not;
+              // the pull request inside says which.
+              kind: 'pullRequest',
+              state: 'closed',
+              pullRequest: {
+                reviewCommentCount: 0,
+                reviewCommentsTruncated: false,
+                title: `A ${pullState} change`,
+                state: pullState,
+                author: null,
+              },
+            }),
       }),
     }),
   );
@@ -346,6 +362,34 @@ test.describe('the audit log (#7472)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(page.locator('dialog.ae-dialog[open]')).toHaveCount(0);
   });
+
+  // The target of an event about a pull request that is over opens its dialog
+  // as well as an open one does (#7073).
+  for (const state of ['merged', 'closed']) {
+    test(`the target of an event about a ${state} pull request opens its dialog`, async ({
+      page,
+    }) => {
+      await serve(page, [forgeCall(1), forgeCall(2)], [], null, state);
+      await open(page);
+      await page
+        .getByRole('button', { name: /^Open event/ })
+        .first()
+        .click();
+      await page
+        .locator('dialog.ae-dialog[open]')
+        .getByRole('link', { name: `${TRACKED}#1` })
+        .click();
+      const details = page.locator('dialog[open]:not(.ae-dialog)');
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await expect(details).toContainText(`A ${state} change`);
+      await expect(
+        details.getByText(state === 'merged' ? 'Merged' : 'Closed', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(details).toContainText(`${TRACKED}`);
+    });
+  }
 
   for (const size of [1280, 768, 390]) {
     test(`axe finds nothing in the event dialog (${size}px)`, async ({
