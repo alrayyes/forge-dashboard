@@ -69,3 +69,21 @@ func TestRead_PagesBackThroughARepositorysEvents(t *testing.T) {
 	assert.Equal(t, [][]int{{1, 2}, {0}}, [][]int{statuses(newest.Events), statuses(older.Events)})
 	assert.False(t, older.More)
 }
+
+func TestRead_KeepsTheEventsNamingABranch(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), nil)
+	for i, attrs := range []map[string]string{
+		{"repo": "acme/widgets", "branch": "main"},
+		{"repo": "acme/widgets", "branch": "release"},
+		{"repo": "acme/widgets"},
+		{"repo": "other/widgets", "branch": "main"},
+	} {
+		require.NoError(t, s.Record(context.Background(), serverevent.Event{Type: serverevent.TypeSystem, Status: i, Attrs: attrs}))
+	}
+
+	page, err := s.Read(context.Background(), serverevent.Query{Repo: "acme/widgets", Branch: "main"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []int{0}, statuses(page.Events))
+}

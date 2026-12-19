@@ -198,6 +198,9 @@ type Query struct {
 	// Number keeps, of Repo's events, those naming this pull request or issue;
 	// 0 keeps all.
 	Number int
+	// Branch keeps, of Repo's events, those naming this branch, exactly as
+	// written; empty keeps all.
+	Branch string
 	// Initiators keeps events whose initiator attribute is any of them;
 	// InitiatorNone matches an event with none. Empty keeps all.
 	Initiators []string
@@ -332,6 +335,10 @@ func (q Query) where(cutoff int64) (string, []any) {
 		if q.Number > 0 {
 			query += " AND " + attrOf("$.number") + " = ?"
 			args = append(args, strconv.Itoa(q.Number))
+		}
+		if q.Branch != "" {
+			query += " AND " + attrOf("$.branch") + " = ?"
+			args = append(args, q.Branch)
 		}
 	}
 	if len(q.Initiators) > 0 {

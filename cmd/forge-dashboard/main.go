@@ -426,6 +426,7 @@ func run() error {
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetHeldRefreshRecorder(heldRefreshEvents{serverEvents})
+	service.SetBranchStatusRecorder(branchStatusEvents{serverEvents})
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()

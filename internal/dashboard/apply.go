@@ -354,6 +354,8 @@ type effects struct {
 	fetch []Item
 	// compared is what a read says of the facts it was set against.
 	compared []Comparison
+	// branches is what a read did to a default branch row it carried.
+	branches []branchOutcome
 }
 
 // covers reports whether the change answered for repo on forge.
@@ -719,7 +721,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	}
 	key := repoKey{c.forge, c.fullName}
 	if b.scopedSeq[key] > c.seq {
-		return effects{}
+		return effects{branches: branchOutcomes(c.branch != nil, key, true)}
 	}
 	previous := b.snap
 	c = c.within(open, previous)
@@ -743,7 +745,10 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 			unnamed(h, c.seq, c.pullRequests, mainBranchesOf(b.snap.MainBranches, c.forge))
 	})
 
-	return effects{wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open, at)}
+	return effects{
+		wrote: true, coveredRepos: map[repoKey]bool{{c.forge, c.fullName}: true}, compared: b.compareFactsWith(c, open, at),
+		branches: branchOutcomes(c.branch != nil, key, false),
+	}
 }
 
 // applyBranch replaces the repo's default branch row with the one c read, unless
@@ -755,13 +760,13 @@ func (b *board) applyBranch(c branchRead, at time.Time) effects {
 	}
 	key := repoKey{c.forge, c.fullName}
 	if b.branchSeq[key] > c.seq {
-		return effects{}
+		return effects{branches: []branchOutcome{{key: key, discarded: true}}}
 	}
 	b.snap.MainBranches = withMainBranch(b.snap.MainBranches, c.forge, c.fullName, &c.branch)
 	b.snap.GeneratedAt = at.UTC()
 	b.branchSeq[key] = c.seq
 
-	return effects{wrote: true}
+	return effects{wrote: true, branches: []branchOutcome{{key: key}}}
 }
 
 // mainBranchesOf is forge's rows of rows.
