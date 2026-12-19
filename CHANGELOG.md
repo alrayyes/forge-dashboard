@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.72.0](https://github.com/alrayyes/forge-dashboard/compare/v18.71.1...v18.72.0) (2026-12-19)
+
+
+### Features
+
+* serve held comments in the details answer ([#7938](https://github.com/alrayyes/forge-dashboard/issues/7938)) ([d87adbe](https://github.com/alrayyes/forge-dashboard/commit/d87adbe70f23dd9ff782e0d4a63a2ed5ce3521e5))
+
 ## [18.71.1](https://github.com/alrayyes/forge-dashboard/compare/v18.71.0...v18.71.1) (2026-12-19)
 
 
