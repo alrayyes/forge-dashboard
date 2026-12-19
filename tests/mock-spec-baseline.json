@@ -2261,12 +2261,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/dashboard 200 schema /repos/*/autoUpdateBranch required",
-    "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignored required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredIssues required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredPRs required",
-    "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
     "GET /api/v1/dashboard/stream 404 schema /error required"
   ],
   "tests/dependabot-ack.spec.ts": [
