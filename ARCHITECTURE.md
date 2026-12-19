@@ -1316,6 +1316,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `createRevealRow` and `wireFilterControls`, in that order. It returns the
   bar and the reveal. The page passes what it has made, the boards, and the
   writers for its own held picks and chips.
+  `web/src/lib/wire-pull-actions.ts` (`wirePullActions`) is where the page
+  wires the actions on a pull request row: `wireMergeClose`, `createStatusFix`,
+  the armed chip fit watch and `wireFixActions`, in that order. It returns
+  what they made. The page passes what it has made, and the boards, rows, bulk
+  buttons and choice stores as functions read when used.
   `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
   page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.

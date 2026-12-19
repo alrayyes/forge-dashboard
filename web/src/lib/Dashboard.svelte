@@ -49,6 +49,7 @@
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
   import { wirePullChoices } from "#lib/wire-pull-choices.js";
+  import { wirePullActions } from "#lib/wire-pull-actions.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { wireSharedFilters } from "#lib/wire-shared-filters.js";
@@ -57,15 +58,9 @@
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { watchRows } from "#lib/row-fit-watch.js";
-  import {
-    detailsCache,
-    detailsKey,
-    detailsPrefetcher,
-  } from "#lib/details-cache.js";
+  import { detailsPrefetcher } from "#lib/details-cache.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
-  import { keepCancelFocus } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
     createFocusChain,
@@ -129,16 +124,10 @@
     datedBy,
     ListPager,
     createFooterButtons,
-    holderNote,
     relativeTime,
     onePage,
-    unconfirmedConflict,
-    earlierWhyId,
     dedupeRetryButtons,
-    oneLineList,
     createKeepPlace,
-    focusWaitChip,
-    snapshotWaitsOnCi,
     mergePhaseReaders,
   } from "#lib/features/rows/index.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -207,17 +196,13 @@
     onPhone,
   } from "#lib/ui/dom.js";
   import {
-    createStatusFix,
     createActionRefusal,
-    wireFixActions,
-    wireMergeClose,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
     retryRefresh,
   } from "#lib/features/actions/index.js";
   import {
-    CLOSED_STATUS,
     reopenButtonId,
     type ReadOnlyPull,
     noOutgoing,
@@ -654,9 +639,10 @@
       redraw: () => keepFocusAcross(renderPRBoard),
     });
 
-    // Merge, Close, Enable and Cancel auto-merge and the armed confirm step they
-    // share, in features/actions. The waits, board and update-branch action are
-    // made further down, so each is read when it is used.
+    // Merge, Close, auto-merge, the status fix, update branch and the
+    // Dependabot and Renovate rebases, in wire-pull-actions.ts. The board, rows,
+    // bulk buttons and choice stores are made further down, so each is read
+    // when it is used.
     const {
       mergeOffer,
       mergeActionCell,
@@ -674,110 +660,6 @@
       rowCloseOffer,
       closeActionCell,
       closeStepShown,
-    } = wireMergeClose({
-      locks,
-      feedback,
-      mergeState,
-      signal: leaving.signal,
-      findShown: (key) => prBoard.find(key) as PullRequestItem | undefined,
-      render: () => renderPRBoard(),
-      activeScope: () => ids.active(),
-      confirmAnnounce: (message) => feedback.announce(message),
-      mergeRun: {
-        failAction,
-        refusal: renderActionRefusal,
-        redraw: () => renderPRBoard(),
-        closeDialogOf: (key) => boardDialog.closeOf(key),
-        drop: (key) => prRows.dropClosed(key),
-        refreshBoard: () => reads.refreshBoard(),
-        refreshUrl: () => reads.withDrafts("/api/v1/dashboard/refresh"),
-        applySnapshot: reads.apply,
-      },
-      mergeOffer: {
-        scope: () => ids.current(),
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        retryLockedAction: () => locks.retryLockedAction(),
-        updateRequested: (item) => updateRequested(item),
-        ciStatus: (item) => ciModel(item).status,
-        stoppedReason: waits.stoppedBlockedReason,
-        rowWait: (item) => rowWaitOf(item),
-        mergeWait: mergeWaitOf,
-        armedLabel: (item) => armedChipOf(item)?.label,
-        ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
-        waitsOnCi: snapshotWaitsOnCi,
-        armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
-        waitChipTipId: ids.waitChipTipId,
-        unconfirmedConflict,
-        conflictReasonId,
-        earlierWhyId,
-        statusAreaId: ids.statusAreaId,
-      },
-      autoMergeRequests: {
-        accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
-        refusal: renderActionRefusal,
-        redraw: () => keepFocusAcross(renderPRBoard),
-        refreshSnapshot: reads.refreshSnapshot,
-        applySnapshot: reads.apply,
-        keepCancelFocus,
-      },
-      autoMergeOffers: {
-        proactiveLock: (item) =>
-          locks.proactiveActionLockReason(item, "graphql"),
-        isSettled: (item) => isSettled(item),
-        holderNote,
-      },
-      closeRun: {
-        refusal: renderActionRefusal,
-        forget: (item) =>
-          detailsCache.delete(
-            detailsKey({
-              forge: item.forge,
-              repo: item.repo,
-              subject: "pull-request",
-              number: item.number,
-            }),
-          ),
-        inDialog: (key) => boardDialog.key() === key,
-        showClosedInDialog: (item) => boardDialog.showClosed(item),
-        closedStatus: CLOSED_STATUS,
-        drop: (key) => prRows.dropClosed(key),
-        refreshBoard: () => reads.refreshBoard(),
-        refreshSnapshot: reads.refreshSnapshot,
-        applySnapshot: reads.apply,
-      },
-      closeOffer: {
-        scope: () => ids.current(),
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        retryLockedAction: () => locks.retryLockedAction(),
-        button: (offer) => footerButtons.close(offer),
-      },
-    });
-
-    const statusFix = createStatusFix({
-      scope: () => ids.current(),
-      isSettled: (item) => isSettled(item),
-      dependabotOffer: (item) => dependabotOffer(item),
-      dependabotButton: (item) => dependabotActionButton(item, "rebase"),
-      updateBranchCell: (item) => updateBranchActionCell(item),
-      renovateRebaseCell: (item) => renovateRebaseActionCell(item),
-    });
-
-    // Rows are built anew on every render, so the armed group is checked against
-    // the DOM: a pull request that left the board takes its armed state along.
-    const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) {
-      watchRows(prRowsEl, leaving.signal, fitArmedChips, {
-        layout: () =>
-          `${(boardState.oneLineKnown = oneLineList())}${onPhone()}`,
-        changed: () => placeAllNotes(),
-      });
-      dropWithItsRow(prRowsEl);
-    }
-
-    // Update branch, the Dependabot and Renovate rebases and the record of what
-    // each asked of the server, in features/actions. The board, bulk buttons and
-    // the rest are made further down, so each is read when it is used.
-    const {
       updateBranchState,
       updateRequested,
       doUpdateBranch,
@@ -797,31 +679,35 @@
       cancelRenovateRebaseOffer,
       cancelRenovateRebaseCell,
       serverRequests,
-    } = wireFixActions({
+      statusFix,
+    } = wirePullActions({
       locks,
       feedback,
-      recreateState,
-      bulk: {
-        markSent: (kind, key) => bulkActions.markSent(kind, key),
-        draw: () => bulkActions.draw(),
-      },
-      render: () => renderPRBoard(),
-      keepFocusAcross: (draw) => keepFocusAcross(draw),
-      focusWaitChip,
-      refusal: renderActionRefusal,
-      conflictReason: conflictReasonOf,
-      earlierWhyId,
-      statusAreaId: (item) => ids.statusAreaId(item),
-      scope: () => ids.current(),
-      armConfirm: (kind, item) => armConfirm(kind, item),
-      confirmArm: () => confirmArm,
-      footerButton: (offer) => footerButtons.dependabot(offer),
+      mergeState,
+      signal: leaving.signal,
+      ids,
+      renderActionRefusal,
+      failAction,
+      boardDialog,
       reads,
       feed,
-      shown: () => prShown.items,
-      inDialog: () => ids.current() !== "",
-      doc: document,
-      signal: leaving.signal,
+      footerButtons,
+      waits,
+      ciModel,
+      armedChipOf,
+      conflictReasonId,
+      conflictReasonOf,
+      isSettled,
+      keepFocusAcross,
+      boardState,
+      prBoard: () => prBoard,
+      prRows: () => prRows,
+      prShown: () => prShown,
+      autoMergeChoice: () => autoMergeChoice,
+      bulkActions: () => bulkActions,
+      placeAllNotes: () => placeAllNotes(),
+      renderPRBoard: () => renderPRBoard(),
+      redrawKeepingFocus: () => keepFocusAcross(renderPRBoard),
     });
 
     // Live updates land by themselves: data/row-holds.ts has what is shown, what
