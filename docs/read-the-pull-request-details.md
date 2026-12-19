@@ -25,7 +25,8 @@ is plain text.
 
 Below are the CI slot, a **Conflict not confirmed** or **Blocked** pill when the
 row has one, the title, and quiet outlined chips: auto-merge, draft, bot, out of
-date, labels and, on Releases, the version.
+date, labels and, on Releases, the version. The auto-merge chip is dropped when
+the pop-up has no switch and the armed block states it.
 
 Each comment shows the author's avatar, a relative time and an "edited" mark.
 The avatar and name link to the author. Hover or focus a reaction to see who
