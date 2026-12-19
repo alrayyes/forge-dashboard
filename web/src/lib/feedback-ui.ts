@@ -447,7 +447,7 @@ export function mountFeedbackUI(
     if (!entry.canRetry || !entry.retry) return [];
     const verb = entry.retryLabel ?? 'Retry';
     const retry = button(
-      'row-action row-feedback-retry',
+      'row-action row-action-outlined row-feedback-retry',
       verb,
       `${verb} for ${refText(entry.ref)}`,
     );
@@ -456,7 +456,7 @@ export function mountFeedbackUI(
     if (!entry.commentUrl) return [retry];
     const open = node(
       'a',
-      'row-action row-feedback-open',
+      'row-action row-action-outlined row-feedback-open',
       'Open comment',
     ) as HTMLAnchorElement;
     open.href = entry.commentUrl;
@@ -471,7 +471,7 @@ export function mountFeedbackUI(
 
   function dismissButton(entry: ActivityEntry, line: HTMLElement) {
     const dismiss = button(
-      'row-action row-feedback-dismiss',
+      'row-action row-action-outlined row-feedback-dismiss',
       'Dismiss',
       `Dismiss failure for ${refText(entry.ref)}`,
     );
@@ -488,7 +488,10 @@ export function mountFeedbackUI(
     for (const control of retryControls(entry)) line.appendChild(control);
     if (entry.details)
       line.appendChild(
-        copyButton(entry.details, 'row-action row-feedback-copy'),
+        copyButton(
+          entry.details,
+          'row-action row-action-outlined row-feedback-copy',
+        ),
       );
     line.appendChild(dismissButton(entry, line));
     watchFailureLine(entry, line);
