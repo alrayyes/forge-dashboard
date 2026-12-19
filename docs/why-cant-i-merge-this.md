@@ -19,6 +19,8 @@ If your branch isn't called main, the label shows its name instead.
 Both branches changed the same lines. Press **Resolve** to fix it on GitHub or
 Forgejo.
 
+![Conflict label and Resolve button](pictures/conflict.webp)
+
 ### Conflict not confirmed
 
 Forgejo can't say whether there is a conflict. Press **↻ Update**, beside the
