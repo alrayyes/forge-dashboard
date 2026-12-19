@@ -248,15 +248,11 @@ async function solids(page: Page, index: number) {
     const accent = getComputedStyle(probe).backgroundColor;
     probe.remove();
     const row = document.querySelectorAll('#pr-rows > .row')[i];
-    // The failure line a refused action leaves under the row (Retry, Copy
-    // error, Dismiss) is a notice, not one of the row's actions, and is out of
-    // scope here.
     const fill = (el: Element) =>
       getComputedStyle(el).backgroundColor === accent;
     // A split button's chevron and its main button are one control: the
     // chevron counts only when the main button beside it is not solid.
     return [...row.querySelectorAll<HTMLElement>('button, a.row-action')]
-      .filter((el) => !el.closest('.row-feedback'))
       .filter(
         (el) =>
           !el.classList.contains('split-button-toggle') ||
