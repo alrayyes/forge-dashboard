@@ -101,7 +101,6 @@ test('waiting for an owner: the step says so, with no warning and no install lin
 
 const installed = { id: 1, accountLogin: 'octo-org', saved: true };
 const noList = [
-  ['not signed in', { githubOAuthConnected: false }, {}, {}],
   ['sign-in not set up', { githubOAuthConfigured: false }, {}, {}],
   ['an installation ID in use', { githubAppInstallationId: 7 }, {}, {}],
   ['installations unreadable', {}, { installationsUnavailable: true }, {}],
@@ -122,6 +121,58 @@ for (const [name, over, factsOver, props] of noList) {
     const screen = await card(over, factsOver, props);
 
     await expect.element(screen.getByText(/connected/i).first()).toBeVisible();
+    await expect
+      .element(screen.getByRole('list', { name: /Setup, step/ }))
+      .not.toBeInTheDocument();
+  });
+}
+
+const signedOut = { githubOAuthConnected: false, githubLogin: '' };
+
+test('not connected: sign in is the next step, with Connect GitHub as the solid button', async () => {
+  const screen = await card(signedOut);
+
+  const list = screen.getByRole('list', { name: 'Setup, step 2 of 3' });
+  const items = list.getByRole('listitem');
+  await expect.poll(() => items.elements().length).toBe(3);
+  await expect
+    .element(items.nth(0))
+    .toMatchTextContent(/Set up the app\s+\(done\)/);
+  await expect.element(items.nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect
+    .element(items.nth(1))
+    .toMatchTextContent(/Sign in with GitHub\s+Next/);
+  await expect
+    .element(items.nth(2))
+    .toMatchTextContent(/Install the app\s+\(not done yet\)/);
+  await expect.element(items.nth(2)).not.toHaveAttribute('aria-current');
+  await expect
+    .element(
+      screen.getByText(
+        'Sign in with GitHub, then install the app on your account or organisation so the board can read your repositories.',
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('button', { name: 'Connect GitHub' }))
+    .toBeVisible();
+  await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
+  await expectNoAxeViolations(screen.container);
+});
+
+const noListSignedOut = [
+  ['sign-in not set up', { githubOAuthConfigured: false }],
+  ['a token saved', { githubTokenSet: true }],
+  ['an installation ID in use', { githubAppInstallationId: 7 }],
+] as const;
+
+for (const [name, over] of noListSignedOut) {
+  test(`not connected, no step list: ${name}`, async () => {
+    const screen = await card({ ...signedOut, ...over });
+
+    await expect
+      .element(screen.getByText(/not (connected|signed in)/i))
+      .toBeVisible();
     await expect
       .element(screen.getByRole('list', { name: /Setup, step/ }))
       .not.toBeInTheDocument();
