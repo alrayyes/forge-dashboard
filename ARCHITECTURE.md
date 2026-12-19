@@ -1253,6 +1253,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   the pull request and issue parts and `placeAllNotes`. The page passes the
   offers and cells it makes further up, and the state it owns, as functions read
   when used.
+  `web/src/lib/wire-board-reads.ts` (`wireBoardReads`) is where the page wires
+  how the board reads: it makes `createBoardReads` with the drafts choice, what
+  a failed read does (`createReadFailed`), the stream hooks and the sign-in
+  redirect. The page passes the Updating banner, the connection and the store,
+  and the saved filters and the snapshot page as functions read when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

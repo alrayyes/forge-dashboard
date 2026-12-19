@@ -36,7 +36,7 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
-  import { createBoardReads } from "#lib/board-reads.js";
+  import { wireBoardReads } from "#lib/wire-board-reads.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
   import { wireQueuedActions } from "#lib/wire-queued-actions.js";
@@ -106,16 +106,8 @@
 
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
-  import {
-    checkFeed,
-    type FeedSource,
-    type RunFacts,
-  } from "#lib/check-feed.js";
-  import {
-    releaseHeldPick,
-    setDrafts,
-    setQuickPill,
-  } from "#lib/filter-wiring.js";
+  import { type RunFacts } from "#lib/check-feed.js";
+  import { releaseHeldPick, setQuickPill } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { createBoardHolds } from "#lib/board-holds.js";
   import { SharedPicks } from "#lib/shared-picks.js";
@@ -128,26 +120,17 @@
     firstRefreshLoading,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
-  import {
-    firstRefresh,
-    setFirstRefresh,
-    settleFirstRefresh,
-  } from "#lib/first-refresh.svelte.js";
+  import { firstRefresh, setFirstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     createBannerDraws,
     EarlierDataNotice,
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    createReadFailed,
     createUpdatingBanner,
     UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
-  import {
-    checkServiceStatus,
-    onServiceStatus,
-    servicePhase,
-  } from "#lib/service-status.svelte.js";
+  import { onServiceStatus, servicePhase } from "#lib/service-status.svelte.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
 
@@ -233,7 +216,6 @@
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import type { Schema } from "#lib/data/api.js";
-  import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     type QueuedActionItem,
     type PullRequestItem,
@@ -458,35 +440,14 @@
     // choice each read carries. Not every request is here: a merge with an
     // ambiguous outcome posts its own refresh, and the pull request lookup and
     // the hidden list read for themselves.
-    const reads = createBoardReads<DashboardSnapshot>({
-      drafts: {
-        chosen: () => sharedState.view.drafts === "1",
-        choose: (on) => {
-          setDrafts(sharedState, on);
-          Filters.saveState(sharedState);
-        },
-      },
-      hiddenDrafts: () => dashboard.hiddenDrafts,
-      apply: (data, userAsked, startedSeq) =>
-        dashboard.apply(data, snapshotPage, userAsked, startedSeq),
-      fresh: (data) => keptSnapshot.fresh(data),
-      keepFocus: (draw) => keepFocusAcross(draw),
-      showError: (message) => showError(message),
-      feed: {
-        hasForges: () => dashboard.forges.length > 0,
-        readFailed: createReadFailed({
-          settleFirstRefresh,
-          checkServiceStatus,
-          updating: () => updating,
-          showError: (message, retry) => showError(message, retry),
-        }),
-        restarting: (on) => updating.restarting(on),
-        sessionExpired: goToSignIn,
-        ...connection.hooks,
-        streamUrl: (url) => checkFeed.streamUrl(url),
-        attachStream: (s) => checkFeed.attach(s as unknown as FeedSource),
-        streamForgotten: (reopen) => checkFeed.onResubscribe(reopen),
-      },
+    const reads = wireBoardReads({
+      dashboard,
+      connection,
+      updating,
+      sharedState: () => sharedState,
+      snapshotPage: () => snapshotPage,
+      keepFocusAcross: (draw) => keepFocusAcross(draw),
+      showError: (message, retry) => showError(message, retry),
     });
     const feed = reads.feed;
 
