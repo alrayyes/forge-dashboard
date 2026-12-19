@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Dashboard from './Dashboard.svelte';
@@ -60,10 +60,21 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+// The grouping and the filters are kept in storage and cookies, so one test's
+// choice would otherwise be the next test's start.
+function clean() {
+  sessionStorage.clear();
+  localStorage.clear();
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+}
+
 beforeEach(() => {
   // The page keeps its last answer in the tab and draws it before the first
   // read, so a test starts with none.
-  sessionStorage.clear();
+  clean();
   teachShippedForges();
   // The live stream never connects: the page draws what the read answered.
   vi.stubGlobal(
@@ -91,7 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   window.fetch = realFetch;
   vi.unstubAllGlobals();
-  sessionStorage.clear();
+  clean();
   resetForgeCapabilities();
   unstubbed = [];
 });
@@ -231,4 +242,21 @@ test('the options read "Flat list" and "Group by repository"', async () => {
     'Group by repository',
     'Group by forge',
   ]);
+});
+
+test('grouping is reachable and switchable by keyboard alone', async () => {
+  await open();
+  await expect.element(select()).toBeVisible();
+  // Tab to it, as a keyboard user would; a select out of the tab order fails.
+  for (let i = 0; i < 40; i++) {
+    if (document.activeElement === select().element()) break;
+    await userEvent.tab();
+  }
+  expect(document.activeElement).toBe(select().element());
+  await userEvent.keyboard('{ArrowDown}');
+  await expect.element(select()).toHaveValue('repo');
+  await expect.poll(() => headings().length).toBe(3);
+  await userEvent.keyboard('{ArrowUp}');
+  await expect.element(select()).toHaveValue('');
+  await expect.poll(() => headings().length).toBe(0);
 });
