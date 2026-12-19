@@ -8,7 +8,7 @@
 // remember: the cookie, the saved copy, the held picks and the touched keys.
 // The bar itself, its toggles and what is drawn around the lists for the
 // filters that are on come from `createFilterBar`, `createToggles` and
-// `createFilterChrome` (#5182).
+// `wireFilterBar` (#5182).
 
 export { default as ActiveFilters } from './ActiveFilters.svelte';
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
@@ -27,7 +27,6 @@ export {
   populateEvery,
   selectText,
 } from './bar-dom.js';
-export { wireColumnFilters } from './column-filters.js';
 export { default as DateFilters } from './DateFilters.svelte';
 export { reportDroppedPicks } from './dropped-picks.js';
 export { default as EmptyResults } from './EmptyResults.svelte';
@@ -41,7 +40,6 @@ export {
 } from './empty-results.js';
 export { default as FilterSheet } from './FilterSheet.svelte';
 export { createFilterBar } from './filter-bar.js';
-export { createFilterChrome } from './filter-chrome.js';
 export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
@@ -140,7 +138,6 @@ export {
   setPill,
 } from './pill-groups.js';
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
-export { createRefsSegment } from './refs-segment.js';
 export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export { loadServerCopy } from './server-copy.js';
@@ -159,3 +156,4 @@ export {
   titleRuleHides,
 } from './title-rule.js';
 export { createToggles } from './toggles.js';
+export { wireFilterBar } from './wire-filter-bar.js';
