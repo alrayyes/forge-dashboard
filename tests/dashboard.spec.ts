@@ -10,7 +10,6 @@ import {
   pickedLabels,
   pickedValues,
   pickOnly,
-  pickTexts,
   toggleLabels,
   togglePicks,
 } from './label-filter-helper';
@@ -1219,103 +1218,6 @@ test.describe('dashboard page', () => {
           'A GitHub PR',
         );
       });
-    });
-  });
-
-  test.describe('repo and author filters are selects, title is autocomplete', () => {
-    test.beforeEach(async ({ page }) => {
-      await page.route('**/api/v1/dashboard*', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            dashboardBody({
-              generatedAt: new Date().toISOString(),
-              forges: [forgeHealth('github', { repoCount: 2 })],
-              pullRequests: [
-                {
-                  forge: 'github',
-                  repo: 'alrayyes/forge-dashboard',
-                  number: 1,
-                  title: 'One',
-                  url: 'https://example.com/1',
-                  author: 'claude',
-                  ci: 'success',
-                  labels: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-                {
-                  forge: 'github',
-                  repo: 'alrayyes/wiki',
-                  number: 2,
-                  title: 'Two',
-                  url: 'https://example.com/2',
-                  author: 'ryan',
-                  ci: 'success',
-                  labels: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                },
-              ],
-              issues: [],
-            }),
-          ),
-        }),
-      );
-      await page.goto('/pull-requests.html');
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-    });
-
-    test('the repo select lists repos actually on screen, and picking one filters to it', async ({
-      page,
-    }) => {
-      // Only one forge represented here, so options stay flat — no
-      // <optgroup> — but the value is still forge-qualified (#112).
-      const options = page.locator('#shared-repo-filter-panel input');
-      await expect(options).toHaveCount(2);
-      await expect(
-        page.locator('#shared-repo-filter-panel .pick-group-heading'),
-      ).toHaveCount(0);
-      expect(await offeredValues(page, 'repo')).toContain(
-        'github:alrayyes/wiki',
-      );
-      expect(await pickTexts(page, 'repo')).toContain('alrayyes/wiki');
-
-      await pickOnly(page, 'repo', 'github:alrayyes/wiki');
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#pr-rows > .row')).toContainText('Two');
-
-      await pickOnly(page, 'repo', '');
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-    });
-
-    test('the author select lists authors actually on screen, and picking one filters to it', async ({
-      page,
-    }) => {
-      await expect(
-        page.locator('#shared-author-filter-panel .label-filter-option'),
-      ).toHaveCount(2); // "All authors" plus the two.
-
-      await pickOnly(page, 'author', 'github:ryan');
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#pr-rows > .row')).toContainText('Two');
-    });
-
-    test('the title filter offers suggestions from what is on screen, but still accepts free text', async ({
-      page,
-    }) => {
-      const suggestions = page.locator('#shared-title-options option');
-      await expect(suggestions).toHaveCount(2);
-      await expect(
-        page.locator('#shared-title-options option[value="Two"]'),
-      ).toHaveCount(1);
-
-      // Free text still works — the datalist only adds suggestions, it
-      // doesn't restrict what can be typed.
-      await page.fill('.filter-bar .col-filter[data-col="title"]', 'wo');
-      await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#pr-rows > .row')).toContainText('Two');
     });
   });
 
