@@ -47,7 +47,7 @@
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
   import { wireDetailsDialog } from "#lib/wire-details-dialog.js";
-  import { wireQueuedActions } from "#lib/wire-queued-actions.js";
+  import { wireBulkQueueChecks } from "#lib/wire-bulk-queue-checks.js";
   import { wirePullChoices } from "#lib/wire-pull-choices.js";
   import { wirePullActions } from "#lib/wire-pull-actions.js";
   import { wireRowChips } from "#lib/wire-row-chips.js";
@@ -794,102 +794,54 @@
       prBoard: () => prBoard,
     });
 
-    // ---- the header's bulk actions: each row goes through its own action ----
-    const bulkActions = wireBulkActions<PullRequestItem>({
-      buttons: () => bulkButtons,
-      dialogs: () => bulkDialogs,
-      key: prKey,
-      say: (kind, line) => bulkDialogs?.say(kind, line),
-      notify: feedback.notify,
-      // A run's rows are silent unless they fail (#6190).
-      quietly: (send) => feedback.quietly(send),
-      focusElsewhere: () => focusFilterBar(),
-      redraw: () => keepFocusAcross(renderPRBoard),
-      finished: () => renderPRBoard(),
-      forges: () => dashboard.forges,
-      locks: {
-        update: () => updateBranchState,
-        rerun: () => reruns.state,
-        renovate: () => renovateRebaseState,
-        dependabot: () => dependabotActionState,
-      },
-      queue: (rows) => queueForResets(rows),
-      rebase: {
-        requested: rebaseRequested,
-        askDependabot: (item) =>
-          doDependabotAction(item, "rebase", buttonEl("row-action")),
-        askRenovate: (item) => doRenovateRebase(item),
-      },
-      update: {
-        updating: updateRequested,
-        controlsHidden: updateBranchHidden,
-        ask: (item) =>
-          doUpdateBranch(item, buttonEl("row-action"), { refresh: false }),
-        refresh: () => void feed.refreshQuietly(undefined, false),
-      },
-      rerun: {
-        lockReason: (forge, item) =>
-          locks.proactiveActionLockReason(item ?? { forge })?.reason,
-        queued: (item) => reruns.queued(item),
-        // A rerun still being asked for is as taken as a queued one.
-        requesting: (item) => reruns.state[prKey(item)]?.phase === "requesting",
-        probe: probeRerunnable,
-        ask: (item) => reruns.send(item, false),
-      },
-    });
-    bulk = bulkActions;
-
-    // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip, the offer, its request and the cancel, and the toast for
-    // how a queued action ended, in wire-queued-actions.ts.
+    // ---- bulk actions, queued actions and row checks, in wire-bulk-queue-checks.ts ----
     const {
+      bulkActions,
       queuedCancel,
       queueOffer,
-      queueForResets,
       queueActionCell,
       queuedWaitChip,
       queuedCancelButton,
       syncQueuedActions,
-    } = wireQueuedActions({
+      rowFolds,
+      pullChecks,
+    } = wireBulkQueueChecks({
       feedback,
-      redraw: redrawAccepted,
-      lock: (item) => locks.proactiveActionLockReason(item),
-      actionsOpen: (item) => stateClaim(item).actionsOpen,
-      showError: (text) => showError(text),
-      refresh: (keepFocus) => reads.refreshNow(keepFocus),
-      button: (offer) => footerButtons.queue(offer),
+      locks,
+      reads,
+      feed,
+      reruns,
+      footerButtons,
+      ciModel,
+      stateClaim,
+      showError,
+      destroyed,
+      keepPlace,
+      keepFocusAcross,
+      holds,
+      issueShown,
+      dashboard,
+      renderPRBoard,
+      redrawAccepted,
+      rebaseRequested,
+      updateBranchState,
+      dependabotActionState,
+      renovateRebaseState,
+      updateRequested,
+      updateBranchHidden,
+      doDependabotAction,
+      doRenovateRebase,
+      doUpdateBranch,
+      bulkButtons: () => bulkButtons,
+      bulkDialogs: () => bulkDialogs,
+      pipelineDialog: () => pipelineDialog,
+      view: () => view,
+      livePaused: () => livePaused,
+      prBoard: () => prBoard,
+      issueBoard: () => issueBoard,
     });
+    bulk = bulkActions;
 
-    // ---- row checks and their dialog, in features/pipeline ----
-    const rowFolds = createRowFolds(
-      rowFoldsPage({
-        find: (key) => prBoard.find(key) as PullRequestItem | undefined,
-        destroyed,
-        view: () => view,
-        paused: () => livePaused,
-        frozen: () => holds.freezes(),
-        pointerRests: () => holds.pointer.restsOnList(),
-        keepPlace,
-        keepFocusAcross,
-        drawIssues: () => issueBoard.setItems(issueShown.items, true),
-        drawPulls: renderPRBoard,
-      }),
-    );
-    const pullChecks = createPullChecks({
-      dialog: () => pipelineDialog,
-      pulls: () => dashboard.pulls,
-      paused: () => livePaused,
-      draw: () => renderPRBoard(),
-      folds: rowFolds,
-      pillFor: (item, fold) => ciModel(item, fold).model,
-      rerunState: reruns.state,
-      rerunQueued: reruns.queued,
-      sendRerun: reruns.send,
-      proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      hiddenByRateLimit: readOnlyBecauseRateLimited,
-      lockedButton: (label, lock) =>
-        locks.lockedActionButton(label, lock, undefined, ""),
-    });
     // ---- what the lists draw for one item, in features/rows ----
     const { pullPart, issuePart, placeAllNotes } = wireRowParts({
       view: () => view,
