@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.71.1](https://github.com/alrayyes/forge-dashboard/compare/v18.71.0...v18.71.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **images:** show a github.com blob or raw address of a repository file ([#7925](https://github.com/alrayyes/forge-dashboard/issues/7925)) ([a12cc7a](https://github.com/alrayyes/forge-dashboard/commit/a12cc7ad2bdb667150b4097de47fb2fd9dfa3e78))
+
 ## [18.71.0](https://github.com/alrayyes/forge-dashboard/compare/v18.70.0...v18.71.0) (2026-12-19)
 
 
