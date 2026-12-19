@@ -127,14 +127,14 @@ page open. A GitHub image linked by its `raw.githubusercontent.com` address in a
 private repository the app can read loads too: when GitHub refuses the link as
 written, the server reads the file through the API with the installation's
 token. So does a `github.com/owner/repo/blob/<commit>/path.webp?raw=true`
-link (or `/raw/`) to a file in the repository the item belongs to. It never
-uses the `token` in the link, which belongs to your browser session. A file the
-app can't read, or one that isn't a PNG, JPEG, GIF or WebP image, shows its alt
-text. Any other image shows as a link. Clicking an image
-opens it larger in a viewer over the dialog, with a Close button, Escape, and a
-link to open the original in a new tab; a tall image is capped in height in the
-text, with a "View larger" button under it that opens the same viewer, and holds
-its space with a placeholder while it loads.
+link (or `/raw/`) to a file in the repository the request names, which must
+match the link. It never uses the `token` in the link, which belongs to your
+browser session. A file the app can't read, or one that isn't a PNG, JPEG, GIF
+or WebP image, shows its alt text. Any other image shows as a link. Clicking an
+image opens it larger in a viewer over the dialog, with a Close button,
+Escape, and a link to open the original in a new tab; a tall image is capped in
+height in the text, with a "View larger" button under it that opens the same
+viewer, and holds its space with a placeholder while it loads.
 
 ## Install it on a phone or desktop
 
