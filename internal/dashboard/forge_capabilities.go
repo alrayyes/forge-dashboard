@@ -83,6 +83,11 @@ type ForgeCapabilities struct {
 	// private repository's file there answers no one without a session, so the
 	// server reads it through the API when the link as written fails.
 	RawFileURL string `json:"-"`
+	// ViewFileURL is the address prefix of a repository file's page
+	// (owner/repo/blob/ref/path, or raw in place of blob), or empty when the
+	// forge has none. That page is no image, so the server reads the file
+	// through the API instead of fetching it (#7917).
+	ViewFileURL string `json:"-"`
 	// BadgeTone is the tone the forge's badge takes: one of the BadgeTone
 	// constants. "none" is an answer (the forge has no tone); "unknown" is
 	// sent for a forge this build has no entry for. Never empty in a response.
@@ -170,6 +175,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AvatarHosts:            []string{"avatars.githubusercontent.com", "repository-images.githubusercontent.com"},
 		SignedAttachmentPrefix: "https://github.com/user-attachments/",
 		RawFileURL:             "https://raw.githubusercontent.com/",
+		ViewFileURL:            "https://github.com/",
 		BotLoginSuffix:         "[bot]",
 		// Pages checked to exist. A bot's login is not its page: Dependabot's
 		// is an organisation at /dependabot (/apps/dependabot only lands on a

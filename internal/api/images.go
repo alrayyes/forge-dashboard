@@ -328,6 +328,9 @@ func imageWidthOf(q url.Values) (int, bool) {
 // stops loading (#3469).
 func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, proxy *imageproxy.Proxy, q url.Values, raw string, limit int) (imageproxy.Image, error) {
 	forge := q.Get("forge")
+	if img, tried, err := viewedImage(ctx, deps, creds, forge, raw, limit); tried {
+		return img, err
+	}
 	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.SignedAttachmentPrefix != "" {
 		if signed := signedImage(ctx, deps, creds, forge, caps.SignedAttachmentPrefix, q, raw); signed != "" {
 			img, err := proxy.FetchMax(ctx, signed, limit)
@@ -351,6 +354,22 @@ func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, prox
 	}
 
 	return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
+}
+
+// viewedImage reads the file a repository file page address names through the
+// API (#7917). tried is false when raw isn't such an address, or no source can
+// read it, and the link is then fetched as written.
+func viewedImage(ctx context.Context, deps Deps, creds settings.Credentials, forge, raw string, limit int) (imageproxy.Image, bool, error) {
+	caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge))
+	if !ok || caps.ViewFileURL == "" {
+		return imageproxy.Image{}, false, nil
+	}
+	f, ok := viewFileOf(caps.ViewFileURL, deps.ImageOrigins[forge], raw)
+	if !ok {
+		return imageproxy.Image{}, false, nil
+	}
+
+	return readRepoFile(ctx, deps, creds, forge, f, limit)
 }
 
 // signedImage returns the signed address the item's rendered HTML uses for an

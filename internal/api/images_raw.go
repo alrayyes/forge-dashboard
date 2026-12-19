@@ -27,22 +27,49 @@ var rawRefPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // ask the API about. The link's query, which carries the viewer's own session
 // token, is dropped here and never used.
 func rawFileOf(prefix, origin, raw string) (rawFile, bool) {
-	if !isSignedAttachment(prefix, origin, raw) {
+	parts, ok := fileParts(prefix, origin, raw)
+	if !ok || len(parts) < 4 {
 		return rawFile{}, false
+	}
+
+	return checkedRawFile(parts[0], parts[1], parts[2], parts[3:])
+}
+
+// viewFileOf reads the same out of a repository file's page address
+// (prefix/owner/repo/blob/ref/path, or raw in place of blob), the form a ticket
+// embeds a committed picture with (#7917). That address answers HTML or a
+// redirect to a link signed for the viewer's session, so only the API can read
+// the file with the account's token.
+func viewFileOf(prefix, origin, raw string) (rawFile, bool) {
+	parts, ok := fileParts(prefix, origin, raw)
+	if !ok || len(parts) < 5 || (parts[2] != "blob" && parts[2] != "raw") {
+		return rawFile{}, false
+	}
+
+	return checkedRawFile(parts[0], parts[1], parts[3], parts[4:])
+}
+
+// fileParts is the path segments of raw when it is a clean link under prefix.
+func fileParts(prefix, origin, raw string) ([]string, bool) {
+	if !isSignedAttachment(prefix, origin, raw) {
+		return nil, false
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil {
-		return rawFile{}, false
+		return nil, false
 	}
-	parts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
-	if len(parts) < 4 {
-		return rawFile{}, false
-	}
-	f := rawFile{owner: parts[0], name: parts[1], ref: parts[2], path: strings.Join(parts[3:], "/")}
+
+	return strings.Split(strings.TrimPrefix(u.Path, "/"), "/"), true
+}
+
+// checkedRawFile is the file the parts name, or false when any part could leave
+// the repository or read as something else to the API.
+func checkedRawFile(owner, name, ref string, path []string) (rawFile, bool) {
+	f := rawFile{owner: owner, name: name, ref: ref, path: strings.Join(path, "/")}
 	if !safeRepoSegment(f.owner) || !safeRepoSegment(f.name) || !rawRefPattern.MatchString(f.ref) || strings.Contains(f.ref, "..") {
 		return rawFile{}, false
 	}
-	if strings.ContainsAny(f.path, `\%`) || strings.HasSuffix(f.path, "/") {
+	if f.path == "" || strings.ContainsAny(f.path, `\%`) || strings.HasSuffix(f.path, "/") {
 		return rawFile{}, false
 	}
 
@@ -58,6 +85,13 @@ func privateRawImage(ctx context.Context, deps Deps, creds settings.Credentials,
 	if !ok {
 		return imageproxy.Image{}, false, nil
 	}
+
+	return readRepoFile(ctx, deps, creds, forge, f, limit)
+}
+
+// readRepoFile reads f through the forge's contents API with the account's
+// token. ok is false when no source can.
+func readRepoFile(ctx context.Context, deps Deps, creds settings.Credentials, forge string, f rawFile, limit int) (imageproxy.Image, bool, error) {
 	src, serr := pickForgeSource(deps, creds, forge)
 	if serr != nil {
 		return imageproxy.Image{}, false, nil
