@@ -78,6 +78,13 @@
     ]);
     await expect(leads[0].classList.contains("strong")).toBe(true);
     await expect(leads[1].classList.contains("muted")).toBe(true);
+    // The tones are what is drawn: Refs is lighter in colour and in weight.
+    const strong = getComputedStyle(leads[0]);
+    const muted = getComputedStyle(leads[1]);
+    await expect(strong.color).not.toBe(muted.color);
+    await expect(Number(muted.fontWeight)).toBeLessThan(
+      Number(strong.fontWeight),
+    );
 
     const numbers = [...canvasElement.querySelectorAll(".linked-ref")];
     await expect(numbers).toHaveLength(3);
@@ -93,6 +100,9 @@
     await expect(
       canvasElement.querySelectorAll(".linked-pr-closed"),
     ).toHaveLength(1);
+    // The word is for a screen reader: it takes no room on the line.
+    const word = numbers[1].querySelector(".linked-pr-closed")!;
+    await expect(word.getBoundingClientRect().width).toBeLessThanOrEqual(1);
 
     // The numbers are drawn apart from a label chip (#5872): a chip is an
     // outlined pill, a number has a transparent edge and the link colour.
