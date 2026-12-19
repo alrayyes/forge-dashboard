@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.80.0](https://github.com/alrayyes/forge-dashboard/compare/v18.79.0...v18.80.0) (2026-12-19)
+
+
+### Features
+
+* **web:** draw a refused rerun's failure line buttons outlined ([#8001](https://github.com/alrayyes/forge-dashboard/issues/8001)) ([5af931c](https://github.com/alrayyes/forge-dashboard/commit/5af931ce0e061d150f69c32da3658e9ff294bf05))
+
 ## [18.79.0](https://github.com/alrayyes/forge-dashboard/compare/v18.78.0...v18.79.0) (2026-12-19)
 
 
