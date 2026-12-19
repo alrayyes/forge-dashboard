@@ -10,11 +10,13 @@
   import type { Disconnected } from "./disconnect.js";
   import type { CardView } from "./github-app.js";
   import GitHubSignIn from "./GitHubSignIn.svelte";
+  import InstallButton from "./InstallButton.svelte";
   import InstallSteps from "./InstallSteps.svelte";
   import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
+  import WarningNote from "./WarningNote.svelte";
   import {
     githubInstall,
     githubStatus,
@@ -233,13 +235,14 @@
 
 <!-- Same tab, for every link to GitHub: the note that brings the person
      back lives in this one. -->
+{#snippet anchor(url: string, label: string)}
+  <a class="install-link" href={url} rel="external" onclick={followInstall}>
+    {label}
+  </a>
+{/snippet}
 {#snippet githubLink(url: string, label: string)}
   {#if url}
-    <p>
-      <a class="install-link" href={url} rel="external" onclick={followInstall}>
-        {label}
-      </a>
-    </p>
+    <p>{@render anchor(url, label)}</p>
   {/if}
 {/snippet}
 
@@ -283,11 +286,26 @@
       </p>
     {/if}
   {/if}
-  {#if install.suspended.length > 0}
-    {#if !unavailable}
-      <p>App suspended on</p>
+  {#if install.state === "installed" || install.suspended.length > 0}
+    {#if install.state === "installed" || !unavailable}
+      <p>
+        {install.state === "installed"
+          ? "App installed on"
+          : "App suspended on"}
+      </p>
     {/if}
     <ul class="installs">
+      {#if install.state === "installed"}
+        {#each install.accounts as { id, account } (id)}
+          <li>
+            <strong>{account}</strong>
+            <!-- With no login known the line above already says just that. -->
+            {#if status.text !== "Connected"}
+              <span class="badge">Connected</span>
+            {/if}
+          </li>
+        {/each}
+      {/if}
       {#each install.suspended as { id, account } (id)}
         <li>
           <strong>{account}</strong>
@@ -295,27 +313,36 @@
         </li>
       {/each}
     </ul>
-    <p>
-      The board does not read a suspended installation. Unsuspend it on GitHub,
-      then reload this page.
-    </p>
+  {/if}
+  {#if install.suspended.length > 0}
+    <WarningNote>
+      {#if install.state === "installed"}
+        <strong>
+          Suspended on {install.suspended.map((s) => s.account).join(", ")}.
+        </strong>
+      {/if}
+      The board does not read a suspended installation. Unsuspend it on GitHub, then
+      reload this page.
+    </WarningNote>
   {/if}
   {#if install.state === "installed"}
-    <p>App installed on</p>
-    <ul class="installs">
-      {#each install.accounts as { id, account } (id)}
-        <li>
-          <strong>{account}</strong>
-          <!-- With no login known the line above already says just that. -->
-          {#if status.text !== "Connected"}
-            <span class="badge">Connected</span>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    {@render githubLink(install.url, "Add or change repositories on GitHub")}
+    {#if install.url}
+      <p class="links">
+        {@render anchor(install.url, "Add or change repositories on GitHub")}
+        {#if install.suspended.length > 0}
+          <span class="sep" aria-hidden="true">·</span>
+          {@render anchor(install.url, "Manage the app on GitHub")}
+        {/if}
+      </p>
+    {/if}
   {:else if install.state === "suspended"}
-    {@render githubLink(install.url, "Manage the app on GitHub")}
+    {#if install.url}
+      <InstallButton
+        url={install.url}
+        label="Manage the app on GitHub"
+        onfollow={followInstall}
+      />
+    {/if}
   {:else if !unavailable && !showSteps}
     {#if install.state === "not-installed"}
       <p>The app is not installed yet.</p>
@@ -384,6 +411,13 @@
     color: var(--critical);
   }
   @media (width <= 760px) {
+    .links {
+      display: flex;
+      flex-direction: column;
+    }
+    .sep {
+      display: none;
+    }
     .install-link {
       display: inline-flex;
       align-items: center;

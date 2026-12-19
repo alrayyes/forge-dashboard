@@ -1,6 +1,8 @@
+import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS } from '#lib/dialog-axe.js';
 import {
   type MockRoute,
   mockFetch,
@@ -633,6 +635,9 @@ test('GitHub: a suspended installation says so, and not that it is connected', a
   await expect
     .element(screen.getByRole('listitem'))
     .toMatchTextContent(/^\s*octo-paused\s+Suspended\s*$/);
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(`${unsuspend}`);
   await expect.element(screen.getByText(unsuspend)).toBeVisible();
   await expect
     .element(screen.getByText('Connected', { exact: true }))
@@ -645,6 +650,8 @@ test('GitHub: a suspended installation says so, and not that it is connected', a
     .not.toBeInTheDocument();
   const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
   await expect.element(manage).toHaveAttribute('href', facts.github.installUrl);
+  // The one way forward, so the solid button.
+  await expect.element(manage).toHaveClass('btn', 'btn-primary');
   // A new tab would start with empty session storage, and not come back.
   await expect.element(manage).not.toHaveAttribute('target');
   sessionStorage.clear();
@@ -652,6 +659,10 @@ test('GitHub: a suspended installation says so, and not that it is connected', a
   await manage.click();
   expect(sessionStorage.length).toBe(1);
   sessionStorage.clear();
+  const result = await axe.run(screen.container, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
 });
 
 test('GitHub: a suspended installation beside a working one on the same login', async () => {
@@ -673,9 +684,22 @@ test('GitHub: a suspended installation beside a working one on the same login', 
       }),
     )
     .toBeVisible();
+  // One heading over both kinds of row, and the note names the account.
+  await expect.element(screen.getByText('App installed on')).toBeVisible();
   await expect
-    .element(screen.getByRole('link', { name: 'Manage the app on GitHub' }))
+    .element(screen.getByText('App suspended on'))
     .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('note'))
+    .toMatchTextContent(`Suspended on octo-org. ${unsuspend}`);
+  // Beside working installations it is a link, not the solid button.
+  const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
+  await expect.element(manage).toBeVisible();
+  await expect.element(manage).not.toHaveClass('btn');
+  const result = await axe.run(screen.container, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
 });
 
 test('GitHub: two working installations on one login are both listed', async () => {
