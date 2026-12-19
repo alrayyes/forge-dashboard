@@ -58,6 +58,7 @@ type serverEventFilter struct {
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
 	Number      *int     `json:"number,omitempty" jsonschema:"of repo's events, keep those naming this pull request or issue; needs repo"`
+	Branch      string   `json:"branch,omitempty" jsonschema:"of repo's events, keep those naming this branch, as written; needs repo"`
 	Initiator   []string `json:"initiator,omitempty" jsonschema:"keep events caused by any of these initiators, or none for an event with no initiator; the tool description lists them; not with type request"`
 	Since       string   `json:"since,omitempty" jsonschema:"RFC 3339 time"`
 	Until       string   `json:"until,omitempty" jsonschema:"RFC 3339 time"`
@@ -77,6 +78,7 @@ var (
 	errEventRepo     = errors.New("repo: not an owner/repo name")
 	errEventNumber   = errors.New("number: not a number of at least 1")
 	errEventNoRepo   = errors.New("number: needs repo")
+	errEventBranch   = errors.New("branch: needs repo")
 
 	errEventInitiator        = fmt.Errorf("initiator: not one of %s", initiatorList())
 	errEventInitiatorRequest = errors.New("initiator: request events record none")
@@ -144,6 +146,12 @@ func (f serverEventFilter) named(q *serverevent.Query) error {
 		return errEventRepo
 	}
 	q.Repo = f.Repo
+	if f.Branch != "" {
+		if q.Repo == "" {
+			return errEventBranch
+		}
+		q.Branch = f.Branch
+	}
 	if f.Number == nil {
 		return nil
 	}
@@ -238,7 +246,7 @@ func readServerEvents(ctx context.Context, deps Deps, q serverevent.Query) (serv
 func serverEventFilterFrom(params url.Values) (serverEventFilter, error) {
 	f := serverEventFilter{
 		Type: params.Get("type"), Subject: params["subject"], MinSeverity: params.Get("minSeverity"),
-		Repo: params.Get("repo"), Initiator: params["initiator"], Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
+		Repo: params.Get("repo"), Branch: params.Get("branch"), Initiator: params["initiator"], Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
 	}
 	if raw := params.Get("limit"); raw != "" {
 		// Out of range comes back as the nearest int, which the cap then cuts.
@@ -310,7 +318,7 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"back with before=nextBefore. repo keeps the webhook, forge_call, request, " +
 			"automation and scheduled_merge events naming that repository (owner/repo, " +
 			"the whole name, any case, either forge), and number, with repo, those of " +
-			"one pull request or issue. " + initiatorToolText() + " cut says the answer is not all that was asked for. " +
+			"one pull request or issue, and branch, with repo, those of one branch. " + initiatorToolText() + " cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
 			"or, with subject hook, a webhook the server couldn't check, create or update, " +

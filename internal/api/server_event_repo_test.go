@@ -315,3 +315,57 @@ func TestServerEventLog_TheMCPDescriptionNamesEveryInitiator(t *testing.T) {
 		}
 	}
 }
+
+func branchEvent(subject, repo, branch string) serverevent.Event {
+	e := repoEvent(subject, repo, "")
+	e.Attrs["branch"] = branch
+
+	return e
+}
+
+func TestServerEventLog_FiltersByBranchOfARepository(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t,
+		branchEvent("main-a", "acme/widgets", "main"),
+		branchEvent("release-a", "acme/widgets", "release"),
+		branchEvent("main-b", "acme/gadgets", "main"),
+	)
+
+	for query, want := range map[string][]string{
+		"?repo=acme/widgets&branch=main":    {"main-a"},
+		"?repo=acme/widgets&branch=release": {"release-a"},
+		"?repo=acme/widgets&branch=nope":    {},
+		"?repo=acme/widgets":                {"main-a", "release-a"},
+	} {
+		assert.Equal(t, want, readEventLog(t, srv, cookie, query).subjects(), query)
+	}
+}
+
+func TestServerEventLog_RefusesABranchWithNoRepository(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t)
+
+	_, got := record(t, http.MethodGet, srv+eventLogPath+"?branch=main", cookie)
+
+	assert.Equal(t, http.StatusBadRequest, got.status)
+}
+
+func TestServerEventLog_TheMCPToolFiltersByBranch(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t,
+		branchEvent("main-a", "acme/widgets", "main"),
+		branchEvent("release-a", "acme/widgets", "release"),
+	)
+
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "get_server_events", Arguments: map[string]any{"repo": "acme/widgets", "branch": "release"},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	body, _ := plainStructured(t, result).(map[string]any)
+	events, _ := body["events"].([]any)
+	require.Len(t, events, 1)
+	assert.Equal(t, "release-a", events[0].(map[string]any)["subject"])
+}
