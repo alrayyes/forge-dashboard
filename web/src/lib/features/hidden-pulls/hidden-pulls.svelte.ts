@@ -91,6 +91,10 @@ export class HiddenPulls {
   open = $state(false);
   status = $state.raw<{ text: string; undo?: () => void } | null>(null);
   list = $state.raw<HiddenPull[]>([]);
+  // The open rows the page's filters leave, for the heading under the group.
+  openCount = $state(0);
+  // Bumped on each draw of the page, so the group's columns follow its.
+  drawn = $state(0);
   // Bumped when the page's filters or sort may have changed.
   #lens = $state(0);
   #filters: (() => Filters) | undefined;
@@ -185,9 +189,11 @@ export class HiddenPulls {
   }
 
   // The page drew its list again, so its filters or sort may have changed.
-  refilter() {
+  refilter(open = this.openCount) {
+    this.openCount = open;
     // Nothing reads the group in this turn, so it is drawn when Svelte next
     // flushes, not inside the page's own draw.
+    this.drawn++;
     if (this.open) this.#lens++;
   }
 

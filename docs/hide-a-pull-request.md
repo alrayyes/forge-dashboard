@@ -26,9 +26,11 @@ the main list under a **Hidden (N)** heading.
 
 - The group follows the page's sort and active filters. Its N counts the pull
   requests they let through, while the button's N counts every hidden one.
-- Each row is drawn like a normal row, with a "Hidden" marker in text and when it
-  comes back: "Hidden until you restore it" or "Hidden · Back in 6 days".
-- **Restore** sits in the row's action column.
+- Each row is drawn like a normal row, always with its forge named. A "Hidden"
+  chip with a crossed-out eye comes first among its labels. A timed hide adds
+  when it comes back: "Hidden · back in 6 days".
+- The normal list follows under an **Open (N)** heading.
+- **Restore** is an outlined button in the row's action column.
 - The row count, **Update all** and the other bulk actions never count or
   touch the group.
 - With none hidden, neither the button nor the group shows.

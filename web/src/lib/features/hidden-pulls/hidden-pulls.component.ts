@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { createHiddenRows } from '../../hidden-list-rows.js';
 import {
   HiddenPanel,
   type HiddenPull,
@@ -149,7 +150,7 @@ for (const width of [390, 768, 1280]) {
     const rows = group.items();
     expect(rows).toHaveLength(3);
     for (const row of rows)
-      expect(row.querySelector('.hidden-marker')?.textContent).toBe('Hidden');
+      expect(row.querySelector('.hidden-chip')?.textContent).toBe('Hidden');
 
     const result = await axe.run(document.body, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -461,29 +462,57 @@ test('a lone hidden row from one forge still shows its forge', async () => {
   expect(page.items()[0]?.querySelector('.forge-badge')).not.toBeNull();
 });
 
-// #7403: the note and marker are made with createElement, so a style that
-// waits for Svelte's scoping class never reaches them.
+// #7403: the chip is made with createElement, so a style that waits for
+// Svelte's scoping class never reaches it. Measured on computed style.
 for (const theme of ['light', 'dark']) {
-  test(`in the ${theme} theme the hidden note and marker are drawn as designed`, async () => {
+  test(`in the ${theme} theme the hidden group is drawn as designed`, async () => {
     document.documentElement.dataset.theme = theme;
-    const page = draw({ hidden: [pr] });
-    page.state.sync(1);
+    const soon = new Date(Date.now() + 4.5 * 86_400_000).toISOString();
+    const page = draw({
+      hidden: [pr, { ...pr, number: 3, hiddenUntil: soon }],
+    });
+    page.state.sync(2);
+    page.state.refilter(3);
     page.toggle().click();
-    await vi.waitFor(() => expect(page.items()).toHaveLength(1));
-    const row = page.items()[0] as Element;
-    const note = row.querySelector('.hidden-note') as HTMLElement;
-    const marker = row.querySelector('.hidden-marker') as HTMLElement;
-    const ink2 = getComputedStyle(document.documentElement)
-      .getPropertyValue('--ink-2')
-      .trim();
-    const probe = document.body.appendChild(document.createElement('span'));
-    probe.style.color = ink2;
-    const quiet = getComputedStyle(probe).color;
-    probe.remove();
-    expect(getComputedStyle(note).fontSize).toBe('12px');
-    expect(getComputedStyle(note).color).toBe(quiet);
-    expect(getComputedStyle(marker).borderTopWidth).toBe('1px');
-    expect(getComputedStyle(marker).borderTopStyle).toBe('solid');
+    await vi.waitFor(() => expect(page.items()).toHaveLength(2));
+    const [forever, timed] = page.items() as Element[];
+    const chip = forever?.querySelector('.hidden-chip') as HTMLElement;
+    expect(chip.textContent).toBe('Hidden');
+    expect(timed?.querySelector('.hidden-chip')?.textContent).toBe(
+      'Hidden · back in 5 days',
+    );
+    // First on the label line, after the title.
+    expect(chip.previousElementSibling?.classList.contains('title')).toBe(true);
+    expect(chip.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    const colour = (value: string) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.color = `var(${value})`;
+      const got = getComputedStyle(probe).color;
+      probe.remove();
+      return got;
+    };
+    const chipStyle = getComputedStyle(chip);
+    expect(chipStyle.fontSize).toBe('10.5px');
+    expect(chipStyle.color).toBe(colour('--ink'));
+    expect(chipStyle.borderTopWidth).toBe('1px');
+    expect(chipStyle.borderTopStyle).toBe('solid');
+    expect(
+      getComputedStyle(forever?.querySelector('button.title') as Element).color,
+    ).toBe(colour('--ink-2'));
+    const restore = getComputedStyle(
+      forever?.querySelector('.hidden-prs-restore') as Element,
+    );
+    expect(restore.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(restore.borderTopStyle).toBe('solid');
+    expect(restore.borderTopColor).toBe(colour('--accent'));
+    expect(
+      document.querySelector('.hidden-prs-open')?.textContent?.trim(),
+    ).toBe('Open (3)');
+    expect(
+      document
+        .querySelector('.hidden-heading-icon')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
 
     const result = await axe.run(document.body, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -492,3 +521,56 @@ for (const theme of ['light', 'dark']) {
     delete document.documentElement.dataset.theme;
   });
 }
+
+test('the Open strip shows only while the group does', async () => {
+  const page = draw({ hidden: [pr] });
+  const strip = () => document.querySelector('.hidden-prs-open') as HTMLElement;
+  expect(strip().hidden).toBe(true);
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(strip().hidden).toBe(false));
+  page.toggle().click();
+  flushSync();
+  expect(strip().hidden).toBe(true);
+});
+
+// #7403: on a wide list the author, CI and action columns of the group start
+// where the open rows' do, though each list is its own grid.
+test('at 1280px the group lines up with the open rows', async () => {
+  await browser.viewport(1280, 900);
+  const region = document.body.appendChild(document.createElement('div'));
+  region.className = 'list-region';
+  const open = region.appendChild(document.createElement('div'));
+  open.id = 'pr-rows';
+  const wrap = document.createElement('div');
+  region.append(wrap);
+  wrap.append(open);
+  const page = draw({
+    hidden: [pr],
+  });
+  const short = {
+    ...pr,
+    number: 7,
+    repo: 'acme/a-repository-with-a-very-long-name',
+    hiddenUntil: undefined,
+  };
+  const rows = createHiddenRows(open);
+  const noop = { restore() {}, open() {} };
+  rows.draw([short as HiddenPull], noop, { oneLine: true, phone: false });
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  // Stand in for content that sizes the open list's columns differently.
+  open.style.gridTemplateColumns = '120px 1fr 190px 150px 150px 150px 40px';
+  page.state.refilter(1);
+  const left = (row: Element, selector: string) =>
+    (row.querySelector(selector) as HTMLElement).getBoundingClientRect().left;
+  await vi.waitFor(() => {
+    const hiddenRow = page.items()[0] as Element;
+    const openRow = open.querySelector('.row') as Element;
+    for (const cell of ['button.title', '.hidden-prs-restore', '.go'])
+      expect(left(hiddenRow, cell)).toBe(left(openRow, cell));
+  });
+  rows.destroy();
+  region.remove();
+});

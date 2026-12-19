@@ -15,7 +15,7 @@ import {
   rowFields,
   SEGMENTED_CI,
 } from './features/rows/index.js';
-import { comesBack, nameOf } from './hidden-pull-requests.js';
+import { hiddenChip, nameOf } from './hidden-pull-requests.js';
 import { createTitleHover } from './title-hover.js';
 import { ciPillModel } from './ui/ci-pill-model.js';
 
@@ -37,24 +37,50 @@ function restoreButton(pr: HiddenPull, press: () => void): HTMLElement {
   return button;
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+// The crossed-out eye, decorative: the chip's words carry the meaning.
+function eyeOff(): SVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [name, value] of Object.entries({
+    class: 'hidden-chip-icon',
+    viewBox: '0 0 24 24',
+    width: '12',
+    height: '12',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  }))
+    svg.setAttribute(name, value);
+  for (const d of [
+    'M9.9 4.2A10 10 0 0 1 12 4c6 0 10 8 10 8a17 17 0 0 1-3.2 4.1',
+    'M6.6 6.6A17 17 0 0 0 2 12s4 8 10 8a10 10 0 0 0 5.4-1.6',
+    'M14.1 14.1a3 3 0 1 1-4.2-4.2',
+    'm2 2 20 20',
+  ]) {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 /**
- * The note under the title, put in on each draw of the row: a text "Hidden"
- * marker, then when it comes back (#6513).
+ * The chip first on the label line, put in on each draw of the row: the eye,
+ * "Hidden" and, for a timed hide, when it comes back (#7403).
  */
 function say(titleCell: HTMLElement, pr: HiddenPull) {
-  titleCell.querySelector(':scope > .hidden-note')?.remove();
-  const note = document.createElement('p');
-  note.className = 'hidden-note';
-  const marker = document.createElement('span');
-  marker.className = 'hidden-marker';
-  marker.textContent = 'Hidden';
-  // "Hidden until you restore it" reads as the marker and its rest.
-  const text = comesBack(pr.hiddenUntil);
-  note.append(
-    marker,
-    text.startsWith('Hidden ') ? text.slice('Hidden'.length) : ` · ${text}`,
-  );
-  titleCell.appendChild(note);
+  titleCell.querySelector(':scope > .hidden-chip')?.remove();
+  const chip = document.createElement('span');
+  chip.className = 'hidden-chip';
+  chip.append(eyeOff(), hiddenChip(pr.hiddenUntil));
+  const title = titleCell.querySelector(':scope > .title');
+  if (title) title.after(chip);
+  else titleCell.prepend(chip);
 }
 
 function hiddenParts(

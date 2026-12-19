@@ -14,6 +14,17 @@ export function comesBack(until: string | undefined, now = Date.now()): string {
   return days === 1 ? 'Back in 1 day' : `Back in ${days} days`;
 }
 
+// The chip on a hidden row: "Hidden", then when it comes back after a dot, in
+// lower case so it reads as one phrase (#7403).
+export function hiddenChip(
+  until: string | undefined,
+  now = Date.now(),
+): string {
+  if (!until) return 'Hidden';
+  const text = comesBack(until, now);
+  return `Hidden · ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
 export type PullRequestName = { number: number; title: string };
 
 // How a pull request is named in a message and on a button: the number and
