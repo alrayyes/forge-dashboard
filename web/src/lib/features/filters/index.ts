@@ -8,7 +8,7 @@
 // remember: the cookie, the saved copy, the held picks and the touched keys.
 // The bar itself, its toggles and what is drawn around the lists for the
 // filters that are on come from `createFilterBar`, `createToggles` and
-// `createFilterChrome` (#5182).
+// `wireFilterBar` (#5182).
 
 export { default as ActiveFilters } from './ActiveFilters.svelte';
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';

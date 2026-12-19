@@ -134,3 +134,22 @@ test('the clear button empties the title box and nothing else', () => {
   click('#title-filter-clear');
   expect(title?.value).toBe('');
 });
+
+test('the filter chrome is destroyed when the page goes', () => {
+  const realMatchMedia = window.matchMedia;
+  const removed: string[] = [];
+  window.matchMedia = () =>
+    ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: (type: string) => removed.push(type),
+    }) as unknown as MediaQueryList;
+  try {
+    wire();
+    expect(removed).toEqual([]);
+    abort.abort();
+    expect(removed).toEqual(['change']);
+  } finally {
+    window.matchMedia = realMatchMedia;
+  }
+});
