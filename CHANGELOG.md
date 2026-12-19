@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.69.1](https://github.com/alrayyes/forge-dashboard/compare/v18.69.0...v18.69.1) (2026-12-19)
+
+
+### Performance Improvements
+
+* **web:** cache the Intl.DateTimeFormat in zoneClock ([#7916](https://github.com/alrayyes/forge-dashboard/issues/7916)) ([d24be16](https://github.com/alrayyes/forge-dashboard/commit/d24be1654d2bed8eed4f49968bc3b7804ebd9f27))
+
 ## [18.69.0](https://github.com/alrayyes/forge-dashboard/compare/v18.68.0...v18.69.0) (2026-12-18)
 
 
