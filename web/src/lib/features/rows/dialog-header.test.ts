@@ -155,6 +155,22 @@ describe('the dialog header', () => {
     expect(settled.drawn.chips).toEqual(['auto-merge']);
   });
 
+  test('drops only the auto-merge chip, and keeps the others', () => {
+    const attributeChips = () => [
+      { name: 'auto-merge', label: 'on' } as never,
+      { name: 'bot', label: 'bot' } as never,
+    ];
+    const switched = header({ attributeChips, hasAutoMergeSwitch: () => true });
+    switched.detailsStatus(pr());
+    expect(switched.drawn.chips).toEqual(['bot']);
+    const armedBlock = header({
+      attributeChips,
+      armedChipOf: () => ({ label: 'x' }) as never,
+    });
+    armedBlock.detailsStatus(pr());
+    expect(armedBlock.drawn.chips).toEqual(['bot']);
+  });
+
   test('has no status block for a settled pull request', () => {
     const h = header({
       isSettled: () => true,
