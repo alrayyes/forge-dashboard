@@ -329,7 +329,6 @@ const singleUserSpecs = [
   '**/branch-pipeline-panel-live.spec.ts',
   '**/branch-rerun-checks.spec.ts',
   '**/main-branches-stream.spec.ts',
-  '**/cancel-run.spec.ts',
   '**/pipeline-controls-follow-row.spec.ts',
   '**/in-place-dialogs.spec.ts',
   '**/issue-close.spec.ts',
