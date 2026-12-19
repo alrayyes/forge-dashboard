@@ -83,7 +83,8 @@ each; their specs are written when the ticket starts.
       time, and kind. The conversation comments of a thread are held from them,
       and a full read of the thread is compared with them by ids and count, and
       recorded as `commentList` (#7908). Once `commentList` has twenty agreeing
-      comparisons and none that differed, a kept-only read of an item opened
+      comparisons of ids and count and none that differed (text and author are not
+      compared; the gap and webhook checks guard them), a kept-only read of an item opened
       after the server started is answered with the held comments, and without
       `partial` (#7908). An edit of a comment never held keeps it partial.
       Left: show the other kinds, and mark what they don't state doubtful, once

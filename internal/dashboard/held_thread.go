@@ -205,7 +205,8 @@ func listIDs(ids []string) string {
 
 // HeldComments is the conversation of a pull request or issue as the deliveries
 // wrote it, served in place of a forge read. It is given only when the record
-// shows lists kept from deliveries match a full read (trustedAgreements agreeing
+// shows the ids and count of lists kept from deliveries agree with full reads
+// (the text and author are not compared; trustedAgreements agreeing
 // comparisons of commentList and none that differed), the repository's webhook
 // works and has had no gap since the server started, and the item was opened
 // after it started, so no comment came before the first delivery. A thread an
