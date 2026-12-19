@@ -156,6 +156,15 @@ async function openDialog(
     // The server decides which hosts it will fetch; the page no longer keeps a
     // list (#5240). It answers 403 for any other host, as the real proxy does.
     if (REFUSED.has(target)) return route.fulfill({ status: 403, body: '{}' });
+    // A repository page is not an image: the server answers 415 (#7917).
+    if (target === BLOB_PAGE)
+      return route.fulfill({
+        status: 415,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'that address is not a PNG, JPEG, GIF or WebP image',
+        }),
+      });
     if (target === SLOW_IMAGE) await gate;
     return route.fulfill({
       status: 200,
@@ -345,12 +354,6 @@ for (const width of [390, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.route(
-      (url) =>
-        url.pathname === '/api/v1/images' &&
-        url.searchParams.get('url') === BLOB_PAGE,
-      (route) => route.fulfill({ status: 415, body: '{}' }),
-    );
     const { dialog, askedFor } = await openDialog(
       page,
       [`![after](${BLOB_IMAGE})`, `![notes](${BLOB_PAGE})`].join('\n\n'),
