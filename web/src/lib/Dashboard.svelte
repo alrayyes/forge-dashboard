@@ -346,107 +346,103 @@
     });
     const { rowWaitOf } = waits;
 
-    const {
-      boardDialog,
-      dialogFollow,
-      headerParts,
-      dialogHeader,
-      reruns,
-      following,
-    } = wireDetailsDialog({
-      dialog: () => detailsDialog,
-      // The cells of the dialog's footer; each is made further down.
-      footerCells: {
-        merge: (item) => {
-          const mergeNow = mergeOffer(item);
-          return mergeNow ? footerButtons.merge(mergeNow) : null;
-        },
-        updateBranch: (item) => updateBranchActionCell(item),
-        dependabotRebase: (item) => statusFix.dependabotCell(item),
-        hasAction: (item, action) => !!findAction(item, action),
-        dependabotRecreate: (item) => dependabotActionButton(item, "recreate"),
-        renovateRebase: (item) => renovateRebaseActionCell(item),
-        cancelRenovateRebase: (item) => cancelRenovateRebaseCell(item),
-        queueCell: (item) => queueActionCell(item),
-        liveQueued: (queued) => queuedCancel.live(queued),
-        cancelQueued: (item, q, text) => queuedCancelButton(item, q, text),
-        verbs: QUEUE_VERBS,
-        hideCells: (item) => hideActionCells(item),
-      },
-      boardDialog: {
-        find: (key) => prBoard.find(key) as PullRequestItem | undefined,
-        scoped: (build) => ids.scoped(build),
-        offersAutoMerge: (item) => !!dialogOffer(item, mergeState[prKey(item)]),
-        chrome: {
-          option: (item) => autoUpdate.option(item),
-          autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
-          inlineLines: (key) => feedbackUI.inlineLines(key),
-        },
-        footer: {
-          isSettled: (item) => isSettled(item),
-          settledBadge: (item) => mergeActionCell(item),
-          primary: (item) => primaryAction(item)?.action,
-          close: (item) => closeActionCell(item),
-          dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
-        },
-        buttons: { settle: (drawn) => footerButtons.settle(drawn) },
-        reopen: {
-          get feedback() {
-            return feedback;
+    const { boardDialog, dialogFollow, headerParts, reruns, following } =
+      wireDetailsDialog({
+        dialog: () => detailsDialog,
+        // The cells of the dialog's footer; each is made further down.
+        footerCells: {
+          merge: (item) => {
+            const mergeNow = mergeOffer(item);
+            return mergeNow ? footerButtons.merge(mergeNow) : null;
           },
-          failAction: (...args) => failAction(...args),
-          ref: (item) => actionRef(item),
-          context: (item, key, action) => detailsContext(item, key, action),
-          rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
-          restore: (item) => prRows.restoreReopened(item),
-          refresh: () => reads.refreshBoard(),
+          updateBranch: (item) => updateBranchActionCell(item),
+          dependabotRebase: (item) => statusFix.dependabotCell(item),
+          hasAction: (item, action) => !!findAction(item, action),
+          dependabotRecreate: (item) =>
+            dependabotActionButton(item, "recreate"),
+          renovateRebase: (item) => renovateRebaseActionCell(item),
+          cancelRenovateRebase: (item) => cancelRenovateRebaseCell(item),
+          queueCell: (item) => queueActionCell(item),
+          liveQueued: (queued) => queuedCancel.live(queued),
+          cancelQueued: (item, q, text) => queuedCancelButton(item, q, text),
+          verbs: QUEUE_VERBS,
+          hideCells: (item) => hideActionCells(item),
         },
-      },
-      header: {
-        ciPillProps,
-        mergeFacts,
-        attributeChips,
-        claimedChip,
-        statusModel,
-        // Built in the dialog's scope, so the ids are the ones the footer's
-        // buttons are described by (#4531).
-        inDialogScope: <T,>(build: () => T): T => ids.scoped(build),
-        isSettled: (item) => isSettled(item),
-        claimed: (pill, item) => claimed(pill, item),
-        armedChipOf: (item) => armedChipOf(item),
-        hasAutoMergeSwitch: (item) =>
-          !!dialogOffer(item, mergeState[prKey(item)]),
-      },
-      reruns: {
-        holdMs: RERUN_HOLD_MS,
-        pulls: () => dashboard.pulls,
-        post: postRerunChecks,
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        blockedLock: (item) => rerunBlockedLock(item),
-        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
-        markSent: (key) => bulkActions.markSent("rerun", key),
-        redraw: (key) => {
-          pullChecks.syncRerun(key);
-          keepFocusAcross(renderPRBoard);
+        boardDialog: {
+          find: (key) => prBoard.find(key) as PullRequestItem | undefined,
+          scoped: (build) => ids.scoped(build),
+          offersAutoMerge: (item) =>
+            !!dialogOffer(item, mergeState[prKey(item)]),
+          chrome: {
+            option: (item) => autoUpdate.option(item),
+            autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
+            inlineLines: (key) => feedbackUI.inlineLines(key),
+          },
+          footer: {
+            isSettled: (item) => isSettled(item),
+            settledBadge: (item) => mergeActionCell(item),
+            primary: (item) => primaryAction(item)?.action,
+            close: (item) => closeActionCell(item),
+            dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
+          },
+          buttons: { settle: (drawn) => footerButtons.settle(drawn) },
+          reopen: {
+            get feedback() {
+              return feedback;
+            },
+            failAction: (...args) => failAction(...args),
+            ref: (item) => actionRef(item),
+            context: (item, key, action) => detailsContext(item, key, action),
+            rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+            restore: (item) => prRows.restoreReopened(item),
+            refresh: () => reads.refreshBoard(),
+          },
         },
-        dismissed: () => renderPRBoard(),
-        announce: (message) => feedback.announce(message),
-      },
-      following: {
-        dashboard,
-        pullsView,
-        search: window.location.search,
-        linkedCi: (...args) => linkedCi(...args),
-        hidden: hiddenPulls,
-        announce: (text) => feedback.announce(text),
-        refresh: () => reads.refreshNow(),
-        locks: {
-          proactiveActionLockReason: ({ forge }) =>
-            locks.proactiveActionLockReason({ forge }),
-          rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+        header: {
+          ciPillProps,
+          mergeFacts,
+          attributeChips,
+          claimedChip,
+          statusModel,
+          // Built in the dialog's scope, so the ids are the ones the footer's
+          // buttons are described by (#4531).
+          inDialogScope: <T,>(build: () => T): T => ids.scoped(build),
+          isSettled: (item) => isSettled(item),
+          claimed: (pill, item) => claimed(pill, item),
+          armedChipOf: (item) => armedChipOf(item),
+          hasAutoMergeSwitch: (item) =>
+            !!dialogOffer(item, mergeState[prKey(item)]),
         },
-      },
-    });
+        reruns: {
+          holdMs: RERUN_HOLD_MS,
+          pulls: () => dashboard.pulls,
+          post: postRerunChecks,
+          proactiveLock: (item) => locks.proactiveActionLockReason(item),
+          blockedLock: (item) => rerunBlockedLock(item),
+          lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
+          markSent: (key) => bulkActions.markSent("rerun", key),
+          redraw: (key) => {
+            pullChecks.syncRerun(key);
+            keepFocusAcross(renderPRBoard);
+          },
+          dismissed: () => renderPRBoard(),
+          announce: (message) => feedback.announce(message),
+        },
+        following: {
+          dashboard,
+          pullsView,
+          search: window.location.search,
+          linkedCi: (...args) => linkedCi(...args),
+          hidden: hiddenPulls,
+          announce: (text) => feedback.announce(text),
+          refresh: () => reads.refreshNow(),
+          locks: {
+            proactiveActionLockReason: ({ forge }) =>
+              locks.proactiveActionLockReason({ forge }),
+            rateLimitedReason: (forge) => locks.rateLimitedReason(forge),
+          },
+        },
+      });
     const {
       followIssueDialog,
       followReadOnlyPull,
