@@ -1285,6 +1285,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   what runs on its own clock and on outside news: the status resource's
   answers, the once-a-second redraws and a changed time zone. It returns one
   stop for each, and the page's teardown lists end them in their own order.
+  `web/src/lib/wire-board-rows.ts` (`wireBoardRows`) is where the page wires
+  the rows its two lists show and hold back: `createPullRows` and
+  `createIssueRows`, with what each does to draw, adopt, announce and settle
+  a change. It returns the rows and their shown lists. The page passes what it
+  has made, and its own state, the boards and the holds as functions read
+  when used.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
