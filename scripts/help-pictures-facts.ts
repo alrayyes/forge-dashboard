@@ -45,6 +45,33 @@ export const BEHIND_MAIN = fullPullRequest({
   status: { ...behind, action: 'update_branch' },
 });
 
+// What the server sends for a confirmed conflict on GitHub: Merge is refused
+// with the code `conflict`, and the row offers Resolve.
+const conflict = {
+  code: 'conflict',
+  message: 'Merge conflict. Resolve it on the forge, then merge.',
+};
+
+export const CONFLICT = fullPullRequest({
+  forge: 'github',
+  repo: 'example-org/shop',
+  number: 52,
+  title: 'Add a gift card option',
+  url: 'https://github.com/example-org/shop/pull/52',
+  author: 'sam-example',
+  draft: false,
+  ci: 'success',
+  labels: [],
+  createdAt: minutesAgo(180),
+  updatedAt: minutesAgo(25),
+  kind: 'regular',
+  mergeStatus: 'conflicting',
+  behind: false,
+  baseBranch: 'main',
+  allowedActions: [{ action: 'merge', blocked: conflict }, { action: 'close' }],
+  status: { ...conflict },
+});
+
 /** One picture: the row it crops, drawn from these facts. */
 export interface Picture {
   /** The file name, without the theme suffix or extension. */
@@ -57,6 +84,7 @@ export interface Picture {
 
 export const PICTURES: readonly Picture[] = [
   { name: 'behind-main', pullRequest: BEHIND_MAIN, chip: 'Behind main' },
+  { name: 'conflict', pullRequest: CONFLICT, chip: 'Conflict' },
 ];
 
 /** What GET /api/v1/dashboard answers with this one pull request. */
