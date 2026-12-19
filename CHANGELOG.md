@@ -1,5 +1,18 @@
 # Changelog
 
+## [18.85.0](https://github.com/alrayyes/forge-dashboard/compare/v18.84.0...v18.85.0) (2026-12-19)
+
+
+### Features
+
+* **web:** show CI status rows' share on hover and focus ([#8026](https://github.com/alrayyes/forge-dashboard/issues/8026)) ([7972213](https://github.com/alrayyes/forge-dashboard/commit/7972213b2c0e4c37c793cb776f8a33cdc5c51383))
+
+
+### Bug Fixes
+
+* **web:** keep a linked number's lead word with its first number and check it at 390 px ([#8014](https://github.com/alrayyes/forge-dashboard/issues/8014)) ([2a83cd6](https://github.com/alrayyes/forge-dashboard/commit/2a83cd660ba2c2a8767e69a57ba2b11a8265184e))
+* **web:** outline the Copy error button beside a failed rerun ([#8025](https://github.com/alrayyes/forge-dashboard/issues/8025)) ([7ae4629](https://github.com/alrayyes/forge-dashboard/commit/7ae4629ccf11521a7060b2dd16ab28bde98e3ffc))
+
 ## [18.84.0](https://github.com/alrayyes/forge-dashboard/compare/v18.83.1...v18.84.0) (2026-12-19)
 
 
