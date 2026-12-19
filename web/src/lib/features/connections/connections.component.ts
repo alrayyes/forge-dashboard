@@ -1,6 +1,8 @@
+import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS } from '#lib/dialog-axe.js';
 import {
   type MockRoute,
   mockFetch,
@@ -617,6 +619,13 @@ test('GitHub: a running check is busy and keeps focus, and one that still fails 
   await expect.element(said).toHaveTextContent(stillUnreadable);
 });
 
+async function expectNoAxeViolations(node: Element) {
+  const result = await axe.run(node, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
+}
+
 const paused = {
   id: 3,
   accountLogin: 'octo-paused',
@@ -684,6 +693,7 @@ test('GitHub: every installation suspended puts the sentence in a note and Manag
   await expect
     .element(screen.getByRole('link', { name: 'Manage the app on GitHub' }))
     .toHaveClass('btn-primary');
+  await expectNoAxeViolations(document.body);
 });
 
 test('GitHub: one suspended beside a working one names it in the note and keeps Manage a link', async () => {
@@ -707,6 +717,7 @@ test('GitHub: one suspended beside a working one names it in the note and keeps 
       }),
     )
     .toBeVisible();
+  await expectNoAxeViolations(document.body);
 });
 
 test('GitHub: two working installations on one login are both listed', async () => {

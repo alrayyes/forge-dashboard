@@ -235,13 +235,14 @@
 
 <!-- Same tab, for every link to GitHub: the note that brings the person
      back lives in this one. -->
+{#snippet githubAnchor(url: string, label: string)}
+  <a class="install-link" href={url} rel="external" onclick={followInstall}>
+    {label}
+  </a>
+{/snippet}
 {#snippet githubLink(url: string, label: string)}
   {#if url}
-    <p>
-      <a class="install-link" href={url} rel="external" onclick={followInstall}>
-        {label}
-      </a>
-    </p>
+    <p>{@render githubAnchor(url, label)}</p>
   {/if}
 {/snippet}
 
@@ -285,20 +286,17 @@
       </p>
     {/if}
   {/if}
-  {#if install.suspended.length > 0}
-    {#if !unavailable}
-      <p>App suspended on</p>
-    {/if}
-    <ul class="installs">
-      {#each install.suspended as { id, account } (id)}
-        <li>
-          <strong>{account}</strong>
-          <span class="badge suspended">{suspendedLabel(unavailable)}</span>
-        </li>
-      {/each}
-    </ul>
+  {#snippet suspendedRows()}
+    {#each install.suspended as { id, account } (id)}
+      <li>
+        <strong>{account}</strong>
+        <span class="badge suspended">{suspendedLabel(unavailable)}</span>
+      </li>
+    {/each}
+  {/snippet}
+  {#snippet suspendedNote(names: boolean)}
     <WarningNote>
-      {#if install.state === "installed"}
+      {#if names}
         <strong>
           Suspended on {install.suspended.map((s) => s.account).join(", ")}.
         </strong>
@@ -306,6 +304,16 @@
       The board does not read a suspended installation. Unsuspend it on GitHub, then
       reload this page.
     </WarningNote>
+  {/snippet}
+  <!-- One suspended beside working ones joins their list, as in the ticket. -->
+  {#if install.suspended.length > 0 && install.state !== "installed"}
+    {#if !unavailable}
+      <p>App suspended on</p>
+    {/if}
+    <ul class="installs">
+      {@render suspendedRows()}
+    </ul>
+    {@render suspendedNote(false)}
   {/if}
   {#if install.state === "installed"}
     <p>App installed on</p>
@@ -319,26 +327,19 @@
           {/if}
         </li>
       {/each}
+      {@render suspendedRows()}
     </ul>
+    {#if install.suspended.length > 0}
+      {@render suspendedNote(true)}
+    {/if}
     {#if install.url && install.suspended.length > 0}
       <p>
-        <a
-          class="install-link"
-          href={install.url}
-          rel="external"
-          onclick={followInstall}
-        >
-          Add or change repositories on GitHub
-        </a>
-        ·
-        <a
-          class="install-link"
-          href={install.url}
-          rel="external"
-          onclick={followInstall}
-        >
-          Manage the app on GitHub
-        </a>
+        {@render githubAnchor(
+          install.url,
+          "Add or change repositories on GitHub",
+        )}
+        <span aria-hidden="true">·</span>
+        {@render githubAnchor(install.url, "Manage the app on GitHub")}
       </p>
     {:else}
       {@render githubLink(install.url, "Add or change repositories on GitHub")}

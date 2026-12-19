@@ -19,8 +19,10 @@ without naming the account. The page says one is waiting. Press **Check again**
 once they approve. Use **Check again** after any step you did on GitHub, since
 it saves an installation approved since.
 
-A suspended installation is marked **Suspended** and doesn't count, so step 2
-stays open. Lift the suspension on GitHub, then press **Check again**.
+A suspended installation is marked **Suspended**, with a warning note, and
+doesn't count, so step 2 stays open. If all of them are suspended, press
+**Manage the app on GitHub**. Lift the suspension there, then press **Check
+again**.
 
 ## Forgejo
 
