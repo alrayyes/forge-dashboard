@@ -6731,9 +6731,27 @@ footer a[aria-current="page"] {
    the first list row off the screen (#3406). The buttons sit on the controls'
    line when they fit, side by side, at their desktop 30px, which clears the 24px minimum of WCAG 2.5.8. */
 @media (width <= 760px) and (max-height: 440px) and (orientation: landscape) {
-  /* The count, Sort, Group and Live share a line, so a row still shows. */
+  /* The heading, the count, the controls and Live wrap as one run, so none
+     of them takes a line of its own and a row still shows. */
+  .board-head-controls:has(.board-sorting) {
+    display: contents;
+  }
   .board-sorting {
-    flex: 1 1 16rem;
+    flex: 1 1 21.5rem;
+  }
+  /* The checkbox's words wrap and the title box gives way, so both share a
+     line with Live. */
+  .board-head-controls .checkbox-filter {
+    flex: 0 1 8rem;
+  }
+  .board-head-controls .text-filter {
+    flex: 1 1 10rem;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .board-head-controls .text-filter input[type="text"] {
+    flex: 1;
+    min-width: 0;
   }
   .bulk-actions {
     flex: 0 1 auto;
