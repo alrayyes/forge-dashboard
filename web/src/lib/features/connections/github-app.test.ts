@@ -155,7 +155,7 @@ describe('differentAppConfirmation', () => {
 
   test('says what another app removes and what stays', () => {
     expect(text).toContain('sign-in and installations');
-    expect(text).toContain('A saved token and username stay.');
+    expect(text).toContain('A saved token stays.');
     expect(text).toContain("server's configuration is not changed");
   });
 

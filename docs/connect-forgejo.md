@@ -1,7 +1,7 @@
 # Connect Forgejo
 
 Open **Settings**, then **Connections**. The Forgejo card needs the address of
-your instance, then one of two ways in.
+your instance and a linked account.
 
 ## Link your account
 
@@ -16,11 +16,6 @@ access token renews itself and is stored encrypted.
 While an account is connected, **Instance URL** is read-only. Disconnect to use
 another instance, or sign in to another instance to move the link there, as
 described in [Move to another Forgejo instance](move-to-another-forgejo-instance.md).
-
-## Username only
-
-Save the instance address and your username, without linking. You see that account's
-public repositories on that instance, with no credential.
 
 ## Sign in again
 

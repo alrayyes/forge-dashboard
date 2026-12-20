@@ -15,9 +15,9 @@ func TestBuildSources_SavedForgejoRowsComeBackOnlyForTheInstanceAndAccountTheyWe
 	t.Parallel()
 
 	const instance = "https://a.example.com"
-	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
 	source := func(url, user string) dashboard.Source {
-		sources := build(settings.Credentials{ForgejoURL: url, ForgejoUsername: user})
+		build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, signedInForgejo(t, url), nil)
+		sources := build(settings.Credentials{ForgejoURL: url, ForgejoAccount: user})
 		require.Len(t, sources, 1)
 
 		return sources[0]
@@ -42,6 +42,6 @@ func TestBuildSources_SavedForgejoRowsComeBackOnlyForTheInstanceAndAccountTheyWe
 
 	assert.Equal(t, 1, restored(instance, "alice"), "the same instance and account")
 	assert.Equal(t, 1, restored(instance+"/", "alice"), "a trailing slash is the same instance")
-	assert.Zero(t, restored("https://b.example.com", "alice"), "another instance, same username")
+	assert.Zero(t, restored("https://b.example.com", "alice"), "another instance, same account name")
 	assert.Zero(t, restored(instance, "bob"), "another account")
 }

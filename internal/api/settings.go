@@ -21,15 +21,15 @@ import (
 // api/openapi.yaml. Tokens are never sent back to the browser once
 // saved — *Set reports whether one is on file, not what it is.
 type SettingsResponse struct {
-	GitHubUsername string `json:"githubUsername"`
-	GitHubTokenSet bool   `json:"githubTokenSet"`
+	GitHubTokenSet bool `json:"githubTokenSet"`
 	// GitHubAppConfigured (#620) says the server has a GitHub App of its own.
 	GitHubAppConfigured bool `json:"githubAppConfigured"`
 	// GitHubAppInstalled says a saved, enabled installation is shown on the
 	// board, so GitHub is read through the App.
 	GitHubAppInstalled bool   `json:"githubAppInstalled"`
 	ForgejoURL         string `json:"forgejoUrl"`
-	ForgejoUsername    string `json:"forgejoUsername"`
+	// ForgejoLogin is the linked account's name, "" when none is linked.
+	ForgejoLogin string `json:"forgejoLogin"`
 	// ForgejoOAuthConfigured and ForgejoOAuthConnected (#3951) say whether this
 	// server has an OAuth client, and whether an account is linked with it.
 	// Never the tokens themselves.
@@ -90,12 +90,11 @@ type SettingsResponse struct {
 
 func settingsResponseOf(c settings.Credentials, githubAppConfigured bool, titleCounts []*int) SettingsResponse {
 	return SettingsResponse{
-		GitHubUsername:            c.GitHubUsername,
 		GitHubTokenSet:            c.GitHubToken != "",
 		GitHubAppConfigured:       githubAppConfigured,
 		GitHubAppInstalled:        len(c.GitHubAppInstallationIDs) > 0,
 		ForgejoURL:                publicForgejoURL(c.ForgejoURL),
-		ForgejoUsername:           c.ForgejoUsername,
+		ForgejoLogin:              c.ForgejoAccount,
 		RenovateRebaseLabel:       c.RenovateRebaseLabel,
 		RenovateAuthors:           append([]string{}, c.RenovateAuthors...),
 		BotRebaseLabel:            c.RenovateRebaseLabel,
@@ -218,9 +217,7 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 // since the browser is never shown what's already saved.
 type settingsPutRequest struct {
 	GitHubToken             string   `json:"githubToken"`
-	GitHubUsername          *string  `json:"githubUsername"`
 	ForgejoURL              *string  `json:"forgejoUrl"`
-	ForgejoUsername         *string  `json:"forgejoUsername"`
 	RenovateRebaseLabel     *string  `json:"renovateRebaseLabel"`
 	RenovateAuthors         []string `json:"renovateAuthors"`
 	BotRebaseLabel          *string  `json:"botRebaseLabel"`
@@ -385,9 +382,7 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	}
 	if overBound(w,
 		bound{"githubToken", req.GitHubToken, maxForgeTokenLen},
-		bound{"githubUsername", valueOr(req.GitHubUsername, ""), maxUsernameLen},
 		bound{"forgejoUrl", valueOr(req.ForgejoURL, ""), maxForgeURLLen},
-		bound{"forgejoUsername", valueOr(req.ForgejoUsername, ""), maxUsernameLen},
 		bound{"renovateRebaseLabel", valueOr(req.RenovateRebaseLabel, ""), maxLabelLen},
 		bound{"botRebaseLabel", valueOr(req.BotRebaseLabel, ""), maxLabelLen}) {
 		return settingsPutRequest{}, false
@@ -454,9 +449,8 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 
 	return settings.Credentials{
 		GitHubToken:             coalesce(req.GitHubToken, existing.GitHubToken),
-		GitHubUsername:          valueOr(req.GitHubUsername, existing.GitHubUsername),
 		ForgejoURL:              valueOr(req.ForgejoURL, existing.ForgejoURL),
-		ForgejoUsername:         valueOr(req.ForgejoUsername, existing.ForgejoUsername),
+		ForgejoAccount:          existing.ForgejoAccount,
 		RenovateRebaseLabel:     valueOr(req.RenovateRebaseLabel, existing.RenovateRebaseLabel),
 		RenovateAuthors:         authors,
 		HideDependencyDashboard: valueOr(req.HideDependencyDashboard, existing.HideDependencyDashboard),
@@ -472,18 +466,6 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 		// Same for the timezone and PUT /api/v1/settings/timezone (#996).
 		Timezone: existing.Timezone,
 	}
-}
-
-// settingsFieldError says which field of merged can never work, and why, or
-// returns an empty field when all of it can.
-func settingsFieldError(merged settings.Credentials) (field, message string) {
-	// buildSources skips Forgejo entirely once ForgejoURL is empty, so a
-	// username saved without a URL would silently do nothing.
-	if merged.ForgejoURL == "" && merged.ForgejoUsername != "" {
-		return "forgejoUrl", "forgejoUrl is required when a Forgejo username is set"
-	}
-
-	return "", ""
 }
 
 // settingsRejection is why a save was refused, naming the field.
@@ -506,9 +488,6 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
 			return settings.Credentials{}, err
 		}
-		if field, message := settingsFieldError(merged); field != "" {
-			return settings.Credentials{}, &settingsRejection{field: field, message: message}
-		}
 
 		return merged, nil
 	})
@@ -523,16 +502,14 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved
 // The Renovate settings and what to hide are read where they are used.
 func connectionChanged(before, after settings.Credentials) bool {
 	return before.GitHubToken != after.GitHubToken ||
-		before.GitHubUsername != after.GitHubUsername ||
 		before.ForgejoURL != after.ForgejoURL ||
-		before.ForgejoUsername != after.ForgejoUsername ||
 		!slices.Equal(before.GitHubAppInstallationIDs, after.GitHubAppInstallationIDs)
 }
 
 // sendsConnection reports whether the request carries any connection field,
 // changed or not. The Settings page always does.
 func (req settingsPutRequest) sendsConnection() bool {
-	return req.GitHubToken != "" || req.GitHubUsername != nil || req.ForgejoURL != nil || req.ForgejoUsername != nil
+	return req.GitHubToken != "" || req.ForgejoURL != nil
 }
 
 func handleSettingsPut(deps Deps) http.HandlerFunc {
@@ -743,12 +720,11 @@ func handleTimezonePut(store *settings.Store) http.HandlerFunc {
 // webhook token and secret exist. Kept in step with SettingsResponse by a test
 // that compares the two.
 type SettingsSummary struct {
-	GitHubUsername            string   `json:"githubUsername"`
 	GitHubTokenSet            bool     `json:"githubTokenSet"`
 	GitHubAppConfigured       bool     `json:"githubAppConfigured"`
 	GitHubAppInstalled        bool     `json:"githubAppInstalled"`
 	ForgejoURL                string   `json:"forgejoUrl"`
-	ForgejoUsername           string   `json:"forgejoUsername"`
+	ForgejoLogin              string   `json:"forgejoLogin"`
 	ForgejoOAuthConfigured    bool     `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected     bool     `json:"forgejoOAuthConnected"`
 	GitHubOAuthConfigured     bool     `json:"githubOAuthConfigured"`
@@ -769,6 +745,15 @@ type SettingsSummary struct {
 	ForgejoSkippedAvatarHosts []string `json:"forgejoSkippedAvatarHosts"`
 	Theme                     string   `json:"theme"`
 	Timezone                  string   `json:"timezone"`
+}
+
+// onlyLinked keeps an account's name from being reported once its link is gone.
+func onlyLinked(linked bool, login string) string {
+	if !linked {
+		return ""
+	}
+
+	return login
 }
 
 var errCouldNotLoadSettings = errors.New("could not load settings")
@@ -810,12 +795,11 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 	}
 
 	return SettingsSummary{
-		GitHubUsername:            full.GitHubUsername,
 		GitHubTokenSet:            full.GitHubTokenSet,
 		GitHubAppConfigured:       full.GitHubAppConfigured,
 		GitHubAppInstalled:        full.GitHubAppInstalled,
 		ForgejoURL:                full.ForgejoURL,
-		ForgejoUsername:           full.ForgejoUsername,
+		ForgejoLogin:              onlyLinked(connected, full.ForgejoLogin),
 		ForgejoOAuthConfigured:    deps.ForgejoOAuth.Configured(),
 		ForgejoOAuthConnected:     connected,
 		GitHubOAuthConfigured:     deps.GitHubOAuth.Configured(),

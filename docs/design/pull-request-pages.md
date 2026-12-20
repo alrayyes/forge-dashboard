@@ -567,8 +567,7 @@ Libravatar's avatar hosts; any other host shows the initial instead. On the
 Repositories page, a repository with no logo, an image that isn't HTTPS or one
 that can't load shows the repository's initial in the same 16px box, so names
 line up. On a row the name is shown alone, since the repository column has no
-room to spare for the box. The unauthenticated username-only listing carries no
-images, so it shows none. On a phone, the Repositories page leaves both the logo
+room to spare for the box. On a phone, the Repositories page leaves both the logo
 and the initial out, so the name gets the room.
 
 ## Long repository names

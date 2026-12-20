@@ -349,9 +349,7 @@ milestone are left out, so the counts agree with the issues its list shows.
 GitHub counts them in its own totals, so the dashboard asks for the issue-only
 ones. Forgejo counts them in its own totals too, so the dashboard counts the
 open issues from its listing and reads the closed ones again only when
-Forgejo's own closed count moves. When GitHub's REST fallback is in use, the
-closed count comes from a search, and if that search fails the milestone keeps
-GitHub's own closed count until the next read.
+Forgejo's own closed count moves.
 
 ### A milestone's issues, open and closed
 

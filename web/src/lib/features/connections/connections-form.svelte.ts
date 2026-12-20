@@ -24,9 +24,7 @@ type SettingsResponse = Schema<'SettingsResponse'>;
 // field is here because a refusal can name it whichever save it came from.
 export const FIELD_LABELS: Record<string, string> = {
   githubToken: 'Personal access token',
-  githubUsername: 'GitHub username',
   forgejoUrl: 'Instance URL',
-  forgejoUsername: 'Forgejo username',
   botRebaseLabel: 'Renovate rebase label',
 };
 
@@ -34,9 +32,7 @@ export const FIELD_LABELS: Record<string, string> = {
 // of the field it names before focusing it.
 const FIELD_GROUPS: Record<string, SettingsGroupId> = {
   githubToken: 'connections',
-  githubUsername: 'connections',
   forgejoUrl: 'connections',
-  forgejoUsername: 'connections',
   botRebaseLabel: 'behaviour',
   hideDependencyDashboard: 'behaviour',
   ignoredTitles: 'behaviour',
@@ -44,9 +40,7 @@ const FIELD_GROUPS: Record<string, SettingsGroupId> = {
 
 export type ConnectionFields = {
   githubToken: string;
-  githubUsername: string;
   forgejoUrl: string;
-  forgejoUsername: string;
 };
 
 // What the page lends: whether the first settings read has landed, and a way
@@ -59,10 +53,8 @@ export type ConnectionsFormHost = {
 export class ConnectionsForm {
   githubToken = $state('');
   githubTokenShown = $state(false);
-  githubUsername = $state('');
   githubTokenSet = $state(false);
   forgejoUrl = $state('');
-  forgejoUsername = $state('');
   skippedAvatarHostList = $state<string[]>([]);
 
   // The saved settings as the server last sent them, and the setup facts
@@ -120,9 +112,7 @@ export class ConnectionsForm {
   fields(): ConnectionFields {
     return {
       githubToken: this.githubToken,
-      githubUsername: this.githubUsername,
       forgejoUrl: this.forgejoUrl,
-      forgejoUsername: this.forgejoUsername,
     };
   }
 
@@ -182,10 +172,7 @@ export class ConnectionsForm {
   // late.
   load(data: SettingsResponse) {
     this.savedSettings = data;
-    if (!this.githubUsername) this.githubUsername = data.githubUsername || '';
     if (!this.forgejoUrl) this.forgejoUrl = data.forgejoUrl || '';
-    if (!this.forgejoUsername)
-      this.forgejoUsername = data.forgejoUsername || '';
     this.githubTokenSet = data.githubTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(data);
     this.#savedSnapshots = this.#loadedSnapshots(data);
@@ -264,8 +251,6 @@ export class ConnectionsForm {
     const fields = sent ? exceptTyped(answered, sent, this.fields()) : answered;
     this.savedSettings = after;
     this.githubToken = fields.githubToken ?? this.githubToken;
-    this.githubUsername = fields.githubUsername ?? this.githubUsername;
-    this.forgejoUsername = fields.forgejoUsername ?? this.forgejoUsername;
     this.forgejoUrl = fields.forgejoUrl ?? this.forgejoUrl;
     this.githubTokenSet = after.githubTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(after);
@@ -347,9 +332,7 @@ export class ConnectionsForm {
     return {
       connections: JSON.stringify({
         githubToken: '',
-        githubUsername: data.githubUsername || '',
         forgejoUrl: data.forgejoUrl || '',
-        forgejoUsername: data.forgejoUsername || '',
       } satisfies ConnectionFields),
     };
   }
@@ -369,9 +352,7 @@ export class ConnectionsForm {
       this.#savedSnapshots.connections || '{}',
     ) as Partial<ConnectionFields>;
     this.githubToken = saved.githubToken ?? '';
-    this.githubUsername = saved.githubUsername ?? '';
     this.forgejoUrl = saved.forgejoUrl ?? '';
-    this.forgejoUsername = saved.forgejoUsername ?? '';
     this.fieldErrors = this.#behaviourErrors();
     this.status = '';
     this.statusKind = '';
@@ -420,9 +401,7 @@ export class ConnectionsForm {
     const sent = { fields: this.fields() };
     const body = {
       githubToken: this.githubToken,
-      githubUsername: this.githubUsername.trim(),
       forgejoUrl: this.forgejoUrl.trim(),
-      forgejoUsername: this.forgejoUsername.trim(),
     } satisfies Schema<'SettingsRequest'>;
     this.fieldErrors = this.#behaviourErrors();
 

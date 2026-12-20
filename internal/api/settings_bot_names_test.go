@@ -138,8 +138,8 @@ func TestSettingsPut_RefusesTwoNewValuesThatDifferAndKeepsTheSavedOnes(t *testin
 	t.Parallel()
 
 	for name, tc := range map[string]struct{ body, field string }{
-		"label":   {`{"botRebaseLabel":"a","renovateRebaseLabel":"b","githubUsername":"changed"}`, "botRebaseLabel"},
-		"authors": {`{"botAuthors":["a"],"renovateAuthors":["b"],"githubUsername":"changed"}`, "botAuthors"},
+		"label":   {`{"botRebaseLabel":"a","renovateRebaseLabel":"b"}`, "botRebaseLabel"},
+		"authors": {`{"botAuthors":["a"],"renovateAuthors":["b"]}`, "botAuthors"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

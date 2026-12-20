@@ -14,9 +14,7 @@ const settings = {
   githubLogin: 'octo-demo',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 };
 
@@ -72,7 +70,7 @@ test('not installed: install is the next step, under a warning, as the solid but
   await expect
     .element(screen.getByRole('note'))
     .toMatchTextContent(
-      /The app is not installed yet\.\s+Until it is, the board sees public repositories only\./,
+      /The app is not installed yet\.\s+Until it is, the board reads with your account\./,
     );
   const install = screen.getByRole('link', {
     name: 'Install the app on GitHub',

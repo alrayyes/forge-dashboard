@@ -37,7 +37,7 @@ var linkedSources = map[dashboard.Forge]func(*testing.T, *httptest.Server, *pair
 		t.Helper()
 		conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
 
-		return buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoUsername: "alice"})
+		return buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoAccount: "alice"})
 	},
 	dashboard.ForgeGitHub: func(t *testing.T, srv *httptest.Server, store *pairStore) []dashboard.Source {
 		t.Helper()

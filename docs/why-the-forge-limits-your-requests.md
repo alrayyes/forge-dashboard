@@ -35,8 +35,6 @@ apply to GitHub only.
 - **Refreshing often.** Each full refresh spends budget. `REFRESH_INTERVAL` sets
   how often it runs. While every tracked repository has a healthy webhook, the
   wait is four times longer.
-- **Only a username.** Without a credential GitHub counts requests per address,
-  and allows only 60 an hour. That suits a few repositories at most.
 
 A GitHub App installation has a budget of its own, apart from your account and
 other tools, so the polling, the largest cost, no longer draws on a shared one.

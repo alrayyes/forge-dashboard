@@ -125,7 +125,7 @@ func TestFilterStatePut_DoesNotDisturbAlreadySavedSettings(t *testing.T) {
 
 	srv := newTestServer(t)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-	putSettings := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"octocat"}`, sessionCookie)
+	putSettings := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"renovateRebaseLabel":"octocat"}`, sessionCookie)
 	_ = putSettings.Body.Close()
 	require.Equal(t, http.StatusOK, putSettings.StatusCode)
 

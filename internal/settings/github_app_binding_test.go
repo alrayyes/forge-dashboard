@@ -172,7 +172,7 @@ func TestStore_ReconcileGitHubApp_ADifferentAppForgetsTheOldOnesGrantsAndKeepsTh
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{"gh-pasted", "octocat"}, [2]string{got.GitHubToken, got.GitHubUsername}, "the pasted token stays")
+	assert.Equal(t, "gh-pasted", got.GitHubToken, "the pasted token stays")
 
 	result, err = store.ReconcileGitHubApp(t.Context(), 222)
 	require.NoError(t, err)

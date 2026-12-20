@@ -464,7 +464,7 @@ func TestGitHubConnectionsDelete_DeletesThePairAndLeavesForgejoAlone(t *testing.
 
 	c := newGHConnFixture(t, true)
 	c.connect(t)
-	resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubUsername":"octocat","forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, c.cookie)
+	resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://git.example.com"}`, c.cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -472,9 +472,7 @@ func TestGitHubConnectionsDelete_DeletesThePairAndLeavesForgejoAlone(t *testing.
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.GitHubOAuthConnected)
-	assert.Empty(t, got.GitHubUsername)
 	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
-	assert.Equal(t, "alice", got.ForgejoUsername)
 	assert.Zero(t, c.rows(t))
 	assert.Equal(t, http.StatusNoContent, ghDisconnect(t, c), "nothing to disconnect is still fine")
 }

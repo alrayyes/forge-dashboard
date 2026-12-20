@@ -7,7 +7,6 @@ signed in. Pick the way that fits what you want the board to read.
 | ---------------- | ---------------------------------- | ------------------------------------------------------------ |
 | Linked account   | Your repositories, through the App | Sign-in through the App, set by operator                     |
 | App installation | The installation's repositories    | A GitHub App ([setup](create-a-github-app-from-settings.md)) |
-| Username only    | That account's public repositories | Nothing                                                      |
 
 The card also has a field headed **Token for Dependabot commands**. It reads
 nothing. See [its section](#token-for-dependabot-commands).
@@ -36,13 +35,6 @@ With a GitHub App, a comment goes out as the App, and Dependabot ignores
 commands from an App. Save a personal access token here and **Rebase** and
 **Recreate** post as you instead. The field's own "What does this token need?"
 help lists the scopes. Leave it blank on save to keep the one already saved.
-
-## Username only
-
-You see that account's public repositories, the same
-data anyone gets on GitHub. GitHub allows far fewer unauthenticated requests
-(see [Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
-so this works only for an account small enough to fit that budget.
 
 ## Sign in again
 

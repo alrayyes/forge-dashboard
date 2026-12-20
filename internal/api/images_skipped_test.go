@@ -172,7 +172,7 @@ func TestSettings_SkippedAvatarHosts_EveryReadOfTheSettingsAgrees(t *testing.T) 
 	refuseAvatar(t, srv, cookie, "forgejo", "http://gravatar.example/a.png", "avatar")
 	want := []any{"gravatar.example"}
 
-	status, saved := putSettings(t, srv, `{"forgejoUrl":"`+getSettings(t, srv, cookie).ForgejoURL+`","forgejoUsername":"someone"}`, cookie)
+	status, saved := putSettings(t, srv, `{"forgejoUrl":"`+getSettings(t, srv, cookie).ForgejoURL+`"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	_, _, summary := getSettingsSummary(t, srv, cookie)
 

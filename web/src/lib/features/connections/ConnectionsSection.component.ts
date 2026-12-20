@@ -19,10 +19,8 @@ const settings = {
   githubTokenSet: false,
   githubAppConfigured: false,
   githubAppInstalled: false,
-  githubUsername: 'octo',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: 'https://forge.example',
 } as unknown as Schema<'SettingsResponse'>;
 
@@ -66,9 +64,9 @@ test('shows no Save bar until a field differs from what is saved', async () => {
   await expect
     .element(page.getByRole('button', { name: 'Save' }))
     .not.toBeInTheDocument();
-  await userEvent.fill(byId('forgejo-username'), 'ryan');
+  await userEvent.fill(byId('forgejo-url'), 'ryan');
   await expect
-    .element(page.getByText('Unsaved changes: Forgejo username'))
+    .element(page.getByText('Unsaved changes: Instance URL'))
     .toBeVisible();
   expect(form.unsaved).toBe(true);
 });
@@ -79,9 +77,11 @@ test('Discard puts the fields back as saved and sends nothing', async () => {
     { match: /^\/api\/v1\/settings/, onCall: (b) => sent.push(b) },
   ]);
   await show(form);
-  await userEvent.fill(byId('github-username'), 'changed');
+  await userEvent.fill(byId('forgejo-url'), 'changed');
   await userEvent.click(page.getByRole('button', { name: 'Discard' }));
-  await expect.element(byId('github-username')).toHaveValue('octo');
+  await expect
+    .element(byId('forgejo-url'))
+    .toHaveValue('https://forge.example');
   expect(form.unsaved).toBe(false);
   expect(sent).toEqual([]);
 });
@@ -91,19 +91,24 @@ test('Save sends the trimmed fields, then counts them as saved and says so', asy
   const { form } = open([
     {
       match: /^\/api\/v1\/settings/,
-      body: { ...settings, githubUsername: 'new', githubTokenSet: true },
+      body: {
+        ...settings,
+        forgejoUrl: 'https://new.example',
+        githubTokenSet: true,
+      },
       onCall: (b) => sent.push(b),
     },
   ]);
   await show(form);
-  await userEvent.fill(byId('github-username'), '  new ');
+  await userEvent.fill(byId('forgejo-url'), '  https://new.example ');
   await userEvent.fill(page.getByLabelText(/^Personal access token/), 'tok');
   await userEvent.click(page.getByRole('button', { name: 'Save' }));
   await expect.element(page.getByText('Saved.')).toBeVisible();
   const body = JSON.parse(sent[0]);
-  expect(body.githubUsername).toBe('new');
+  expect(body).not.toHaveProperty('githubUsername');
+  expect(body).not.toHaveProperty('forgejoUsername');
   expect(body.githubToken).toBe('tok');
-  expect(body.forgejoUrl).toBe('https://forge.example');
+  expect(body.forgejoUrl).toBe('https://new.example');
   // The token never comes back, and the badge says it took.
   expect(form.githubToken).toBe('');
   expect(form.githubTokenSet).toBe(true);
@@ -137,7 +142,7 @@ test('a refusal keeps a Behaviour error that was showing, and a good Save keeps 
   const { form } = open([{ match: /^\/api\/v1\/settings/, body: settings }]);
   form.fieldErrors = { botRebaseLabel: 'too long' };
   await show(form);
-  await userEvent.fill(byId('forgejo-username'), 'x');
+  await userEvent.fill(byId('forgejo-url'), 'https://x.example');
   await userEvent.click(page.getByRole('button', { name: 'Save' }));
   await expect.element(page.getByText('Saved.')).toBeVisible();
   expect(form.fieldErrors).toEqual({ botRebaseLabel: 'too long' });
@@ -148,7 +153,7 @@ test('a failed Save says what the server said when it names no field', async () 
     { match: /^\/api\/v1\/settings/, status: 500, body: { error: 'boom' } },
   ]);
   await show(form);
-  await userEvent.fill(byId('forgejo-username'), 'x');
+  await userEvent.fill(byId('forgejo-url'), 'https://x.example');
   await userEvent.click(page.getByRole('button', { name: 'Save' }));
   await expect.element(page.getByText('boom')).toBeVisible();
   expect(form.statusKind).toBe('error');
@@ -162,7 +167,7 @@ test('nothing is sent while the first read has not landed', async () => {
     { loaded: false },
   );
   await show(form);
-  form.forgejoUsername = 'x';
+  form.forgejoUrl = 'https://x.example';
   await form.save(new SubmitEvent('submit'));
   expect(sent).toEqual([]);
 });

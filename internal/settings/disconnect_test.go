@@ -15,8 +15,8 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 
 	store, db := newTokenStore(t)
 	creds := settings.Credentials{
-		GitHubToken: "gh-pasted", GitHubUsername: "octocat",
-		ForgejoURL: "https://git.example.com", ForgejoUsername: "alice",
+		GitHubToken: "gh-pasted",
+		ForgejoURL:  "https://git.example.com", ForgejoAccount: "alice",
 		RenovateRebaseLabel: "kept",
 	}
 	require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
@@ -43,7 +43,6 @@ func TestStore_DisconnectForge_GitHub_RemovesEverythingSavedForIt(t *testing.T) 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, got.GitHubToken, "the pasted token")
-	assert.Empty(t, got.GitHubUsername, "the username")
 	assert.Empty(t, got.GitHubAppInstallationIDs, "the installations reads would use")
 
 	rows, err := store.Installations(t.Context())
@@ -64,7 +63,7 @@ func TestStore_DisconnectForge_GitHub_LeavesForgejoAndTheRestAlone(t *testing.T)
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, [2]string{"https://git.example.com", "alice"},
-		[2]string{got.ForgejoURL, got.ForgejoUsername})
+		[2]string{got.ForgejoURL, got.ForgejoAccount})
 	assert.Equal(t, [2]string{"hook-token", "hook-secret"}, [2]string{got.WebhookToken, got.WebhookSecret})
 	assert.Equal(t, "kept", got.RenovateRebaseLabel)
 
@@ -85,7 +84,7 @@ func TestStore_DisconnectForge_Forgejo_RemovesEverythingSavedForIt(t *testing.T)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{}, [2]string{got.ForgejoURL, got.ForgejoUsername})
+	assert.Equal(t, [2]string{}, [2]string{got.ForgejoURL, got.ForgejoAccount})
 
 	linked, err := store.HasOAuthToken(t.Context(), "forgejo")
 	require.NoError(t, err)
@@ -104,7 +103,7 @@ func TestStore_DisconnectForge_Forgejo_LeavesGitHubAlone(t *testing.T) {
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{"gh-pasted", "octocat"}, [2]string{got.GitHubToken, got.GitHubUsername})
+	assert.Equal(t, "gh-pasted", got.GitHubToken)
 	assert.Equal(t, []int64{1}, got.GitHubAppInstallationIDs)
 	assert.Equal(t, "hook-token", got.WebhookToken)
 

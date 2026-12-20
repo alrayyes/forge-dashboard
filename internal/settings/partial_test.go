@@ -54,7 +54,7 @@ func TestStore_ASaveOfOneSettingLeavesEveryOtherColumnAsStored(t *testing.T) {
 		"the timezone": {"timezone", func(ctx context.Context, s *settings.Store) error {
 			return s.SetTimezone(ctx, "Europe/Amsterdam")
 		}},
-		"a Forgejo sign-in on the saved instance": {"forgejo_username", func(ctx context.Context, s *settings.Store) error {
+		"a Forgejo sign-in on the saved instance": {"forgejo_account", func(ctx context.Context, s *settings.Store) error {
 			return s.SaveForgejoLink(ctx, settings.ForgejoLink{
 				Instance: "https://git.example.com", Account: "carol", Token: sampleToken(),
 			})
@@ -128,7 +128,7 @@ func TestStore_Update_ARefusedChangeSavesNothing(t *testing.T) {
 
 	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, error) {
 		assert.True(t, linked)
-		saved.GitHubUsername = "someone-else"
+		saved.GitHubToken = "someone-else"
 
 		return saved, refused
 	})

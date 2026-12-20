@@ -134,9 +134,9 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
       await page.goto('/settings.html#connections');
       await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
       await expect(page.locator('#connections-save-bar')).toHaveCount(0);
-      await page.locator('#github-username').fill('bar-user');
+      await page.locator('#forgejo-url').fill('bar-user');
       const bar = page.locator('#connections-save-bar');
-      await expect(bar).toContainText('GitHub username');
+      await expect(bar).toContainText('Instance URL');
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         const results = await new AxeBuilder({ page }).analyze();
@@ -150,9 +150,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
       }
       await page.getByRole('button', { name: 'Discard' }).click();
       await expect(bar).toHaveCount(0);
-      await expect(page.locator('#github-username')).not.toHaveValue(
-        'bar-user',
-      );
+      await expect(page.locator('#forgejo-url')).not.toHaveValue('bar-user');
     });
   });
 
@@ -225,7 +223,7 @@ for (const width of [320, 390, 421, 760]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/settings.html#connections');
     await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-    await page.locator('#github-username').fill('typed-not-saved');
+    await page.locator('#forgejo-url').fill('typed-not-saved');
     const bar = page.locator('#connections-save-bar');
     await expect(bar).toBeVisible();
     await expect(bar).toBeInViewport({ ratio: 1 });
@@ -254,7 +252,7 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
   await page.setViewportSize({ width: 390, height: 320 });
   await page.goto('/settings.html#connections');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-  await page.locator('#github-username').fill('typed-not-saved');
+  await page.locator('#forgejo-url').fill('typed-not-saved');
   const bar = page.locator('#connections-save-bar');
   await expect(bar).toBeVisible();
   // The page's scroll padding takes the bar's height from a custom property
@@ -275,8 +273,13 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
   // The field just below the fold, the one before it focused: Tab scrolls
   // the next field in from below.
   await page.evaluate(() => {
-    const next = document.querySelector<HTMLElement>('#forgejo-username');
-    const prev = document.querySelector<HTMLElement>('#forgejo-url');
+    const next = document.querySelector<HTMLElement>('#forgejo-url');
+    const focusable = [
+      ...document.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), summary',
+      ),
+    ].filter((el) => el.checkVisibility());
+    const prev = next ? focusable[focusable.indexOf(next) - 1] : null;
     if (!next || !prev) throw new Error('fields missing');
     prev.focus({ preventScroll: true });
     // Leave the field straddling the padded edge: its top inside the

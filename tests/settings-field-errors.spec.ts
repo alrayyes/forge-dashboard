@@ -42,18 +42,17 @@ test('another Connections field gets the same wiring', {
   tag: '@smoke',
 }, async ({ page }) => {
   await page.goto('/settings.html#connections');
-  await page.locator('#forgejo-url').fill('https://git.example.com');
-  const input = page.locator('#forgejo-username');
-  await input.fill('x'.repeat(65));
+  const input = page.locator('#github-token');
+  await input.fill('x'.repeat(5000));
   await page.locator('#save-connections-button').click();
 
-  const error = page.locator('#forgejo-username-error');
+  const error = page.locator('#github-token-error');
   await expect(error).toBeVisible();
-  await expect(error).toContainText('Forgejo username is too long');
+  await expect(error).toContainText('is too long');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
   expect(
     ((await input.getAttribute('aria-describedby')) ?? '').split(/\s+/),
-  ).toContain('forgejo-username-error');
+  ).toContain('github-token-error');
 });
 
 test('a Behaviour field gets the same wiring', { tag: '@smoke' }, async ({

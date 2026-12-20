@@ -17,10 +17,8 @@ const nothing = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 };
 
@@ -29,7 +27,7 @@ const signedIn = {
   githubOAuthConnected: true,
   githubLogin: 'octo-demo',
   forgejoOAuthConnected: true,
-  forgejoUsername: 'octo-demo',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
 
@@ -133,7 +131,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
   const kept =
     forge === 'GitHub'
       ? { githubTokenSet: true }
-      : { forgejoUsername: 'octo-demo' };
+      : { forgejoUrl: 'https://git.example.com' };
 
   test(`${forge}: Disconnect is there only when something is saved`, async () => {
     const { screen } = await card(forge, nothing);

@@ -11,7 +11,7 @@ import type { Schema } from '../../data/api.js';
 import ConnectionsCards from './ConnectionsCards.svelte';
 
 // The two Connections cards as the Settings page draws them: the token and
-// username fields, their badges, hints and refusals. The sign-in area inside
+// address fields, their badges, hints and refusals. The sign-in area inside
 // each card is connections.component.ts; here it is only that it is mounted.
 
 const settings = {
@@ -20,10 +20,8 @@ const settings = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 } as unknown as Schema<'SettingsResponse'>;
 
@@ -36,9 +34,7 @@ afterEach(() => {
 const base = {
   githubToken: '',
   githubTokenShown: false,
-  githubUsername: '',
   forgejoUrl: '',
-  forgejoUsername: '',
   savedSettings: null,
   setupFacts: null,
   setupFactsFailed: false,
@@ -63,7 +59,7 @@ const base = {
   ondisconnected: () => {},
 };
 
-test("asks for one token, GitHub's, beside the username fields", async () => {
+test("asks for one token, GitHub's, and no username on either forge", async () => {
   await render(ConnectionsCards, base);
   await expect
     .element(page.getByRole('heading', { name: 'GitHub', level: 2 }))
@@ -78,6 +74,7 @@ test("asks for one token, GitHub's, beside the username fields", async () => {
   await expect
     .element(page.getByLabelText(/^API token/))
     .not.toBeInTheDocument();
+  await expect.element(page.getByLabelText(/Username/)).not.toBeInTheDocument();
   await expect
     .element(page.getByLabelText(/installation ID/))
     .not.toBeInTheDocument();
@@ -160,9 +157,7 @@ function bound(initial: Record<string, string | boolean> = {}) {
   const values: Record<string, string | boolean> = {
     githubToken: '',
     githubTokenShown: false,
-    githubUsername: '',
     forgejoUrl: '',
-    forgejoUsername: '',
     ...initial,
   };
   const props: Record<string, unknown> = { ...base };
@@ -185,14 +180,10 @@ test('writes what is typed back to the page, field by field', async () => {
     page.getByLabelText(/^Personal access token/),
     'ghp_demo',
   );
-  await userEvent.fill(page.getByLabelText(/^Username/).first(), 'octo-demo');
   await userEvent.fill(page.getByLabelText('Instance URL'), 'git.example.com');
-  await userEvent.fill(page.getByLabelText(/^Username/).nth(1), 'fj-demo');
   expect(values).toMatchObject({
     githubToken: 'ghp_demo',
-    githubUsername: 'octo-demo',
     forgejoUrl: 'git.example.com',
-    forgejoUsername: 'fj-demo',
   });
 });
 
@@ -231,14 +222,14 @@ test('hides the Configured badge until a token is saved', async () => {
 test('ties each field to its hint, the refusal when there is one, and the avatar note', async () => {
   await render(ConnectionsCards, {
     ...base,
-    fieldErrors: { githubUsername: 'Not a username' },
+    fieldErrors: { githubToken: 'Not a token' },
     skippedAvatarHostList: ['avatars.example.com'],
   });
   await expect
-    .element(page.getByLabelText(/^Username/).first())
+    .element(page.getByLabelText(/^Personal access token/))
     .toHaveAttribute(
       'aria-describedby',
-      'github-username-hint github-username-error',
+      'github-token-hint github-token-error',
     );
   await expect
     .element(page.getByLabelText('Instance URL'))
@@ -255,7 +246,7 @@ const connected = {
   githubLogin: 'octo-demo',
   forgejoOAuthConfigured: true,
   forgejoOAuthConnected: true,
-  forgejoUsername: 'octo-demo',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 } as unknown as Schema<'SettingsResponse'>;
 

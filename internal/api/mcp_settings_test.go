@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const seededSettings = `{"githubToken":"ghp_secret_value","githubUsername":"ryan","forgejoUrl":"https://git.example.com",` +
-	`"forgejoUsername":"ryan","renovateAuthors":["renovate"],"ignoredTitles":["^Weekly"]}`
+const seededSettings = `{"githubToken":"ghp_secret_value","forgejoUrl":"https://git.example.com",` +
+	`"renovateAuthors":["renovate"],"ignoredTitles":["^Weekly"]}`
 
 func callSettingsTool(t *testing.T, srvURL string, cookie *http.Cookie) *mcp.CallToolResult {
 	t.Helper()
@@ -135,7 +135,8 @@ func TestMCP_GetSettings_EmptySettingsAreListsNotNull(t *testing.T) {
 	assert.Equal(t, []any{}, content["ignoredTitles"])
 	assert.Equal(t, []any{}, content["renovateAuthors"])
 	assert.Equal(t, false, content["githubTokenSet"])
-	assert.Empty(t, content["githubUsername"])
+	assert.NotContains(t, content, "githubUsername")
+	assert.NotContains(t, content, "forgejoUsername")
 }
 
 func TestMCP_GetSettings_ValidatesAgainstItsOutputSchema(t *testing.T) {

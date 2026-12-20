@@ -19,10 +19,8 @@ Repositories names the missing one.
 - The dashboard reads your admin rights from the `permissions` Forgejo sends
   with each repo. If that's missing, which is rare, the reason says Forgejo
   didn't report your access.
-- With only a Forgejo username, the dashboard lists your public repos as an
-  anonymous caller, so it sees no admin rights on any of them. Link your
-  account under Settings, Connections. A row that still says it needs admin
-  access then means the account isn't an admin there.
+- A row that says it needs admin access means the linked account isn't an
+  admin there.
 
 ## When a repo is skipped
 
