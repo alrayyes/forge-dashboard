@@ -51,7 +51,7 @@ func secretClient(t *testing.T, handler http.HandlerFunc) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestReadSecretAlerts_AsksForNoSecretAndKeepsNone(t *testing.T) {

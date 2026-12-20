@@ -255,6 +255,8 @@ func addOAuthStatus(ctx context.Context, w http.ResponseWriter, deps Deps, resp 
 	resp.ForgejoOAuthConnected = connected
 	if !connected {
 		resp.ForgejoLogin = ""
+		// Nothing is read from a kept address, so nothing is being skipped.
+		resp.ForgejoSkippedAvatarHosts = []string{}
 	}
 	resp.GitHubOAuthConfigured = deps.GitHubOAuth.Configured()
 	resp.GitHubOAuthConnected = githubConnected

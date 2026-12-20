@@ -43,7 +43,7 @@ func mergeHeadForge(t *testing.T, mergeStatus int, head string, sent *map[string
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestMergePullRequest_ExpectedHead_IsSentAsHeadCommitID(t *testing.T) {

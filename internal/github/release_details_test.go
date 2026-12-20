@@ -38,7 +38,7 @@ func TestGetReleaseDetails_ReadsTheReleaseByTagInOneQuery(t *testing.T) {
 		"updatedAt":      "2026-10-01T10:00:00Z",
 		"reactionGroups": []map[string]any{reactionGroup("THUMBS_UP", 2, "demo-a", "demo-b")},
 	}, &queries)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	got, err := client.GetReleaseDetails(t.Context(), "a", "b", "v1.2.3")
 
@@ -64,7 +64,7 @@ func TestGetReleaseDetails_NotPublishedIsNotFound(t *testing.T) {
 			t.Parallel()
 
 			srv := releaseServer(t, release, nil)
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 
 			_, err := client.GetReleaseDetails(t.Context(), "a", "b", "v2")
 
@@ -79,7 +79,7 @@ func TestGetReleaseDetails_NoSuchRelease_IsNotFound(t *testing.T) {
 	t.Parallel()
 
 	srv := releaseServer(t, nil, nil)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.GetReleaseDetails(t.Context(), "a", "b", "v9")
 

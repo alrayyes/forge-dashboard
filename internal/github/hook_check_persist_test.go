@@ -75,7 +75,7 @@ func (m *memHookChecks) saveCount() int {
 }
 
 func newCheckingClient(url string, store dashboard.HookCheckStore, credential string) *github.Client {
-	client := github.NewClient("test-token", "", url)
+	client := github.NewClient("test-token", url)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	client.SetStats(apistats.New(), credential)
 	client.SetHookCheckStore(store)

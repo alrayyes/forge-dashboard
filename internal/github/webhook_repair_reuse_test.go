@@ -115,7 +115,7 @@ func newFakeHooks(t *testing.T, active bool, events []string) *fakeHooks {
 func (f *fakeHooks) probedClient(t *testing.T) *github.Client {
 	t.Helper()
 
-	client := github.NewClient("test-token", "", f.srv.URL)
+	client := github.NewClient("test-token", f.srv.URL)
 	client.SetWebhookPath(repairPath)
 	client.Fetch(t.Context())
 	require.EqualValues(t, 1, f.lists.Load(), "the probe reads the hooks once")
@@ -153,7 +153,7 @@ func TestUpgradeWebhook_NoProbeYet_ListsOnceAndRepairs(t *testing.T) {
 	t.Parallel()
 
 	f := newFakeHooks(t, false, allHookEvents)
-	client := github.NewClient("test-token", "", f.srv.URL)
+	client := github.NewClient("test-token", f.srv.URL)
 	client.SetWebhookPath(repairPath)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", repairTarget, "sekret")

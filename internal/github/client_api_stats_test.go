@@ -35,7 +35,7 @@ func TestSetStats_GraphQLCallIsCountedWithItsCostUnderKindAndRepo(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	counters := apistats.New()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetStats(counters, "token:abcd")
 
 	ctx := apistats.WithRepo(apistats.WithKind(context.Background(), apistats.KindScopedWebhook), "alrayyes/a")
@@ -63,7 +63,7 @@ func TestSetStats_AnswerFromTheETagCacheIsCountedAsNotModified(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	counters := apistats.New()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetStats(counters, "token:abcd")
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
@@ -85,7 +85,7 @@ func TestClientWithoutStats_StillWorks(t *testing.T) {
 		writeJSON(t, w, []map[string]any{})
 	}))
 	defer srv.Close()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetStats(nil, "token:abcd")
 
 	_, err := client.HasWebhook(t.Context(), "alrayyes", "a")

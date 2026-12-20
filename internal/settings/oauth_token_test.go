@@ -233,20 +233,4 @@ func TestStore_OAuthNeedsSignIn(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, got)
 	})
-
-	t.Run("a database from before the column reads as not needed", func(t *testing.T) {
-		t.Parallel()
-
-		store, db := newTokenStore(t)
-		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
-		_, err := db.ExecContext(t.Context(), `ALTER TABLE oauth_tokens DROP COLUMN needs_sign_in`)
-		require.NoError(t, err)
-
-		require.NoError(t, store.Init(t.Context()), "the first start after the upgrade adds the column")
-		require.NoError(t, store.Init(t.Context()), "and a second start leaves it alone")
-
-		got, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
-		require.NoError(t, err)
-		assert.False(t, got)
-	})
 }

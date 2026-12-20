@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -18,6 +19,32 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
+
+// imageCredentials reads the saved settings, keeping only the instances images
+// may be read from. A user with none saved gets the zero settings.
+func imageCredentials(ctx context.Context, deps Deps) (settings.Credentials, error) {
+	creds, err := deps.SettingsStore.Get(ctx)
+	if err != nil && !errors.Is(err, settings.ErrNotFound) {
+		return settings.Credentials{}, fmt.Errorf("api: load settings for an image: %w", err)
+	}
+
+	return readableInstances(ctx, deps, creds)
+}
+
+// readableInstances blanks the saved Forgejo address when no account is linked.
+// It is kept after a disconnect only to fill in the sign-in form, so nothing is
+// read from it.
+func readableInstances(ctx context.Context, deps Deps, creds settings.Credentials) (settings.Credentials, error) {
+	linked, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
+	if err != nil {
+		return creds, fmt.Errorf("api: read the link: %w", err)
+	}
+	if !linked {
+		creds.ForgejoURL = ""
+	}
+
+	return creds, nil
+}
 
 // imageProxyFor builds the proxy for one forge from what its capabilities say.
 // A forge that names fixed hosts is reached on those, over https and without
@@ -51,20 +78,16 @@ func imageProxyForCapabilities(ctx context.Context, deps Deps, forge string, cap
 	return imageproxy.New(imageproxy.Config{
 		Hosts:      []string{u.Host},
 		Scheme:     u.Scheme,
-		Token:      instanceImageToken(ctx, deps, inst),
+		Token:      instanceImageToken(ctx, deps, inst.URL),
 		TokenHost:  u.Host,
 		AllowLocal: true,
 	}), nil
 }
 
-// instanceImageToken is the token saved with inst, or else the linked Forgejo
-// account's when it was granted by that instance. It is "" with neither, and the
-// instance still serves what is public.
-func instanceImageToken(ctx context.Context, deps Deps, inst settings.Instance) string {
-	if inst.Token != "" {
-		return inst.Token
-	}
-	bearer, linked := deps.ForgejoOAuth.Bearer(ctx, inst.URL)
+// instanceImageToken is the linked Forgejo account's token when instanceURL
+// granted it. It is "" otherwise, and the instance still serves what is public.
+func instanceImageToken(ctx context.Context, deps Deps, instanceURL string) string {
+	bearer, linked := deps.ForgejoOAuth.Bearer(ctx, instanceURL)
 	if !linked {
 		return ""
 	}
@@ -259,8 +282,8 @@ func handleImage(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		creds, err := deps.SettingsStore.Get(r.Context())
-		if err != nil && !errors.Is(err, settings.ErrNotFound) {
+		creds, err := imageCredentials(r.Context(), deps)
+		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not load settings"))
 
 			return

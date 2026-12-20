@@ -332,7 +332,7 @@ func TestAppClient_DependabotCommandsBlockedReason_WithPersonalToken_IsEmpty(t *
 func TestPATClient_DependabotCommandsBlockedReason_IsEmpty(t *testing.T) {
 	t.Parallel()
 
-	var blocker dependabotBlocker = github.NewClient("pat-value", "", "")
+	var blocker dependabotBlocker = github.NewClient("pat-value", "")
 
 	assert.Empty(t, blocker.DependabotCommandsBlockedReason())
 }
@@ -871,7 +871,7 @@ func TestClient_EnsureWebhook_TokenClientRefused_AddsNoAppPermissionMessage(t *t
 	t.Parallel()
 
 	srv := hookWriteServer(t, http.StatusOK, http.StatusForbidden, "Resource not accessible by integration")
-	client := github.NewClient("pat-value", "", srv.URL)
+	client := github.NewClient("pat-value", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "repo-one", "https://dash.example/api/webhooks/github/t", "s")
 
@@ -961,7 +961,7 @@ func TestClient_EditRefused_NamesThePermissionOnlyForAnApp(t *testing.T) {
 			t.Parallel()
 
 			srv := patchRefusedServer(t)
-			client := github.NewClient("pat-value", "", srv.URL)
+			client := github.NewClient("pat-value", srv.URL)
 
 			clientErr, ok := errors.AsType[*dashboard.ClientError](call(client))
 

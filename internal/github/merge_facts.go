@@ -15,7 +15,7 @@ const linearHistoryTTL = time.Hour
 
 // graphqlMergeSettings is the repo's own settings for a merge, asked for by
 // every read of a pull request (scalars, so no nodes are added). Each is nil in a reply that
-// didn't carry it (the public REST listing), which leaves the fact unsaid.
+// didn't carry it (a reply without them), which leaves the fact unsaid.
 type graphqlMergeSettings struct {
 	MergeCommitAllowed  *bool `json:"mergeCommitAllowed"`
 	SquashMergeAllowed  *bool `json:"squashMergeAllowed"`

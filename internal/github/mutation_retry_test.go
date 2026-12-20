@@ -76,7 +76,7 @@ func TestAutoMergeMutations_AFailedReplyIsNotSentAgain(t *testing.T) {
 
 				url, sent := mutationServer(t, mutation, reply)
 
-				require.Error(t, run(t, github.NewClient("token", "", url)))
+				require.Error(t, run(t, github.NewClient("token", url)))
 				assert.EqualValues(t, 1, sent.Load())
 			})
 		}

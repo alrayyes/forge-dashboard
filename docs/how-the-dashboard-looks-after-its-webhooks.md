@@ -5,17 +5,17 @@ dashboard. You never copy a URL or secret into a forge.
 
 ## What it fixes on its own
 
-- **A repo with no hook** that the token can administer gets one after the next
-  refresh, with the current event list. An existing hook of the dashboard's is
-  edited, never duplicated.
+- **A repo with no hook** that the dashboard can administer gets one after the
+  next refresh, with the current event list. An existing hook of the
+  dashboard's is edited, never duplicated.
 - **A hook that's switched off or lacks an event** is edited in place. The
   dashboard lists each hooked repo's hooks at most once an hour, so a hook
   switched off later is back on within the hour, with no restart.
 - **A changed secret** is rewritten on each hook the dashboard made, never on a
   second hook. The dashboard keeps a fingerprint of the secret it last wrote and
   compares it. It can't read a secret back from the forge.
-- **A repo the token can't administer**, an unreachable or rate-limited forge
-  and a repo the forge refuses are skipped without failing the refresh. A
+- **A repo the dashboard can't administer**, an unreachable or rate-limited
+  forge and a repo the forge refuses are skipped without failing the refresh. A
   refused repo is tried again after an hour.
 - **A public address a forge can't reach** gets no hook, because it would never
   fire. See [Why a repo has no webhook](why-a-repo-has-no-webhook.md).

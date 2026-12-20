@@ -68,7 +68,7 @@ func TestListChecks_CarriesTheJobTimes(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 1)
@@ -98,7 +98,7 @@ func TestListChecks_SaysWhatAQueuedJobWaitsFor(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 3)

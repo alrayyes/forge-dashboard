@@ -70,7 +70,7 @@ func (s *rerunServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestRerunFailedChecks_RerunsOnlyTheFailedJobsOfTheFailedRuns(t *testing.T) {
@@ -202,7 +202,7 @@ func TestRerunFailedChecks_PullRequestLookupFails_ReturnsTheError(t *testing.T) 
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok, "want a ClientError, got %v", err)

@@ -37,7 +37,6 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/osv"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
-	"github.com/alrayyes/forge-dashboard/internal/singleuser"
 	"github.com/go-webauthn/webauthn/webauthn"
 	_ "modernc.org/sqlite"
 )
@@ -394,8 +393,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-
-	cleanUpForSingleUser(ctx, db)
 
 	keepGitHubAnswersAcrossRestarts(settingsStore)
 
@@ -923,7 +920,7 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 		return nil
 	}
 
-	client := forgejo.NewClient(c.ForgejoURL, "", "", d.recorder)
+	client := forgejo.NewClient(c.ForgejoURL, "", d.recorder)
 	client.SetBearerSource(bearer)
 	credential := apistats.TokenCredential("oauth")
 	if c.ForgejoAccount != "" {
@@ -1036,48 +1033,38 @@ func databasePath() string {
 	return envOr("DB_PATH", "/data/forge-dashboard.db")
 }
 
-// migrationSteps are every schema step, in the order they ran in the release
-// that added each. A step's position is its version number, so an entry is
-// only ever appended.
-func migrationSteps(log *slog.Logger) []dbmigrate.Step {
-	steps := append(settings.MigrationSteps(log), auth.MigrationSteps(log)...)
+// oldestUpgradable is the oldest release whose database this one opens.
+const oldestUpgradable = "v20.0.0"
 
-	steps = append(steps, settings.InstallationMigrationSteps(log)...)
+// migrationSteps are every schema step. A step's position is its version
+// number, so an entry is only ever appended and a number is never reused. The
+// first five ran in releases up to oldestUpgradable and are empty slots now.
+func migrationSteps() []dbmigrate.Step {
+	removed := dbmigrate.Removed(oldestUpgradable)
 
-	steps = append(steps, settings.PastedCredentialMigrationSteps(log)...)
-
-	return append(steps, settings.UsernameMigrationSteps(log)...)
+	return []dbmigrate.Step{removed, removed, removed, removed, removed}
 }
 
 // openUpgradedDatabase opens the database and brings its schema up to date
 // before anything else touches it. The migration has to come first: a store's
 // Init creates tables in the current shape, and on an old database that would
-// sit next to the old tables the migration is about to rebuild. A fresh
-// database needs no migration and is stamped current. A failure stops the
-// start: the migration is atomic and took a backup, so the file is as it was,
-// and running on in the old shape would break every store.
+// sit next to tables of the old one. A fresh database needs no migration and is
+// stamped current. A database too old to upgrade is refused with nothing
+// written. A failure stops the start: a step is atomic and follows a backup, so
+// the file is as it was, and running on in the old shape would break every
+// store.
 func openUpgradedDatabase(ctx context.Context) (*sql.DB, error) {
 	db, err := openDatabase()
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	if _, err := dbmigrate.Run(ctx, db, databasePath(), migrationSteps(slog.Default()), slog.Default()); err != nil {
+	if _, err := dbmigrate.Run(ctx, db, databasePath(), migrationSteps(), slog.Default()); err != nil {
 		_ = db.Close()
 
 		return nil, fmt.Errorf("upgrade database: %w", err)
 	}
 
 	return db, nil
-}
-
-// cleanUpForSingleUser keeps the oldest user and deletes the rest, once. It
-// runs before the service starts, so no refresh loop ever exists for a user the
-// cleanup is about to remove. A failure leaves the database untouched and the
-// next start tries again, so it is logged and startup goes on.
-func cleanUpForSingleUser(ctx context.Context, db *sql.DB) {
-	if _, err := singleuser.Run(ctx, db, databasePath(), slog.Default()); err != nil {
-		slog.Error("single-user cleanup failed, nothing was deleted", "error", err)
-	}
 }
 
 // buildAuth wires up the WebAuthn relying party from the environment.
@@ -1104,30 +1091,14 @@ func buildAuth(ctx context.Context, db *sql.DB) (*auth.Service, *auth.Store, err
 	return auth.NewService(wa, store), store, nil
 }
 
-// buildStores opens the settings store on db and creates its tables. It also
-// drops the table dashboard sharing left behind.
+// buildStores opens the settings store on db and creates its tables.
 func buildStores(ctx context.Context, db *sql.DB) (*settings.Store, error) {
 	settingsStore, err := buildSettingsStore(ctx, db)
 	if err != nil {
 		return nil, fmt.Errorf("settings setup failed: %w", err)
 	}
 
-	if err := dropLegacyShares(ctx, db); err != nil {
-		return nil, err
-	}
-
 	return settingsStore, nil
-}
-
-// dropLegacyShares removes the shares table an instance created while
-// dashboard sharing existed. Nothing reads it any more. Safe to run on every
-// start: a database without the table is left alone.
-func dropLegacyShares(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `DROP TABLE IF EXISTS shares`); err != nil {
-		return fmt.Errorf("drop legacy shares table: %w", err)
-	}
-
-	return nil
 }
 
 // buildSettingsStore requires a real ENCRYPTION_KEY — a service about to

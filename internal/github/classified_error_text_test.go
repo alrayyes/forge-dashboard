@@ -19,7 +19,7 @@ func assertMappedHealthError(t *testing.T, result dashboard.Result, kind dashboa
 	require.False(t, result.Health.Reachable)
 	require.Equal(t, kind, result.Health.ErrorKind)
 	assert.Equal(t, dashboard.HumanizeForgeError(kind), result.Health.Error)
-	for _, leak := range append(leaks, "alrayyes", "127.0.0.1", "/graphql", "/users/") {
+	for _, leak := range append(leaks, "alrayyes", "127.0.0.1", "/graphql") {
 		assert.NotContains(t, result.Health.Error, leak)
 	}
 }
@@ -43,34 +43,25 @@ func TestFetch_ClassifiedFailureServesMappedWordingNotReplyText(t *testing.T) {
 		"conflict": {http.StatusConflict, nil, "Conflict for alrayyes", dashboard.ForgeErrorConflict},
 		"unknown":  {http.StatusBadRequest, nil, "Invalid request for alrayyes", dashboard.ForgeErrorUnknown},
 	}
-	paths := map[string]func(url string) *github.Client{
-		"graphql": func(url string) *github.Client { return github.NewClient("test-token", "", url) },
-		"rest":    func(url string) *github.Client { return github.NewClient("", "alrayyes", url) },
-	}
-
 	for name, tt := range tests {
-		for pathName, newClient := range paths {
-			t.Run(name+"/"+pathName, func(t *testing.T) {
-				t.Parallel()
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-				handler := func(w http.ResponseWriter, _ *http.Request) {
-					for k, v := range tt.headers {
-						w.Header().Set(k, v)
-					}
-					w.WriteHeader(tt.status)
-					writeJSON(t, w, map[string]string{"message": tt.message})
+			mux := http.NewServeMux()
+			mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+				for k, v := range tt.headers {
+					w.Header().Set(k, v)
 				}
-				mux := http.NewServeMux()
-				mux.HandleFunc("/graphql", handler)
-				mux.HandleFunc("/users/alrayyes/repos", handler)
-				srv := httptest.NewServer(mux)
-				defer srv.Close()
-
-				result := newClient(srv.URL).Fetch(t.Context())
-
-				assertMappedHealthError(t, result, tt.kind, tt.message, srv.URL)
+				w.WriteHeader(tt.status)
+				writeJSON(t, w, map[string]string{"message": tt.message})
 			})
-		}
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
+
+			assertMappedHealthError(t, result, tt.kind, tt.message, srv.URL)
+		})
 	}
 }
 
@@ -99,7 +90,7 @@ func TestFetch_QueryLevelFailureServesMappedWordingNotReplyText(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			assertMappedHealthError(t, result, tt.kind, "Denied", srv.URL)
 		})
@@ -110,15 +101,7 @@ func TestFetch_TransportFailureServesMappedWordingNotAddress(t *testing.T) {
 	t.Parallel()
 
 	// Port 1 needs root to bind, so the connection is refused (#1897).
-	tests := map[string]*github.Client{
-		"graphql": github.NewClient("test-token", "", "http://127.0.0.1:1"),
-		"rest":    github.NewClient("", "alrayyes", "http://127.0.0.1:1"),
-	}
-	for name, client := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	client := github.NewClient("test-token", "http://127.0.0.1:1")
 
-			assertMappedHealthError(t, client.Fetch(t.Context()), dashboard.ForgeErrorUnreachable, "http://", "refused")
-		})
-	}
+	assertMappedHealthError(t, client.Fetch(t.Context()), dashboard.ForgeErrorUnreachable, "http://", "refused")
 }

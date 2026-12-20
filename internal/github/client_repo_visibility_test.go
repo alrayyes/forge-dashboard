@@ -49,31 +49,6 @@ func TestFetch_TokenPath_UnknownVisibility_IsLeftUnset(t *testing.T) {
 	assert.Empty(t, result.Repos[0].Visibility)
 }
 
-func TestFetch_UsernameListing_CarriesTheRepoVisibility(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}, "visibility": "public", "private": false},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	require.Len(t, result.Repos, 1)
-	assert.Equal(t, dashboard.VisibilityPublic, result.Repos[0].Visibility)
-}
-
 func TestAppClient_Fetch_CarriesTheVisibilityOfTheInstallationListing(t *testing.T) {
 	t.Parallel()
 
@@ -160,31 +135,6 @@ func visibilityOf(t *testing.T, repos []dashboard.Repo, fullName string) dashboa
 	require.FailNow(t, "repo row not found", fullName)
 
 	return ""
-}
-
-func TestFetch_UsernameListing_WithoutVisibility_LeavesItUnset(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	require.Len(t, result.Repos, 1)
-	assert.Empty(t, result.Repos[0].Visibility)
 }
 
 func TestAppFetch_Incremental_SkippedAndFetchedRepos_BothCarryVisibility(t *testing.T) {

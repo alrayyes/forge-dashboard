@@ -18,6 +18,10 @@ import (
 // ErrNewerDatabase is returned when the database was migrated by a newer release.
 var ErrNewerDatabase = errors.New("database is newer than this release")
 
+// ErrOlderDatabase is returned when a pending step was removed from this
+// release, so the database can't be brought up to date by it.
+var ErrOlderDatabase = errors.New("database is older than this release")
+
 // ErrDanglingForeignKey is returned when a step leaves a row pointing at nothing.
 var ErrDanglingForeignKey = errors.New("foreign key check failed: a row points at nothing")
 
@@ -43,6 +47,22 @@ type Step struct {
 	// refused start leaves no backup behind and writes nothing.
 	Preflight func(ctx context.Context, q Tx) error
 	Run       func(ctx context.Context, tx Tx) error
+}
+
+// Removed is the slot of a step whose code is gone. A step's position is its
+// version number, so the slot stays and no number is reused. A database that
+// still needs it is refused before anything is written; release names the one
+// that still runs it.
+func Removed(release string) Step {
+	refuse := func() error {
+		return fmt.Errorf("%w: run %s first, then start this release", ErrOlderDatabase, release)
+	}
+
+	return Step{
+		Name:      "removed",
+		Preflight: func(context.Context, Tx) error { return refuse() },
+		Run:       func(context.Context, Tx) error { return refuse() },
+	}
 }
 
 // Result says what Run did.

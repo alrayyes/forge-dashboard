@@ -65,24 +65,6 @@ func (s *Store) Init(ctx context.Context) error {
 		return fmt.Errorf("serverevent: create schema: %w", err)
 	}
 
-	return s.addAttrsColumn(ctx)
-}
-
-// addAttrsColumn upgrades a table an earlier version created, which has no
-// attrs column. The default keeps its rows readable.
-func (s *Store) addAttrsColumn(ctx context.Context) error {
-	var n int
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM pragma_table_info('server_events') WHERE name = 'attrs'`).Scan(&n); err != nil {
-		return fmt.Errorf("serverevent: check schema: %w", err)
-	}
-	if n > 0 {
-		return nil
-	}
-	if _, err := s.db.ExecContext(ctx, `ALTER TABLE server_events ADD COLUMN attrs TEXT NOT NULL DEFAULT ''`); err != nil {
-		return fmt.Errorf("serverevent: add attrs column: %w", err)
-	}
-
 	return nil
 }
 

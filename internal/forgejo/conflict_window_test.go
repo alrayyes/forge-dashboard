@@ -71,7 +71,7 @@ func newConflictServer(t *testing.T) *conflictServer {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	s.client = forgejo.NewClient(srv.URL, "tok", "")
+	s.client = forgejo.NewClient(srv.URL, "tok")
 	forgejo.SetConflictClock(s.client, func() time.Time {
 		s.mu.Lock()
 		defer s.mu.Unlock()

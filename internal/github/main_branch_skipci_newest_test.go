@@ -80,7 +80,7 @@ func TestFetch_MainBranch_ACommitFoundBehindASkipCiCommitReadsItsNewestRun(t *te
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, dashboard.MainBranchPassed, result.MainBranches[0].Status)
@@ -141,7 +141,7 @@ func TestFetch_MainBranch_AWalkBackSkipsACommitWithOnlyDependabotUpdateRuns(t *t
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, dashboard.MainBranchNone, result.MainBranches[0].Status)

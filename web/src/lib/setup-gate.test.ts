@@ -17,6 +17,7 @@ const unlinked = {
     redirectUri: '',
     scopes: [],
     instanceUrl: '',
+    clientId: '',
     linked: false,
     account: '',
     repositoryCount: 0,

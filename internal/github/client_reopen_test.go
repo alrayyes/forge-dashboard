@@ -25,7 +25,7 @@ func TestReopenPullRequest_ReopensViaEditEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.ReopenPullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -47,7 +47,7 @@ func TestReopenPullRequest_BranchDeleted_ReturnsTheForgesRefusal(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.ReopenPullRequest(t.Context(), "alrayyes", "a", 5)
 

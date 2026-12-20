@@ -24,8 +24,10 @@ no button, only a line saying so.
 
 ## If it doesn't work
 
-The token you saved needs write access to workflow runs. If the forge refuses,
-the panel shows its reason and the button stays so you can try again.
+Rerunning needs write access to workflow runs: Actions (read and write) on the
+GitHub App, or on Forgejo a linked account that can write to the repo. If the
+forge refuses, the panel shows its reason and the button stays so you can try
+again.
 
 A Forgejo older than version 17 has no way to rerun checks. The panel says "This
 Forgejo is older than version 17 and has no way to rerun checks. Rerun them on

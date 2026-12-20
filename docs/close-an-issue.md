@@ -41,24 +41,29 @@ Your text stays in the field until the close goes through.
 
 The buttons lock and the reason shows beside them. It's one of these:
 
-- the token has no write access to issues,
+- your connection has no write access to issues,
 - a spent rate limit, with the time it resets,
 - the forge can't be reached.
 
-A refusal about permission doesn't clear by clicking again. Fix the token, then
-reopen the pop-up. A forge error that passes by itself keeps the buttons live.
-If the forge refuses a reopen, a message says why.
+A refusal about permission doesn't clear by clicking again. Fix the permission,
+then reopen the pop-up. A forge error that passes by itself keeps the buttons
+live. If the forge refuses a reopen, a message says why.
 
 ## What the token needs
 
 Closing and commenting need write access to issues, which listing them
 doesn't.
 
-| Forge      | Needs                                                             |
-| ---------- | ----------------------------------------------------------------- |
-| GitHub     | `Issues: Read and write` on a fine-grained token, or `repo` scope |
-| GitHub App | Issues set to read and write, accepted on the installation        |
-| Forgejo    | The `write:issue` scope                                           |
+| Forge   | Needs                                                        |
+| ------- | ------------------------------------------------------------ |
+| GitHub  | The GitHub App's Issues permission set to read and write     |
+| Forgejo | The `write:issue` scope, which linking your account asks for |
 
-The Connections page in Settings lists the missing ones. For the App, see [Set
-the GitHub App's permissions](set-the-github-app-permissions.md).
+An App that's already installed holds a new permission until the owner accepts
+it on the installation. With an App installation, a token you saved for
+Dependabot commands also posts the comments, so it needs `Issues: Read and
+write` (or the `repo` scope) too.
+
+For a GitHub App, the Connections page in Settings lists the missing
+permissions. See [Set the GitHub App's
+permissions](set-the-github-app-permissions.md).

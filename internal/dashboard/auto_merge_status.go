@@ -206,7 +206,7 @@ func (s *Service) AutoMergeReport() AutoMergeReport {
 // text decides.
 func mergeRefusal(err error) ActionRefusal {
 	if strings.Contains(strings.ToLower(err.Error()), "not allowed to merge") {
-		return ActionRefusal{Code: ActionPermission, Message: "The token saved for the forge isn't allowed to merge this pull request. Check its permissions in Settings."}
+		return ActionRefusal{Code: ActionPermission, Message: "The forge doesn't let your connection merge this pull request. Check its permissions in Settings."}
 	}
 
 	return ClassifyActionRefusal(err, nil)

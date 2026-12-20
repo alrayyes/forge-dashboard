@@ -36,6 +36,7 @@ const empty: SetupFacts = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: false,
     account: '',
     repositoryCount: 0,
@@ -402,6 +403,15 @@ describe('Continue', () => {
 describe('the gate', () => {
   test('nothing linked, or only authorized, is not linked', () => {
     expect(isLinked(empty)).toBe(false);
+    // What a disconnect leaves behind sets nothing up.
+    expect(
+      isLinked(
+        withForgejo({
+          instanceUrl: 'https://git.example.com',
+          clientId: 'demo-client',
+        }),
+      ),
+    ).toBe(false);
     expect(isLinked(withGitHub(authorized))).toBe(false);
   });
 

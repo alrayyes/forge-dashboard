@@ -36,7 +36,7 @@ func TestFetchRepo_CarriesTheAuthorAvatar(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)

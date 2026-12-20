@@ -104,7 +104,7 @@ func (m *mergeRepo) server(t *testing.T) *httptest.Server {
 func (m *mergeRepo) fetch(t *testing.T) dashboard.PullRequest {
 	t.Helper()
 
-	result := github.NewClient("test-token", "", m.server(t).URL).Fetch(t.Context())
+	result := github.NewClient("test-token", m.server(t).URL).Fetch(t.Context())
 	require.Len(t, result.PullRequests, 1)
 
 	return result.PullRequests[0]
@@ -214,7 +214,7 @@ func TestMergeFacts_BranchThatStays_SaysSo(t *testing.T) {
 func TestMergeFacts_LinearHistoryReadOncePerBaseBranch(t *testing.T) {
 	t.Parallel()
 	m := &mergeRepo{settings: allMergeSettings()}
-	client := github.NewClient("test-token", "", m.server(t).URL)
+	client := github.NewClient("test-token", m.server(t).URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -255,7 +255,7 @@ func TestMergeFacts_EveryReadOfAPullRequestCarriesThem(t *testing.T) {
 			t.Parallel()
 			m := &mergeRepo{settings: allMergeSettings()}
 
-			prs := read(t, github.NewClient("test-token", "", m.server(t).URL))
+			prs := read(t, github.NewClient("test-token", m.server(t).URL))
 
 			require.Len(t, prs, 1)
 			assert.Equal(t, dashboard.MergeMethodMerge, prs[0].MergeMethod)
@@ -274,7 +274,7 @@ func TestMergeFacts_EveryReadOfAPullRequestCarriesThem(t *testing.T) {
 func TestMergeFacts_ExpireCachedReadsTheLinearHistoryRuleAgain(t *testing.T) {
 	t.Parallel()
 	m := &mergeRepo{settings: allMergeSettings()}
-	client := github.NewClient("test-token", "", m.server(t).URL)
+	client := github.NewClient("test-token", m.server(t).URL)
 
 	client.Fetch(t.Context())
 	client.ExpireCached()

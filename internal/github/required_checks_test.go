@@ -150,7 +150,7 @@ func heldRunsServer(t *testing.T, held int) *httptest.Server {
 func TestFetch_RequiredCheckMissingBecauseRunsAwaitApproval_IsAwaitingApproval(t *testing.T) {
 	t.Parallel()
 
-	result := github.NewClient("test-token", "", heldRunsServer(t, 4).URL).Fetch(t.Context())
+	result := github.NewClient("test-token", heldRunsServer(t, 4).URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.True(t, result.PullRequests[0].AwaitingWorkflowApproval,
@@ -174,7 +174,7 @@ func TestFetch_RequiredCheckMissingAndRunsUnreadable_RunAwaitingApprovalIsUnknow
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.ApprovalWaitUnknown, result.PullRequests[0].RunAwaitingApproval)
@@ -183,7 +183,7 @@ func TestFetch_RequiredCheckMissingAndRunsUnreadable_RunAwaitingApprovalIsUnknow
 func TestFetch_RequiredCheckMissingBecauseRunsAwaitApproval_IsNotPending(t *testing.T) {
 	t.Parallel()
 
-	result := github.NewClient("test-token", "", heldRunsServer(t, 4).URL).Fetch(t.Context())
+	result := github.NewClient("test-token", heldRunsServer(t, 4).URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIFailure, result.PullRequests[0].CI,
@@ -202,7 +202,7 @@ func TestFetch_HeldRunLookupFails_StaysPending(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
@@ -221,7 +221,7 @@ func TestFetch_FailedHeldRunLookup_IsNotAskedAgainOnTheNextPoll(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -242,7 +242,7 @@ func TestFetch_HeldRunAnswer_IsNotAskedAgainOnTheNextPoll(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -253,7 +253,7 @@ func TestFetch_HeldRunAnswer_IsNotAskedAgainOnTheNextPoll(t *testing.T) {
 func TestFetch_RequiredCheckMissingWithNoHeldRuns_StaysPendingAndNotAwaiting(t *testing.T) {
 	t.Parallel()
 
-	result := github.NewClient("test-token", "", heldRunsServer(t, 0).URL).Fetch(t.Context())
+	result := github.NewClient("test-token", heldRunsServer(t, 0).URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
@@ -267,7 +267,7 @@ func TestFetch_RequiredCheckNotYetReported_IsPending(t *testing.T) {
 	srv := unreportedChecksServer(t, "BLOCKED",
 		[]string{"build", "check", "commits", "prose", "secrets"}, []string{"check"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI,
@@ -281,7 +281,7 @@ func TestFetch_EveryRequiredCheckReported_StaysSuccess(t *testing.T) {
 	srv := unreportedChecksServer(t, "BLOCKED",
 		[]string{"build", "check"}, []string{"build", "check", "extra"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -296,7 +296,7 @@ func TestFetch_RequiredCheckNotYetReported_NamesIt(t *testing.T) {
 	srv := unreportedChecksServer(t, "BLOCKED",
 		[]string{"build", "check", "secrets"}, []string{"check"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, []string{"build", "secrets"}, result.PullRequests[0].PendingChecks)
@@ -308,7 +308,7 @@ func TestFetch_EveryRequiredCheckReported_NamesNothing(t *testing.T) {
 	var lookups atomic.Int32
 	srv := unreportedChecksServer(t, "BLOCKED", []string{"build"}, []string{"build"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Empty(t, result.PullRequests[0].PendingChecks)
@@ -320,7 +320,7 @@ func TestFetch_CleanPullRequest_SkipsTheRequiredChecksLookup(t *testing.T) {
 	var lookups atomic.Int32
 	srv := unreportedChecksServer(t, "CLEAN", []string{"build", "check"}, []string{"check"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI,
@@ -333,7 +333,7 @@ func TestFetch_CompleteRequiredChecks_AreNotLookedUpAgainForTheSameCommit(t *tes
 
 	var lookups atomic.Int32
 	srv := unreportedChecksServer(t, "BLOCKED", []string{"check"}, []string{"check"}, &lookups)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -350,7 +350,7 @@ func TestFetch_RequiredStatusContextBesideCheckRuns_CountsAsReported(t *testing.
 	srv := unreportedChecksServer(t, "BLOCKED",
 		[]string{"check", "codecov/patch"}, []string{"check"}, &lookups, "codecov/patch")
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -363,7 +363,7 @@ func TestFetch_RequiredStatusContextNotYetReported_IsPending(t *testing.T) {
 	srv := unreportedChecksServer(t, "BLOCKED",
 		[]string{"check", "codecov/patch"}, []string{"check"}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
@@ -542,7 +542,7 @@ func TestFetch_RequiredLookupThatFailed_NeverMarksACommitComplete(t *testing.T) 
 	srvData := &partialRequiredServer{protection: []string{"check", "codecov/patch"}, rulesets: []string{"check"}, pages: [][]string{{"check"}}, reviewDecision: "REVIEW_REQUIRED"}
 	srvData.protectionFails.Store(true)
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first := client.Fetch(t.Context())
 	require.Len(t, first.PullRequests, 1)
@@ -564,7 +564,7 @@ func TestFetch_RequiredCheckOnTheSecondPageOfRuns_CountsAsReported(t *testing.T)
 	srvData := &partialRequiredServer{protection: []string{"deploy"}, pages: [][]string{{"build", "lint"}, {"deploy"}}}
 	srv := srvData.start(t)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -581,7 +581,7 @@ func TestFetch_UnreadableProtection_IsNotAskedAgainOnTheNextPoll(t *testing.T) {
 	srvData.protectionFails.Store(true)
 	srvData.protectionCalls = &protectionCalls
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -598,7 +598,7 @@ func TestFetch_PartialAnswerServedFromTheCache_StillNeverMarksACommitComplete(t 
 	srvData := &partialRequiredServer{protection: []string{"check", "codecov/patch"}, rulesets: []string{"check"}, pages: [][]string{{"check"}}, reviewDecision: "REVIEW_REQUIRED"}
 	srvData.protectionFails.Store(true)
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	cached := client.Fetch(t.Context())
@@ -628,7 +628,7 @@ func TestFetch_RequiredCheckQueuedOrRunning_IsPending(t *testing.T) {
 			srv := checksServerWithRuns(t, "BLOCKED", []string{"check", "lint", "test"},
 				[]map[string]any{completedRun("check"), unfinishedRun("lint", status), unfinishedRun("test", "queued")}, &lookups)
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
 			assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI,
@@ -643,7 +643,7 @@ func TestFetch_UnfinishedRequiredCheck_IsNotRememberedAsComplete(t *testing.T) {
 	var lookups atomic.Int32
 	srv := checksServerWithRuns(t, "BLOCKED", []string{"check", "lint"},
 		[]map[string]any{completedRun("check"), unfinishedRun("lint", "queued")}, &lookups)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -658,7 +658,7 @@ func TestFetch_RequiredStatusStillPending_IsPending(t *testing.T) {
 	srv := checksServerWithRuns(t, "BLOCKED", []string{"build", "codecov/patch"},
 		[]map[string]any{completedRun("build")}, &lookups, "codecov/patch=pending")
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
@@ -673,7 +673,7 @@ func TestFetch_SameNamedRequiredRunStillQueued_IsPending(t *testing.T) {
 	srv := checksServerWithRuns(t, "BLOCKED", []string{"check"},
 		[]map[string]any{completedRun("check"), unfinishedRun("check", "queued")}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI)
@@ -689,7 +689,7 @@ func fetchUnreadable(t *testing.T, p *partialRequiredServer) dashboard.PullReque
 
 	p.protectionFails.Store(true)
 	srv := p.start(t)
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 	require.Len(t, result.PullRequests, 1)
 
 	return result.PullRequests[0]
@@ -741,7 +741,7 @@ func TestFetch_UnreadableFallback_IsNotRememberedAsComplete(t *testing.T) {
 	p := &partialRequiredServer{pages: [][]string{{"check"}}}
 	p.protectionFails.Store(true)
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first := client.Fetch(t.Context())
 	require.Len(t, first.PullRequests, 1)
@@ -758,7 +758,7 @@ func TestFetch_UnreadableFallback_FlipsWhenGitHubStopsBlocking(t *testing.T) {
 	p := &partialRequiredServer{pages: [][]string{{"check"}}}
 	p.protectionFails.Store(true)
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
 	p.mergeState = "CLEAN"
@@ -777,7 +777,7 @@ func TestFetch_ReadableAndNothingRequired_StaysPassed(t *testing.T) {
 	p.protectionMissing.Store(true)
 	srv := p.start(t)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -792,7 +792,7 @@ func TestFetch_ReadableRequiredButCheckRunLookupFails_KeepsTheRollup(t *testing.
 	p.checkRunsFail.Store(true)
 	srv := p.start(t)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -806,7 +806,7 @@ func TestFetch_ReadableRequiredChecksAllReported_BeatsTheFallback(t *testing.T) 
 	p := &partialRequiredServer{protection: []string{"check"}, pages: [][]string{{"check"}}}
 	srv := p.start(t)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)

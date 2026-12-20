@@ -29,7 +29,7 @@ func jobLogClient(t *testing.T, status int, body string) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestJobLog_ReturnsThePlainText(t *testing.T) {
@@ -111,7 +111,7 @@ func TestJobLog_ManyTimesTheWindow_CostsABoundedAmountOfMemory(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	var before, after runtime.MemStats
 	runtime.GC()
@@ -135,7 +135,7 @@ func TestJobLog_Missing_IsAnErrorRowForTheLogEndpoint(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	client := forgejo.NewClient(srv.URL, "test-token", rec)
 
 	_, err := client.JobLog(t.Context(), "alrayyes", "a", 31)
 

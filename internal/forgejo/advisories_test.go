@@ -152,7 +152,7 @@ func (s *lockfileServer) start(t *testing.T, scanner forgejo.AdvisoryScanner) *f
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	s.url = srv.URL
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetAdvisoryScanner(scanner)
 
 	return client
@@ -586,7 +586,7 @@ func TestReadMainBranch_ClientsShareAnAdvisoryCache(t *testing.T) {
 	require.NoError(t, err)
 
 	// A login or a settings save builds a new client over the same forge.
-	second := forgejo.NewClient(forge.url, "test-token", "")
+	second := forgejo.NewClient(forge.url, "test-token")
 	second.SetAdvisoryScanner(scanner)
 	second.ShareAdvisoryCache(cache)
 	row, err := forgejo.ReadMainBranchSettled(t.Context(), second, repoA)
@@ -656,7 +656,7 @@ func TestReadAdvisories_AnOversizeReadIsRecordedInTheRequestLog(t *testing.T) {
 	}
 	forge.start(t, &fakeScanner{})
 	rec := &fakeRecorder{}
-	client := forgejo.NewClient(forge.url, "test-token", "", rec)
+	client := forgejo.NewClient(forge.url, "test-token", rec)
 	client.SetAdvisoryScanner(&fakeScanner{})
 
 	_, err := forgejo.ReadAdvisories(t.Context(), client, "alrayyes", "a")

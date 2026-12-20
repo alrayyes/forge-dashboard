@@ -27,7 +27,7 @@ func TestDegradedEvents_AStoreReadTheBoardDoesWithoutIsRecordedOnce(t *testing.T
 	t.Parallel()
 
 	sink := &eventSink{}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0,
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0,
 		func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	_, err := db.ExecContext(t.Context(), `DROP TABLE ignored_repos`)

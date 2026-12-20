@@ -82,7 +82,7 @@ func (s *mainBranchServer) start(t *testing.T) *forgejo.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func (s *mainBranchServer) serveRuns(t *testing.T, w http.ResponseWriter, r *http.Request) {
@@ -475,7 +475,7 @@ func TestListRepos_CarriesTheDefaultBranch(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+	repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
 	require.NoError(t, err)
 	require.Len(t, repos, 1)

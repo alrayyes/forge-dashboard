@@ -70,7 +70,7 @@ func TestRawRequestMax_ARefusalWithABigBodyIsNotASuccess(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	rec := &recordingRecorder{}
-	c := NewClient(srv.URL, "t", "", rec)
+	c := NewClient(srv.URL, "t", rec)
 
 	_, _, err := c.rawRequestMax(t.Context(), http.MethodGet, "/x", nil, 10)
 	require.Error(t, err)

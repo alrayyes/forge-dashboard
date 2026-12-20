@@ -18,7 +18,7 @@ func TestFetch_RollupWithNoCommitId_RunAwaitingApprovalIsUnknown(t *testing.T) {
 
 	srv := staleRollupServer(t, "CLEAN", "samehead", "", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.ApprovalWaitUnknown, result.PullRequests[0].RunAwaitingApproval)
@@ -52,7 +52,7 @@ func TestFetch_NoCommitNodes_RunAwaitingApprovalIsUnknown(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.ApprovalWaitUnknown, result.PullRequests[0].RunAwaitingApproval)

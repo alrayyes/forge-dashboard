@@ -103,7 +103,7 @@ function goEmbedTargets(): string[] {
 
 test('every go:embed target is a go test input', () => {
   const targets = goEmbedTargets();
-  expect(targets.length).toBeGreaterThan(2);
+  expect(targets.length).toBeGreaterThan(1);
   for (const t of targets) {
     const file = t.endsWith('static') ? `${t}/probe.file` : t;
     expect({ t, hit: matches('test', file) }).toEqual({ t, hit: true });

@@ -80,7 +80,7 @@ func TestListOpenPullRequests_ReadsAForgeScheduledMergeFromTheTimeline(t *testin
 		}, &calls, nil)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.Len(t, prs, 4)
@@ -104,7 +104,7 @@ func TestListOpenPullRequests_SkipsTheTimelineWhereItCannotMatter(t *testing.T) 
 		map[int][]map[string]any{1: {timelineEvent("pull_scheduled_merge")}}, &calls, nil)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -123,7 +123,7 @@ func TestListOpenPullRequests_KeepsTheLastKnownScheduleWhenTheTimelineFails(t *t
 		map[int][]map[string]any{1: {timelineEvent("pull_scheduled_merge")}, 2: {}}, &calls, &fail)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	first, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.NotNil(t, first[0].AutoMergeEnabled)
@@ -148,7 +148,7 @@ func TestListOpenPullRequests_UnknownStaysUnknownWhenTheFirstTimelineReadFails(t
 		map[int][]map[string]any{}, &calls, nil)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -168,7 +168,7 @@ func TestListOpenPullRequests_ReadsAtMostEightTimelinesAndRotatesThroughTheRest(
 	srv := timelineServer(t, prs, timelines, &calls, nil)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	first, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	// Each timeline is two requests: its page, and the empty page that ends the read.
@@ -224,7 +224,7 @@ func TestListOpenPullRequests_StopsReadingTheTimelineOfAPullRequestThatClosed(t 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	mu.Lock()
@@ -249,7 +249,7 @@ func TestDisableAutoMerge_CancelsTheScheduleOnTheForge(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			require.NoError(t, client.DisableAutoMerge(t.Context(), "alrayyes", "a", 7))
 			assert.Equal(t, http.MethodDelete, method)
 			assert.Equal(t, "/api/v1/repos/alrayyes/a/pulls/7/merge", path)
@@ -265,7 +265,7 @@ func TestDisableAutoMerge_ReportsOtherRefusals(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	require.Error(t, client.DisableAutoMerge(t.Context(), "alrayyes", "a", 7))
 }
 
@@ -312,7 +312,7 @@ func TestListOpenPullRequests_ReadsPastAShortTimelinePage(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 			require.NoError(t, err)
 			require.Len(t, prs, 1)
@@ -333,7 +333,7 @@ func TestListOpenPullRequests_ScheduledMergeIsHeldByTheForge(t *testing.T) {
 		map[int][]map[string]any{1: {timelineEvent("pull_scheduled_merge")}, 2: {timelineEvent("comment")}, 3: {}}, &calls, &fail)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	first, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.AutoMergeHeldByForge, first[0].AutoMergeHeldBy)
@@ -370,7 +370,7 @@ func TestForgetScheduledMerge(t *testing.T) {
 		var fail atomic.Bool
 		srv := timelineServer(t, prs, scheduled, &calls, &fail)
 		defer srv.Close()
-		client := forgejo.NewClient(srv.URL, "test-token", "")
+		client := forgejo.NewClient(srv.URL, "test-token")
 		require.True(t, list(t, client))
 
 		client.ForgetScheduledMerge("alrayyes", "a", 1)
@@ -384,7 +384,7 @@ func TestForgetScheduledMerge(t *testing.T) {
 		var calls atomic.Int32
 		srv := timelineServer(t, prs, scheduled, &calls, nil)
 		defer srv.Close()
-		client := forgejo.NewClient(srv.URL, "test-token", "")
+		client := forgejo.NewClient(srv.URL, "test-token")
 		require.True(t, list(t, client))
 
 		client.ForgetScheduledMerge("alrayyes", "a", 1)
@@ -407,7 +407,7 @@ func TestForgetScheduledMerge(t *testing.T) {
 			inner.Config.Handler.ServeHTTP(w, r)
 		}))
 		defer srv.Close()
-		client := forgejo.NewClient(srv.URL, "test-token", "")
+		client := forgejo.NewClient(srv.URL, "test-token")
 		hold.Store(true)
 		done := make(chan bool)
 		go func() {
@@ -470,7 +470,7 @@ func TestListOpenPullRequests_FlagsAMergeScheduledByAutomation(t *testing.T) {
 		}, &calls, nil)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.Len(t, prs, 8)
@@ -494,7 +494,7 @@ func TestForgetScheduledMerge_DropsTheAutomationFlag(t *testing.T) {
 		[]map[string]any{reviewPR(1, false, "2026-09-02T00:00:00Z")},
 		map[int][]map[string]any{1: {actionsScheduledMerge(t)}}, &calls, &fail)
 	defer srv.Close()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	got, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.True(t, got[0].AutoMergeByAutomation)

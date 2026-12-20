@@ -96,7 +96,7 @@ func (s *heavyTokenServer) batch(w http.ResponseWriter, body graphqlRequestBody)
 }
 
 func (s *heavyTokenServer) client() *github.Client {
-	return github.NewClient("test-token", "", s.url)
+	return github.NewClient("test-token", s.url)
 }
 
 func TestTokenFetch_ARefusedPageIsReadInBatches(t *testing.T) {

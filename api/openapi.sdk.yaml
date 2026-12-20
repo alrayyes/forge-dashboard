@@ -1442,7 +1442,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -1559,7 +1559,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover this, or the repo doesn't allow auto-merge to be armed at all.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover this, or the repo doesn't allow auto-merge to be armed at all.
           content:
             application/json:
               schema:
@@ -1724,7 +1724,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover closing, or it isn't allowed to close on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover closing, or it isn't allowed to close on that repo.
           content:
             application/json:
               schema:
@@ -1812,7 +1812,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover reopening, or it isn't allowed to reopen on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover reopening, or it isn't allowed to reopen on that repo.
           content:
             application/json:
               schema:
@@ -1925,7 +1925,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -2026,7 +2026,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -2264,7 +2264,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover updating the branch, or it isn't allowed to push on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover updating the branch, or it isn't allowed to push on that repo.
           content:
             application/json:
               schema:
@@ -2361,7 +2361,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized, because the saved token's scope doesn't cover it.
+          description: The forge rejected the request as unauthorized, because your connection's permissions don't cover it.
           content:
             application/json:
               schema:
@@ -2844,7 +2844,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this pull request."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this pull request."
           content:
             application/json:
               schema:
@@ -2979,7 +2979,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this issue."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this issue."
           content:
             application/json:
               schema:
@@ -3058,7 +3058,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -3125,7 +3125,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -3197,7 +3197,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -3470,7 +3470,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this repository's issues."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this repository's issues."
           content:
             application/json:
               schema:
@@ -3695,7 +3695,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this release."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this release."
           content:
             application/json:
               schema:
@@ -4316,7 +4316,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The saved token's scope doesn't cover reading job logs, or it isn't allowed to see that repo.
+          description: The connection's permissions don't cover reading job logs, or it isn't allowed to see that repo.
           content:
             application/json:
               schema:
@@ -4505,7 +4505,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -4566,10 +4566,10 @@ paths:
         account or App installation by a label that carries no secret and no
         user id (`app:<installation id>`, `token:<short hash>`,
         `public:<name>`). Only the buckets of the caller's own
-        credentials are returned. They are matched to the credentials
-        the caller has saved, and a GitHub App installation id is a number the
-        caller types in, so until the dashboard has one user, someone who saves
-        another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+        credentials are returned. They are matched to the
+        caller's App installations, saved token and Forgejo account. An
+        installation is saved only when GitHub lists it for the caller's
+        linked account. `budgets` are the rate limits each forge last
         reported, the same figures as `forges` on GET /api/v1/dashboard.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -5493,7 +5493,8 @@ components:
             Lowercase, sorted, at most eight, and never the instance's own
             host. A host is listed while its avatars keep being asked for and
             drops off after about ten minutes without one, so the list is
-            empty when nothing is skipped. Held in memory: a restart empties it.
+            empty when nothing is skipped, or no Forgejo account is linked.
+            Held in memory: a restart empties it.
         theme:
           type: string
           enum: ["", light, dark]
@@ -5651,7 +5652,8 @@ components:
             Lowercase, sorted, at most eight, and never the instance's own
             host. A host is listed while its avatars keep being asked for and
             drops off after about ten minutes without one, so the list is
-            empty when nothing is skipped. Held in memory: a restart empties it.
+            empty when nothing is skipped, or no Forgejo account is linked.
+            Held in memory: a restart empties it.
         theme:
           type: string
           enum: ["", light, dark]
@@ -6068,6 +6070,7 @@ components:
         - redirectUri
         - scopes
         - instanceUrl
+        - clientId
         - linked
         - account
         - repositoryCount
@@ -6085,7 +6088,15 @@ components:
           description: The permissions the dashboard asks for, as Forgejo names them.
         instanceUrl:
           type: string
-          description: The linked instance, or empty.
+          description: |
+            The saved instance address, or empty. It is kept after a
+            disconnect, to fill in the sign-in form, so it says nothing about
+            whether an account is linked. `linked` does.
+        clientId:
+          type: string
+          description: |
+            The saved Client ID of the app the owner registered on their
+            Forgejo, or empty when none is saved. Kept after a disconnect.
         linked:
           type: boolean
         account:
@@ -8276,7 +8287,7 @@ components:
                 type: string
                 description: Plain words, safe to show a person.
           description: >-
-            What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
+            What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no saved token and no usable linked account), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
         providerStatus:
           allOf:
             - $ref: "#/components/schemas/ProviderStatus"
@@ -9099,8 +9110,7 @@ components:
             request that does not target the default branch is a mention. Only
             the description closes, so a keyword in the title is a mention.
             Comments, reviews and commit messages are not read. The server
-            reads the text on both forges, with or without a GitHub token, so a
-            client needs no rule of its own.
+            reads the text on both forges, so a client needs no rule of its own.
         unresolvedThreads:
           oneOf:
             - type: "null"
@@ -9849,7 +9859,7 @@ components:
                 the pull request's state. `dependabot_unavailable` is on
                 a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
                 credential can't send Dependabot commands (a GitHub App with no
-                personal access token saved), and `rerun_unsupported` is on
+                saved token and no usable linked account), and `rerun_unsupported` is on
                 `rerun_checks` when the forge has no rerun route (a Forgejo
                 older than version 17). `message` is the reason to show. A row
                 names its forge kind, not its host, so either is set only when
@@ -11170,17 +11180,9 @@ components:
             Present and true when canManageWebhooks is false because the
             connection itself can't manage webhooks on this repo (GitHub
             refused the hooks listing: a GitHub App without the Webhooks
-            permission, or a repo outside its installation; Forgejo sent no
-            permissions object for the repo), rather than the signed-in
-            user's role. A failed or rate-limited listing doesn't
-            set it. Absent otherwise.
-        webhookNeedsToken:
-          type: boolean
-          description: |
-            Present and true when canManageWebhooks is false because no
-            credential read the forge, so the permissions reported say nothing
-            about the signed-in user's role. The dashboard connects no forge
-            without a credential, so it is not set today.
+            permission, or a repo outside its installation), rather than the
+            signed-in user's role. Only GitHub sets it. A failed or
+            rate-limited listing doesn't set it. Absent otherwise.
         webhookReason:
           type: string
           x-extensible-enum: [no_permission, forge_unavailable, forge_refused]
@@ -11192,8 +11194,8 @@ components:
 
             - `no_permission`: the credential can't administer the repo
               (canManageWebhooks is false), so no hook is attempted.
-              webhookNeedsToken and webhookLockedByConnection say which
-              fix applies.
+              webhookLockedByConnection says when the fix is to the
+              connection.
             - `forge_unavailable`: the forge was rate limited, unreachable
               or answered with a server error, so the automatic pass left
               the repo for a later refresh. Nothing is broken; the

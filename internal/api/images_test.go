@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -71,6 +72,26 @@ func TestImages_NeedsASession(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// The address stays saved after a disconnect, only to fill in the sign-in form.
+func TestImages_AfterADisconnect_ReadsNothingFromTheKeptInstance(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	forge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reads.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(forge.Close)
+	srv, cookie := imagesServer(t, forge)
+	require.Equal(t, http.StatusNoContent, deleteConnection(t, &httptest.Server{URL: srv}, cookie, "forgejo"))
+	require.Equal(t, forge.URL, getSettings(t, srv, cookie).ForgejoURL)
+
+	resp := getImage(t, srv, cookie, "forgejo", forge.URL+"/attachments/a")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Zero(t, reads.Load())
 }
 
 func TestImages_ServesAPrivateAttachmentWithTheTokenKeptServerSide(t *testing.T) {
@@ -304,13 +325,13 @@ func newGitHubImagesWith(t *testing.T, signedPath string, apiStatus int, failIma
 	proxy := imageproxy.New(imageproxy.Config{Hosts: []string{u.Host}, Scheme: "http", AllowLocal: true})
 	bodies := githubpkg.NewRenderedBodyCache()
 	build := func(settingspkg.Credentials) []dashboard.Source {
-		client := githubpkg.NewClient(githubToken, "", apiSrv.URL)
+		client := githubpkg.NewClient(githubToken, apiSrv.URL)
 		client.ShareRenderedBodyCache(bodies)
 
 		return []dashboard.Source{&realLinkSource{client: client}}
 	}
 	if !freshClients {
-		source := &realLinkSource{client: githubpkg.NewClient(githubToken, "", apiSrv.URL)}
+		source := &realLinkSource{client: githubpkg.NewClient(githubToken, apiSrv.URL)}
 		build = func(settingspkg.Credentials) []dashboard.Source { return []dashboard.Source{source} }
 	}
 	testSrv, _, _, _ := newTestServerWithSettingsStore(t,

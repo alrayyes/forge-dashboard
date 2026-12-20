@@ -76,7 +76,7 @@ func (f *endedSinceListed) client(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func (f *endedSinceListed) row(t *testing.T) dashboard.MainBranch {

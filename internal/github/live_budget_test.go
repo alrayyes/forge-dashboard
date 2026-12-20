@@ -74,7 +74,7 @@ func TestAggregatorScopedRefresh_StopsOnceAResponseReportsTheReserve(t *testing.
 	t.Parallel()
 
 	srv := newBudgetServer(t, "alrayyes")
-	agg := dashboard.NewAggregator([]dashboard.Source{github.NewClient("test-token", "", srv.URL)})
+	agg := dashboard.NewAggregator([]dashboard.Source{github.NewClient("test-token", srv.URL)})
 	agg.Refresh(t.Context())
 	refresh := func() {
 		require.True(t, agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a"))
@@ -97,8 +97,8 @@ func TestMulti_LatestBudgets_AreThoseOfTheMemberThatReadsTheRepo(t *testing.T) {
 	low.remaining.Store(10)
 	high.remaining.Store(4000)
 	multi := github.NewMulti([]github.Member{
-		{ID: 1, Account: "other", Source: github.NewClient("t1", "", low.URL)},
-		{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", "", high.URL)},
+		{ID: 1, Account: "other", Source: github.NewClient("t1", low.URL)},
+		{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", high.URL)},
 	})
 	require.True(t, multi.Fetch(t.Context()).Health.Reachable)
 	for _, owner := range []string{"other", "alrayyes"} {
@@ -125,8 +125,8 @@ func TestMulti_LatestBudgets_PassOverAWindowThatHasEnded(t *testing.T) {
 	stale.ended.Store(true)
 	current.remaining.Store(4000)
 	multi := github.NewMulti([]github.Member{
-		{ID: 1, Account: "other", Source: github.NewClient("t1", "", stale.URL)},
-		{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", "", current.URL)},
+		{ID: 1, Account: "other", Source: github.NewClient("t1", stale.URL)},
+		{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", current.URL)},
 	})
 	require.True(t, multi.Fetch(t.Context()).Health.Reachable)
 
@@ -153,8 +153,8 @@ func TestMultiScopedRefresh_IsNotHeldOnAnotherInstallationsBudget(t *testing.T) 
 			healthy.remaining.Store(4900)
 			quieten(healthy)
 			agg := dashboard.NewAggregator([]dashboard.Source{github.NewMulti([]github.Member{
-				{ID: 1, Account: "other", Source: github.NewClient("t1", "", low.URL)},
-				{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", "", healthy.URL)},
+				{ID: 1, Account: "other", Source: github.NewClient("t1", low.URL)},
+				{ID: 2, Account: "alrayyes", Source: github.NewClient("t2", healthy.URL)},
 			})})
 			agg.Refresh(t.Context())
 			before := healthy.queries.Load()

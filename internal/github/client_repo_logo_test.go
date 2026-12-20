@@ -68,7 +68,7 @@ func fetchTokenRepos(t *testing.T, nodes ...map[string]any) (dashboard.Result, s
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL).Fetch(t.Context()), query
+	return github.NewClient("test-token", srv.URL).Fetch(t.Context()), query
 }
 
 func TestFetch_RepoWithACustomSocialImage_CarriesItAsTheLogo(t *testing.T) {

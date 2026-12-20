@@ -54,7 +54,7 @@ func (s *repeatServer) start(t *testing.T) *github.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func checkRunNode(name, conclusion string) map[string]any {

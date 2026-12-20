@@ -1,16 +1,17 @@
 # Running it
 
 ```sh
+bun install --frozen-lockfile && bun run build:web   # the web interface
 go build -o forge-dashboard ./cmd/forge-dashboard
 mkdir -p data
 export ENCRYPTION_KEY="$(openssl rand -base64 32)"   # once; keep it for later runs
 DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 ```
 
-Then open `http://localhost:8080`, register a passkey — `RP_ID`/
-`RP_ORIGIN` default to `localhost`/`http://localhost:8080`, which matches
-this local run with nothing extra to set — and connect GitHub or
-Forgejo from the Settings page.
+Then open `http://localhost:8080` and register a passkey. `RP_ID` and
+`RP_ORIGIN` default to `localhost` and `http://localhost:8080`, which matches
+this local run with nothing extra to set. Then connect GitHub or Forgejo on the
+setup page it sends you to.
 
 ## Docker
 
@@ -193,40 +194,26 @@ so it stands.
 
 ## Before you upgrade
 
-Username-only access is gone. The upgrade deletes saved usernames and nothing
-else, so a forge that had only a username shows as not connected. Sign in under
-Settings, Connections. A GitHub App installation with no linked account no
-longer marks Review requested until you sign in.
+**Run v20.0.0 first.** This release can only open a database that v20.0.0 or
+later has already run on. If yours is older, the server says
+`run v20.0.0 first, then start this release` and doesn't start. It writes
+nothing, so the database stays as it was. A new install needs none of this.
 
-Pasted forge credentials are gone. The upgrade deletes the stored Forgejo token
-and any installation that came from a pasted GitHub installation ID. A saved
-GitHub token is kept, but it no longer reads anything and only posts Dependabot
-commands. If you connected with a pasted Forgejo token, GitHub token or
-installation ID, sign in under Settings, Connections after upgrading.
+1. Copy the database. Copy `DB_PATH` together with its `-wal` and `-shm` files,
+   with the server stopped, so the copy is complete.
+2. Start v20.0.0 once, with the same `DB_PATH` and `ENCRYPTION_KEY`, and let it
+   finish starting. If it says to run an earlier release first, do that.
+3. Start this release.
 
-An instance has one owner. The first start after upgrading from a version that
-allowed several users keeps the oldest user who has a passkey and deletes every
-other user, once. Their sessions, API tokens, passkeys, saved credentials,
-settings, hidden pull requests, queued actions and request-log rows go with
-them. Outstanding invites are dropped with the invites table, and any
-leftover rows of users removed earlier are deleted. A database with one user
-has only those leftover rows cleared, and one with no registered user is left
-alone. An instance whose owner registered on this version is never cleaned up.
+Coming from an older release, you can lose some saved connections on the
+way. v19.0.0 deletes the stored Forgejo token and any installation that came
+from a pasted GitHub installation ID. v20.0.0 deletes saved usernames. A saved
+GitHub token is kept, but it only posts Dependabot commands. Sign in again under
+Settings, Connections.
 
-Copy the database before you upgrade. Copy `DB_PATH` together with its `-wal`
-and `-shm` files, with the server stopped, so the copy is complete.
-
-The server also copies the database itself before it deletes other users, next
-to the original, as `<DB_PATH>.before-single-user-<UTC timestamp>`. Only the
-owner can read the copy, because it holds every secret the database does. If it
-cannot be written, nothing is deleted, the log says so, and the next start
-tries again. Delete the backup once you are satisfied; the server never does.
-
-The log has one `single-user cleanup: removed user` warning per deleted user and
-a summary line. A table named `single_user_cleanup` records that this step is
-settled, so later starts leave the database alone. Whoever finishes the first
-passkey registration on an empty instance becomes its owner, so register yours
-as soon as a new instance is up.
+An instance has one owner. Whoever finishes the first passkey registration on an
+empty instance becomes its owner, so register yours as soon as a new instance
+is up.
 
 ## Lost your only passkey
 
@@ -259,9 +246,8 @@ The command:
   removed.
 
 The command applies any pending schema upgrade first, the same one the server
-runs at start. If the database is not ready for it, the command stops with the
-server's refusal, so a database from an older release is never reset while it
-still has several users.
+runs at start. A database too old to upgrade stops the command with the
+server's refusal, and nothing is reset.
 
 If the owner still has a passkey, the command refuses until you pass `--yes`.
 With no passkey registered it changes nothing and says registration is already
@@ -276,71 +262,18 @@ to the internet.
 
 ## Schema upgrades
 
-Saved settings, ignored repositories, hidden pull requests, queued actions and
-the other per-board tables used to carry a user id on every row. So did browser
-sessions, API tokens, passkey labels and the request log (as an account id). They
-no longer do: an instance has one owner, so the first start of this version
-rebuilds each of those tables without the column and keeps the owner's rows as
-they were. The webhook token and secret are copied unchanged, so a webhook you
-already installed keeps working. The owner's sessions and API tokens are
-copied as they are, so the owner stays signed in and those tokens still work.
-Rows of any other user are not kept; the paragraphs below say when that stops
-the start. The request log keeps every row. The `users` table keeps its ids,
-because a passkey is registered
-against that id.
+The database records its schema version. A start runs whatever steps are newer
+than that. Before the first one it copies the database next to the original, as
+`<DB_PATH>.before-migration-<UTC timestamp>`, readable only by its owner because
+it holds every secret. If a step fails, the database is left at the last step
+that completed, the log says why, and the server does not start. A new instance
+has nothing to run and takes no copy.
 
-The rebuild runs as two steps, settings first and then sign-in data. Each has its
-own refusals and warnings, with the same wording and the same fixes as below, and
-each applies once.
+The steps of releases up to v20.0.0 are gone from the code, so an older database
+is refused: see [Before you upgrade](#before-you-upgrade). A database from a
+newer release is refused too. To go back to an older release, restore a copy of
+the database from before the upgrade.
 
-Before the first rebuild the server copies the database next to the original,
-as `<DB_PATH>.before-migration-<UTC timestamp>`, readable only by the owner
-because it holds every secret. The rebuild is one transaction: if it fails, the
-database is as it was, the log says why, and the server does not start. Restore
-the copy, or fix the cause and start again. A new instance has nothing to
-rebuild and takes no copy. To go back to an older release, restore the copy
-first: the older release would not find its tables and would start from empty
-settings.
-
-A database that still holds several users from before the single-user release
-stops with `run the previous release first`. Upgrading takes two releases: start
-the release that removes the extra users first, let it finish, then start this
-one. A refused start writes nothing and takes no copy.
-
-Settings rows keyed to a user that is not in the `users` table belong to nobody,
-so that rebuild refuses them, whether or not the owner has rows in the same
-table. The message names the table and the user ids and gives the `DELETE` that
-clears them. Copy the database file, run it, and start again. Nothing is deleted
-for you. The sign-in rebuild treats sessions, API tokens, and passkey labels of
-an
-unknown user the same way, unless the earlier release's clean-up ran on this
-database (it leaves a `single_user_cleanup` table). That clean-up removed such
-rows without a word, so there the rebuild drops them and logs the table, the
-count, and the user ids.
-
-Rows of another user who still exists, left beside the owner's by a second
-registration after the extra users were removed, are not an error: the owner
-wins, and the log has one warning per table with the dropped row count and the
-user ids. Those rows survive only in the copy. The log never holds a token or a
-session value. The owner is the oldest user who holds a passkey, the same user
-the earlier clean-up keeps, or the oldest user when none holds one.
-
-The earlier release keeps the oldest user who holds a passkey. If the database
-has several users and none holds a passkey, that release has nothing to keep and
-writes no marker, so the rebuild does not wait for it. It goes on only when the
-other users hold no settings (forge tokens, webhook secret and so on), sessions,
-API tokens or passkey labels: they are abandoned registrations, and the oldest
-user wins. If one of them still holds any, the
-server says which user and table and stops. Delete the users you do not want
-from `users` and their rows (copy the file first), then start again. A settings
-table that already holds rows beside the old one stops the upgrade, so nothing
-is overwritten.
-
-The earlier clean-up deleted a removed user's sessions and API tokens with the
-user. Once this version has rebuilt those tables they carry no user, so a later
-clean-up can no longer revoke them by user. This version has no second user to
-remove, so run the earlier release first, as the preceding steps describe.
-
-Delete the copy once you are satisfied; the server never does. A start that
-fails on its first step removes the copy it took, since the database is as it
-was.
+The server never deletes a copy it made, so delete them once you are satisfied.
+That includes any `.before-single-user-` or `.before-migration-` file an earlier
+release left.

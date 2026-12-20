@@ -25,7 +25,7 @@ for](which-events-the-webhook-listens-for.md).
 | Status page                            | The unreachable banner has no status link and no incident line.                         | Nothing. A self-hosted instance has none.                                                                                             |
 | Rate limit                             | No request budget is reported. A proxy in front can still refuse.                       | The reset time is read from the proxy's `Retry-After`. See [Why a forge limits your requests](why-the-forge-limits-your-requests.md). |
 | GraphQL, ETags or a cheap change check | A Forgejo account is read in full at every refresh and costs more requests.             | See [Why a forge limits your requests](why-the-forge-limits-your-requests.md).                                                        |
-| Branch-protection read without admin   | No check carries the Required tag with a token that isn't an admin's.                   | Use an admin token for the account.                                                                                                   |
+| Branch-protection read without admin   | No check carries the Required tag unless your account is an admin.                      | Link an account that is an admin.                                                                                                     |
 | Token revocation                       | Disconnect deletes the dashboard's copy. The grant stays valid on the instance.         | Remove it there, under Settings, Applications, Authorized OAuth2 Applications.                                                        |
 
 ## On GitHub

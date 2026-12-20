@@ -34,7 +34,7 @@ func listReleases(t *testing.T) []dashboard.PublishedRelease {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	releases, err := forgejo.NewClient(srv.URL, "test-token", "").ListReleases(t.Context(), "alrayyes", "a")
+	releases, err := forgejo.NewClient(srv.URL, "test-token").ListReleases(t.Context(), "alrayyes", "a")
 	require.NoError(t, err)
 
 	return releases
@@ -67,7 +67,7 @@ func TestListReleases_ReleasesTurnedOff_IsNone(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 
-	releases, err := forgejo.NewClient(srv.URL, "test-token", "").ListReleases(t.Context(), "alrayyes", "a")
+	releases, err := forgejo.NewClient(srv.URL, "test-token").ListReleases(t.Context(), "alrayyes", "a")
 
 	require.NoError(t, err)
 	assert.Empty(t, releases)

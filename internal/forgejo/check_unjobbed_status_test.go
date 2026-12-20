@@ -43,7 +43,7 @@ func unjobbedStatusClient(t *testing.T, statuses []map[string]any) *forgejo.Clie
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestListChecks_ShowsAPendingStatusNoJobStandsBehind(t *testing.T) {
@@ -112,7 +112,7 @@ func TestListChecks_ListsEveryStatusOfACommitWithNoRunsAcrossPages(t *testing.T)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Len(t, checks, perPage+1)

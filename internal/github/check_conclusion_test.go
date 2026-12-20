@@ -69,7 +69,7 @@ func TestListChecks_CarriesTheStateGitHubReportedForALegacyStatusItCannotGrade(t
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	got := map[string]string{}

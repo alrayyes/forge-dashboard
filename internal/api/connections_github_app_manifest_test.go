@@ -113,7 +113,7 @@ func newManifestFixture(t *testing.T, origin string, more ...func(*api.Deps)) ma
 	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 333, ClientID: "Iv1.made", Slug: "made-app"}}
 	clock := &manifestClock{now: time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)}
 
-	srv, _, authStore, store, db, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
+	srv, _, authStore, store, db := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.GitHubAppRuntime = runtime
 		d.GitHubAppCreator = creator
 		d.PublicOrigin = origin

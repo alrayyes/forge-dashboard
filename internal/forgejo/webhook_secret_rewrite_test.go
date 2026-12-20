@@ -63,7 +63,7 @@ func TestRewriteWebhookSecret_UpToDateHook_IsStillPatchedWithTheNewSecret(t *tes
 		}},
 	}, &patches, &posts, &patch)
 
-	rewritten, err := forgejo.NewClient(srv.URL, "test-token", "").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	rewritten, err := forgejo.NewClient(srv.URL, "test-token").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	require.NoError(t, err)
 	assert.True(t, rewritten)
@@ -81,7 +81,7 @@ func TestRewriteWebhookSecret_NoHookOfOurs_CreatesNothing(t *testing.T) {
 	}
 	srv := rewriteServer(t, []map[string]any{}, &patches, &posts, &patch)
 
-	rewritten, err := forgejo.NewClient(srv.URL, "test-token", "").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	rewritten, err := forgejo.NewClient(srv.URL, "test-token").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	require.NoError(t, err)
 	assert.False(t, rewritten)
@@ -96,7 +96,7 @@ func TestRewriteWebhookSecret_RateLimited_ReturnsARateLimitedClientError(t *test
 	}))
 	t.Cleanup(srv.Close)
 
-	rewritten, err := forgejo.NewClient(srv.URL, "test-token", "").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	rewritten, err := forgejo.NewClient(srv.URL, "test-token").RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -107,7 +107,7 @@ func TestRewriteWebhookSecret_RateLimited_ReturnsARateLimitedClientError(t *test
 func TestRewriteWebhookSecret_InvalidTargetURL_DoesNotEchoTheWebhookToken(t *testing.T) {
 	t.Parallel()
 
-	_, err := forgejo.NewClient("http://unused.invalid", "test-token", "").
+	_, err := forgejo.NewClient("http://unused.invalid", "test-token").
 		RewriteWebhookSecret(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123\x7f", "s")
 
 	require.Error(t, err)

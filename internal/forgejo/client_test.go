@@ -45,7 +45,7 @@ func TestListRepos_FiltersToPushAccessAndPaginates(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	repos, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)
@@ -72,7 +72,7 @@ func TestListRepos_ExcludesArchivedAndForkedRepos(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	repos, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)
@@ -98,7 +98,7 @@ func TestListRepos_CanManageWebhooksRequiresAdminNotJustPush(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	repos, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)
@@ -112,64 +112,10 @@ func TestListRepos_CanManageWebhooksRequiresAdminNotJustPush(t *testing.T) {
 	assert.Equal(t, "https://forge.example/alrayyes/admin", byName["alrayyes/admin"].URL)
 }
 
-func TestListRepos_MissingPermissionsObjectIsNotANonAdminRole(t *testing.T) {
+func TestListRepos_TokenWithoutAdminIsTheUsersRole(t *testing.T) {
 	t.Parallel()
 
-	// Forgejo always sends a permissions object on current servers (its
-	// conversion code sets it for every caller, anonymous ones included, with
-	// every flag false). A server that leaves it out has said nothing about
-	// the role, so the repo is locked as the connection's limit, not as a
-	// real non-admin.
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("page") != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/no-object", "name": "no-object", "owner": map[string]string{"login": "alrayyes"}},
-			{"full_name": "alrayyes/not-admin", "name": "not-admin", "owner": map[string]string{"login": "alrayyes"}, "permissions": map[string]bool{"pull": true}},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := forgejo.NewClient(srv.URL, "", "alrayyes")
-	repos, err := client.ListRepos(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, repos, 2)
-	byName := make(map[string]dashboard.RepoRef, len(repos))
-	for _, r := range repos {
-		byName[r.FullName] = r
-	}
-	assert.False(t, byName["alrayyes/no-object"].CanManageWebhooks)
-	assert.True(t, byName["alrayyes/no-object"].WebhookLockedByConnection)
-	assert.False(t, byName["alrayyes/not-admin"].CanManageWebhooks)
-	assert.False(t, byName["alrayyes/not-admin"].WebhookLockedByConnection, "a reported non-admin role is the user's, not the connection's")
-}
-
-func TestListRepos_NoSavedToken_NeedsAToken_TokenWithoutAdminDoesNot(t *testing.T) {
-	t.Parallel()
-
-	// A real Forgejo answers an anonymous caller with a permissions object
-	// whose flags are all false, so the role it reports is the credential's.
-	// With no token that's why a row can't be managed; with a token saved the
-	// same all-false object is a genuine non-admin role.
-	perms := map[string]bool{"admin": false, "push": false, "pull": true}
-	mux := http.NewServeMux()
-	listing := func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("page") != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}, "permissions": perms},
-		})
-	}
-	mux.HandleFunc("/api/v1/users/alrayyes/repos", listing)
 	mux.HandleFunc("/api/v1/user/repos", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") != "1" {
 			writeJSON(t, w, []map[string]any{})
@@ -183,18 +129,11 @@ func TestListRepos_NoSavedToken_NeedsAToken_TokenWithoutAdminDoesNot(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	anonymous, err := forgejo.NewClient(srv.URL, "", "alrayyes").ListRepos(t.Context())
-	require.NoError(t, err)
-	require.Len(t, anonymous, 1)
-	assert.False(t, anonymous[0].CanManageWebhooks)
-	assert.True(t, anonymous[0].WebhookNeedsToken, "no saved token: the credential is the limit")
-	assert.False(t, anonymous[0].WebhookLockedByConnection)
+	repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
-	withToken, err := forgejo.NewClient(srv.URL, "test-token", "alrayyes").ListRepos(t.Context())
 	require.NoError(t, err)
-	require.Len(t, withToken, 1)
-	assert.False(t, withToken[0].CanManageWebhooks)
-	assert.False(t, withToken[0].WebhookNeedsToken, "a saved token that isn't admin is the user's role")
+	require.Len(t, repos, 1)
+	assert.False(t, repos[0].CanManageWebhooks)
 }
 
 func TestListRepos_ExcludesMirroredRepos(t *testing.T) {
@@ -220,100 +159,12 @@ func TestListRepos_ExcludesMirroredRepos(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	repos, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)
 	require.Len(t, repos, 1)
 	assert.Equal(t, "alrayyes/active", repos[0].FullName)
-}
-
-func TestListRepos_NoToken_FallsBackToUsernamesPublicRepos(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		assert.Empty(t, r.Header.Get("Authorization"), "the public fallback should never send a credential")
-		if r.URL.Query().Get("page") != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/tempus-fugit", "name": "tempus-fugit", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := forgejo.NewClient(srv.URL, "", "alrayyes")
-	repos, err := client.ListRepos(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, repos, 1)
-	assert.Equal(t, "alrayyes/tempus-fugit", repos[0].FullName)
-}
-
-func TestListRepos_NoToken_ExcludesArchivedAndForkedRepos(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("page") != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/active", "name": "active", "owner": map[string]string{"login": "alrayyes"}, "archived": false, "fork": false},
-			{"full_name": "alrayyes/archived", "name": "archived", "owner": map[string]string{"login": "alrayyes"}, "archived": true, "fork": false},
-			{"full_name": "alrayyes/forked", "name": "forked", "owner": map[string]string{"login": "alrayyes"}, "archived": false, "fork": true},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := forgejo.NewClient(srv.URL, "", "alrayyes")
-	repos, err := client.ListRepos(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, repos, 1)
-	assert.Equal(t, "alrayyes/active", repos[0].FullName)
-}
-
-func TestListRepos_NoToken_ExcludesMirroredRepos(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("page") != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/active", "name": "active", "owner": map[string]string{"login": "alrayyes"}, "mirror": false},
-			{"full_name": "alrayyes/tempus-fugit", "name": "tempus-fugit", "owner": map[string]string{"login": "alrayyes"}, "mirror": true},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := forgejo.NewClient(srv.URL, "", "alrayyes")
-	repos, err := client.ListRepos(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, repos, 1)
-	assert.Equal(t, "alrayyes/active", repos[0].FullName)
-}
-
-func TestListRepos_NeitherTokenNorUsername_Errors(t *testing.T) {
-	t.Parallel()
-
-	client := forgejo.NewClient("http://unused.invalid", "", "")
-	_, err := client.ListRepos(t.Context())
-
-	require.Error(t, err)
 }
 
 func TestListRepos_ErrorIncludesAPIMessage(t *testing.T) {
@@ -327,7 +178,7 @@ func TestListRepos_ErrorIncludesAPIMessage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	_, err := client.ListRepos(t.Context())
 
 	require.Error(t, err)
@@ -346,7 +197,7 @@ func TestListRepos_RetryAfterIncludedWhenPresent(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	_, err := client.ListRepos(t.Context())
 
 	require.Error(t, err)
@@ -361,7 +212,7 @@ func TestMergePullRequest_RateLimitedWithRetryAfterSeconds_CarriesResetsAt(t *te
 	srv := rateLimitedForgejo(t, "30")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -376,7 +227,7 @@ func TestMergePullRequest_RateLimitedWithRetryAfterDate_CarriesResetsAt(t *testi
 	srv := rateLimitedForgejo(t, reset.Format(http.TimeFormat))
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -390,7 +241,7 @@ func TestMergePullRequest_RateLimitedWithoutRetryAfter_HasNoResetsAt(t *testing.
 	srv := rateLimitedForgejo(t, "")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -403,7 +254,7 @@ func TestMergePullRequest_RetryAfterGarbage_HasNoResetsAt(t *testing.T) {
 	srv := rateLimitedForgejo(t, "soon")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -416,7 +267,7 @@ func TestMergePullRequest_RateLimited_ClassifiesAsRateLimitedWithResetsAt(t *tes
 	srv := rateLimitedForgejo(t, "30")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 	got := dashboard.ClassifyActionRefusal(err, nil)
 
 	assert.Equal(t, dashboard.ActionRateLimited, got.Code)
@@ -469,7 +320,7 @@ func TestListRepos_ClassifiesErrorKind(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			_, err := client.ListRepos(t.Context())
 
 			require.Error(t, err)
@@ -505,7 +356,7 @@ func TestListRepos_CarriesTheUpstreamStatusOnlyFor5xx(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			_, err := client.ListRepos(t.Context())
 
 			require.Error(t, err)
@@ -522,7 +373,7 @@ func TestListRepos_ClassifiesConnectionFailureAsUnreachable(t *testing.T) {
 	// Port 1 requires root to bind on Linux — reliably unreachable,
 	// unlike a closed httptest server whose port another parallel test
 	// can reuse (#1897).
-	client := forgejo.NewClient("http://127.0.0.1:1", "test-token", "")
+	client := forgejo.NewClient("http://127.0.0.1:1", "test-token")
 	_, err := client.ListRepos(t.Context())
 
 	require.Error(t, err)
@@ -557,7 +408,7 @@ func TestListOpenPullRequests_MapsFieldsAndResolvesCI(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -604,7 +455,7 @@ func TestCIStatus_MapsWarningToPending(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -630,7 +481,7 @@ func TestListOpenIssues_UsesTypeIssuesFilter(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	issues, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -661,7 +512,7 @@ func TestListOpenIssues_CarriesThePosterAvatar(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, issues, 2)
@@ -722,7 +573,7 @@ func TestListOpenPullRequests_MapsMergeableToMergeStatus(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 			require.NoError(t, err)
@@ -783,7 +634,7 @@ func TestListOpenPullRequests_MapsBehindFromBaseShaVsMergeBase(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 			require.NoError(t, err)
@@ -842,7 +693,7 @@ func TestListOpenPullRequests_MapsEmptyFromDiffstat(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 			prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 			require.NoError(t, err)
@@ -870,7 +721,7 @@ func TestHasWebhook_MatchesByURLPath(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	has, err := client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -896,7 +747,7 @@ func TestHasWebhook_NoMatchingHook(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	has, err := client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -915,7 +766,7 @@ func TestHasWebhook_NoWebhookPathConfiguredSkipsTheAPICallEntirely(t *testing.T)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	has, err := client.HasWebhook(t.Context(), "alrayyes", "a")
 
@@ -933,7 +784,7 @@ func TestHasWebhook_ForgeErrorPropagates(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	_, err := client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -967,7 +818,7 @@ func TestEnsureWebhook_CreatesWhenMissing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
@@ -1007,7 +858,7 @@ func TestEnsureWebhook_EditsExistingHookInPlace(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
@@ -1037,7 +888,7 @@ func TestEnsureWebhook_ForgeErrorPropagates(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetWebhookPath("/api/webhooks/forgejo/tok123")
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
@@ -1062,7 +913,7 @@ func TestMergePullRequest_UsesTheRepoSOwnDefaultMergeStyle(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -1086,7 +937,7 @@ func TestMergePullRequest_FallsBackToMergeStyleWhenTheRepoReportsNone(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -1107,7 +958,7 @@ func TestMergePullRequest_NotMergeable_ClassifiesAsForgeErrorConflict(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -1142,7 +993,7 @@ func TestMergePullRequest_NotMergeable_SurfacesForgesOwnMessage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -1160,7 +1011,7 @@ func TestMergePullRequest_RepoLookupFails_PropagatesTheError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -1183,7 +1034,7 @@ func TestClosePullRequest_ClosesViaEditEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.ClosePullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -1202,7 +1053,7 @@ func TestClosePullRequest_ForgeRejects_ClassifiesTheError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.ClosePullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -1225,7 +1076,7 @@ func TestUpdateBranch_CallsTheUpdateEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	accepted, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -1275,7 +1126,7 @@ func TestUpdateBranch_CannotMergeCleanly_ClassifiesAsForgeErrorConflict(t *testi
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := retryOnTransientUnreachable(t, func() (bool, error) {
 		return client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -1304,7 +1155,7 @@ func TestUpdateBranch_CannotMergeCleanly_SurfacesForgesOwnMessage(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -1332,7 +1183,7 @@ func TestListChecks_ReturnsEveryJobAcrossEveryRunForTheHeadSHA(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1368,7 +1219,7 @@ func TestListChecks_JobsEndpointReturnsBareArray_StillParses(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1396,7 +1247,7 @@ func TestListChecks_ActionsRoutesNotFound_FallsBackToCombinedStatus(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1421,7 +1272,7 @@ func TestListChecks_NoRunsForHeadSHA_FallsBackToCombinedStatus(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1443,7 +1294,7 @@ func TestListChecks_ActionsRunsForbidden_ReturnsErrorRatherThanFallingBack(t *te
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1464,7 +1315,7 @@ func TestListChecks_PullRequestLookupFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1552,7 +1403,7 @@ func TestListOpenPullRequests_MapsReviewState(t *testing.T) {
 		&calls)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 	require.Len(t, prs, 5)
@@ -1591,7 +1442,7 @@ func TestListOpenPullRequests_CachesReviewsUntilUpdatedAtChanges(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	list := func() {
 		_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 		require.NoError(t, err)
@@ -1632,7 +1483,7 @@ func TestListOpenPullRequests_DropsCachedReviewsOfPRsThatClosed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	list := func() {
 		_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 		require.NoError(t, err)
@@ -1678,7 +1529,7 @@ func forgejoChecksServer(t *testing.T, protections any, protStatus int) *forgejo
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func requiredOf(checks []dashboard.Check) map[string]string {
@@ -1760,7 +1611,7 @@ func TestListChecks_ActionsJobMatchingAPattern_IsRequiredButNonMatchStaysUnknown
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -1806,7 +1657,7 @@ func TestReadPullRequestState_MapsGetPullRequestFields(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			got, err := forgejo.NewClient(srv.URL, "test-token", "").ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
+			got, err := forgejo.NewClient(srv.URL, "test-token").ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
@@ -1824,7 +1675,7 @@ func TestReadPullRequestState_ForgeFails_ReturnsClassifiedError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token").ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -1850,7 +1701,7 @@ func TestMergePullRequest_AlreadyMergedWithEmptyMessage_NeverSurfacesRawJSON(t *
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := forgejo.NewClient(srv.URL, "test-token").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError
@@ -1871,7 +1722,7 @@ func TestClosePullRequest_AlreadyMerged_KeepsForgesOwnMessage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").ClosePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token").ClosePullRequest(t.Context(), "alrayyes", "a", 5)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "it was already merged")
@@ -1904,7 +1755,7 @@ func TestUpdateBranch_Refusals_KeepForgesOwnMessage(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			_, err := forgejo.NewClient(srv.URL, "test-token", "").UpdateBranch(t.Context(), "alrayyes", "a", 5)
+			_, err := forgejo.NewClient(srv.URL, "test-token").UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
 			require.Error(t, err)
 			var clientErr *dashboard.ClientError
@@ -1931,7 +1782,7 @@ func TestListOpenPullRequests_MapsTheRequestedReviewerLogins(t *testing.T) {
 		&calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 3)
@@ -1960,7 +1811,7 @@ func TestListOpenPullRequests_CountsReviewCommentsAndLeavesThreadsUnknown(t *tes
 		&calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 2)
@@ -1984,7 +1835,7 @@ func TestListOpenPullRequests_CountsConversationComments(t *testing.T) {
 		&calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 2)
@@ -2005,7 +1856,7 @@ func TestListOpenPullRequests_ReviewCommentsSurviveTheReviewCache(t *testing.T) 
 		map[int][]map[string]any{1: {rv}},
 		&calls)
 	defer srv.Close()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
@@ -2042,7 +1893,7 @@ func TestListOpenPullRequests_MapsTheBranchesAndForkFlag(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -2077,7 +1928,7 @@ func TestListOpenPullRequests_ASameRepositoryHeadIsNotAFork(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -2111,7 +1962,7 @@ func TestListOpenPullRequests_MapsTheHeadCommitSHA(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -2132,7 +1983,7 @@ func TestListOpenPullRequests_ReadsWhetherRenovatesRebaseBoxIsTicked(t *testing.
 	srv := reviewPRServer(t, []map[string]any{ticked, unticked, none}, map[int][]map[string]any{1: {}, 2: {}, 3: {}}, &calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 3)
@@ -2174,7 +2025,7 @@ func TestUpgradeWebhook_HookLacksAnEvent_PatchesOnceAndNeverPosts(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
 
@@ -2209,7 +2060,7 @@ func TestUpgradeWebhook_HookAlreadyHasEveryEvent_WritesNothing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
 
@@ -2230,7 +2081,7 @@ func TestUpgradeWebhook_NoHookOfOurs_DoesNotCreateOne(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
 
@@ -2251,7 +2102,7 @@ func TestListOpenPullRequests_ReadsTheClosingKeywordsInTheDescription(t *testing
 	srv := reviewPRServer(t, []map[string]any{closing, plain}, map[int][]map[string]any{1: {}, 2: {}}, &calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 2)
@@ -2363,7 +2214,7 @@ func (b *branchDeletionServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestDeletePullRequestBranch_DeletesTheHeadBranchOfASameRepoPullRequest(t *testing.T) {
@@ -2589,7 +2440,7 @@ func TestUpgradeWebhook_HookSwitchedOff_PatchesItActiveWithoutPosting(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/forgejo/tok123", "sekret")
 

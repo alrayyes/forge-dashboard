@@ -42,8 +42,7 @@ func (e *PartialListError) Error() string { return "repository list cut short: "
 func (e *PartialListError) Unwrap() error { return e.Err }
 
 // RepoRef names one repository a ForgeClient is configured to track —
-// every repo the configured credential has write access to, or, with no
-// credential at all, every public repo a configured username owns.
+// every repo the configured credential has write access to.
 type RepoRef struct {
 	FullName string
 	Owner    string
@@ -60,8 +59,6 @@ type RepoRef struct {
 	CanManageWebhooks bool
 	// WebhookLockedByConnection — see Repo.WebhookLockedByConnection.
 	WebhookLockedByConnection bool
-	// WebhookNeedsToken — see Repo.WebhookNeedsToken.
-	WebhookNeedsToken bool
 	// DefaultBranch is the repo's default branch, "" when the forge says none.
 	DefaultBranch string
 	// MergeMethod and MergeDeletesBranch are what PullRequest says of the same
@@ -181,7 +178,6 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			CanManageWebhooks: repo.CanManageWebhooks,
 
 			WebhookLockedByConnection: repo.WebhookLockedByConnection,
-			WebhookNeedsToken:         repo.WebhookNeedsToken,
 		})
 	}
 	result.WebhookUnread = unreadWebhooks(repos, results)

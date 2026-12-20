@@ -42,7 +42,7 @@ func TestETagCache_SecondClientWithSameCredential_SendsIfNoneMatch(t *testing.T)
 
 	srv, conditional := etagHooksServer(t)
 	for range 2 {
-		client := github.NewClient("shared-token", "", srv.URL)
+		client := github.NewClient("shared-token", srv.URL)
 		client.SetWebhookPath("/hook")
 		_, err := client.HasWebhook(t.Context(), "alrayyes", "a")
 		require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestETagCache_ReplacedCredential_DoesNotSendTheOldETag(t *testing.T) {
 
 	srv, conditional := etagHooksServer(t)
 	for _, token := range []string{"old-token", "new-token"} {
-		client := github.NewClient(token, "", srv.URL)
+		client := github.NewClient(token, srv.URL)
 		client.SetWebhookPath("/hook")
 		_, err := client.HasWebhook(t.Context(), "alrayyes", "a")
 		require.NoError(t, err)

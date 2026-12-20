@@ -50,7 +50,7 @@ func newInstallationHook(t *testing.T, connected bool) *installationHook {
 
 		return []dashboard.Source{&countingSource{calls: h.calls}}
 	}
-	srv, service, _, store, db, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
+	srv, service, _, store, db := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 			oauth.GitHubURLs{Web: gh.server.URL, API: gh.server.URL})
 	})

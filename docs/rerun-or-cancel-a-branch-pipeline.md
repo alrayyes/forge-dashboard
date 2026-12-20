@@ -37,9 +37,9 @@ run that has a queued or running job. It asks you to confirm first.
 - **Forgejo older than version 17.** It has no rerun route. The button shows
   until you press it, and then the panel says so in a sentence and draws no
   button.
-- **The token can't write.** Rerunning and cancelling need the same permission
-  as on a pull request, and a refusal gives the same reason. See [Fix a missing
-token permission](fix-a-missing-token-permission.md).
+- **Your connection can't write.** Rerunning and cancelling need the same
+  permission as on a pull request, and a refusal gives the same reason. See
+  [Fix a missing token permission](fix-a-missing-token-permission.md).
 
 A refusal from a missing permission stays on screen after the button returns.
 A failure caused by an outage or a spent rate limit is dropped, since it's stale

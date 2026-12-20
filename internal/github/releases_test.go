@@ -34,7 +34,7 @@ func listReleases(t *testing.T) []dashboard.PublishedRelease {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	releases, err := github.NewClient("test-token", "", srv.URL).ListReleases(t.Context(), "a", "b")
+	releases, err := github.NewClient("test-token", srv.URL).ListReleases(t.Context(), "a", "b")
 	require.NoError(t, err)
 
 	return releases

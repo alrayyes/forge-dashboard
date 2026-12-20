@@ -28,7 +28,7 @@ func TestRESTError_AReplyThatDidNotArriveWholeStaysUnreachable(t *testing.T) {
 			t.Parallel()
 
 			resp := &ghsdk.Response{Response: &http.Response{StatusCode: http.StatusOK, Header: http.Header{}}}
-			got := NewClient("token", "", "").restError(t.Context(), http.MethodGet, "/x", resp, err)
+			got := NewClient("token", "").restError(t.Context(), http.MethodGet, "/x", resp, err)
 
 			var apiErr *apiError
 			require.ErrorAs(t, got, &apiErr)
@@ -43,7 +43,7 @@ func TestRESTError_AnUnhandledStatusThatIsNotASuccessIsUnchanged(t *testing.T) {
 	t.Parallel()
 
 	resp := &ghsdk.Response{Response: &http.Response{StatusCode: http.StatusFound, Header: http.Header{}}}
-	got := NewClient("token", "", "").restError(t.Context(), http.MethodGet, "/x", resp, errors.New("invalid location"))
+	got := NewClient("token", "").restError(t.Context(), http.MethodGet, "/x", resp, errors.New("invalid location"))
 
 	var apiErr *apiError
 	require.ErrorAs(t, got, &apiErr)

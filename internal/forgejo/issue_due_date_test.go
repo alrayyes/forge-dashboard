@@ -27,7 +27,7 @@ func TestListOpenIssues_CarriesTheDueDate(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, issues, 3)
@@ -51,7 +51,7 @@ func TestGetMilestoneIssues_CarriesTheDueDate(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	read, err := forgejo.NewClient(srv.URL, "test-token", "").
+	read, err := forgejo.NewClient(srv.URL, "test-token").
 		GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "", 30)
 
 	require.NoError(t, err)

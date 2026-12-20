@@ -90,7 +90,7 @@ func TestListOpenPullRequests_CarriesTheCheckCounts(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
 
-			prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+			prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 			require.NoError(t, err)
 			require.Len(t, prs, 1)
@@ -179,7 +179,7 @@ func TestListOpenPullRequests_ShowsARunningCheckAsRunning(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
 
-			prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+			prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 			require.NoError(t, err)
 			require.Len(t, prs, 1)
@@ -219,7 +219,7 @@ func TestListOpenPullRequests_RecordsAFailedRunsListRequest(t *testing.T) {
 	t.Cleanup(srv.Close)
 	rec := &fakeRecorder{}
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "", rec).ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token", rec).ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -309,7 +309,7 @@ func (s *splitServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func (s *splitServer) checks(t *testing.T, client *forgejo.Client) dashboard.CheckCounts {

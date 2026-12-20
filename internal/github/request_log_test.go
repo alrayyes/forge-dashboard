@@ -60,7 +60,7 @@ func TestFetch_SuccessfulGraphQLFetch_RecordsOneEntryWithRateLimitFields(t *test
 	defer srv.Close()
 
 	rec := &fakeRecorder{}
-	client := github.NewClient("test-token", "", srv.URL, rec)
+	client := github.NewClient("test-token", srv.URL, rec)
 	client.Fetch(t.Context())
 
 	entries := rec.all()
@@ -94,7 +94,7 @@ func TestFetch_RateLimitedGraphQLFailure_RecordsOneEntryClassifiedRateLimited(t 
 	defer srv.Close()
 
 	rec := &fakeRecorder{}
-	client := github.NewClient("test-token", "", srv.URL, rec)
+	client := github.NewClient("test-token", srv.URL, rec)
 	client.Fetch(t.Context())
 
 	entries := rec.all()
@@ -124,7 +124,7 @@ func TestFetch_RecorderError_DoesNotChangeFetchResult(t *testing.T) {
 	defer srv.Close()
 
 	rec := &fakeRecorder{err: assert.AnError}
-	client := github.NewClient("test-token", "", srv.URL, rec)
+	client := github.NewClient("test-token", srv.URL, rec)
 	result := client.Fetch(t.Context())
 
 	assert.True(t, result.Health.Reachable)
@@ -152,7 +152,7 @@ func TestNewClient_NoRecorderGiven_StillWorks(t *testing.T) {
 	defer srv.Close()
 
 	// No recorder argument at all — every pre-#482 call site's own shape.
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	assert.True(t, result.Health.Reachable)

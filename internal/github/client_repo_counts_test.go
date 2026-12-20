@@ -1,12 +1,9 @@
 package github_test
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
-	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,26 +36,6 @@ func TestFetch_TokenPath_AsksForTheStarAndForkCounts(t *testing.T) {
 	_, query := fetchTokenRepos(t, tokenRepoNode(nil))
 
 	assert.Contains(t, query, "stargazerCount forkCount")
-}
-
-func TestFetch_UsernameListing_CarriesTheStarAndForkCounts(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{{
-			"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"},
-			"stargazers_count": 3, "forks_count": 2,
-		}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []map[string]any{}) })
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	assert.Equal(t, [2]int{3, 2}, countsOf(t, result.Repos, "alrayyes/a"))
 }
 
 func TestFetch_Incremental_SkippedAndFetchedRepos_BothCarryCounts(t *testing.T) {

@@ -52,6 +52,7 @@ const facts = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: false,
     account: '',
     repositoryCount: 0,

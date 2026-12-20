@@ -16,10 +16,10 @@ const githubGone = {
   githubAppInstalled: false,
 };
 
+// The address outlives the sign-in.
 const forgejoGone = {
   ...linked,
   forgejoOAuthConnected: false,
-  forgejoUrl: '',
 };
 
 // The DELETE answer, then what GET /api/v1/settings says.
@@ -75,7 +75,7 @@ describe('disconnect', () => {
     });
   });
 
-  test('removed but the settings cannot be read: that forge counts as empty', async () => {
+  test('removed but the settings cannot be read: the sign-in counts as gone', async () => {
     const { fetcher } = server(noContent(), 'lost');
     expect(await disconnect('forgejo', linked, fetcher)).toEqual({
       kind: 'removed',
@@ -206,11 +206,11 @@ describe('follow', () => {
     const neither = {
       ...githubGone,
       forgejoOAuthConnected: false,
-      forgejoUrl: '',
+      forgejoUrl: 'https://other.example.com',
     };
     expect(follow(linked, neither, [], 'github').fields).toEqual({
       githubToken: '',
-      forgejoUrl: '',
+      forgejoUrl: 'https://other.example.com',
     });
   });
 
@@ -236,16 +236,12 @@ describe('follow', () => {
   });
 });
 
-// Save never sends a value the server has removed, whatever order two
-// disconnects, their late finishes and the Saves come in.
+// Save never sends an address other than the one the server holds, whatever
+// order two disconnects, their late finishes and the Saves come in.
 describe('two forges', () => {
   type Name = 'github' | 'forgejo';
   type Answer = 'done' | 'lost' | 'refused';
   const gone = { github: githubGone, forgejo: forgejoGone };
-  const keys = {
-    github: [],
-    forgejo: ['forgejoUrl'],
-  } as const;
 
   // The server's copy, the form, and what the page last knew, with the
   // disconnects that finish late.
@@ -315,10 +311,8 @@ describe('two forges', () => {
     if (result.settings) ctx.take(result.settings, removed ? forge : undefined);
   }
 
-  function expectNoRemovedValue(ctx: ReturnType<typeof world>, order: Name[]) {
-    for (const name of order)
-      for (const key of keys[name])
-        if (!ctx.w.held[key]) expect(ctx.w.form[key] || '').toBe('');
+  function expectTheServersAddress(ctx: ReturnType<typeof world>) {
+    expect(ctx.w.form.forgejoUrl).toBe(ctx.w.held.forgejoUrl);
   }
 
   async function play(
@@ -344,7 +338,7 @@ describe('two forges', () => {
         continue;
       }
       sent += 1;
-      expectNoRemovedValue(ctx, order);
+      expectTheServersAddress(ctx);
     }
     expect(sent).toBeGreaterThan(0);
   }
@@ -377,7 +371,7 @@ describe('savedFields', () => {
       githubToken: '',
     });
     expect(savedFields('forgejo', true, linked, forgejoGone)).toEqual({
-      forgejoUrl: '',
+      forgejoUrl: 'https://git.example.com',
     });
   });
 

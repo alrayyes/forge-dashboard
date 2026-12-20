@@ -183,7 +183,7 @@ func TestForgejoSource_ExposesEveryCapabilityItsClientHas(t *testing.T) {
 	require.Len(t, sources, 1)
 	source := sources[0]
 	require.Equal(t, dashboard.ForgeForgejo, source.Forge())
-	client := forgejo.NewClient(creds.ForgejoURL, "", "")
+	client := forgejo.NewClient(creds.ForgejoURL, "")
 
 	assert.Empty(t, capabilityGaps(client, source), "the Forgejo client has these capabilities but its Source doesn't forward them")
 }
@@ -193,7 +193,7 @@ func TestForgejoSource_ExposesEveryCapabilityItsClientHas(t *testing.T) {
 func TestOptionalCapabilities_GitHubOnlyOnesAreNotInTheForgejoClient(t *testing.T) {
 	t.Parallel()
 
-	client := forgejo.NewClient("https://forge.example", "t", "")
+	client := forgejo.NewClient("https://forge.example", "t")
 	for _, c := range optionalCapabilities {
 		if c.githubOnly {
 			assert.False(t, c.has(client), "%s is marked GitHub-only but the Forgejo client implements it: forward it and unmark it", c.name)

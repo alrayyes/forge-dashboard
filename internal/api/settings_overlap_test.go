@@ -47,7 +47,7 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 
 		return nil
 	}
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.SettingsStore = store
 		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, store)
 		d.ForgejoOAuth.UseClientStore(store)
@@ -121,7 +121,8 @@ func assertForgeRemoved(t *testing.T, forge string, got settingspkg.Credentials)
 
 		return
 	}
-	assert.Empty(t, got.ForgejoURL)
+	// The address outlives a disconnect, the sign-in doesn't.
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 	assert.Empty(t, got.ForgejoAccount)
 }
 

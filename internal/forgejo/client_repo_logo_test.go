@@ -42,7 +42,7 @@ func TestListRepos_CarriesTheRepoAvatarAsItsLogo(t *testing.T) {
 
 	srv := repoWithAvatar(t, "https://git.example/repo-avatars/abc")
 
-	repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+	repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
 	require.NoError(t, err)
 	require.Len(t, repos, 1)
@@ -54,7 +54,7 @@ func TestListRepos_NoRepoAvatar_HasNoLogo_NotTheOwnersAvatar(t *testing.T) {
 
 	srv := repoWithAvatar(t, "")
 
-	repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+	repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
 	require.NoError(t, err)
 	require.Len(t, repos, 1)
@@ -70,7 +70,7 @@ func TestListRepos_RepoAvatarThatIsNotHTTPS_HasNoLogo(t *testing.T) {
 
 			srv := repoWithAvatar(t, avatar)
 
-			repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+			repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
 			require.NoError(t, err)
 			require.Len(t, repos, 1)

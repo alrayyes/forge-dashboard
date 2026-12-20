@@ -49,6 +49,7 @@ const facts = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: true,
     account: 'octo-demo',
     repositoryCount: 1,
@@ -131,7 +132,9 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
   const kept =
     forge === 'GitHub'
       ? { githubTokenSet: true }
-      : { forgejoUrl: 'https://git.example.com' };
+      : { forgejoOAuthConnected: true };
+  const beside =
+    forge === 'GitHub' ? `Connect ${forge}` : `Sign in again to ${forge}`;
 
   test(`${forge}: Disconnect is there only when something is saved`, async () => {
     const { screen } = await card(forge, nothing);
@@ -144,9 +147,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await expect
       .element(button(saved.screen, `Disconnect from ${forge}`))
       .toHaveTextContent('Disconnect');
-    await expect
-      .element(button(saved.screen, `Connect ${forge}`))
-      .toBeVisible();
+    await expect.element(button(saved.screen, beside)).toBeVisible();
   });
 
   test(`${forge}: confirming is described, focused, and can be cancelled`, async () => {
@@ -398,35 +399,90 @@ test('GitHub: the page can say the revocation is unconfirmed', async () => {
 });
 
 // Enter in a field is not stopped by the inert button beside it.
-for (const [when, over] of [
-  ['its own disconnect runs', {}],
-  ['the page is writing', { blocked: true }],
-] as const) {
-  test(`Forgejo: Enter in a sign-in field starts nothing while ${when}`, async () => {
-    const sent: string[] = [];
-    restore = mockFetch([
-      {
-        match: /\/api\/v1\/connections\//,
-        // The DELETE, which has no body, stays in flight.
-        delayMs: 60_000,
-        body: { authorizeUrl: '#authorize' },
-        onCall: (body) => sent.push(body ? 'sign-in' : 'delete'),
-      },
-    ]);
-    const own = !('blocked' in over);
-    const { screen } = await card(
-      'Forgejo',
-      { ...nothing, forgejoUrl: 'https://git.example.com' },
-      over,
-    );
-    if (own) await (await arm(screen, 'Forgejo')).click();
+test('Forgejo: Enter in a sign-in field starts nothing while the page is writing', async () => {
+  const sent: string[] = [];
+  restore = mockFetch([
+    {
+      match: /\/api\/v1\/connections\//,
+      body: { authorizeUrl: '#authorize' },
+      onCall: () => sent.push('sign-in'),
+    },
+  ]);
+  const { screen } = await card(
+    'Forgejo',
+    { ...nothing, forgejoUrl: 'https://git.example.com' },
+    { blocked: true },
+  );
 
-    await screen.getByLabelText('Client ID').fill('demo-client');
-    await userEvent.keyboard('{Enter}');
+  await screen.getByLabelText('Client ID').fill('demo-client');
+  await userEvent.keyboard('{Enter}');
 
-    expect(sent).toEqual(own ? ['delete'] : []);
+  expect(sent).toEqual([]);
+});
+
+// What a disconnect leaves behind: the address and the Client ID.
+const kept = { ...nothing, forgejoUrl: 'https://git.example.com' };
+const keptFacts = {
+  ...facts,
+  forgejo: {
+    ...facts.forgejo,
+    instanceUrl: 'https://git.example.com',
+    clientId: 'demo-client',
+    linked: false,
+    account: '',
+  },
+};
+
+test('Forgejo: disconnecting leaves the form ready to connect again', async () => {
+  answer({}, kept);
+  const sent: unknown[] = [];
+  const { screen } = await card('Forgejo', signedIn, {
+    facts: { ...keptFacts, forgejo: { ...keptFacts.forgejo, linked: true } },
   });
-}
+  await (await arm(screen, 'Forgejo')).click();
+
+  await expect
+    .element(screen.getByLabelText('Instance address'))
+    .toHaveValue('https://git.example.com');
+  await expect
+    .element(screen.getByLabelText('Client ID'))
+    .toHaveValue('demo-client');
+  await expect
+    .element(button(screen, 'Disconnect from Forgejo'))
+    .not.toBeInTheDocument();
+
+  restore();
+  restore = mockFetch([
+    {
+      match: /\/api\/v1\/connections\//,
+      body: { authorizeUrl: '#authorize' },
+      onCall: (body) => sent.push(JSON.parse(String(body))),
+    },
+  ]);
+  await button(screen, 'Connect Forgejo').click();
+
+  await expect
+    .poll(() => sent)
+    .toMatchObject([
+      { instanceUrl: 'https://git.example.com', clientId: 'demo-client' },
+    ]);
+});
+
+test('Forgejo: the kept Client ID can be replaced, and only that is unsaved', async () => {
+  const pending: boolean[] = [];
+  const { screen } = await card('Forgejo', kept, {
+    facts: keptFacts,
+    onpending: (value: boolean) => pending.push(value),
+  });
+  const client = screen.getByLabelText('Client ID');
+  await expect.element(client).toHaveValue('demo-client');
+  expect(pending.at(-1)).toBe(false);
+
+  await client.fill('other-client');
+
+  await expect.element(client).toHaveValue('other-client');
+  await expect.poll(() => pending.at(-1)).toBe(true);
+});
 
 test('GitHub: with no login known "Connected" is said once', async () => {
   const { screen } = await card(

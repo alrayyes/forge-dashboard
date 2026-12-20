@@ -1,5 +1,42 @@
 # Changelog
 
+## [22.1.0](https://github.com/alrayyes/forge-dashboard/compare/v22.0.0...v22.1.0) (2026-12-20)
+
+
+### Features
+
+* keep the Forgejo address and Client ID on disconnect ([#8105](https://github.com/alrayyes/forge-dashboard/issues/8105)) ([6a98400](https://github.com/alrayyes/forge-dashboard/commit/6a98400026e3900656a13ca5cb9917a407e26999))
+
+## [22.0.0](https://github.com/alrayyes/forge-dashboard/compare/v21.0.0...v22.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* the dashboard response no longer has the optional webhookNeedsToken field.
+
+### Miscellaneous Chores
+
+* audit and remove dead code left behind by the OAuth connections ([#8097](https://github.com/alrayyes/forge-dashboard/issues/8097)) ([30e5761](https://github.com/alrayyes/forge-dashboard/commit/30e576136c593780daaaf69f399c9e295d6c49a5))
+
+## [21.0.0](https://github.com/alrayyes/forge-dashboard/compare/v20.2.0...v21.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* a database older than v20.0.0 is refused. Run v20.0.0 once, then start this release.
+
+### Miscellaneous Chores
+
+* remove upgrade code for old database shapes ([#8100](https://github.com/alrayyes/forge-dashboard/issues/8100)) ([e774b9c](https://github.com/alrayyes/forge-dashboard/commit/e774b9c26d33d169a3d22b39dba1a653e02a6042))
+
+## [20.2.0](https://github.com/alrayyes/forge-dashboard/compare/v20.1.0...v20.2.0) (2026-12-20)
+
+
+### Features
+
+* show sub-issue progress on issue rows ([#8098](https://github.com/alrayyes/forge-dashboard/issues/8098)) ([c4c684f](https://github.com/alrayyes/forge-dashboard/commit/c4c684fad02e193ddf2868eaa719952281c26bbb))
+* **web:** put count, sort and group in the list header ([#8082](https://github.com/alrayyes/forge-dashboard/issues/8082)) ([396f551](https://github.com/alrayyes/forge-dashboard/commit/396f55110c6a27d8c6f726e107939d486923a9a0))
+
 ## [20.1.0](https://github.com/alrayyes/forge-dashboard/compare/v20.0.0...v20.1.0) (2026-12-20)
 
 

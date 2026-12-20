@@ -92,6 +92,28 @@ test('Forgejo: Authorize sends the address and Client ID and follows the answer'
 // Authorize deletes the Forgejo choices of another instance (#5364). Only the
 // page knows when the question is asked and which answer it uses, so the
 // browser tier has it; the wording and the comparison are state.test.ts.
+// What a disconnect keeps, so connecting again needs no typing.
+test('Forgejo: a kept address and Client ID are filled in, and the address alone links nothing', async ({
+  page,
+}) => {
+  await answerWith(page, {
+    ...base,
+    forgejo: {
+      ...base.forgejo,
+      instanceUrl: 'https://git.example.com',
+      clientId: 'client-123',
+    },
+  });
+  await page.goto('/pull-requests.html');
+  await page.waitForURL('**/setup');
+
+  await expect(page.getByLabel('Instance address')).toHaveValue(
+    'https://git.example.com',
+  );
+  await expect(page.getByLabel('Client ID')).toHaveValue('client-123');
+  await expectNoViolations(page);
+});
+
 test('Forgejo: Authorize for another instance asks first, on the choices read at that moment, and survives a failed read', async ({
   page,
 }) => {

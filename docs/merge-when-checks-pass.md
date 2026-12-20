@@ -46,10 +46,10 @@ The chip says what it waits for:
 
 ## When it stops
 
-A **Stopped** chip means the forge refused the merge, the token can't merge, or
-the pull request went empty. The forge's reason is beside it, and an **Open**
-button takes you to the pull request there. Fix that, or merge the pull request
-yourself.
+A **Stopped** chip means the forge refused the merge, your connection can't
+merge, or the pull request went empty. The forge's reason is beside it, and an
+**Open** button takes you to the pull request there. Fix that, or merge the
+pull request yourself.
 
 A failed check shows on the **Failed** pill and a conflict on its own chip, not
 as **Stopped**. If the forge holds the merge and it still hasn't happened five

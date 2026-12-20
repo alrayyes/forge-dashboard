@@ -128,7 +128,7 @@ func TestListChecks_AStatusBesideCheckRunsIsListedWithItsStateAndLink(t *testing
 		runs:        []map[string]any{restRun("build", "completed", "success")},
 		statusPages: [][]map[string]any{{commitStatus("deploy", "failure")}},
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -144,7 +144,7 @@ func TestListDefaultBranchChecks_AStatusBesideCheckRunsIsListed(t *testing.T) {
 		runs:        []map[string]any{restRun("build", "completed", "success")},
 		statusPages: [][]map[string]any{{commitStatus("deploy", "error")}},
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -167,7 +167,7 @@ func TestListChecks_AStatusAndACheckRunForTheSameJobAreListedOnce(t *testing.T) 
 			commitStatus("e2e", "pending"),
 		}},
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -186,7 +186,7 @@ func TestListChecks_AStatusThatDisagreesWithItsNamesakeIsListedToo(t *testing.T)
 			commitStatus("docs", "success"),
 		}},
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -211,7 +211,7 @@ func TestListChecks_StatusesAreReadToTheLastPage(t *testing.T) {
 					{commitStatus("second", "failure")},
 				},
 			}
-			client := github.NewClient("test-token", "", forge.serve(t).URL)
+			client := github.NewClient("test-token", forge.serve(t).URL)
 
 			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -229,7 +229,7 @@ func TestListChecks_AFailedStatusReadKeepsTheCheckRuns(t *testing.T) {
 		runs:       []map[string]any{restRun("build", "completed", "success")},
 		statusCode: http.StatusForbidden,
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -250,7 +250,7 @@ func TestListChecks_AFailedLaterStatusPageKeepsThePagesRead(t *testing.T) {
 		forge := &besideRuns{
 			runs: []map[string]any{restRun("build", "completed", "success")}, statusPages: pages, failPage: 2,
 		}
-		client := github.NewClient("test-token", "", forge.serve(t).URL)
+		client := github.NewClient("test-token", forge.serve(t).URL)
 
 		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -262,7 +262,7 @@ func TestListChecks_AFailedLaterStatusPageKeepsThePagesRead(t *testing.T) {
 		t.Parallel()
 
 		forge := &besideRuns{runs: []map[string]any{}, statusPages: pages, failPage: 2}
-		client := github.NewClient("test-token", "", forge.serve(t).URL)
+		client := github.NewClient("test-token", forge.serve(t).URL)
 
 		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -298,10 +298,10 @@ func TestListChecks_NoStatusReadWhenTheRowCountedNone(t *testing.T) {
 			url := forge.serve(t).URL
 			// A source builds a client per request; only the cache is shared.
 			seen := github.NewStatusPresenceCache()
-			polling := github.NewClient("test-token", "", url)
+			polling := github.NewClient("test-token", url)
 			polling.ShareStatusPresenceCache(seen)
 			read(t, polling)
-			listing := github.NewClient("test-token", "", url)
+			listing := github.NewClient("test-token", url)
 			listing.ShareStatusPresenceCache(seen)
 
 			checks, err := listing.ListChecks(t.Context(), "alrayyes", "a", 5)
@@ -325,7 +325,7 @@ func TestListChecks_ReadsStatusesWhenTheRowCountedSome(t *testing.T) {
 				statusPages:    [][]map[string]any{{commitStatus("deploy", "failure")}},
 				rollupStatuses: []map[string]any{{"state": "FAILURE", "count": 1}},
 			}
-			client := github.NewClient("test-token", "", forge.serve(t).URL)
+			client := github.NewClient("test-token", forge.serve(t).URL)
 			read(t, client)
 
 			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
@@ -346,7 +346,7 @@ func TestListChecks_ARollupWithoutStatusesDoesNotForgetOne(t *testing.T) {
 		statusPages:    [][]map[string]any{{commitStatus("deploy", "failure")}},
 		rollupStatuses: []map[string]any{{"state": "FAILURE", "count": 1}},
 	}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 	readRow["pull request row"](t, client)
 	forge.rollupStatuses = nil
 	readRow["pull request row"](t, client)

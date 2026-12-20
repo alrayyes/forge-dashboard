@@ -159,15 +159,15 @@ func TestImageProxyForCapabilities_FollowsTheForgesFixedHosts(t *testing.T) {
 }
 
 // A forge that names no host reads its images from the saved instance, which
-// is also the only place its token goes.
+// is also the only place a token could go. With no linked account none does.
 func TestImageProxyForCapabilities_NoHostsMeansTheSavedInstance(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{Instances: map[string]settings.Instance{"third": {URL: "http://git.example:3000", Token: "t"}}}
+	creds := settings.Credentials{Instances: map[string]settings.Instance{"third": {URL: "http://git.example:3000"}}}
 	proxy, serr := imageProxyForCapabilities(t.Context(), Deps{}, "third", dashboard.ForgeCapabilities{}, creds)
 	require.Nil(t, serr)
 	cfg := proxy.Config()
 	assert.Equal(t, []string{"git.example:3000"}, cfg.Hosts)
-	assert.Equal(t, "t", cfg.Token)
+	assert.Empty(t, cfg.Token)
 	assert.Equal(t, "git.example:3000", cfg.TokenHost)
 	assert.True(t, cfg.AllowLocal)
 

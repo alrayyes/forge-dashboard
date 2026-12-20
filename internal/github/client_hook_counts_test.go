@@ -47,7 +47,7 @@ func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			updated, err := github.NewClient("test-token", "", srv.URL).UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
+			updated, err := github.NewClient("test-token", srv.URL).UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
 			require.NoError(t, err)
 			assert.True(t, updated)

@@ -24,7 +24,8 @@ func TokenCredential(token string) string {
 	return "token:" + hex.EncodeToString(sum[:8])
 }
 
-// AccountCredential labels unauthenticated access to a public account.
+// AccountCredential labels the access of a connected account. The "public:"
+// prefix is left from when it labelled reads without a token.
 func AccountCredential(username string) string {
 	return "public:" + username
 }

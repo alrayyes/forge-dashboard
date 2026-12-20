@@ -34,7 +34,7 @@ func imageLinkClient(t *testing.T, path string, seen *http.Request) *github.Clie
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestSignedImageURL_ReadsTheRenderedIssueBody(t *testing.T) {
@@ -86,7 +86,7 @@ func TestSignedImageURL_ACommentIsKeptApartFromAnIssueOfTheSameNumber(t *testing
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.ShareRenderedBodyCache(github.NewRenderedBodyCache())
 
 	_, err := client.SignedImageURL(t.Context(), "octo", "repo", dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}, attachment)
@@ -123,7 +123,7 @@ func TestSignedImageURL_NeverReplaysAnExpiredSignatureFromTheETagCache(t *testin
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetRenderedBodyClockForTest(func() time.Time { return now })
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
@@ -147,7 +147,7 @@ func countingClient(t *testing.T, calls *atomic.Int32) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestSignedImageURL_TwoImagesInOneItemCostOneRequest(t *testing.T) {
@@ -197,7 +197,7 @@ func TestSignedImageURL_ConcurrentImagesOfManyItemsCostOneRequestEach(t *testing
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	var wg sync.WaitGroup
 	for n := 1; n <= 200; n++ {
@@ -231,7 +231,7 @@ func TestSignedImageURL_ACrowdedCacheNeverEvictsAnItemBeingLoaded(t *testing.T) 
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetRenderedBodyMaxForTest(8)
 
 	// Each wave brings fresh items, so only an eviction of an entry in use
@@ -290,7 +290,7 @@ func TestSignedImageURL_KeepsItemsApart(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	for _, n := range []int{7, 8} {
 		_, err := client.SignedImageURL(t.Context(), "octo", "repo",
@@ -313,7 +313,7 @@ func TestSignedImageURL_TwoCredentialsNeverShareAnEntry(t *testing.T) {
 	cache := github.NewRenderedBodyCache()
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 	resolve := func(token string) string {
-		c := github.NewClient(token, "", srv.URL)
+		c := github.NewClient(token, srv.URL)
 		c.ShareRenderedBodyCache(cache)
 		got, err := c.SignedImageURL(t.Context(), "octo", "repo", item, attachment)
 		require.NoError(t, err)
@@ -343,7 +343,7 @@ func TestSignedImageURL_AFailedReadIsNotCached(t *testing.T) {
 		writeJSON(t, w, map[string]any{"body_html": renderedBody})
 	}))
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
 	_, err := client.SignedImageURL(t.Context(), "octo", "repo", item, attachment)
@@ -363,7 +363,7 @@ func TestSignedImageURL_TheCacheHoldsAtMostItsCap(t *testing.T) {
 		writeJSON(t, w, map[string]any{"body_html": renderedBody})
 	}))
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetRenderedBodyMaxForTest(2)
 	now := time.Now()
 	client.SetRenderedBodyClockForTest(func() time.Time { return now })

@@ -29,19 +29,7 @@ func closedURL(t *testing.T) string {
 func TestFetch_GraphQLRefusedConnectionIsAListingFault(t *testing.T) {
 	t.Parallel()
 
-	res := github.NewClient("token", "", closedURL(t)).Fetch(t.Context())
-
-	require.False(t, res.Health.Reachable)
-	require.NotNil(t, res.Failed)
-	assert.Equal(t, dashboard.FailedRequestListing, res.Failed.Request)
-	assert.Equal(t, dashboard.FaultRefused, res.Failed.Fault)
-}
-
-// And on the REST path of a forge read by user name alone.
-func TestFetch_RESTRefusedConnectionIsAListingFault(t *testing.T) {
-	t.Parallel()
-
-	res := github.NewClient("", "someone", closedURL(t)).Fetch(t.Context())
+	res := github.NewClient("token", closedURL(t)).Fetch(t.Context())
 
 	require.False(t, res.Health.Reachable)
 	require.NotNil(t, res.Failed)
@@ -63,7 +51,7 @@ func TestFetch_AReplyCutOffMidBodyIsAResetNotAnUnknownFailure(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	res := github.NewClient("token", "", srv.URL).Fetch(t.Context())
+	res := github.NewClient("token", srv.URL).Fetch(t.Context())
 
 	require.False(t, res.Health.Reachable)
 	assert.Equal(t, dashboard.ForgeErrorUnreachable, res.Health.ErrorKind)
@@ -81,7 +69,7 @@ func TestFetch_AWholeBodyThatIsNotJSONStaysUnknown(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	res := github.NewClient("token", "", srv.URL).Fetch(t.Context())
+	res := github.NewClient("token", srv.URL).Fetch(t.Context())
 
 	assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
 }
@@ -137,5 +125,5 @@ func TestFetch_ATokenQueryThatFailsIsListing(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	assert.Equal(t, dashboard.FailedRequestListing, failedRequest(t, github.NewClient("token", "", srv.URL).Fetch(t.Context())))
+	assert.Equal(t, dashboard.FailedRequestListing, failedRequest(t, github.NewClient("token", srv.URL).Fetch(t.Context())))
 }

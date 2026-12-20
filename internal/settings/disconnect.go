@@ -9,11 +9,12 @@ import (
 
 var errUnknownForge = errors.New("settings: unknown forge")
 
-// DisconnectForge removes everything saved for forge, "github" or "forgejo":
-// the OAuth token pair and client id, the account name, for GitHub the token
-// that posts Dependabot commands and every App installation, for Forgejo the
-// instance address, plus the webhook fact counts, the dialog reads kept for
-// it and its releases. It is one transaction, so a failure leaves it all in
+// DisconnectForge removes what signing in to forge, "github" or "forgejo",
+// saved: the OAuth token pair, the account name, for GitHub the client id, the
+// token that posts Dependabot commands and every App installation, plus the
+// webhook fact counts, the dialog reads kept for it and its releases. Forgejo's
+// instance address and client id stay, since the owner typed both and signing
+// in again needs them. It is one transaction, so a failure leaves it all in
 // place. The other forge, the webhook token and secret and the rest of the
 // settings stay, and no settings row is created.
 func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
@@ -29,7 +30,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		}
 	case "forgejo":
 		statements = []string{
-			`UPDATE settings SET forgejo_url = '', forgejo_account = '', updated_at = ?`,
+			`UPDATE settings SET forgejo_account = '', updated_at = ?`,
 		}
 	default:
 		return fmt.Errorf("%w: %q", errUnknownForge, forge)
@@ -41,25 +42,19 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_tokens WHERE forge = ?`, forge); err != nil {
-		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM webhook_fact_counts WHERE forge = ?`, forge); err != nil {
-		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM details_cache WHERE forge = ?`, forge); err != nil {
-		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
-	}
 	for _, statement := range []string{
-		`DELETE FROM releases WHERE forge = ?`, `DELETE FROM release_reads WHERE forge = ?`,
-		`DELETE FROM release_delivered WHERE forge = ?`,
+		`DELETE FROM oauth_tokens WHERE forge = ?`, `DELETE FROM webhook_fact_counts WHERE forge = ?`,
+		`DELETE FROM details_cache WHERE forge = ?`, `DELETE FROM releases WHERE forge = ?`,
+		`DELETE FROM release_reads WHERE forge = ?`, `DELETE FROM release_delivered WHERE forge = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, forge); err != nil {
 			return fmt.Errorf("settings: disconnect %s: %w", forge, err)
 		}
 	}
-	if err := removeOAuthClientID(ctx, tx, forge); err != nil {
-		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
+	if forge == "github" {
+		if err := removeOAuthClientID(ctx, tx, forge); err != nil {
+			return fmt.Errorf("settings: disconnect %s: %w", forge, err)
+		}
 	}
 	if _, err := tx.ExecContext(ctx, statements[0], time.Now().UTC()); err != nil {
 		return fmt.Errorf("settings: disconnect %s: %w", forge, err)

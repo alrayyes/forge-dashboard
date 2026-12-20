@@ -119,7 +119,7 @@ func deleteConnection(t *testing.T, srv *httptest.Server, cookie *http.Cookie, f
 	return resp.StatusCode
 }
 
-func TestConnectionsDelete_WithOnlyAnAddress_RemovesIt(t *testing.T) {
+func TestConnectionsDelete_WithOnlyAnAddress_KeepsIt(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
@@ -130,10 +130,10 @@ func TestConnectionsDelete_WithOnlyAnAddress_RemovesIt(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, c.disconnect(t))
 
 	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.Empty(t, got.ForgejoURL)
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 }
 
-func TestConnectionsDelete_WithNoClientConfiguredAnyMore_RemovesTheClientIDToo(t *testing.T) {
+func TestConnectionsDelete_WithNoClientConfiguredAnyMore_KeepsTheClientIDAndNoTokens(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, false)
@@ -146,7 +146,7 @@ func TestConnectionsDelete_WithNoClientConfiguredAnyMore_RemovesTheClientIDToo(t
 
 	id, err := c.store.OAuthClientID(t.Context(), "forgejo")
 	require.NoError(t, err)
-	assert.Empty(t, id)
+	assert.Equal(t, "old-client", id)
 	assert.Zero(t, c.storedRows(t))
 }
 
@@ -240,20 +240,24 @@ func boardForges(t *testing.T, srv *httptest.Server, cookie *http.Cookie) []stri
 func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *testing.T) {
 	t.Parallel()
 
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	var store *settingspkg.Store
+	srv, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		var sources []dashboard.Source
 		if c.GitHubToken != "" {
 			sources = append(sources, forgeSource{dashboard.ForgeGitHub})
 		}
-		if c.ForgejoURL != "" {
+		// The kept address alone builds nothing: the real builder needs a link.
+		if c.ForgejoAccount != "" {
 			sources = append(sources, forgeSource{dashboard.ForgeForgejo})
 		}
 
 		return sources
-	}, false, 5*time.Second)
+	}, false, 5*time.Second, func(d *api.Deps) { store = d.SettingsStore })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL,
-		`{"githubToken":"gh","forgejoUrl":"https://git.example.com"}`, cookie)
+	require.NoError(t, store.SaveForgejoLink(t.Context(), settingspkg.ForgejoLink{
+		Instance: "https://git.example.com", Account: "alice", Token: &oauth2.Token{AccessToken: "a"},
+	}))
+	status, _ := putSettings(t, srv.URL, `{"githubToken":"gh"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(boardForges(t, srv, cookie)) == 4 }, pollBudget, 10*time.Millisecond)
 

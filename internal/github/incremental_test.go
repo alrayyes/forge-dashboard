@@ -190,7 +190,7 @@ func (s *incrementalServer) probeNode(name, query string) map[string]any {
 func itoa(i int) string { return strconv.Itoa(i) }
 
 func (s *incrementalServer) client() *github.Client {
-	c := github.NewClient("test-token", "", s.srv.URL)
+	c := github.NewClient("test-token", s.srv.URL)
 	c.SetWebhookPath(incrementalHookPath)
 
 	return c
@@ -260,7 +260,7 @@ func TestFetch_Incremental_NoWebhookConfigured_FetchesEverything(t *testing.T) {
 	t.Parallel()
 
 	s := newIncrementalServer(t, "a", "b")
-	client := github.NewClient("test-token", "", s.srv.URL)
+	client := github.NewClient("test-token", s.srv.URL)
 	client.Fetch(t.Context())
 	s.reset()
 

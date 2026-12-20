@@ -101,7 +101,7 @@ func (f *forgejoJobs) client(t *testing.T, recorder ...requestlog.Recorder) *for
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "", recorder...)
+	return forgejo.NewClient(srv.URL, "test-token", recorder...)
 }
 
 func (f *forgejoJobs) oneJob(t *testing.T) http.HandlerFunc {

@@ -51,7 +51,7 @@ func fetchNewest(t *testing.T, rollup map[string]any, suites []map[string]any, l
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	row, err := github.NewClient("test-token", "", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
+	row, err := github.NewClient("test-token", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
 
 	return row

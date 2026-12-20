@@ -42,7 +42,7 @@ func TestFetch_CarriesTheIssueAuthorAvatar(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.Issues, 1)
 	assert.Equal(t, issueAvatar, result.Issues[0].AuthorAvatarURL)
@@ -73,7 +73,7 @@ func TestFetchRepo_CarriesTheIssueAuthorAvatar(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, issues, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	_, issues, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, issues, 1)
@@ -119,44 +119,4 @@ func TestAppClient_Fetch_CarriesTheIssueAuthorAvatar(t *testing.T) {
 	require.Len(t, result.Issues, 1)
 	assert.Equal(t, issueAvatar, result.Issues[0].AuthorAvatarURL)
 	assert.Regexp(t, issueAuthorSelection, strings.ReplaceAll(query, "\n", " "))
-}
-
-// Without a token the client falls back to the public REST endpoints, which
-// carry the avatar as the user's avatar_url.
-func TestFetch_RESTFallback_CarriesTheIssueAuthorAvatar(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{{
-			"number": 1, "title": "first", "html_url": "https://github.com/alrayyes/a/issues/1",
-			"user":       map[string]string{"login": "someone", "avatar_url": issueAvatar},
-			"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-02T00:00:00Z",
-		}})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	require.Len(t, result.Issues, 1)
-	assert.Equal(t, issueAvatar, result.Issues[0].AuthorAvatarURL)
 }

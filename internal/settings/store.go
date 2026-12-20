@@ -73,7 +73,7 @@ type Credentials struct {
 	// fills it; Set ignores it, since the installations table is the source.
 	// Reads use one token per ID.
 	GitHubAppInstallationIDs []int64
-	// Instances holds the own-instance address and token of self-hosted forges
+	// Instances holds the own-instance address of self-hosted forges
 	// other than Forgejo, keyed by forge name. Read it through InstanceFor.
 	// Nothing saves it yet: a forge that needs it adds its own storage (#4574).
 	Instances map[string]Instance
@@ -167,36 +167,11 @@ func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	if err := s.upgrade(ctx); err != nil {
+	if err := s.rememberSavedInstance(ctx); err != nil {
 		return err
 	}
 
 	return s.initCache(ctx)
-}
-
-// upgrade brings a database an earlier release created up to the schema.
-func (s *Store) upgrade(ctx context.Context) error {
-	if err := s.addQueuedFirstDue(ctx); err != nil {
-		return err
-	}
-
-	if err := s.addGitHubAppWebhookRequested(ctx); err != nil {
-		return err
-	}
-
-	if err := s.addOAuthNeedsSignIn(ctx); err != nil {
-		return err
-	}
-
-	if err := s.addInstallationHidden(ctx); err != nil {
-		return err
-	}
-
-	if err := s.addKnownInstallationRemoved(ctx); err != nil {
-		return err
-	}
-
-	return s.rememberSavedInstance(ctx)
 }
 
 // Set replaces the entire credential row. A caller that builds c from the saved

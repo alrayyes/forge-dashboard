@@ -29,7 +29,6 @@ describe('hasSaved', () => {
     ['github', { githubTokenSet: true }],
     ['github', { githubAppInstalled: true }],
     ['forgejo', { forgejoOAuthConnected: true }],
-    ['forgejo', { forgejoUrl: 'https://git.example.com' }],
   ] as const)('%s has something to remove with %o', (forge, over) => {
     const settings = { ...nothing, ...over };
     const other = forge === 'github' ? 'forgejo' : 'github';
@@ -41,6 +40,12 @@ describe('hasSaved', () => {
 describe('disconnectConfirmation', () => {
   const last =
     'If this leaves the board with nothing to read, the setup page opens.';
+
+  // Disconnecting keeps it, so there is nothing left to remove.
+  test('a kept Forgejo address is nothing to disconnect', () => {
+    const settings = { ...nothing, forgejoUrl: 'https://git.example.com' };
+    expect(hasSaved('forgejo', settings)).toBe(false);
+  });
 
   test('a signed-in GitHub', () => {
     const settings = { ...nothing, githubOAuthConnected: true };
@@ -63,16 +68,8 @@ describe('disconnectConfirmation', () => {
       forgejoUrl: 'https://git.example.com',
     };
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the instance address and the Client ID you entered to connect. Webhooks on git.example.com stay. ${last}`,
+      `This removes from Forge Board: the linked account. The instance address and the Client ID stay, ready to connect again. Webhooks on git.example.com stay. ${last}`,
       'Forge Board cannot revoke access on git.example.com. The grant stays there until you remove it under Settings, Applications.',
-    ]);
-  });
-
-  test('Forgejo with no sign-in and no address', () => {
-    const settings = nothing;
-    expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the instance address and the Client ID you entered to connect. Webhooks on your Forgejo stay. ${last}`,
-      'Forge Board cannot revoke access on your Forgejo. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });
 });

@@ -39,7 +39,7 @@ func branchChecksServer(t *testing.T, runs []map[string]any, jobs map[string][]m
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestListDefaultBranchChecks_ReturnsTheJobsOfTheNewestCommitsRuns(t *testing.T) {
@@ -85,7 +85,7 @@ func TestListDefaultBranchChecks_RepoLookupFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+	_, err := forgejo.NewClient(srv.URL, "test-token").ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
 	require.Error(t, err)
 }

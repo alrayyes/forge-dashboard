@@ -16,8 +16,9 @@ again, and the action is free again with no reload.
 
 ## Fix it
 
-Grant what the action needs on the GitHub App's permissions page, then dismiss
-the line.
+On GitHub, grant what the action needs on the GitHub App's permissions page,
+then dismiss the line. On Forgejo, check your account can write to the repo,
+and link it again from Settings so it grants the scopes the dashboard asks for.
 
 | Action                                      | What it needs                                   |
 | ------------------------------------------- | ----------------------------------------------- |

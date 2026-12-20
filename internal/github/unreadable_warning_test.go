@@ -68,21 +68,11 @@ func assertOneWarning(t *testing.T, logs *bytes.Buffer, method, path string) {
 	}
 }
 
-// Not parallel: these swap the process's logger.
-func TestUnreadableReply_RESTRefreshIsWarnedAbout(t *testing.T) {
-	url := bigHTMLServer(t)
-	logs := swapLogger(t)
-
-	github.NewClient("", "someone", url).Fetch(t.Context())
-
-	assertOneWarning(t, logs, "GET", "/users/someone/repos")
-}
-
 func TestUnreadableReply_RESTActionIsWarnedAbout(t *testing.T) {
 	url := bigHTMLServer(t)
 	logs := swapLogger(t)
 
-	require.Error(t, github.NewClient("secret-token", "", url).ClosePullRequest(t.Context(), "o", "r", 1))
+	require.Error(t, github.NewClient("secret-token", url).ClosePullRequest(t.Context(), "o", "r", 1))
 
 	assertOneWarning(t, logs, "PATCH", "/repos/o/r/pulls/1")
 }
@@ -91,7 +81,7 @@ func TestUnreadableReply_GraphQLRefreshIsWarnedAbout(t *testing.T) {
 	url := bigHTMLServer(t)
 	logs := swapLogger(t)
 
-	github.NewClient("secret-token", "", url).Fetch(t.Context())
+	github.NewClient("secret-token", url).Fetch(t.Context())
 
 	assertOneWarning(t, logs, "POST", "/graphql")
 }
@@ -107,8 +97,8 @@ func TestUnreadableReply_ACutOffReplyOrNoneIsNotWarnedAbout(t *testing.T) {
 	logs := swapLogger(t)
 
 	for _, url := range []string{cutOff.URL, gone.URL} {
-		github.NewClient("", "someone", url).Fetch(t.Context())
-		github.NewClient("token", "", url).Fetch(t.Context())
+		require.Error(t, github.NewClient("token", url).ClosePullRequest(t.Context(), "o", "r", 1))
+		github.NewClient("token", url).Fetch(t.Context())
 	}
 
 	assert.Empty(t, undecodedLines(logs))

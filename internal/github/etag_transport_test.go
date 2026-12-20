@@ -36,7 +36,7 @@ func TestHasWebhook_RepeatCall_SendsIfNoneMatchOnceETagIsKnown(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
 	has, err := client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -68,7 +68,7 @@ func TestHasWebhook_ResponseWithoutETag_NeverCached(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
 	_, err := client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -123,7 +123,7 @@ func TestFetch_RepeatPoll_304OnHooksStillReportsFreshRateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
 	first := client.Fetch(t.Context())

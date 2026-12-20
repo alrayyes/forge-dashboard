@@ -106,7 +106,7 @@ func TestRefreshPending_AnswersEveryRefInTheNumberOfRequestsItsSizeNeeds(t *test
 			t.Parallel()
 
 			srv, requests := pendingServer(t, nil, nil)
-			c := github.NewClient("test-token", "", srv.URL)
+			c := github.NewClient("test-token", srv.URL)
 
 			res, err := c.RefreshPending(t.Context(), pendingRefs(tc.prs))
 
@@ -121,7 +121,7 @@ func TestRefreshPending_AMergedPullRequestIsClosedNotOpen(t *testing.T) {
 	t.Parallel()
 
 	srv, _ := pendingServer(t, map[string]bool{"repo1": true}, nil)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(3))
 
@@ -135,7 +135,7 @@ func TestRefreshPending_OneFailingAliasDoesNotFailTheCall(t *testing.T) {
 	t.Parallel()
 
 	srv, _ := pendingServer(t, nil, map[string]bool{"repo1": true})
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(3))
 
@@ -152,7 +152,7 @@ func TestRefreshPending_ARequestRejectedWholesaleIsAnError(t *testing.T) {
 		w.WriteHeader(http.StatusBadGateway)
 	}))
 	t.Cleanup(srv.Close)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	_, err := c.RefreshPending(t.Context(), pendingRefs(2))
 
@@ -175,7 +175,7 @@ func TestRefreshPending_AnErrorOnANonPullRequestAliasFailsTheCall(t *testing.T) 
 	t.Parallel()
 
 	srv := errorServer(t, map[string]any{"message": "boom", "path": []string{"rateLimit"}})
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	_, err := c.RefreshPending(t.Context(), pendingRefs(2))
 
@@ -186,7 +186,7 @@ func TestRefreshPending_ARateLimitErrorOnAPullRequestAliasFailsTheCall(t *testin
 	t.Parallel()
 
 	srv := errorServer(t, map[string]any{"message": "slow down", "type": "RATE_LIMITED", "path": []string{"pr0"}})
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	_, err := c.RefreshPending(t.Context(), pendingRefs(2))
 
@@ -225,7 +225,7 @@ func TestRefreshPending_ALaterChunkFailingKeepsTheEarlierChunksAnswers(t *testin
 	t.Parallel()
 
 	inner, _ := pendingServer(t, nil, nil)
-	c := github.NewClient("test-token", "", failingFromRepo(t, inner, "repo25").URL)
+	c := github.NewClient("test-token", failingFromRepo(t, inner, "repo25").URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(60))
 
@@ -237,7 +237,7 @@ func TestRefreshPending_NoRefsSendsNothing(t *testing.T) {
 	t.Parallel()
 
 	srv, requests := pendingServer(t, nil, nil)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	_, err := c.RefreshPending(t.Context(), nil)
 
@@ -249,7 +249,7 @@ func TestRefreshPending_APullRequestKeepsItsMilestonesOpenIssueCount(t *testing.
 	t.Parallel()
 
 	srv, _ := pendingServer(t, nil, nil)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(1))
 
@@ -263,7 +263,7 @@ func TestRefreshPending_APullRequestKeepsItsMilestonesClosedIssueCount(t *testin
 	t.Parallel()
 
 	srv, _ := pendingServer(t, nil, nil)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(1))
 

@@ -38,7 +38,7 @@ func newRepublishFixture(t *testing.T) republishFixture {
 	}
 	service := dashboard.NewService(time.Hour)
 	t.Cleanup(service.Stop)
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken != token {
 			return nil
 		}

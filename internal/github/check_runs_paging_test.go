@@ -44,20 +44,6 @@ func (p *pagedRuns) serve(t *testing.T) *httptest.Server {
 	t.Helper()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{{"number": 5, "head": map[string]string{"sha": "cafef00d"}}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{})
-	})
 	mux.HandleFunc("/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"number": 5, "head": map[string]string{"sha": "cafef00d"}})
 	})
@@ -70,6 +56,16 @@ func (p *pagedRuns) serve(t *testing.T) *httptest.Server {
 	t.Cleanup(srv.Close)
 
 	return srv
+}
+
+// stackChecks reads the CI result of commit cafef00d as a stack member's.
+func stackChecks(t *testing.T, url string) (dashboard.CIStatus, error) {
+	t.Helper()
+
+	ci, err := github.NewClient("test-token", url).ReadStackMemberChecks(t.Context(), "alrayyes", "a", 5,
+		dashboard.StackMemberState{HeadSHA: "cafef00d"})
+
+	return ci, err //nolint:wrapcheck // the test reads the client's own error
 }
 
 // checkRuns serves the page the request names, in the way the fields ask.
@@ -102,15 +98,15 @@ func (p *pagedRuns) checkRuns(t *testing.T) http.HandlerFunc {
 	}
 }
 
-func TestFetch_AFailedRunOnTheSecondPageOfCheckRunsFailsTheRowWithoutAToken(t *testing.T) {
+func TestReadStackMemberChecks_AFailedRunOnTheSecondPageFails(t *testing.T) {
 	t.Parallel()
 
 	forge := &pagedRuns{pages: [][]map[string]any{passingRuns(100), {restRun("late", "completed", "failure")}}}
 
-	result := github.NewClient("", "alrayyes", forge.serve(t).URL).Fetch(t.Context())
+	ci, err := stackChecks(t, forge.serve(t).URL)
 
-	require.Len(t, result.PullRequests, 1)
-	assert.Equal(t, dashboard.CIFailure, result.PullRequests[0].CI)
+	require.NoError(t, err)
+	assert.Equal(t, dashboard.CIFailure, ci)
 }
 
 func TestListChecks_ListsTheRunsOfEveryPage(t *testing.T) {
@@ -118,7 +114,7 @@ func TestListChecks_ListsTheRunsOfEveryPage(t *testing.T) {
 
 	forge := &pagedRuns{pages: [][]map[string]any{passingRuns(100), {restRun("late", "completed", "failure")}}}
 
-	checks, err := github.NewClient("test-token", "", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 101)
@@ -130,14 +126,14 @@ func TestListChecks_ACommitOfOnePageOfRunsIsReadOnce(t *testing.T) {
 
 	forge := &pagedRuns{pages: [][]map[string]any{passingRuns(100)}}
 
-	_, err := github.NewClient("test-token", "", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, forge.reads.Load())
 }
 
 // A page that can't be read must not turn a failure already seen into "none".
-func TestFetch_ALaterPageThatFailsKeepsAFailureFromAnEarlierPage(t *testing.T) {
+func TestReadStackMemberChecks_ALaterPageThatFailsKeepsAFailureFromAnEarlierPage(t *testing.T) {
 	t.Parallel()
 
 	for name, tc := range map[string]struct {
@@ -155,10 +151,11 @@ func TestFetch_ALaterPageThatFailsKeepsAFailureFromAnEarlierPage(t *testing.T) {
 				laterPageStatus: http.StatusInternalServerError,
 			}
 
-			result := github.NewClient("", "alrayyes", forge.serve(t).URL).Fetch(t.Context())
+			// Nothing failed in what was read, so the failed page is the answer.
+			ci, err := stackChecks(t, forge.serve(t).URL)
 
-			require.Len(t, result.PullRequests, 1)
-			assert.Equal(t, tc.want, result.PullRequests[0].CI)
+			assert.Equal(t, tc.want == dashboard.CINone, err != nil)
+			assert.Equal(t, tc.want, ci)
 		})
 	}
 }
@@ -172,7 +169,7 @@ func TestListChecks_ALaterPageThatFailsFailsTheList(t *testing.T) {
 		laterPageStatus: http.StatusInternalServerError,
 	}
 
-	_, err := github.NewClient("test-token", "", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.Error(t, err)
 }
@@ -183,7 +180,7 @@ func TestListChecks_AStuckNextPage_FailsInsteadOfLooping(t *testing.T) {
 
 	forge := &pagedRuns{pages: [][]map[string]any{passingRuns(100)}, selfLink: true}
 
-	_, err := github.NewClient("test-token", "", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", forge.serve(t).URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.Error(t, err)
 	assert.LessOrEqual(t, forge.reads.Load(), int32(3))
@@ -195,7 +192,7 @@ func TestListChecks_PagesRevalidatedAs304StillLinkToTheNext(t *testing.T) {
 	t.Parallel()
 
 	forge := &pagedRuns{pages: [][]map[string]any{passingRuns(100), {restRun("late", "completed", "failure")}}, etag: true}
-	client := github.NewClient("test-token", "", forge.serve(t).URL)
+	client := github.NewClient("test-token", forge.serve(t).URL)
 
 	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)

@@ -47,7 +47,7 @@ func readClosed(t *testing.T) ([]dashboard.ClosedIssue, map[string][]string) {
 	t.Cleanup(srv.Close)
 	since := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ReadClosedIssues(t.Context(), []string{"alrayyes/a"}, since)
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ReadClosedIssues(t.Context(), []string{"alrayyes/a"}, since)
 	require.NoError(t, err)
 
 	return issues, query
@@ -117,7 +117,7 @@ func readFrom(t *testing.T, mux *http.ServeMux) ([]dashboard.ClosedIssue, error)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ReadClosedIssues(t.Context(), []string{"alrayyes/a", "alrayyes/b"}, time.Now().Add(-time.Hour))
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ReadClosedIssues(t.Context(), []string{"alrayyes/a", "alrayyes/b"}, time.Now().Add(-time.Hour))
 	if err != nil {
 		return nil, fmt.Errorf("read closed issues: %w", err)
 	}

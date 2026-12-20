@@ -43,7 +43,7 @@ func TestClient_LatestBudgets_KeepsOnlyTheCoreRESTBudget(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 			t.Cleanup(srv.Close)
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			client.SetWebhookPath("/hook")
 
 			_, _ = client.HasWebhook(t.Context(), "alrayyes", "a")

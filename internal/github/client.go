@@ -1,13 +1,10 @@
 // Package github is a client for the pieces of the GitHub API
 // forge-dashboard needs: which repositories the credential can write to,
 // their open pull requests and issues, and combined CI status per pull
-// request. With a token, it talks to GitHub's GraphQL API — one request
+// request. It talks to GitHub's GraphQL API — one request
 // returns everything a REST-based Client used to need one call per
 // repo/PR/CI-check for, and GraphQL draws from its own separate rate-limit
 // pool rather than the REST budget every other tool on the account shares.
-// GraphQL requires authentication for every request, so the
-// username-only (public repos, no token) mode still uses REST — a
-// fallback path that was never part of the authenticated budget anyway.
 package github
 
 import (
@@ -22,7 +19,6 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,8 +43,7 @@ var errInvalidTargetURL = errors.New("github: invalid webhook target URL")
 
 const defaultBaseURL = "https://api.github.com"
 
-// perPage is the page size used for the REST fallback's paginated list
-// calls. 100 is GitHub's maximum.
+// perPage is the page size used for paginated REST list calls. 100 is GitHub's maximum.
 const perPage = 100
 
 // maxReportedPages bounds the pages of check runs, and again of commit
@@ -76,12 +71,7 @@ const itemsPerRepo = 50
 // fields instead of one connection.
 const appRepoBatchSize = 20
 
-// Client talks to GitHub, either as an authenticated user (a token,
-// GraphQL) or anonymously against one user's public repositories (a
-// username, no token, REST — GraphQL allows no anonymous access at all).
-// The REST fallback is driven by google/go-github rather than hand-rolled
-// requests — same wire calls, typed responses and typed rate-limit errors
-// instead of reparsing JSON bodies by hand.
+// Client talks to GitHub as an authenticated user or App installation.
 type Client struct {
 	httpClient *http.Client
 	// wait stands in for time.After between GraphQL retries; nil uses the
@@ -99,7 +89,6 @@ type Client struct {
 	tallying        bool
 	statsCredential string
 	token           string
-	username        string
 	restClient      *ghsdk.Client
 	// logProxy picks the proxy of a log blob download (nil: the environment's);
 	// logBlob is the one client those downloads share.
@@ -112,11 +101,6 @@ type Client struct {
 	appInUse    bool
 	// status is GitHub's status page; nil asks nothing (#3633).
 	status dashboard.ProviderStatusSource
-
-	// restClosed keeps each milestone's closed issue count from the REST
-	// fallback's search, by repo and milestone, so the search repeats only
-	// when REST's own closed count moves.
-	restClosed sync.Map
 
 	// renderedBodies holds items' rendered HTML for a few minutes (#3682).
 	renderedBodies *RenderedBodyCache
@@ -305,12 +289,8 @@ func (c *Client) LatestBudgets(_, _ string) (graphQL, rest *dashboard.RateLimit)
 	return c.lastGraphQLRate.Load(), c.lastRESTRate.Load()
 }
 
-// NewClient returns a Client. With token set, Fetch queries GraphQL for
-// every repo the token can push to, private included. With token empty
-// and username set, Fetch falls back to unauthenticated REST and returns
-// only username's public repos — there's no "write access" to filter by
-// without a credential, so this mode returns everything public GitHub
-// already shows anyone.
+// NewClient returns a Client that reads as token: every repo it can push to,
+// private included.
 // baseURL defaults to the real GitHub API; tests override it to point at
 // an httptest.Server.
 // recorder is variadic, not a plain trailing parameter, purely so every
@@ -318,24 +298,17 @@ func (c *Client) LatestBudgets(_, _ string) (graphQL, rest *dashboard.RateLimit)
 // unchanged (#482) — pass one to have every outbound request persisted,
 // or omit it (or pass nil) to get requestlog.NoopRecorder{}, the same as
 // before this parameter existed.
-func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder) *Client {
+func NewClient(token, baseURL string, recorder ...requestlog.Recorder) *Client {
 	if baseURL == "" {
 		baseURL = defaultBaseURL
 	}
 
 	// etagTransport only ever touches a GET, so it's safe to share with
 	// graphqlDo's own POST calls on the same httpClient (#381).
-	credential := apistats.TokenCredential(token)
-	if token == "" {
-		credential = apistats.AccountCredential(username)
-	}
-	etag := newETagTransport(nil, credential)
+	etag := newETagTransport(nil, apistats.TokenCredential(token))
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
 	newRESTClient := func() *ghsdk.Client {
-		c := ghsdk.NewClient(httpClient)
-		if token != "" {
-			c = c.WithAuthToken(token)
-		}
+		c := ghsdk.NewClient(httpClient).WithAuthToken(token)
 		if u, err := url.Parse(baseURL + "/"); err == nil {
 			c.BaseURL = u
 		}
@@ -355,7 +328,6 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 		baseURL:         baseURL,
 		graphqlURL:      baseURL + "/graphql",
 		token:           token,
-		username:        username,
 		restClient:      newRESTClient(),
 		hooksRestClient: newRESTClient(),
 		recorder:        rec,
@@ -1663,7 +1635,7 @@ func (c *Client) AddLabel(ctx context.Context, owner, name string, number int, l
 }
 
 // Fetch implements dashboard.Source directly — GitHub drives its own
-// fetch strategy (GraphQL vs. the REST fallback) rather than going
+// fetch strategy (one GraphQL query) rather than going
 // through dashboard.GenericSource's one-call-per-repo model, which is
 // exactly the round-trip count this exists to avoid.
 func (c *Client) Fetch(ctx context.Context) dashboard.Result {
@@ -1679,22 +1651,14 @@ func (c *Client) Fetch(ctx context.Context) dashboard.Result {
 }
 
 func (c *Client) fetch(ctx context.Context) dashboard.Result {
-	switch {
-	case c.permanentError != "":
+	if c.permanentError != "" {
 		return dashboard.Result{Health: dashboard.ForgeHealth{
 			Forge: dashboard.ForgeGitHub, Reachable: false,
 			Error: c.permanentError,
 		}}
-	case c.token != "" || c.appAuthenticated || c.userAuth:
-		return c.fetchViaGraphQL(ctx)
-	case c.username != "":
-		return c.fetchPublicViaREST(ctx)
-	default:
-		return dashboard.Result{Health: dashboard.ForgeHealth{
-			Forge: dashboard.ForgeGitHub, Reachable: false,
-			Error: "github: neither a token nor a username is configured",
-		}}
 	}
+
+	return c.fetchViaGraphQL(ctx)
 }
 
 // ---- shared error handling ----
@@ -4620,34 +4584,6 @@ func withPullRequestCounts(pr *dashboard.PullRequest, milestones []*dashboard.Mi
 	}
 }
 
-func restPullRequestMilestone(m *ghsdk.Milestone) *dashboard.PullRequestMilestone {
-	if m == nil {
-		return nil
-	}
-
-	return &dashboard.PullRequestMilestone{Number: m.GetNumber(), Title: m.GetTitle()}
-}
-
-func restMilestone(m *ghsdk.Milestone) *dashboard.Milestone {
-	if m == nil {
-		return nil
-	}
-	var due *time.Time
-	if m.DueOn != nil {
-		due = &m.DueOn.Time
-	}
-
-	return &dashboard.Milestone{
-		Number:      m.GetNumber(),
-		Title:       m.GetTitle(),
-		State:       dashboard.MilestoneState(m.GetState()),
-		DueOn:       dashboard.DueDate(due),
-		OpenCount:   m.GetOpenIssues(),
-		ClosedCount: m.GetClosedIssues(),
-		URL:         m.GetHTMLURL(),
-	}
-}
-
 // repoQueryTemplate is reposQueryTemplate's single-repo counterpart —
 // same pull request/issue field shapes, scoped to the one repository a
 // webhook delivery already names, for RefreshRepo (dashboard.
@@ -5080,14 +5016,6 @@ func (c *Client) readPullRequestPages(ctx context.Context, owner, name, fullName
 	}
 }
 
-// ==== REST fallback (username only, no token) ====
-//
-// GitHub's GraphQL API allows no anonymous access at all, so the
-// public-repos mode keeps using REST. It stays sequential rather than
-// concurrent, unlike the old GenericSource-driven fetch: unauthenticated
-// requests are IP-limited to 60/hour, a budget concurrency would only
-// burn through faster.
-
 // restErrorReason is the text after the colon: GitHub's own message, or the
 // response status when there is none. A gateway error from GitHub's edge has
 // an HTML or empty body.
@@ -5278,341 +5206,8 @@ func rateLimitOf(rate ghsdk.Rate) *dashboard.RateLimit {
 	return &dashboard.RateLimit{Limit: rate.Limit, Remaining: rate.Remaining, ResetsAt: rate.Reset.Time}
 }
 
-func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
-	repos, err := c.listPublicRepos(ctx)
-	if err != nil {
-		slog.Warn("forge unreachable", "forge", dashboard.ForgeGitHub, "error", err)
-		health := dashboard.ForgeHealth{
-			Forge: dashboard.ForgeGitHub, Reachable: false,
-			Error: err.Error(), ErrorKind: dashboard.ForgeErrorUnknown,
-		}
-		if apiErr, ok := errors.AsType[*apiError](err); ok {
-			health.ErrorKind = apiErr.kind
-			upstreamHealth(&health, apiErr)
-		}
-		mapHealthError(&health)
-		health.RateLimitREST = c.lastRESTRate.Load()
-
-		return dashboard.Result{Health: health}.FailedBy(dashboard.FailedRequestListing, asClientError(err))
-	}
-
-	result := dashboard.Result{Health: dashboard.ForgeHealth{
-		Forge:         dashboard.ForgeGitHub,
-		Reachable:     true,
-		RateLimitREST: c.lastRESTRate.Load(),
-		RepoCount:     len(repos),
-	}}
-	for _, repo := range repos {
-		owner, name, fullName := repo.GetOwner().GetLogin(), repo.GetName(), repo.GetFullName()
-		// CanManageWebhooks stays false: an unauthenticated, username-only
-		// listing has no credential to manage anything with.
-		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL(), Visibility: normaliseVisibility(repo.GetVisibility()), Stars: repo.GetStargazersCount(), Forks: repo.GetForksCount()})
-		// A failed list is not an empty one: naming the repo lets the
-		// aggregator keep its earlier rows and mark it stale (#1194).
-		failed := dashboard.FailedRepo{FullName: fullName}
-		prs, err := c.listOpenPullRequestsREST(ctx, owner, name, fullName)
-		if err != nil {
-			slog.Warn("list pull requests failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
-			failed.PullRequests = true
-		}
-		issues, err := c.listOpenIssuesREST(ctx, owner, name, fullName)
-		if err != nil {
-			slog.Warn("list issues failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
-			failed.Issues = true
-		}
-		if failed.PullRequests || failed.Issues {
-			result.FailedRepos = append(result.FailedRepos, failed)
-		}
-		result.PullRequests = append(result.PullRequests, prs...)
-		result.Issues = append(result.Issues, issues...)
-	}
-
-	return result
-}
-
-// listPublicRepos returns every public repository username owns, with no
-// authentication at all — the same list anyone gets landing on
-// github.com/username?tab=repositories.
-func (c *Client) listPublicRepos(ctx context.Context) ([]*ghsdk.Repository, error) {
-	var repos []*ghsdk.Repository
-	path := fmt.Sprintf("/users/%s/repos", c.username)
-	opts := &ghsdk.RepositoryListByUserOptions{Type: "owner", PerPage: perPage}
-
-	for {
-		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.restClient.Repositories.ListByUser(ctx, c.username, opts)
-		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
-		}
-		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
-		for _, r := range batch {
-			if r.GetArchived() || r.GetFork() {
-				continue
-			}
-			repos = append(repos, r)
-		}
-		if resp.NextPage == 0 {
-			break
-		}
-		opts.Page = resp.NextPage
-	}
-
-	return repos, nil
-}
-
-func restLabelsToDashboard(labels []*ghsdk.Label) []dashboard.Label {
-	out := make([]dashboard.Label, 0, len(labels))
-	for _, l := range labels {
-		out = append(out, dashboard.Label{Name: l.GetName(), Color: l.GetColor()})
-	}
-
-	return out
-}
-
-// listOpenPullRequestsREST returns every open pull request against repo,
-// with CI resolved via the same check-runs/combined-status fallback the
-// GraphQL path gets for free from statusCheckRollup.
-func (c *Client) listOpenPullRequestsREST(ctx context.Context, owner, name, repo string) ([]dashboard.PullRequest, error) {
-	var prs []dashboard.PullRequest
-	path := fmt.Sprintf("/repos/%s/%s/pulls", owner, name)
-	opts := &ghsdk.PullRequestListOptions{State: "open", PerPage: perPage}
-
-	for {
-		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.restClient.PullRequests.List(ctx, owner, name, opts)
-		if err != nil {
-			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
-		}
-		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
-		for _, p := range batch {
-			ci, err := c.ciStatusREST(ctx, owner, name, p.GetHead().GetSHA())
-			if err != nil {
-				ci = dashboard.CINone
-			}
-			prs = append(prs, dashboard.PullRequest{
-				Forge:                   dashboard.ForgeGitHub,
-				Repo:                    repo,
-				Number:                  p.GetNumber(),
-				Title:                   p.GetTitle(),
-				Milestone:               restPullRequestMilestone(p.Milestone),
-				URL:                     p.GetHTMLURL(),
-				MentionsIssues:          mentionsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),
-				RefsIssues:              refsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),
-				Author:                  p.GetUser().GetLogin(),
-				AuthorAvatarURL:         p.GetUser().GetAvatarURL(),
-				Draft:                   p.GetDraft(),
-				Labels:                  restLabelsToDashboard(p.Labels),
-				CreatedAt:               p.GetCreatedAt().Time,
-				UpdatedAt:               p.GetUpdatedAt().Time,
-				CI:                      ci,
-				HeadSHA:                 p.GetHead().GetSHA(),
-				BaseBranch:              p.GetBase().GetRef(),
-				HeadBranch:              p.GetHead().GetRef(),
-				RenovateRebaseRequested: dashboard.RebaseCheckboxOf(p.GetBody()) == dashboard.RebaseCheckboxTicked,
-				CrossRepository:         p.GetHead().GetRepo().GetFullName() != p.GetBase().GetRepo().GetFullName(),
-				RequestedReviewerLogins: restRequestedReviewerLogins(p.RequestedReviewers),
-				// Mergeable/MergeableState aren't populated by this List
-				// call at all (go-github's own doc comment on
-				// PullRequest) — resolving them would mean a per-PR Get,
-				// on top of the per-PR CI call this path already makes,
-				// against the unauthenticated 60-requests/hour budget
-				// this whole path exists because of. Left MergeUnknown
-				// rather than paying that cost; see design.md's Open
-				// Questions in openspec/changes/archive/*/
-				// show-pr-merge-status. AutoMerge, unlike Mergeable, *is*
-				// already on this response for free.
-				MergeStatus: dashboard.MergeUnknown,
-				// Empty stays false (the default), the same restraint
-				// Mergeable's own comment above already applies: this List
-				// call doesn't return additions/deletions/changed_files
-				// either, and resolving them here would cost a per-PR Get
-				// this unauthenticated path exists to avoid.
-				AutoMergeEnabled:      new(p.GetAutoMerge() != nil),
-				AutoMergeHeldBy:       heldByForge(p.GetAutoMerge() != nil),
-				AutoMergeByAutomation: c.armedByAutomationREST(p.GetAutoMerge()),
-			})
-		}
-		if resp.NextPage == 0 {
-			break
-		}
-		opts.Page = resp.NextPage
-	}
-
-	return prs, nil
-}
-
-// listOpenIssuesREST returns every open issue against repo — pull
-// requests excluded, even though GitHub's REST issues endpoint returns
-// both: an entry with a non-nil PullRequestLinks is a pull request
-// wearing an issue number, not a real issue.
-func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo string) ([]dashboard.Issue, error) {
-	var issues []dashboard.Issue
-	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
-	opts := &ghsdk.IssueListByRepoOptions{State: "open", ListOptions: ghsdk.ListOptions{PerPage: perPage}}
-
-	for {
-		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.listIssuesPageREST(ctx, path, opts)
-		if err != nil {
-			// 410 is GitHub's answer for a repo with issues switched off: an
-			// empty list, not a failure worth keeping stale rows for.
-			if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && statusCodeOf(errResp.Response) == http.StatusGone {
-				c.recordRESTSuccess(ctx, http.MethodGet, path, &ghsdk.Response{Response: errResp.Response})
-
-				return nil, nil
-			}
-
-			return nil, c.restError(ctx, http.MethodGet, path, resp, err)
-		}
-		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
-		for _, i := range batch {
-			if i.PullRequestLinks != nil {
-				continue
-			}
-			issues = append(issues, dashboard.Issue{
-				Forge:           dashboard.ForgeGitHub,
-				Repo:            repo,
-				Number:          i.GetNumber(),
-				Title:           i.GetTitle(),
-				URL:             i.GetHTMLURL(),
-				Author:          i.GetUser().GetLogin(),
-				AuthorAvatarURL: i.GetUser().GetAvatarURL(),
-				Labels:          restLabelsToDashboard(i.Labels),
-				CreatedAt:       i.GetCreatedAt().Time,
-				UpdatedAt:       i.GetUpdatedAt().Time,
-				Milestone:       restMilestone(i.Milestone),
-				SubIssues:       i.SubIssues.progress(),
-			})
-		}
-		if resp.NextPage == 0 {
-			break
-		}
-		opts.ListOptions.Page = resp.NextPage
-	}
-	c.restIssueCounts(ctx, owner, name, issues)
-
-	return issues, nil
-}
-
-// restIssue is go-github's issue plus the sub-issue counts it doesn't decode.
-type restIssue struct {
-	ghsdk.Issue
-	SubIssues subIssuesSummary `json:"sub_issues_summary"`
-}
-
-// listIssuesPageREST is Issues.ListByRepo, decoded into restIssue.
-func (c *Client) listIssuesPageREST(ctx context.Context, path string, opts *ghsdk.IssueListByRepoOptions) ([]*restIssue, *ghsdk.Response, error) {
-	query := url.Values{"state": {opts.State}, "per_page": {strconv.Itoa(opts.ListOptions.PerPage)}}
-	if opts.ListOptions.Page > 0 {
-		query.Set("page", strconv.Itoa(opts.ListOptions.Page))
-	}
-	req, err := c.restClient.NewRequest(http.MethodGet, strings.TrimPrefix(path, "/")+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, nil, fmt.Errorf("build the issues request: %w", err)
-	}
-	var batch []*restIssue
-	resp, err := c.restClient.Do(ctx, req, &batch)
-	if err != nil {
-		// The caller reads the status out of go-github's error, so it stays
-		// reachable through the wrap.
-		err = fmt.Errorf("list issues: %w", err)
-	}
-
-	return batch, resp, err
-}
-
-// restIssueCounts gives each milestone the counts of issues only: REST's own
-// include pull requests. The open ones are in the listing already; the closed
-// ones are a search per milestone. When a search fails the milestone keeps
-// REST's closed count, pull requests included, until the next read.
-func (c *Client) restIssueCounts(ctx context.Context, owner, name string, issues []dashboard.Issue) {
-	open := map[int]int{}
-	for _, i := range issues {
-		if i.Milestone != nil {
-			open[i.Milestone.Number]++
-		}
-	}
-	closed := map[int]int{}
-	for idx := range issues {
-		m := issues[idx].Milestone
-		if m == nil {
-			continue
-		}
-		total, seen := closed[m.Number]
-		if !seen {
-			var ok bool
-			total, ok = c.restClosedIssues(ctx, owner, name, m)
-			if !ok {
-				total = m.ClosedCount
-			}
-			closed[m.Number] = total
-		}
-		counted := *m
-		counted.OpenCount, counted.ClosedCount = open[m.Number], total
-		issues[idx].Milestone = &counted
-	}
-}
-
-// closedIssueCount is a milestone's closed issues as a search counted them,
-// and the closed count REST gave then, pull requests included.
-type closedIssueCount struct {
-	raw    int
-	issues int
-}
-
-// searchName is what a login or repository name can be on GitHub. Anything
-// else would bend the search query it is written into, so it isn't searched.
-var searchName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
-// searchQuoted is title as the quoted value of a search qualifier: the
-// backslash first, so the one the quote adds isn't doubled.
-func searchQuoted(title string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(title, `\`, `\\`), `"`, `\"`)
-}
-
-// restClosedIssues counts a milestone's closed issues with a search, or keeps
-// the count of the last one while REST's own closed count for the milestone
-// (m.ClosedCount, pull requests included) hasn't moved.
-func (c *Client) restClosedIssues(ctx context.Context, owner, name string, m *dashboard.Milestone) (int, bool) {
-	if !searchName.MatchString(owner) || !searchName.MatchString(name) {
-		return 0, false
-	}
-	key := fmt.Sprintf("%s/%s#%d", owner, name, m.Number)
-	if kept, ok := c.restClosed.Load(key); ok && kept.(closedIssueCount).raw == m.ClosedCount {
-		return kept.(closedIssueCount).issues, true
-	}
-	const path = "/search/issues"
-	query := fmt.Sprintf(`repo:%s/%s milestone:"%s" is:issue is:closed`, owner, name, searchQuoted(m.Title))
-	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	result, resp, err := c.restClient.Search.Issues(ctx, query, &ghsdk.SearchOptions{PerPage: 1})
-	if err != nil {
-		slog.Warn("github milestone closed issue count failed", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", err)
-
-		return 0, false
-	}
-	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
-	c.restClosed.Store(key, closedIssueCount{raw: m.ClosedCount, issues: result.GetTotal()})
-
-	return result.GetTotal(), true
-}
-
-// ciStatusREST resolves the combined CI result for sha. GitHub Actions
-// reports through the check-runs API; anything still using the older
-// commit-status API (a third-party CI) only shows up on the combined-status
-// endpoint. Both count, as in the checks list. A failed check run settles the
-// result, so the statuses aren't requested then.
-func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (dashboard.CIStatus, error) {
-	if sha == "" {
-		return dashboard.CINone, nil
-	}
-
-	runs, err := c.allCheckRuns(ctx, owner, name, sha)
-
-	return c.ciStatusOfRuns(ctx, owner, name, sha, runs, err)
-}
-
-// ciStatusOfRuns is ciStatusREST once the check runs of sha are read: runs and
-// the error allCheckRuns answered with.
+// ciStatusOfRuns resolves the combined CI result of sha, whose check runs are
+// already read: runs and the error allCheckRuns answered with.
 func (c *Client) ciStatusOfRuns(ctx context.Context, owner, name, sha string, runs []*ghsdk.CheckRun, err error) (dashboard.CIStatus, error) {
 	if err != nil {
 		return partialRunsStatus(runs, err)
@@ -5899,10 +5494,6 @@ func (c *Client) beyondNewest(ctx context.Context, owner, name, sha string, olde
 // returns nil when the read can't be made or failed, and the caller then asks
 // each commit in turn.
 func (c *Client) commitsWithRollup(ctx context.Context, owner, name string) map[string]bool {
-	// Without a credential the request can only be refused (as fetch does).
-	if c.token == "" && !c.appAuthenticated && !c.userAuth {
-		return nil
-	}
 	query, vars := checkedHistoryQuery([]branchRepo{{owner: owner, name: name}})
 	var resp map[string]struct {
 		DefaultBranchRef *struct {
@@ -6258,19 +5849,6 @@ func statusFromCombinedState(state string) dashboard.CIStatus {
 	}
 }
 
-// restRequestedReviewerLogins lists the logins of the users asked to review a
-// pull request, from the REST list response, which carries them for free.
-func restRequestedReviewerLogins(users []*ghsdk.User) []string {
-	logins := make([]string, 0, len(users))
-	for _, u := range users {
-		if login := u.GetLogin(); login != "" {
-			logins = append(logins, login)
-		}
-	}
-
-	return logins
-}
-
 var logFetchTimeout = dashboard.ExcerptReadTimeout
 
 // runTime is a check run's timestamp as the forge sent it, nil when it sent
@@ -6385,14 +5963,6 @@ func (c *Client) armedByAutomation(r *graphqlAutoMergeRequest) bool {
 	}
 
 	return c.isAutomation(r.EnabledBy.Typename == "Bot", r.EnabledBy.Login)
-}
-
-func (c *Client) armedByAutomationREST(m *ghsdk.PullRequestAutoMerge) bool {
-	if m == nil || m.EnabledBy == nil {
-		return false
-	}
-
-	return c.isAutomation(m.EnabledBy.GetType() == "Bot", m.EnabledBy.GetLogin())
 }
 
 func (c *Client) isAutomation(bot bool, login string) bool {

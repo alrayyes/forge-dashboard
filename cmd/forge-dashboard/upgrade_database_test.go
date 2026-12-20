@@ -1,58 +1,70 @@
 package main
 
 import (
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
+	_ "embed"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
+	"github.com/alrayyes/forge-dashboard/internal/dbmigrate"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 )
 
+//go:embed testdata/v20_schema.sql
+var v20Schema string
+
 const upgradeTestKey = "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="
 
-// seedOldDatabase writes the settings tables the way the release before this one
-// left them, with the owner's forge token sealed by the real cipher.
-func seedOldDatabase(t *testing.T, path string) {
+// v20Version is the schema version v20.0.0 leaves behind, the oldest this
+// release opens.
+const v20Version = 5
+
+// seedDatabase writes a database with the tables v20.0.0 creates and a few rows
+// in the ones an upgrade must not touch, stamped at version. A version of 0
+// leaves it unstamped, as releases before the stamp did.
+func seedDatabase(t *testing.T, path string, version int) {
 	t.Helper()
 	db, err := sql.Open("sqlite", dbdsn.For(path))
 	require.NoError(t, err)
-	defer func() { _ = db.Close() }()
+	defer func() { require.NoError(t, db.Close()) }()
 
-	for _, f := range []string{"old_schema.sql", "old_rows.sql"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "internal", "settings", "testdata", f)) //nolint:gosec // G304: a fixed test data name
-		require.NoError(t, err)
-		_, err = db.ExecContext(t.Context(), string(raw))
-		require.NoError(t, err)
-	}
+	_, err = db.ExecContext(t.Context(), v20Schema)
+	require.NoError(t, err)
+
 	cipher, err := settings.NewCipher(upgradeTestKey)
 	require.NoError(t, err)
-	seal := func(plain string) string {
-		sealed, err := cipher.Encrypt(plain)
-		require.NoError(t, err)
+	sealed, err := cipher.Encrypt("ghp_owner")
+	require.NoError(t, err)
 
-		return sealed
+	for _, stmt := range []string{
+		`INSERT INTO users VALUES ('b3duZXI', 'ryan', 'Ryan', '[{"id":"AQ=="}]', '2025-01-01 00:00:00')`,
+		`INSERT INTO credential_metadata VALUES ('AQ', 'laptop', '2025-01-01 00:00:00')`,
+		`INSERT INTO api_tokens VALUES ('t1', 'ci', 'hash', '2025-01-01 00:00:00', '2999-01-01 00:00:00', NULL)`,
+		`INSERT INTO settings (id, github_token, forgejo_url, webhook_token, webhook_secret, theme, updated_at)
+			VALUES (1, '` + sealed + `', 'https://git.example.com', 'hook-token', 'hook-secret', 'dark', '2025-01-01 00:00:00')`,
+		`INSERT INTO ignored_repos VALUES ('github', 'octocat/hello', 1, 0)`,
+	} {
+		_, err = db.ExecContext(t.Context(), stmt)
+		require.NoError(t, err)
 	}
-	_, err = db.ExecContext(t.Context(), `UPDATE user_credentials SET github_token = ?, forgejo_token = ?`,
-		seal("ghp_owner"), seal("fj_owner"))
+	if version == 0 {
+		_, err = db.ExecContext(t.Context(), `DROP TABLE schema_version`)
+	} else {
+		_, err = db.ExecContext(t.Context(), `INSERT INTO schema_version VALUES (?)`, version)
+	}
 	require.NoError(t, err)
 }
 
-// The migration has to finish before any store creates a table, or Init would
-// build the new shape next to the old tables and the copy would find a clash.
-func TestOpenUpgradedDatabase_OldDatabase_IsReadableThroughTheStoresAfterwards(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "forge-dashboard.db")
-	t.Setenv("DB_PATH", dbPath)
-	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
-	seedOldDatabase(t, dbPath)
-
+// startDatabase does what a start does to the database.
+func startDatabase(t *testing.T) (*sql.DB, *settings.Store) {
+	t.Helper()
 	db, err := openUpgradedDatabase(t.Context())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -60,109 +72,125 @@ func TestOpenUpgradedDatabase_OldDatabase_IsReadableThroughTheStoresAfterwards(t
 	require.NoError(t, err)
 	store, err := buildStores(t.Context(), db)
 	require.NoError(t, err)
+	limits, err := resolveServerEventLimits("", "")
+	require.NoError(t, err)
+	_, _, err = buildServerEvents(t.Context(), db, limits, processStart)
+	require.NoError(t, err)
 
+	return db, store
+}
+
+func TestOpenUpgradedDatabase_OlderThanV20_IsRefusedAndLeftAsItWas(t *testing.T) {
+	for _, version := range []int{0, 1, 3, v20Version - 1} {
+		t.Run(fmt.Sprintf("version %d", version), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "forge-dashboard.db")
+			t.Setenv("DB_PATH", path)
+			t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
+			seedDatabase(t, path, version)
+			before, err := os.ReadFile(path) //nolint:gosec // the test's own file
+			require.NoError(t, err)
+
+			_, err = openUpgradedDatabase(t.Context())
+
+			require.ErrorIs(t, err, dbmigrate.ErrOlderDatabase)
+			require.ErrorContains(t, err, "run v20.0.0 first")
+			after, err := os.ReadFile(path) //nolint:gosec // the test's own file
+			require.NoError(t, err)
+			assert.Equal(t, before, after, "nothing was written")
+			files, err := filepath.Glob(path + ".*")
+			require.NoError(t, err)
+			assert.Empty(t, files, "no copy was taken")
+		})
+	}
+}
+
+// dump returns every row of table as text.
+func dump(t *testing.T, db *sql.DB, table string) []string {
+	t.Helper()
+	rows, err := db.QueryContext(t.Context(), `SELECT * FROM `+table+` ORDER BY 1, 2`) //nolint:gosec // a table name from the test
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	columns, err := rows.Columns()
+	require.NoError(t, err)
+
+	var out []string
+	for rows.Next() {
+		values := make([]any, len(columns))
+		for i := range values {
+			values[i] = new(any)
+		}
+		require.NoError(t, rows.Scan(values...))
+		fields := make([]string, len(columns))
+		for i, v := range values {
+			fields[i] = fmt.Sprintf("%s=%v", columns[i], *v.(*any))
+		}
+		out = append(out, strings.Join(fields, " "))
+	}
+	require.NoError(t, rows.Err())
+
+	return out
+}
+
+func TestOpenUpgradedDatabase_FromV20_StartsAndKeepsWhatWasSaved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "forge-dashboard.db")
+	t.Setenv("DB_PATH", path)
+	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
+	seedDatabase(t, path, v20Version)
+	tables := []string{"users", "credential_metadata", "api_tokens", "settings", "ignored_repos"}
+	seeded, err := sql.Open("sqlite", dbdsn.For(path))
+	require.NoError(t, err)
+	before := map[string][]string{}
+	for _, table := range tables {
+		before[table] = dump(t, seeded, table)
+	}
+	require.NoError(t, seeded.Close())
+
+	db, store := startDatabase(t)
+
+	for _, table := range tables {
+		assert.NotEmpty(t, before[table], table)
+		assert.Equal(t, before[table], dump(t, db, table), table)
+	}
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "ghp_owner", got.GitHubToken, "the sealed token still opens")
-	for _, column := range []string{"forgejo_token", "github_app_installation_id", "github_username", "forgejo_username"} {
-		var n int
-		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info('settings') WHERE name = ?`, column).Scan(&n))
-		assert.Zero(t, n, "%s is deleted", column)
-	}
-	assert.Equal(t, "hook-token", got.WebhookToken, "the installed hook keeps its URL")
-	assert.Equal(t, "hook-secret", got.WebhookSecret)
-	secret, err := store.WebhookSecretFor(t.Context(), "hook-token")
-	require.NoError(t, err)
-	assert.Equal(t, "hook-secret", secret)
-	waiting, err := store.HasWaitingQueuedActions(t.Context())
-	require.NoError(t, err)
-	assert.True(t, waiting, "the owner's queued action came along")
 }
 
-// readTestdata reads a fixture of another package's migration tests.
-func readTestdata(t *testing.T, pkg, name string) string {
+// columns lists every table.column of db.
+func columns(t *testing.T, db *sql.DB) []string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "internal", pkg, "testdata", name)) //nolint:gosec // G304: a fixed test data name
+	rows, err := db.QueryContext(t.Context(), `
+		SELECT m.name || '.' || c.name FROM sqlite_master m, pragma_table_info(m.name) c
+		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'`)
 	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
 
-	return string(raw)
-}
-
-// seedOldAuthAndSettings builds one database the way the release before both
-// steps left it: the auth tables with a signed-in session, two API tokens and
-// two passkey labels, and the settings tables of the same owner.
-func seedOldAuthAndSettings(t *testing.T, path string) {
-	t.Helper()
-	db, err := sql.Open("sqlite", dbdsn.For(path))
-	require.NoError(t, err)
-	defer func() { _ = db.Close() }()
-
-	// The settings fixture names the owner "owner"; the auth store decodes the
-	// id as base64, so it takes the auth fixture's id instead.
-	settingsSchema := readTestdata(t, "settings", "old_schema.sql")
-	_, settingsSchema, _ = strings.Cut(settingsSchema, "CREATE TABLE users (")
-	_, settingsSchema, _ = strings.Cut(settingsSchema, ");")
-	settingsRows := readTestdata(t, "settings", "old_rows.sql")
-	_, settingsRows, _ = strings.Cut(settingsRows, "\n")
-	settingsRows = strings.ReplaceAll(settingsRows, "'owner'", "'b3duZXI'")
-	for _, script := range []string{
-		readTestdata(t, "auth", "old_schema.sql"), readTestdata(t, "auth", "old_rows.sql"), settingsSchema, settingsRows,
-	} {
-		_, err = db.ExecContext(t.Context(), script)
-		require.NoError(t, err)
+	var out []string
+	for rows.Next() {
+		var column string
+		require.NoError(t, rows.Scan(&column))
+		out = append(out, column)
 	}
-	sum := sha256.Sum256([]byte("raw-one"))
-	_, err = db.ExecContext(t.Context(), `UPDATE api_tokens SET token_hash = ? WHERE id = 't1'`, hex.EncodeToString(sum[:]))
-	require.NoError(t, err)
-	cipher, err := settings.NewCipher(upgradeTestKey)
-	require.NoError(t, err)
-	sealGH, err := cipher.Encrypt("ghp_owner")
-	require.NoError(t, err)
-	sealFJ, err := cipher.Encrypt("fj_owner")
-	require.NoError(t, err)
-	_, err = db.ExecContext(t.Context(), `UPDATE user_credentials SET github_token = ?, forgejo_token = ?`, sealGH, sealFJ)
-	require.NoError(t, err)
+	require.NoError(t, rows.Err())
+
+	return out
 }
 
-// Both steps run in order on one old database, and the owner stays signed in:
-// the cookie and a bearer token still authenticate, and the settings come along.
-func TestOpenUpgradedDatabase_OldAuthAndSettings_KeepTheOwnerSignedIn(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "forge-dashboard.db")
-	t.Setenv("DB_PATH", dbPath)
+// The stores create each table whole, with no statement adding a column later,
+// so a column missing from a CREATE TABLE would be missing from a new install.
+func TestOpenUpgradedDatabase_FreshDatabase_HasEveryColumnV20Had(t *testing.T) {
 	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
-	seedOldAuthAndSettings(t, dbPath)
-
-	db, err := openUpgradedDatabase(t.Context())
+	old := filepath.Join(t.TempDir(), "v20.db")
+	seedDatabase(t, old, v20Version)
+	seeded, err := sql.Open("sqlite", dbdsn.For(old))
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	_, authStore, err := buildAuth(t.Context(), db)
-	require.NoError(t, err)
-	settingsStore, err := buildStores(t.Context(), db)
-	require.NoError(t, err)
-
-	viaCookie, err := authStore.UserForSession(t.Context(), "session-cookie")
-	require.NoError(t, err)
-	viaToken, err := authStore.UserForAPIToken(t.Context(), "raw-one")
-	require.NoError(t, err)
-	assert.Equal(t, "ryan", viaCookie.Username)
-	assert.Equal(t, viaCookie.ID, viaToken.ID)
-	assert.Equal(t, []byte("owner"), viaCookie.ID, "the passkey handle is unchanged")
-	tokens, err := authStore.ListAPITokens(t.Context())
-	require.NoError(t, err)
-	assert.Len(t, tokens, 2)
-	got, err := settingsStore.Get(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, "ghp_owner", got.GitHubToken)
-}
-
-func TestOpenUpgradedDatabase_FreshDatabase_NeedsNoMigration(t *testing.T) {
+	t.Cleanup(func() { _ = seeded.Close() })
 	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "fresh.db"))
 
-	db, err := openUpgradedDatabase(t.Context())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db, _ := startDatabase(t)
 
-	var n int
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM sqlite_master WHERE name LIKE '%\_old' ESCAPE '\'`).Scan(&n))
-	assert.Zero(t, n)
+	assert.Subset(t, columns(t, db), columns(t, seeded))
+	var version int
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT version FROM schema_version`).Scan(&version))
+	assert.Equal(t, v20Version, version)
 }

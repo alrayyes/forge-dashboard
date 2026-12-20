@@ -19,7 +19,7 @@ func newPublicConnFixture(t *testing.T) *connFixture {
 	t.Helper()
 
 	c := &connFixture{forge: newFakeForgejoInstance(t)}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
@@ -95,7 +95,7 @@ func TestConnectionsStart_WithoutAnyClient_Is400NamingTheField(t *testing.T) {
 	assert.Equal(t, "clientId", body["field"])
 }
 
-func TestConnectionsCallback_KeepsAPublicClientsIDUntilDisconnect(t *testing.T) {
+func TestConnectionsCallback_KeepsAPublicClientsIDThroughADisconnect(t *testing.T) {
 	t.Parallel()
 
 	c := newPublicConnFixture(t)
@@ -122,7 +122,7 @@ func TestConnectionsCallback_KeepsAPublicClientsIDUntilDisconnect(t *testing.T) 
 
 	require.Equal(t, http.StatusNoContent, c.disconnect(t))
 
-	t.Run("id forgotten on disconnect", func(t *testing.T) {
-		assert.Zero(t, c.storedClientIDs(t))
+	t.Run("id kept after disconnect", func(t *testing.T) {
+		assert.Equal(t, 1, c.storedClientIDs(t))
 	})
 }

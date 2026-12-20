@@ -52,7 +52,7 @@ func TestListChecks_StartupFailureRun_IsListedAsAFailedWorkflow(t *testing.T) {
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 
 	require.NoError(t, err)
 	var found *dashboard.Check
@@ -75,7 +75,7 @@ func TestListChecks_StartupFailureRun_IsMarkedRequiredWhenARequiredCheckNeverRep
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 
 	require.NoError(t, err)
 	var found *dashboard.Check
@@ -95,7 +95,7 @@ func TestListChecks_RequiredCheckNoRunProvides_IsListedAsNotReported(t *testing.
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 
 	require.NoError(t, err)
 	var missing []dashboard.Check
@@ -119,7 +119,7 @@ func TestListChecks_RunsThatAllStarted_ListNothingExtra(t *testing.T) {
 		{"id": 1, "workflow_id": 7, "name": "ci", "status": "completed", "conclusion": "success", "html_url": startupRunURL},
 	}, &lookups)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 
 	require.NoError(t, err)
 	for _, c := range checks {
@@ -139,7 +139,7 @@ func TestListChecks_AWorkflowThatStartedAgain_IsNotListedAsFailed(t *testing.T) 
 		startupFailureRun(),
 	}, &lookups)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 
 	require.NoError(t, err)
 	for _, c := range checks {
@@ -152,7 +152,7 @@ func TestListChecks_StartupFailureAnswer_IsRememberedForTheHead(t *testing.T) {
 
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	for range 3 {
 		checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 25)
@@ -169,7 +169,7 @@ func TestFetch_StartupFailureRun_ReadsFailingAndCountsIt(t *testing.T) {
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	pr := result.PullRequests[0]
@@ -183,7 +183,7 @@ func TestFetch_StartupFailureRun_SharesTheHeadsOneRead(t *testing.T) {
 
 	var lookups atomic.Int32
 	srv := startupFailureServer(t, []map[string]any{startupFailureRun()}, &lookups)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 25)

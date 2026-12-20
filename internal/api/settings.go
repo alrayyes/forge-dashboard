@@ -756,6 +756,16 @@ func onlyLinked(linked bool, login string) string {
 	return login
 }
 
+// linkedHosts reports no skipped avatar hosts once the link is gone: nothing is
+// read from the address that stays behind.
+func linkedHosts(linked bool, hosts []string) []string {
+	if !linked {
+		return []string{}
+	}
+
+	return hosts
+}
+
 var errCouldNotLoadSettings = errors.New("could not load settings")
 
 // resolveSettingsSummary reads u's saved settings without writing anything: no
@@ -817,7 +827,7 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		HideDependencyDashboard:   full.HideDependencyDashboard,
 		IgnoredTitles:             full.IgnoredTitles,
 		IgnoredTitleCounts:        full.IgnoredTitleCounts,
-		ForgejoSkippedAvatarHosts: full.ForgejoSkippedAvatarHosts,
+		ForgejoSkippedAvatarHosts: linkedHosts(connected, full.ForgejoSkippedAvatarHosts),
 		Theme:                     full.Theme,
 		Timezone:                  full.Timezone,
 	}, nil

@@ -65,9 +65,7 @@ func fromReleasePleaseBranch(pr PullRequest) bool {
 // Dependabot PR — the "app/dependabot" form is gh CLI's own display
 // convention for a Bot actor, never a raw API value), while the REST
 // pulls/issues endpoints append "[bot]" to the same slug ("dependabot[bot]")
-// the way they do for every GitHub App. This client's own two fetch paths
-// (client.go's GraphQL query vs. its unauthenticated-mode REST fallback)
-// produce exactly these two forms, so both need matching — checking only
+// the way they do for every GitHub App. Both forms need matching — checking only
 // "app/dependabot", a form neither path ever actually returns, left this
 // false unconditionally (#522).
 func isDependabotPR(pr PullRequest) bool {
