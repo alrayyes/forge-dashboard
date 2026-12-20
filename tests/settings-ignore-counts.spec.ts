@@ -32,11 +32,10 @@ async function standInSettings(page: Page, options: Options) {
     settingsBody({
       githubUsername: '',
       githubTokenSet: false,
-      githubAppInstallationId: 0,
+      githubAppInstalled: false,
       githubAppConfigured: false,
       forgejoUrl: '',
       forgejoUsername: '',
-      forgejoTokenSet: false,
       renovateRebaseLabel: '',
       renovateAuthors: [],
       theme: '',

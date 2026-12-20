@@ -16,13 +16,12 @@ const nothing = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 };
 
 const signedIn = {
@@ -131,7 +130,10 @@ async function arm(screen: Screen, forge: Forge) {
 }
 
 for (const forge of ['GitHub', 'Forgejo'] as const) {
-  const key = forge === 'GitHub' ? 'githubTokenSet' : 'forgejoTokenSet';
+  const kept =
+    forge === 'GitHub'
+      ? { githubTokenSet: true }
+      : { forgejoUsername: 'octo-demo' };
 
   test(`${forge}: Disconnect is there only when something is saved`, async () => {
     const { screen } = await card(forge, nothing);
@@ -140,7 +142,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       .not.toBeInTheDocument();
     await screen.unmount();
 
-    const saved = await card(forge, { ...nothing, [key]: true });
+    const saved = await card(forge, { ...nothing, ...kept });
     await expect
       .element(button(saved.screen, `Disconnect from ${forge}`))
       .toHaveTextContent('Disconnect');

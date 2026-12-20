@@ -14,13 +14,12 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 };
 const githubSignedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
 const forgejoSignedIn = {
@@ -28,8 +27,7 @@ const forgejoSignedIn = {
   forgejoUsername: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
-const tokenSaved = {
-  forgejoTokenSet: true,
+const forgejoSaved = {
   forgejoUrl: 'https://git.example.com',
 };
 
@@ -99,12 +97,14 @@ const github = (over = {}, props = {}, factsOver = {}) =>
     ...props,
   });
 
-const forgejo = (over = {}, props = {}) =>
+const forgejo = (over = {}, props = {}, factsOver = {}) =>
   render(ForgejoConnection, {
     settings: { ...settings, ...over },
-    facts,
+    facts: { ...facts, forgejo: { ...facts.forgejo, ...factsOver } },
     ...props,
   });
+// Choices stored for the saved instance: another address deletes them.
+const stored = { choices: { instanceUrl: 'https://git.example.com' } };
 
 const button = (name: string) =>
   page.getByRole('button', { name, exact: true });
@@ -233,53 +233,10 @@ test('an install link does nothing while the page is writing', async () => {
   expect(sessionStorage.length).toBe(0);
 });
 
-test('Forgejo: another instance than the saved token is said before anything starts', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  const sent = answer();
-  const screen = await forgejo(tokenSaved);
-  const address = screen.getByLabelText('Instance address');
-  await address.fill('https://other.example.com');
-  await screen.getByLabelText(/^Client ID/).fill('demo-client');
-
-  await userEvent.keyboard('{Enter}');
-
-  const warning = screen.getByText(
-    'The saved Forgejo token belongs to https://git.example.com. Signing in to https://other.example.com removes it.',
-  );
-  await expect.element(warning).toBeVisible();
-  expect(sent).toEqual([]);
-
-  // What it says follows the address that would be sent.
-  await address.fill('https://third.example.com');
-  await expect
-    .element(screen.getByText(/Signing in to https:\/\/third\.example\.com/))
-    .toBeVisible();
-
-  await goOn('Forgejo');
-  await expect.poll(() => location.hash).toBe('#authorize');
-  expect(sent).toEqual([
-    {
-      instanceUrl: 'https://third.example.com',
-      clientId: 'demo-client',
-      returnTo: 'settings',
-    },
-  ]);
-});
-
 test('Forgejo: stored per-repository choices are said to go with another instance (#5364)', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const sent = answer();
-  const withChoices = {
-    ...facts,
-    forgejo: {
-      ...facts.forgejo,
-      choices: { instanceUrl: 'https://git.example.com' },
-    },
-  };
-  const screen = await render(ForgejoConnection, {
-    settings,
-    facts: withChoices,
-  });
+  const screen = await forgejo({}, {}, stored);
   const address = screen.getByLabelText('Instance address');
   await address.fill('https://other.example.com');
   await screen.getByLabelText(/^Client ID/).fill('demo-client');
@@ -303,7 +260,7 @@ test('Forgejo: stored per-repository choices are said to go with another instanc
 
 test('Forgejo: going back to the saved instance takes the warning away', async () => {
   const sent = answer();
-  const screen = await forgejo(tokenSaved);
+  const screen = await forgejo(forgejoSaved, {}, stored);
   const address = screen.getByLabelText('Instance address');
   await address.fill('https://other.example.com');
   await button('Connect Forgejo').click();
@@ -359,10 +316,11 @@ for (const width of [320, 390]) {
     await page.viewport(width, 800);
     const screen = await forgejo(
       {
-        ...tokenSaved,
+        ...forgejoSaved,
         forgejoUrl: `https://${'a'.repeat(60)}.example.com`,
       },
       { unsaved },
+      stored,
     );
     await screen
       .getByLabelText('Instance address')
@@ -413,7 +371,7 @@ for (const [field, value] of [
 
 test('Forgejo reports nothing typed for the address it filled in itself', async () => {
   const told: boolean[] = [];
-  const screen = await forgejo(tokenSaved, {
+  const screen = await forgejo(forgejoSaved, {
     onpending: (pending: boolean) => told.push(pending),
   });
   const address = screen.getByRole('textbox', { name: 'Instance address' });

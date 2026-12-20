@@ -203,22 +203,12 @@ test('Behaviour says what the closes and refs pills mean, and passes axe', async
   );
 });
 
-test('the GitHub token help names the Dependabot alerts permission as optional', async () => {
-  await open('#connections');
-  const toggle = el('button[aria-controls="github-token-hint"]');
-  await userEvent.click(toggle);
-  const hint = el('#github-token-hint');
-  expect(hint.textContent).toContain('Dependabot alerts — Read-only');
-  expect(hint.textContent).toContain('security_events');
-  expect(hint.textContent).toContain('Without it');
-});
-
 test('a token help disclosure is closed by default and toggles aria-expanded', async () => {
   await open('#connections');
   const toggles = [
     ...document.querySelectorAll<HTMLElement>('button[aria-controls]'),
   ].filter((b) => b.textContent?.includes('What does this token need?'));
-  expect(toggles).toHaveLength(2);
+  expect(toggles).toHaveLength(1);
   for (const t of toggles) {
     const panel = document.getElementById(
       t.getAttribute('aria-controls') as string,

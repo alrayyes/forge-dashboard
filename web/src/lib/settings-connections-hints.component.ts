@@ -107,58 +107,11 @@ test('a save the dashboard could not apply says so, keeps the typed token and ca
   );
 });
 
-test('the Forgejo token-settings link tracks the instance URL field and is inert when it is empty', async () => {
-  await open('connections', { forgejoUrl: '', forgejoUsername: '' });
-  expect(el('#forgejo-token-link').hasAttribute('href')).toBe(false);
-
-  await userEvent.fill(
-    page.getByRole('textbox', { name: 'Instance URL' }),
-    'git.example.com',
-  );
-  await expect
-    .poll(() => el('#forgejo-token-link').getAttribute('href'))
-    .toBe('https://git.example.com/user/settings/applications');
-});
-
-test('the GitHub App installation ID field is disabled and hidden, with no hint, when no App is configured (#620)', async () => {
+test('the token hint asks only for what posting a comment needs', async () => {
   await open();
-  const input = el<HTMLInputElement>('#github-app-installation-id');
-  expect(input.disabled).toBe(true);
-  await expect.element(input).not.toBeVisible();
-  expect(el('#github-app-installation-id-hint').textContent).toBe('');
-});
-
-test('a configured GitHub App has its installation ID behind Advanced, with the hint', async () => {
-  await open('connections', { githubAppConfigured: true });
-  await userEvent.click(
-    page.getByRole('button', { name: 'Advanced: installation ID' }),
-  );
-  await expect
-    .poll(() => text('#github-app-installation-id-hint'))
-    .toContain('Only needed when GitHub sign-in isn');
-  expect(text('#github-app-installation-id-hint')).not.toContain(
-    'rate-limit pool',
-  );
-});
-
-test('the GitHub fine-grained permissions are a real list, not one run-on line', async () => {
-  await open();
-  const items = [...document.querySelectorAll('#github-token-hint ul li')];
-  expect(items).toHaveLength(7);
-  expect(items[0].textContent).toContain('Metadata');
-  expect(items[5].textContent).toContain('Webhooks');
-  expect(items[6].textContent).toContain('Dependabot alerts');
-});
-
-test('the Forgejo permission list includes read:user, easy to leave out and silently break repo discovery', async () => {
-  await open();
-  expect(text('#forgejo-token-hint')).toContain('read:user');
-});
-
-test('the token hints name the issue write permission that closing and commenting need', async () => {
-  await open();
-  expect(text('#forgejo-token-hint')).toContain('write:issue');
-  expect(text('#github-token-hint')).toContain('Issues — Read and write');
+  expect(text('#github-token-hint')).toContain('Pull');
+  expect(text('#github-token-hint')).toContain('Read and write');
+  expect(text('#github-token-hint')).not.toContain('Webhooks');
 });
 
 test('there is no Webhooks card, and the old anchors open Integrations (#4801)', async () => {

@@ -121,13 +121,13 @@ test('putting the value back hides the bar', async () => {
 test('Discard puts the saved values back, saves nothing and hides the bar', async () => {
   await open('connections');
   await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
-  await userEvent.fill(el('#forgejo-token'), 'typed-secret');
+  await userEvent.fill(el('#github-token'), 'typed-secret');
   await userEvent.click(el('#discard-connections-button'));
   await expect.poll(bar).toBeNull();
   expect(el<HTMLInputElement>('#forgejo-url').value).toBe(
     'https://forge.example.test',
   );
-  expect(el<HTMLInputElement>('#forgejo-token').value).toBe('');
+  expect(el<HTMLInputElement>('#github-token').value).toBe('');
   expect(puts).toEqual([]);
 });
 

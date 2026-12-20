@@ -23,17 +23,17 @@ import (
 // A forge that names fixed hosts is reached on those, over https and without
 // the token: its attachment links carry their own signature. One that names
 // none reads from the saved instance, trusted to be on a private address, and
-// the only place its token goes.
-func imageProxyFor(deps Deps, forge string, creds settings.Credentials) (*imageproxy.Proxy, *statusError) {
+// the only place its token goes: the linked account's, when there is one.
+func imageProxyFor(ctx context.Context, deps Deps, forge string, creds settings.Credentials) (*imageproxy.Proxy, *statusError) {
 	caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge))
 	if !ok {
 		return nil, forgeProblem(forge)
 	}
 
-	return imageProxyForCapabilities(deps, forge, caps, creds)
+	return imageProxyForCapabilities(ctx, deps, forge, caps, creds)
 }
 
-func imageProxyForCapabilities(deps Deps, forge string, caps dashboard.ForgeCapabilities, creds settings.Credentials) (*imageproxy.Proxy, *statusError) {
+func imageProxyForCapabilities(ctx context.Context, deps Deps, forge string, caps dashboard.ForgeCapabilities, creds settings.Credentials) (*imageproxy.Proxy, *statusError) {
 	if len(caps.ImageHosts) > 0 {
 		if p := deps.ImageProxies[forge]; p != nil {
 			return p, nil
@@ -51,10 +51,31 @@ func imageProxyForCapabilities(deps Deps, forge string, caps dashboard.ForgeCapa
 	return imageproxy.New(imageproxy.Config{
 		Hosts:      []string{u.Host},
 		Scheme:     u.Scheme,
-		Token:      inst.Token,
+		Token:      instanceImageToken(ctx, deps, inst),
 		TokenHost:  u.Host,
 		AllowLocal: true,
 	}), nil
+}
+
+// instanceImageToken is the token saved with inst, or else the linked Forgejo
+// account's when it was granted by that instance. It is "" with neither, and the
+// instance still serves what is public.
+func instanceImageToken(ctx context.Context, deps Deps, inst settings.Instance) string {
+	if inst.Token != "" {
+		return inst.Token
+	}
+	bearer, linked := deps.ForgejoOAuth.Bearer(ctx, inst.URL)
+	if !linked {
+		return ""
+	}
+	token, err := bearer()
+	if err != nil {
+		slog.DebugContext(ctx, "image fetched without the linked token", "error", err)
+
+		return ""
+	}
+
+	return token
 }
 
 // federatedAvatarHosts are the hosts of Gravatar and Libravatar, which serve an
@@ -116,7 +137,7 @@ func imageFailure(err error) *statusError {
 	case errors.Is(err, imageproxy.ErrNotFound):
 		return &statusError{status: http.StatusNotFound, message: "the forge has no such image"}
 	case errors.Is(err, imageproxy.ErrForbidden):
-		return &statusError{status: http.StatusForbidden, message: "the saved token can't read this image"}
+		return &statusError{status: http.StatusForbidden, message: "the linked account can't read this image"}
 	case errors.Is(err, imageproxy.ErrNotImage):
 		return &statusError{status: http.StatusUnsupportedMediaType, message: "that address is not a PNG, JPEG, GIF or WebP image"}
 	case errors.Is(err, imageproxy.ErrTooLarge):
@@ -244,7 +265,7 @@ func handleImage(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		proxy, serr := imageProxyFor(deps, q.Get("forge"), creds)
+		proxy, serr := imageProxyFor(r.Context(), deps, q.Get("forge"), creds)
 		if serr != nil {
 			serr.write(w)
 

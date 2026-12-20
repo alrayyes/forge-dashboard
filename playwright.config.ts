@@ -312,7 +312,6 @@ const singleUserSpecs = [
   '**/revoke-button-phone.spec.ts',
   '**/settings-ignore-counts.spec.ts',
   '**/settings-ignore-issues.spec.ts',
-  '**/settings-installation-previous.spec.ts',
   '**/settings.spec.ts',
   '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',

@@ -601,15 +601,10 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain *api.Dr
 	return nil
 }
 
-// buildGitHubSource picks this user's GitHub credential (#620): a
-// connected App installation wins over a saved personal access token
-// whenever both are set and the server has an App configured at all —
-// PAT stays saved as an unused fallback/backup. handleSettingsPut
-// already rejects saving an installation ID when the server has no App
-// configured, so the "configured but construction still fails" branch
-// below should essentially never fire outside a test; it exists so a
-// user never silently loses GitHub polling entirely if it somehow does,
-// with no PAT/username to fall back to either.
+// buildGitHubSource picks what reads GitHub for this user (#620): the App's
+// installations, else the linked account, else a saved username's public
+// repos. A saved personal token reads nothing; it only posts Dependabot
+// commands.
 //
 // github.Client implements dashboard.Source itself (GraphQL, one request
 // per refresh) rather than going through GenericSource's
@@ -622,9 +617,6 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain *api.Dr
 // NewClient/NewAppClient's own baseURL parameters already provide.
 func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPrivateKey []byte, baseURL string, recorder requestlog.Recorder, stats *apistats.Counters, shared githubShared) dashboard.Source {
 	ids := c.GitHubAppInstallationIDs
-	if len(ids) == 0 && c.GitHubAppInstallationID != 0 {
-		ids = []int64{c.GitHubAppInstallationID}
-	}
 	appConnected := githubAppID != 0 && len(ids) > 0
 	if appConnected {
 		if src := buildAppSource(c, ids, githubAppID, githubAppPrivateKey, baseURL, recorder, stats, shared); src != nil {
@@ -637,15 +629,6 @@ func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPriva
 	}
 
 	switch {
-	case c.GitHubToken != "":
-		client := github.NewClient(c.GitHubToken, "", baseURL, recorder)
-		client.SetStats(stats, apistats.TokenCredential(c.GitHubToken))
-		shared.apply(client)
-		if c.WebhookToken != "" {
-			client.SetWebhookPath("/api/webhooks/github/" + c.WebhookToken)
-		}
-
-		return client
 	case c.GitHubUsername != "":
 		client := github.NewClient("", c.GitHubUsername, baseURL, recorder)
 		client.SetStats(stats, apistats.AccountCredential(c.GitHubUsername))
@@ -656,7 +639,7 @@ func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPriva
 		// The App branch above failed and there's nothing to fall back to
 		// — surface it as a real forge-health error rather than silently
 		// never adding a GitHub source at all.
-		return github.NewUnreachableClient(fmt.Sprintf("github: app installation %d failed and no personal access token is saved as a fallback", ids[0]))
+		return github.NewUnreachableClient(fmt.Sprintf("github: app installation %d failed and no account is connected to read with instead", ids[0]))
 	default:
 		return nil
 	}
@@ -664,8 +647,7 @@ func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPriva
 
 // linkedGitHubClient is the client for a linked GitHub account, or nil when
 // none is linked. It is what reads when no installation does (#4576): the
-// token is the user's, renewed by the connection, and a linked account wins
-// over a saved personal token as a linked Forgejo account does.
+// token is the user's, renewed by the connection.
 func linkedGitHubClient(shared githubShared, baseURL string, recorder requestlog.Recorder, stats *apistats.Counters, c settings.Credentials) *github.Client {
 	if shared.linked == nil {
 		return nil
@@ -929,8 +911,7 @@ type forgejoDeps struct {
 }
 
 // buildForgejoSource is the Forgejo source c asks for, or nil. A linked
-// account wins over a pasted token (it is the newer choice and renews itself),
-// and a token wins over a bare username.
+// account wins over a bare username.
 func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source {
 	if c.ForgejoURL == "" {
 		return nil
@@ -955,9 +936,6 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 		if c.ForgejoUsername != "" {
 			credential = apistats.AccountCredential(c.ForgejoUsername)
 		}
-	case c.ForgejoToken != "":
-		client = forgejo.NewClient(c.ForgejoURL, c.ForgejoToken, "", d.recorder)
-		credential = apistats.TokenCredential(c.ForgejoToken)
 	case c.ForgejoUsername != "":
 		client = forgejo.NewClient(c.ForgejoURL, "", c.ForgejoUsername, d.recorder)
 		credential = apistats.AccountCredential(c.ForgejoUsername)
@@ -1078,7 +1056,9 @@ func databasePath() string {
 func migrationSteps(log *slog.Logger) []dbmigrate.Step {
 	steps := append(settings.MigrationSteps(log), auth.MigrationSteps(log)...)
 
-	return append(steps, settings.InstallationMigrationSteps(log)...)
+	steps = append(steps, settings.InstallationMigrationSteps(log)...)
+
+	return append(steps, settings.PastedCredentialMigrationSteps(log)...)
 }
 
 // openUpgradedDatabase opens the database and brings its schema up to date

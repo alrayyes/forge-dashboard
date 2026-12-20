@@ -287,7 +287,6 @@ func TestConnectionsCallback_LinksTheAccountAndNeverShowsATokenAgain(t *testing.
 	assert.True(t, got.ForgejoOAuthConnected)
 	assert.Equal(t, "alice", got.ForgejoUsername)
 	assert.Equal(t, c.forge.server.URL, got.ForgejoURL)
-	assert.False(t, got.ForgejoTokenSet, "a linked account is not a pasted token")
 
 	for _, path := range []string{"/api/v1/settings", "/api/v1/settings/summary"} {
 		resp := doJSON(t, http.MethodGet, c.srv.URL+path, "", c.cookie)
@@ -410,23 +409,6 @@ func TestConnectionsDelete_DeletesTheTokensAndClearsTheInstance(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, c.disconnect(t), "disconnecting twice is fine")
 }
 
-func TestConnectionsDelete_RemovesThePastedTokenToo(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"`+c.forge.server.URL+`","forgejoToken":"pasted","forgejoUsername":"alice"}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-	c.connect(t)
-
-	require.Equal(t, http.StatusNoContent, c.disconnect(t))
-
-	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.False(t, got.ForgejoOAuthConnected)
-	assert.False(t, got.ForgejoTokenSet)
-	assert.Empty(t, got.ForgejoURL)
-	assert.Empty(t, got.ForgejoUsername)
-}
-
 func TestConnectionsDelete_LeavesPasskeySignInAlone(t *testing.T) {
 	t.Parallel()
 
@@ -476,36 +458,6 @@ func TestConnections_NeverLogOrAnswerWithACodeStateSecretOrToken(t *testing.T) {
 		assert.NotContains(t, logs.String(), secret, "log")
 		assert.NotContains(t, refusedBody, secret, "answer")
 	}
-}
-
-func TestConnectionsCallback_ADifferentInstanceThanAPastedTokensClearsTheToken(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://other.example.com","forgejoToken":"pasted-for-other","forgejoUsername":"bob"}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	c.connect(t)
-
-	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.Equal(t, c.forge.server.URL, got.ForgejoURL)
-	assert.False(t, got.ForgejoTokenSet, "a token issued for another host is not paired with this one")
-	require.Equal(t, http.StatusNoContent, c.disconnect(t))
-	after := getSettings(t, c.srv.URL, c.cookie)
-	assert.False(t, after.ForgejoTokenSet)
-	assert.Empty(t, after.ForgejoURL)
-}
-
-func TestConnectionsCallback_ThePastedTokenForTheSameInstanceStays(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"`+c.forge.server.URL+`/","forgejoToken":"pasted","forgejoUsername":"alice"}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	c.connect(t)
-
-	assert.True(t, getSettings(t, c.srv.URL, c.cookie).ForgejoTokenSet)
 }
 
 func TestConnections_StartAndCallbackAreNeverCached(t *testing.T) {

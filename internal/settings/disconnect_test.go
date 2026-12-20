@@ -16,7 +16,7 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 	store, db := newTokenStore(t)
 	creds := settings.Credentials{
 		GitHubToken: "gh-pasted", GitHubUsername: "octocat",
-		ForgejoURL: "https://git.example.com", ForgejoToken: "fj-pasted", ForgejoUsername: "alice",
+		ForgejoURL: "https://git.example.com", ForgejoUsername: "alice",
 		RenovateRebaseLabel: "kept",
 	}
 	require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
@@ -28,7 +28,7 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 2, AccountLogin: "acme"}))
 	require.NoError(t, store.SetInstallationSuspended(t.Context(), 2, true))
 	_, err := db.ExecContext(t.Context(),
-		`UPDATE settings SET webhook_token = 'hook-token', webhook_secret = 'hook-secret', github_app_installation_id = 1`)
+		`UPDATE settings SET webhook_token = 'hook-token', webhook_secret = 'hook-secret'`)
 	require.NoError(t, err)
 
 	return store, db
@@ -36,7 +36,7 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 
 func TestStore_DisconnectForge_GitHub_RemovesEverythingSavedForIt(t *testing.T) {
 	t.Parallel()
-	store, db := bothForgesSaved(t)
+	store, _ := bothForgesSaved(t)
 
 	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
 
@@ -44,15 +44,11 @@ func TestStore_DisconnectForge_GitHub_RemovesEverythingSavedForIt(t *testing.T) 
 	require.NoError(t, err)
 	assert.Empty(t, got.GitHubToken, "the pasted token")
 	assert.Empty(t, got.GitHubUsername, "the username")
-	assert.Zero(t, got.GitHubAppInstallationID, "the installation reads would use")
+	assert.Empty(t, got.GitHubAppInstallationIDs, "the installations reads would use")
 
 	rows, err := store.Installations(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, rows, "every installation, suspended ones too")
-
-	var column int64
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT github_app_installation_id FROM settings`).Scan(&column))
-	assert.Zero(t, column, "the saved installation column")
 
 	linked, err := store.HasOAuthToken(t.Context(), "github")
 	require.NoError(t, err)
@@ -67,8 +63,8 @@ func TestStore_DisconnectForge_GitHub_LeavesForgejoAndTheRestAlone(t *testing.T)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [3]string{"https://git.example.com", "fj-pasted", "alice"},
-		[3]string{got.ForgejoURL, got.ForgejoToken, got.ForgejoUsername})
+	assert.Equal(t, [2]string{"https://git.example.com", "alice"},
+		[2]string{got.ForgejoURL, got.ForgejoUsername})
 	assert.Equal(t, [2]string{"hook-token", "hook-secret"}, [2]string{got.WebhookToken, got.WebhookSecret})
 	assert.Equal(t, "kept", got.RenovateRebaseLabel)
 
@@ -89,7 +85,7 @@ func TestStore_DisconnectForge_Forgejo_RemovesEverythingSavedForIt(t *testing.T)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [3]string{}, [3]string{got.ForgejoURL, got.ForgejoToken, got.ForgejoUsername})
+	assert.Equal(t, [2]string{}, [2]string{got.ForgejoURL, got.ForgejoUsername})
 
 	linked, err := store.HasOAuthToken(t.Context(), "forgejo")
 	require.NoError(t, err)
@@ -109,7 +105,7 @@ func TestStore_DisconnectForge_Forgejo_LeavesGitHubAlone(t *testing.T) {
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, [2]string{"gh-pasted", "octocat"}, [2]string{got.GitHubToken, got.GitHubUsername})
-	assert.Equal(t, int64(1), got.GitHubAppInstallationID)
+	assert.Equal(t, []int64{1}, got.GitHubAppInstallationIDs)
 	assert.Equal(t, "hook-token", got.WebhookToken)
 
 	linked, err := store.HasOAuthToken(t.Context(), "github")

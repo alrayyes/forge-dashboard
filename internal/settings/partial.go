@@ -13,10 +13,9 @@ import (
 // between. forgejoLinked says whether a Forgejo account is linked at that same
 // moment. change gets the zero Credentials when none were ever saved,
 // must not use the Store, and by returning an error leaves everything as it was.
-// The installations change only as the InstallationChange it returns asks: the
-// ID in the Credentials it returns isn't written.
+// It doesn't write the installations.
 func (s *Store) Update(
-	ctx context.Context, change func(saved Credentials, forgejoLinked bool) (Credentials, InstallationChange, error),
+	ctx context.Context, change func(saved Credentials, forgejoLinked bool) (Credentials, error),
 ) (Credentials, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -39,11 +38,8 @@ func (s *Store) Update(
 		return Credentials{}, err
 	}
 
-	next, installations, err := change(saved, linked)
+	next, err := change(saved, linked)
 	if err != nil {
-		return Credentials{}, err
-	}
-	if next.GitHubAppInstallationID, err = applyInstallationChange(ctx, tx, installations); err != nil {
 		return Credentials{}, err
 	}
 	if err := s.writeCredentials(ctx, tx, next); err != nil {

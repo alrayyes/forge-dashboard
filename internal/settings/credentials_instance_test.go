@@ -12,8 +12,7 @@ import (
 func TestCredentials_InstanceFor_IsKeyedByForge(t *testing.T) {
 	t.Parallel()
 	creds := settings.Credentials{
-		ForgejoURL:   "https://forgejo.example",
-		ForgejoToken: "fj",
+		ForgejoURL: "https://forgejo.example",
 		Instances: map[string]settings.Instance{
 			"third": {URL: "https://third.example", Token: "tt"},
 		},
@@ -21,7 +20,7 @@ func TestCredentials_InstanceFor_IsKeyedByForge(t *testing.T) {
 
 	got, ok := creds.InstanceFor("forgejo")
 	assert.True(t, ok)
-	assert.Equal(t, settings.Instance{URL: "https://forgejo.example", Token: "fj"}, got)
+	assert.Equal(t, settings.Instance{URL: "https://forgejo.example"}, got)
 
 	got, ok = creds.InstanceFor("third")
 	assert.True(t, ok)

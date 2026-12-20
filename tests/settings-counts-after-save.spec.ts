@@ -22,11 +22,10 @@ async function standIn(page: Page, titles: string[]) {
     settingsBody({
       githubUsername: '',
       githubTokenSet: false,
-      githubAppInstallationId: 0,
+      githubAppInstalled: false,
       githubAppConfigured: false,
       forgejoUrl: '',
       forgejoUsername: '',
-      forgejoTokenSet: false,
       renovateRebaseLabel: '',
       renovateAuthors: [],
       theme: '',

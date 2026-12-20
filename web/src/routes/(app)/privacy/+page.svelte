@@ -48,19 +48,21 @@
 
   <h2>Forge credentials</h2>
   <p>
-    A GitHub or Forgejo token you save in Settings is encrypted at rest and used
-    only to call that forge's own API on your behalf. When you press a button it
-    can merge, update a branch, rebase or recreate a bot pull request, rerun or
-    cancel a run, turn on auto-merge, close, reopen or comment. It's also used
-    without a press: after a refresh the dashboard creates and edits its
-    webhooks on repositories the token can administer, and auto-merge,
-    auto-update and rebase bots, once you turn them on, carry on until you turn
-    them off. The token is never sent anywhere except the forge it belongs to.
+    When you sign in to a forge with OAuth, the tokens it grants are encrypted
+    at rest and used only to call that forge's own API on your behalf. When you
+    press a button they can merge, update a branch, rebase or recreate a bot
+    pull request, rerun or cancel a run, turn on auto-merge, close, reopen or
+    comment. They're also used without a press: after a refresh the dashboard
+    creates and edits its webhooks on repositories you can administer, and
+    auto-merge, auto-update and rebase bots, once you turn them on, carry on
+    until you turn them off. A token is never sent anywhere except the forge it
+    belongs to.
   </p>
   <p>
-    If you sign in to a forge with OAuth, the tokens it grants are encrypted at
-    rest. So are the client secret, private key and webhook secret of a GitHub
-    App saved in the board.
+    A GitHub personal access token you save in Settings is encrypted at rest and
+    used only to post comments on GitHub, such as Dependabot commands. The
+    client secret, private key and webhook secret of a GitHub App saved in the
+    board are encrypted at rest too.
   </p>
 
   <h2>Request log</h2>

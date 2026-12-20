@@ -40,7 +40,6 @@
     typedForgejo = false,
     onbusy,
     onapp,
-    onsteps,
     ondisconnected,
   }: {
     settings: SavedConnection &
@@ -71,8 +70,6 @@
     onbusy?: (busy: boolean) => void;
     // Passed to the app card: the app in effect, as it changes.
     onapp?: (view: CardView) => void;
-    // Whether the install step list is showing, as it changes.
-    onsteps?: (showing: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
 
@@ -166,24 +163,22 @@
   const unreadable = $derived(
     !factsFailed && (returnedUnreadable || install?.state === "unavailable"),
   );
-  // A saved installation ID is used when sign-in finds none, so no step is
-  // missing then. A token isn't used while signed in.
+  // A saved installation is used when sign-in finds none, so no step is missing
+  // then.
   const showSteps = $derived(
     (install?.state === "not-installed" || install?.state === "waiting") &&
       !factsFailed &&
       !unreadable &&
       settings.githubOAuthConfigured &&
-      settings.githubAppInstallationId === 0,
+      !settings.githubAppInstalled,
   );
-  $effect(() => onsteps?.(showSteps));
 
-  // Not signed in yet: sign-in is the next step, unless a token or an
-  // installation ID already stands in for it.
+  // Not signed in yet: sign-in is the next step, unless a saved installation
+  // already stands in for it.
   const showSignInSteps = $derived(
     !status.connected &&
       settings.githubOAuthConfigured &&
-      !settings.githubTokenSet &&
-      settings.githubAppInstallationId === 0,
+      !settings.githubAppInstalled,
   );
 </script>
 

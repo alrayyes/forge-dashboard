@@ -31,7 +31,6 @@ func TestStore_SetThenGet_RoundTrips(t *testing.T) {
 		GitHubToken:     "ghp_abc123",
 		GitHubUsername:  "ryan",
 		ForgejoURL:      "https://git.example.com",
-		ForgejoToken:    "fj_xyz789",
 		ForgejoUsername: "ryan",
 	}
 	require.NoError(t, store.Set(t.Context(), want))
@@ -41,7 +40,6 @@ func TestStore_SetThenGet_RoundTrips(t *testing.T) {
 	assert.Equal(t, want.GitHubToken, got.GitHubToken)
 	assert.Equal(t, want.GitHubUsername, got.GitHubUsername)
 	assert.Equal(t, want.ForgejoURL, got.ForgejoURL)
-	assert.Equal(t, want.ForgejoToken, got.ForgejoToken)
 	assert.Equal(t, want.ForgejoUsername, got.ForgejoUsername)
 	assert.False(t, got.UpdatedAt.IsZero())
 }
@@ -68,41 +66,6 @@ func TestStore_SetThenGet_RoundTripsTheme(t *testing.T) {
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "dark", got.Theme)
-}
-
-func TestStore_SetThenGet_RoundTripsGitHubAppInstallationID(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	want := settings.Credentials{GitHubAppInstallationID: 42}
-	require.NoError(t, store.Set(t.Context(), want))
-
-	got, err := store.Get(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, int64(42), got.GitHubAppInstallationID)
-}
-
-// TestStore_GitHubAppInstallationID_StoredAsPlainInteger confirms the
-// design decision behind it (#620): unlike GitHubToken/ForgejoToken, this
-// field is a bare, non-secret integer, meaningless without the App's own
-// server-wide private key — so it's never run through Store's cipher,
-// mirroring TestStore_TokensAreEncryptedAtRest's own raw-column-read
-// pattern but asserting the opposite: the plaintext value is right there.
-func TestStore_GitHubAppInstallationID_StoredAsPlainInteger(t *testing.T) {
-	t.Parallel()
-
-	db := openMigratedDB(t)
-
-	cipher, err := settings.NewCipher(randomKey(t))
-	require.NoError(t, err)
-	store := settings.NewStore(db, cipher)
-	require.NoError(t, store.Init(t.Context()))
-
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 42}))
-
-	var rawColumn int64
-	require.NoError(t, db.QueryRow(`SELECT github_app_installation_id FROM settings LIMIT 1`).Scan(&rawColumn))
-	assert.Equal(t, int64(42), rawColumn)
 }
 
 func TestStore_Get_NeverSaved_ThemeDefaultsToEmptyMeaningSystem(t *testing.T) {

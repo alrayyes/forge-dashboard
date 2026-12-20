@@ -421,7 +421,7 @@ test.describe('settings page', () => {
     expect(saveRequest).toBeTruthy();
 
     await expect(page.locator('#connections-status')).toContainText(
-      /Instance URL is required when a Forgejo token or username is set/,
+      /Instance URL is required when a Forgejo username is set/,
     );
     await expect(page.locator('#forgejo-url')).toBeFocused();
 
