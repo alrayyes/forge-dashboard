@@ -2,6 +2,10 @@ import { afterEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { checkFeed } from './check-feed.js';
 import { prKey } from './data/pull-key.js';
 import type { PullRequestItem } from './data/wire.js';
+import {
+  createMergeOffer,
+  type MergeOfferPage,
+} from './features/actions/index.js';
 import { createRowFolds } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
 import type { NavCounts } from './nav-counts.svelte.js';
@@ -22,6 +26,7 @@ const job = (status: string, conclusion = ''): Check => ({
 const RUNNING = [job('in_progress')];
 const DONE = [job('completed', 'success')];
 const QUEUED = [job('queued')];
+const FAILED = [job('completed', 'failure')];
 
 const pending = {
   ci: 'pending',
@@ -32,6 +37,11 @@ const passed = {
   checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
 };
 
+const failed = {
+  ci: 'failure',
+  checks: { passed: 0, running: 0, waiting: 0, failed: 1 },
+};
+
 const pr = (over: Record<string, unknown>) =>
   ({
     forge: 'alpha',
@@ -39,6 +49,7 @@ const pr = (over: Record<string, unknown>) =>
     number: 7,
     labels: [],
     runAwaitingApproval: 'not_waiting',
+    allowedActions: [{ action: 'merge' }],
     ...over,
   }) as unknown as PullRequestItem;
 
@@ -70,7 +81,15 @@ function watchedRow(first: PullRequestItem) {
     updateRequested: () => false,
   } as unknown as Parameters<typeof createRowChips>[0]);
 
+  const merge = createMergeOffer({
+    states: {},
+    scope: () => '',
+    proactiveLock: () => null,
+    ciStatus: (row: PullRequestItem) => chips.ciModel(row).status,
+  } as unknown as MergeOfferPage);
+
   return {
+    merge: () => merge.offer(item)?.kind,
     jobs: (checks: Check[]) => follow({ checks, runs: [] } as never),
     snapshot: (next: PullRequestItem) => {
       item = next;
@@ -93,6 +112,7 @@ describe('a watched row whose snapshot passes before its jobs are read again', (
     row.snapshot(pr(passed));
 
     expect(row.pill()).toBe('Passed');
+    expect(row.merge()).toBe('open');
   });
 
   test('still reads Passed once the jobs arrive', () => {
@@ -102,6 +122,7 @@ describe('a watched row whose snapshot passes before its jobs are read again', (
     row.jobs(DONE);
 
     expect(row.pill()).toBe('Passed');
+    expect(row.merge()).toBe('open');
   });
 
   test('takes a list read since over the snapshot, a queued rerun', () => {
@@ -140,4 +161,20 @@ test('an unfinished list stands while the snapshot says the checks still run', (
   row.snapshot(pr({ ...pending, mergeStatus: 'unstable' }));
 
   expect(row.pill()).toBe('Running');
+});
+
+test('an unfinished list stands when the snapshot turns to failure', () => {
+  const row = watchedRow(pr(pending));
+  row.jobs(RUNNING);
+  row.snapshot(pr(failed));
+
+  expect(row.pill()).toBe('Running');
+});
+
+test('a failed list stands when the snapshot turns to success', () => {
+  const row = watchedRow(pr(pending));
+  row.jobs(FAILED);
+  row.snapshot(pr(passed));
+
+  expect(row.pill()).toBe('Failed');
 });

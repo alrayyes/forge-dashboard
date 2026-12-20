@@ -39,8 +39,8 @@ watched subjects, and the panel keeps the eighth, so at most seven rows are
 watched. Before the page knows which rows are in view, it watches the first
 seven. Scrolling, filtering or paging changes which.
 
-If the refresh says the checks passed, a row's CI pill shows it with the Merge
-button, without waiting for the job list.
+If the refresh says passed while the job list says running, a row's pill reads
+Passed until a newer list or open dialog.
 
 The Main branches page does the same, and the Issues page watches the pull
 requests its rows draw a pill for. Releases and Bots watch nothing, so their

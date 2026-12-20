@@ -6,6 +6,7 @@ export { createAutoUpdate } from './auto-update.js';
 export { createActionFeedback } from './feedback.js';
 export { wireFixActions } from './fix-actions.js';
 export { wireMergeClose } from './merge-close.js';
+export { createMergeOffer, type MergeOfferPage } from './merge-offer.js';
 export { createQueueOffers } from './queue-offers.js';
 export { createQueuedAnnouncer } from './queued-announcer.js';
 export { queuedCancels } from './queued-cancel.js';
