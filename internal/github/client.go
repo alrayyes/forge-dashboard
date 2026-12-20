@@ -1864,6 +1864,21 @@ func labelsFromNodes(nodes []graphqlLabelNode) []dashboard.Label {
 type graphqlActor struct {
 	Login     string `json:"login"`
 	AvatarURL string `json:"avatarUrl"`
+	Typename  string `json:"__typename"`
+}
+
+// authorIsBot is GitHub's own word on the account, false for a deleted one.
+func authorIsBot(a *graphqlActor) bool {
+	return a != nil && a.Typename == botActor
+}
+
+// botActor is a bot's GraphQL type name.
+const botActor = "Bot"
+
+// firstContribution reads an author association. FIRST_TIMER has never
+// committed to GitHub at all, FIRST_TIME_CONTRIBUTOR not to this repository.
+func firstContribution(association string) bool {
+	return association == "FIRST_TIMER" || association == "FIRST_TIME_CONTRIBUTOR"
 }
 
 // authorAvatarURL is the author's avatar, empty for a deleted account.
@@ -2278,13 +2293,14 @@ type graphqlPullRequest struct {
 	Milestone *dashboard.PullRequestMilestone `json:"milestone"`
 	// State is only asked for by the batched pending-check query, which looks
 	// pull requests up by number and so may find one that has since closed.
-	State            string        `json:"state"`
-	Number           int           `json:"number"`
-	Title            string        `json:"title"`
-	URL              string        `json:"url"`
-	IsDraft          bool          `json:"isDraft"`
-	Author           *graphqlActor `json:"author"`
-	MergeStateStatus string        `json:"mergeStateStatus"`
+	State             string        `json:"state"`
+	Number            int           `json:"number"`
+	Title             string        `json:"title"`
+	URL               string        `json:"url"`
+	IsDraft           bool          `json:"isDraft"`
+	Author            *graphqlActor `json:"author"`
+	AuthorAssociation string        `json:"authorAssociation"`
+	MergeStateStatus  string        `json:"mergeStateStatus"`
 	// HeadRefOid feeds resolveAmbiguousBehind's own compare(headRef:)
 	// call — see its doc comment and #495 for why mergeStateStatus alone
 	// isn't a reliable behind/not-behind signal.
@@ -2397,11 +2413,12 @@ type graphqlPullRequest struct {
 }
 
 type graphqlIssue struct {
-	Number int           `json:"number"`
-	Title  string        `json:"title"`
-	URL    string        `json:"url"`
-	Author *graphqlActor `json:"author"`
-	Labels struct {
+	Number            int           `json:"number"`
+	Title             string        `json:"title"`
+	URL               string        `json:"url"`
+	Author            *graphqlActor `json:"author"`
+	AuthorAssociation string        `json:"authorAssociation"`
+	Labels            struct {
 		Nodes []graphqlLabelNode `json:"nodes"`
 	} `json:"labels"`
 	CreatedAt time.Time         `json:"createdAt"`
@@ -2588,9 +2605,11 @@ query($cursor: String, $since: DateTime) {
             }
             url
             isDraft
+            authorAssociation
             author {
               login
               avatarUrl
+              __typename
             }
             mergeStateStatus
             headRefOid
@@ -2695,9 +2714,11 @@ query($cursor: String, $since: DateTime) {
             number
             title
             url
+            authorAssociation
             author {
               login
               avatarUrl
+              __typename
             }
             labels(first: 20) {
               nodes {
@@ -2762,9 +2783,11 @@ const appRepoFieldsTemplate = `
         }
         url
         isDraft
+        authorAssociation
         author {
           login
           avatarUrl
+          __typename
         }
         mergeStateStatus
         headRefOid
@@ -2869,9 +2892,11 @@ const appRepoFieldsTemplate = `
         number
         title
         url
+        authorAssociation
         author {
           login
           avatarUrl
+          __typename
         }
         labels(first: 20) {
           nodes {
@@ -4282,6 +4307,8 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Author:                   authorLogin(p.Author),
 		EditedByOthers:           editedByOthers(p),
 		AuthorAvatarURL:          authorAvatarURL(p.Author),
+		AuthorIsBot:              authorIsBot(p.Author),
+		FirstContribution:        firstContribution(p.AuthorAssociation),
 		Draft:                    p.IsDraft,
 		Labels:                   labelsFromNodes(p.Labels.Nodes),
 		CreatedAt:                p.CreatedAt,
@@ -4299,13 +4326,12 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		BaseSHA:                  p.BaseRef.tip(),
 		HeadBranch:               p.HeadRefName,
 		CrossRepository:          p.IsCrossRepository,
-
-		RenovateRebaseRequested: dashboard.RebaseCheckboxOf(p.Body) == dashboard.RebaseCheckboxTicked,
-		Empty:                   p.Additions == 0 && p.Deletions == 0 && p.ChangedFiles == 0,
-		AutoMergeEnabled:        new(p.AutoMergeRequest != nil),
-		AutoMergeHeldBy:         heldByForge(p.AutoMergeRequest != nil),
-		AutoMergeAllowed:        p.ViewerCanEnableAutoMerge,
-		Review:                  reviewFromGraphQL(p),
+		RenovateRebaseRequested:  dashboard.RebaseCheckboxOf(p.Body) == dashboard.RebaseCheckboxTicked,
+		Empty:                    p.Additions == 0 && p.Deletions == 0 && p.ChangedFiles == 0,
+		AutoMergeEnabled:         new(p.AutoMergeRequest != nil),
+		AutoMergeHeldBy:          heldByForge(p.AutoMergeRequest != nil),
+		AutoMergeAllowed:         p.ViewerCanEnableAutoMerge,
+		Review:                   reviewFromGraphQL(p),
 
 		RequestedReviewerLogins: requestedReviewerLoginsFromGraphQL(p),
 		ClosesIssues:            closingIssuesFromGraphQL(p),
@@ -4495,18 +4521,20 @@ func (c *Client) resolveAmbiguousBehind(ctx context.Context, prs []dashboard.Pul
 
 func mapIssue(fullName string, i graphqlIssue) dashboard.Issue {
 	return dashboard.Issue{
-		Forge:           dashboard.ForgeGitHub,
-		Repo:            fullName,
-		Number:          i.Number,
-		Title:           i.Title,
-		URL:             i.URL,
-		Author:          authorLogin(i.Author),
-		AuthorAvatarURL: authorAvatarURL(i.Author),
-		Labels:          labelsFromNodes(i.Labels.Nodes),
-		CreatedAt:       i.CreatedAt,
-		UpdatedAt:       i.UpdatedAt,
-		Milestone:       mapMilestone(i.Milestone),
-		SubIssues:       i.SubIssues.progress(),
+		Forge:             dashboard.ForgeGitHub,
+		Repo:              fullName,
+		Number:            i.Number,
+		Title:             i.Title,
+		URL:               i.URL,
+		Author:            authorLogin(i.Author),
+		AuthorAvatarURL:   authorAvatarURL(i.Author),
+		AuthorIsBot:       authorIsBot(i.Author),
+		FirstContribution: firstContribution(i.AuthorAssociation),
+		Labels:            labelsFromNodes(i.Labels.Nodes),
+		CreatedAt:         i.CreatedAt,
+		UpdatedAt:         i.UpdatedAt,
+		Milestone:         mapMilestone(i.Milestone),
+		SubIssues:         i.SubIssues.progress(),
 	}
 }
 
@@ -4612,9 +4640,11 @@ query($owner: String!, $name: String!) {
         number
         title
         url
+        authorAssociation
         author {
           login
           avatarUrl
+          __typename
         }
         labels(first: 20) {
           nodes {
@@ -4668,9 +4698,11 @@ query($owner: String!, $name: String!, $after: String!) {
         number
         title
         url
+        authorAssociation
         author {
           login
           avatarUrl
+          __typename
         }
         labels(first: 20) {
           nodes {
@@ -4727,9 +4759,11 @@ const pullRequestFields = `        number
         }
         url
         isDraft
+        authorAssociation
         author {
           login
           avatarUrl
+          __typename
         }
         mergeStateStatus
         headRefOid

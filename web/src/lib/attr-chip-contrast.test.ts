@@ -31,7 +31,10 @@ const componentCss = (path: string) =>
     '$1',
   );
 
-const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${css}`;
+const outsideCss = componentCss(
+  './features/rows/OutsideContributorChip.svelte',
+);
+const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${outsideCss}\n${css}`;
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
@@ -105,6 +108,18 @@ const declared = (body: string, prop: string) =>
 // The chips with a fill of their own: Out of date, and an overdue due date.
 const filled = ['.attr-chip.behind', '.attr-chip.overdue'];
 
+// The chips that keep no fill but draw their words in a colour of their own:
+// the outside contributor mark.
+const outlined = ['.attr-chip.outside'];
+
+// Such a chip may colour its words and outline, and nothing else.
+function outlinedProblems(selector: string, body: string): string[] {
+  const problems = declared(body, 'color') ? [] : [`${selector} sets no color`];
+  for (const prop of ['background', 'opacity'])
+    if (declared(body, prop)) problems.push(`${selector} sets ${prop}`);
+  return problems;
+}
+
 // A filled chip brings its own colours, all of them, and keeps opaque.
 function filledProblems(selector: string, body: string): string[] {
   const problems = ['color', 'background', 'border-color']
@@ -126,6 +141,7 @@ function ruleProblems(selector: string, body: string): string[] {
   if (!/\.attr-chip\b/.test(selector) || selector === '.attr-chip') return [];
   if (measuredElsewhere(selector)) return [];
   if (filled.includes(selector)) return filledProblems(selector, body);
+  if (outlined.includes(selector)) return outlinedProblems(selector, body);
   return ['color', 'background', 'opacity', 'border-color']
     .filter((prop) => declared(body, prop))
     .map((prop) => `${selector} sets ${prop}`);
@@ -146,8 +162,12 @@ function chipProblems(source: string): string[] {
   return problems;
 }
 
-function failures(source: string, theme: Map<string, string>): string[] {
-  const own = block(source, '.attr-chip {');
+function failures(
+  source: string,
+  theme: Map<string, string>,
+  selector = '.attr-chip',
+): string[] {
+  const own = block(source, `${selector} {`);
   const text = resolve(declared(own, 'color') ?? '', theme);
   return ['--surface', '--surface-sunken'].flatMap((token) => {
     const bg = resolve(`var(${token})`, theme);
@@ -193,6 +213,12 @@ describe('attribute chip colours', () => {
     test(`text and icon read at 4.5:1 in the ${name} theme`, () => {
       expect(failures(chipCss, theme)).toEqual([]);
     });
+
+    for (const selector of outlined) {
+      test(`${selector} is readable in the ${name} theme`, () => {
+        expect(failures(outsideCss, theme, selector)).toEqual([]);
+      });
+    }
 
     for (const selector of filled) {
       test(`${selector} is readable in the ${name} theme`, () => {

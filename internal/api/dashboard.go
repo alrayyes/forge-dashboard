@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -189,7 +190,8 @@ func (d Deps) firstLoadWait() time.Duration {
 // agrees (#980).
 type issueView struct {
 	dashboard.Issue
-	Housekeeping bool `json:"housekeeping"`
+	AuthorIsMe   *bool `json:"authorIsMe,omitempty"`
+	Housekeeping bool  `json:"housekeeping"`
 	// AuthorURL is the author's profile page on the forge, built here so no
 	// client needs a rule per forge. Empty for a deleted account.
 	AuthorURL string `json:"authorUrl"`
@@ -448,6 +450,9 @@ type pullRequestView struct {
 	// login or else the username saved in Settings for its forge. False when
 	// neither is known.
 	ReviewRequestedFromMe bool `json:"reviewRequestedFromMe"`
+	// AuthorIsMe says whether the signed-in user wrote it, by the same login as
+	// above. Nil when none is known.
+	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
 	// AutoMerge says why an armed pull request is waiting or stopped. Absent
 	// when auto-merge isn't armed on it.
 	AutoMerge *dashboard.AutoMergeStatus `json:"autoMerge,omitempty"`
@@ -868,6 +873,24 @@ func webhookOriginProblem(repos []repoStatus, origin string) string {
 	return ""
 }
 
+// authorIsMe compares an author with the signed-in login, which is empty when
+// unknown. Forge logins aren't case sensitive.
+func authorIsMe(author, login string) *bool {
+	if author == "" || login == "" {
+		return nil
+	}
+	mine := strings.EqualFold(author, login)
+
+	return &mine
+}
+
+// isBotPullRequest also counts a Renovate branch in this repository as
+// Renovate's, whatever its account is called.
+func (b boardSettings) isBotPullRequest(pr dashboard.PullRequest, kind dashboard.PullRequestKind) bool {
+	return dashboard.IsBotAuthor(pr.Author, pr.AuthorIsBot, b.renovateAuthors) ||
+		(kind == dashboard.KindDependency && !pr.CrossRepository)
+}
+
 // pullRequestViews leaves out the pull requests of ignored repos, then the ones
 // the user hid unless view.includeHidden, then the drafts unless
 // view.includeDrafts. It says how many it hid of each of the last two.
@@ -894,11 +917,13 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			continue
 		}
 		pr = withAutoMergeIntent(pr, b.autoMerge)
+		pr.AuthorIsBot = b.isBotPullRequest(pr, kind)
 		actions := b.allowedActions(pr)
 		item := pullRequestView{
 			PullRequest:    pr,
 			AuthorURL:      dashboard.ProfileURL(pr.Forge, dashboard.WebBase(pr.URL, pr.Repo), pr.Author),
-			Kind:           dashboard.KindOf(pr, b.renovateAuthors),
+			Kind:           kind,
+			AuthorIsMe:     authorIsMe(pr.Author, b.logins[pr.Forge]),
 			AllowedActions: actions,
 			ClosesIssues:   closingIssues(pr),
 			MentionsIssues: mentionedIssues(pr),
@@ -1155,8 +1180,10 @@ func (b boardSettings) issueViews(issues []dashboard.Issue, prs []dashboard.Pull
 
 			continue
 		}
+		issue.AuthorIsBot = dashboard.IsBotAuthor(issue.Author, issue.AuthorIsBot, b.renovateAuthors)
 		out = append(out, issueView{
 			Issue:        issue,
+			AuthorIsMe:   authorIsMe(issue.Author, b.logins[issue.Forge]),
 			Housekeeping: housekeeping,
 			AuthorURL:    dashboard.ProfileURL(issue.Forge, dashboard.WebBase(issue.URL, issue.Repo), issue.Author),
 

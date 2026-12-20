@@ -737,3 +737,13 @@ test.each([320, 360, 375, 390, 412])(
     );
   },
 );
+
+test("someone else's pull request is marked in the title cell", () => {
+  const { row } = draw({
+    item: { ...item, authorIsMe: false, firstContribution: true },
+  });
+
+  expect(
+    row.querySelector('.title-cell .attr-chip.outside')?.textContent?.trim(),
+  ).toBe('First-time contributor');
+});

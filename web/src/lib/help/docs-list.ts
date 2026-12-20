@@ -506,6 +506,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'who-is-marked-as-an-outside-contributor',
+    title: 'Who is marked as an outside contributor',
+    description: 'The mark on rows that someone else wrote.',
+    group: 'understand',
+  },
+  {
     slug: 'open-a-pull-request-pop-up',
     title: 'Open a pull request pop-up',
     description:

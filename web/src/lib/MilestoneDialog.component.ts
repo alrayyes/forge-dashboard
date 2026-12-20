@@ -1883,3 +1883,20 @@ test('one repository at 390px: the empty repository cell is gone, so the title t
   );
   await page.viewport(1280, 800);
 });
+
+test('an open row someone else wrote is marked as an outside contributor, a closed one is not', async () => {
+  const theirs = { author: 'stranger', authorIsMe: false, authorIsBot: false };
+  const items = [
+    fullMilestoneIssue({ number: 1, title: 'Theirs', ...theirs }),
+    closedMilestoneIssue({ number: 3, title: 'Done by them', ...theirs }),
+  ];
+  serve({ kept: reply({ items }), live: reply({ items }) });
+  const { dialog } = await openIt();
+  await userEvent.click(page.getByRole('button', { name: 'Closed 1' }));
+  await expect
+    .element(page.getByRole('button', { name: /Done by them/ }))
+    .toBeVisible();
+
+  expect(rowOf(dialog, 1).textContent).toContain('Outside contributor');
+  expect(rowOf(dialog, 3).textContent).not.toContain('Outside contributor');
+});
