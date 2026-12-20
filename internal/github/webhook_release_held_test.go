@@ -24,7 +24,7 @@ func TestReadDelivery_AReleaseCarriesWhatTheDialogShows(t *testing.T) {
 		"created":     {"created", full, false},
 		"deleted":     {"deleted", full, true},
 		"unpublished": {"unpublished", full, true},
-		"pre-release": {"prereleased", full + `,"prerelease":true`, true},
+		"pre-release": {"prereleased", full + `,"prerelease":true`, false},
 		"draft":       {"edited", full + `,"draft":true`, true},
 		"no time":     {"edited", `"tag_name":"v2","name":"Spring","published_at":null`, true},
 	} {
@@ -36,6 +36,7 @@ func TestReadDelivery_AReleaseCarriesWhatTheDialogShows(t *testing.T) {
 			require.NotNil(t, d.Change.Release)
 			assert.Equal(t, "v2", d.Change.Release.Tag)
 			assert.Equal(t, tc.gone, d.Change.Release.Gone)
+			assert.Equal(t, name == "pre-release", d.Change.Release.Prerelease)
 			if !tc.gone {
 				assert.Equal(t, "Spring", d.Change.Release.Name)
 				assert.Equal(t, "https://github.com/o/r/releases/tag/v2", d.Change.Release.URL)

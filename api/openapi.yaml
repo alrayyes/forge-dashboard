@@ -4603,8 +4603,9 @@ paths:
         first 10 people while `count` is the full number.
 
         The error answers are those of GET /api/v1/pull-requests/details, with
-        the same codes. A tag that has no published release is a 404, and so is a draft,
-        a pre-release or a release with no publish date.
+        the same codes. A pre-release is answered like a release, with
+        `prerelease` true. A tag that has no published release is a 404, and so
+        is a draft or a release with no publish date.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -4640,8 +4641,8 @@ paths:
             answer is built from that delivery instead (title, link, publish
             date and notes, with no reactions, which no event reports), and
             `current` is true. A later delivery for the tag replaces it, and one
-            that deleted the release, or left it a draft or a pre-release, is a
-            404. A forge that sends no release events has nothing held, so the
+            that deleted the release, or left it a draft or unpublished, is a
+            404. A pre-release is held and answered like any other. A forge that sends no release events has nothing held, so the
             live read runs as before.
       responses:
         "200":
@@ -9720,8 +9721,8 @@ components:
             or by webhook. Absent when it never has.
     ReleaseDetails:
       type: object
-      required: [tag, name, url, publishedAt, notes]
-      description: What the release dialog shows for a published release.
+      required: [tag, name, url, publishedAt, prerelease, notes]
+      description: What the release dialog shows for a published release or pre-release.
       properties:
         readAt:
           type: string
@@ -9742,6 +9743,9 @@ components:
         publishedAt:
           type: string
           description: When it was published, RFC 3339. Always set, since a release with no publish date is a 404 instead.
+        prerelease:
+          type: boolean
+          description: True for a pre-release, so a client can label it as one.
         notes:
           $ref: "#/components/schemas/DetailsBody"
 

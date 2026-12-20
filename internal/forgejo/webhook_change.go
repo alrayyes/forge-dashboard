@@ -44,7 +44,7 @@ func (r *webhookRelease) delivery(action string) *dashboard.ReleaseDelivery {
 
 	return &dashboard.ReleaseDelivery{
 		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
-		Gone: removed || r.Prerelease, ID: r.ID, Prerelease: r.Prerelease, Removed: removed,
+		Gone: removed, ID: r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}
 }
 

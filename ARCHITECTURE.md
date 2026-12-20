@@ -1012,8 +1012,9 @@ and the cost are in
   and `current` set (`internal/api/release_details.go`), unless a newer live
   read has been kept since. Reactions are the one thing no event carries, so they
   are empty until the live read. A later delivery for the tag replaces the
-  held release; a deletion, an unpublish, or a release left a draft or
-  pre-release holds a removal, which answers 404. Held releases live in memory
+  held release; a deletion, an unpublish, or a release left a draft
+  holds a removal, which answers 404. A pre-release is held and answered like a
+  release, marked `prerelease`. Held releases live in memory
   and go with a restart, and a forge that sends no release events holds none:
   the kept read and the live read (`GetReleaseDetails`) answer as before.
 - **The pull request and issue details open from the description a delivery

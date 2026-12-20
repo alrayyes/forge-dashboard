@@ -50,12 +50,39 @@ func TestGetReleaseDetails_ReadsTheReleaseByTagInOneQuery(t *testing.T) {
 	assert.Equal(t, 2, got.Notes.Reactions.ThumbsUp.Count)
 }
 
+func TestGetReleaseDetails_APreReleaseIsReadAndMarked(t *testing.T) {
+	t.Parallel()
+
+	srv := releaseServer(t, map[string]any{
+		"tagName": "v2.0.0-rc.1", "name": "Candidate", "isPrerelease": true,
+		"url": "https://github.com/a/b/releases/tag/v2.0.0-rc.1", "publishedAt": "2026-10-01T10:00:00Z", "description": "rc notes",
+	}, nil)
+	client := github.NewClient("test-token", srv.URL)
+
+	got, err := client.GetReleaseDetails(t.Context(), "a", "b", "v2.0.0-rc.1")
+
+	require.NoError(t, err)
+	assert.True(t, got.Prerelease)
+	assert.Equal(t, "Candidate", got.Name)
+	assert.Equal(t, "rc notes", got.Notes.Text)
+}
+
+func TestGetReleaseDetails_AFullReleaseIsNotMarkedAPreRelease(t *testing.T) {
+	t.Parallel()
+
+	srv := releaseServer(t, map[string]any{"tagName": "v1", "publishedAt": "2026-10-01T10:00:00Z"}, nil)
+
+	got, err := github.NewClient("test-token", srv.URL).GetReleaseDetails(t.Context(), "a", "b", "v1")
+
+	require.NoError(t, err)
+	assert.False(t, got.Prerelease)
+}
+
 func TestGetReleaseDetails_NotPublishedIsNotFound(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]any{
 		"a draft":               {"tagName": "v2", "isDraft": true, "publishedAt": "2026-10-01T10:00:00Z"},
-		"a pre-release":         {"tagName": "v2", "isPrerelease": true, "publishedAt": "2026-10-01T10:00:00Z"},
 		"a null publishedAt":    {"tagName": "v2", "publishedAt": nil},
 		"a missing publishedAt": {"tagName": "v2"},
 	}

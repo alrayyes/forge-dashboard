@@ -2,8 +2,8 @@ package dashboard
 
 import "context"
 
-// ReleaseDetails is what the release dialog shows for a published release: its
-// title and notes. Matches components.schemas.ReleaseDetails.
+// ReleaseDetails is what the release dialog shows for a published release or
+// pre-release: its title and notes. Matches components.schemas.ReleaseDetails.
 type ReleaseDetails struct {
 	DetailsFreshness
 	Tag string `json:"tag"`
@@ -13,8 +13,10 @@ type ReleaseDetails struct {
 	URL  string `json:"url"`
 	// PublishedAt is RFC 3339. It is always set: a release with no
 	// publish date is answered as not found instead.
-	PublishedAt string      `json:"publishedAt"`
-	Notes       DetailsBody `json:"notes"`
+	PublishedAt string `json:"publishedAt"`
+	// Prerelease marks a pre-release, which the dialog labels as one.
+	Prerelease bool        `json:"prerelease"`
+	Notes      DetailsBody `json:"notes"`
 }
 
 // ReleaseDetailer is implemented by a Source that can read one of its own
