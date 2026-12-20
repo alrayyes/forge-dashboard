@@ -129,7 +129,7 @@ func (f *rerunForge) aggregator(t *testing.T, opts ...dashboard.AggregatorOption
 	}))
 	t.Cleanup(srv.Close)
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, dashboard.DefaultMaxConcurrency)
 
 	return dashboard.NewAggregator([]dashboard.Source{source}, opts...)

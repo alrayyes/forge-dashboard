@@ -60,7 +60,7 @@ func TestETagCache_BodyOverTheCap_IsNeverCached(t *testing.T) {
 	t.Parallel()
 
 	srv, conditional := namedHooksServer(t, github.MaxETagBodyBytes+1)
-	client := github.NewClient("cap-token", "", srv.URL)
+	client := github.NewClient("cap-token", srv.URL)
 	client.SetWebhookPath("/hook")
 
 	readHooks(t, client, "big", "big")
@@ -72,7 +72,7 @@ func TestETagCache_OverTheEntryLimit_EvictsTheLeastRecentlyUsed(t *testing.T) {
 	t.Parallel()
 
 	srv, conditional := namedHooksServer(t, 0)
-	client := github.NewClient("lru-token", "", srv.URL)
+	client := github.NewClient("lru-token", srv.URL)
 	client.SetWebhookPath("/hook")
 	client.UseETagStoreLimits(2, 1<<20)
 
@@ -86,7 +86,7 @@ func TestETagCache_OverTheEntryLimit_KeepsTheRecentlyUsed(t *testing.T) {
 	t.Parallel()
 
 	srv, conditional := namedHooksServer(t, 0)
-	client := github.NewClient("lru-keep-token", "", srv.URL)
+	client := github.NewClient("lru-keep-token", srv.URL)
 	client.SetWebhookPath("/hook")
 	client.UseETagStoreLimits(2, 1<<20)
 
@@ -99,7 +99,7 @@ func TestETagCache_OverTheByteLimit_EvictsTheOldest(t *testing.T) {
 	t.Parallel()
 
 	srv, conditional := namedHooksServer(t, 0)
-	client := github.NewClient("bytes-token", "", srv.URL)
+	client := github.NewClient("bytes-token", srv.URL)
 	client.SetWebhookPath("/hook")
 	// Each empty listing is a few bytes of JSON, so two do not fit in 5.
 	client.UseETagStoreLimits(100, 5)

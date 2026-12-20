@@ -106,7 +106,7 @@ func TestFetch_RulesetRequiringUpToDateWithNoClassicProtection_SaysTheBranchMust
 	var reads, rulesReads atomic.Int32
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, true, &rulesReads))
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -118,7 +118,7 @@ func TestFetch_ClassicProtectionRequiringUpToDateAndANonStrictRuleset_StaysTrue(
 	var reads, rulesReads atomic.Int32
 	srv := upToDateServerRules(t, "BEHIND", map[string]any{"strict": true}, &reads, nil, strictRulesetHandler(t, false, &rulesReads))
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -130,7 +130,7 @@ func TestFetch_NeitherClassicNorRulesetRequiresUpToDate_SaysItDoesNot(t *testing
 	var reads, rulesReads atomic.Int32
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, false, &rulesReads))
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -144,7 +144,7 @@ func TestFetch_RulesReadFailing_StillReadsClassicProtection(t *testing.T) {
 		http.Error(w, `{"message":"nope"}`, http.StatusForbidden)
 	})
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -155,7 +155,7 @@ func TestFetch_RulesetRead_IsCachedWithTheClassicAnswer(t *testing.T) {
 	t.Parallel()
 	var reads, rulesReads atomic.Int32
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, true, &rulesReads))
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -168,7 +168,7 @@ func TestFetch_BehindPullRequestInAStrictRepo_SaysTheBranchMustBeUpToDate(t *tes
 	var reads atomic.Int32
 	srv := upToDateServer(t, "BEHIND", map[string]any{"strict": true, "contexts": []string{"ci"}}, &reads)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -180,7 +180,7 @@ func TestFetch_BehindPullRequestInANonStrictRepo_SaysItDoesNot(t *testing.T) {
 	var reads atomic.Int32
 	srv := upToDateServer(t, "BEHIND", map[string]any{"strict": false, "contexts": []string{"ci"}}, &reads)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -192,7 +192,7 @@ func TestFetch_BehindPullRequestWhenProtectionIsUnreadable_LeavesTheRuleUnknown(
 	var reads atomic.Int32
 	srv := upToDateServer(t, "BEHIND", nil, &reads)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Nil(t, result.PullRequests[0].BaseRequiresUpToDate, "nothing is guessed")
@@ -202,7 +202,7 @@ func TestFetch_UpToDateRule_IsReadOncePerBranchAcrossRefreshes(t *testing.T) {
 	t.Parallel()
 	var reads atomic.Int32
 	srv := upToDateServer(t, "BEHIND", map[string]any{"strict": true}, &reads)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -215,7 +215,7 @@ func TestFetch_PullRequestThatIsNotBehind_DoesNotReadTheRule(t *testing.T) {
 	var reads atomic.Int32
 	srv := upToDateServer(t, "CLEAN", map[string]any{"strict": true}, &reads)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Nil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -233,7 +233,7 @@ func TestFetch_UpToDateRule_ACancelledReadIsNotCachedAsUnknown(t *testing.T) {
 			<-r.Context().Done()
 		}
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(ctx)
 	result := client.Fetch(t.Context())
@@ -282,7 +282,7 @@ func TestFetch_StrictRuleOnTheSecondPageOfRules_SaysTheBranchMustBeUpToDate(t *t
 	var pages []string
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, pagedRulesHandler(t, &pages))
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -297,7 +297,7 @@ func TestFetch_PagedRules_LogOneRequestPerPage(t *testing.T) {
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, pagedRulesHandler(t, &pages))
 	rec := &fakeRecorder{}
 
-	github.NewClient("test-token", "", srv.URL, rec).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL, rec).Fetch(t.Context())
 
 	logged := 0
 	for _, e := range rec.all() {
@@ -313,7 +313,7 @@ func TestFetch_RulesOnOnePage_AreOneRequest(t *testing.T) {
 	var reads, rulesReads atomic.Int32
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, false, &rulesReads))
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Equal(t, int32(1), rulesReads.Load())
 }
@@ -328,7 +328,7 @@ func TestFetch_NullRulesBody_FallsBackToClassicProtection(t *testing.T) {
 				_, _ = w.Write([]byte("null"))
 			})
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
 			require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)

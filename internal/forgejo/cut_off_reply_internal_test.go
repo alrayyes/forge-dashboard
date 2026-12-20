@@ -23,7 +23,7 @@ func cutOffAnswer(t *testing.T, status int) (*dashboard.ClientError, int) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := NewClient(srv.URL, "token", "")
+	c := NewClient(srv.URL, "token")
 	_, resp, err := c.rawRequest(t.Context(), http.MethodGet, "/user/repos", nil)
 	require.Error(t, err)
 	require.NotNil(t, resp)

@@ -18,10 +18,10 @@ func TestClassifyActionRefusalFor_Reopen_AnUnreadableReplyIsNoRefusal(t *testing
 
 	reopeners := map[string]func(ctx context.Context, url string) error{
 		"GitHub": func(ctx context.Context, url string) error {
-			return github.NewClient("token", "", url).ReopenPullRequest(ctx, "o", "r", 1)
+			return github.NewClient("token", url).ReopenPullRequest(ctx, "o", "r", 1)
 		},
 		"Forgejo": func(ctx context.Context, url string) error {
-			return forgejo.NewClient(url, "token", "").ReopenPullRequest(ctx, "o", "r", 1)
+			return forgejo.NewClient(url, "token").ReopenPullRequest(ctx, "o", "r", 1)
 		},
 	}
 

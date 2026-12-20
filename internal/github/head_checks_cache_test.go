@@ -140,7 +140,7 @@ func (s *countingHeadServer) start(t *testing.T) *github.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 // repeatingHead has one job reported twice, as a check run and as a status.
@@ -385,7 +385,7 @@ func (s *manyHeadsServer) start(t *testing.T) *github.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 // passedByNumber is how many checks each pull request's row counts as passed.

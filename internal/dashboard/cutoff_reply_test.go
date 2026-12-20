@@ -60,10 +60,9 @@ func wholeNotJSONServer(t *testing.T) *httptest.Server {
 
 func clientsByName() map[string]func(url string) dashboard.Source {
 	return map[string]func(string) dashboard.Source{
-		"GitHub GraphQL": func(url string) dashboard.Source { return github.NewClient("token", "", url) },
-		"GitHub REST":    func(url string) dashboard.Source { return github.NewClient("", "someone", url) },
+		"GitHub GraphQL": func(url string) dashboard.Source { return github.NewClient("token", url) },
 		"Forgejo": func(url string) dashboard.Source {
-			return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token", ""), dashboard.DefaultMaxConcurrency)
+			return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token"), dashboard.DefaultMaxConcurrency)
 		},
 	}
 }
@@ -149,7 +148,7 @@ func serverAnswering(t *testing.T, status int, body string) *httptest.Server {
 }
 
 func forgejoSource(url string) dashboard.Source {
-	return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token", ""), dashboard.DefaultMaxConcurrency)
+	return dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejo.NewClient(url, "token"), dashboard.DefaultMaxConcurrency)
 }
 
 // On the SDK path (which flattens a read error to text, so these pass without

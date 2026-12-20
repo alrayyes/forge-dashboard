@@ -72,7 +72,7 @@ func TestProbeOwnHook_ReadOlderThanARepair_DoesNotSaveItsCheck(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	store := &saveCountingStore{}
-	c := NewClient("test-token", "", srv.URL)
+	c := NewClient("test-token", srv.URL)
 	c.SetWebhookPath("/hook")
 	c.SetHookCheckStore(store)
 	// A repair answered after this probe started reading.

@@ -171,7 +171,7 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 			slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
 			t.Cleanup(func() { slog.SetDefault(previous) })
 
-			require.Error(t, tc.call(NewClient(srv.URL, "secret-token", "")))
+			require.Error(t, tc.call(NewClient(srv.URL, "secret-token")))
 
 			var lines []string
 			for line := range strings.Lines(logs.String()) {
@@ -213,7 +213,7 @@ func TestRawRequestMax_ARefusedBodyIsNotDownloaded(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := NewClient(srv.URL, "", "").rawRequestMax(t.Context(), http.MethodGet, "/x", nil, 100)
+		_, _, err := NewClient(srv.URL, "").rawRequestMax(t.Context(), http.MethodGet, "/x", nil, 100)
 		done <- err
 	}()
 

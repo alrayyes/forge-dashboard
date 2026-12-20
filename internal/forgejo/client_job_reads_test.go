@@ -134,7 +134,7 @@ func TestRerunFailedChecks_AFailedJobPastTheJobsReadIsAnErrorNotAPass(t *testing
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.Error(t, err)
 	assert.NotEqual(t, "no failed job to rerun on this pull request", dashboard.ForgeMessage(err))
@@ -221,7 +221,7 @@ func TestRerunFailedChecks_AJobListThatCannotBeReadSendsNothing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.Error(t, err)
 	assert.Positive(t, reads.Load())
@@ -237,7 +237,7 @@ func TestAddLabel_ALabelTheRepoLacksSendsNothing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").AddLabel(t.Context(), "alrayyes", "a", 5, "rebase")
+	err := forgejo.NewClient(srv.URL, "test-token").AddLabel(t.Context(), "alrayyes", "a", 5, "rebase")
 
 	require.Error(t, err)
 	assert.False(t, dashboard.Sent(err), "no label was put on the pull request")

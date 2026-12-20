@@ -89,7 +89,7 @@ func pullChecksServer(t *testing.T, runs []map[string]any, jobs map[string][]map
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestListChecks_CarriesTheRunsOwnFacts(t *testing.T) {

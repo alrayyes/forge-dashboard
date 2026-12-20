@@ -28,7 +28,7 @@ func TestListRepos_CarriesTheStarAndForkCounts(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	repos, err := forgejo.NewClient(srv.URL, "test-token", "").ListRepos(t.Context())
+	repos, err := forgejo.NewClient(srv.URL, "test-token").ListRepos(t.Context())
 
 	require.NoError(t, err)
 	require.Len(t, repos, 1)

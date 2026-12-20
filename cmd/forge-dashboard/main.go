@@ -923,7 +923,7 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 		return nil
 	}
 
-	client := forgejo.NewClient(c.ForgejoURL, "", "", d.recorder)
+	client := forgejo.NewClient(c.ForgejoURL, "", d.recorder)
 	client.SetBearerSource(bearer)
 	credential := apistats.TokenCredential("oauth")
 	if c.ForgejoAccount != "" {

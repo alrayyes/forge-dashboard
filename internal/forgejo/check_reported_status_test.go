@@ -41,7 +41,7 @@ func TestListChecks_CarriesTheStatusForgejoSentForAJobItCannotGrade(t *testing.T
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	got := map[string]string{}

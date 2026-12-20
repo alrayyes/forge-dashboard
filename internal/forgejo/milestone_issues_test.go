@@ -89,7 +89,7 @@ func TestGetMilestoneIssues_ReadsOneStatesPageOfIssuesOnly(t *testing.T) {
 	f := &milestoneIssuesForge{}
 	srv := f.server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	q := f.listQuery()
@@ -118,7 +118,7 @@ func TestGetMilestoneIssues_ACutOffListGivesTheNextPage(t *testing.T) {
 	f := &milestoneIssuesForge{hasNext: true}
 	srv := f.server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "", 2)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "", 2)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.NextCursor)
@@ -133,7 +133,7 @@ func TestGetMilestoneIssues_ACursorAsksForItsPage(t *testing.T) {
 	f := &milestoneIssuesForge{}
 	srv := f.server(t)
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesClosed, "3.2", 2)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesClosed, "3.2", 2)
 
 	require.NoError(t, err)
 	assert.Equal(t, "3", f.listQuery().Get("page"))
@@ -145,7 +145,7 @@ func TestGetMilestoneIssues_AValidCursorPastTheLastPageIsEmptyNotAnError(t *test
 	f := &milestoneIssuesForge{empty: true}
 	srv := f.server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "99.2", 2)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "99.2", 2)
 
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
@@ -160,7 +160,7 @@ func TestGetMilestoneIssues_ACursorForAnotherPageSizeOrNoneAtAllIsInvalid(t *tes
 			t.Parallel()
 			srv := (&milestoneIssuesForge{}).server(t)
 
-			_, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, cursor, 2)
+			_, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, cursor, 2)
 
 			require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
 		})
@@ -172,7 +172,7 @@ func TestGetMilestoneIssues_AMissingMilestoneIsNotFound(t *testing.T) {
 
 	srv := (&milestoneIssuesForge{missing: true}).server(t)
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -185,7 +185,7 @@ func TestGetMilestoneIssues_ATitleThatCantBeAListFallsBackToTheID(t *testing.T) 
 	f := &milestoneIssuesForge{title: "v2,0"}
 	srv := f.server(t)
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	assert.Equal(t, "42", f.listQuery().Get("milestones"), "Forgejo splits the filter at commas")
@@ -197,7 +197,7 @@ func TestGetMilestoneIssues_AllStatesIsOneCountReadNotTwo(t *testing.T) {
 	f := &milestoneIssuesForge{}
 	srv := f.server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	f.mu.Lock()
@@ -211,7 +211,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesTheMilestonesDescription(t *testing.
 	t.Parallel()
 	srv := (&milestoneIssuesForge{}).server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	assert.Equal(t, "The first release.", got.Milestone.Description)
@@ -221,7 +221,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasCreated(t *testin
 	t.Parallel()
 	srv := (&milestoneIssuesForge{}).server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.Milestone.CreatedAt)
@@ -232,7 +232,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasClosed(t *testing
 	t.Parallel()
 	srv := (&milestoneIssuesForge{}).server(t)
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.Milestone.ClosedAt)

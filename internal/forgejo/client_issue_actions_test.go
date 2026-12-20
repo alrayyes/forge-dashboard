@@ -36,7 +36,7 @@ func TestIssueState_CloseAndReopenGoThroughTheIssueEditEndpoint(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			require.NoError(t, tc.call(forgejo.NewClient(srv.URL, "test-token", "")))
+			require.NoError(t, tc.call(forgejo.NewClient(srv.URL, "test-token")))
 			assert.Equal(t, tc.state, editBody["state"])
 		})
 	}
@@ -56,7 +56,7 @@ func TestCommentIssue_PostsTheBodyToTheIssueCommentsEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").CommentIssue(t.Context(), "alrayyes", "a", 7, "Fixed upstream.")
+	err := forgejo.NewClient(srv.URL, "test-token").CommentIssue(t.Context(), "alrayyes", "a", 7, "Fixed upstream.")
 
 	require.NoError(t, err)
 	assert.Equal(t, "Fixed upstream.", posted["body"])
@@ -76,7 +76,7 @@ func TestIssueActions_TokenWithoutWriteScope_ClassifiesAsUnauthorized(t *testing
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	for name, err := range map[string]error{
 		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7, ""),

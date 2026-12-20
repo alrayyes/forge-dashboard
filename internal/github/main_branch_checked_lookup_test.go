@@ -243,7 +243,7 @@ func TestFetch_MainBranch_TheCheckedCommitLookupFirstReadsOnlyEachCommitsRollupS
 	}}
 	srv := rec.serve(t, 1)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, rec.history, 1)
 	assert.NotContains(t, rec.history[0], "checkSuites")
@@ -265,7 +265,7 @@ func TestFetch_MainBranch_TheCheckedCommitLookupReadsFullChecksOnlyForTheCommitI
 	}}
 	srv := rec.serve(t, 1)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, rec.commits, 1, "one read for the one commit")
 	assert.Equal(t, 1, strings.Count(rec.commits[0], "object(oid"))
@@ -309,7 +309,7 @@ func TestFetch_MainBranch_TheCheckedCommitLookupPicksTheSameCommitAsReadingEvery
 			rec := &lookupRecorder{commitBy: func(int) []map[string]any { return tc.history }}
 			srv := rec.serve(t, 1)
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.Len(t, result.MainBranches, 1)
 			require.NotNil(t, result.MainBranches[0].Commit)
@@ -332,7 +332,7 @@ func TestFetch_MainBranch_TheCheckedCommitLookupChunksRepos(t *testing.T) {
 	}}
 	srv := rec.serve(t, repos)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Len(t, result.MainBranches, repos)
 	var widest int
@@ -357,7 +357,7 @@ func TestFetch_MainBranch_NoRequestOfTheCheckedCommitLookupCanReturnMoreThanTheN
 	}}
 	srv := rec.serve(t, repos)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.NotEmpty(t, rec.commits)
 	var biggest int

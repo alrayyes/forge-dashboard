@@ -51,7 +51,7 @@ func TestFetch_AfterFetchRepo_KeepsTheRenamedMilestone(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	first := client.Fetch(t.Context())
 	require.Len(t, first.Issues, 1)
 	owner, name, _ := strings.Cut(first.Issues[0].Repo, "/")
@@ -97,7 +97,7 @@ func TestFetch_FetchRepoDuringAPoll_IsNotOverwrittenByThePoll(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client = github.NewClient("test-token", "", srv.URL)
+	client = github.NewClient("test-token", srv.URL)
 	first := client.Fetch(t.Context())
 	require.Len(t, first.Issues, 1)
 	repo = first.Issues[0].Repo
@@ -165,7 +165,7 @@ func TestFetch_APollWithinAFetchRepo_DoesNotDiscardTheRead(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	held.start(t, client)
 	client.Fetch(t.Context())
@@ -217,7 +217,7 @@ func TestFetch_FetchRepoEndingBetweenAPollsMergeAndSave_IsNotOverwritten(t *test
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	held.start(t, client)
 	client.Fetch(t.Context())
@@ -255,7 +255,7 @@ func TestFetch_FetchRepoDuringTheFirstPoll_IsNotOverwritten(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client = github.NewClient("test-token", "", srv.URL)
+	client = github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
 	result := client.Fetch(t.Context())

@@ -36,7 +36,7 @@ func TestIssueState_CloseAndReopenGoThroughTheIssueEditEndpoint(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			require.NoError(t, tc.call(github.NewClient("test-token", "", srv.URL)))
+			require.NoError(t, tc.call(github.NewClient("test-token", srv.URL)))
 			assert.Equal(t, tc.state, editBody["state"])
 			assert.Len(t, editBody, 1, "only the state changes")
 		})
@@ -59,7 +59,7 @@ func TestCloseIssue_SendsTheReasonAsGitHubsStateReason(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			require.NoError(t, client.CloseIssue(t.Context(), "alrayyes", "a", 7, reason))
 			assert.Equal(t, map[string]any{"state": "closed", "state_reason": string(reason)}, editBody)
 		})
@@ -80,7 +80,7 @@ func TestCommentIssue_PostsTheBodyToTheIssueCommentsEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).CommentIssue(t.Context(), "alrayyes", "a", 7, "Fixed upstream.")
+	err := github.NewClient("test-token", srv.URL).CommentIssue(t.Context(), "alrayyes", "a", 7, "Fixed upstream.")
 
 	require.NoError(t, err)
 	assert.Equal(t, "Fixed upstream.", posted["body"])
@@ -100,7 +100,7 @@ func TestIssueActions_NoWriteAccess_ClassifiesAsUnauthorized(t *testing.T) {
 	mux.HandleFunc("/repos/alrayyes/a/issues/7/comments", refuse)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	for name, err := range map[string]error{
 		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7, ""),

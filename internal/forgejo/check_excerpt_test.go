@@ -49,7 +49,7 @@ func excerptServer(t *testing.T, jobs []map[string]any, logs map[int]string, log
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "", recorder...)
+	return forgejo.NewClient(srv.URL, "test-token", recorder...)
 }
 
 // listThenExcerpt lists the checks of pull request 5 and reads job id's excerpt,
@@ -105,7 +105,7 @@ func TestListDefaultBranchChecks_ReadsNoJobLog(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -272,7 +272,7 @@ func TestJobExcerpt_ASlowLogIsGivenUpOn(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() { close(release); srv.Close() })
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	forgejo.SetExcerptReadTimeoutForTest(client, 100*time.Millisecond)
 
 	start := time.Now()
@@ -312,7 +312,7 @@ func TestJobExcerpt_ARefusedReadIsReportedAndNotRepeatedAtOnce(t *testing.T) {
 			})
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
-			client := forgejo.NewClient(srv.URL, "test-token", "")
+			client := forgejo.NewClient(srv.URL, "test-token")
 
 			_, err := listThenExcerpt(t, client, "a", 1)
 			clientErr, ok := errors.AsType[*dashboard.ClientError](err)
@@ -360,7 +360,7 @@ func TestJobExcerpt_TheSameJobIdInTwoReposKeepsSeparateExcerpts(t *testing.T) {
 	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	first, err := listThenExcerpt(t, client, "a", 1)
 	require.NoError(t, err)
@@ -501,7 +501,7 @@ func TestJobExcerpt_AForgeWithoutTheJobLogEndpointIsRecordedAsAnError(t *testing
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	rec := &fakeRecorder{}
-	client := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	client := forgejo.NewClient(srv.URL, "test-token", rec)
 
 	text, err := client.JobExcerpt(t.Context(), "alrayyes", "a", 4)
 

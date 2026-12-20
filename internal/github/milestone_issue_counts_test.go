@@ -43,7 +43,7 @@ func TestFetch_MilestoneCountsLeavePullRequestsOut(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.Issues, 1)
 	require.NotNil(t, result.Issues[0].Milestone)
@@ -69,7 +69,7 @@ func TestFetchRepo_MilestoneCountsLeavePullRequestsOut(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, issues, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	_, issues, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, issues, 1)

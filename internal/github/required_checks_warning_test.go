@@ -60,7 +60,7 @@ func TestFetch_UnreadableRequiredChecks_WarnOncePerRepo(t *testing.T) {
 	srvData := &partialRequiredServer{protection: []string{"check"}, rulesets: []string{"check"}, pages: [][]string{{"check"}}}
 	srvData.protectionFails.Store(true)
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	for range 4 {
 		client.Fetch(t.Context())
@@ -78,7 +78,7 @@ func TestFetch_RequiredChecksUnreadableAgain_WarnsAgain(t *testing.T) {
 	srvData := &partialRequiredServer{protection: []string{"check", "lint"}, rulesets: []string{"check"}, pages: [][]string{{"check"}}}
 	srvData.protectionFails.Store(true)
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.ExpireRequiredContexts()
@@ -98,7 +98,7 @@ func TestFetch_ReadableRepoRequiringNothing_DoesNotWarn(t *testing.T) {
 	warnings := watchWarnings(t)
 	srvData := &partialRequiredServer{protection: []string{}, rulesets: []string{}, pages: [][]string{{}}}
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -113,7 +113,7 @@ func TestFetch_UnprotectedBranch_DoesNotWarn(t *testing.T) {
 	srvData := &partialRequiredServer{protection: []string{}, rulesets: []string{}, pages: [][]string{{}}}
 	srvData.protectionMissing.Store(true)
 	srv := srvData.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.ExpireRequiredContexts()

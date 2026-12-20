@@ -38,7 +38,7 @@ func suiteServer(t *testing.T) (*github.Client, func() []int) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL), func() []int {
+	return github.NewClient("test-token", srv.URL), func() []int {
 		mu.Lock()
 		defer mu.Unlock()
 

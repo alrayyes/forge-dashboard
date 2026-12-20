@@ -69,7 +69,7 @@ func statusAndReplacedServer(t *testing.T, status string) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 // A commit status counts and is listed (#5101) while the replaced run is

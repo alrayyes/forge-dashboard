@@ -43,7 +43,7 @@ func stackServer(t *testing.T, pr map[string]any, timeline []map[string]any) *fo
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func forgejoPR() map[string]any {

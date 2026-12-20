@@ -41,7 +41,7 @@ func TestAggregatorRefresh_LeavesNoCallUnderUnknown(t *testing.T) {
 	defer srv.Close()
 
 	counters := apistats.New()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetStats(counters, "token:abcd")
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	agg := dashboard.NewAggregator([]dashboard.Source{client})
@@ -84,7 +84,7 @@ func TestFetch_ReportsWhatTheFetchItselfSpent(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetStats(apistats.New(), "token:abcd")
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
@@ -100,7 +100,7 @@ func TestFetch_ReportsWhatTheFetchItselfSpent(t *testing.T) {
 func TestFetch_WithoutStats_ReportsNoSpend(t *testing.T) {
 	t.Parallel()
 
-	client := github.NewClient("", "", "http://127.0.0.1:1")
+	client := github.NewClient("", "http://127.0.0.1:1")
 
 	assert.Nil(t, client.Fetch(t.Context()).Spent)
 }

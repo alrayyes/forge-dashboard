@@ -85,7 +85,7 @@ func TestExpireCached_AFailedRereadKeepsTheUpToDateRule(t *testing.T) {
 	var reads atomic.Int32
 	var fail atomic.Bool
 	srv := upToDateServerWith(t, "BEHIND", map[string]any{"strict": true}, &reads, dropWhen(&fail))
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	onlyPullRequest(t, client)
 	fail.Store(true)
 
@@ -102,7 +102,7 @@ func TestExpireCached_ARefusedClassicReadTakesTheRulesetsNewAnswer(t *testing.T)
 	var relaxed atomic.Bool
 	srv := upToDateServerRules(t, "BEHIND", nil, &reads, nil, strictRulesetHandler(t, true, &rulesReads))
 	interpose(srv, "/rules/branches/main", &relaxed, strictRulesetHandler(t, false, &rulesReads))
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	onlyPullRequest(t, client)
 	relaxed.Store(true)
 
@@ -121,7 +121,7 @@ func TestExpireCached_AFailedRereadKeepsTheRequiredChecks(t *testing.T) {
 	interpose(srv, "/protection/required_status_checks", &fail, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	require.Equal(t, []string{"ci"}, onlyPullRequest(t, client).PendingChecks)
 	fail.Store(true)
 
@@ -135,7 +135,7 @@ func TestExpireCached_UnchangedRulesLookNothingUpForACompleteCommit(t *testing.T
 	t.Parallel()
 	var lookups atomic.Int32
 	srv := unreportedChecksServer(t, "BLOCKED", []string{"check"}, []string{"check"}, &lookups)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	onlyPullRequest(t, client)
 
 	client.ExpireCached()
@@ -152,7 +152,7 @@ func TestExpireCached_AnAddedRequiredCheckMakesACompleteCommitPending(t *testing
 	interpose(srv, "/protection/required_status_checks", &added, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"contexts": []string{"check", "ci"}})
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	onlyPullRequest(t, client)
 	added.Store(true)
 

@@ -52,7 +52,7 @@ func TestGetPullRequestDetails_ReadsDescriptionCommentsAndReactions(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestGetPullRequestDetails_StopsAtTheFirstRateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -161,7 +161,7 @@ func TestGetPullRequestDetails_CountsTheReviewCommentsOnLinesOfCode(t *testing.T
 	}))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, 6, got.ReviewCommentCount)
@@ -179,7 +179,7 @@ func TestGetPullRequestDetails_FailsWhenTheReviewsCannotBeRead(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

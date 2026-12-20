@@ -40,7 +40,7 @@ func (s *stackMemberServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func openPR(base string) map[string]any {

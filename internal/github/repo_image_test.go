@@ -27,7 +27,7 @@ func repoImageClient(t *testing.T, handler http.HandlerFunc) (*github.Client, fu
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL), func() *http.Request {
+	return github.NewClient("test-token", srv.URL), func() *http.Request {
 		mu.Lock()
 		defer mu.Unlock()
 

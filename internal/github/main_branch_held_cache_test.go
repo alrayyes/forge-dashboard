@@ -75,7 +75,7 @@ func TestFetch_MainBranch_AHeldAnswerIsRememberedBetweenPolls(t *testing.T) {
 			"id": 1, "name": "ci", "workflow_id": 7, "conclusion": "action_required", "html_url": "https://github.com/alrayyes/a/actions/runs/1",
 		}}})
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first := client.Fetch(t.Context())
 	second := client.Fetch(t.Context())
@@ -97,7 +97,7 @@ func TestFetch_MainBranch_ACantReadActionsAnswerIsRememberedBetweenPolls(t *test
 		w.WriteHeader(http.StatusForbidden)
 		writeJSON(t, w, map[string]any{"message": "Resource not accessible by personal access token"})
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	second := client.Fetch(t.Context())

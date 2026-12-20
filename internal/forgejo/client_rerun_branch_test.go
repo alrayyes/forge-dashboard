@@ -49,7 +49,7 @@ func (s *branchRerunServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func branchRun(id int, sha, ref, status string) map[string]any {
@@ -94,7 +94,7 @@ func TestRerunFailedDefaultBranchChecks_RunsListMissing_IsAnErrorNotNothingToRer
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedDefaultBranchChecks(t.Context(), "alrayyes", "a", "main")
+	err := forgejo.NewClient(srv.URL, "test-token").RerunFailedDefaultBranchChecks(t.Context(), "alrayyes", "a", "main")
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok, "want a ClientError, got %v", err)
@@ -113,7 +113,7 @@ func TestRerunFailedDefaultBranchChecks_EmptyBranch_IsAConflictWithoutAnyRequest
 	}))
 	t.Cleanup(srv.Close)
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedDefaultBranchChecks(t.Context(), "alrayyes", "a", "")
+	err := forgejo.NewClient(srv.URL, "test-token").RerunFailedDefaultBranchChecks(t.Context(), "alrayyes", "a", "")
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok, "want a ClientError, got %v", err)

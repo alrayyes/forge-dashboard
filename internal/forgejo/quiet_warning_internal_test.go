@@ -65,7 +65,7 @@ func TestUnreadableReply_AQuietReadWarnsOnce(t *testing.T) {
 				previous := slog.Default()
 				slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
 				defer slog.SetDefault(previous)
-				got := tc.read(t.Context(), NewClient(url, "secret-token", ""))
+				got := tc.read(t.Context(), NewClient(url, "secret-token"))
 				assert.NotContains(t, logs.String(), "secret")
 
 				return got, undecodedWarnings(logs.String())

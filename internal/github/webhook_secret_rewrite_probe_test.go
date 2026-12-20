@@ -59,7 +59,7 @@ func TestRewriteWebhookSecret_RememberedHookIsStale_ListsFirst(t *testing.T) {
 func TestRewriteWebhookSecret_InvalidTargetURL_DoesNotEchoTheWebhookToken(t *testing.T) {
 	t.Parallel()
 
-	_, err := github.NewClient("test-token", "", "http://unused.invalid").
+	_, err := github.NewClient("test-token", "http://unused.invalid").
 		RewriteWebhookSecret(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123\x7f", "s")
 
 	require.Error(t, err)

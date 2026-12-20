@@ -68,7 +68,7 @@ func (s *workflowServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func workflowsByName(checks []dashboard.Check) map[string]string {
@@ -148,7 +148,7 @@ func TestListDefaultBranchChecks_NamesATitledWorkflow(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+	checks, err := github.NewClient("test-token", srv.URL).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
 	require.NoError(t, err)
 	require.Len(t, checks, 1)

@@ -22,7 +22,7 @@ func advisoryClient(t *testing.T, handler http.HandlerFunc) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestReadAdvisories_CountsOpenAlertsAndPicksHighestSeverity(t *testing.T) {
@@ -111,7 +111,7 @@ func TestFetch_FillsEachDefaultBranchRowWithItsAdvisories(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	require.NotNil(t, result.MainBranches[0].Advisories)

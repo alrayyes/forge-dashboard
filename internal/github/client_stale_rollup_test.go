@@ -79,7 +79,7 @@ func TestFetch_RollupOfAnEarlierCommit_IsPendingNotPassed(t *testing.T) {
 
 	srv := staleRollupServer(t, "BLOCKED", "newhead", "oldhead", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CIPending, result.PullRequests[0].CI,
@@ -91,7 +91,7 @@ func TestFetch_RollupOfTheHeadCommit_IsTrusted(t *testing.T) {
 
 	srv := staleRollupServer(t, "CLEAN", "samehead", "samehead", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -103,7 +103,7 @@ func TestFetch_RollupWithNoCommitId_IsTrusted(t *testing.T) {
 
 	srv := staleRollupServer(t, "CLEAN", "samehead", "", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CISuccess, result.PullRequests[0].CI)
@@ -115,7 +115,7 @@ func TestFetch_AsksForTheCommitIdBesideTheRollup(t *testing.T) {
 	var queries []string
 	srv := staleRollupServer(t, "CLEAN", "samehead", "samehead", &queries)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.NotEmpty(t, queries)
 	for _, q := range queries {
@@ -146,7 +146,7 @@ func TestFetchRepo_RollupOfAnEarlierCommit_IsPendingNotPassed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -160,7 +160,7 @@ func TestFetch_RollupOfAnEarlierCommit_DoesNotFlagAwaitingApproval(t *testing.T)
 	held := rollupFixture("FAILURE", map[string]int{"ACTION_REQUIRED": 2}, nil)
 	srv := staleRollupServerWith(t, held, "BLOCKED", "newhead", "oldhead", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.False(t, result.PullRequests[0].AwaitingWorkflowApproval,

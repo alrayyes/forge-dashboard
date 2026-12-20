@@ -66,7 +66,7 @@ func startSlowForge(t *testing.T, fail bool) (*Client, *slowProtection) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return NewClient("token", "", srv.URL), s
+	return NewClient("token", srv.URL), s
 }
 
 // readWhile starts a read of o/r@main, waits until the forge is mid-answer,

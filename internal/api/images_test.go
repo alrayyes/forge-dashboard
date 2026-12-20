@@ -304,13 +304,13 @@ func newGitHubImagesWith(t *testing.T, signedPath string, apiStatus int, failIma
 	proxy := imageproxy.New(imageproxy.Config{Hosts: []string{u.Host}, Scheme: "http", AllowLocal: true})
 	bodies := githubpkg.NewRenderedBodyCache()
 	build := func(settingspkg.Credentials) []dashboard.Source {
-		client := githubpkg.NewClient(githubToken, "", apiSrv.URL)
+		client := githubpkg.NewClient(githubToken, apiSrv.URL)
 		client.ShareRenderedBodyCache(bodies)
 
 		return []dashboard.Source{&realLinkSource{client: client}}
 	}
 	if !freshClients {
-		source := &realLinkSource{client: githubpkg.NewClient(githubToken, "", apiSrv.URL)}
+		source := &realLinkSource{client: githubpkg.NewClient(githubToken, apiSrv.URL)}
 		build = func(settingspkg.Credentials) []dashboard.Source { return []dashboard.Source{source} }
 	}
 	testSrv, _, _, _ := newTestServerWithSettingsStore(t,

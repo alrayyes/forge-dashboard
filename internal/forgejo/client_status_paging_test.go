@@ -111,7 +111,7 @@ func (f pagedForge) serveRecorded(t *testing.T) (*forgejo.Client, *atomic.Int32,
 		return slices.Clone(queries)
 	}
 
-	return forgejo.NewClient(srv.URL, "test-token", ""), reads, recorded
+	return forgejo.NewClient(srv.URL, "test-token"), reads, recorded
 }
 
 func (f pagedForge) pullRequest(t *testing.T) (dashboard.PullRequest, *atomic.Int32) {

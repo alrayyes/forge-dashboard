@@ -27,7 +27,7 @@ func fetchedPullRequestMilestone(t *testing.T, repoMilestones []map[string]any) 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].Milestone)
@@ -94,7 +94,7 @@ func TestFetchRepo_PullRequestMilestoneCarriesTheIssueOnlyOpenCount(t *testing.T
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)

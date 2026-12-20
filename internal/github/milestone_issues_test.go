@@ -64,7 +64,7 @@ func TestGetMilestoneIssues_ReadsOpenAndClosedIssuesInOneRequest(t *testing.T) {
 		milestoneIssueNode(2, "CLOSED", closedBy),
 	}, false), &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "one request per read")
@@ -96,7 +96,7 @@ func TestGetMilestoneIssues_ACutOffListGivesTheCursorAndTheForgePage(t *testing.
 	var queries []graphqlRequestBody
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{milestoneIssueNode(1, "OPEN", []map[string]any{})}, true), &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "YWJj", 1)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "YWJj", 1)
 
 	require.NoError(t, err)
 	assert.Equal(t, "YWJj", queries[0].Variables["after"])
@@ -111,7 +111,7 @@ func TestGetMilestoneIssues_AMissingMilestoneIsNotFound(t *testing.T) {
 
 	srv := milestoneIssuesServer(t, nil, nil)
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 99, dashboard.MilestoneIssuesAll, "", 30)
+	_, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 99, dashboard.MilestoneIssuesAll, "", 30)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -131,7 +131,7 @@ func TestGetMilestoneIssues_AsksTheForgeForJustTheStateWanted(t *testing.T) {
 			var queries []graphqlRequestBody
 			srv := milestoneIssuesServer(t, sampleMilestoneNode(nil, false), &queries)
 
-			_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, state, "", 30)
+			_, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, state, "", 30)
 
 			require.NoError(t, err)
 			assert.Equal(t, want, queries[0].Variables["states"])
@@ -148,7 +148,7 @@ func TestGetMilestoneIssues_AMergedClosingPullRequestIsPreferred(t *testing.T) {
 	}
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{milestoneIssueNode(2, "CLOSED", closedBy)}, false), nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesClosed, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesClosed, "", 30)
 
 	require.NoError(t, err)
 	assert.Equal(t, &dashboard.ClosedBy{Repo: "alrayyes/b", Number: 9, URL: "u9"}, got.Items[0].ClosedBy)
@@ -162,7 +162,7 @@ func TestGetMilestoneIssues_AnIssueClosedByHandHasNoCloser(t *testing.T) {
 	}
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{milestoneIssueNode(2, "CLOSED", closedBy)}, false), nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesClosed, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesClosed, "", 30)
 
 	require.NoError(t, err)
 	assert.Nil(t, got.Items[0].ClosedBy, "a pull request that is not merged did not close it")
@@ -173,7 +173,7 @@ func TestGetMilestoneIssues_ACursorThatIsNotBase64IsInvalid(t *testing.T) {
 
 	srv := milestoneIssuesServer(t, sampleMilestoneNode(nil, false), nil)
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "not a cursor!", 30)
+	_, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "not a cursor!", 30)
 
 	require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
 }
@@ -193,7 +193,7 @@ func TestGetMilestoneIssues_ACursorGitHubDoesNotRecogniseIsInvalid(t *testing.T)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "Zm9yZ2Vk", 30)
+	_, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "Zm9yZ2Vk", 30)
 
 	require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
 }
@@ -202,7 +202,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesTheMilestonesDescription(t *testing.
 	t.Parallel()
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	assert.Equal(t, "The first release.", got.Milestone.Description)
@@ -212,7 +212,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasCreated(t *testin
 	t.Parallel()
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.Milestone.CreatedAt)
@@ -225,7 +225,7 @@ func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasClosed(t *testing
 	node["state"], node["closedAt"] = "CLOSED", "2026-11-30T12:00:00Z"
 	srv := milestoneIssuesServer(t, node, nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.Milestone.ClosedAt)
@@ -236,7 +236,7 @@ func TestGetMilestoneIssues_AnOpenMilestoneHasNoClosedAt(t *testing.T) {
 	t.Parallel()
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	assert.Nil(t, got.Milestone.ClosedAt)

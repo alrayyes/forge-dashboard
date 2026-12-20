@@ -22,7 +22,7 @@ func TestListRepos_RefusedConnectionCarriesItsFault(t *testing.T) {
 	addr := l.Addr().String()
 	require.NoError(t, l.Close())
 
-	_, err = forgejo.NewClient("http://"+addr, "token", "").ListRepos(t.Context())
+	_, err = forgejo.NewClient("http://"+addr, "token").ListRepos(t.Context())
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok)
@@ -36,7 +36,7 @@ func TestListRepos_AnAnswerHasNoFault(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
 	t.Cleanup(srv.Close)
 
-	_, err := forgejo.NewClient(srv.URL, "token", "").ListRepos(t.Context())
+	_, err := forgejo.NewClient(srv.URL, "token").ListRepos(t.Context())
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok)

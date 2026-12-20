@@ -30,7 +30,7 @@ func quietReads(t *testing.T) map[string]struct {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
-	client := func(url string) *Client { return NewClient("secret-token", "", url) }
+	client := func(url string) *Client { return NewClient("secret-token", url) }
 	run := &ghsdk.WorkflowRun{ID: new(int64(7))}
 
 	return map[string]struct {
@@ -199,7 +199,7 @@ func TestUnreadableReply_EachStatusOfTheUnfinishedRunsIsWarnedAbout(t *testing.T
 	t.Cleanup(srv.Close)
 
 	lines := warnings(t, func() {
-		assert.Empty(t, NewClient("secret-token", "", srv.URL).unfinishedRuns(t.Context(), "o", "r", "abc"))
+		assert.Empty(t, NewClient("secret-token", srv.URL).unfinishedRuns(t.Context(), "o", "r", "abc"))
 	})
 
 	assert.Len(t, lines, 2)
@@ -211,7 +211,7 @@ func TestUnreadableReply_LinearHistoryWarnsForBothReads(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	lines := warnings(t, func() {
-		assert.False(t, NewClient("secret-token", "", srv.URL).linearHistoryRequired(t.Context(), "o", "r", "main"))
+		assert.False(t, NewClient("secret-token", srv.URL).linearHistoryRequired(t.Context(), "o", "r", "main"))
 	})
 
 	require.Len(t, lines, 2)
@@ -269,7 +269,7 @@ func TestUnreadableReply_GraphQLDataOfTheWrongShapeWarnsOnce(t *testing.T) {
 			t.Cleanup(srv.Close)
 
 			lines := warnings(t, func() {
-				require.Error(t, tc.read(t.Context(), NewClient("secret-token", "", srv.URL)))
+				require.Error(t, tc.read(t.Context(), NewClient("secret-token", srv.URL)))
 			})
 
 			require.Len(t, lines, 1)

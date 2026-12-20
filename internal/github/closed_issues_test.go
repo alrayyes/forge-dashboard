@@ -60,7 +60,7 @@ func pageIssues(page map[string]any) any { return page["issues"] }
 func readClosed(t *testing.T, srv *httptest.Server, repos ...string) []dashboard.ClosedIssue {
 	t.Helper()
 
-	got, err := github.NewClient("test-token", "", srv.URL).ReadClosedIssues(t.Context(), repos, closedSince)
+	got, err := github.NewClient("test-token", srv.URL).ReadClosedIssues(t.Context(), repos, closedSince)
 	require.NoError(t, err)
 
 	return got
@@ -283,7 +283,7 @@ func TestReadClosedIssues_ARepositoryThatFailedForAnotherReasonFailsTheRead(t *t
 	}))
 	t.Cleanup(srv.Close)
 
-	_, err := github.NewClient("test-token", "", srv.URL).ReadClosedIssues(t.Context(), []string{"alrayyes/a"}, closedSince)
+	_, err := github.NewClient("test-token", srv.URL).ReadClosedIssues(t.Context(), []string{"alrayyes/a"}, closedSince)
 
 	assert.Error(t, err)
 }

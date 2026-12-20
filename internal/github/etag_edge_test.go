@@ -50,7 +50,7 @@ func TestETagCache_SameURLDifferentAccept_GetsItsOwnEntry(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := github.NewClient("accept-token", "", srv.URL)
+	client := github.NewClient("accept-token", srv.URL)
 	rt := client.ETagTransport()
 
 	get(t, rt, srv.URL+"/thing", "application/json")
@@ -72,7 +72,7 @@ func TestETagCache_ReplacedEntry_ByteTotalEqualsLiveBodies(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := github.NewClient("bytes-replace-token", "", srv.URL)
+	client := github.NewClient("bytes-replace-token", srv.URL)
 	client.UseETagStoreLimits(1000, 1<<20) // a private store, so only this test's entry is in it
 	rt := client.ETagTransport()
 

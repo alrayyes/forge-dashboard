@@ -105,7 +105,7 @@ func pullRequestFromGraphQLRollup(t *testing.T, rollup map[string]any) dashboard
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 	require.Len(t, result.PullRequests, 1)
 
 	return result.PullRequests[0]
@@ -208,23 +208,7 @@ func TestFetch_RollupCI_CancelledRunWhileOthersRun(t *testing.T) {
 func ciFromRESTCheckRuns(t *testing.T, runs []map[string]string) dashboard.CIStatus {
 	t.Helper()
 
-	return restPullRequest(t, runs).CI
-}
-
-// restPullRequest fetches the one pull request of the unauthenticated REST
-// fallback's fixture.
-func restPullRequest(t *testing.T, runs []map[string]string) dashboard.PullRequest {
-	t.Helper()
-
-	return restPullRequestFrom(t, runs, "alrayyes/a")
-}
-
-// restPullRequestFrom is restPullRequest with the head branch in headRepo,
-// so a pull request from a fork can be served.
-func restPullRequestFrom(t *testing.T, runs []map[string]string, headRepo string) dashboard.PullRequest {
-	t.Helper()
-
-	return restPullRequestWith(t, runs, headRepo, noStatuses(t))
+	return restCommitCI(t, runs, noStatuses(t))
 }
 
 // noStatuses answers for a commit with no commit statuses, whose combined
@@ -237,54 +221,7 @@ func noStatuses(t *testing.T) http.HandlerFunc {
 	}
 }
 
-// restPullRequestWith is restPullRequestFrom with the commit's combined status
-// answered by status.
-func restPullRequestWith(t *testing.T, runs []map[string]string, headRepo string, status http.HandlerFunc) dashboard.PullRequest {
-	t.Helper()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", status)
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{{
-			"number": 516, "title": "release", "html_url": "https://github.com/alrayyes/a/pull/516",
-			"draft": false, "user": map[string]string{"login": "ryankes"},
-			"labels":     []map[string]string{},
-			"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-02T00:00:00Z",
-			"head": map[string]any{"sha": "cafef00d", "ref": "feat/child", "repo": map[string]string{"full_name": headRepo}},
-			"base": map[string]any{"ref": "feat/parent", "repo": map[string]string{"full_name": "alrayyes/a"}},
-		}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"check_runs": runs})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-	require.Len(t, result.PullRequests, 1)
-
-	return result.PullRequests[0]
-}
-
-func TestFetch_NoToken_CheckRunCI_CancelledRunWhileOthersRun(t *testing.T) {
+func TestReadStackMemberChecks_CancelledRunWhileOthersRun(t *testing.T) {
 	t.Parallel()
 
 	queued := func(n int) []map[string]string {
@@ -341,36 +278,6 @@ func TestFetch_NoToken_CheckRunCI_CancelledRunWhileOthersRun(t *testing.T) {
 			assert.Equal(t, tc.expected, ciFromRESTCheckRuns(t, tc.runs))
 		})
 	}
-}
-
-// The unauthenticated REST fallback carries the branches too (#860), and a
-// head in another repository is a fork.
-func TestFetch_NoToken_MapsTheBranches(t *testing.T) {
-	t.Parallel()
-
-	pr := restPullRequest(t, nil)
-
-	assert.Equal(t, "feat/parent", pr.BaseBranch)
-	assert.Equal(t, "feat/child", pr.HeadBranch)
-	assert.False(t, pr.CrossRepository)
-}
-
-// A fork's pull request is never a release, whatever its branch is called, so
-// the fallback has to say when the head is in another repository.
-func TestFetch_NoToken_AHeadInAnotherRepositoryIsAFork(t *testing.T) {
-	t.Parallel()
-
-	pr := restPullRequestFrom(t, nil, "mallory/a")
-
-	assert.Equal(t, "feat/child", pr.HeadBranch)
-	assert.True(t, pr.CrossRepository)
-}
-
-// The unauthenticated REST fallback carries the head SHA too (#759).
-func TestFetch_NoToken_MapsTheHeadCommitSHA(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, "cafef00d", restPullRequest(t, nil).HeadSHA)
 }
 
 // A run GitHub holds until someone approves it reads as ACTION_REQUIRED in the

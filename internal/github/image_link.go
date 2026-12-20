@@ -90,8 +90,6 @@ func (c *Client) credentialLabel() string {
 		return c.statsCredential
 	case c.token != "":
 		return apistats.TokenCredential(c.token)
-	case c.username != "":
-		return apistats.AccountCredential(c.username)
 	default:
 		// An App client no one labelled: nothing tells it from another.
 		return ""

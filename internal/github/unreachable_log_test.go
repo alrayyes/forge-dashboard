@@ -54,7 +54,7 @@ func TestFetch_TheFailureLogNamesTheErrorKind(t *testing.T) {
 		}))
 		t.Cleanup(srv.Close)
 
-		github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+		github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 		assert.Contains(t, logs.String(), "msg=\"forge unreachable\" forge=github error_kind=upstream_error status=502")
 	})
@@ -62,7 +62,7 @@ func TestFetch_TheFailureLogNamesTheErrorKind(t *testing.T) {
 	t.Run("a refused connection", func(t *testing.T) {
 		logs := captureUnreachableLogs(t)
 
-		github.NewClient("test-token", "", refusedURL).Fetch(t.Context())
+		github.NewClient("test-token", refusedURL).Fetch(t.Context())
 
 		assert.Contains(t, logs.String(), "msg=\"forge unreachable\" forge=github error_kind=unreachable status=0")
 	})

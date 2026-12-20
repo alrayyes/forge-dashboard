@@ -38,7 +38,7 @@ func advisoryFetchServer(t *testing.T, hits *atomic.Int32, handler http.HandlerF
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient(advisoryTestToken, "", srv.URL)
+	return github.NewClient(advisoryTestToken, srv.URL)
 }
 
 func advisoriesOf(t *testing.T, client *github.Client) *dashboard.Advisories {

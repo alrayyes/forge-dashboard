@@ -34,7 +34,7 @@ func TestClient_ASpentHooksBudgetStillSendsCoreCalls(t *testing.T) {
 		_, _ = w.Write([]byte(`[]`))
 	}))
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/hook")
 
 	_, _ = client.HasWebhook(t.Context(), "alrayyes", "a")
@@ -71,7 +71,7 @@ func TestClient_ASpentCoreBudgetIsStillHonoured(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_ = client.CommentPullRequest(t.Context(), "alrayyes", "a", 1, "hello")
 	err := client.CommentPullRequest(t.Context(), "alrayyes", "a", 1, "again")

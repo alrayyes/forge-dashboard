@@ -29,7 +29,7 @@ func TestFetch_AGatewayErrorAfterTheRetriesIsAnUpstreamError(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.False(t, result.Health.Reachable)
 			assert.Equal(t, dashboard.ForgeErrorUpstream, result.Health.ErrorKind)
@@ -44,28 +44,20 @@ func TestFetch_AGatewayErrorAfterTheRetriesIsAnUpstreamError(t *testing.T) {
 func TestFetch_AServerErrorWithRetryAfterIsAnUpstreamError(t *testing.T) {
 	t.Parallel()
 
-	for name, c := range map[string]struct{ token, username string }{
-		"graphql": {token: "test-token"},
-		"rest":    {username: "alrayyes"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Retry-After", "60")
-				w.WriteHeader(http.StatusServiceUnavailable)
-			}))
-			t.Cleanup(srv.Close)
-			client := github.NewClient(c.token, c.username, srv.URL)
-			github.SetRetryWaitForTest(client, func(time.Duration) {})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	client := github.NewClient("test-token", srv.URL)
+	github.SetRetryWaitForTest(client, func(time.Duration) {})
 
-			result := client.Fetch(t.Context())
+	result := client.Fetch(t.Context())
 
-			require.False(t, result.Health.Reachable)
-			assert.Equal(t, dashboard.ForgeErrorUpstream, result.Health.ErrorKind)
-			assert.Equal(t, http.StatusServiceUnavailable, result.Health.UpstreamStatus)
-			assert.Equal(t, "GitHub returned 503 Service Unavailable", result.Health.Error)
-		})
-	}
+	require.False(t, result.Health.Reachable)
+	assert.Equal(t, dashboard.ForgeErrorUpstream, result.Health.ErrorKind)
+	assert.Equal(t, http.StatusServiceUnavailable, result.Health.UpstreamStatus)
+	assert.Equal(t, "GitHub returned 503 Service Unavailable", result.Health.Error)
 }
 
 // refusedURL is an address that refuses every connection. Not a closed test
@@ -76,7 +68,7 @@ const refusedURL = "http://127.0.0.1:1"
 func TestFetch_ARefusedConnectionStaysUnreachable(t *testing.T) {
 	t.Parallel()
 
-	result := github.NewClient("test-token", "", refusedURL).Fetch(t.Context())
+	result := github.NewClient("test-token", refusedURL).Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
 	assert.Equal(t, dashboard.ForgeErrorUnreachable, result.Health.ErrorKind)
@@ -111,7 +103,7 @@ func TestFetch_TheGraphQLRetryWaitsAreJittered(t *testing.T) {
 	first := map[time.Duration]bool{}
 	for range 20 {
 		var waits []time.Duration
-		client := github.NewClient("test-token", "", srv.URL)
+		client := github.NewClient("test-token", srv.URL)
 		github.SetRetryWaitForTest(client, func(d time.Duration) { waits = append(waits, d) })
 
 		client.Fetch(t.Context())

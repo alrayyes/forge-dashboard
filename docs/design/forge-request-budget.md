@@ -515,8 +515,7 @@ doesn't count against the REST limit, in its
 [REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate).
 We haven't verified that: our measurements read only the dashboard's own
 counters, not GitHub's remaining budget. The same page says a `304` is only
-free when the request is authorized, so the public-repository mode, which sends
-no credential, may still be charged.
+free when the request is authorized.
 
 The cache is keyed by forge, credential label, URL and `Accept` header, never
 by user. GitHub folds the credential into the ETag, so one credential's ETag is

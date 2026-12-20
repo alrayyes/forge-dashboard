@@ -26,7 +26,7 @@ func TestSetStats_CountsEverySDKCallUnderKindAndRepo(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	counters := apistats.New()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetStats(counters, "user:alrayyes")
 
 	ctx := apistats.WithRepo(apistats.WithKind(context.Background(), apistats.KindFull), "alrayyes/a")
@@ -60,7 +60,7 @@ func TestSetStats_ConcurrentCallsKeepTheirOwnKind(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	counters := apistats.New()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetStats(counters, "token:cd34")
 
 	kinds := []apistats.Kind{
@@ -92,7 +92,7 @@ func TestClientWithoutStats_StillListsPullRequests(t *testing.T) {
 		writeJSON(t, w, []map[string]any{})
 	}))
 	defer srv.Close()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	client.SetStats(nil, "user:alrayyes")
 
 	_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")

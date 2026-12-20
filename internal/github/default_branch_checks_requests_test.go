@@ -26,7 +26,6 @@ type historyStub struct {
 	noRollup   map[int]bool // the history says no rollup whatever it has
 	held       bool         // the newest commit's runs wait for approval
 	shifted    bool         // a commit landed between the commits and history reads
-	anonymous  bool         // a client with no token
 }
 
 func (s *historyStub) hasRollup(i int) bool {
@@ -141,11 +140,7 @@ func (s *historyStub) serve(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	if s.anonymous {
-		return github.NewClient("", "", srv.URL)
-	}
-
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func listHistoryStub(t *testing.T, stub *historyStub) ([]dashboard.Check, error) {
@@ -247,16 +242,6 @@ func TestListDefaultBranchChecks_NewestCommitHeld_ListsTheHeldWorkflow(t *testin
 
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.CheckAwaitingApproval, checks[0].State)
-}
-
-func TestListDefaultBranchChecks_NoToken_SendsNoGraphQLRequest(t *testing.T) {
-	t.Parallel()
-	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true, anonymous: true}
-
-	_, err := listHistoryStub(t, stub)
-
-	require.NoError(t, err)
-	assert.Equal(t, 0, stub.graphqlRequests())
 }
 
 // A commit landed between the commits read and the history read, so the

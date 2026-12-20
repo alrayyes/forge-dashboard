@@ -87,7 +87,7 @@ func (s *cancelServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 // runsHandler answers the commit's workflow runs, honouring the status filter.
@@ -256,7 +256,7 @@ func TestListChecks_AWaitingCheckNamesNoRun(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 1)

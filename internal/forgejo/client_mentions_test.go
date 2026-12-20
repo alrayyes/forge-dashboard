@@ -23,7 +23,7 @@ func TestListOpenPullRequests_ReadsTheMentionsInTheDescription(t *testing.T) {
 	srv := reviewPRServer(t, []map[string]any{mentioning, plain}, map[int][]map[string]any{1: {}, 2: {}}, &calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 2)
@@ -49,7 +49,7 @@ func TestListOpenPullRequests_ReadsTheRefsInTheDescription(t *testing.T) {
 	srv := reviewPRServer(t, []map[string]any{referencing, plain}, map[int][]map[string]any{1: {}, 2: {}}, &calls)
 	defer srv.Close()
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 2)

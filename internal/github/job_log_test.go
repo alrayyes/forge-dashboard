@@ -23,7 +23,7 @@ func TestListChecks_CarriesTheCheckRunIDAsJobID(t *testing.T) {
 	srv := httptest.NewServer(f.handler(t))
 	t.Cleanup(srv.Close)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)
 
 	assert.EqualValues(t, 76, checkNamed(t, checks, "lint").JobID)
@@ -63,7 +63,7 @@ func TestJobLog(t *testing.T) {
 		srv := httptest.NewServer(mux)
 		t.Cleanup(srv.Close)
 
-		return github.NewClient("test-token", "", srv.URL)
+		return github.NewClient("test-token", srv.URL)
 	}
 
 	t.Run("returns the whole log with colour codes stripped", func(t *testing.T) {
@@ -125,7 +125,7 @@ func jobLogServer(t *testing.T, redirect string, blobHandler http.HandlerFunc) *
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestJobLog_PartialContentFromTheStartIsNotCut(t *testing.T) {
@@ -176,7 +176,7 @@ func TestJobLog_ADownloadErrorDoesNotCarryTheSignedURL(t *testing.T) {
 	t.Cleanup(srv.Close)
 	base = srv.URL
 
-	_, err := github.NewClient("test-token", "", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
+	_, err := github.NewClient("test-token", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
 
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "SECRETSIGNATURE")
@@ -210,7 +210,7 @@ func TestJobLog_AnExhaustedRateLimitIsRateLimited(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := github.NewClient("test-token", "", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
+	_, err := github.NewClient("test-token", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
 
 	var ce *dashboard.ClientError
 	require.ErrorAs(t, err, &ce)
@@ -227,7 +227,7 @@ func TestJobLog_AGatewayErrorCarriesItsStatusAndRequestID(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := github.NewClient("test-token", "", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
+	_, err := github.NewClient("test-token", srv.URL).JobLog(t.Context(), "alrayyes", "a", 77)
 
 	var ce *dashboard.ClientError
 	require.ErrorAs(t, err, &ce)
@@ -285,7 +285,7 @@ func TestJobLog_AMovedLogsRequestNeverSendsTheTokenElsewhere(t *testing.T) {
 	}))
 	t.Cleanup(api.Close)
 
-	_, err := github.NewClient("test-token", "", api.URL).JobLog(t.Context(), "alrayyes", "a", 77)
+	_, err := github.NewClient("test-token", api.URL).JobLog(t.Context(), "alrayyes", "a", 77)
 
 	require.Error(t, err)
 	assert.Zero(t, hits)

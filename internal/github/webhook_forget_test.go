@@ -13,7 +13,7 @@ import (
 // make stale, for o/r and for a neighbour.
 func remembering(t *testing.T) *Client {
 	t.Helper()
-	c := NewClient("token", "", "")
+	c := NewClient("token", "")
 	for _, repo := range []string{"r", "other"} {
 		key := c.advisoryKey("o", repo)
 		c.advisories.putAnswer(key, dashboard.Advisories{State: dashboard.AdvisoriesKnown})

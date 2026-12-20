@@ -47,7 +47,7 @@ func TestUpgradeWebhook_HookLacksOnlyFork_AddsIt(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	updated, err := forgejo.NewClient(srv.URL, "test-token", "").UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+	updated, err := forgejo.NewClient(srv.URL, "test-token").UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
 
 	require.NoError(t, err)
 	assert.True(t, updated)

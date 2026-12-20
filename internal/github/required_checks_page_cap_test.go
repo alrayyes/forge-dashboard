@@ -15,7 +15,7 @@ func TestFetch_CheckRunsPastThePageCap_StopAtTheCap(t *testing.T) {
 	p := &partialRequiredServer{protection: []string{"check"}, endlessRuns: true}
 	srv := p.start(t)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Equal(t, int32(github.MaxReportedPages), p.runPages.Load())
 }
@@ -24,7 +24,7 @@ func TestFetch_StatusesPastThePageCap_StopAtTheCap(t *testing.T) {
 	p := &partialRequiredServer{protection: []string{"check"}, pages: [][]string{{"check"}}, endlessStatuses: true}
 	srv := p.start(t)
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Equal(t, int32(github.MaxReportedPages), p.statusPages.Load())
 }
@@ -35,7 +35,7 @@ func TestFetch_StatusesPastThePageCap_StopAtTheCap(t *testing.T) {
 func TestFetch_CheckRunsPastThePageCap_AreNeverMarkedComplete(t *testing.T) {
 	p := &partialRequiredServer{protection: []string{"check"}, rulesets: []string{"check"}, endlessRuns: true}
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first := client.Fetch(t.Context())
 	require.Len(t, first.PullRequests, 1)
@@ -48,7 +48,7 @@ func TestFetch_CheckRunsPastThePageCap_AreNeverMarkedComplete(t *testing.T) {
 func TestFetch_StatusesPastThePageCap_AreNeverMarkedComplete(t *testing.T) {
 	p := &partialRequiredServer{protection: []string{"check"}, rulesets: []string{"check"}, pages: [][]string{{"check"}}, endlessStatuses: true}
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -65,7 +65,7 @@ func TestFetch_CheckRunsWithinThePageCap_ReadEveryPageAndComplete(t *testing.T) 
 	pages[len(pages)-1] = []string{"deploy"}
 	p := &partialRequiredServer{protection: []string{"deploy"}, rulesets: []string{"deploy"}, pages: pages}
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first := client.Fetch(t.Context())
 	client.Fetch(t.Context())
@@ -80,7 +80,7 @@ func TestFetch_CheckRunsWithinThePageCap_ReadEveryPageAndComplete(t *testing.T) 
 func TestFetch_PageCapDebugLog_NamesTheCommitAndEndpointOnly(t *testing.T) {
 	p := &partialRequiredServer{protection: []string{"check"}, endlessRuns: true}
 	srv := p.start(t)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	logs := captureLogs(client)
 
 	client.Fetch(t.Context())

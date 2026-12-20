@@ -42,7 +42,7 @@ func (s *retargetServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func (s *retargetServer) patchesSeen() []map[string]any {
@@ -103,7 +103,7 @@ func TestRetargetPullRequest_AGitHubRefusalIsAClientError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	_, err := github.NewClient("test-token", srv.URL).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

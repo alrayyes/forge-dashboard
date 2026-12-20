@@ -47,7 +47,7 @@ func (s *retargetServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func (s *retargetServer) patchesSeen() []map[string]any {
@@ -125,7 +125,7 @@ func TestRetargetPullRequest_AForgeRefusalIsAClientError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	_, err := forgejo.NewClient(srv.URL, "test-token").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -149,7 +149,7 @@ func TestRetargetPullRequest_ABaseTheForgeDoesNotHaveIsNotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "gone")
+	_, err := forgejo.NewClient(srv.URL, "test-token").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "gone")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
