@@ -188,8 +188,8 @@ A repo without a hook says why on its row in Settings, Repositories, in one
 line, with the longer text on hover or keyboard focus. The reason comes from the
 server as `webhookReason`, and the page words it:
 
-- `no_permission`: the token can't administer hooks on that repo. The row's
-  own note says which token scope or role to change, so there's no second line.
+- `no_permission`: the connection can't administer hooks on that repo. The
+  row's own note says so and links to the fix, so there's no second line.
 - `forge_unavailable`: the forge was rate limited or unreachable on the last
   attempt. The row says the dashboard tries again, and it does, on its own.
 - `forge_refused`: the forge answered the create with a refusal. The row shows
@@ -223,8 +223,8 @@ every tracked repo has a hook.
 
 Each such row in Repositories says why, and links to the fix:
 
-- Your token can't manage webhooks on that repo: "Fix in Connections" opens
-  Settings, Connections.
+- Your connection can't manage webhooks on that repo: "Fix in Connections"
+  opens Settings, Connections.
 - The public address can't receive hooks (see `RP_ORIGIN`): the forge can't
   reach this dashboard, so fix the address first.
 - The forge didn't answer or refused the last attempt: the line says when the

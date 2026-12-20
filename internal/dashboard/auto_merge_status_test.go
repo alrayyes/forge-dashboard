@@ -291,8 +291,8 @@ func TestMergeRefusal_PermissionDoesNotNameAForge(t *testing.T) {
 	assert.NotContains(t, got.Message, "Forgejo")
 }
 
-// No forge is read or written with a token the owner saved any more, so the
-// reason must not send them looking for one.
+// No forge is merged with a token the owner saved any more, so the reason must
+// not send them looking for one.
 func TestMergeRefusal_PermissionDoesNotNameASavedToken(t *testing.T) {
 	t.Parallel()
 

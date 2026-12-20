@@ -60,8 +60,9 @@ doesn't.
 | Forgejo | The `write:issue` scope, which linking your account asks for |
 
 An App that's already installed holds a new permission until the owner accepts
-it on the installation. If you saved a token for Dependabot commands, comments
-go out with it, so it needs `Issues: Read and write` (or the `repo` scope) too.
+it on the installation. With an App installation, a token you saved for
+Dependabot commands also posts the comments, so it needs `Issues: Read and
+write` (or the `repo` scope) too.
 
 For a GitHub App, the Connections page in Settings lists the missing
 permissions. See [Set the GitHub App's

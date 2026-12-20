@@ -295,10 +295,10 @@ pill lets go of the first, and the hold ends a few seconds after the pointer
 leaves or once the panel opens. A row the page already watches adds nothing to
 the stream, which takes eight rows at most.
 
-The kept GitHub list is keyed by the repository and the credential that read
-it (a token, or an App installation), as the Forgejo list is by the instance. A
-list one credential read is never served to another, so changing the token or
-the installation starts from a fresh read.
+The kept GitHub list is keyed by the repository and the credential that read it
+(a linked account, or an App installation), as the Forgejo list is by the
+instance. A list one credential read is never served to another, so changing
+the account or the installation starts from a fresh read.
 
 A repo with no open alerts says so. An answer GitHub would not give (the
 permission is missing, alerts are switched off, a rate limit or an error) says
