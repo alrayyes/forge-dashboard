@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.90.0](https://github.com/alrayyes/forge-dashboard/compare/v18.89.0...v18.90.0) (2026-12-20)
+
+
+### Features
+
+* **web:** shorten long pagers with an ellipsis ([#8070](https://github.com/alrayyes/forge-dashboard/issues/8070)) ([c0da691](https://github.com/alrayyes/forge-dashboard/commit/c0da691943a6e0821a21115ac5191d6ec1aa9b61))
+
 ## [18.89.0](https://github.com/alrayyes/forge-dashboard/compare/v18.88.0...v18.89.0) (2026-12-20)
 
 
