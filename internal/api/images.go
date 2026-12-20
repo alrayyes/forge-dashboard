@@ -51,20 +51,16 @@ func imageProxyForCapabilities(ctx context.Context, deps Deps, forge string, cap
 	return imageproxy.New(imageproxy.Config{
 		Hosts:      []string{u.Host},
 		Scheme:     u.Scheme,
-		Token:      instanceImageToken(ctx, deps, inst),
+		Token:      instanceImageToken(ctx, deps, inst.URL),
 		TokenHost:  u.Host,
 		AllowLocal: true,
 	}), nil
 }
 
-// instanceImageToken is the token saved with inst, or else the linked Forgejo
-// account's when it was granted by that instance. It is "" with neither, and the
-// instance still serves what is public.
-func instanceImageToken(ctx context.Context, deps Deps, inst settings.Instance) string {
-	if inst.Token != "" {
-		return inst.Token
-	}
-	bearer, linked := deps.ForgejoOAuth.Bearer(ctx, inst.URL)
+// instanceImageToken is the linked Forgejo account's token when instanceURL
+// granted it. It is "" otherwise, and the instance still serves what is public.
+func instanceImageToken(ctx context.Context, deps Deps, instanceURL string) string {
+	bearer, linked := deps.ForgejoOAuth.Bearer(ctx, instanceURL)
 	if !linked {
 		return ""
 	}
