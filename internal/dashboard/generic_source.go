@@ -1113,6 +1113,14 @@ func (s *GenericSource) ReadsReleases() bool {
 	return ok
 }
 
+// RowsTakeStoredReleases says whether the client's default-branch read brings
+// no latest release, so its rows take it from the releases store.
+func (s *GenericSource) RowsTakeStoredReleases() bool {
+	c, ok := s.client.(storedReleaseRows)
+
+	return ok && c.RowsTakeStoredReleases()
+}
+
 // ListReleases implements ReleaseLister for a client that does.
 func (s *GenericSource) ListReleases(ctx context.Context, owner, name string) ([]PublishedRelease, error) {
 	r, ok := s.client.(releaseListingClient)

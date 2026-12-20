@@ -34,7 +34,7 @@ have changed:
 - a Dependabot alert's assignees changing;
 - a ruleset for tags, pushes or repositories;
 - a workflow run in progress or succeeded;
-- a Forgejo release.
+- a Forgejo release. The Branches row takes it from the delivery itself.
 
 A repo that's renamed, transferred, deleted or archived refreshes everything,
 since only a full refresh takes the old row off the board.

@@ -138,7 +138,15 @@ type Aggregator struct {
 	// fullPassEvery-th one is full, and so is the first after a start unless it
 	// catches up (see notePass).
 	passes atomic.Uint64
-	now    func() time.Time
+	// catchUps counts the full passes, and releasesDue wakes the releases read
+	// after one. releasesReadAfter holds, per releaseRepo, the catchUps its
+	// releases were last read after.
+	catchUps          atomic.Uint64
+	releasesDue       chan struct{}
+	releasesReadAfter sync.Map
+	// storedReleasesMu keeps ShowStoredReleases calls in order.
+	storedReleasesMu sync.Mutex
+	now              func() time.Time
 	// after and debounce hold back the scoped refresh a webhook delivery
 	// asks for until its burst is over (RefreshRepoDebounced).
 	after AfterFunc
@@ -359,6 +367,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		now:                time.Now,
 		after:              realAfterFunc,
 		boardRead:          make(chan struct{}, 1),
+		releasesDue:        make(chan struct{}, 1),
 		newRunTimer:        func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
 		queuedBuffer:       backoffBuffer,
 		fetchDeadline:      defaultFetchDeadline,

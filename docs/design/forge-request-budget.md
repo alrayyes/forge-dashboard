@@ -769,7 +769,8 @@ a skipped repo keeps from its last fetch. Nothing the probe reads moves when
 an advisory is published, and a release may not move the push time. A webhook
 with the `dependabot_alert` and `release` events refreshes the repo when either
 happens; if a delivery is lost, both can lag by up to six refreshes on a
-skipped repo.
+skipped repo. A Forgejo row's latest release comes from the stored releases
+list instead, which is read again after each full pass.
 
 Always a full pass:
 
