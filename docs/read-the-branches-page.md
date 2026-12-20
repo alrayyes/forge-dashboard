@@ -24,10 +24,14 @@ A failed row names its first failing jobs.
 start](when-a-run-is-held-or-doesnt-start.md).
 - A repo with a published release shows its tag beside the forge badge. Press it
   for the notes and a link to the release. Drafts and pre-releases don't count.
+- A GitHub repo with unreleased work gets an **Unreleased** line.
 - A public repo's row ends with its star and fork counts. Zeros and phones
   leave them out.
 - A repo with open advisories shows a pill with the count and the worst
   severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
+
+See [Leaked secrets under Needs
+you](leaked-secrets-under-needs-you.md).
 
 Press the status pill for every job of the newest
 pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).

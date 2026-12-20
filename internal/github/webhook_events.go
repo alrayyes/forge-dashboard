@@ -132,6 +132,14 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingIgnored, Reason: "An alert's assignees show on no row.",
 	},
 	{
+		Event: "secret_scanning_alert", Actions: []string{"created", "publicly_leaked", "reopened", "resolved", "validated"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactSecretAlert},
+	},
+	{
+		Event: "secret_scanning_alert", Actions: []string{"assigned", "unassigned"},
+		Handling: dashboard.HandlingIgnored, Reason: "An alert's assignees show on no row.",
+	},
+	{
 		Event: "branch_protection_rule", Actions: []string{"created", "deleted", "edited"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactBranchRule},
 		Reason: "A new or deleted rule for one named branch that isn't the default and that no row has as base fetches nothing.",

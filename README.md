@@ -40,7 +40,8 @@ see [Configuration](docs/configuration.md).
 
 The pages:
 
-- **Branches**. The CI status of every default branch, latest commit first.
+- **Branches**. The CI status of every default branch, latest commit first, and
+  the GitHub ones with merged work that isn't released yet.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is
   marked "Outside contributor" or "First-time contributor".
@@ -181,6 +182,11 @@ pull request state, so the app needs the server to be reachable.
   [Connect Forgejo](docs/connect-forgejo.md). GitHub sign-in needs a GitHub App:
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
+- **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**, the
+  Branches page lists open secret scanning alerts under **Needs you**. The
+  dashboard never asks for the secret. Without the permission, or with secret
+  scanning off, nothing is drawn. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows

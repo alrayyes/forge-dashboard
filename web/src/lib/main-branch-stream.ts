@@ -47,6 +47,9 @@ type Follow = {
   onUp: () => void;
   // The stream errored or did not open (true), or opened (false) (#6135).
   onStream?: (down: boolean) => void;
+  // What needs the person changed: its list is not in the stream, so the page
+  // reads it again.
+  onNeedsYou?: () => void;
   schedule?: (fn: () => void, ms: number) => () => void;
   // A hidden tab is shown again (#6434): the stream may have been throttled or
   // frozen meanwhile, so the page is read once, as after a gap. Returns how to
@@ -145,6 +148,7 @@ export function followMainBranchPage({
   onDown,
   onUp,
   onStream,
+  onNeedsYou,
   schedule = scheduleTimeout,
   onShown = onTabShown,
   onResubscribe = (fn) => checkFeed.onResubscribe(fn),
@@ -175,6 +179,7 @@ export function followMainBranchPage({
       wasDown = false;
     };
     holdPages(next, onPage);
+    next.addEventListener('needsYou', () => onNeedsYou?.());
     next.onerror = () => {
       // Not closed means the browser is retrying on its own. It reopens the
       // same stream, so the gap still needs a catch-up read on open.

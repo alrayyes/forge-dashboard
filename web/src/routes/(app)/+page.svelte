@@ -34,6 +34,10 @@
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
+  import {
+    unreleasedLine,
+    type UnreleasedPull,
+  } from "#lib/main-branches-unreleased.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
@@ -133,6 +137,7 @@
     advisoryPillOpensDialog,
     offeredAdvisories,
     type AdvisoryFilter,
+    type ReleaseFilter,
     advisoryUnknownReason,
     advisoryRowUnreadable,
     advisoryRowHint,
@@ -155,6 +160,11 @@
     withSnapshotRuns,
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
+  import {
+    createSecretAlerts,
+    NeedsYou,
+    type SecretAlert,
+  } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
   import {
@@ -166,6 +176,11 @@
   import { createRowWatcher } from "#lib/row-watcher.js";
 
   let data = $state<MainBranches | null>(null);
+  // What can't wait, drawn above the branches whatever the filter.
+  let secretAlerts = $state.raw<SecretAlert[]>([]);
+  const readSecretAlerts = createSecretAlerts(
+    (alerts) => (secretAlerts = alerts),
+  );
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -253,6 +268,7 @@
       filter.status,
       filter.forge,
       filter.advisories,
+      filter.release,
       filter.query,
       filter.author,
       filter.committed,
@@ -767,6 +783,10 @@
     filter.advisories = advisories;
     save(["advisories"]);
   }
+  function setRelease(release: ReleaseFilter) {
+    filter.release = release;
+    save(["release"]);
+  }
   function setCommitted(committed: string) {
     filter.committed = committed;
     save(["committed"]);
@@ -808,6 +828,7 @@
           status: () => setStatus("all"),
           forge: () => setForge("all"),
           advisories: () => setAdvisories("all"),
+          release: () => setRelease("all"),
           query: () => {
             filter.query = "";
             save(["query"], true);
@@ -823,6 +844,7 @@
           status: firstPill("mb-status"),
           forge: firstPill("mb-forge"),
           advisories: firstPill("mb-advisories"),
+          release: firstPill("mb-release"),
         },
       ),
     ),
@@ -832,7 +854,15 @@
   async function clearFilters() {
     filter = { ...DEFAULT_FILTER };
     onlyPolling = false;
-    save(["status", "forge", "advisories", "query", "author", "committed"]);
+    save([
+      "status",
+      "forge",
+      "advisories",
+      "release",
+      "query",
+      "author",
+      "committed",
+    ]);
     await tick();
     drawn(
       document.querySelector<HTMLElement>("#filter-controls .filter-pill"),
@@ -857,6 +887,7 @@
       filter.status,
       filter.forge,
       filter.advisories,
+      filter.release,
       filter.author || "all",
       filter.committed || "all",
     ].filter((pick) => pick !== "all").length;
@@ -866,6 +897,12 @@
       unfiltered: !isFiltered(filter) && !onlyPolling,
     });
   });
+
+  // The open release pull requests come from the layout's dashboard read, so
+  // the Unreleased line costs no request of its own.
+  const openPulls = $derived(
+    (dashboardRead.data?.pullRequests ?? []) as UnreleasedPull[],
+  );
 
   function failingNames(b: MainBranch): string {
     const names = b.failingJobs.slice(0, 2).join(", ");
@@ -1057,10 +1094,17 @@
       loading = false;
     }
     load(!heldRows);
+    readSecretAlerts();
+    // A gap in the stream may have held a change to either.
+    const catchUp = () => {
+      load();
+      readSecretAlerts();
+    };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
-      onDown: () => load(),
-      onUp: () => load(),
+      onDown: catchUp,
+      onUp: catchUp,
+      onNeedsYou: readSecretAlerts,
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -1393,12 +1437,36 @@
     }
     .mb-meta,
     .mb-when,
+    .mb-unreleased,
     .mb-failing,
     .mb-none {
       margin: 0;
       font-size: 0.78125rem;
       color: var(--ink-2);
       overflow-wrap: anywhere;
+    }
+    /* The label keeps its own column, so a wrapped line lines up beside it. */
+    .mb-unreleased {
+      display: flex;
+      gap: 8px;
+    }
+    .mb-unreleased-label {
+      flex: none;
+      font-weight: 600;
+    }
+    .mb-unreleased-tag {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.75rem;
+    }
+    /* A target of 24px without making the line taller (WCAG 2.5.8). */
+    .mb-unreleased-release {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      padding-block: 4px;
+      margin-block: -4px;
+      color: inherit;
+      text-decoration: underline;
     }
     /* A public repository's stars and forks, ending the row's last line. */
     .mb-counts {
@@ -1608,6 +1676,7 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
+  <NeedsYou alerts={secretAlerts} ago={relativeTime} />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
   {/if}
@@ -1699,7 +1768,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen}
+      {#if allGreen && secretAlerts.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
@@ -1776,6 +1845,29 @@
               </FilterPill>
             </FilterGroup>
           {/if}
+          <!-- Always drawn, so the control stays put (#6171); the title says
+            why it can't be picked. -->
+          <FilterGroup label="Release" id="mb-release">
+            <FilterPill
+              pressed={filter.release === "all"}
+              count={chips.release.all}
+              onclick={() => setRelease("all")}
+            >
+              Any
+            </FilterPill>
+            <FilterPill
+              pressed={filter.release === "unreleased"}
+              count={chips.release.unreleased}
+              disabled={chips.release.unreleased === 0 &&
+                filter.release !== "unreleased"}
+              title={chips.release.unreleased === 0
+                ? "No branch matching the other filters has unreleased work"
+                : undefined}
+              onclick={() => setRelease("unreleased")}
+            >
+              Unreleased work
+            </FilterPill>
+          </FilterGroup>
           <div class="mb-picks">
             <div id="mb-author-filter" {@attach wireAuthors}></div>
             <DateFilters
@@ -2061,6 +2153,7 @@
                     )}
                   </p>
                 {/if}
+                {@render unreleasedNote(b)}
               </div>
             </li>
           {/each}
@@ -2111,6 +2204,34 @@
 
 <!-- The subject, its numbers linked, and the author. No space between the
   pieces: the subject's own are the only ones. -->
+<!-- Merged work no release holds yet (#8046). -->
+{#snippet unreleasedNote(b: MainBranch)}
+  {@const unreleased = unreleasedLine(b, openPulls)}
+  {#if unreleased}
+    <p class="mb-unreleased">
+      <span class="mb-unreleased-label">Unreleased</span>
+      <span>
+        {unreleased.count}
+        <span class="mb-unreleased-tag">
+          {unreleased.tag}
+        </span>{#if unreleased.oldest}, <ActivityDate
+            word="oldest"
+            iso={unreleased.oldest.iso}
+            age={unreleased.oldest.age}
+            tip={`Oldest unreleased commit ${formatTime(unreleased.oldest.iso)}`}
+          />{/if}{#if unreleased.release}{" · "}<a
+            class="mb-unreleased-release"
+            href={unreleased.release.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            release #{unreleased.release.number}
+          </a>{/if}
+      </span>
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet repoFigures(b: MainBranch, alone = false)}
   {@const shown = repoCounts(b)}
   {#if shown.length > 0}

@@ -230,3 +230,28 @@ func TestSubjectFeed_BoardFactsSentOnlyWhenTheyChange(t *testing.T) {
 	assert.Contains(t, b, "countsByKind")
 	assert.Contains(t, b, "hiddenDraftsByKind")
 }
+
+func TestSubjectFeed_NeedsYouOnceTheRepositoriesArrive(t *testing.T) {
+	t.Parallel()
+
+	// After a restart the first snapshot can come before any repository, so a
+	// client that asked then was told of nothing.
+	var f subjectFeed
+	assert.False(t, f.needsYou(0, false))
+	f.primed = true
+	assert.False(t, f.needsYou(0, false))
+	assert.True(t, f.needsYou(0, true))
+	assert.False(t, f.needsYou(0, true))
+	assert.False(t, f.needsYou(0, false))
+	assert.False(t, f.needsYou(0, true))
+}
+
+func TestSubjectFeed_NeedsNothingWhenTheFirstSnapshotHasRepositories(t *testing.T) {
+	t.Parallel()
+
+	var f subjectFeed
+	assert.False(t, f.needsYou(0, true))
+	f.primed = true
+	assert.False(t, f.needsYou(0, true))
+	assert.True(t, f.needsYou(1, true))
+}

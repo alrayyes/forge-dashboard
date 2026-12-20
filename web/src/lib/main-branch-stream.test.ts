@@ -337,3 +337,25 @@ test('opens a new stream when the server forgot the stream id', () => {
   expect(sources[0]?.closed).toBe(true);
   stop();
 });
+
+// A `needsYou` event carries nothing: the list behind it is read by itself.
+describe('followMainBranchPage, what needs the person', () => {
+  test('says when to read it again', () => {
+    const source = new FakeSource();
+    let asked = 0;
+    const stop = followMainBranchPage({
+      open: () => source,
+      onPage: () => {},
+      onDown: () => {},
+      onUp: () => {},
+      onShown: () => () => {},
+      onNeedsYou: () => asked++,
+      schedule: () => () => {},
+    });
+
+    source.emit('needsYou', {});
+
+    expect(asked).toBe(1);
+    stop();
+  });
+});

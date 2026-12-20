@@ -39,6 +39,7 @@ export type BranchClears = {
   status: () => void;
   forge: () => void;
   advisories: () => void;
+  release: () => void;
   query: () => void;
   author: () => void;
   committed: () => void;
@@ -52,7 +53,10 @@ export function branchCauses(
   onlyPolling: boolean,
   clear: BranchClears,
   focus: Partial<
-    Record<'status' | 'forge' | 'advisories', () => HTMLElement | null>
+    Record<
+      'status' | 'forge' | 'advisories' | 'release',
+      () => HTMLElement | null
+    >
   > = {},
 ): EmptyCause[] {
   const causes: EmptyCause[] = [];
@@ -86,6 +90,14 @@ export function branchCauses(
       focus: focus.advisories,
     });
   }
+  if (filter.release !== 'all')
+    causes.push({
+      label: 'Unreleased work',
+      nothing: 'Nothing has unreleased work',
+      reset: 'Show any release state',
+      clear: clear.release,
+      focus: focus.release,
+    });
   if (filter.author !== '')
     causes.push({
       label: `Author ${parsePick(filter.author).map(repoName).join(', ')}`,

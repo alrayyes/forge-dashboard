@@ -703,7 +703,8 @@ paths:
         than the board asks for, with the level it has (`none` or `read`).
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
-        Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+        Optional ones (`workflows`, `vulnerability_alerts`,
+        `secret_scanning_alerts`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -928,7 +929,8 @@ paths:
         OAuth on install. Repository permissions: read and write for
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
-        `vulnerability_alerts` and `metadata`. The suggested `name` is
+        `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+        suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
         `hook_attributes.url` is the board's GitHub webhook address.
@@ -10766,6 +10768,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MainBranchRelease"
             - type: "null"
+        unreleased:
+          $ref: "#/components/schemas/MainBranchUnreleased"
+          description: |
+            What the default branch holds beyond `latestRelease`, the release
+            it is counted from. Absent when the branch holds nothing more, when
+            there is no release, and for a Forgejo row, which isn't compared
+            yet. Kept with the row, so reading it costs no forge request.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -11080,6 +11089,25 @@ components:
         url:
           type: string
           description: The release's own page on its forge.
+    MainBranchUnreleased:
+      type: object
+      required: [commits, oldestCommittedAt]
+      description: The commits on a default branch that aren't in its latest release.
+      properties:
+        commits:
+          type: integer
+          minimum: 0
+          description: How many commits the branch is ahead of the release's tag. 0 when unknown is true.
+        unknown:
+          type: boolean
+          description: |
+            True when the forge couldn't be asked and nothing read earlier
+            answers for this release, so the branch may be ahead by any number.
+            Absent otherwise.
+        oldestCommittedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the oldest of those commits was committed, or null when the forge didn't say.
     MainBranches:
       type: object
       description: |

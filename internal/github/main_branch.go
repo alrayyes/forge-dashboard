@@ -90,6 +90,9 @@ const defaultBranchSelection = `
         latestRelease {
           tagName
           url
+          tagCommit {
+            oid
+          }
         }
         defaultBranchRef {
           name
@@ -129,6 +132,10 @@ type graphqlBranchRef struct {
 type graphqlRelease struct {
 	TagName string `json:"tagName"`
 	URL     string `json:"url"`
+	// TagCommit is the commit the release's tag names.
+	TagCommit struct {
+		OID string `json:"oid"`
+	} `json:"tagCommit"`
 }
 
 // asRow is the release a row links to, nil for none or one with nothing to link.
@@ -822,6 +829,7 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 
 	row := mainBranchFrom(fullName, resp.Repository.URL, resp.Repository.LatestRelease, repo.DefaultBranchRef)
 	row.Advisories = c.advisoriesFor(ctx, owner, name, resp.Repository.URL)
+	row.Unreleased = c.unreleasedFor(ctx, owner, name, resp.Repository.LatestRelease, repo.DefaultBranchRef, nil)
 
 	return row, nil
 }

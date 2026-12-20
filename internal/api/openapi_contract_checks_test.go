@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -128,6 +130,40 @@ func TestContract_MainBranchesCarryLatestRelease(t *testing.T) {
 			}
 		}
 		assert.Equal(t, 1, named, "one fixture row names a release, the rest say null")
+	})
+}
+
+// A row says what its branch holds beyond the latest release, or leaves the key
+// out.
+func TestContract_MainBranchUnreleased(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	row := doc.Components.Schemas["MainBranch"].Value
+
+	t.Run("the property is optional", func(t *testing.T) {
+		t.Parallel()
+
+		require.Contains(t, row.Properties, "unreleased")
+		assert.NotContains(t, row.Required, "unreleased")
+	})
+
+	t.Run("the server's own encoding satisfies the schema", func(t *testing.T) {
+		t.Parallel()
+
+		oldest := time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
+		for _, value := range []dashboard.MainBranchUnreleased{
+			{Commits: 5, OldestCommittedAt: &oldest},
+			{Commits: 312},
+		} {
+			raw, err := json.Marshal(value)
+			require.NoError(t, err)
+			var decoded any
+			require.NoError(t, json.Unmarshal(raw, &decoded))
+
+			require.NoError(t, doc.Components.Schemas["MainBranchUnreleased"].Value.VisitJSON(decoded))
+		}
 	})
 }
 

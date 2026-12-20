@@ -256,6 +256,11 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		"internal/github/job_log.go:fetchLogBlob:Do":                  true, // job log download, listed as not conditional
 		"internal/github/advisory_list.go:readAlertPage:NewRequest":   true, // alert pages read when the advisories dialog opens: a user-driven live read, never cached
 		"internal/github/advisory_list.go:readAlertPage:Do":           true, // same read
+		// Open secret scanning alerts, read when the page asks what needs the
+		// user and kept for a while: never in the ETag cache, which stores
+		// bodies in the database.
+		"internal/github/secret_alerts.go:readSecretAlertPages:NewRequest": true,
+		"internal/github/secret_alerts.go:readSecretAlertPages:Do":         true,
 		// The open-issues listing, built by hand to decode the sub-issue counts
 		// go-github's Issue lacks. Still conditional through the ETag transport.
 		"internal/github/client.go:listIssuesPageREST:NewRequest":   true,

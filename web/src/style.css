@@ -6938,6 +6938,11 @@ footer a[aria-current="page"] {
 .filter-pill[aria-pressed="true"] .filter-pill-count {
   opacity: var(--pill-active-count-opacity);
 }
+/* A disabled pill is already in the faintest ink; fading its count too drops
+   it under 4.5:1 in dark. */
+.filter-pill:disabled .filter-pill-count {
+  opacity: 1;
+}
 .filter-pill:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

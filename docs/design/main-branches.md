@@ -110,6 +110,23 @@ high on a desktop and 44 on a phone, because this page has room and the pill is
 the main control on the row. The "No pipeline" note is plain, not a button,
 since there is no pipeline to open.
 
+## Needs you
+
+The card above the list is drawn from `GET /api/v1/secret-alerts`, which is not
+part of the main branches document. It needs a session cookie (an API token
+gets `403`), answers `Cache-Control: no-store`, and has no MCP tool or SDK
+method. The page reads it when it loads, again on a `needsYou` event on the
+dashboard stream, and again after the stream was down or the tab was hidden. The
+event carries no data, so no alert is ever on the stream.
+
+The server asks GitHub for open alerts with `hide_secret=true`, keeps only the
+number, type, validity, time and link, and holds them in memory for fifteen
+minutes. The replies are kept out of the cache of GitHub responses that the
+database stores. A `secret_scanning_alert` delivery drops that repository's
+answer and sends `needsYou`. It fetches nothing else, since no row holds an
+alert. A repository whose read is refused or not found has no alerts. Any other
+failed read keeps the last answer and is tried again after five minutes.
+
 ## Order and paging
 
 The page orders the rows itself, whatever order the server sends them in, and
@@ -200,6 +217,34 @@ same: both empty the search alone, leave the other filters as they are, and keep
 focus inside the box. On a phone the button is a 44px target. The filter is
 saved with the other pages' filters, in the shared filter cookie and in the copy
 on the server, so it is still set after a reload and in another browser.
+
+### Unreleased work
+
+`unreleased` on a branch holds the number of commits on the default branch since
+the latest release, and the commit time of the oldest. It's left out when
+nothing is ahead, when there is no release, and on Forgejo. The tag is the
+row's latest release, and the release pull request comes from the pull requests
+the page already has.
+
+GitHub is asked to compare the two only when the tag's commit differs from the
+branch head, and the answer is kept until either one moves, so opening the page
+costs no forge request. The cache is in memory: after a restart each such repo
+is compared once again. A push or a release delivery refreshes the repo and so
+the count. The oldest commit's age is shown up to 250 commits.
+
+The comparison starts from the commit the tag names, not the tag, so a moved
+tag can't change what is asked. When it can't be made (a server error, a rate
+limit) the row keeps the last count read for that release, or carries
+`unknown: true` with no count when there is none. The page then says the
+commits couldn't be counted, and the filter leaves the row out. A rate limit
+also stops the rest of the comparisons in that refresh. A refusal (a 403 that isn't
+a rate limit, or a 404) is remembered for an hour and the row shows nothing
+meanwhile, since a lifted scope or a restored tag should show without a
+restart.
+
+The **Release** group (**Any** and **Unreleased work**) works like the
+Advisories group. It's always drawn, and **Unreleased work** is disabled while
+no row would show under it.
 
 ### Advisories filter
 
