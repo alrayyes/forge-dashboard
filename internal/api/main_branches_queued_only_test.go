@@ -21,7 +21,7 @@ func TestBuildMainBranchesResponse_QueuedOnly(t *testing.T) {
 		{FullName: "a/held", Status: dashboard.MainBranchAwaitingApproval, Checks: dashboard.CheckCounts{Waiting: 1, Queued: 1}},
 	}
 
-	body, err := json.Marshal(buildMainBranchesResponse(time.Time{}, nil, rows))
+	body, err := json.Marshal(buildMainBranchesResponse(time.Time{}, nil, rows, nil))
 	require.NoError(t, err)
 
 	var got struct {

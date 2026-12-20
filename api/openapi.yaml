@@ -12984,6 +12984,30 @@ components:
             shouldn't present them as final. A fact only; the client decides
             how to say it. Left out when false, and ends when the read arrives
             or five minutes after the first delivery.
+        visibility:
+          type: string
+          enum: [public, private, internal]
+          description: |
+            The repository's visibility, as Repo.visibility states it. Absent
+            when the forge's read didn't say.
+          examples: [public]
+        stars:
+          type: integer
+          minimum: 1
+          description: |
+            How many people have starred the repository. Absent when none
+            have. GitHub tells the server of a new or removed star as it
+            happens. Forgejo sends nothing for one, so there it changes when
+            the repository is next read. Nothing counts it as work.
+          examples: [1200]
+        forks:
+          type: integer
+          minimum: 1
+          description: |
+            How many times the repository has been forked. Absent when it never
+            has. Both forges tell the server of a fork as it happens. Nothing
+            counts it as work.
+          examples: [86]
 
     Advisories:
       type: object

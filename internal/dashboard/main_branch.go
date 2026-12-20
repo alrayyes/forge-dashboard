@@ -128,6 +128,12 @@ type MainBranch struct {
 	// delivery the record proves reliable said they moved, and the branch is
 	// being read again.
 	Rechecking bool `json:"rechecking,omitempty"`
+	// Visibility, Stars and Forks are the repository's, copied from its Repo
+	// when a response is built. The Repo is their home, so a row the board
+	// holds leaves them empty.
+	Visibility Visibility `json:"visibility,omitempty"`
+	Stars      int        `json:"stars,omitempty"`
+	Forks      int        `json:"forks,omitempty"`
 }
 
 // MainBranchRun is the jobs of one run attempt on a default branch, shaped like

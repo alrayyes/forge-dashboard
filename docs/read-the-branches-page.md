@@ -3,11 +3,11 @@
 **Branches** is the first item in the navigation and the page you land on. It
 shows the CI status of the default branch of every repository you track, so a
 broken main shows up without opening each repo. A repo you ignore for pull
-requests is left out, here and in the count on the navigation.
+requests is left out, navigation count included.
 
 ## What a row shows
 
-The status sits top right, in the same place as on the pull request rows. A
+The status sits top right, as on pull request rows. A
 running branch is amber with a spinner. A finished one reads **Passed**,
 **Failed** or **Cancelled**. A branch with no pipeline gets a quiet **No
 pipeline** note instead, which isn't a button.
@@ -25,10 +25,12 @@ start](when-a-run-is-held-or-doesnt-start.md).
 - A GitHub repo with a published release shows its tag beside the forge badge.
   Press it to read the release notes and open the release on GitHub. Drafts and
   pre-releases don't count, and Forgejo rows show no tag.
+- A public repo's row ends with its star and fork counts. Zeros and phones
+  leave them out.
 - A repo with open advisories shows a pill with the count and the worst
   severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
 
-Press the status pill to open the pipeline panel with every job of the newest
+Press the status pill for every job of the newest
 pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 
 ## Order and paging
