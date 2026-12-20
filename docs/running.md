@@ -193,6 +193,12 @@ so it stands.
 
 ## Before you upgrade
 
+Pasted forge credentials are gone. The upgrade deletes the stored Forgejo token
+and any installation that came from a pasted GitHub installation ID. A saved
+GitHub token is kept, but it no longer reads anything and only posts Dependabot
+commands. If you connected with a pasted Forgejo token, GitHub token or
+installation ID, sign in under Settings, Connections after upgrading.
+
 An instance has one owner. The first start after upgrading from a version that
 allowed several users keeps the oldest user who has a passkey and deletes every
 other user, once. Their sessions, API tokens, passkeys, saved credentials,
