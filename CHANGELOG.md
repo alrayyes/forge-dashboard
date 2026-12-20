@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.3.0](https://github.com/alrayyes/forge-dashboard/compare/v22.2.0...v22.3.0) (2026-12-20)
+
+
+### Features
+
+* mark rows from outside contributors ([#8104](https://github.com/alrayyes/forge-dashboard/issues/8104)) ([4a43b66](https://github.com/alrayyes/forge-dashboard/commit/4a43b666f2b09cb22f95bf468043fc393bb86a01))
+
 ## [22.2.0](https://github.com/alrayyes/forge-dashboard/compare/v22.1.0...v22.2.0) (2026-12-20)
 
 
