@@ -294,7 +294,7 @@ always there, even when the page cannot load its details.
   isn't saved, such as one an organization owner just approved, it's saved. An
   installation you removed here stays removed until you sign in again.
 - **Why the board is not empty on upgrade**: a board that already reads a
-  linked account, a username, or an installation is never sent here.
+  linked account or an installation is never sent here.
 
 The page reads `GET /api/v1/setup`, which states facts only. It says of each
 GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
@@ -375,7 +375,7 @@ saved but not in effect, logs the reason, and keeps whatever connection it had
 before. Save again to retry.
 
 **Disconnect** is on a card as soon as anything is saved for that forge: a
-sign-in, a token, a username, an App installation or an instance address. It
+sign-in, a token, an App installation or an instance address. It
 says what it [removes](#disconnecting) and asks you to confirm, there on the
 card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
 that Forge Board can't revoke the access you granted.
@@ -406,10 +406,10 @@ the process itself. The page has five groups (Display, Connections,
 Behaviour, Integrations and security, Repositories), one shown at a time; the
 group is in the URL hash, so `/settings.html#connections` opens Connections.
 
-Each forge takes either a linked account (sees private repos too) or a bare
-username (public repos only, no credential at all). Settings saves just one
-token, a GitHub one for Dependabot commands, and nothing is read with it.
-Leaving its field blank on save keeps what was saved.
+Each forge is read through a linked account, or on GitHub an App
+installation. Settings saves just one token, a GitHub one for Dependabot
+commands, and nothing is read with it. Leaving its field blank on save keeps
+what was saved.
 
 Connections shows **Save** and **Discard** only while a field differs from what
 is saved, and the bar names those fields. **Discard** puts the saved values back
@@ -420,8 +420,8 @@ The fields stay open while a save runs. A field you change during that time keep
 your newer value when the save succeeds, and counts as unsaved. The other fields
 show what the server saved.
 
-The server decides whether a save is valid (for example a Forgejo username with
-no instance URL). A refused save answers 400 with
+The server decides whether a save is valid (for example an instance URL
+that carries a password). A refused save answers 400 with
 the reason and the name of the field (`field`), and the page shows that reason
 and puts focus on that input. The page holds no copy of those rules.
 
@@ -431,14 +431,6 @@ and puts focus on that input. The page holds no copy of those rules.
   comments, so Dependabot's commands go out as you. The scope lives in Settings'
   own "What does this token need?" help under the field, one place kept current
   with what the app requests.
-- **Username only**: shows that account's public
-  repositories, fully unauthenticated — the same data anyone gets
-  landing on `github.com/<username>?tab=repositories`. Verified live
-  against a real 105-public-repo account. GitHub caps unauthenticated API
-  calls far lower than token calls (see
-  [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)),
-  so this mode only sees everything on an account small enough to fit that
-  budget. A bigger account needs a linked account or an installation.
 - **GitHub App installation** (operator opt-in): if this deployment has a GitHub
   App configured, you can install it, and each installation brings its own
   independent rate-limit budget rather than your account's shared one. Setup is
@@ -506,16 +498,12 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
   disconnecting first. Saving settings can't change the instance URL while
   linked; signing in to another instance moves the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
-- **Username only** (instance URL and username, nothing linked): shows
-  that account's public repositories on the configured instance,
-  unauthenticated — same trade-off as GitHub's username mode. Verified
-  against a real Forgejo instance's `GET /users/<username>/repos`.
 
 ### Disconnecting
 
 Disconnect (`DELETE /api/v1/connections/github` or `DELETE
 /api/v1/connections/forgejo`) removes everything saved for that forge, however
-it was set up: the linked account and the username, for GitHub every App
+it was set up: the linked account, for GitHub every App
 installation and the Dependabot token, and for Forgejo the instance address and
 the Client ID you gave. There is no fallback to an earlier credential. The
 dashboard stops reading that forge at once, and a sign-in you started before

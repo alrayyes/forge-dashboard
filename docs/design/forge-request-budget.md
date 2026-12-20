@@ -136,46 +136,6 @@ better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
 Setup is in [Create a GitHub App from Settings](../create-a-github-app-from-settings.md).
 
-Without a token the dashboard reads a username's public repositories over REST,
-one request after another, and GitHub limits those requests per address instead
-of per account (see
-[How accounts work](accounts.md#credentials)). The limit is small:
-[GitHub's REST limits page](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
-gives 60 requests an hour without a credential. So a token suits any account with
-more than a few repositories. When that limit (or any other error) stops the
-read of a repository's pull requests or issues, the dashboard keeps that
-repository's last rows and marks it stale, as it does with a token, instead of
-showing it as having nothing open.
-
-One refresh without a token costs:
-
-- one request for each 100 repositories, to list them
-- two for each repository, for its open pull requests and its open issues, and
-  one more for every further 100 of either. Forks and archived repositories are
-  listed but not read, so they don't add these two
-- for each open pull request, one for its check runs and one for its commit
-  statuses, and one more for every further 100 check runs
-
-The statuses are read beside the check runs, so a failed status can't hide
-behind runs that passed. A pull request with a failed check run skips that read,
-because no status can change its row. So the read adds at most one request for
-each open pull request with check runs. Four repositories with one open pull
-request each, none with a failed check run, cost 17 requests a refresh: 1 for
-the list, 8 for the repositories, 4 for check runs, and 4 for statuses. A
-cancelled run can cost more (see
-[Replaced cancelled runs](#replaced-cancelled-runs)).
-
-Background refreshes also keep [a reserve](#a-reserve-for-your-own-actions),
-which is half of a budget this small. So that example fits one background
-refresh in each hourly window, where 13 requests, the cost without the statuses,
-fit two. After one refresh of 17, 43 requests are left, and another would cross
-the reserve of 30. The same holds for any refresh of 15 requests or more, when
-nothing else spends the budget and no answer comes back free as unchanged (304).
-
-If GitHub refuses the status read, a row whose check runs are running or
-cancelled keeps that state. One whose runs all passed shows no CI state instead
-of a pass.
-
 ## What the dashboard shows
 
 For GitHub, the server reports each budget's numbers and the page grades them
@@ -450,13 +410,6 @@ runs, the dashboard [reads that commit's checks](#the-read-of-a-heads-checks).
 Heads without that mix cost nothing more for it, and neither does the pipeline
 panel.
 
-Without a token there's no GraphQL, and the same case costs several REST requests
-for each such pull request at every refresh: a list of the head's finished
-workflow runs, and while jobs are still going, the lists of its queued and
-running runs plus one job list for each of those runs. They go through the
-conditional cache, but they're sent again at each refresh, and without a
-credential GitHub may charge for them.
-
 ## Statuses that repeat a check run
 
 A commit status that says what a check run of the same name says is one job
@@ -525,9 +478,9 @@ A list is read far more often than a panel is opened:
   branch's checks
 
 The read is also made when the server has no rollup for the commit: before the
-first poll after a restart, when the list picks another commit than the row did,
-and without a token. A commit with no check run reads its statuses as it always
-did. The request goes through the conditional cache.
+first poll after a restart, and when the list picks another commit than the row
+did. A commit with no check run reads its statuses as it always did. The
+request goes through the conditional cache.
 
 A default branch's list looks through the newest 10 commits for the first with
 checks, since a release bot's `[skip ci]` commit has none. When the newest
@@ -536,9 +489,9 @@ runs and statuses. When it has none, one GraphQL read says which of the 10 have
 a check rollup, and only those are read. A branch whose only checked commit is
 the tenth costs 7 requests, one GraphQL read costing 1 point and 6 REST, where
 it cost 22 REST. A commit that landed after the commits were read is not in
-that answer, so it is read like before. Without a token the GraphQL read is not
-made. If it fails, each commit is asked in turn as before, and a gateway error
-or dropped connection adds a short retry delay first.
+that answer, so it is read like before. If it fails, each commit is asked in
+turn as before, and a gateway error or dropped connection adds a short retry
+delay first.
 
 A checks list also names each check's workflow. A run says it, except in a
 workflow that sets `run-name:`, where the run carries only that title. A
@@ -758,8 +711,8 @@ A few things to know when you read the numbers:
 - Rows are matched to the credentials you saved. An installation is saved only
   when GitHub lists it for your linked account. Tokens can't be matched this way
   without knowing them.
-- The credential is a label, `app:<installation id>`, `token:<short hash>` or
-  `public:<username>`. It holds no secret. Two accounts that connect the same
+- The credential is a label, `app:<installation id>` or
+  `token:<short hash>`. It holds no secret. Two accounts that connect the same
   token share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
   answer is the last read kept for them, if there is one, marked stale: see

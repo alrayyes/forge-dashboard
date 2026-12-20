@@ -517,8 +517,6 @@ cheaply:
   rollup, then reads the checks of just the commit it picked, up to 10
   repositories at a time. No request can return more than about 10,000 nodes, so
   a long list of repositories no longer ends in a gateway timeout.
-  A username with no token has no rows, because its hourly budget is too small
-  to spend on this.
 - **Forgejo**: the refresh lists the Actions runs of each repo's default branch
   (one call per repo, plus one for the commit, plus one for the jobs of each
   run). The pill counts those jobs, not the runs, so three runs holding eleven

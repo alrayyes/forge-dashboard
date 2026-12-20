@@ -1,7 +1,7 @@
 # Disconnect a forge
 
 **Disconnect** appears on a forge's card in Settings, then Connections, as soon
-as anything is saved for that forge: a sign-in, a token, a username, an App
+as anything is saved for that forge: a sign-in, a token, an App
 installation or an instance address. It says what it removes and asks you to
 confirm on the card. **Cancel** or Escape backs out.
 
@@ -9,7 +9,7 @@ confirm on the card. **Cancel** or Escape backs out.
 
 Everything saved for that forge, however it was set up:
 
-- the linked account and the username
+- the linked account
 - for GitHub, every App installation and the token for Dependabot commands
 - for Forgejo, the instance address and the Client ID you gave
 

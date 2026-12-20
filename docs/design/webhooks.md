@@ -81,11 +81,6 @@ every repo, so a missing one is rare; when it happens the reason says Forgejo
 didn't report your access, instead of telling you to ask an owner, because
 nothing says you aren't an admin.
 
-With only a Forgejo username, the dashboard lists your public repos and Forgejo
-answers as an anonymous caller, so it reports no admin rights on any of them.
-Linking your account fixes that. A repo that still says it needs admin access
-then means the account isn't an admin on it.
-
 **A webhook is only as complete as the events it subscribes to.** The
 dashboard subscribes to every event below. A hook missing one leaves part of
 the dashboard on the slower, polling-only path while the rest updates

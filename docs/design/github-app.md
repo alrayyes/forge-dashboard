@@ -121,8 +121,8 @@ routes.
 
 In Settings, **Connections**, with no app in effect, the GitHub App section
 explains the two ways to get one, and offers **Create a GitHub App**. The
-Dependabot token and username sit below it, and the page's own button covers
-those fields only, not the App.
+Dependabot token sits below it, and the page's own button covers
+that field only, not the App.
 
 Choose **My account** or **An organization** (then give its name), decide on
 instant updates (on only when GitHub can reach the board, and the page says why
@@ -212,8 +212,7 @@ same path (**Remove saved app** in the GitHub card) and save it again.
 
 - An installation wins for reading and for every action except comments.
 - If the installation's client can't be built, for example because the private
-  key is unreadable, the dashboard falls back to the linked account, then to the
-  saved username.
+  key is unreadable, the dashboard falls back to the linked account.
 - With no installation, the linked GitHub account's user token is what reads.
 - Comments are the one exception. With a Dependabot token saved, every comment
   goes out as the token's user, because Dependabot refuses commands from an App.

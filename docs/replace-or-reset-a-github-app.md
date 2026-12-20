@@ -43,7 +43,7 @@ saved App it can't read. Use **Remove saved app** first.
 ## Disconnect
 
 **Disconnect** keeps the App and removes what the board saved for GitHub: the
-token pair, every installation, a personal token and the username. It asks
+token pair, every installation and a personal token. It asks
 GitHub to revoke the App's grant for your account first. It leaves the App
 installed on GitHub. To start over, disconnect, then connect and install again.
 See [Disconnect a forge](disconnect-a-forge.md).
