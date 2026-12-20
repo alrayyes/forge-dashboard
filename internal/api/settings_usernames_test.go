@@ -38,10 +38,14 @@ func TestSettingsGet_AForgejoAccountNameWithNoLink_IsNotReported(t *testing.T) {
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.Set(t.Context(), settingspkg.Credentials{ForgejoURL: "https://git.example.com", ForgejoAccount: "forgejo-user"}))
 
-	resp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/settings", "", cookie)
-	defer func() { _ = resp.Body.Close() }()
-	var body map[string]any
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	// The summary is what the MCP get_settings tool answers with too.
+	for _, path := range []string{"/api/v1/settings", "/api/v1/settings/summary"} {
+		resp := doJSON(t, http.MethodGet, srv.URL+path, "", cookie)
+		var body map[string]any
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+		_ = resp.Body.Close()
 
-	assert.Empty(t, body["forgejoLogin"])
+		require.Equal(t, http.StatusOK, resp.StatusCode, path)
+		assert.Empty(t, body["forgejoLogin"], path)
+	}
 }
