@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -33,6 +34,11 @@ var choiceTables = []string{
 	"hidden_pull_requests",
 	"webhook_deliveries",
 }
+
+// instanceReadTables hold what was read from a forge's instance. A move empties
+// them too, but they are no choice of the person's, so ForgejoChoices leaves
+// them out and asks nothing about them.
+var instanceReadTables = []string{"releases", "release_reads"}
 
 // ForgejoChoices says whether anything is stored that saving another Forgejo
 // instance would delete, and the identity of the instance it belongs to. The
@@ -160,7 +166,7 @@ func moveForgejoChoices(ctx context.Context, q queryer, address string) error {
 		return nil
 	}
 
-	for _, table := range choiceTables {
+	for _, table := range slices.Concat(choiceTables, instanceReadTables) {
 		if _, err := q.ExecContext(ctx, "DELETE FROM "+table+" WHERE forge = ?", forgejoForge); err != nil {
 			return fmt.Errorf("settings: forget the other instance's choices: %w", err)
 		}
