@@ -59,6 +59,28 @@ describe('the docs list', () => {
     });
   });
 
+  test('splits a doc into sections: the lead, then one per heading', async () => {
+    const md =
+      '# Accounts\n\nLead words.\n\n## API tokens\n\nMake a **token**.\n\n```sh\ncurl example\n```\n\n### More\n\nLast.\n';
+    const [doc] = await docsIndex({ 'use-an-api-token': md });
+    expect(doc.sections).toEqual([
+      { id: null, heading: null, text: 'Lead words.' },
+      {
+        id: 'api-tokens',
+        heading: 'API tokens',
+        text: 'Make a token. curl example',
+      },
+      { id: 'more', heading: 'More', text: 'Last.' },
+    ]);
+  });
+
+  test('leaves out an empty lead', async () => {
+    const [doc] = await docsIndex({
+      'use-an-api-token': '# Accounts\n\n## One\n\nText.\n',
+    });
+    expect(doc.sections.map((s) => s.id)).toEqual(['one']);
+  });
+
   test('covers every listed doc, in the listed order', async () => {
     const docs = await docsIndex(sources);
     expect(docs.map((d) => d.slug)).toEqual(SHIPPED_DOCS.map((d) => d.slug));
