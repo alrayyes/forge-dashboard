@@ -1463,6 +1463,10 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 	if !feed.primed && !writeEvent(w, flusher, "", data) {
 		return false
 	}
+	hasGitHub := slices.ContainsFunc(snap.Repos, func(r dashboard.Repo) bool { return r.Forge == dashboard.ForgeGitHub })
+	if feed.needsYou(snap.SecretAlertsRevision, hasGitHub) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
+		return false
+	}
 	for _, e := range feed.next(resp) {
 		if !writeEvent(w, flusher, "event: "+e.name+"\n", e.data) {
 			return false

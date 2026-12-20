@@ -60,6 +60,9 @@ type webhookBody struct {
 		UpdatedAt     string          `json:"updated_at"`
 		Advisory      json.RawMessage `json:"security_advisory"`
 		Vulnerability json.RawMessage `json:"security_vulnerability"`
+		// SecretType marks a secret scanning alert. The secret itself is in no
+		// delivery and has no field here.
+		SecretType string `json:"secret_type"`
 	} `json:"alert"`
 	Rule *struct {
 		Name        string `json:"name"`
@@ -111,8 +114,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.WorkflowRun.addTo(&c)
 	case p.Release != nil:
 		p.Release.addTo(&c, p.Action)
-	case p.Alert != nil && (p.Alert.Advisory != nil || p.Alert.Vulnerability != nil):
-		p.addAlert(&c)
+	case p.addAnyAlert(&c):
 	case p.Rule != nil:
 		p.addRule(&c)
 	case p.Ruleset != nil:
@@ -135,6 +137,23 @@ func (p *webhookBody) addCounts(c *dashboard.RepoChange) bool {
 		return false
 	}
 	c.Counts = &dashboard.RepoCounts{Stars: p.Repository.Stars, Forks: p.Repository.Forks}
+
+	return true
+}
+
+// addAnyAlert records a Dependabot or secret scanning alert, and reports
+// false where the delivery carries neither.
+func (p *webhookBody) addAnyAlert(c *dashboard.RepoChange) bool {
+	switch {
+	case p.Alert == nil:
+		return false
+	case p.Alert.Advisory != nil || p.Alert.Vulnerability != nil:
+		p.addAlert(c)
+	case p.Alert.SecretType != "":
+		p.addSecretAlert(c)
+	default:
+		return false
+	}
 
 	return true
 }
@@ -223,6 +242,16 @@ func (p *webhookBody) addAlert(c *dashboard.RepoChange) {
 		_ = json.Unmarshal(p.Alert.Advisory, &a)
 		last.Severity = alertSeverity(a.Severity)
 	}
+}
+
+// addSecretAlert records a secret scanning alert, whose assignees show
+// nowhere.
+func (p *webhookBody) addSecretAlert(c *dashboard.RepoChange) {
+	if p.Action == "assigned" || p.Action == "unassigned" {
+		return
+	}
+	addFact(c, dashboard.FactSecretAlert, "", "")
+	c.Facts[len(c.Facts)-1].Number = p.Alert.Number
 }
 
 // alertSeverity is the dashboard's word for one of GitHub's, empty for any
@@ -647,6 +676,9 @@ func (c *Client) Forget(f dashboard.Fact) {
 		key := c.advisoryKey(owner, name)
 		c.advisories.cache.ExpireKey(key)
 		c.advisories.lists.ExpireKey(key)
+	case dashboard.FactSecretAlert:
+		owner, name, _ := strings.Cut(f.Repo, "/")
+		c.forgetSecretAlerts(owner, name)
 	case dashboard.FactBranchRule:
 		c.requiredChecks.forgetRules(f.Repo + "@")
 		c.upToDate.Forget(f.Repo + "@")
@@ -673,6 +705,7 @@ func (c *Client) ExpireCached() {
 	mine := func(key string) bool { return strings.HasPrefix(key, c.statsCredential+" ") }
 	c.advisories.cache.ExpireWhere(mine)
 	c.advisories.lists.ExpireWhere(mine)
+	c.advisories.secrets.ExpireWhere(mine)
 	c.requiredChecks.expireRules()
 	c.upToDate.Expire("")
 	c.linearHistory.Expire("")

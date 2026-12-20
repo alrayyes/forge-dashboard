@@ -31,6 +31,8 @@ type advisoryCache struct {
 	// lists keeps each repo's full list, which the read for the count fills
 	// too, so opening the advisories dialog costs no second read.
 	lists advisorycache.Lists
+	// secrets keeps each repo's open secret scanning alerts, in memory only.
+	secrets advisorycache.Cache[secretEntry]
 }
 
 // AdvisoryCache remembers each repo's advisory answer and list. Share one

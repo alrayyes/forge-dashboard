@@ -703,7 +703,8 @@ paths:
         than the board asks for, with the level it has (`none` or `read`).
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
-        Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+        Optional ones (`workflows`, `vulnerability_alerts`,
+        `secret_scanning_alerts`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -928,7 +929,8 @@ paths:
         OAuth on install. Repository permissions: read and write for
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
-        `vulnerability_alerts` and `metadata`. The suggested `name` is
+        `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+        suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
         `hook_attributes.url` is the board's GitHub webhook address.

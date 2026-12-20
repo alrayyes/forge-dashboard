@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import Branches from '../routes/(app)/+page.svelte';
+import { resetDashboardRead } from './dashboard-read.svelte.js';
+import { resetForgeCapabilities } from './forges.js';
+import { teachShippedForges } from './forges-fixture.js';
+
+// The Main branches page puts "Needs you" above the branches: read with the
+// page, and read again whenever the stream may have missed a change. No server
+// behind it.
+
+const realFetch = window.fetch;
+
+const branch = {
+  forge: 'github',
+  fullName: 'acme/target',
+  url: 'https://example.test/acme/target',
+  branch: 'main',
+  status: 'passed',
+  commit: {
+    sha: 'd98f3c2',
+    subject: 'fix: a change',
+    author: 'somebody',
+    committedAt: new Date().toISOString(),
+  },
+  failingJobs: [],
+  finishedAt: null,
+  durationSeconds: null,
+  runUrl: '',
+  staleSince: null,
+};
+
+const alert = {
+  forge: 'github',
+  fullName: 'acme/target',
+  number: 7,
+  secretType: 'Example API Token',
+  validity: 'active',
+  createdAt: new Date().toISOString(),
+  url: 'https://example.test/acme/target/alerts/7',
+};
+
+let alerts: (typeof alert)[] = [];
+
+beforeEach(async () => {
+  teachShippedForges();
+  await page.viewport(1280, 844);
+  alerts = [alert];
+  window.fetch = ((input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/api/v1/secret-alerts'))
+      return Promise.resolve(Response.json({ alerts }));
+    if (url.includes('/api/v1/main-branches'))
+      return Promise.resolve(
+        Response.json({
+          generatedAt: new Date().toISOString(),
+          forges: [],
+          branches: [branch],
+        }),
+      );
+    return Promise.resolve(new Response('{}', { status: 404 }));
+  }) as typeof fetch;
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  resetForgeCapabilities();
+  localStorage.clear();
+});
+
+test('a leaked secret is above the branches, and nothing says all is well', async () => {
+  await render(Branches);
+
+  await expect
+    .element(page.getByRole('heading', { name: /Needs you/ }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText('Leaked secret in acme/target.'))
+    .toBeVisible();
+  await expect
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
+  expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+test('an alert closed while the tab was away is gone when it is shown again', async () => {
+  await render(Branches);
+  await expect
+    .element(page.getByRole('heading', { name: /Needs you/ }))
+    .toBeVisible();
+
+  alerts = [];
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  await expect.element(page.getByTestId('all-green')).toBeVisible();
+  expect(page.getByRole('heading', { name: /Needs you/ }).query()).toBeNull();
+});

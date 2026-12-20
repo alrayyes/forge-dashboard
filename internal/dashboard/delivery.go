@@ -67,6 +67,9 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
 	}
+	if a.announceSecretAlerts(c.Facts) {
+		return false
+	}
 	if len(c.Facts) == 0 {
 		return false
 	}
@@ -79,6 +82,20 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	listed := slices.ContainsFunc(a.snap.Repos, func(r Repo) bool { return r.Forge == c.Forge && r.FullName == c.Repo })
 
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
+}
+
+// announceSecretAlerts tells subscribers that secret alerts changed, and
+// reports whether facts say nothing else: nothing on the board holds one, so a
+// fetch would move nothing.
+func (a *Aggregator) announceSecretAlerts(facts []Fact) bool {
+	isSecret := func(f Fact) bool { return f.Kind == FactSecretAlert }
+	if !slices.ContainsFunc(facts, isSecret) {
+		return false
+	}
+	a.secretRevision.Add(1)
+	a.Republish()
+
+	return !slices.ContainsFunc(facts, func(f Fact) bool { return !isSecret(f) })
 }
 
 // forget has the sources of f's forge drop what f makes stale.

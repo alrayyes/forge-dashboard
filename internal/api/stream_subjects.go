@@ -89,6 +89,24 @@ type subjectFeed struct {
 	known  map[string]sentSubject
 	board  []byte
 	newest time.Time
+	// secretAlerts is the snapshot's SecretAlertsRevision last written.
+	secretAlerts uint64
+	// sawGitHub says a snapshot of this connection has held a GitHub
+	// repository.
+	sawGitHub bool
+}
+
+// needsYou reports whether a connection that has had its first snapshot is to
+// be told to read what needs the user again, because revision moved or the
+// first GitHub repositories arrived: a read made before them, as after a
+// restart, found nothing to ask about. The event carries no alert: the client
+// asks for them, and only a session gets them.
+func (f *subjectFeed) needsYou(revision uint64, hasGitHub bool) bool {
+	moved := f.primed && (f.secretAlerts != revision || hasGitHub && !f.sawGitHub)
+	f.secretAlerts = revision
+	f.sawGitHub = f.sawGitHub || hasGitHub
+
+	return moved
 }
 
 // stale reports whether a snapshot made at t is older than the newest one this

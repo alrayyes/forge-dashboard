@@ -359,6 +359,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'leaked-secrets-under-needs-you',
+    title: 'Leaked secrets under Needs you',
+    description: 'What the card lists, and what it needs from GitHub.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-advisory-dialog',
     title: 'Read the advisory dialog',
     description: 'The advisories behind a count, and how fresh they are.',
