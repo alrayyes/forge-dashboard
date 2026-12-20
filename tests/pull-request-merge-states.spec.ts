@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import {
-  actionsFooter,
   closeActionsDialog,
   closeMenuItem,
   openActionsDialog,
@@ -176,8 +175,8 @@ test.describe('Merge states on a pull request row', () => {
   }
 
   // A confirmed conflict shows its warning alone on the row (#3770); the
-  // locked Merge and its reason are in the pop-up's footer.
-  test('a conflicting pull request shows the warning, no Merge on the row, and a locked Merge with the reason in the dialog', async ({
+  // pop-up shows the conflict as a red note and has no Merge.
+  test('a conflicting pull request shows the warning, no Merge on the row, and a red note with no Merge in the dialog', async ({
     page,
   }) => {
     await mockDashboard(
@@ -195,12 +194,13 @@ test.describe('Merge states on a pull request row', () => {
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
     const dialog = await openActionsDialog(row);
-    const merge = actionsFooter(dialog).getByRole('button', {
-      name: 'Merge',
-      exact: true,
-    });
-    await expect(merge).toHaveAttribute('aria-disabled', 'true');
-    await expect(merge).toHaveAccessibleDescription(/merge conflict/i);
+    await expect(dialog.locator('.details-conflict')).toBeVisible();
+    await expect(dialog.locator('.details-conflict')).toContainText(
+      'Conflict with',
+    );
+    await expect(
+      dialog.getByRole('button', { name: 'Merge', exact: true }),
+    ).toHaveCount(0);
   });
 
   test('ready: Merge is clickable with no reason shown, and Close is in the dialog beside the Hide items', async ({

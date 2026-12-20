@@ -140,7 +140,9 @@ test.describe('pull request update-branch button', () => {
     ).toHaveCount(0);
     await expect(footer.getByRole('button', { name: 'Retry' })).toHaveCount(0);
     await expect(dialog.locator('.behind-widget')).toHaveCount(0);
-    await expect(dialog).toContainText('Resolve it on the forge');
+    await expect(dialog.locator('.details-conflict')).toBeVisible();
+    await expect(dialog).toContainText('Resolve it on');
+    await expect(dialog).toContainText('tap the repository link above');
     await expect(footer).not.toContainText('Conflicts need fixing by hand');
 
     const results = await new AxeBuilder({ page })

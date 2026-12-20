@@ -1206,7 +1206,7 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page)).not.toContainText('Mergeable');
   });
 
-  test("a confirmed conflict is the pop-up's status block, with no pill", async ({
+  test('a confirmed conflict is a red note in the pop-up, with no pill', async ({
     page,
   }) => {
     await mockDashboard(page, [
@@ -1216,7 +1216,8 @@ test.describe('pull request details dialog', () => {
     await page.goto('/pull-requests.html');
     await trigger(page).click();
     await expect(dialog(page).locator('.merge-pill')).toHaveCount(0);
-    await expect(dialog(page)).toContainText('Merge conflict');
+    await expect(dialog(page).locator('.details-conflict')).toBeVisible();
+    await expect(dialog(page)).toContainText('Conflict with');
   });
 
   for (const [mergeStatus, ci] of [['blocked', 'success']] as const) {

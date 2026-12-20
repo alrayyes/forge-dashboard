@@ -155,21 +155,20 @@ for (const scheme of ['light', 'dark'] as const) {
 
         await expect(dialog.locator('.merge-pill')).toHaveCount(0);
         await expect(dialog.getByText('Out of date')).toHaveCount(0);
-        await expect(dialog.getByText(CONFLICT_NEXT)).toHaveCount(1);
+        // The red note is the one place the conflict is printed, and the
+        // footer holds no Merge to lock.
+        await expect(dialog.locator('.details-conflict')).toBeVisible();
+        await expect(dialog.getByText('Conflict with')).toHaveCount(1);
+        await expect(
+          dialog.getByText('tap the repository link above'),
+        ).toHaveCount(1);
         await expect(
           dialog.getByText('Conflicts need fixing by hand'),
         ).toHaveCount(0);
         await expectNoHoverOnly(dialog);
-
-        // The locked buttons stay, and the printed block is their reason.
-        const merge = actionsFooter(dialog).getByRole('button', {
-          name: 'Merge',
-          exact: true,
-        });
-        await expect(merge).toHaveAttribute('aria-disabled', 'true');
-        await expect(merge).toHaveAccessibleDescription(
-          new RegExp(`Merge conflict.*${CONFLICT_NEXT}`),
-        );
+        await expect(
+          dialog.getByRole('button', { name: 'Merge', exact: true }),
+        ).toHaveCount(0);
         // No update widget on a conflict (#7280).
         await expect(
           dialog.getByRole('button', { name: 'Update branch' }),
