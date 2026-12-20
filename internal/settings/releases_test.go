@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -39,6 +40,49 @@ func TestReleases_AnotherForgejoInstanceForgetsThem(t *testing.T) {
 	reads, err := store.ReleaseReads(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, reads)
+}
+
+// countingReleaseSource is a forge with one repository, whose releases it
+// counts the reads of.
+type countingReleaseSource struct{ reads int }
+
+func (s *countingReleaseSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (s *countingReleaseSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1},
+		Repos:  []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "o/r"}},
+	}
+}
+
+func (s *countingReleaseSource) ReadsReleases() bool { return true }
+
+func (s *countingReleaseSource) ListReleases(context.Context, string, string) ([]dashboard.PublishedRelease, error) {
+	s.reads++
+
+	return []dashboard.PublishedRelease{storedRelease(1, "v1")}, nil
+}
+
+func TestReleases_ARestartReadsNothingAgain(t *testing.T) {
+	t.Parallel()
+	db := openMigratedDB(t)
+	cipher, err := settings.NewCipher(randomKey(t))
+	require.NoError(t, err)
+	source := &countingReleaseSource{}
+	var store *settings.Store
+	for range 2 {
+		store = settings.NewStore(db, cipher)
+		require.NoError(t, store.Init(t.Context()))
+		agg := dashboard.NewAggregator([]dashboard.Source{source})
+		agg.Refresh(t.Context())
+		agg.BackfillReleases(t.Context(), store)
+	}
+
+	got, err := store.Releases(t.Context())
+
+	require.NoError(t, err)
+	assert.Len(t, got, 1)
+	assert.Equal(t, 1, source.reads)
 }
 
 func TestReleases_AFirstReadIsKeptAndRecorded(t *testing.T) {

@@ -140,6 +140,51 @@ func TestReleasesList_ReportsEachForgeAndWhenItWasRead(t *testing.T) {
 	assert.False(t, list.Filling)
 }
 
+func TestReleasesList_IsFillingWhileATrackedRepositoryIsUnread(t *testing.T) {
+	t.Parallel()
+
+	// No backfill runs here, as before it starts or while it is held back.
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, &releaseListSource{})
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+
+	require.Eventually(t, func() bool {
+		list := listReleasesOver(t, srvURL, cookie, "")
+
+		return len(list.Forges) == 1 && list.Filling
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+// unreachableSource is a forge that doesn't answer.
+type unreachableSource struct{ releaseListSource }
+
+func (s *unreachableSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Error: "down"}}
+}
+
+func TestReleasesList_AForgeThatCannotBeReadKeepsItsListAndSaysSince(t *testing.T) {
+	t.Parallel()
+
+	readAt := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, &unreachableSource{}, func(d *api.Deps) {
+		require.NoError(t, d.SettingsStore.StartReleaseRead(t.Context(), dashboard.ForgeGitHub, "o/r"))
+		require.NoError(t, d.SettingsStore.SaveReleaseRead(t.Context(), dashboard.ForgeGitHub, "o/r",
+			[]dashboard.PublishedRelease{{Forge: dashboard.ForgeGitHub, Repo: "o/r", ID: 1, Tag: "v1.0.0", PublishedAt: readAt}}, readAt))
+	})
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	var list listedReleases
+	require.Eventually(t, func() bool {
+		list = listReleasesOver(t, srvURL, cookie, "")
+
+		return len(list.Forges) == 1 && !list.Forges[0].Readable
+	}, 5*time.Second, 10*time.Millisecond)
+
+	assert.Equal(t, []string{"v1.0.0"}, list.tags())
+	require.NotNil(t, list.Forges[0].LastReadAt)
+	assert.Equal(t, readAt, list.Forges[0].LastReadAt.UTC())
+}
+
 func TestReleasesList_LeavesOutARepositoryIgnoredForPullRequests(t *testing.T) {
 	t.Parallel()
 

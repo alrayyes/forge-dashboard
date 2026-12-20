@@ -151,7 +151,8 @@ func (a *Aggregator) RunReleaseBackfill(ctx context.Context, store ReleaseStore,
 		next := interval
 		if a.BackfillReleases(ctx, store) > 0 {
 			next = min(wait, interval)
-			wait *= 2
+			// Capped, or enough failing passes overflow it into no wait.
+			wait = min(next*2, interval)
 		} else {
 			wait = time.Minute
 		}

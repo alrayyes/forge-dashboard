@@ -156,9 +156,12 @@ func resolveReleasesFor(ctx context.Context, deps Deps, query dashboard.ReleaseQ
 				snapshot := deps.Service.Get()
 				shown := shownRepos(snapshot, ignored)
 				releases = slices.DeleteFunc(releases, func(r dashboard.PublishedRelease) bool { return !shown(r.Forge, r.Repo) })
-				forges, filling := releaseForges(snapshot, reads, shown)
 
-				return releasesReply{ReleasePage: dashboard.QueryReleases(releases, query), Forges: forges, Filling: filling}, nil
+				return releasesReply{
+					ReleasePage: dashboard.QueryReleases(releases, query),
+					Forges:      releaseForges(snapshot, reads, shown),
+					Filling:     releasesFilling(snapshot, reads, shown),
+				}, nil
 			}
 		}
 	}
@@ -194,7 +197,7 @@ func shownRepos(snapshot dashboard.Snapshot, ignored map[string]settings.IgnoreS
 	}
 }
 
-func releaseForges(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, shown func(dashboard.Forge, string) bool) ([]releaseForge, bool) {
+func releaseForges(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, shown func(dashboard.Forge, string) bool) []releaseForge {
 	byForge := map[dashboard.Forge]*releaseForge{}
 	entry := func(forge dashboard.Forge) *releaseForge {
 		if byForge[forge] == nil {
@@ -210,11 +213,9 @@ func releaseForges(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, s
 			entry(h.Forge)
 		}
 	}
-	filling := false
 	for _, read := range reads {
 		if shown(read.Forge, read.Repo) {
 			entry(read.Forge).note(read)
-			filling = filling || (read.ReadAt.IsZero() && !read.Failed)
 		}
 	}
 
@@ -225,7 +226,22 @@ func releaseForges(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, s
 		}
 	}
 
-	return forges, filling
+	return forges
+}
+
+// releasesFilling says whether a repository may still have releases the list
+// lacks: a forge hasn't said what it holds yet, or a repository it lists was
+// never read. A failed one doesn't count: its forge says it can't be read.
+func releasesFilling(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, shown func(dashboard.Forge, string) bool) bool {
+	settled := map[string]bool{}
+	for _, read := range reads {
+		settled[settings.WebhookDeliveryKey(string(read.Forge), read.Repo)] = read.Failed || !read.ReadAt.IsZero()
+	}
+
+	return slices.ContainsFunc(snapshot.Forges, func(h dashboard.ForgeHealth) bool { return h.Starting }) ||
+		slices.ContainsFunc(snapshot.Repos, func(r dashboard.Repo) bool {
+			return shown(r.Forge, r.FullName) && !settled[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)]
+		})
 }
 
 // applyReleaseDelivery puts what a release delivery says into the stored list.
