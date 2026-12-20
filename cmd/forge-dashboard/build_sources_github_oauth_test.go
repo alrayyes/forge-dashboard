@@ -192,7 +192,7 @@ func TestBuildSources_AnInstallationReadsOnlyTheReposTheLinkedAccountCanRead(t *
 	f := newLinkedGitHub(t)
 	conn := f.link(t, time.Now().Add(time.Hour))
 
-	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42}})
+	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubAppInstallationIDs: []int64{42}})
 	require.Len(t, sources, 1)
 	result := sources[0].Fetch(t.Context())
 
@@ -205,7 +205,7 @@ func TestBuildSources_AnInstallationWithNoLinkedAccountReadsEveryRepoItSees(t *t
 	conn := f.link(t, time.Now().Add(time.Hour))
 	require.NoError(t, conn.Disconnect(t.Context()))
 
-	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42}})
+	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubAppInstallationIDs: []int64{42}})
 	require.Len(t, sources, 1)
 	result := sources[0].Fetch(t.Context())
 
@@ -217,7 +217,7 @@ func TestBuildSources_AnInstallationWithNoLinkedAccountReadsEveryRepoItSees(t *t
 func appSource(t *testing.T, conn *oauth.GitHub, token string) dashboard.Source {
 	t.Helper()
 
-	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubToken: token, GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42}})
+	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubToken: token, GitHubAppInstallationIDs: []int64{42}})
 	require.Len(t, sources, 1)
 
 	return sources[0]

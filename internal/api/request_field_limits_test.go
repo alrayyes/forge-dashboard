@@ -101,7 +101,6 @@ func TestRequestFields_AStringOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 		"github token":     {http.MethodPut, "/api/v1/settings", `{"githubToken":"` + over("SettingsRequest", "githubToken") + `"}`, "githubToken", true},
 		"github username":  {http.MethodPut, "/api/v1/settings", `{"githubUsername":"` + over("SettingsRequest", "githubUsername") + `"}`, "githubUsername", true},
 		"forgejo url":      {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"` + over("SettingsRequest", "forgejoUrl") + `"}`, "forgejoUrl", true},
-		"forgejo token":    {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoToken":"` + over("SettingsRequest", "forgejoToken") + `"}`, "forgejoToken", true},
 		"forgejo username": {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoUsername":"` + over("SettingsRequest", "forgejoUsername") + `"}`, "forgejoUsername", true},
 		"rebase label":     {http.MethodPut, "/api/v1/settings", `{"renovateRebaseLabel":"` + over("SettingsRequest", "renovateRebaseLabel") + `"}`, "renovateRebaseLabel", true},
 		"bot rebase label": {http.MethodPut, "/api/v1/settings", `{"botRebaseLabel":"` + over("SettingsRequest", "botRebaseLabel") + `"}`, "botRebaseLabel", true},
@@ -139,14 +138,8 @@ func TestRequestFields_ANumberOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 	srv := newTestServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	installation := requestSchema(t, "SettingsRequest").Properties["githubAppInstallationId"].Value
-	require.NotNil(t, installation.Max)
 	number := requestSchema(t, "PullRequestActionRequest").Properties["number"].Value
 	require.NotNil(t, number.Max)
-
-	overInstallation := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":`+formatBound(*installation.Max+1)+`}`, cookie)
-	defer func() { _ = overInstallation.Body.Close() }()
-	overField(t, overInstallation, "githubAppInstallationId")
 
 	overNumber := doJSON(t, http.MethodPost, srv.URL+"/api/v1/pull-requests/merge", `{"forge":"github","fullName":"o/r","number":`+formatBound(*number.Max+1)+`}`, cookie)
 	defer func() { _ = overNumber.Body.Close() }()

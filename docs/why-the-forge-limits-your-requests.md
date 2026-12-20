@@ -27,18 +27,18 @@ apply to GitHub only.
 
 ## Why a budget runs out
 
-- **A shared credential.** A personal access token acts as your GitHub account,
-  so its budget is the account's. Your own `gh` use, other tools, scripts and CI
+- **A shared credential.** A linked account acts as your GitHub account, so its
+  budget is the account's. Your own `gh` use, other tools, scripts and CI
   spend the same budget.
 - **Many tracked repositories.** One GraphQL query returns every repository with
   its pull requests, issues and CI status, and a bigger answer costs more.
 - **Refreshing often.** Each full refresh spends budget. `REFRESH_INTERVAL` sets
   how often it runs. While every tracked repository has a healthy webhook, the
   wait is four times longer.
-- **No token at all.** Without a credential GitHub counts requests per address,
+- **Only a username.** Without a credential GitHub counts requests per address,
   and allows only 60 an hour. That suits a few repositories at most.
 
-A GitHub App installation has a budget of its own, apart from your tokens and
+A GitHub App installation has a budget of its own, apart from your account and
 other tools, so the polling, the largest cost, no longer draws on a shared one.
 See [Create a GitHub App from Settings](create-a-github-app-from-settings.md).
 

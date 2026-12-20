@@ -13,12 +13,11 @@ const settings = {
   githubOAuthConnected: true,
   githubLogin: 'octo-demo',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 };
 
 const facts = {
@@ -102,7 +101,7 @@ test('waiting for an owner: the step says so, with no warning and no install lin
 const installed = { id: 1, accountLogin: 'octo-org', saved: true };
 const noList = [
   ['sign-in not set up', { githubOAuthConfigured: false }, {}, {}],
-  ['an installation ID in use', { githubAppInstallationId: 7 }, {}, {}],
+  ['a saved installation', { githubAppInstalled: true }, {}, {}],
   ['installations unreadable', {}, { installationsUnavailable: true }, {}],
   ['setup details failed', {}, {}, { factsFailed: true }],
   ['came back unreadable', {}, {}, { installationsUnreadable: true }],
@@ -162,8 +161,7 @@ test('not connected: sign in is the next step, with Connect GitHub as the solid 
 
 const noListSignedOut = [
   ['sign-in not set up', { githubOAuthConfigured: false }],
-  ['a token saved', { githubTokenSet: true }],
-  ['an installation ID in use', { githubAppInstallationId: 7 }],
+  ['a saved installation', { githubAppInstalled: true }],
 ] as const;
 
 for (const [name, over] of noListSignedOut) {
@@ -179,8 +177,16 @@ for (const [name, over] of noListSignedOut) {
   });
 }
 
-test('an installation ID in use keeps the plain install link', async () => {
-  const screen = await card({ githubAppInstallationId: 7 });
+test('a saved token does not hide the steps: nothing reads with it', async () => {
+  const screen = await card({ ...signedOut, githubTokenSet: true });
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Setup, step 2 of 3' }))
+    .toBeVisible();
+});
+
+test('a saved installation keeps the plain install link', async () => {
+  const screen = await card({ githubAppInstalled: true });
 
   await expect
     .element(screen.getByRole('link', { name: 'Install the app' }))

@@ -1,5 +1,30 @@
 # Changelog
 
+## [19.0.0](https://github.com/alrayyes/forge-dashboard/compare/v18.91.0...v19.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **settings:** PUT /api/v1/settings no longer accepts forgejoToken, githubAppInstallationId or previousGithubAppInstallationId, and GET no longer reports them. A saved GitHub token no longer reads anything and only posts Dependabot commands. If you connected with a pasted Forgejo token, GitHub token or installation ID, sign in under Settings, Connections after upgrading.
+
+### Features
+
+* **settings:** remove pasted forge credentials ([#8076](https://github.com/alrayyes/forge-dashboard/issues/8076)) ([59965ef](https://github.com/alrayyes/forge-dashboard/commit/59965ef02c57bc0bc6794a8cedd2749fdc223f94))
+
+## [18.91.0](https://github.com/alrayyes/forge-dashboard/compare/v18.90.0...v18.91.0) (2026-12-20)
+
+
+### Features
+
+* **web:** grow and count up the other Insights charts ([#8075](https://github.com/alrayyes/forge-dashboard/issues/8075)) ([0def170](https://github.com/alrayyes/forge-dashboard/commit/0def170b0cb30dac4e257b3c4cd99eb12ea8df93))
+
+## [18.90.0](https://github.com/alrayyes/forge-dashboard/compare/v18.89.0...v18.90.0) (2026-12-20)
+
+
+### Features
+
+* **web:** shorten long pagers with an ellipsis ([#8070](https://github.com/alrayyes/forge-dashboard/issues/8070)) ([c0da691](https://github.com/alrayyes/forge-dashboard/commit/c0da691943a6e0821a21115ac5191d6ec1aa9b61))
+
 ## [18.89.0](https://github.com/alrayyes/forge-dashboard/compare/v18.88.0...v18.89.0) (2026-12-20)
 
 

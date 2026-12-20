@@ -428,13 +428,8 @@ read per lock file, counted under the `advisories` kind of the forge request sta
 
 GitHub answers 403 or 404 when the credential can't read a repo's Dependabot
 alerts, or alerts are off for it. The API and MCP tools still report that as
-`unknown`, never zero. To read them, the credential needs one of:
+`unknown`, never zero. To read them, the credential needs:
 
-- a fine-grained personal access token with **`Dependabot alerts: Read-only`**
-  (a repository permission);
-- a classic token with the `repo` scope (which includes `security_events`), or
-  `security_events` alone; `public_repo` is enough if every tracked repo is
-  public;
 - a GitHub App with **`Dependabot alerts: Read-only`**. On an App that is already
   installed, GitHub holds a new permission until the owner accepts it: open the
   installation's page and accept the request, or the App keeps its old
@@ -509,8 +504,8 @@ cheaply:
   they add no request, and neither does the latest release, which rides the same
   query. GitHub leaves drafts and pre-releases out of it, so a repository with
   only drafts or pre-releases has none. A `release` [webhook](../which-events-the-webhook-listens-for.md)
-  delivery refreshes the row. All of this covers a personal access
-  token and a GitHub App. The query reads the first 50 checks of the commit.
+  delivery refreshes the row. All of this covers a linked account
+  and a GitHub App. The query reads the first 50 checks of the commit.
   Each says which workflow run and attempt it belongs to, so the row's `runs`
   group them the way Forgejo's do. A check of another app, or a legacy commit
   status, belongs to no run. GitHub reports no start or end for a run, so a

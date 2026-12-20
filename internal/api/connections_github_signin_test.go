@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"sync/atomic"
@@ -247,21 +246,6 @@ func TestSetup_AnInstallationListedSinceTheSignIn_IsSavedOnce(t *testing.T) {
 	}
 }
 
-// The form sends back the ID it shows with every save, so one a read adds must
-// not take its place.
-func TestSetup_ANewlyListedInstallation_LeavesTheFirstOneFirst(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.gh.lists(0, ghInstallation(200, "acme-org"))
-	c.signIn(t, "setup")
-	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"))
-
-	c.setupSaved(t)
-
-	assert.Equal(t, int64(200), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
-}
-
 func TestSetup_ANewlyListedSuspendedInstallation_IsSavedAsSuspended(t *testing.T) {
 	t.Parallel()
 
@@ -277,69 +261,45 @@ func TestSetup_ANewlyListedSuspendedInstallation_IsSavedAsSuspended(t *testing.T
 	assert.Equal(t, []installationRow{{ID: 100, Login: "octocat", Status: "suspended", Enabled: false}}, c.savedInstallations(t))
 }
 
-// removals are the ways a saved installation is taken away here.
-var removals = map[string]func(*testing.T, *ghConnFixture){
-	"cleared in Settings": func(t *testing.T, c *ghConnFixture) {
-		t.Helper()
-		status, _ := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0,"previousGithubAppInstallationId":100}`, c.cookie)
-		require.Equal(t, http.StatusOK, status)
-	},
-	"replaced in Settings": func(t *testing.T, c *ghConnFixture) {
-		t.Helper()
-		status, _ := putSettings(t, c.srv.URL, `{"githubAppInstallationId":200,"previousGithubAppInstallationId":100}`, c.cookie)
-		require.Equal(t, http.StatusOK, status)
-	},
-	"deleted on GitHub": func(t *testing.T, c *ghConnFixture) {
-		t.Helper()
-		require.NoError(t, c.store.RemoveInstallation(t.Context(), 100))
-	},
+// removeOnGitHub takes a saved installation away as GitHub's webhook does.
+func removeOnGitHub(t *testing.T, c *ghConnFixture) {
+	t.Helper()
+	require.NoError(t, c.store.RemoveInstallation(t.Context(), 100))
 }
 
 func TestSetup_ARemovedInstallation_StaysRemoved(t *testing.T) {
 	t.Parallel()
 
-	for name, remove := range removals {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	c := newGHConnFixture(t, true)
+	c.signIn(t, "setup")
+	removeOnGitHub(t, c)
+	builds := c.builds.Load()
 
-			c := newGHConnFixture(t, true)
-			c.signIn(t, "setup")
-			remove(t, c)
-			builds := c.builds.Load()
+	saved, _ := c.setupSaved(t)
 
-			saved, _ := c.setupSaved(t)
+	assert.Equal(t, []bool{false, true}, saved)
+	assert.Equal(t, builds, c.builds.Load())
 
-			assert.Equal(t, []bool{false, true}, saved)
-			assert.Equal(t, builds, c.builds.Load())
-
-			c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"), ghInstallation(300, "octo-org"))
-			saved, _ = c.setupSaved(t)
-			assert.Equal(t, []bool{false, true, true}, saved, "a new one is still saved")
-		})
-	}
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghInstallation(200, "acme-org"), ghInstallation(300, "octo-org"))
+	saved, _ = c.setupSaved(t)
+	assert.Equal(t, []bool{false, true, true}, saved, "a new one is still saved")
 }
 
 // The Setup URL saves an installation without a setup read ever having listed it.
 func TestSetup_AnInstallationRemovedBeforeAnyReadListedIt_StaysRemoved(t *testing.T) {
 	t.Parallel()
 
-	for name, remove := range removals {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	// Settings takes a new ID only where the App is configured.
+	c := newGHConnFixture(t, true, func(d *api.Deps) { d.GitHubAppConfigured = true })
+	c.gh.lists(0)
+	c.signIn(t, "setup")
+	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
+	removeOnGitHub(t, c)
+	c.gh.lists(0, ghInstallation(100, "octocat"))
 
-			// Settings takes a new ID only where the App is configured.
-			c := newGHConnFixture(t, true, func(d *api.Deps) { d.GitHubAppConfigured = true })
-			c.gh.lists(0)
-			c.signIn(t, "setup")
-			require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
-			remove(t, c)
-			c.gh.lists(0, ghInstallation(100, "octocat"))
+	saved, _ := c.setupSaved(t)
 
-			saved, _ := c.setupSaved(t)
-
-			assert.Equal(t, []bool{false}, saved)
-		})
-	}
+	assert.Equal(t, []bool{false}, saved)
 }
 
 // A database from a release that recorded no listing holds known IDs with
@@ -379,7 +339,7 @@ func TestSetup_ARemovalWhileAReadListsInstallations_Wins(t *testing.T) {
 
 	read := send(t, authed(t, http.MethodGet, c.srv.URL+"/api/v1/setup", c.cookie))
 	entered(t, h, read)
-	removals["cleared in Settings"](t, c)
+	removeOnGitHub(t, c)
 	h.letGo()
 	<-read
 
@@ -392,7 +352,7 @@ func TestSetup_AfterADisconnectAndASignIn_ANewInstallationIsStillSaved(t *testin
 
 	c := newGHConnFixture(t, true)
 	c.signIn(t, "setup")
-	removals["cleared in Settings"](t, c)
+	removeOnGitHub(t, c)
 	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
 	c.gh.lists(0, ghInstallation(100, "octocat"))
 	c.signIn(t, "setup")
@@ -459,24 +419,6 @@ func TestGitHubSignIn_BeforeAnySettingsAreSaved_TheBoardAndSettingsSeeTheInstall
 	built := c.built.Load()
 	require.NotNil(t, built)
 	assert.Equal(t, []int64{100, 200}, built.GitHubAppInstallationIDs)
-	assert.Equal(t, int64(100), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
-}
-
-// A server with no App key can't read with an installation, but a sign-in can
-// still have saved one. The Settings form sends it back with every save.
-func TestSettingsPut_TheSavedInstallationIDSentBackWithoutAServerApp_IsAccepted(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.signIn(t, "setup")
-
-	same := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":100}`, c.cookie)
-	defer func() { _ = same.Body.Close() }()
-	assert.Equal(t, http.StatusOK, same.StatusCode, connBodyText(t, same))
-
-	other := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubAppInstallationId":42}`, c.cookie)
-	defer func() { _ = other.Body.Close() }()
-	assert.Equal(t, http.StatusBadRequest, other.StatusCode)
 }
 
 // A save that changes a connection rebuilds the sources, and the form sends only
@@ -605,42 +547,4 @@ func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) 
 	<-read
 
 	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 5*time.Second, 10*time.Millisecond)
-}
-
-// clearFirstInstallation signs in to an account with two installations, clears
-// the saved ID, and answers the response to that save.
-func clearFirstInstallation(t *testing.T) (*ghConnFixture, map[string]any) {
-	t.Helper()
-
-	c := newGHConnFixture(t, true)
-	c.signIn(t, "settings")
-	require.Equal(t, int64(100), getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID)
-	status, body := putSettings(t, c.srv.URL, `{"githubAppInstallationId":0,"previousGithubAppInstallationId":100}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	return c, body
-}
-
-func TestSettingsPut_ClearingTheInstallationID_AnswersTheOneStillSaved(t *testing.T) {
-	t.Parallel()
-
-	c, body := clearFirstInstallation(t)
-
-	next := getSettings(t, c.srv.URL, c.cookie).GitHubAppInstallationID
-	require.Equal(t, int64(200), next)
-	assert.EqualValues(t, next, body["githubAppInstallationId"])
-}
-
-func TestSettingsPut_SendingBackTheAnsweredInstallationID_RemovesNoOther(t *testing.T) {
-	t.Parallel()
-
-	c, body := clearFirstInstallation(t)
-
-	status, _ := putSettings(t, c.srv.URL,
-		fmt.Sprintf(`{"githubAppInstallationId":%v,"renovateRebaseLabel":"redo"}`, body["githubAppInstallationId"]), c.cookie)
-
-	require.Equal(t, http.StatusOK, status)
-	assert.Equal(t, []installationRow{
-		{ID: 200, Login: "acme-org", Status: "connected", Enabled: true},
-	}, c.savedInstallations(t))
 }

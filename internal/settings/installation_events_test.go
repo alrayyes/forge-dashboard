@@ -23,25 +23,11 @@ func TestStore_RemoveInstallation_DropsTheRowAndKeepsTheOthers(t *testing.T) {
 	assert.Equal(t, int64(2), got[0].ID)
 }
 
-func TestStore_RemoveInstallation_TheSavedLegacyID_IsNotReadAgain(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
-
-	require.NoError(t, store.RemoveInstallation(t.Context(), 9))
-
-	c, err := store.Get(t.Context())
-	require.NoError(t, err)
-	assert.Zero(t, c.GitHubAppInstallationID)
-	assert.Empty(t, c.GitHubAppInstallationIDs)
-}
-
 func TestStore_SetInstallationSuspended_DisablesReadsUntilItIsLifted(t *testing.T) {
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 9}))
 	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 5, AccountLogin: "alice"}))
 
 	require.NoError(t, store.SetInstallationSuspended(t.Context(), 9, true))
@@ -67,13 +53,13 @@ func TestStore_SetInstallationSuspended_TheOnlyOne_LeavesNothingToRead(t *testin
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 9}))
 
 	require.NoError(t, store.SetInstallationSuspended(t.Context(), 9, true))
 
 	c, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, c.GitHubAppInstallationIDs, "the saved column must not bring a suspended installation back")
+	assert.Empty(t, c.GitHubAppInstallationIDs, "a suspended installation is not read")
 }
 
 func TestStore_SaveInstallation_AKnownSuspendedRow_StaysSuspended(t *testing.T) {

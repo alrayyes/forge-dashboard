@@ -198,7 +198,7 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         ...(conclusion ? { conclusion } : {}),
         url: `https://example.com/r/${name}`,
       });
-      await serveChecks(page, () => [
+      const checks = await serveChecks(page, () => [
         job('a', 'completed', 'success'),
         job('b', 'in_progress'),
         job('c', 'in_progress'),
@@ -208,6 +208,11 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       await page.goto('/issues.html');
       const word = issuePill(page, 1).locator('.sr-only');
       await expect(word).toHaveText('Running');
+      // The snapshot says Running before the page has watched the pull
+      // request. A list pushed before the first listing has landed is dropped,
+      // or overwritten by that listing.
+      await expect.poll(() => checks.asked.map((s) => s.number)).toContain(12);
+      await checks.idle();
 
       await pushChecks(page, subject, [
         job('a', 'completed', 'success'),

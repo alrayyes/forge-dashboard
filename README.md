@@ -9,7 +9,7 @@
 A dashboard of open pull requests, issues, and CI status across
 every repository you have write access to on **GitHub** and a **Forgejo**
 instance — one page instead of two forge UIs. It has passwordless login
-and settings-managed tokens.
+and you connect each forge by signing in.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
 on the setup page the board sends you to
 ([set up your board](docs/set-up-your-board.md)). Settings keeps the
-other credential options. On the next run, export the same key again:
+other options. On the next run, export the same key again:
 a new one can't decrypt the credentials saved in the volume. The full command
 with hardening flags, building from source and the health check are in
 [Running it](docs/running.md).
@@ -51,8 +51,9 @@ The pages:
   output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
   step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
-  commenting if you like. Group by milestone for each one's progress and due
-  date, overdue first.
+  commenting if you like. A Forgejo issue with a due date says when, or since
+  when it's overdue. Group by milestone for each one's progress and due date,
+  overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
@@ -62,9 +63,9 @@ The pages:
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
 - **Insights**. Charts of CI state, the busiest repos, how long issues take to
-  close, how many close each day and API rate limits. Time to close and Closed
-  per day grow their bars and count their numbers up, unless your device asks
-  for reduced motion.
+  close, how many close each day and API rate limits. All but the rate limits
+  grow their bars and count their numbers up, unless your device asks for
+  reduced motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
   who asked for each. Filter by action, outcome, target, who asked and time; each

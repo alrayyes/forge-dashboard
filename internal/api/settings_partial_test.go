@@ -16,7 +16,7 @@ import (
 )
 
 const everySetting = `{"githubToken":"ghp_one","githubUsername":"octocat",` +
-	`"forgejoUrl":"https://git.example.com","forgejoToken":"fj_one","forgejoUsername":"alice",` +
+	`"forgejoUrl":"https://git.example.com","forgejoUsername":"alice",` +
 	`"renovateRebaseLabel":"again","renovateAuthors":["mend-bot"],` +
 	`"hideDependencyDashboard":true,"ignoredTitles":["^Weekly"]}`
 
@@ -78,7 +78,7 @@ func TestSettingsPut_AnEmptyValueClearsOnlyThatField(t *testing.T) {
 	}
 }
 
-// The rule that a Forgejo token needs a URL is about what is saved afterwards.
+// The rule that a Forgejo username needs a URL is about what is saved afterwards.
 func TestSettingsPut_EmptyingTheForgejoURLAlone_IsStillRefused(t *testing.T) {
 	t.Parallel()
 
@@ -91,18 +91,6 @@ func TestSettingsPut_EmptyingTheForgejoURLAlone_IsStillRefused(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Equal(t, "forgejoUrl", body["field"])
-}
-
-func TestSettingsPut_AnOmittedInstallationID_RemovesNothing(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.signIn(t, "settings")
-
-	status, _ := putSettings(t, c.srv.URL, `{"previousGithubAppInstallationId":100}`, c.cookie)
-
-	require.Equal(t, http.StatusOK, status)
-	assert.Equal(t, []installationRow{row100, row200}, c.savedInstallations(t))
 }
 
 // buildCounter is a server that counts how often the sources are built.
@@ -136,7 +124,6 @@ func TestSettingsPut_RebuildsTheSourcesOnlyWhenAConnectionChanges(t *testing.T) 
 		"github token":        {`{"githubToken":"ghp_two"}`, 1},
 		"github username":     {`{"githubUsername":"hubot"}`, 1},
 		"forgejo url":         {`{"forgejoUrl":"https://other.example.com"}`, 1},
-		"forgejo token":       {`{"forgejoToken":"fj_two"}`, 1},
 		"forgejo username":    {`{"forgejoUsername":"bob"}`, 1},
 		"an emptied username": {`{"githubUsername":""}`, 1},
 	} {
@@ -205,19 +192,4 @@ func TestSettingsPut_TellsAnOpenStreamAboutAChangedChoice(t *testing.T) {
 			t.Fatal("no board event with the saved choice")
 		}
 	}
-}
-
-func TestSettingsPut_RemovingAnInstallation_RebuildsTheSources(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.signIn(t, "settings")
-	c.built.Store(nil) // so only the save's build is looked at
-
-	status, _ := putSettings(t, c.srv.URL, `{"previousGithubAppInstallationId":100,"githubAppInstallationId":0}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	built := c.built.Load()
-	require.NotNil(t, built)
-	assert.Equal(t, []int64{200}, built.GitHubAppInstallationIDs)
 }

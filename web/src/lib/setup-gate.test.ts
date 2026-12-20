@@ -33,7 +33,7 @@ function answering(setup: unknown, settings: unknown = {}, ok = true) {
 }
 
 describe('boardNeedsSetup', () => {
-  test('nothing linked and no saved token: yes', async () => {
+  test('nothing linked or saved: yes', async () => {
     expect(await boardNeedsSetup(answering(unlinked))).toBe(true);
   });
 
@@ -45,14 +45,15 @@ describe('boardNeedsSetup', () => {
     expect(await boardNeedsSetup(answering(linked))).toBe(false);
   });
 
-  test('a token saved before the OAuth sign-in keeps its owner out of setup', async () => {
+  test('a token on its own reads nothing, so it goes to setup', async () => {
     expect(
-      await boardNeedsSetup(answering(unlinked, { forgejoTokenSet: true })),
-    ).toBe(false);
+      await boardNeedsSetup(answering(unlinked, { githubTokenSet: true })),
+    ).toBe(true);
+  });
+
+  test('an installation saved before the OAuth sign-in keeps its owner out of setup', async () => {
     expect(
-      await boardNeedsSetup(
-        answering(unlinked, { githubAppInstallationId: 7 }),
-      ),
+      await boardNeedsSetup(answering(unlinked, { githubAppInstalled: true })),
     ).toBe(false);
   });
 

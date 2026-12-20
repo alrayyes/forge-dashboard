@@ -287,11 +287,11 @@ func TestSignIn_UnreadableSettingsUseTheAttemptUp(t *testing.T) {
 		`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status, "%v", out)
 	query := "code=good-code&state=" + consent(t, c.forge, out)
-	exec(t, c, `UPDATE settings SET forgejo_token = 'not-encrypted'`)
+	exec(t, c, `UPDATE settings SET github_token = 'not-encrypted'`)
 
 	first := c.callback(t, query)
 	defer func() { _ = first.Body.Close() }()
-	exec(t, c, `UPDATE settings SET forgejo_token = ''`)
+	exec(t, c, `UPDATE settings SET github_token = ''`)
 	second := c.callback(t, query)
 	defer func() { _ = second.Body.Close() }()
 

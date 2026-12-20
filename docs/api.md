@@ -105,10 +105,11 @@ it exposes and how it authenticates. To connect it to an AI client, see
 
 ## Versioning
 
-The major version is in the path: every operation lives under `/api/v1`. A
-breaking change ships as `/api/v2` beside it, never in place. `info.version` in
-`api/openapi.yaml` is the contract's own version number, and its major matches
-the path.
+Every operation lives under `/api/v1`. A breaking change (a removed or renamed
+field, route or status, a tighter rule) may go into `/api/v1` in place, and the
+commit that makes it is marked with `!`, so the release notes name it.
+`info.version` in `api/openapi.yaml` is the contract's own version number,
+separate from the `v1` in the path.
 
 Three things stay outside the version because something else holds their
 address: `/healthz` and `/readyz`, the forges' webhook routes under

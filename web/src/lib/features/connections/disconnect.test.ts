@@ -4,10 +4,9 @@ import { disconnect, follow, recheck, savedFields } from './disconnect';
 const linked = {
   githubOAuthConnected: true,
   githubTokenSet: true,
-  githubAppInstallationId: 7,
+  githubAppInstalled: true,
   githubUsername: 'octo-demo',
   forgejoOAuthConnected: true,
-  forgejoTokenSet: true,
   forgejoUsername: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
@@ -16,14 +15,13 @@ const githubGone = {
   ...linked,
   githubOAuthConnected: false,
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
 };
 
 const forgejoGone = {
   ...linked,
   forgejoOAuthConnected: false,
-  forgejoTokenSet: false,
   forgejoUsername: '',
   forgejoUrl: '',
 };
@@ -197,7 +195,7 @@ describe('recheck', () => {
   });
 
   test('names each doubted forge that changed, partly or wholly', async () => {
-    const now = { ...githubGone, forgejoTokenSet: false };
+    const now = { ...githubGone, forgejoUsername: '' };
     expect(await recheck(both, linked, read(now))).toEqual({
       kind: 'changed',
       settings: now,
@@ -212,15 +210,12 @@ describe('follow', () => {
     const neither = {
       ...githubGone,
       forgejoOAuthConnected: false,
-      forgejoTokenSet: false,
       forgejoUsername: '',
       forgejoUrl: '',
     };
     expect(follow(linked, neither, [], 'github').fields).toEqual({
       githubToken: '',
       githubUsername: '',
-      githubAppInstallationId: '',
-      forgejoToken: '',
       forgejoUsername: '',
       forgejoUrl: '',
     });
@@ -255,7 +250,7 @@ describe('two forges', () => {
   type Answer = 'done' | 'lost' | 'refused';
   const gone = { github: githubGone, forgejo: forgejoGone };
   const keys = {
-    github: ['githubUsername', 'githubAppInstallationId'],
+    github: ['githubUsername'],
     forgejo: ['forgejoUsername', 'forgejoUrl'],
   } as const;
 
@@ -269,7 +264,6 @@ describe('two forges', () => {
       late: [] as [number, Name][],
       form: {
         githubUsername: linked.githubUsername,
-        githubAppInstallationId: String(linked.githubAppInstallationId),
         forgejoUsername: linked.forgejoUsername,
         forgejoUrl: linked.forgejoUrl,
       } as Record<string, unknown>,
@@ -391,10 +385,8 @@ describe('savedFields', () => {
     expect(savedFields('github', true, linked, githubGone)).toEqual({
       githubToken: '',
       githubUsername: '',
-      githubAppInstallationId: '',
     });
     expect(savedFields('forgejo', true, linked, forgejoGone)).toEqual({
-      forgejoToken: '',
       forgejoUsername: '',
       forgejoUrl: '',
     });

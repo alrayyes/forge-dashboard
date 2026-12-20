@@ -29,7 +29,7 @@ heading and a state in words:
 
 - **Not reachable**: nothing answered.
 - **Degraded**: the forge answered with a server error.
-- **Token rejected**: the forge refused the saved token.
+- **Token rejected**: the forge refused the sign-in.
 - **Wrong URL**: the forge's address in Settings is wrong.
 - **Sign-in expired**: your sign-in with the forge has run out or was revoked.
 

@@ -119,18 +119,17 @@ func deleteConnection(t *testing.T, srv *httptest.Server, cookie *http.Cookie, f
 	return resp.StatusCode
 }
 
-func TestConnectionsDelete_WithOnlyAPastedToken_RemovesIt(t *testing.T) {
+func TestConnectionsDelete_WithOnlyAUsername_RemovesIt(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
 	status, _ := putSettings(t, c.srv.URL,
-		`{"forgejoUrl":"https://git.example.com","forgejoToken":"pasted","forgejoUsername":"alice"}`, c.cookie)
+		`{"forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	require.Equal(t, http.StatusNoContent, c.disconnect(t))
 
 	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.False(t, got.ForgejoTokenSet)
 	assert.Empty(t, got.ForgejoURL)
 	assert.Empty(t, got.ForgejoUsername)
 }
@@ -170,7 +169,6 @@ func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testi
 	t.Parallel()
 
 	c := newGHConnFixture(t, false)
-	require.NoError(t, c.store.Set(t.Context(), settingspkg.Credentials{GitHubAppInstallationID: 100}))
 	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
 	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 200, AccountLogin: "acme-org"}))
 
@@ -179,7 +177,7 @@ func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testi
 	assert.Empty(t, c.installationRows(t))
 	got, err := c.store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Zero(t, got.GitHubAppInstallationID)
+	assert.Empty(t, got.GitHubAppInstallationIDs)
 }
 
 func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEverything(t *testing.T) {
@@ -250,7 +248,7 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 		if c.GitHubToken != "" {
 			sources = append(sources, forgeSource{dashboard.ForgeGitHub})
 		}
-		if c.ForgejoToken != "" {
+		if c.ForgejoURL != "" {
 			sources = append(sources, forgeSource{dashboard.ForgeForgejo})
 		}
 
@@ -258,7 +256,7 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 	}, false, 5*time.Second)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	status, _ := putSettings(t, srv.URL,
-		`{"githubToken":"gh","forgejoUrl":"https://git.example.com","forgejoToken":"fj","forgejoUsername":"alice"}`, cookie)
+		`{"githubToken":"gh","forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(boardForges(t, srv, cookie)) == 4 }, pollBudget, 10*time.Millisecond)
 

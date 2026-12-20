@@ -8,12 +8,10 @@ type Settings = Schema<'SettingsResponse'>;
 
 export type ConnectionStatus = { connected: boolean; text: string };
 
-function signedOut(saved: string): ConnectionStatus {
-  return {
-    connected: false,
-    text: saved ? `Not signed in. Using a saved ${saved}.` : 'Not connected.',
-  };
-}
+const NOT_CONNECTED: ConnectionStatus = {
+  connected: false,
+  text: 'Not connected.',
+};
 
 // The forge refused the saved sign-in (revoked, expired or access removed).
 // The link is still on file and the card still offers Sign in again.
@@ -26,8 +24,7 @@ export function githubStatus(
     | 'githubOAuthConnected'
     | 'githubOAuthNeedsSignIn'
     | 'githubLogin'
-    | 'githubTokenSet'
-    | 'githubAppInstallationId'
+    | 'githubAppInstalled'
   >,
   setupAccount: string,
 ): ConnectionStatus {
@@ -42,10 +39,12 @@ export function githubStatus(
         : text,
     };
   }
-  // An installation takes precedence over a token, so it is the one named.
-  if (settings.githubAppInstallationId)
-    return signedOut('GitHub App installation');
-  return signedOut(settings.githubTokenSet ? 'token' : '');
+  return settings.githubAppInstalled
+    ? {
+        connected: false,
+        text: 'Not signed in. Using a saved GitHub App installation.',
+      }
+    : NOT_CONNECTED;
 }
 
 function hostOf(address: string): string {
@@ -63,11 +62,9 @@ export function forgejoStatus(
     | 'forgejoOAuthNeedsSignIn'
     | 'forgejoUsername'
     | 'forgejoUrl'
-    | 'forgejoTokenSet'
   >,
 ): ConnectionStatus {
-  if (!settings.forgejoOAuthConnected)
-    return signedOut(settings.forgejoTokenSet ? 'token' : '');
+  if (!settings.forgejoOAuthConnected) return NOT_CONNECTED;
   const as = settings.forgejoUsername ? ` as ${settings.forgejoUsername}` : '';
   const on = settings.forgejoUrl ? ` on ${hostOf(settings.forgejoUrl)}` : '';
   const text = `Connected${as}${on}`;
@@ -89,10 +86,9 @@ export type SavedConnection = Pick<
   Settings,
   | 'githubOAuthConnected'
   | 'githubTokenSet'
-  | 'githubAppInstallationId'
+  | 'githubAppInstalled'
   | 'githubUsername'
   | 'forgejoOAuthConnected'
-  | 'forgejoTokenSet'
   | 'forgejoUsername'
   | 'forgejoUrl'
 >;
@@ -103,15 +99,10 @@ export function hasSaved(forge: Forge, s: SavedConnection): boolean {
     return Boolean(
       s.githubOAuthConnected ||
         s.githubTokenSet ||
-        s.githubAppInstallationId ||
+        s.githubAppInstalled ||
         s.githubUsername,
     );
-  return Boolean(
-    s.forgejoOAuthConnected ||
-      s.forgejoTokenSet ||
-      s.forgejoUsername ||
-      s.forgejoUrl,
-  );
+  return Boolean(s.forgejoOAuthConnected || s.forgejoUsername || s.forgejoUrl);
 }
 
 const LAST_FORGE =
@@ -127,11 +118,11 @@ export function disconnectConfirmation(
   const account = signedIn ? 'the linked account, ' : '';
   if (forge === 'github')
     return [
-      `This removes from Forge Board: ${account}the saved installation ID, any saved token and the saved username. The App stays installed on GitHub. ${LAST_FORGE}`,
+      `This removes from Forge Board: ${account}the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${LAST_FORGE}`,
     ];
   const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
   return [
-    `This removes from Forge Board: ${account}the instance address, the Client ID you entered to connect, any saved token and the saved username. Webhooks on ${host} stay. ${LAST_FORGE}`,
+    `This removes from Forge Board: ${account}the instance address, the Client ID you entered to connect and the saved username. Webhooks on ${host} stay. ${LAST_FORGE}`,
     `Forge Board cannot revoke access on ${host}. The grant stays there until you remove it under Settings, Applications.`,
   ];
 }
@@ -187,24 +178,6 @@ export function githubInstall(
     suspended,
     url,
   };
-}
-
-// As the server's strings.TrimSuffix: one slash at most.
-const trimSlash = (address: string) => address.replace(/\/$/, '');
-
-// The server drops a pasted Forgejo token when a sign-in finishes on another
-// instance than the one saved with it (saveForgejoLink and sameInstance in
-// internal/api/connections.go, and Begin in internal/oauth/forgejo.go). It
-// compares text: one slash comes off the typed address when the sign-in
-// starts, then one off each side. Host case, scheme and port all count.
-function dropsForgejoToken(
-  saved: Pick<Settings, 'forgejoTokenSet' | 'forgejoUrl'>,
-  address: string,
-): boolean {
-  const sent = address.trim();
-  // The server refuses a start with no address, so nothing is dropped.
-  if (!saved.forgejoTokenSet || !sent) return false;
-  return trimSlash(saved.forgejoUrl) !== trimSlash(trimSlash(sent));
 }
 
 // As Go's strings.ToLower: each letter on its own, so a capital sigma is never
@@ -297,9 +270,8 @@ export function signInWarnings(
   to: (typeof FORGE_NAMES)[Forge],
   // The Settings groups holding changes that are not saved.
   unsaved: string[],
-  // For a Forgejo sign-in: what is saved, and the address it goes to.
+  // For a Forgejo sign-in: the address it goes to.
   forgejo?: {
-    saved: Pick<Settings, 'forgejoTokenSet' | 'forgejoUrl'>;
     address: string;
     choices?: Schema<'SetupForgejo'>['choices'];
   },
@@ -314,10 +286,6 @@ export function signInWarnings(
   if (typedForgejo)
     said.push(
       `This leaves Settings for ${to} and discards what you typed in the Forgejo sign-in fields.`,
-    );
-  if (forgejo && dropsForgejoToken(forgejo.saved, forgejo.address))
-    said.push(
-      `The saved Forgejo token belongs to ${forgejo.saved.forgejoUrl}. Signing in to ${forgejo.address.trim()} removes it.`,
     );
   if (forgejo)
     said.push(

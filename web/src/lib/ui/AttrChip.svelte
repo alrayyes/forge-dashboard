@@ -103,6 +103,16 @@ after the words, as text for a screen reader.
     stroke-width: 2;
   }
 
+  /* A passed due date: the warning colour on its own fill, bold and outlined,
+     with "Overdue" in words. The colours are the Out of date chip's, at the
+     other chips' size. */
+  :global(.attr-chip.overdue) {
+    color: var(--warning);
+    background: var(--warning-bg);
+    border-color: var(--warning);
+    font-weight: 700;
+  }
+
   /* The one chip that wraps: its note sits on a second line by design, so the
      chip needs a line to put it on. Every other chip keeps icon and words on
      one line (#3250). */

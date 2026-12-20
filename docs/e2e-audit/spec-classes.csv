@@ -109,7 +109,7 @@ filter-sheet-forced-colors.spec.ts,4.104,1,1,A,,0.0
 filter-sheet-layout.spec.ts,9.168,3,3,A,,0.0
 filter-single-option.spec.ts,3.513,5,3,A,,1.4
 filter-stale-forge-pick.spec.ts,2.203,6,0,C,,2.2
-first-login-setup.spec.ts,35.751,12,3,C,,26.8
+first-login-setup.spec.ts,35.751,13,3,C,,27.5
 first-refresh-first-paint.spec.ts,12.641,15,2,C,web/src/lib/first-refresh.test.ts,11.0
 first-refresh-loading.spec.ts,24.069,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.0
 fixed-action-slots.spec.ts,10.268,10,10,A,,0.0
@@ -140,7 +140,7 @@ insights-chart-read-failure.spec.ts,1.836,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.377,1,0,C,web/src/lib/insights.test.ts,0.4
 insights-webhooks-pending.spec.ts,4.394,6,3,A,web/src/lib/insights.test.ts,2.2
 insights-webhooks-read-failure.spec.ts,1.348,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
-insights.spec.ts,21.113,25,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts,13.5
+insights.spec.ts,21.113,25,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,13.5
 install-app.spec.ts,1.757,3,1,C,,1.2
 issue-author-avatar.spec.ts,6.176,10,6,A,,2.5
 issue-close.spec.ts,22.711,22,12,A,,10.3
@@ -333,10 +333,10 @@ row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
 search-box-clear.spec.ts,19.427,6,5,A,,3.2
 search-single-row.spec.ts,18.43,8,4,A,,9.2
-section-header.spec.ts,,4,3,A,,0.0
+section-header.spec.ts,26.08,4,3,A,,6.5
 segment-single-choice.spec.ts,34.567,16,12,A,,8.6
 service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
-settings-connect.spec.ts,35.984,28,11,C,,21.8
+settings-connect.spec.ts,35.984,25,11,C,,20.2
 settings-control-border.spec.ts,1.937,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.21,6,2,C,,8.8
 settings-field-errors.spec.ts,1.759,4,2,B,,0.9
@@ -345,7 +345,6 @@ settings-github-app.spec.ts,19.473,8,6,A,,4.9
 settings-groups.spec.ts,55.247,9,7,A,web/src/lib/settings-groups.test.ts,12.3
 settings-ignore-counts.spec.ts,5.901,8,2,C,,4.4
 settings-ignore-issues.spec.ts,16.008,19,5,C,,11.8
-settings-installation-previous.spec.ts,3.447,4,0,C,,3.4
 settings-leave.spec.ts,0.953,2,0,C,web/src/lib/settings-leave.test.ts,1.0
 settings-mcp-help.spec.ts,7.812,3,2,A,,2.6
 settings-repositories-clear-filters.spec.ts,8.043,4,4,A,,0.0

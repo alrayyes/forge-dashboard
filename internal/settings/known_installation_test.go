@@ -82,40 +82,6 @@ func TestStore_AddNewlyListedInstallations_AfterAnEmptyListing_AddsTheNextOne(t 
 	assert.Equal(t, []int64{100}, got.GitHubAppInstallationIDs)
 }
 
-// An older release leaves an ID in the settings column with no row. Adding
-// another must not lose it.
-func TestStore_AddNewlyListedInstallations_KeepsAnIDOnlyTheOldColumnHolds(t *testing.T) {
-	t.Parallel()
-
-	store, db := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{}))
-	_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_app_installation_id = 7`)
-	require.NoError(t, err)
-	require.NoError(t, store.RecordListedInstallations(t.Context(), []int64{7}))
-
-	_, err = store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 7}, {ID: 9}})
-
-	require.NoError(t, err)
-	got, err := store.Get(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []int64{7, 9}, got.GitHubAppInstallationIDs)
-}
-
-// Set is the other way a saved installation is replaced.
-func TestStore_AddNewlyListedInstallations_LeavesOneSetReplaced(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.RecordListedInstallations(t.Context(), nil))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 7}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{}))
-
-	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 7}})
-
-	require.NoError(t, err)
-	assert.False(t, added)
-}
-
 func TestStore_DisconnectForge_GitHub_ForgetsWhatWasListed(t *testing.T) {
 	t.Parallel()
 
@@ -130,34 +96,12 @@ func TestStore_DisconnectForge_GitHub_ForgetsWhatWasListed(t *testing.T) {
 	assert.Zero(t, n)
 }
 
-// An older release leaves an ID in the settings column with no row. Removing
-// it is a removal all the same.
-func TestStore_AddNewlyListedInstallations_KeepsRemovedAnIDOnlyTheOldColumnHeld(t *testing.T) {
-	t.Parallel()
-
-	store, db := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{}))
-	_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_app_installation_id = 7`)
-	require.NoError(t, err)
-	require.NoError(t, store.RecordListedInstallations(t.Context(), []int64{7}))
-	require.NoError(t, store.RemoveInstallation(t.Context(), 7))
-
-	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 7}})
-
-	require.NoError(t, err)
-	assert.False(t, added)
-	assert.Empty(t, installationIDs(t, store))
-}
-
-// The same removal when nothing was ever listed: only the old column held the
-// ID, so there is no known row to flip.
+// GitHub may say an installation is gone before any listing saved it. The
+// removal is remembered all the same.
 func TestStore_AddNewlyListedInstallations_KeepsRemovedAnIDNoListingEverRecorded(t *testing.T) {
 	t.Parallel()
 
-	store, db := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{}))
-	_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_app_installation_id = 7`)
-	require.NoError(t, err)
+	store, _ := newTokenStore(t)
 	require.NoError(t, store.RemoveInstallation(t.Context(), 7))
 
 	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 7}})

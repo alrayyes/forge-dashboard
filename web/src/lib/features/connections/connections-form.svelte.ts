@@ -4,10 +4,9 @@
 // way). It sits here, not on the page, because it names the forges (#6997).
 import { tick } from 'svelte';
 import { skippedAvatarHosts } from '#lib/avatar-skipped.js';
-import type { Loose, Schema } from '#lib/data/api.js';
+import type { Schema } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import { exceptTyped } from '#lib/except-typed.js';
-import { installationIdPayload } from '#lib/installation-id.js';
 import type { SettingsGroupId } from '#lib/settings-groups.js';
 import { allowLeaving } from '#lib/settings-leave.js';
 import { listedInstallations, readSetupFacts } from '#lib/setup.js';
@@ -26,9 +25,7 @@ type SettingsResponse = Schema<'SettingsResponse'>;
 export const FIELD_LABELS: Record<string, string> = {
   githubToken: 'Personal access token',
   githubUsername: 'GitHub username',
-  githubAppInstallationId: 'GitHub App installation ID',
   forgejoUrl: 'Instance URL',
-  forgejoToken: 'Forgejo API token',
   forgejoUsername: 'Forgejo username',
   botRebaseLabel: 'Renovate rebase label',
 };
@@ -38,9 +35,7 @@ export const FIELD_LABELS: Record<string, string> = {
 const FIELD_GROUPS: Record<string, SettingsGroupId> = {
   githubToken: 'connections',
   githubUsername: 'connections',
-  githubAppInstallationId: 'connections',
   forgejoUrl: 'connections',
-  forgejoToken: 'connections',
   forgejoUsername: 'connections',
   botRebaseLabel: 'behaviour',
   hideDependencyDashboard: 'behaviour',
@@ -50,9 +45,7 @@ const FIELD_GROUPS: Record<string, SettingsGroupId> = {
 export type ConnectionFields = {
   githubToken: string;
   githubUsername: string;
-  githubAppInstallationId: string;
   forgejoUrl: string;
-  forgejoToken: string;
   forgejoUsername: string;
 };
 
@@ -68,13 +61,8 @@ export class ConnectionsForm {
   githubTokenShown = $state(false);
   githubUsername = $state('');
   githubTokenSet = $state(false);
-  githubAppInstallationId = $state('');
-  githubAppConfigured = $state(false);
   forgejoUrl = $state('');
-  forgejoToken = $state('');
-  forgejoTokenShown = $state(false);
   forgejoUsername = $state('');
-  forgejoTokenSet = $state(false);
   skippedAvatarHostList = $state<string[]>([]);
 
   // The saved settings as the server last sent them, and the setup facts
@@ -106,9 +94,6 @@ export class ConnectionsForm {
   // Set by the section: the question asked before another instance is saved.
   instanceCheck = $state<SignInCheck>();
 
-  // The saved ID that field's value came from: the one installation a Save may
-  // remove. Not always savedSettings', since typing can outlast an answer.
-  #shownInstallationId = 0;
   // A disconnect that seemed to fail may have happened since, so a Save reads
   // the server again first.
   #doubted = new Set<Forge>();
@@ -136,9 +121,7 @@ export class ConnectionsForm {
     return {
       githubToken: this.githubToken,
       githubUsername: this.githubUsername,
-      githubAppInstallationId: this.githubAppInstallationId,
       forgejoUrl: this.forgejoUrl,
-      forgejoToken: this.forgejoToken,
       forgejoUsername: this.forgejoUsername,
     };
   }
@@ -200,25 +183,17 @@ export class ConnectionsForm {
   load(data: SettingsResponse) {
     this.savedSettings = data;
     if (!this.githubUsername) this.githubUsername = data.githubUsername || '';
-    if (!this.githubAppInstallationId) {
-      this.githubAppInstallationId = data.githubAppInstallationId
-        ? String(data.githubAppInstallationId)
-        : '';
-      this.#shownInstallationId = data.githubAppInstallationId;
-    }
     if (!this.forgejoUrl) this.forgejoUrl = data.forgejoUrl || '';
     if (!this.forgejoUsername)
       this.forgejoUsername = data.forgejoUsername || '';
     this.githubTokenSet = data.githubTokenSet;
-    this.githubAppConfigured = data.githubAppConfigured;
-    this.forgejoTokenSet = data.forgejoTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(data);
     this.#savedSnapshots = this.#loadedSnapshots(data);
     this.#firstReadDone();
   }
 
-  // A setup read can save installations (#5315), and a Save sends back what the
-  // form holds, so the settings are read again after one.
+  // A setup read can save installations (#5315), which the settings report, so
+  // they are read again after one.
   async loadSetupFacts() {
     await this.#readSetup();
     await this.#followSetup();
@@ -282,36 +257,17 @@ export class ConnectionsForm {
     sent?: ConnectionFields,
   ) {
     const taken = follow(this.savedSettings, after, this.#doubted, removed);
-    // A Save also settles the installation ID, and empties the tokens: they
-    // never come back, and the "Configured" badge says they took.
-    const answered = sent
-      ? {
-          ...taken.fields,
-          githubToken: '',
-          forgejoToken: '',
-          githubAppInstallationId: after.githubAppInstallationId
-            ? String(after.githubAppInstallationId)
-            : '',
-        }
-      : taken.fields;
+    // A Save also empties the token: it never comes back, and the "Configured"
+    // badge says it took.
+    const answered = sent ? { ...taken.fields, githubToken: '' } : taken.fields;
     // The form stays open while a Save runs, so what was typed since stays.
     const fields = sent ? exceptTyped(answered, sent, this.fields()) : answered;
     this.savedSettings = after;
     this.githubToken = fields.githubToken ?? this.githubToken;
     this.githubUsername = fields.githubUsername ?? this.githubUsername;
-    this.githubAppInstallationId =
-      fields.githubAppInstallationId ?? this.githubAppInstallationId;
-    if (fields.githubAppInstallationId !== undefined)
-      this.#shownInstallationId = after.githubAppInstallationId;
-    // Typed over while this Save ran, so over what it sent.
-    else if (sent)
-      this.#shownInstallationId = Number(sent.githubAppInstallationId) || 0;
-    this.forgejoToken = fields.forgejoToken ?? this.forgejoToken;
     this.forgejoUsername = fields.forgejoUsername ?? this.forgejoUsername;
     this.forgejoUrl = fields.forgejoUrl ?? this.forgejoUrl;
     this.githubTokenSet = after.githubTokenSet;
-    this.githubAppConfigured = after.githubAppConfigured;
-    this.forgejoTokenSet = after.forgejoTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(after);
     // Saved is what the server holds, whether or not the form took it.
     this.#rememberSaved(answered);
@@ -392,11 +348,7 @@ export class ConnectionsForm {
       connections: JSON.stringify({
         githubToken: '',
         githubUsername: data.githubUsername || '',
-        githubAppInstallationId: data.githubAppInstallationId
-          ? String(data.githubAppInstallationId)
-          : '',
         forgejoUrl: data.forgejoUrl || '',
-        forgejoToken: '',
         forgejoUsername: data.forgejoUsername || '',
       } satisfies ConnectionFields),
     };
@@ -418,9 +370,7 @@ export class ConnectionsForm {
     ) as Partial<ConnectionFields>;
     this.githubToken = saved.githubToken ?? '';
     this.githubUsername = saved.githubUsername ?? '';
-    this.githubAppInstallationId = saved.githubAppInstallationId ?? '';
     this.forgejoUrl = saved.forgejoUrl ?? '';
-    this.forgejoToken = saved.forgejoToken ?? '';
     this.forgejoUsername = saved.forgejoUsername ?? '';
     this.fieldErrors = this.#behaviourErrors();
     this.status = '';
@@ -471,18 +421,9 @@ export class ConnectionsForm {
     const body = {
       githubToken: this.githubToken,
       githubUsername: this.githubUsername.trim(),
-      githubAppInstallationId: installationIdPayload(
-        this.githubAppInstallationId,
-      ),
-      previousGithubAppInstallationId: this.#shownInstallationId,
       forgejoUrl: this.forgejoUrl.trim(),
-      forgejoToken: this.forgejoToken,
       forgejoUsername: this.forgejoUsername.trim(),
-    } satisfies Loose<
-      'SettingsRequest',
-      // Text that doesn't read as a number is sent for the server to refuse.
-      { githubAppInstallationId?: number | string }
-    >;
+    } satisfies Schema<'SettingsRequest'>;
     this.fieldErrors = this.#behaviourErrors();
 
     fetch('/api/v1/settings', {

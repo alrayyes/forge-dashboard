@@ -9,26 +9,18 @@ import "github.com/alrayyes/forge-dashboard/internal/apistats"
 // whether the server has the App configured.
 func (c Credentials) StatsCredentials() []apistats.CredentialRef {
 	var refs []apistats.CredentialRef
-	ids := c.GitHubAppInstallationIDs
-	if len(ids) == 0 && c.GitHubAppInstallationID != 0 {
-		ids = []int64{c.GitHubAppInstallationID}
-	}
-	for _, id := range ids {
+	for _, id := range c.GitHubAppInstallationIDs {
 		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.AppCredential(id)})
 	}
-	switch {
-	case c.GitHubToken != "":
+	// A saved token posts Dependabot commands, and those are counted under it.
+	if c.GitHubToken != "" {
 		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.TokenCredential(c.GitHubToken)})
-	case c.GitHubUsername != "":
+	}
+	if c.GitHubUsername != "" {
 		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.AccountCredential(c.GitHubUsername)})
 	}
-	if c.ForgejoURL != "" {
-		switch {
-		case c.ForgejoToken != "":
-			refs = append(refs, apistats.CredentialRef{Forge: "forgejo", Credential: apistats.TokenCredential(c.ForgejoToken)})
-		case c.ForgejoUsername != "":
-			refs = append(refs, apistats.CredentialRef{Forge: "forgejo", Credential: apistats.AccountCredential(c.ForgejoUsername)})
-		}
+	if c.ForgejoURL != "" && c.ForgejoUsername != "" {
+		refs = append(refs, apistats.CredentialRef{Forge: "forgejo", Credential: apistats.AccountCredential(c.ForgejoUsername)})
 	}
 
 	return refs

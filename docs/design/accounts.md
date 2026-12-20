@@ -295,7 +295,7 @@ always there, even when the page cannot load its details.
   isn't saved, such as one an organization owner just approved, it's saved. An
   installation you removed here stays removed until you sign in again.
 - **Why the board is not empty on upgrade**: a board that already reads a
-  saved token, a username, or an installation is never sent here.
+  linked account, a username, or an installation is never sent here.
 
 The page reads `GET /api/v1/setup`, which states facts only. It says of each
 GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
@@ -324,27 +324,25 @@ expired or already used sign-in ends on `/setup?error=<code>`.
 and signs you in from there. You don't need the setup page for it.
 
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
-  deployment's GitHub App sign-in, set up by the operator;
-  without it the card says so. Before you sign in, the card lists the
-  three steps with **Sign in with GitHub** next. If you're signed in and the App
-  isn't installed, the card lists the steps, notes that a saved token isn't in
-  use while you're signed in, and links to **Install the app on GitHub** (with a
-  saved installation ID, a plain **Install the app** link and no list). While an
-  owner has to approve, the step says so and there's no install link. Once it is
+  deployment's GitHub App sign-in, set up by the operator; without it the card
+  says so. Before you sign in, the card lists the three steps with **Sign in
+  with GitHub** next. If you're signed in and the App isn't installed, the card
+  lists the steps and links to **Install the app on GitHub** (with a saved
+  installation, a plain **Install the app** link and no list). While an owner
+  has to approve, the step says so and there's no install link. Once it is
   installed, the link is **Add or change repositories on GitHub**. Both open in
-  the same tab. GitHub always comes back
-  to `/setup` from there, so the browser notes that Settings started it and
-  `/setup` sends you back. A browser that blocks session storage stays on
-  `/setup`. Signing in saves the installations your account already has. If
-  they can't be read, **Check again** retries and saves them, and the card says
-  if they still can't. After a server restart, sign in again instead. **Check
-  again**, or reopening the card, also saves an installation GitHub lists for
-  the first time, such as one just approved, and leaves one you removed alone. A
-  suspended installation reads **Suspended** and isn't listed as installed:
-  lift the suspension on GitHub, then open the setup page or **Check again**: the
-  next read GitHub answers lifts it, with no new sign-in. While GitHub can't be
-  asked, the card lists no installation as connected, and one stored as
-  suspended reads **Suspended when last checked**.
+  the same tab. GitHub always comes back to `/setup` from there, so the browser
+  notes that Settings started it and `/setup` sends you back. A browser that
+  blocks session storage stays on `/setup`. Signing in saves the installations
+  your account already has. If they can't be read, **Check again** retries and
+  saves them, and the card says if they still can't. After a server restart,
+  sign in again instead. **Check again**, or reopening the card, also saves an
+  installation GitHub lists for the first time, such as one just approved, and
+  leaves one you removed alone. A suspended installation reads **Suspended** and
+  isn't listed as installed: lift the suspension on GitHub, then open the setup
+  page or **Check again**: the next read GitHub answers lifts it, with no new
+  sign-in. While GitHub can't be asked, the card lists no installation as
+  connected, and one stored as suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its own Forgejo client, the
@@ -361,17 +359,15 @@ and signs you in from there. You don't need the setup page for it.
   and to use **Sign in again**. A forge that is only unreachable or busy doesn't
   trigger it. A new sign-in clears the line.
 - **A failed sign-in** is named on the card of the forge it was for.
-- A forge that reads with a saved token or App installation says so, and still
-  offers the sign-in.
+- A forge that reads with an App installation says so, and still offers the
+  sign-in.
 
 These buttons don't save the rest of the form, and each of them leaves the
 page, as the installation links do. With changes in **Connections** or
 **Behaviour** that aren't saved, the card says they'll be discarded and waits
 for **Continue**; **Cancel** or Escape keeps you there. The GitHub card also
 asks when you've typed in the Forgejo card's **Instance address** or **Client
-ID**, which **Save** doesn't keep. The Forgejo card asks before signing in to
-another instance than the one your pasted token is saved for, since linking
-[removes that token](#forgejo). A link you open in another tab isn't held back.
+ID**, which **Save** doesn't keep. A link you open in another tab isn't held back.
 
 **Save** keeps what you entered even when the dashboard can't use it yet. If it
 can't read the saved settings to rebuild its connections (a timeout, a database
@@ -411,12 +407,10 @@ the process itself. The page has five groups (Display, Connections,
 Behaviour, Integrations and security, Repositories), one shown at a time; the
 group is in the URL hash, so `/settings.html#connections` opens Connections.
 
-Each forge takes either a token (sees private repos
-too) or a bare username (public repos only, no credential at all) —
-never both purposes at once. A token always wins over a username if you
-set both, and leaving a token field blank on save keeps whatever was
-saved before, so updating your username doesn't mean re-pasting the
-token too.
+Each forge takes either a linked account (sees private repos too) or a bare
+username (public repos only, no credential at all). Settings saves just one
+token, a GitHub one for Dependabot commands, and nothing is read with it.
+Leaving its field blank on save keeps what was saved.
 
 Connections shows **Save** and **Discard** only while a field differs from what
 is saved, and the bar names those fields. **Discard** puts the saved values back
@@ -427,38 +421,31 @@ The fields stay open while a save runs. A field you change during that time keep
 your newer value when the save succeeds, and counts as unsaved. The other fields
 show what the server saved.
 
-The server decides whether a save is valid (for example a Forgejo token or username
-with no instance URL, or a bad installation ID). A refused save answers 400 with
+The server decides whether a save is valid (for example a Forgejo username with
+no instance URL). A refused save answers 400 with
 the reason and the name of the field (`field`), and the page shows that reason
 and puts focus on that input. The page holds no copy of those rules.
 
 ### GitHub
 
-- **Token**: a personal access token with read access to the
-  repositories you want tracked, plus write access to their webhooks if
-  you want the dashboard to create its own webhooks, and
-  optionally Dependabot alerts (read) for the Branches page's advisories. The
-  exact scope, classic and fine-grained, lives in Settings' own
-  "What does this token need?" help under the token field — one place, kept
-  current with what the
-  app actually requests, rather than a second copy here that can drift
-  out of sync with it.
-- **Username only** (token left blank): shows that account's public
+- **Token for Dependabot commands**: a personal access token that only posts
+  comments, so Dependabot's commands go out as you. The scope lives in Settings'
+  own "What does this token need?" help under the field, one place kept current
+  with what the app requests.
+- **Username only**: shows that account's public
   repositories, fully unauthenticated — the same data anyone gets
   landing on `github.com/<username>?tab=repositories`. Verified live
   against a real 105-public-repo account. GitHub caps unauthenticated API
   calls far lower than token calls (see
   [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)),
   so this mode only sees everything on an account small enough to fit that
-  budget. A token is what a bigger account needs.
-- **GitHub App installation** (operator opt-in): if this deployment has
-  a GitHub App configured, a field next to the token lets you connect
-  an installation instead — its own independent rate-limit budget
-  rather than your account's shared one. Setup is in
-  [Create a GitHub App from
-Settings](../create-a-github-app-from-settings.md), and
-  [Why a forge limits your requests](../why-the-forge-limits-your-requests.md)
-  explains the budgets.
+  budget. A bigger account needs a linked account or an installation.
+- **GitHub App installation** (operator opt-in): if this deployment has a GitHub
+  App configured, you can install it, and each installation brings its own
+  independent rate-limit budget rather than your account's shared one. Setup is
+  in [Create a GitHub App from
+Settings](../create-a-github-app-from-settings.md), and [Why a forge limits
+your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
   App's OAuth client configured, you can link your GitHub account.
   The user token renews
@@ -482,16 +469,10 @@ Settings](../create-a-github-app-from-settings.md), and
   (`PUT /api/v1/settings/installations/{id}`, **Show on board**). It applies at
   once, reads skip a hidden installation, and a suspension that lifts doesn't
   show it again.
-  Typing the ID of a hidden saved installation into the settings ID field leaves
-  it hidden.
-  Installations are kept one per row. The ID field holds the first enabled and
-  shown one.
-  Clearing it and saving removes that row only, and the field then shows the
-  next enabled one, if there is one. Signing in saves the ones the account
+  Installations are kept one per row. Signing in saves the ones the account
   already has, and a second account or org can be added through the App's Setup
-  URL, both without pasting an ID. A setup read (**Check again**) saves one
-  GitHub lists for the first time. The existing installation
-  ID is carried over as the first row when you upgrade. Every enabled row is
+  URL. A setup read (**Check again**) saves one
+  GitHub lists for the first time. Every enabled row is
   read with its own installation token and the results are merged. Finishing
   the Setup URL page starts reading the new installation at once, with no
   restart. Running it again for an installation you already have changes
@@ -508,17 +489,9 @@ Settings](../create-a-github-app-from-settings.md), and
 
 ### Forgejo
 
-- **Token**: `Settings → Applications → Generate New Token`. Same
-  "see Settings' own field hint" pointer the GitHub token entry gives
-  — it lists every scope, including `read:user`, easy to miss since it isn't
-  clearly related to repos, but `GET /user/repos` (how repository
-  discovery works) refuses a token without it: confirmed live against a
-  real instance, `403 token does not have at least one of required
-scope(s): [read:user]`, before it was added to the token.
 - **Linked account** (operator opt-in): if this deployment has a Forgejo
-  OAuth client configured, you can link your account instead of pasting a token.
-  The access token renews itself and
-  wins over a pasted token while the account is linked. Disconnect removes
+  OAuth client configured, you can link your account.
+  The access token renews itself. Disconnect removes
   [everything saved for Forgejo](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
   grant stays valid at the instance until you remove it under Settings,
@@ -534,20 +507,18 @@ scope(s): [read:user]`, before it was added to the token.
   disconnecting first. Saving settings can't change the instance URL while
   linked; signing in to another instance moves the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
-  A pasted token saved for a different instance is cleared when you link, since
-  it was issued for another host.
-- **Username only** (token left blank, instance URL still set): shows
+- **Username only** (instance URL and username, nothing linked): shows
   that account's public repositories on the configured instance,
   unauthenticated — same trade-off as GitHub's username mode. Verified
   against a real Forgejo instance's `GET /users/<username>/repos`.
 
 ### Disconnecting
 
-Disconnect (`DELETE /api/v1/connections/github` or
-`DELETE /api/v1/connections/forgejo`) removes everything saved for that forge,
-however it was set up: the linked account, a pasted token and the username, for
-GitHub every App installation, and for Forgejo the instance address and the
-Client ID you gave. There is no fallback to an earlier credential. The
+Disconnect (`DELETE /api/v1/connections/github` or `DELETE
+/api/v1/connections/forgejo`) removes everything saved for that forge, however
+it was set up: the linked account and the username, for GitHub every App
+installation and the Dependabot token, and for Forgejo the instance address and
+the Client ID you gave. There is no fallback to an earlier credential. The
 dashboard stops reading that forge at once, and a sign-in you started before
 can't be finished. The other forge isn't touched.
 

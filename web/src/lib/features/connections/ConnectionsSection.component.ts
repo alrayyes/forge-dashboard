@@ -18,13 +18,12 @@ const settings = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppConfigured: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: 'octo',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: 'https://forge.example',
-  forgejoTokenSet: false,
 } as unknown as Schema<'SettingsResponse'>;
 
 const byId = (id: string) =>
