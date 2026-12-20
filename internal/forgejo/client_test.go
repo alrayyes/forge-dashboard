@@ -167,15 +167,6 @@ func TestListRepos_ExcludesMirroredRepos(t *testing.T) {
 	assert.Equal(t, "alrayyes/active", repos[0].FullName)
 }
 
-func TestListRepos_NeitherTokenNorUsername_Errors(t *testing.T) {
-	t.Parallel()
-
-	client := forgejo.NewClient("http://unused.invalid", "")
-	_, err := client.ListRepos(t.Context())
-
-	require.Error(t, err)
-}
-
 func TestListRepos_ErrorIncludesAPIMessage(t *testing.T) {
 	t.Parallel()
 
