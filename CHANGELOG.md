@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.2.0](https://github.com/alrayyes/forge-dashboard/compare/v19.1.0...v19.2.0) (2026-12-20)
+
+
+### Features
+
+* **server:** store every published release and list it ([#8071](https://github.com/alrayyes/forge-dashboard/issues/8071)) ([879d984](https://github.com/alrayyes/forge-dashboard/commit/879d984f8dad26f0b14f66bf305dcc5762763e89))
+
 ## [19.1.0](https://github.com/alrayyes/forge-dashboard/compare/v19.0.0...v19.1.0) (2026-12-20)
 
 
