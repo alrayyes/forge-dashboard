@@ -5,6 +5,8 @@ status that stands in for the numbers on a phone (#3450). Nothing is drawn for
 one page. Styled in /style.css, which the Repositories table shares.
 -->
 <script lang="ts">
+  import { pageItems } from "./page-items.js";
+
   interface Props {
     page: number;
     pages: number;
@@ -13,7 +15,7 @@ one page. Styled in /style.css, which the Repositories table shares.
 
   let { page, pages, onpage }: Props = $props();
 
-  const numbers = $derived(Array.from({ length: pages }, (_, i) => i + 1));
+  const items = $derived(pageItems(page, pages));
 
   const buttons: HTMLButtonElement[] = [];
   function keep(button: HTMLButtonElement) {
@@ -59,13 +61,15 @@ one page. Styled in /style.css, which the Repositories table shares.
     onclick={() => onpage(page - 1)}
     {@attach keep}>Previous</button
   ><span class="pagination-status">{`Page ${page} of ${pages}`}</span
-  >{#each numbers as number (number)}<button
-      type="button"
-      class={["pagination-page", { active: number === page }]}
-      aria-current={number === page ? "page" : undefined}
-      onclick={() => onpage(number)}
-      {@attach keep}>{number}</button
-    >{/each}<button
+  >{#each items as { key, page: number } (key)}{#if number === null}<span
+        class="pagination-ellipsis">…</span
+      >{:else}<button
+        type="button"
+        class={["pagination-page", { active: number === page }]}
+        aria-current={number === page ? "page" : undefined}
+        onclick={() => onpage(number)}
+        {@attach keep}>{number}</button
+      >{/if}{/each}<button
     type="button"
     class="pagination-nav"
     disabled={page >= pages}
