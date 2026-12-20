@@ -71,28 +71,28 @@ refresh tries again.
   snapshot, the webhook checks and the time each webhook delivery last arrived
   are kept as well. Until the first refresh succeeds the page shows the saved
   snapshot marked stale.
-- **Refreshing often.** Each full refresh spends budget. `REFRESH_INTERVAL` sets
-  how often it runs (a server setting). While every tracked
-  repo has a healthy webhook the wait is four times that, up to 2 hours, so 80
-  minutes at the default of 20. It is `REFRESH_INTERVAL` again when no webhook
-  path is configured, no repos are tracked yet, a repo has no hook or its hook
-  check failed, or you can't manage hooks on a repo (such an account keeps the
+- **Refreshing often.** Each full refresh spends budget. `REFRESH_INTERVAL`
+  sets how often it runs (a server setting). While every tracked repo has a
+  healthy webhook the wait is four times that, up to 2 hours, so 80 minutes at
+  the default of 20. It is `REFRESH_INTERVAL` again when no webhook path is
+  configured, no repos are tracked yet, a repo has no hook or its hook check
+  failed, or you can't manage hooks on a repo (such an account keeps the
   shorter wait). It is also `REFRESH_INTERVAL` when a forge's last fetch failed
   or it has not reported, or a repo could not be fully fetched. A repo that has
-  failed to fetch for three times `REFRESH_INTERVAL` of clock time, counted from
-  its first failed fetch, counts as failing for good, and stops holding the short
-  wait, so one broken repo (a pull-request list that is gone, an empty repo, a
-  token without the scope) doesn't cost every other repo the saving. Its row in
-  Settings, Repositories then reads "Still failing since". A webhook-driven
-  refresh that fetches a stale repo clears the mark, which also ends its hold,
-  unless its default branch read failed, since that row is still the old one;
-  the CI poll fetches no issues and leaves it. The count belongs to the full
-  refresh, so a webhook refresh doesn't restart it: only a full refresh that
-  fetches the repo does. A restart forgets how long a repo has been failing, so
-  the count starts again. One forge being down keeps the shorter wait for all of
-  them, even a forge whose repos are all covered, until it answers again. The
-  same goes for the saved snapshot a restart starts from, until a refresh has
-  reached the forge.
+  failed to fetch for three times `REFRESH_INTERVAL` of clock time, counted
+  from its first failed fetch, counts as failing for good, and stops holding
+  the short wait, so one broken repo (a pull-request list that is gone, an
+  empty repo, a connection without the permission) doesn't cost every other
+  repo the saving. Its row in Settings, Repositories then reads "Still failing
+  since". A webhook-driven refresh that fetches a stale repo clears the mark,
+  which also ends its hold, unless its default branch read failed, since that
+  row is still the old one; the CI poll fetches no issues and leaves it. The
+  count belongs to the full refresh, so a webhook refresh doesn't restart it:
+  only a full refresh that fetches the repo does. A restart forgets how long a
+  repo has been failing, so the count starts again. One forge being down keeps
+  the shorter wait for all of them, even a forge whose repos are all covered,
+  until it answers again. The same goes for the saved snapshot a restart starts
+  from, until a refresh has reached the forge.
 - **An unwatched dashboard.** While nobody is using the dashboard, the scheduled
   refresh rests. After `IDLE_AFTER` (15 minutes by default) with no signed-in
   request and no tab that is visible and in use, the schedule skips its turn
@@ -132,8 +132,8 @@ saved, every issue and pull request comment goes out with it and spends that
 token's budget. With none saved, `@dependabot` commands go out as your linked
 GitHub account and spend its budget, because Dependabot ignores commands from
 an App. An installation is still the
-better choice when a token is shared, because the polling, the largest cost, no
-longer draws on the shared budget.
+better choice when other tools use your account, because the polling, the
+largest cost, no longer draws on the shared budget.
 Setup is in [Create a GitHub App from Settings](../create-a-github-app-from-settings.md).
 
 ## What the dashboard shows
@@ -369,8 +369,8 @@ The checks panel of a GitHub pull request whose head has no check run, no held
 workflow and no failed-to-start workflow yet still reads the base branch's
 required checks, so it lists each one as "Not reported", as the row does. That
 is the branch protection read and the rulesets read, two REST requests. A
-token that can't read branch protection (it needs admin) makes a third, the
-branch summary read, which names the same required checks to anyone who can
+connection that can't read branch protection (it needs admin) makes a third,
+the branch summary read, which names the same required checks to anyone who can
 read the repository. They go through the conditional cache. When none of the
 three can name the required checks, the panel stays empty while the row says
 pending. A panel with any check listed reads them too, to tag the required
@@ -708,11 +708,12 @@ A few things to know when you read the numbers:
   `repo`. A GitHub full refresh is one query for every repo, so it shows under
   the empty repo too.
 - Rows are matched to the credentials you saved. An installation is saved only
-  when GitHub lists it for your linked account. Tokens can't be matched this way
-  without knowing them.
-- The credential is a label, `app:<installation id>` or
-  `token:<short hash>`. It holds no secret. Two accounts that connect the same
-  token share a row, because they share a budget.
+  when GitHub lists it for your linked account. Tokens can't be matched this
+  way without knowing them. Requests made with your linked GitHub account
+  aren't listed.
+- The credential is a label, `app:<installation id>`, `public:<account>` or
+  `token:<short hash>`. It holds no secret. Two users who share a credential
+  share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
   answer is the last read kept for them, if there is one, marked stale: see
   [Pull request pages](pull-request-pages.md#when-the-forge-cant-be-read).
@@ -829,12 +830,11 @@ risk. It also raises what the dashboard counts a refresh as costing, which
 the reserve for your own actions is sized from, by the probe's two points a
 page.
 
-Cost, with a personal token. The probe costs 2 GraphQL points per page of 100
-repos, so an account of a few hundred repos pays a handful of points and a
-handful of requests. A refresh where nothing changed is that, plus the webhook
-checks. A refresh where a few repos changed adds one batched query per 20
-changed repos. Tests pin the call counts, so an unchanged account makes no
-per-repo query.
+Cost. The probe costs 2 GraphQL points per page of 100 repos, so an account of
+a few hundred repos pays a handful of points and a handful of requests. A
+refresh where nothing changed is that, plus the webhook checks. A refresh where
+a few repos changed adds one batched query per 20 changed repos. Tests pin the
+call counts, so an unchanged account makes no per-repo query.
 
 ## Hidden pull requests
 
@@ -906,10 +906,10 @@ second case costs no request. Forgejo has no such case, so it always reads.
 
 ## What you can do
 
-- **Connect a GitHub App installation** instead of a token or a linked account,
-  or give the token to the dashboard alone, so nothing else spends its budget.
-  A saved token still posts every comment, and with none saved your linked
-  account posts the `@dependabot` commands.
+- **Install the GitHub App** rather than rely on your linked account alone. An
+  installation has its own budget. A token saved for Dependabot commands still
+  posts every comment, and with none saved your linked account posts the
+  `@dependabot` commands.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A webhook delivery refreshes only the repo that
   changed, which costs far less than a full refresh. A burst of deliveries for one

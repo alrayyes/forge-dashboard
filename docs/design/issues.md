@@ -151,18 +151,20 @@ The issue is still open." offers **Retry close** and never posts the comment
 again, and "Your comment was not posted." offers **Retry comment**. Your text
 stays in the field until the close goes through.
 
-When the forge refuses, the buttons lock and the reason is printed beside
-them, as it is for a pull request: a token without write access to issues, a
-spent rate limit (with the time it resets), or a forge that can't be reached.
-A refusal about permission does not clear by clicking again. Fix the token and
-reopen the pop-up. A forge error that passes by itself keeps the buttons live.
+When the forge refuses, the buttons lock and the reason is printed beside them,
+as it is for a pull request: a connection without write access to issues, a
+spent rate limit (with the time it resets), or a forge that can't be reached. A
+refusal about permission does not clear by clicking again. Fix the permission
+and reopen the pop-up. A forge error that passes by itself keeps the buttons
+live.
 
 Closing and commenting need write access to issues, which listing them does
-not. On GitHub that is **`Issues: Read and write`** on a fine-grained token, the
-`repo` scope on a classic one, or the repository permission for issues set to
-read and write on a GitHub App installation, accepted on the installation. On
-Forgejo it is the `write:issue` scope. The Connections page in Settings lists
-them.
+not. On GitHub that is the App's Issues permission set to read and write,
+accepted on the installation. With an App installation, a token saved for
+Dependabot commands also posts the comments, so it needs **`Issues: Read and
+write`** (or the `repo` scope). On Forgejo it is the `write:issue` scope, which
+linking the account asks for. For a GitHub App, the Connections page in
+Settings lists the missing permissions.
 
 Next to **Hide Dependency Dashboard**, the **`Hide titles matching (regex)`**
 box hides the issues whose title matches a regular expression. The match is
