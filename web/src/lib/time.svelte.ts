@@ -1,3 +1,4 @@
+import { createSubscriber } from 'svelte/reactivity';
 import type { Schema } from './data/api.js';
 
 // One place that turns an instant into text, so every page names the same
@@ -56,6 +57,20 @@ export function loadTimezone(): Promise<void> {
   return loading;
 }
 
+// One timer for every reader of the time below, stopped with the last of them.
+const everyMinute = createSubscriber((update) => {
+  const timer = setInterval(update, 60_000);
+  return () => clearInterval(timer);
+});
+
+// Now, for what changes with the calendar: read inside an effect or a derived,
+// it is read again every minute, so a page left open past midnight turns over
+// with no new data.
+export function tickingNow(): number {
+  everyMinute();
+  return Date.now();
+}
+
 export function browserZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -77,9 +92,8 @@ export function effectiveZone(): string {
     : browserZone();
 }
 
-// A calendar day in the zone, to tell whether two instants share one.
-// en-CA writes year-month-day, which compares as a string.
-// The calendar date (2006-01-02) of an instant in a zone.
+// The calendar date (2006-01-02) of an instant in a zone. en-CA writes
+// year-month-day, so two of them compare as strings.
 export function dayKey(date: Date, zone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: zone,

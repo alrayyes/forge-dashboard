@@ -1,4 +1,4 @@
-import { dayKey, effectiveZone } from '../../time.svelte.js';
+import { dayKey, effectiveZone, tickingNow } from '../../time.svelte.js';
 
 export type DueChip = { label: string; overdue: boolean };
 
@@ -7,7 +7,7 @@ export type DueChip = { label: string; overdue: boolean };
 // overdue and whether the year shows, is read in the reader's zone.
 export function dueChip(
   dueOn: string | null | undefined,
-  now: number = Date.now(),
+  now: number = tickingNow(),
   zone: string = effectiveZone(),
 ): DueChip | null {
   const date = new Date(`${dueOn}T00:00:00Z`);

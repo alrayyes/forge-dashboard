@@ -38,6 +38,18 @@ describe('dueChip', () => {
     expect(dueChip('2026-12-19', early, 'Etc/GMT+8')?.overdue).toBe(false);
   });
 
+  test("New Year's Eve: overdue and the year follow the reader's day", () => {
+    const eve = Date.parse('2026-12-31T23:30:00Z');
+    const at = (dueOn: string, zone: string) => dueChip(dueOn, eve, zone);
+    // Still the old year in UTC, already the new one an hour east.
+    expect(at('2026-12-31', 'UTC')?.label).toBe('Due 31 Dec');
+    expect(at('2027-01-01', 'UTC')?.label).toBe('Due 1 Jan 2027');
+    expect(at('2026-12-31', 'Etc/GMT-1')?.label).toBe(
+      'Overdue since 31 Dec 2026',
+    );
+    expect(at('2027-01-01', 'Etc/GMT-1')?.label).toBe('Due 1 Jan');
+  });
+
   test('no date draws nothing', () => {
     expect(chip(null)).toBeNull();
     expect(chip(undefined)).toBeNull();

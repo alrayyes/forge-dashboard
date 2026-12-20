@@ -1,4 +1,4 @@
-import { unmount } from 'svelte';
+import { flushSync, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { domSafeId } from '#lib/data/pull-key.js';
 import {
@@ -7,6 +7,7 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { openMilestone } from '#lib/milestone-dialog.js';
+import { setTimezoneSetting } from '#lib/time.svelte.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 
@@ -302,9 +303,36 @@ test('a passed due date says so in words, bold and outlined', () => {
   const chip = row.querySelector<HTMLElement>('.attr-chip.due.overdue');
 
   expect(chip?.textContent?.trim()).toBe('Overdue since 18 Dec 2000');
+  const usual = draw({ item: { ...item, dueOn: '2999-12-24' } }).row;
   const style = getComputedStyle(chip as HTMLElement);
+  const plain = getComputedStyle(
+    usual.querySelector('.attr-chip.due') as Element,
+  );
   expect(style.fontWeight).toBe('700');
-  expect(style.borderStyle).toBe('solid');
+  expect(plain.fontWeight).not.toBe('700');
+  expect(style.color).not.toBe(plain.color);
+  expect(style.borderTopColor).not.toBe(plain.borderTopColor);
+  expect(style.backgroundColor).not.toBe(plain.backgroundColor);
+});
+
+test('a row left open past midnight turns overdue with no new data', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.parse('2026-12-20T23:59:30Z'));
+  setTimezoneSetting('UTC');
+  try {
+    const { row } = draw({ item: { ...item, dueOn: '2026-12-20' } });
+    const chip = () => row.querySelector('.attr-chip.due')?.textContent?.trim();
+    flushSync();
+    expect(chip()).toBe('Due 20 Dec');
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    flushSync();
+
+    expect(chip()).toBe('Overdue since 20 Dec');
+  } finally {
+    setTimezoneSetting('');
+    vi.useRealTimers();
+  }
 });
 
 test('an issue with no due date draws no chip', () => {
