@@ -1,5 +1,16 @@
 # Changelog
 
+## [20.0.0](https://github.com/alrayyes/forge-dashboard/compare/v19.3.0...v20.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* githubUsername and forgejoUsername are gone from the settings bodies, and saved usernames are dropped. A forge that only had a username shows as not connected: sign in under Settings, Connections (or install the GitHub App) after upgrading. A GitHub App installation with no linked account no longer marks Review requested until you sign in.
+
+### Features
+
+* connect a forge only by signing in ([#8084](https://github.com/alrayyes/forge-dashboard/issues/8084)) ([07be15d](https://github.com/alrayyes/forge-dashboard/commit/07be15d0b1d81c35bed945fb601acc698d641dde))
+
 ## [19.3.0](https://github.com/alrayyes/forge-dashboard/compare/v19.2.0...v19.3.0) (2026-12-20)
 
 
