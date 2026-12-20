@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.1.0](https://github.com/alrayyes/forge-dashboard/compare/v22.0.0...v22.1.0) (2026-12-20)
+
+
+### Features
+
+* keep the Forgejo address and Client ID on disconnect ([#8105](https://github.com/alrayyes/forge-dashboard/issues/8105)) ([6a98400](https://github.com/alrayyes/forge-dashboard/commit/6a98400026e3900656a13ca5cb9917a407e26999))
+
 ## [22.0.0](https://github.com/alrayyes/forge-dashboard/compare/v21.0.0...v22.0.0) (2026-12-20)
 
 
