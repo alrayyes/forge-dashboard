@@ -1,5 +1,5 @@
 // The two redraws every pull request action ends in (#6994). Moved out of
-// Dashboard.svelte's initDashboard.
+// Dashboard.svelte's startDashboard.
 
 export type BoardRedraw = {
   // Draws the board, but lets a snapshot a hold kept back land first: every

@@ -5,7 +5,7 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 // made first, from the page's own functions read when used, and the parts get
 // the cell's four functions and every other input as the page gave it. The two
 // factories are replaced by recorders, since what is pinned is the wiring.
-// Moved out of Dashboard.svelte's initDashboard (#6994).
+// Moved out of Dashboard.svelte's startDashboard (#6994).
 
 const made = vi.hoisted(() => ({
   order: [] as string[],

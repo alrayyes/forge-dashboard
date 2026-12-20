@@ -5,7 +5,7 @@ import { type BannersPage, wireBanners } from './wire-banners';
 // What the page wires for the banners: that each input made after this is called,
 // or changed after it, is read when used, that the Updating banner lands in the
 // page's one error slot, and that stopping it lets go of the reset timer. Moved
-// out of Dashboard.svelte's initDashboard (#6994).
+// out of Dashboard.svelte's startDashboard (#6994).
 
 const NOW = Date.parse('2026-10-22T12:00:00Z');
 const resetsIn = (seconds: number) =>

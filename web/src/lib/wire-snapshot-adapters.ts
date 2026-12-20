@@ -1,7 +1,7 @@
 // What Dashboard.svelte hands wireSnapshotPage: the values made before it pass
 // straight through, what the filters and boards wiring made comes from its
 // result, and the page's own state is read when a snapshot is applied. Moved
-// out of initDashboard (#6994).
+// out of startDashboard (#6994).
 
 import type { SnapshotWiring } from '#lib/wire-snapshot-page.js';
 

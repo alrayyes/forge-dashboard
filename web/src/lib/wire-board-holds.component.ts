@@ -7,7 +7,7 @@ import { type BoardHoldsPage, wireBoardHolds } from './wire-board-holds';
 // holds: that each input the page makes later, or keeps as its own state, is
 // read when it is used and not when the wiring is made, that the status line
 // goes with the page, and that the holds reach the right row and dialog. Moved
-// out of Dashboard.svelte's initDashboard (#6994).
+// out of Dashboard.svelte's startDashboard (#6994).
 
 const pr = (number: number) =>
   ({ forge: 'github', repo: 'a/b', number }) as unknown as PullRequestItem;

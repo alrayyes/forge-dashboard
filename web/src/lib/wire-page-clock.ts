@@ -1,7 +1,7 @@
 // What the page does on its own clock and on outside news: the status
 // resource's answers, the once-a-second redraws and a changed time zone. Each
 // returns what ends it, and the page ends them in its own teardown order.
-// Dashboard.svelte passes in what is made around it. Moved out of initDashboard
+// Dashboard.svelte passes in what is made around it. Moved out of startDashboard
 // (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';

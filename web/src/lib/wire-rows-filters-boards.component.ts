@@ -9,7 +9,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // destructured comes back as the objects the factories made. The factories are
 // replaced by recorders. This wiring registers no abort listener or timer of
 // its own: those live inside the factories, so their order is the order pinned
-// here. Moved out of Dashboard.svelte's initDashboard (#6994).
+// here. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 // biome-ignore lint/suspicious/noExplicitAny: recorders take whatever the page gives
 type Rec = Record<string, any>;

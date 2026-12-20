@@ -3,7 +3,7 @@
 // bar's controls and chrome, the Show row reveal and the group, sort and Clear
 // filters controls. Dashboard.svelte passes in what it has made and the
 // effects that write its own state, so this holds the order and none of the
-// page's state. Moved out of initDashboard (#6994).
+// page's state. Moved out of startDashboard (#6994).
 
 import {
   FILTER_CONTROLS,

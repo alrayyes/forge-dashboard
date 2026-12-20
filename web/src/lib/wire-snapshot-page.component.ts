@@ -4,7 +4,7 @@ import { type SnapshotWiring, wireSnapshotPage } from './wire-snapshot-page';
 // What the page wires for one snapshot: that the page's own state and the inputs
 // made after this is called are read when used, and that the properties read at
 // construction are read once, as the inline inputs were. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 type Calls = Record<string, unknown[][]>;
 

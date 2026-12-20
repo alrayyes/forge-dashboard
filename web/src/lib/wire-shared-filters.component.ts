@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // seen), that what was read once stays the value captured then, and that the
 // state and the bar the page gets back are the ones the pieces were given. The
 // filters feature's factories are replaced by recorders, since what is pinned
-// is the wiring. Moved out of Dashboard.svelte's initDashboard (#6994).
+// is the wiring. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 type Fn = (...args: unknown[]) => unknown;
 type Rec = Record<string, Fn & unknown>;

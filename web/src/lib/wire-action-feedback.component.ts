@@ -9,7 +9,7 @@ import {
 // keep a row's actions off: that each input the page makes later, or keeps as
 // its own state, is read when it is used and not when the wiring is made, and
 // that the failure line, the toast and the locks reach the right input. Moved
-// out of Dashboard.svelte's initDashboard (#6994).
+// out of Dashboard.svelte's startDashboard (#6994).
 
 const NOW = Date.parse('2026-10-22T12:00:00Z');
 const ref = { key: 'github:a/b#1', repo: 'a/b', number: 1 };

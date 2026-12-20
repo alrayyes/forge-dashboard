@@ -5,7 +5,7 @@
 // read the claims and the waits, the waits read the pill the chips make), so
 // each is made in the order below and the ring is closed by functions read when
 // used. Dashboard.svelte passes in the rest the same way, because the locks, the
-// offers and the folds are made around it. Moved out of initDashboard (#6994).
+// offers and the folds are made around it. Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { createRowWaitChips } from '#lib/features/actions/index.js';

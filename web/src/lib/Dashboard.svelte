@@ -168,7 +168,7 @@
   let pipelineDialog = $state<PipelineDialog>();
   let bulkDialogs = $state<BulkDialogs>();
   let bulkButtons = $state<BulkButtons>();
-  // Made by initDashboard, which knows the rows.
+  // Made by startDashboard, which knows the rows.
   let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
   // The dialog's hooks into the board; connected once the board exists below.
   const { hooks: dialogHooks, connect: connectDialogHooks } =
@@ -223,19 +223,12 @@
     };
   }
 
-  onMount(initDashboard);
+  onMount(startDashboard);
 
-  // Everything below only ever runs once the page has mounted — a straight TypeScript port of
-  // app.js, kept in its original imperative, DOM-query-driven shape
-  // rather than rewritten as reactive Svelte state: this page's own
-  // state (per-row merge/update-branch/Dependabot/Renovate action locks,
-  // in-flight phases, pagination, the poll + SSE loop) is exactly the
-  // kind of thing Svelte's own guidance says to keep as a mutex-owned
-  // plain object outside the framework rather than fight a second state
-  // system over — see rules/go.md's "one owner per piece of mutable
-  // state" for the same principle applied to a goroutine instead of a
-  // browser tab.
-  function initDashboard() {
+  // Runs once the page has mounted: it makes each part, hands it what it needs
+  // and returns what stops them all. The parts hold the state and the rules
+  // (#5182).
+  function startDashboard() {
     const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
     const { destroyed, leaving, teardown } = createPageTeardown();
     // holds is made further down, and nothing draws before it is.

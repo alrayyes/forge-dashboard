@@ -3,7 +3,7 @@
 // choice, the board redraw and the record of a fix already asked for. It joins
 // the hidden list, the rows, the open dialog and the locks, so the wiring sits
 // here. Dashboard.svelte passes in what it has made; what is made after it (the
-// board and the shared filters) is read when used. Moved out of initDashboard
+// board and the shared filters) is read when used. Moved out of startDashboard
 // (#6994).
 
 import { fixRequestedIn } from '#lib/behind-signals.js';

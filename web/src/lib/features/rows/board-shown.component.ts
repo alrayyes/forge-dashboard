@@ -3,7 +3,7 @@ import type { BoardItem } from './board-draw.js';
 import { createBoardShown } from './board-shown.js';
 
 // What the page shows about a list once it is drawn. Moved out of
-// Dashboard.svelte's initDashboard (#6994), behaviour unchanged.
+// Dashboard.svelte's startDashboard (#6994), behaviour unchanged.
 
 let root: HTMLElement;
 afterEach(() => root?.remove());

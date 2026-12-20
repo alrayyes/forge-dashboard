@@ -10,7 +10,7 @@ import {
 
 // What the page wires for the details dialog: which factory reads which, and
 // that the page's own functions are read when used. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 const real = globalThis.document;
 const listeners: string[] = [];

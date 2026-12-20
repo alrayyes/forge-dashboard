@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createSharedControls } from './shared-controls.js';
 
 // The shared bar's controls following the loaded filters. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 function setup() {
   const calls: string[] = [];

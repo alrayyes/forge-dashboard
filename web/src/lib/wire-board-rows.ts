@@ -4,7 +4,7 @@
 // announcer and the open dialog, so the wiring sits here. Dashboard.svelte passes
 // in what it has made; what is made after it (the boards, the holds, the folds,
 // the announcer, the shared filters and the issue row parts) is read when used.
-// Moved out of initDashboard (#6994).
+// Moved out of startDashboard (#6994).
 
 import type { createBoardHolds } from '#lib/board-holds.js';
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';

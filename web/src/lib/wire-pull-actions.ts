@@ -5,7 +5,7 @@
 // other, so the wiring sits in one place and keeps the order the inline code
 // had. Dashboard.svelte passes in what it has made; what is made after it (the
 // boards, rows, bulk buttons and the choice stores) is read when used. Moved
-// out of initDashboard (#6994).
+// out of startDashboard (#6994).
 
 import { fitArmedChips } from '#lib/armed-chip-fit.js';
 import type { PullRequestItem } from '#lib/data/wire.js';

@@ -4,7 +4,7 @@ import { stopPageInOrder, type TeardownParts } from './wire-teardown-steps';
 
 // The order the page stops things in: what must hear of the page ending before
 // its window listeners are aborted comes first, and the rest follows in the
-// order Dashboard.svelte always had. Moved out of initDashboard (#6994).
+// order Dashboard.svelte always had. Moved out of startDashboard (#6994).
 
 function setup() {
   const calls: string[] = [];

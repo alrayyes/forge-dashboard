@@ -5,7 +5,7 @@ import type { SharedFilterState } from './shared-filter-state.js';
 // The Any/On/Off refs choice: on the pull request page it filters on
 // `refs`, on the Issues page on `refBy`. `get` and `set` are what the
 // segment's toggle wires to; both follow the page as it changes. Moved out
-// of Dashboard.svelte's initDashboard (#6994).
+// of Dashboard.svelte's startDashboard (#6994).
 export function createRefsSegment(deps: {
   sharedState: SharedFilterState;
   pulls: () => boolean;

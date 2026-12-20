@@ -23,7 +23,7 @@ out.
       reviewable; verify focus stays on a row across an update and page screenshots match
 - [ ] 3.2 Extract each further area on the list; verify its tests pass unchanged and
       page screenshots match
-- [ ] 3.3 Remove `initDashboard`; verify the name no longer appears
+- [x] 3.3 Remove `initDashboard`; verify the name no longer appears
 - [x] 3.4 Delete unused classes from the global stylesheet; verify no source names them and page screenshots match
 
 ## 4. Forge-agnostic

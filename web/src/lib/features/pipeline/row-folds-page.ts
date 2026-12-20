@@ -14,7 +14,7 @@ type Inputs = {
 };
 
 // What the page tells the row folds: when a draw must wait, and which list to
-// redraw once a fold lands. Moved out of initDashboard (#6994).
+// redraw once a fold lands. Moved out of startDashboard (#6994).
 export function rowFoldsPage(i: Inputs) {
   return {
     find: i.find,

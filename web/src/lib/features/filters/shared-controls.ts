@@ -7,7 +7,7 @@ type Inputs = {
 };
 
 // Keeps the shared bar's controls in step with the filters. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 export function createSharedControls(i: Inputs) {
   let restored = false;
   const syncPills = () => {

@@ -504,6 +504,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/wire-snapshot-adapters.ts` (`createSnapshotWiring`) does the
   same for the snapshot wiring, reading the view and the pause when a snapshot
   is applied.
+- **Mounting the page** runs `startDashboard` in `Dashboard.svelte`. It makes
+  each part, hands it what it needs and returns what stops them.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each

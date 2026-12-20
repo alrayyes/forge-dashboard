@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { boardHoldsPage } from './board-holds-page';
 
 // What the page tells the board holds. Moved out of Dashboard.svelte's
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 function setup() {
   const s = {

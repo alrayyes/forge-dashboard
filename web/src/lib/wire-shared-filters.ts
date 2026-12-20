@@ -3,7 +3,7 @@
 // themselves. It joins the filters feature with the page, so the wiring sits
 // here. Dashboard.svelte passes in what it has made; what is made later, or
 // is the page's own state, comes as functions read when used, and what the
-// inline code read once is read once here. Moved out of initDashboard (#6994).
+// inline code read once is read once here. Moved out of startDashboard (#6994).
 
 import {
   createFilterBar,

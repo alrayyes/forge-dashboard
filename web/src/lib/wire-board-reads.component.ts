@@ -4,7 +4,7 @@ import { type BoardReadsPage, wireBoardReads } from './wire-board-reads';
 
 // What the page wires for how the board reads: that each input made after this is
 // called, or changed after it, is read when used, and that stopping it lets go of
-// the buttons. Moved out of Dashboard.svelte's initDashboard (#6994).
+// the buttons. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 // The saved choice rides a cookie, so each state starts with drafts off.
 function fresh() {

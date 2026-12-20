@@ -1,7 +1,7 @@
 // What Dashboard.svelte hands wireFilterSurface: the rows wiring's own result and
 // the values made before it pass straight through, the page's view is read at
 // each call, and what the bar says is written to the page's state and drawn at
-// once. Moved out of initDashboard (#6994).
+// once. Moved out of startDashboard (#6994).
 
 import type { FilterSurfacePage } from '#lib/wire-filter-surface.js';
 

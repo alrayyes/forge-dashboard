@@ -7,7 +7,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // is called, and that the row watch registers its abort listeners where the
 // inline code did. The feature factories are replaced by recorders; the row
 // watch is the real one, since its registration is what is pinned. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 // biome-ignore lint/suspicious/noExplicitAny: recorders take whatever the page gives
 type Fn = (...args: any[]) => any;

@@ -3,7 +3,7 @@ import { wireHoldRelease } from './hold-release.js';
 
 // What lifts a held snapshot: focus leaving a row, the pipeline dialog
 // closing, and on the issues page a scroll. Moved out of Dashboard.svelte's
-// initDashboard (#6994), behaviour unchanged.
+// startDashboard (#6994), behaviour unchanged.
 
 const fire = (id: string, event: Event) =>
   document.getElementById(id)?.dispatchEvent(event);

@@ -2,7 +2,7 @@
 // offer, lock and redraw of the details dialog reads. What the page makes after
 // the dialog (the actions, the board, the bulk and queue stores) comes in
 // through `late`, read at each call, so the dialog binds before they exist.
-// Moved out of initDashboard (#6994).
+// Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { wireActionFeedback } from '#lib/wire-action-feedback.js';

@@ -7,7 +7,7 @@ import { type PullChoicesPage, wirePullChoices } from './wire-pull-choices';
 // what redraws after them: that each input the page makes later, or keeps as
 // its own state, is read when it is used and not when the wiring is made, and
 // that each choice reaches the right list, failure record and redraw. Moved out
-// of Dashboard.svelte's initDashboard (#6994).
+// of Dashboard.svelte's startDashboard (#6994).
 
 const KEY = 'github:a/b#1';
 const fromRepo = { enabled: false, source: 'repo', unavailable: null };

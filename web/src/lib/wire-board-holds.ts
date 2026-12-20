@@ -3,7 +3,7 @@
 // holds. It joins the rows, the open dialog and the shared filters, so the
 // wiring sits here. Dashboard.svelte passes in what it has made; what is made
 // after it (the shared filters and both boards) is read when used. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import { createBoardHolds } from '#lib/board-holds.js';
 import { prKey } from '#lib/data/pull-key.js';

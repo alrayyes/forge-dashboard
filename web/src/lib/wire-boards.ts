@@ -5,7 +5,7 @@
 // Dashboard.svelte passes in what it has made; the properties of those are
 // read when a board draws, as the inline inputs were, and the page's own state
 // comes as functions read when used. The board's counters are one object both
-// sides share. Moved out of initDashboard (#6994).
+// sides share. Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {

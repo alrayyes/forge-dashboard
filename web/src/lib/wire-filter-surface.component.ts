@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // is the one seen), that what was read once stays the value captured then, and
 // that the bar and the reveal the page gets back are the ones made. The
 // feature factories are replaced by recorders, since what is pinned is the
-// wiring. Moved out of Dashboard.svelte's initDashboard (#6994).
+// wiring. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 // biome-ignore lint/suspicious/noExplicitAny: recorders take whatever the page gives
 type Fn = (...args: any[]) => any;

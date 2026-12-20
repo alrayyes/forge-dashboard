@@ -2,7 +2,7 @@
 // pass straight through, a method of an object it made is looked up when the
 // callback runs, and what depends on its own state (`late`) or on the filter
 // bar made after the boards (`after`) is read at each call. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import type { RowsBoardsPage } from '#lib/wire-rows-filters-boards.js';
 
