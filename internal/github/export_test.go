@@ -14,6 +14,18 @@ import (
 // ExpireAdvisories ages every cached advisory answer past its TTL and retry delay.
 func (c *Client) ExpireAdvisories() { c.advisories.cache.Expire() }
 
+// ExpireRefusals ages every remembered comparison refusal past its memory.
+func (c *Client) ExpireRefusals() {
+	c.comparisons.Range(func(k, v any) bool {
+		if held, ok := v.(comparison); ok && held.refused {
+			held.refusedAt = time.Time{}
+			c.comparisons.Store(k, held)
+		}
+
+		return true
+	})
+}
+
 // BaseURLForTest is the base URL this Client talks to.
 func (c *Client) BaseURLForTest() string { return c.baseURL }
 

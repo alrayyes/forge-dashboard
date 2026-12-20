@@ -1,14 +1,16 @@
 # Read the Branches page
 
-**Branches** is the page you land on. It shows the CI status of every tracked
-repository's default branch, so a broken main shows up at once. A repo you
-ignore for pull requests is left out, navigation count included.
+**Branches** is the first item in the navigation and the page you land on. It
+shows the CI status of the default branch of every repository you track, so a
+broken main shows up without opening each repo. A repo you ignore for pull
+requests is left out, navigation count included.
 
 ## What a row shows
 
-The status sits top right. A running branch is amber with a spinner. A finished
-one reads **Passed**, **Failed** or **Cancelled**. A branch with no pipeline
-gets a **No pipeline** note, which isn't a button.
+The status sits top right, as on pull request rows. A
+running branch is amber with a spinner. A finished one reads **Passed**,
+**Failed** or **Cancelled**. A branch with no pipeline gets a quiet **No
+pipeline** note instead, which isn't a button.
 
 Beside the status you get the repo, the branch, the short SHA, the subject and
 author of the newest commit, how long ago the run finished and how long it ran.
@@ -22,16 +24,14 @@ A failed row names its first failing jobs.
 start](when-a-run-is-held-or-doesnt-start.md).
 - A repo with a published release shows its tag beside the forge badge. Press it
   for the notes and a link to the release. Drafts and pre-releases don't count.
-- A GitHub repo with commits since its latest release has an **Unreleased**
-  line: the count, the release's tag, the oldest commit's age (left out above
-  250 commits) and any open release pull request.
+- A GitHub repo with unreleased work gets an **Unreleased** line.
 - A public repo's row ends with its star and fork counts. Zeros and phones
   leave them out.
 - A repo with open advisories shows a pill with the count and the worst
   severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
 
-Press the status pill for every job of the newest pipeline. See [Read the
-pipeline panel](read-the-pipeline-panel.md).
+Press the status pill for every job of the newest
+pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 
 ## Order and paging
 
@@ -43,8 +43,10 @@ next visit.
   cancelled, unknown, passed and no pipeline.
 - **Repository** goes by name, then forge.
 
-The list shows 25 rows at a time. **Per page** offers 10, 50 or 100, and isn't
-kept. Any filter, search or sort starts again at page 1.
+The list shows 25 rows at a time. **Per page** offers 10, 50 or 100. A short
+list has no pager. Past seven pages, the pager numbers the first, last, current
+and neighbouring ones, with … for the rest. The size isn't kept. Any filter,
+search or sort starts again at page 1.
 
 ## Rows that are out of date
 

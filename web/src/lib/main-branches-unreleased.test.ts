@@ -82,6 +82,20 @@ describe('the row line', () => {
     expect(unreleasedLine(undated, [], NOW)?.oldest).toBeNull();
   });
 
+  test('a comparison that could not be read says so, with no count or age', () => {
+    const unread = {
+      ...row('demo/api'),
+      unreleased: { commits: 0, unknown: true, oldestCommittedAt: null },
+    } as unknown as MainBranch;
+
+    expect(unreleasedLine(unread, [], NOW)).toEqual({
+      count: "couldn't be counted since",
+      tag: 'v2.4.1',
+      oldest: null,
+      release: null,
+    });
+  });
+
   test('nothing unreleased has no line', () => {
     expect(unreleasedLine(row('demo/api'), [], NOW)).toBeNull();
   });
@@ -117,6 +131,15 @@ describe('the Unreleased work filter', () => {
       'demo/api',
       'demo/cli',
     ]);
+  });
+
+  test('leaves out a row whose comparison could not be read', () => {
+    const unread = {
+      ...row('demo/web'),
+      unreleased: { commits: 0, unknown: true, oldestCommittedAt: null },
+    } as unknown as MainBranch;
+
+    expect(applyFilter([unread], unreleased)).toEqual([]);
   });
 
   test('counts as a set filter', () => {

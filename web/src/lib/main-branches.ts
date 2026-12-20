@@ -598,6 +598,10 @@ export function committedOffered(
   );
 }
 
+// Merged work the server counted. A comparison it couldn't read is not work.
+const hasUnreleased = (b: MainBranch) =>
+  Boolean(b.unreleased && !b.unreleased.unknown);
+
 // Whether the row is under the forge, advisory and release picks.
 const matchesChoices = (
   b: MainBranch,
@@ -605,7 +609,7 @@ const matchesChoices = (
 ) =>
   (forge === 'all' || b.forge === forge) &&
   (advisories === 'all' || advisoryChoice(b) === advisories) &&
-  (release === 'all' || Boolean(b.unreleased));
+  (release === 'all' || hasUnreleased(b));
 
 // The rows a filter keeps, in the order given: the page sorts them first with
 // sortMainBranches, and a sort here would only fight it.
@@ -723,7 +727,7 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
     },
     release: {
       all: forRelease.length,
-      unreleased: forRelease.filter((b) => b.unreleased).length,
+      unreleased: forRelease.filter(hasUnreleased).length,
     },
   };
 }

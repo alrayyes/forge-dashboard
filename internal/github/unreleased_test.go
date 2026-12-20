@@ -3,6 +3,7 @@ package github_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ type releaseForge struct {
 	release  any
 	aheadBy  int
 	status   int
+	limited  bool
 	compares []string
 }
 
@@ -64,6 +66,10 @@ func newReleaseForge(t *testing.T) (*releaseForge, *github.Client) {
 
 		f.compares = append(f.compares, r.URL.Path+"?"+r.URL.RawQuery)
 		if f.status != 0 {
+			if f.limited {
+				w.Header().Set("X-RateLimit-Remaining", "0")
+				w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
+			}
 			w.WriteHeader(f.status)
 
 			return
@@ -127,7 +133,7 @@ func TestFetch_MainBranch_Unreleased(t *testing.T) {
 		assert.Equal(t, 5, row.Unreleased.Commits)
 		require.NotNil(t, row.Unreleased.OldestCommittedAt)
 		assert.True(t, row.Unreleased.OldestCommittedAt.Equal(oldest))
-		assert.Equal(t, []string{"/repos/alrayyes/a/compare/v2.4.1..." + headSHA + "?per_page=1"}, f.asked())
+		assert.Equal(t, []string{"/repos/alrayyes/a/compare/" + taggedSHA + "..." + headSHA + "?per_page=1"}, f.asked())
 	})
 
 	t.Run("a release at the branch head asks nothing", func(t *testing.T) {
@@ -204,7 +210,56 @@ func TestFetch_MainBranch_Unreleased(t *testing.T) {
 			f.release, f.status = releaseNode("v2.5.0", newHeadSHA), http.StatusInternalServerError
 		})
 
-		assert.Nil(t, sweptRow(t, c).Unreleased)
+		row := sweptRow(t, c)
+
+		require.NotNil(t, row.Unreleased)
+		assert.True(t, row.Unreleased.Unknown)
+		assert.Zero(t, row.Unreleased.Commits)
+	})
+
+	t.Run("a failed comparison with nothing held says unknown and is asked again", func(t *testing.T) {
+		t.Parallel()
+		f, c := newReleaseForge(t)
+		f.set(func() { f.status = http.StatusInternalServerError })
+
+		first := sweptRow(t, c)
+		f.set(func() { f.status = 0 })
+		second := sweptRow(t, c)
+
+		require.NotNil(t, first.Unreleased)
+		assert.True(t, first.Unreleased.Unknown)
+		require.NotNil(t, second.Unreleased)
+		assert.False(t, second.Unreleased.Unknown)
+		assert.Equal(t, 5, second.Unreleased.Commits)
+	})
+
+	t.Run("a rate limited comparison is unknown, not a remembered refusal", func(t *testing.T) {
+		t.Parallel()
+		f, c := newReleaseForge(t)
+		f.set(func() { f.status, f.limited = http.StatusForbidden, true })
+
+		sweptRow(t, c)
+		row := sweptRow(t, c)
+
+		require.NotNil(t, row.Unreleased)
+		assert.True(t, row.Unreleased.Unknown)
+	})
+
+	t.Run("a refusal is forgotten after a while", func(t *testing.T) {
+		t.Parallel()
+		f, c := newReleaseForge(t)
+		f.set(func() { f.status = http.StatusForbidden })
+		sweptRow(t, c)
+		sweptRow(t, c)
+		assert.Len(t, f.asked(), 1)
+
+		c.ExpireRefusals()
+		f.set(func() { f.status = 0 })
+		row := sweptRow(t, c)
+
+		require.NotNil(t, row.Unreleased)
+		assert.Equal(t, 5, row.Unreleased.Commits)
+		assert.Len(t, f.asked(), 2)
 	})
 
 	t.Run("a comparison the forge refuses is not asked again for the same commits", func(t *testing.T) {

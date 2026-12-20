@@ -13527,8 +13527,14 @@ components:
       properties:
         commits:
           type: integer
-          minimum: 1
-          description: How many commits the branch is ahead of the release's tag.
+          minimum: 0
+          description: How many commits the branch is ahead of the release's tag. 0 when unknown is true.
+        unknown:
+          type: boolean
+          description: |
+            True when the forge couldn't be asked and nothing read earlier
+            answers for this release, so the branch may be ahead by any number.
+            Absent otherwise.
         oldestCommittedAt:
           type: [string, "null"]
           format: date-time

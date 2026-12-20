@@ -44,6 +44,14 @@ export function unreleasedLine(
   const tag = b.latestRelease?.tag;
   if (!work || !tag) return null;
   const { commits, oldestCommittedAt: since } = work;
+  if (work.unknown) {
+    return {
+      count: "couldn't be counted since",
+      tag,
+      oldest: null,
+      release: releasePull(b, pulls),
+    };
+  }
   return {
     count: `${commits} ${commits === 1 ? 'commit' : 'commits'} since`,
     tag,

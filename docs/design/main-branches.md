@@ -215,6 +215,16 @@ costs no forge request. The cache is in memory: after a restart each such repo
 is compared once again. A push or a release delivery refreshes the repo and so
 the count. The oldest commit's age is shown up to 250 commits.
 
+The comparison starts from the commit the tag names, not the tag, so a moved
+tag can't change what is asked. When it can't be made (a server error, a rate
+limit) the row keeps the last count read for that release, or carries
+`unknown: true` with no count when there is none. The page then says the
+commits couldn't be counted, and the filter leaves the row out. A rate limit
+also stops the rest of the comparisons in that refresh. A refusal (a 403 that isn't
+a rate limit, or a 404) is remembered for an hour and the row shows nothing
+meanwhile, since a lifted scope or a restored tag should show without a
+restart.
+
 The **Release** group (**Any** and **Unreleased work**) works like the
 Advisories group. It's always drawn, and **Unreleased work** is disabled while
 no row would show under it.

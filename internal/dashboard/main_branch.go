@@ -85,7 +85,12 @@ func ShortSHA(sha string) string {
 // latest release. Matches components.schemas.MainBranchUnreleased.
 type MainBranchUnreleased struct {
 	// Commits is how many commits the branch is ahead of the release's tag.
+	// Zero when Unknown.
 	Commits int `json:"commits"`
+	// Unknown is true when the forge couldn't be asked and nothing earlier
+	// answers for this release: the branch may be ahead, and a client doesn't
+	// show that as a count.
+	Unknown bool `json:"unknown,omitempty"`
 	// OldestCommittedAt is nil when the forge didn't say.
 	OldestCommittedAt *time.Time `json:"oldestCommittedAt"`
 }
@@ -126,7 +131,7 @@ type MainBranch struct {
 	// make. Drafts and pre-releases never count.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 	// Unreleased is nil when the branch holds nothing the latest release
-	// lacks, when there is no release, or when the forge wasn't asked
+	// lacks (or a comparison was refused, which is asked again after an hour), when there is no release, or when the forge wasn't asked
 	// (Forgejo).
 	Unreleased *MainBranchUnreleased `json:"unreleased,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
