@@ -1,5 +1,16 @@
 # Changelog
 
+## [21.0.0](https://github.com/alrayyes/forge-dashboard/compare/v20.2.0...v21.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* a database older than v20.0.0 is refused. Run v20.0.0 once, then start this release.
+
+### Miscellaneous Chores
+
+* remove upgrade code for old database shapes ([#8100](https://github.com/alrayyes/forge-dashboard/issues/8100)) ([e774b9c](https://github.com/alrayyes/forge-dashboard/commit/e774b9c26d33d169a3d22b39dba1a653e02a6042))
+
 ## [20.2.0](https://github.com/alrayyes/forge-dashboard/compare/v20.1.0...v20.2.0) (2026-12-20)
 
 
