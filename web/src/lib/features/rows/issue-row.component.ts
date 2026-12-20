@@ -349,3 +349,28 @@ test('a closed issue draws no due date', () => {
 
   expect(row.querySelector('.attr-chip.due')).toBeNull();
 });
+
+test('an issue with sub-issues says how many are done, after the labels', () => {
+  const { row } = draw({ item: { ...item, subIssues: { done: 3, total: 7 } } });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.sub-issues');
+
+  expect(chip?.textContent?.trim()).toBe('3 of 7 done');
+  expect(chip?.previousElementSibling?.classList[0]).toBe('label-chip');
+});
+
+test('the sub-issue bar is filled by the share done and hidden from readers', () => {
+  const { row } = draw({ item: { ...item, subIssues: { done: 1, total: 4 } } });
+  const bar = row.querySelector<HTMLElement>('.attr-chip.sub-issues .bar');
+  const fill = bar?.firstElementChild as HTMLElement;
+
+  expect(bar?.getAttribute('aria-hidden')).toBe('true');
+  expect(
+    fill.getBoundingClientRect().width / (bar as HTMLElement).clientWidth,
+  ).toBeCloseTo(0.25, 1);
+});
+
+test('an issue with no sub-issues draws no progress chip', () => {
+  const { row } = draw();
+
+  expect(row.querySelector('.attr-chip.sub-issues')).toBeNull();
+});

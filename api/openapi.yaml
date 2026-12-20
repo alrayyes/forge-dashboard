@@ -9338,6 +9338,8 @@ components:
         dueOn:
           type: string
           format: date
+        subIssues:
+          $ref: "#/components/schemas/SubIssueProgress"
         createdAt:
           type: string
           format: date-time
@@ -12547,12 +12549,32 @@ components:
             to another timezone. It comes with the issue list, so it costs the
             forge no request per issue.
           examples: ["2026-12-24"]
+        subIssues:
+          $ref: "#/components/schemas/SubIssueProgress"
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+
+    SubIssueProgress:
+      type: object
+      description: |
+        How many of an issue's sub-issues are closed. Left out for an issue
+        with none, and for a forge without sub-issues (Forgejo). It comes with
+        the issue list, so it costs the forge no request per issue.
+      required: [done, total]
+      properties:
+        done:
+          type: integer
+          minimum: 0
+          description: Sub-issues that are closed, for whatever reason.
+          examples: [3]
+        total:
+          type: integer
+          minimum: 1
+          examples: [7]
 
     Milestone:
       type: object

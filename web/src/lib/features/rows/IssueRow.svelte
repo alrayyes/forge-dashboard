@@ -14,6 +14,7 @@
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import StateIcon from "./StateIcon.svelte";
+  import SubIssuesChip from "./SubIssuesChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -47,6 +48,7 @@
       TimesProps["item"] & {
         /** The issue's due date, a calendar date. */
         dueOn?: string;
+        subIssues?: { done: number; total: number };
         milestone?:
           ({ number: number; title: string } & MilestoneCounts) | null;
       };
@@ -110,6 +112,8 @@
           },
         ]}
         {...milestoneOpens}
+      />{/if}{#if item.subIssues}<SubIssuesChip
+        {...item.subIssues}
       />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}<ItemPills
         rows={pills}
         onopen={onOpenLinked}

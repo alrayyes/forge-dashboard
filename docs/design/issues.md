@@ -283,6 +283,19 @@ that names `ignoredTitles` and the entry, counted from 1 in the list as sent,
 and says why, as in `ignoredTitles entry 2 ("("): missing closing )`.
 Nothing is saved then, not the other patterns, and not the other settings.
 
+## Sub-issue progress
+
+A GitHub issue with sub-issues shows an outlined chip after its labels and
+milestone, such as "3 of 7 done", with a short bar filled by the closed share.
+The words carry it, so the bar is hidden from screen readers. A sub-issue
+closed as not planned counts as done, as on GitHub. An issue with none, and
+every Forgejo issue, shows no chip. The counts come with the issue list, so
+they cost no request per issue. Adding or removing a sub-issue reads the
+repository again. Closing, deleting or transferring any issue does too, while
+that repository has a parent with sub-issues open, since the closed one may be
+among them. A sub-issue in another repository can close without the number
+moving until the next full refresh.
+
 ## Milestone
 
 An issue in a milestone shows it as a dashed chip with a flag, after its
