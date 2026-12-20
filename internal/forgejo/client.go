@@ -1638,6 +1638,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				CreatedAt:       i.Created,
 				UpdatedAt:       i.Updated,
 				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
+				DueOn:           dashboard.DueDate(i.Deadline),
 			})
 		}
 		if resp.NextPage == 0 {
