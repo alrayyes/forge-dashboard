@@ -32,12 +32,11 @@ info:
 
     ## Versioning
 
-    The API's major version is in the path: every operation below lives
-    under `/api/v1`. A breaking change (a removed or renamed field, route
-    or status, a tighter rule) ships as `/api/v2` beside it, never in place.
-    `info.version` is this contract's semver. Its major matches the path's,
-    its minor grows with each compatible addition and its patch with each
-    correction that changes no behaviour.
+    Every operation below lives under `/api/v1`. A breaking change (a
+    removed or renamed field, route or status, a tighter rule) may go into
+    `/api/v1` in place, and the commit that makes it is marked with `!`, so
+    the release notes name it. `info.version` is this contract's own
+    version number, separate from the `v1` in the path.
 
     Three things stay outside the version because something else holds
     their address: `/healthz` and `/readyz` (orchestrators poll them), the
