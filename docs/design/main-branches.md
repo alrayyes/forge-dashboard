@@ -201,6 +201,34 @@ focus inside the box. On a phone the button is a 44px target. The filter is
 saved with the other pages' filters, in the shared filter cookie and in the copy
 on the server, so it is still set after a reload and in another browser.
 
+### Unreleased work
+
+`unreleased` on a branch holds the number of commits on the default branch since
+the latest release, and the commit time of the oldest. It's left out when
+nothing is ahead, when there is no release, and on Forgejo. The tag is the
+row's latest release, and the release pull request comes from the pull requests
+the page already has.
+
+GitHub is asked to compare the two only when the tag's commit differs from the
+branch head, and the answer is kept until either one moves, so opening the page
+costs no forge request. The cache is in memory: after a restart each such repo
+is compared once again. A push or a release delivery refreshes the repo and so
+the count. The oldest commit's age is shown up to 250 commits.
+
+The comparison starts from the commit the tag names, not the tag, so a moved
+tag can't change what is asked. When it can't be made (a server error, a rate
+limit) the row keeps the last count read for that release, or carries
+`unknown: true` with no count when there is none. The page then says the
+commits couldn't be counted, and the filter leaves the row out. A rate limit
+also stops the rest of the comparisons in that refresh. A refusal (a 403 that isn't
+a rate limit, or a 404) is remembered for an hour and the row shows nothing
+meanwhile, since a lifted scope or a restored tag should show without a
+restart.
+
+The **Release** group (**Any** and **Unreleased work**) works like the
+Advisories group. It's always drawn, and **Unreleased work** is disabled while
+no row would show under it.
+
 ### Advisories filter
 
 An advisories group (**Any**, **Has advisories**, **No advisories** and
