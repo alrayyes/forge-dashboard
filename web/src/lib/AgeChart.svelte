@@ -1,6 +1,9 @@
 <script lang="ts">
   import { chartHover, shareLabel } from "#lib/chart-hover.js";
+  import type { chartMotion } from "#lib/chart-motion.svelte.js";
+  import CountUp from "#lib/CountUp.svelte";
   import { AGE_BUCKETS } from "#lib/insights.js";
+  import { barSize } from "#lib/insights-motion.js";
 
   // The Pull request age and Issue age charts, each with its table for screen
   // readers. The page's own age-bar rules draw the bars.
@@ -10,6 +13,7 @@
     caption,
     counts,
     maxCount,
+    motion,
   }: {
     // The chart is `<id>-chart`, its table `<id>-table`.
     id: string;
@@ -17,6 +21,8 @@
     caption: string;
     counts: Record<string, number>;
     maxCount: number;
+    // The page's, so it outlives the empty state (#7423).
+    motion: ReturnType<typeof chartMotion>;
   } = $props();
 
   const total = $derived(
@@ -49,10 +55,12 @@
         <div
           class="age-bar-fill"
           data-chart-bar
-          style={`width: ${maxCount > 0 ? (count / maxCount) * 100 : 0}%`}
+          style={`width: ${motion.bar(bucket.key, barSize(count, maxCount))}%`}
         ></div>
       </div>
-      <span class="age-count">{count}</span>
+      <span class="age-count">
+        <CountUp value={count} step={motion.text(bucket.key)} />
+      </span>
       <span data-chart-label>{share}</span>
     </div>
   {/each}
