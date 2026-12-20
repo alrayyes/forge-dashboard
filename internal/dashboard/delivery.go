@@ -29,6 +29,9 @@ type RepoChange struct {
 	// Item is the description a pull request or issue delivery carries, for the
 	// details dialog to open from. Nil for any other delivery.
 	Item *ItemDelivery
+	// Counts is the star and fork counts a delivery states. Nil for any other
+	// delivery.
+	Counts *RepoCounts
 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
@@ -57,6 +60,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	a.recordDetailsDelivery(c)
 	a.holdRelease(c)
 	a.holdItem(c)
+	a.stateCounts(c)
 	for _, f := range c.Facts {
 		a.forget(f)
 	}

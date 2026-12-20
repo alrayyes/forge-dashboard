@@ -1,6 +1,6 @@
 <script lang="ts">
   // The two Connections cards: GitHub and Forgejo, each with its sign-in area
-  // and the token and username fields beneath. The section owns the values, the
+  // and the fields beneath. The section owns the values, the
   // save and the refusals, so this draws them and reports what the person
   // does. The Save bar below the cards is ConnectionsSection's.
   import type { Schema } from "#lib/data/api.js";
@@ -17,9 +17,7 @@
   let {
     githubToken = $bindable(),
     githubTokenShown = $bindable(),
-    githubUsername = $bindable(),
     forgejoUrl = $bindable(),
-    forgejoUsername = $bindable(),
     savedSettings,
     setupFacts,
     setupFactsFailed,
@@ -40,9 +38,7 @@
   }: {
     githubToken: string;
     githubTokenShown: boolean;
-    githubUsername: string;
     forgejoUrl: string;
-    forgejoUsername: string;
     savedSettings: Schema<"SettingsResponse"> | null;
     setupFacts: Schema<"SetupResponse"> | null;
     setupFactsFailed: boolean;
@@ -174,32 +170,6 @@
       </p>
     </Disclosure>
   </div>
-  <div class="field">
-    <label for="github-username">
-      Username (used only when no account or App is connected)
-    </label>
-    <input
-      id="github-username"
-      name="githubUsername"
-      type="text"
-      autocomplete="off"
-      placeholder="your-username"
-      aria-invalid={fieldErrors.githubUsername ? "true" : undefined}
-      aria-describedby={describedBy("githubUsername", "github-username")}
-      bind:value={githubUsername}
-    />
-    <p
-      class="pattern-error"
-      id="github-username-error"
-      hidden={!fieldErrors.githubUsername}
-    >
-      {fieldErrors.githubUsername}
-    </p>
-    <p class="field-hint" id="github-username-hint">
-      Shows that account's public repos, unauthenticated — no credential
-      involved.
-    </p>
-  </div>
 </div>
 
 <div class="card">
@@ -220,9 +190,6 @@
       />
     </div>
   {/if}
-  <p class="hint">
-    Signing in sees your private repos. A username alone sees public ones only.
-  </p>
   <div class="field">
     <label for="forgejo-url">Instance URL</label>
     <input
@@ -249,33 +216,8 @@
       {#if savedSettings?.forgejoOAuthConnected}
         Disconnect to use a different instance.
       {:else}
-        Required if you set a username below — otherwise Forgejo is skipped
-        entirely, with nothing to tell it which instance to use.
+        The address of your Forgejo instance.
       {/if}
-    </p>
-  </div>
-  <div class="field">
-    <label for="forgejo-username">
-      Username (used only when no account is connected)
-    </label>
-    <input
-      id="forgejo-username"
-      name="forgejoUsername"
-      type="text"
-      autocomplete="off"
-      aria-invalid={fieldErrors.forgejoUsername ? "true" : undefined}
-      aria-describedby={fieldErrors.forgejoUsername
-        ? "forgejo-username-error"
-        : undefined}
-      placeholder="your-username"
-      bind:value={forgejoUsername}
-    />
-    <p
-      class="pattern-error"
-      id="forgejo-username-error"
-      hidden={!fieldErrors.forgejoUsername}
-    >
-      {fieldErrors.forgejoUsername}
     </p>
   </div>
   {#if skippedAvatarHostList.length}

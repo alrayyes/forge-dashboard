@@ -81,11 +81,6 @@ every repo, so a missing one is rare; when it happens the reason says Forgejo
 didn't report your access, instead of telling you to ask an owner, because
 nothing says you aren't an admin.
 
-With only a Forgejo username, the dashboard lists your public repos and Forgejo
-answers as an anonymous caller, so it reports no admin rights on any of them.
-Linking your account fixes that. A repo that still says it needs admin access
-then means the account isn't an admin on it.
-
 **A webhook is only as complete as the events it subscribes to.** The
 dashboard subscribes to every event below. A hook missing one leaves part of
 the dashboard on the slower, polling-only path while the rest updates
@@ -104,6 +99,8 @@ request or a comment but never to that pull request's checks finishing.
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
 | **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                         |
+| A repository gaining or losing a star                                                           | Stars                                              | none: waits for the next read                                                           |
+| A repository being forked                                                                       | Forks                                              | Fork                                                                                    |
 | A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
 | A branch being deleted                                                                          | Pushes                                             | Delete                                                                                  |
 | A release being published, edited, or removed                                                   | Releases                                           | Release (nothing shown uses it yet)                                                     |

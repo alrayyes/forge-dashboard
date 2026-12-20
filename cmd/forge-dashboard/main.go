@@ -607,9 +607,8 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain *api.Dr
 }
 
 // buildGitHubSource picks what reads GitHub for this user (#620): the App's
-// installations, else the linked account, else a saved username's public
-// repos. A saved personal token reads nothing; it only posts Dependabot
-// commands.
+// installations, else the linked account. A saved personal token reads nothing;
+// it only posts Dependabot commands.
 //
 // github.Client implements dashboard.Source itself (GraphQL, one request
 // per refresh) rather than going through GenericSource's
@@ -633,21 +632,14 @@ func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPriva
 		return linked
 	}
 
-	switch {
-	case c.GitHubUsername != "":
-		client := github.NewClient("", c.GitHubUsername, baseURL, recorder)
-		client.SetStats(stats, apistats.AccountCredential(c.GitHubUsername))
-		shared.apply(client)
-
-		return client
-	case appConnected:
+	if appConnected {
 		// The App branch above failed and there's nothing to fall back to
 		// — surface it as a real forge-health error rather than silently
 		// never adding a GitHub source at all.
 		return github.NewUnreachableClient(fmt.Sprintf("github: app installation %d failed and no account is connected to read with instead", ids[0]))
-	default:
-		return nil
 	}
+
+	return nil
 }
 
 // linkedGitHubClient is the client for a linked GitHub account, or nil when
@@ -915,8 +907,8 @@ type forgejoDeps struct {
 	linked   *oauth.Forgejo
 }
 
-// buildForgejoSource is the Forgejo source c asks for, or nil. A linked
-// account wins over a bare username.
+// buildForgejoSource is the Forgejo source c asks for, or nil: it takes a
+// linked account to read a Forgejo instance.
 func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source {
 	if c.ForgejoURL == "" {
 		return nil
@@ -927,32 +919,21 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 	bearer, _ = d.linked.Bearer(ctx, c.ForgejoURL)
 	cancel()
 
-	var (
-		client     *forgejo.Client
-		credential string
-		withToken  = true
-	)
-
-	switch {
-	case bearer != nil:
-		client = forgejo.NewClient(c.ForgejoURL, "", c.ForgejoUsername, d.recorder)
-		client.SetBearerSource(bearer)
-		credential = apistats.TokenCredential("oauth")
-		if c.ForgejoUsername != "" {
-			credential = apistats.AccountCredential(c.ForgejoUsername)
-		}
-	case c.ForgejoUsername != "":
-		client = forgejo.NewClient(c.ForgejoURL, "", c.ForgejoUsername, d.recorder)
-		credential = apistats.AccountCredential(c.ForgejoUsername)
-		withToken = false
-	default:
+	if bearer == nil {
 		return nil
+	}
+
+	client := forgejo.NewClient(c.ForgejoURL, "", "", d.recorder)
+	client.SetBearerSource(bearer)
+	credential := apistats.TokenCredential("oauth")
+	if c.ForgejoAccount != "" {
+		credential = apistats.AccountCredential(c.ForgejoAccount)
 	}
 
 	client.SetAdvisoryScanner(d.scanner)
 	client.ShareAdvisoryCache(d.cache)
 	client.SetStats(d.stats, credential)
-	if c.WebhookToken != "" && withToken {
+	if c.WebhookToken != "" {
 		client.SetWebhookPath("/api/webhooks/forgejo/" + c.WebhookToken)
 	}
 
@@ -1063,7 +1044,9 @@ func migrationSteps(log *slog.Logger) []dbmigrate.Step {
 
 	steps = append(steps, settings.InstallationMigrationSteps(log)...)
 
-	return append(steps, settings.PastedCredentialMigrationSteps(log)...)
+	steps = append(steps, settings.PastedCredentialMigrationSteps(log)...)
+
+	return append(steps, settings.UsernameMigrationSteps(log)...)
 }
 
 // openUpgradedDatabase opens the database and brings its schema up to date

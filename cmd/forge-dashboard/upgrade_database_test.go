@@ -64,7 +64,7 @@ func TestOpenUpgradedDatabase_OldDatabase_IsReadableThroughTheStoresAfterwards(t
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "ghp_owner", got.GitHubToken, "the sealed token still opens")
-	for _, column := range []string{"forgejo_token", "github_app_installation_id"} {
+	for _, column := range []string{"forgejo_token", "github_app_installation_id", "github_username", "forgejo_username"} {
 		var n int
 		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info('settings') WHERE name = ?`, column).Scan(&n))
 		assert.Zero(t, n, "%s is deleted", column)

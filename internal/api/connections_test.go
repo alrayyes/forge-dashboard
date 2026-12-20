@@ -285,7 +285,7 @@ func TestConnectionsCallback_LinksTheAccountAndNeverShowsATokenAgain(t *testing.
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.True(t, got.ForgejoOAuthConnected)
-	assert.Equal(t, "alice", got.ForgejoUsername)
+	assert.Equal(t, "alice", got.ForgejoLogin)
 	assert.Equal(t, c.forge.server.URL, got.ForgejoURL)
 
 	for _, path := range []string{"/api/v1/settings", "/api/v1/settings/summary"} {
@@ -383,13 +383,13 @@ func TestSettingsPut_WhileConnected_RefusesAnotherForgejoURL(t *testing.T) {
 	c := newConnFixture(t, true)
 	c.connect(t)
 
-	status, body := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://elsewhere.example.com","forgejoUsername":"alice"}`, c.cookie)
+	status, body := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://elsewhere.example.com"}`, c.cookie)
 
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Equal(t, "forgejoUrl", body["field"])
 	assert.Equal(t, c.forge.server.URL, getSettings(t, c.srv.URL, c.cookie).ForgejoURL, "the token never follows the URL to another host")
 
-	status, _ = putSettings(t, c.srv.URL, `{"forgejoUrl":"`+c.forge.server.URL+`","forgejoUsername":"alice"}`, c.cookie)
+	status, _ = putSettings(t, c.srv.URL, `{"forgejoUrl":"`+c.forge.server.URL+`"}`, c.cookie)
 	assert.Equal(t, http.StatusOK, status, "saving the other settings still works")
 }
 
@@ -404,7 +404,7 @@ func TestConnectionsDelete_DeletesTheTokensAndClearsTheInstance(t *testing.T) {
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.ForgejoOAuthConnected)
 	assert.Empty(t, got.ForgejoURL)
-	assert.Empty(t, got.ForgejoUsername)
+	assert.Empty(t, got.ForgejoLogin)
 	assert.Zero(t, c.storedRows(t))
 	assert.Equal(t, http.StatusNoContent, c.disconnect(t), "disconnecting twice is fine")
 }

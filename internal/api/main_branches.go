@@ -33,7 +33,7 @@ func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch) []dashboard.M
 // them: the client orders and tallies them. A row the caller passes is never
 // left out, whatever its status: the client filters, and its pill counts then
 // always match what each pill lists.
-func buildMainBranchesResponse(generatedAt time.Time, forges []dashboard.ForgeHealth, branches []dashboard.MainBranch) mainBranchesResponse {
+func buildMainBranchesResponse(generatedAt time.Time, forges []dashboard.ForgeHealth, branches []dashboard.MainBranch, repos []dashboard.Repo) mainBranchesResponse {
 	rows := slices.Clone(branches)
 	if rows == nil {
 		rows = []dashboard.MainBranch{}
@@ -44,11 +44,29 @@ func buildMainBranchesResponse(generatedAt time.Time, forges []dashboard.ForgeHe
 		}
 		rows[i].QueuedOnly = rows[i].IsQueuedOnly()
 	}
+	withRepoFacts(rows, repos)
 
 	return mainBranchesResponse{
 		GeneratedAt: generatedAt,
 		Forges:      dashboard.WithActionLocks(dashboard.WithCapabilities(forges), time.Now()),
 		Branches:    rows,
+	}
+}
+
+// withRepoFacts copies onto each row what its repository's row says about
+// visibility, stars and forks. rows are the caller's own copy.
+func withRepoFacts(rows []dashboard.MainBranch, repos []dashboard.Repo) {
+	type key struct {
+		forge dashboard.Forge
+		repo  string
+	}
+	byName := make(map[key]dashboard.Repo, len(repos))
+	for _, r := range repos {
+		byName[key{r.Forge, r.FullName}] = r
+	}
+	for i := range rows {
+		r := byName[key{rows[i].Forge, rows[i].FullName}]
+		rows[i].Visibility, rows[i].Stars, rows[i].Forks = r.Visibility, r.Stars, r.Forks
 	}
 }
 
@@ -72,7 +90,7 @@ func withoutRunFacts(page mainBranchesResponse) mainBranchesResponse {
 func resolveMainBranchesFor(ctx context.Context, deps Deps) mainBranchesResponse {
 	snap, rows := followedSnapshot(ctx, deps)
 
-	return buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, rows)
+	return buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, rows, snap.Repos)
 }
 
 // followedSnapshot waits for the first refresh, then returns the snapshot with

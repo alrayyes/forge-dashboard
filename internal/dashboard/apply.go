@@ -92,6 +92,8 @@ type board struct {
 	// statedVisibility is the visibility a delivery stated for each repository,
 	// until a full read begun after it answers.
 	statedVisibility map[repoKey]statedAs
+	// statedCounts is the same for the star and fork counts.
+	statedCounts map[repoKey]statedCounts
 	// comparedPullRequestLabels is the label set compared last for each pull
 	// request, and comparedIssueLabels the same for each issue, so neither bounds
 	// the other.
@@ -146,6 +148,7 @@ func newBoard() board {
 		shownComments: make(map[string]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
+		statedCounts:     make(map[repoKey]statedCounts),
 	}
 }
 
@@ -168,6 +171,7 @@ func (b board) clone() board {
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
+	b.statedCounts = maps.Clone(b.statedCounts)
 
 	return b
 }
@@ -389,6 +393,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		delete(next.settled, settledKey(c.forge, c.repo, c.number))
 	case factArrived:
 		eff = next.applyFact(c, at)
+	case countsStated:
+		eff = next.applyCounts(c)
 	case rereadAsked:
 		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
 	}
@@ -520,6 +526,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	// so only now can what no open pull request reaches be forgotten.
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 	b.keepStatedVisibilities(c.seq, readForges)
+	b.keepStatedCounts(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	for _, r := range c.forges {
 		b.noteSkipped(r, readForges)
@@ -585,6 +592,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
 	b.keepStatedVisibilities(c.seq, readForges)
+	b.keepStatedCounts(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.noteSkipped(c.read, readForges)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })

@@ -19,8 +19,8 @@ function hasWayBack(search: string): boolean {
 // Whether the signed-in board has nothing to show, so every page should send
 // the person to /setup. It says no whenever it is unsure: an answer that is
 // not the setup facts, a failed request (setup or settings), or a board that
-// still reads a token, username or installation saved before the OAuth
-// sign-in. None of those lock an owner out of a board that works.
+// still reads an App installation saved before the OAuth sign-in. None of
+// those lock an owner out of a board that works.
 //
 // Settings can connect a forge itself, so it keeps a person who is partway
 // through that:
@@ -56,11 +56,7 @@ export async function boardNeedsSetup(
     });
     if (!settings.ok) return false;
     const s = (await settings.json()) as Unchecked<'SettingsResponse'>;
-    return !(
-      nonEmpty(s.githubUsername) ||
-      nonEmpty(s.forgejoUsername) ||
-      s.githubAppInstalled === true
-    );
+    return !(s.githubAppInstalled === true);
   } catch {
     return false;
   }

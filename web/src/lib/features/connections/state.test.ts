@@ -14,9 +14,7 @@ const nothing = {
   githubOAuthConnected: false,
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 };
 
@@ -30,9 +28,7 @@ describe('hasSaved', () => {
     ['github', { githubOAuthConnected: true }],
     ['github', { githubTokenSet: true }],
     ['github', { githubAppInstalled: true }],
-    ['github', { githubUsername: 'octo-demo' }],
     ['forgejo', { forgejoOAuthConnected: true }],
-    ['forgejo', { forgejoUsername: 'octo-demo' }],
     ['forgejo', { forgejoUrl: 'https://git.example.com' }],
   ] as const)('%s has something to remove with %o', (forge, over) => {
     const settings = { ...nothing, ...over };
@@ -49,14 +45,14 @@ describe('disconnectConfirmation', () => {
   test('a signed-in GitHub', () => {
     const settings = { ...nothing, githubOAuthConnected: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the linked account, the saved installation and any saved token. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
   test('GitHub without a sign-in names no linked account', () => {
     const settings = { ...nothing, githubTokenSet: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the saved installation and any saved token. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
@@ -67,15 +63,15 @@ describe('disconnectConfirmation', () => {
       forgejoUrl: 'https://git.example.com',
     };
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the instance address, the Client ID you entered to connect and the saved username. Webhooks on git.example.com stay. ${last}`,
+      `This removes from Forge Board: the linked account, the instance address and the Client ID you entered to connect. Webhooks on git.example.com stay. ${last}`,
       'Forge Board cannot revoke access on git.example.com. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });
 
   test('Forgejo with no sign-in and no address', () => {
-    const settings = { ...nothing, forgejoUsername: 'octo-demo' };
+    const settings = nothing;
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the instance address, the Client ID you entered to connect and the saved username. Webhooks on your Forgejo stay. ${last}`,
+      `This removes from Forge Board: the instance address and the Client ID you entered to connect. Webhooks on your Forgejo stay. ${last}`,
       'Forge Board cannot revoke access on your Forgejo. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });
@@ -90,7 +86,7 @@ const gh = {
 
 const fj = {
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
+  forgejoLogin: '',
   forgejoUrl: '',
 };
 
@@ -167,7 +163,7 @@ describe('forgejoStatus', () => {
       forgejoStatus({
         ...fj,
         forgejoOAuthConnected: true,
-        forgejoUsername: 'octo-demo',
+        forgejoLogin: 'octo-demo',
         forgejoUrl: 'https://git.example.com',
       }),
     ).toEqual({

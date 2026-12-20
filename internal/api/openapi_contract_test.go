@@ -230,6 +230,7 @@ func contractBranches(now time.Time) []dashboard.MainBranch {
 			Commit:     &dashboard.MainBranchCommit{SHA: "0123456", FullSHA: "0123456789abcdef", URL: "https://example.test/o/r/commit/0123456789abcdef", Subject: "fix: stop the thing", Author: "alrayyes", CommittedAt: &now},
 			FinishedAt: &now, DurationSeconds: &seconds,
 			LatestRelease: &dashboard.MainBranchRelease{Tag: "v1.2.3", URL: "https://github.com/alrayyes/a/releases/tag/v1.2.3"},
+			Visibility:    dashboard.VisibilityPublic, Stars: 1200, Forks: 86,
 		},
 		{
 			Forge: dashboard.ForgeGitHub, FullName: "alrayyes/b", URL: "https://github.com/alrayyes/b", Branch: "main",

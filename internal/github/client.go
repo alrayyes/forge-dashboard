@@ -793,13 +793,14 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // is, the latest release, the repository itself, Dependabot alerts and branch
 // rules. workflow_run is there for a run held for approval, which has no check
 // run to report it. milestone reports a rename, a new due date or a close,
-// which no issue delivery does.
+// which no issue delivery does. star and fork move only the row's counts.
 var githubWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
 	"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
+	"star", "fork",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
@@ -2478,6 +2479,8 @@ type graphqlRepo struct {
 	// repoFrom normalises it.
 	Visibility       string `json:"visibility"`
 	ViewerPermission string `json:"viewerPermission"`
+	Stars            int    `json:"stargazerCount"`
+	Forks            int    `json:"forkCount"`
 	// UsesCustomOpenGraphImage and OpenGraphImageURL are the repository's
 	// social preview: the URL is always present, a generated card when no
 	// image was uploaded, so only the flag says it is the maintainer's own.
@@ -2586,6 +2589,7 @@ query($cursor: String, $since: DateTime) {
         isArchived
         isFork
         visibility
+        stargazerCount forkCount
         viewerPermission
         mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
         usesCustomOpenGraphImage
@@ -2972,6 +2976,7 @@ func decodeAppRepoBatch(data json.RawMessage, repos []*ghsdk.Repository) ([]grap
 		repo.URL = r.GetHTMLURL()
 		repo.Owner.Login = r.GetOwner().GetLogin()
 		repo.Visibility = r.GetVisibility()
+		repo.Stars, repo.Forks = r.GetStargazersCount(), r.GetForksCount()
 		// An installation token has no viewer, so there's no role to read:
 		// every repo in the listing is tracked at WRITE. Whether the Add
 		// button works comes from the hooks call instead (fetchViaGraphQL),
@@ -3585,6 +3590,8 @@ func repoFrom(fullName string, r graphqlRepo, probe hookProbe, appAuthenticated 
 		URL:        r.URL,
 		LogoURL:    repoLogoURL(r),
 		Visibility: normaliseVisibility(r.Visibility),
+		Stars:      r.Stars,
+		Forks:      r.Forks,
 		HasWebhook: probe.has,
 	}
 	if appAuthenticated {
@@ -5277,7 +5284,7 @@ func (c *Client) fetchPublicViaREST(ctx context.Context) dashboard.Result {
 		owner, name, fullName := repo.GetOwner().GetLogin(), repo.GetName(), repo.GetFullName()
 		// CanManageWebhooks stays false: an unauthenticated, username-only
 		// listing has no credential to manage anything with.
-		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL(), Visibility: normaliseVisibility(repo.GetVisibility())})
+		result.Repos = append(result.Repos, dashboard.Repo{Forge: dashboard.ForgeGitHub, FullName: fullName, URL: repo.GetHTMLURL(), Visibility: normaliseVisibility(repo.GetVisibility()), Stars: repo.GetStargazersCount(), Forks: repo.GetForksCount()})
 		// A failed list is not an empty one: naming the repo lets the
 		// aggregator keep its earlier rows and mark it stale (#1194).
 		failed := dashboard.FailedRepo{FullName: fullName}

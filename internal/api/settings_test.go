@@ -60,7 +60,6 @@ func TestSettingsGet_NothingSavedYet_ReturnsAllUnset(t *testing.T) {
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(resp, &got))
 	assert.False(t, got.GitHubTokenSet)
-	assert.Empty(t, got.GitHubUsername)
 }
 
 func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t *testing.T) {
@@ -70,7 +69,7 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
 	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"githubToken":"ghp_secret","githubUsername":"ryan","forgejoUrl":"https://git.example.com","forgejoUsername":"ryan"}`,
+		`{"githubToken":"ghp_secret","forgejoUrl":"https://git.example.com"}`,
 		sessionCookie)
 	defer func() { _ = putResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
@@ -85,7 +84,6 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(getResp, &got))
 	assert.True(t, got.GitHubTokenSet)
-	assert.Equal(t, "ryan", got.GitHubUsername)
 	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 }
 
@@ -138,7 +136,7 @@ func TestSettingsPut_DoesNotAcceptOrDisturbTheme(t *testing.T) {
 
 	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/theme", `{"theme":"dark"}`, sessionCookie).Body.Close()
 
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"ryan","theme":"light"}`, sessionCookie)
+	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"theme":"light"}`, sessionCookie)
 	defer func() { _ = putResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 
@@ -205,7 +203,7 @@ func TestThemePut_DoesNotDisturbOtherSettings(t *testing.T) {
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
 	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"githubUsername":"ryan","renovateRebaseLabel":"retry"}`,
+		`{"renovateRebaseLabel":"retry"}`,
 		sessionCookie).Body.Close()
 
 	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/theme", `{"theme":"light"}`, sessionCookie)
@@ -217,7 +215,6 @@ func TestThemePut_DoesNotDisturbOtherSettings(t *testing.T) {
 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(getResp, &got))
-	assert.Equal(t, "ryan", got.GitHubUsername)
 	assert.Equal(t, "retry", got.RenovateRebaseLabel)
 	assert.Equal(t, "light", got.Theme)
 }
@@ -271,7 +268,7 @@ func TestSettingsPut_OmittedRenovateAuthorsKeepTheSavedOnes(t *testing.T) {
 	status, _ := putSettings(t, srv.URL, `{"renovateAuthors":["mend-bot"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
-	status, saved := putSettings(t, srv.URL, `{"githubUsername":"octocat"}`, cookie)
+	status, saved := putSettings(t, srv.URL, `{"renovateRebaseLabel":"octocat"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	assert.Equal(t, []any{"mend-bot"}, saved["renovateAuthors"])
@@ -385,7 +382,7 @@ func TestSettingsPut_DoesNotDisturbAlreadyGeneratedWebhookCredentials(t *testing
 	getSettings(t, srv.URL, sessionCookie)
 	beforeToken, beforeSecret := storedWebhookCredentials(t, srv.URL)
 
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"ryan"}`, sessionCookie)
+	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"renovateRebaseLabel":"ryan"}`, sessionCookie)
 	defer func() { _ = putResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 
@@ -469,83 +466,27 @@ func TestSettingsGet_ReportsGitHubAppConfigured_WhenServerHasOneConfigured(t *te
 	assert.True(t, got.GitHubAppConfigured)
 }
 
-func TestSettingsPut_ForgejoUsernameWithoutURL_Rejected(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUsername":"ryan"}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
-func TestSettingsPut_ForgejoURLAlongsideAUsername_Accepted(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"forgejoUrl":"https://git.example.com","forgejoUsername":"ryan"}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusOK, resp.StatusCode)
-}
-
 func TestSettingsPut_BlankTokenField_KeepsThePreviouslySavedToken(t *testing.T) {
 	t.Parallel()
 
 	srv := newTestServer(t)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
-	first := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"ghp_original","githubUsername":"ryan"}`, sessionCookie)
+	first := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"ghp_original","renovateRebaseLabel":"ryan"}`, sessionCookie)
 	_ = first.Body.Close()
 	require.Equal(t, http.StatusOK, first.StatusCode)
 
 	// A second save that only changes the username, with the token field
 	// left blank — the real Settings page never re-sends a token it
 	// can't show the user in the first place.
-	second := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"ryan-renamed"}`, sessionCookie)
+	second := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"renovateRebaseLabel":"ryan-renamed"}`, sessionCookie)
 	defer func() { _ = second.Body.Close() }()
 	require.Equal(t, http.StatusOK, second.StatusCode)
 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(second, &got))
 	assert.True(t, got.GitHubTokenSet, "the token saved in the first request should survive a second request that didn't resend it")
-	assert.Equal(t, "ryan-renamed", got.GitHubUsername)
-}
-
-// A rejected settings save names the field it is about (#810), so a client
-// can mark that input without parsing the message.
-func TestSettingsPut_Rejections_NameTheField(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name  string
-		body  string
-		field string
-	}{
-		{"a Forgejo username with no URL", `{"forgejoUsername":"ryan"}`, "forgejoUrl"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			srv := newTestServer(t)
-			sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-			resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", tc.body, sessionCookie)
-			defer func() { _ = resp.Body.Close() }()
-
-			require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-			var body map[string]string
-			require.NoError(t, readJSON(resp, &body))
-			assert.Equal(t, tc.field, body["field"])
-			assert.NotEmpty(t, body["error"])
-		})
-	}
+	assert.Equal(t, "ryan-renamed", got.RenovateRebaseLabel)
 }
 
 // The message for a value of the wrong type is plain words, not a Go type
@@ -669,14 +610,14 @@ func TestSettingsPut_AnInvalidPatternSavesNothing(t *testing.T) {
 
 	srv := newTestServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubUsername":"ryan","hideDependencyDashboard":true,"ignoredTitles":["keep"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"renovateRebaseLabel":"ryan","hideDependencyDashboard":true,"ignoredTitles":["keep"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
-	status, _ = putSettings(t, srv.URL, `{"githubUsername":"changed","hideDependencyDashboard":false,"ignoredTitles":["ok","("]}`, cookie)
+	status, _ = putSettings(t, srv.URL, `{"renovateRebaseLabel":"changed","hideDependencyDashboard":false,"ignoredTitles":["ok","("]}`, cookie)
 	require.Equal(t, http.StatusBadRequest, status)
 
 	got := getSettings(t, srv.URL, cookie)
 	assert.Equal(t, []string{"keep"}, got.IgnoredTitles, "the list as it was")
 	assert.True(t, got.HideDependencyDashboard, "the checkbox as it was")
-	assert.Equal(t, "ryan", got.GitHubUsername, "nothing else changed either")
+	assert.Equal(t, "ryan", got.RenovateRebaseLabel, "nothing else changed either")
 }

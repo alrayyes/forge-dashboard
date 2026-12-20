@@ -226,12 +226,12 @@ test('a token help disclosure is closed by default and toggles aria-expanded', a
 
 test('unsaved edits survive switching groups', async () => {
   await open('#connections');
-  await userEvent.fill(el('#github-username'), 'typed-but-unsaved');
+  await userEvent.fill(el('#forgejo-url'), 'typed-but-unsaved');
   await userEvent.click(groupLink('Display'));
-  await expect.poll(() => shown(el('#github-username'))).toBe(false);
+  await expect.poll(() => shown(el('#forgejo-url'))).toBe(false);
   await userEvent.click(groupLink('Connections'));
   await expect
-    .poll(() => el<HTMLInputElement>('#github-username').value)
+    .poll(() => el<HTMLInputElement>('#forgejo-url').value)
     .toBe('typed-but-unsaved');
 });
 

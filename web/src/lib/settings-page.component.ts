@@ -144,11 +144,11 @@ async function open({
   const screen = await render(Settings);
   if (text !== 100) addStyle(`html { font-size: ${text}% !important; }`);
   await expect.poll(() => byId(group).hidden).toBe(false);
-  // A saved username arriving says the settings read has been applied.
+  // A saved address arriving says the settings read has been applied.
   await expect
     .poll(() =>
       all<HTMLInputElement>('#connections input').some(
-        (input) => input.value === 'somebody',
+        (input) => input.value === 'https://forge.example.test',
       ),
     )
     .toBe(true);

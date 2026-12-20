@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const everySetting = `{"githubToken":"ghp_one","githubUsername":"octocat",` +
-	`"forgejoUrl":"https://git.example.com","forgejoUsername":"alice",` +
+const everySetting = `{"githubToken":"ghp_one",` +
+	`"forgejoUrl":"https://git.example.com",` +
 	`"renovateRebaseLabel":"again","renovateAuthors":["mend-bot"],` +
 	`"hideDependencyDashboard":true,"ignoredTitles":["^Weekly"]}`
 
@@ -25,7 +25,7 @@ func TestSettingsPut_AnOmittedFieldKeepsWhatIsSaved(t *testing.T) {
 
 	for name, body := range map[string]string{
 		"nothing sent": `{}`,
-		"all null": `{"githubUsername":null,"forgejoUrl":null,"forgejoUsername":null,` +
+		"all null": `{"forgejoUrl":null,` +
 			`"renovateRebaseLabel":null,"hideDependencyDashboard":null,"ignoredTitles":null}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -53,8 +53,6 @@ func TestSettingsPut_AnEmptyValueClearsOnlyThatField(t *testing.T) {
 		body  string
 		clear func(*api.SettingsResponse)
 	}{
-		"github username":   {`{"githubUsername":""}`, func(s *api.SettingsResponse) { s.GitHubUsername = "" }},
-		"forgejo username":  {`{"forgejoUsername":""}`, func(s *api.SettingsResponse) { s.ForgejoUsername = "" }},
 		"rebase label":      {`{"renovateRebaseLabel":""}`, func(s *api.SettingsResponse) { s.RenovateRebaseLabel, s.BotRebaseLabel = "", "" }},
 		"hide dashboard":    {`{"hideDependencyDashboard":false}`, func(s *api.SettingsResponse) { s.HideDependencyDashboard = false }},
 		"ignored titles":    {`{"ignoredTitles":[]}`, noTitles},
@@ -76,21 +74,6 @@ func TestSettingsPut_AnEmptyValueClearsOnlyThatField(t *testing.T) {
 			assert.Equal(t, want, getSettings(t, srv.URL, cookie))
 		})
 	}
-}
-
-// The rule that a Forgejo username needs a URL is about what is saved afterwards.
-func TestSettingsPut_EmptyingTheForgejoURLAlone_IsStillRefused(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, everySetting, cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	status, body := putSettings(t, srv.URL, `{"forgejoUrl":""}`, cookie)
-
-	assert.Equal(t, http.StatusBadRequest, status)
-	assert.Equal(t, "forgejoUrl", body["field"])
 }
 
 // buildCounter is a server that counts how often the sources are built.
@@ -115,17 +98,14 @@ func TestSettingsPut_RebuildsTheSourcesOnlyWhenAConnectionChanges(t *testing.T) 
 		body   string
 		builds int32
 	}{
-		"nothing":             {`{}`, 0},
-		"the same again":      {everySetting, 0},
-		"rebase label":        {`{"renovateRebaseLabel":"other"}`, 0},
-		"renovate authors":    {`{"renovateAuthors":["other"]}`, 0},
-		"hide dashboard":      {`{"hideDependencyDashboard":false}`, 0},
-		"ignored titles":      {`{"ignoredTitles":["other"]}`, 0},
-		"github token":        {`{"githubToken":"ghp_two"}`, 1},
-		"github username":     {`{"githubUsername":"hubot"}`, 1},
-		"forgejo url":         {`{"forgejoUrl":"https://other.example.com"}`, 1},
-		"forgejo username":    {`{"forgejoUsername":"bob"}`, 1},
-		"an emptied username": {`{"githubUsername":""}`, 1},
+		"nothing":          {`{}`, 0},
+		"the same again":   {everySetting, 0},
+		"rebase label":     {`{"renovateRebaseLabel":"other"}`, 0},
+		"renovate authors": {`{"renovateAuthors":["other"]}`, 0},
+		"hide dashboard":   {`{"hideDependencyDashboard":false}`, 0},
+		"ignored titles":   {`{"ignoredTitles":["other"]}`, 0},
+		"github token":     {`{"githubToken":"ghp_two"}`, 1},
+		"forgejo url":      {`{"forgejoUrl":"https://other.example.com"}`, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -149,10 +129,10 @@ func TestSettingsPut_AfterAFailedRebuild_TheSameSaveTriesAgain(t *testing.T) {
 	t.Parallel()
 
 	srvURL, cookie, _ := buildCounter(t, func(d *api.Deps) { d.DisconnectTimeout = -time.Second })
-	status, _ := putSettings(t, srvURL, `{"githubUsername":"octocat"}`, cookie)
+	status, _ := putSettings(t, srvURL, `{"forgejoUrl":"https://git.example.com"}`, cookie)
 	require.Equal(t, http.StatusInternalServerError, status)
 
-	status, _ = putSettings(t, srvURL, `{"githubUsername":"octocat"}`, cookie)
+	status, _ = putSettings(t, srvURL, `{"forgejoUrl":"https://git.example.com"}`, cookie)
 
 	assert.Equal(t, http.StatusInternalServerError, status)
 }

@@ -85,7 +85,7 @@ func TestTimezonePut_DoesNotDisturbOtherSettings(t *testing.T) {
 	srv := newTestServer(t)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/theme", `{"theme":"dark"}`, sessionCookie).Body.Close()
-	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"ryan"}`, sessionCookie).Body.Close()
+	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"renovateRebaseLabel":"ryan"}`, sessionCookie).Body.Close()
 
 	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/timezone", `{"timezone":"Europe/Amsterdam"}`, sessionCookie)
 	_ = putResp.Body.Close()
@@ -94,7 +94,7 @@ func TestTimezonePut_DoesNotDisturbOtherSettings(t *testing.T) {
 	defer func() { _ = getResp.Body.Close() }()
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(getResp, &got))
-	assert.Equal(t, "ryan", got.GitHubUsername)
+	assert.Equal(t, "ryan", got.RenovateRebaseLabel)
 	assert.Equal(t, "dark", got.Theme)
 }
 
@@ -105,7 +105,7 @@ func TestSettingsPut_DoesNotAcceptOrDisturbTimezone(t *testing.T) {
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/timezone", `{"timezone":"Europe/Amsterdam"}`, sessionCookie).Body.Close()
 
-	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubUsername":"ryan","timezone":"UTC"}`, sessionCookie).Body.Close()
+	_ = doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"renovateRebaseLabel":"ryan","timezone":"UTC"}`, sessionCookie).Body.Close()
 
 	getResp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/settings/timezone", "", sessionCookie)
 	defer func() { _ = getResp.Body.Close() }()

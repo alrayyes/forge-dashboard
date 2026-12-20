@@ -23,10 +23,9 @@ const settings = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: '',
 };
 
@@ -362,7 +361,7 @@ test('Forgejo: with a server client the Client ID is optional and left out when 
 
 const forgejoSignedIn = {
   forgejoOAuthConnected: true,
-  forgejoUsername: 'octo-demo',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
 

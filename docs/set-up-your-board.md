@@ -48,8 +48,8 @@ restart, sign in again instead.
 - An installation that shows up later, such as one an organization owner just
   approved, is saved when the page reads it. An installation you removed here
   stays removed until you sign in again.
-- A board that already reads a linked account, a username, or an installation
-  is never sent here.
+- A board that already reads a linked account or an installation is never sent
+  here.
 - Once setup is done, installing the App or changing its repositories on GitHub
   takes you to Settings, not back through setup.
 

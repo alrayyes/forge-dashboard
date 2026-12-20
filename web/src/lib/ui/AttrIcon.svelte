@@ -1,6 +1,6 @@
 <!--
 @component
-The small outline icon of an attribute chip. Decorative: the words beside it
+The small outline icon of an attribute chip, or of a count on a row. Decorative: the words beside it
 say what it means.
 -->
 <script lang="ts">
@@ -11,7 +11,15 @@ say what it means.
 
 <!-- No whitespace between the nodes. -->
 <svg viewBox="0 0 16 16" class="attr-icon" aria-hidden="true" focusable="false">
-  {#if name === "auto-merge"}<circle cx="4" cy="3.5" r="1.5" /><circle
+  {#if name === "star"}<path
+      d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"
+    />{:else if name === "fork"}<circle cx="4" cy="3.5" r="1.5" /><circle
+      cx="12"
+      cy="3.5"
+      r="1.5"
+    /><circle cx="8" cy="12.5" r="1.5" /><path
+      d="M4 5v1.5c0 1 .8 1.5 2 1.5h4c1.2 0 2-.5 2-1.5V5M8 8v3"
+    />{:else if name === "auto-merge"}<circle cx="4" cy="3.5" r="1.5" /><circle
       cx="4"
       cy="12.5"
       r="1.5"

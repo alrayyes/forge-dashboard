@@ -60,12 +60,12 @@ export function forgejoStatus(
     Settings,
     | 'forgejoOAuthConnected'
     | 'forgejoOAuthNeedsSignIn'
-    | 'forgejoUsername'
+    | 'forgejoLogin'
     | 'forgejoUrl'
   >,
 ): ConnectionStatus {
   if (!settings.forgejoOAuthConnected) return NOT_CONNECTED;
-  const as = settings.forgejoUsername ? ` as ${settings.forgejoUsername}` : '';
+  const as = settings.forgejoLogin ? ` as ${settings.forgejoLogin}` : '';
   const on = settings.forgejoUrl ? ` on ${hostOf(settings.forgejoUrl)}` : '';
   const text = `Connected${as}${on}`;
   const host = settings.forgejoUrl ? hostOf(settings.forgejoUrl) : 'Forgejo';
@@ -87,9 +87,7 @@ export type SavedConnection = Pick<
   | 'githubOAuthConnected'
   | 'githubTokenSet'
   | 'githubAppInstalled'
-  | 'githubUsername'
   | 'forgejoOAuthConnected'
-  | 'forgejoUsername'
   | 'forgejoUrl'
 >;
 
@@ -97,12 +95,9 @@ export type SavedConnection = Pick<
 export function hasSaved(forge: Forge, s: SavedConnection): boolean {
   if (forge === 'github')
     return Boolean(
-      s.githubOAuthConnected ||
-        s.githubTokenSet ||
-        s.githubAppInstalled ||
-        s.githubUsername,
+      s.githubOAuthConnected || s.githubTokenSet || s.githubAppInstalled,
     );
-  return Boolean(s.forgejoOAuthConnected || s.forgejoUsername || s.forgejoUrl);
+  return Boolean(s.forgejoOAuthConnected || s.forgejoUrl);
 }
 
 const LAST_FORGE =
@@ -118,11 +113,11 @@ export function disconnectConfirmation(
   const account = signedIn ? 'the linked account, ' : '';
   if (forge === 'github')
     return [
-      `This removes from Forge Board: ${account}the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${LAST_FORGE}`,
+      `This removes from Forge Board: ${account}the saved installation and any saved token. The App stays installed on GitHub. ${LAST_FORGE}`,
     ];
   const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
   return [
-    `This removes from Forge Board: ${account}the instance address, the Client ID you entered to connect and the saved username. Webhooks on ${host} stay. ${LAST_FORGE}`,
+    `This removes from Forge Board: ${account}the instance address and the Client ID you entered to connect. Webhooks on ${host} stay. ${LAST_FORGE}`,
     `Forge Board cannot revoke access on ${host}. The grant stays there until you remove it under Settings, Applications.`,
   ];
 }

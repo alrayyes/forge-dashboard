@@ -13,6 +13,8 @@ slower path while the rest updates live.
 | A review, or a comment on a diff                  | Pull request reviews, Pull request review comments | Pull Request Review Approved, Rejected and Comment |
 | A review thread resolved or reopened              | Pull request review threads                        | not tracked                                        |
 | **CI status**: Actions, another check or a status | Statuses, Check runs                               | none: see below                                    |
+| A repo gains or loses a star                      | Stars                                              | none: waits for the next read                      |
+| A repo is forked                                  | Forks                                              | Fork                                               |
 | A commit lands on a branch                        | Pushes                                             | Push                                               |
 | A branch is deleted                               | Pushes                                             | Delete                                             |
 | A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
@@ -40,6 +42,11 @@ the dashboard through the CI poll while the pull request's CI is pending,
 failed or cancelled, and otherwise at the next refresh. Forgejo's own Actions
 runs send **Action Run Failure** and **Action Run Success**, but only on the
 final state, so a pill can show the old result until then.
+
+Forgejo sends nothing for a star either, so a row's star count changes when the
+repository is next read. A star or a fork is never work and never notifies you:
+it updates the [count on a public repo's
+row](read-the-branches-page.md#what-a-row-shows) and nothing else.
 
 Forgejo also has no event for a milestone edit, a dependency advisory or a
 branch rule. Those show at the next poll.

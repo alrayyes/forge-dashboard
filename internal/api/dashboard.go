@@ -626,7 +626,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
-	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches)
+	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,
@@ -1460,16 +1460,15 @@ func writeEvent(w http.ResponseWriter, flusher http.Flusher, prefix string, data
 	return true
 }
 
-// ownLogins is the signed-in user's own login on each forge (the linked GitHub
-// account's, else the username from Settings) and the Renovate authors. A store
+// ownLogins is the signed-in user's own login on each forge, the linked
+// account's, and the Renovate authors. A store
 // failure degrades to "no login", so nothing is marked as requested.
 func ownLogins(ctx context.Context, deps Deps) (map[dashboard.Forge]string, []string) {
 	logins := map[dashboard.Forge]string{}
 	var renovateAuthors []string
 	if creds, err := deps.SettingsStore.Get(ctx); err == nil {
 		renovateAuthors = creds.RenovateAuthors
-		logins[dashboard.ForgeGitHub] = creds.GitHubUsername
-		logins[dashboard.ForgeForgejo] = creds.ForgejoUsername
+		logins[dashboard.ForgeForgejo] = creds.ForgejoAccount
 	}
 	if login := linkedGitHubLogin(ctx, deps); login != "" {
 		logins[dashboard.ForgeGitHub] = login

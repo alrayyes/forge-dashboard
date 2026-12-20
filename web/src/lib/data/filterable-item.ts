@@ -48,8 +48,8 @@ type PullRequestFields = {
   // trouble is a workflow held for approval. Absent from an older server.
   failingCi?: boolean;
   // Whether this open, non-draft pull request asks the signed-in user to
-  // review it (#695), worked out by the server against the username saved
-  // in Settings for its forge.
+  // review it (#695), worked out by the server against the account linked on
+  // its forge.
   reviewRequestedFromMe?: boolean;
   // The issues a pull request will close. Only their presence is read here;
   // the server joins them.

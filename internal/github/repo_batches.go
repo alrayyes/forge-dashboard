@@ -288,6 +288,7 @@ func (r *repoRead) query(ctx context.Context, batch []*ghsdk.Repository) ([]grap
 func refusedRepo(r *ghsdk.Repository, err error) graphqlRepo {
 	repo := graphqlRepo{Name: r.GetName(), URL: r.GetHTMLURL(), Visibility: r.GetVisibility(), ViewerPermission: "WRITE", refused: err}
 	repo.Owner.Login = r.GetOwner().GetLogin()
+	repo.Stars, repo.Forks = r.GetStargazersCount(), r.GetForksCount()
 
 	return repo
 }

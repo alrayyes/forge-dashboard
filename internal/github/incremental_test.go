@@ -37,6 +37,7 @@ type incrementalServer struct {
 	pullTotal  map[string]int // repo name -> open pull requests it reports beyond the empty page sent
 	archived   map[string]bool
 	visibility map[string]string // repo name -> visibility the probe reports when asked for it
+	stars      map[string]int    // repo name -> stars the probe reports when asked; its forks are one more
 	probes     int
 	listings   int
 	batches    [][]string // repo names per batch call
@@ -49,7 +50,7 @@ type incrementalServer struct {
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
 	t.Helper()
 
-	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}, archived: map[string]bool{}, visibility: map[string]string{}}
+	s := &incrementalServer{t: t, pushedAt: map[string]string{}, noHook: map[string]bool{}, hookEvents: map[string][]string{}, inactive: map[string]bool{}, missing: map[string]bool{}, archived: map[string]bool{}, visibility: map[string]string{}, stars: map[string]int{}}
 	for _, r := range repos {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
@@ -178,6 +179,9 @@ func (s *incrementalServer) probeNode(name, query string) map[string]any {
 	}
 	if v, ok := s.visibility[name]; ok && strings.Contains(query, "visibility") {
 		node["visibility"] = v
+	}
+	if n, ok := s.stars[name]; ok && strings.Contains(query, "stargazerCount forkCount") {
+		node["stargazerCount"], node["forkCount"] = n, n+1
 	}
 
 	return node

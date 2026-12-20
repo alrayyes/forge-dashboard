@@ -23,7 +23,7 @@ type ForgejoLink struct {
 
 // SaveForgejoLink stores a sign-in and the settings that name its account in one
 // transaction, so a failure leaves an earlier link exactly as it was. Of the
-// settings it writes the Forgejo address and username. Every other setting keeps
+// settings it writes the Forgejo address and account name. Every other setting keeps
 // what it holds.
 func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -48,10 +48,10 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO settings (id, forgejo_url, forgejo_username, updated_at) VALUES (1, ?, ?, ?)
+		INSERT INTO settings (id, forgejo_url, forgejo_account, updated_at) VALUES (1, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET
 			forgejo_url = excluded.forgejo_url,
-			forgejo_username = excluded.forgejo_username,
+			forgejo_account = excluded.forgejo_account,
 			updated_at = excluded.updated_at`,
 		link.Instance, link.Account, time.Now().UTC()); err != nil {
 		return fmt.Errorf("settings: save oauth link: %w", err)

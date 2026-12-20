@@ -176,12 +176,12 @@ func capabilityGaps(client, source any) []string {
 func TestForgejoSource_ExposesEveryCapabilityItsClientHas(t *testing.T) {
 	t.Parallel()
 
-	creds := settings.Credentials{ForgejoURL: "https://forge.example", ForgejoUsername: "alice"}
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)(creds)
+	creds := settings.Credentials{ForgejoURL: "https://forge.example"}
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, signedInForgejo(t, creds.ForgejoURL), nil)(creds)
 	require.Len(t, sources, 1)
 	source := sources[0]
 	require.Equal(t, dashboard.ForgeForgejo, source.Forge())
-	client := forgejo.NewClient(creds.ForgejoURL, "", creds.ForgejoUsername)
+	client := forgejo.NewClient(creds.ForgejoURL, "", "")
 
 	assert.Empty(t, capabilityGaps(client, source), "the Forgejo client has these capabilities but its Source doesn't forward them")
 }

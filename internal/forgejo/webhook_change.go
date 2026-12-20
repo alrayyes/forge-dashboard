@@ -87,6 +87,13 @@ type webhookBody struct {
 		FullName      string `json:"full_name"`
 		DefaultBranch string `json:"default_branch"`
 	} `json:"repository"`
+	// Forkee is on a fork delivery only: the repository that was forked, while
+	// Repository is the new fork.
+	Forkee *struct {
+		FullName      string `json:"full_name"`
+		DefaultBranch string `json:"default_branch"`
+		Forks         *int   `json:"forks_count"`
+	} `json:"forkee"`
 }
 
 // movesRef reports whether the body is a push, which names both ends of the
@@ -114,16 +121,19 @@ func (p *webhookBody) issueNumber() int {
 	return p.Issue.Number
 }
 
-// WebhookChange reads what a release, push, deletion, pull request, issue, review or
-// comment delivery moved, and reports false for every other delivery. A Forgejo
-// row shows no release, so that one moves no row and only carries the release,
-// for the releases list; a push names the branch that
-// moved and where it points. The kind comes from the body's
-// own keys: the signature covers the body, not the event header.
+// WebhookChange reads what a release, push, deletion, pull request, issue,
+// review, comment or fork delivery moved, and reports false for every other
+// delivery. A Forgejo row shows no release, so that one moves no row and only
+// carries the release, for the releases list; a push names the branch that
+// moved and where it points. The kind comes from the body's own keys: the
+// signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
 	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
 		return dashboard.RepoChange{}, false
+	}
+	if p.Forkee != nil {
+		return p.fork()
 	}
 	c := dashboard.RepoChange{Forge: dashboard.ForgeForgejo, Repo: p.Repository.FullName, DefaultBranch: p.Repository.DefaultBranch}
 	var kind dashboard.FactKind
@@ -160,6 +170,19 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	c.Facts = append(c.Facts, p.statements(f)...)
 
 	return c, true
+}
+
+// fork reads a fork delivery, which moves one count of the forked repository.
+// Forgejo sends the count as it read it before adding this fork.
+func (p *webhookBody) fork() (dashboard.RepoChange, bool) {
+	if p.Forkee.FullName == "" || p.Forkee.Forks == nil {
+		return dashboard.RepoChange{}, false
+	}
+
+	return dashboard.RepoChange{
+		Forge: dashboard.ForgeForgejo, Repo: p.Forkee.FullName, DefaultBranch: p.Forkee.DefaultBranch,
+		Counts: &dashboard.RepoCounts{Forks: new(*p.Forkee.Forks + 1)},
+	}, true
 }
 
 // statements are the compare-only facts a delivery states of the subject f

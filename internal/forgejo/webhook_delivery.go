@@ -91,6 +91,7 @@ func readInstance(body []byte) string {
 func readPayloadRepository(body []byte) (payloadRepository, bool) {
 	var p struct {
 		Repository  json.RawMessage `json:"repository"`
+		Forkee      json.RawMessage `json:"forkee"`
 		PriorStatus string          `json:"prior_status"`
 		Run         json.RawMessage `json:"run"`
 	}
@@ -98,6 +99,11 @@ func readPayloadRepository(body []byte) (payloadRepository, bool) {
 		return payloadRepository{}, false
 	}
 	raw := p.Repository
+	// A fork delivery is about the repository that was forked; "repository" is
+	// the new fork.
+	if p.Forkee != nil {
+		raw = p.Forkee
+	}
 	if raw == nil && p.PriorStatus != "" {
 		var run struct {
 			Repository json.RawMessage `json:"repository"`

@@ -5,9 +5,7 @@ const linked = {
   githubOAuthConnected: true,
   githubTokenSet: true,
   githubAppInstalled: true,
-  githubUsername: 'octo-demo',
   forgejoOAuthConnected: true,
-  forgejoUsername: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
 
@@ -16,13 +14,11 @@ const githubGone = {
   githubOAuthConnected: false,
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
 };
 
 const forgejoGone = {
   ...linked,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 };
 
@@ -188,14 +184,14 @@ describe('recheck', () => {
   });
 
   test('the doubted forges are as they were, whatever else changed', async () => {
-    const now = { ...linked, githubUsername: 'someone-else' };
+    const now = { ...linked, githubTokenSet: false };
     expect(await recheck(['forgejo'], linked, read(now))).toEqual({
       kind: 'unchanged',
     });
   });
 
   test('names each doubted forge that changed, partly or wholly', async () => {
-    const now = { ...githubGone, forgejoUsername: '' };
+    const now = { ...githubGone, forgejoUrl: '' };
     expect(await recheck(both, linked, read(now))).toEqual({
       kind: 'changed',
       settings: now,
@@ -210,13 +206,10 @@ describe('follow', () => {
     const neither = {
       ...githubGone,
       forgejoOAuthConnected: false,
-      forgejoUsername: '',
       forgejoUrl: '',
     };
     expect(follow(linked, neither, [], 'github').fields).toEqual({
       githubToken: '',
-      githubUsername: '',
-      forgejoUsername: '',
       forgejoUrl: '',
     });
   });
@@ -250,8 +243,8 @@ describe('two forges', () => {
   type Answer = 'done' | 'lost' | 'refused';
   const gone = { github: githubGone, forgejo: forgejoGone };
   const keys = {
-    github: ['githubUsername'],
-    forgejo: ['forgejoUsername', 'forgejoUrl'],
+    github: [],
+    forgejo: ['forgejoUrl'],
   } as const;
 
   // The server's copy, the form, and what the page last knew, with the
@@ -263,8 +256,6 @@ describe('two forges', () => {
       doubted: new Set<Name>(),
       late: [] as [number, Name][],
       form: {
-        githubUsername: linked.githubUsername,
-        forgejoUsername: linked.forgejoUsername,
         forgejoUrl: linked.forgejoUrl,
       } as Record<string, unknown>,
     };
@@ -384,19 +375,17 @@ describe('savedFields', () => {
   test('removed: every field of that forge takes what the server holds', () => {
     expect(savedFields('github', true, linked, githubGone)).toEqual({
       githubToken: '',
-      githubUsername: '',
     });
     expect(savedFields('forgejo', true, linked, forgejoGone)).toEqual({
-      forgejoUsername: '',
       forgejoUrl: '',
     });
   });
 
   test('not removed: only what the server changed, so edits stay', () => {
-    expect(savedFields('github', false, linked, linked)).toEqual({});
-    const after = { ...linked, githubUsername: '' };
-    expect(savedFields('github', false, linked, after)).toEqual({
-      githubUsername: '',
+    expect(savedFields('forgejo', false, linked, linked)).toEqual({});
+    const after = { ...linked, forgejoUrl: '' };
+    expect(savedFields('forgejo', false, linked, after)).toEqual({
+      forgejoUrl: '',
     });
   });
 });

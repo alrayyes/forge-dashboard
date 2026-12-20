@@ -154,15 +154,13 @@ test.describe('bottom nav taps (#6740)', () => {
     await withCounts(page);
     await page.goto('/settings.html#connections');
     await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-    await page.locator('#github-username').fill('typed-not-saved');
+    await page.locator('#forgejo-url').fill('typed-not-saved');
     let loads = 0;
     page.on('load', () => loads++);
     page.once('dialog', (dialog) => void dialog.dismiss());
     const tab = page.locator('.bottom-nav-link:has-text("Releases")');
     await tab.tap();
-    await expect(page.locator('#github-username')).toHaveValue(
-      'typed-not-saved',
-    );
+    await expect(page.locator('#forgejo-url')).toHaveValue('typed-not-saved');
     // Well past the four seconds a stalled move waits.
     const lit: boolean[] = [];
     for (let i = 0; i < 12; i++) {

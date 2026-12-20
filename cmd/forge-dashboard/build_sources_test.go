@@ -143,7 +143,7 @@ func TestBuildGitHubSource_ASavedTokenAloneReadsNothing(t *testing.T) {
 func TestBuildGitHubSource_AppFailsWithNoFallback_ReportsHealthError(t *testing.T) {
 	t.Parallel()
 
-	// No GitHubToken, no GitHubUsername — nothing to fall back to once
+	// No linked account — nothing to fall back to once
 	// the (deliberately broken) App branch fails.
 	source := buildGitHubSource(
 		settings.Credentials{GitHubAppInstallationIDs: []int64{42}},
@@ -165,12 +165,12 @@ func TestBuildGitHubSource_ClientsOnOneCacheShareAnItemsRenderedBody(t *testing.
 	}))
 	t.Cleanup(srv.Close)
 	cache := github.NewRenderedBodyCache()
-	creds := settings.Credentials{GitHubUsername: "octocat"}
+	linked := signedInGitHub(t)
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
 	// A request builds its own client, as buildSources does.
 	for range 2 {
-		source := buildGitHubSource(creds, 0, nil, srv.URL, nil, nil, githubShared{bodies: cache})
+		source := buildGitHubSource(settings.Credentials{}, 0, nil, srv.URL, nil, nil, githubShared{bodies: cache, linked: linked})
 		resolver, ok := source.(dashboard.ImageLinkResolver)
 		require.True(t, ok)
 		_, err := resolver.SignedImageURL(t.Context(), "octo", "repo", item, "https://github.com/user-attachments/assets/a")
@@ -190,11 +190,11 @@ func TestBuildSources_SourcesBuiltOnSeparateRequestsShareRenderedBodies(t *testi
 	t.Cleanup(srv.Close)
 	githubAPIBaseURL = srv.URL
 	t.Cleanup(func() { githubAPIBaseURL = "" })
-	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
+	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, signedInGitHub(t))
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
 	for _, link := range []string{"https://github.com/user-attachments/assets/a", "https://github.com/user-attachments/assets/b"} {
-		sources := build(settings.Credentials{GitHubUsername: "octocat"})
+		sources := build(settings.Credentials{})
 		require.Len(t, sources, 1)
 		resolver, ok := sources[0].(dashboard.ImageLinkResolver)
 		require.True(t, ok)
@@ -218,10 +218,10 @@ func TestBuildSources_SourcesBuiltOnSeparateRequestsShareAdvisoryLists(t *testin
 	t.Cleanup(srv.Close)
 	githubAPIBaseURL = srv.URL
 	t.Cleanup(func() { githubAPIBaseURL = "" })
-	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
+	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, signedInGitHub(t))
 
 	for range 2 {
-		sources := build(settings.Credentials{GitHubUsername: "octocat"})
+		sources := build(settings.Credentials{})
 		require.Len(t, sources, 1)
 		lister, ok := sources[0].(dashboard.AdvisoryLister)
 		require.True(t, ok)
@@ -243,9 +243,9 @@ func TestBuildSources_GitHubSourceAsksTheStatusPageButForgejoDoesNot(t *testing.
 	t.Cleanup(srv.Close)
 	githubStatusURL = srv.URL
 	t.Cleanup(func() { githubStatusURL = githubstatus.BaseURL })
-	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
+	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, signedInForgejo(t, "https://forge.example"), signedInGitHub(t))
 
-	sources := build(settings.Credentials{GitHubUsername: "octocat", ForgejoURL: "https://forge.example", ForgejoUsername: "alice"})
+	sources := build(settings.Credentials{ForgejoURL: "https://forge.example"})
 	require.Len(t, sources, 2)
 	for range 2 {
 		src, ok := sources[0].(dashboard.ProviderStatusSource)
@@ -371,8 +371,8 @@ func TestBuildSources_AChecksListSkipsTheStatusReadAnEarlierPollRuledOut(t *test
 	t.Cleanup(srv.Close)
 	githubAPIBaseURL = srv.URL
 	t.Cleanup(func() { githubAPIBaseURL = "" })
-	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
-	creds := settings.Credentials{GitHubUsername: "octocat"}
+	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, signedInGitHub(t))
+	creds := settings.Credentials{}
 
 	poll, ok := build(creds)[0].(dashboard.MainBranchRefresher)
 	require.True(t, ok)

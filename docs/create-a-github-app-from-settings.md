@@ -39,8 +39,8 @@ Then go to [Install the GitHub App](install-the-github-app.md).
 
 A new board sends every page to the setup page, but Settings stays open while
 the server has no GitHub App of its own. Once the App is saved, Settings goes
-back to the setup page. A board that already has a linked account, a username
-or an installation is never sent there.
+back to the setup page. A board that already has a linked account or an
+installation is never sent there.
 
 ## If it doesn't work
 

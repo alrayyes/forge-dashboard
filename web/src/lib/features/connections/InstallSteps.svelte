@@ -67,7 +67,7 @@
 {:else if !waiting}
   <WarningNote>
     <strong>The app is not installed yet.</strong>
-    Until it is, the board sees public repositories only.
+    Until it is, the board reads with your account.
   </WarningNote>
   {#if url && onfollow}
     <PrimaryLink href={url} {onfollow}>Install the app on GitHub</PrimaryLink>

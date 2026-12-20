@@ -253,6 +253,9 @@ func addOAuthStatus(ctx context.Context, w http.ResponseWriter, deps Deps, resp 
 	resp.GitHubOAuthNeedsSignIn = githubNeedsSignIn
 	resp.ForgejoOAuthConfigured = deps.ForgejoOAuth.Configured()
 	resp.ForgejoOAuthConnected = connected
+	if !connected {
+		resp.ForgejoLogin = ""
+	}
 	resp.GitHubOAuthConfigured = deps.GitHubOAuth.Configured()
 	resp.GitHubOAuthConnected = githubConnected
 	resp.GitHubLogin = githubLogin(ctx, deps, githubConnected)

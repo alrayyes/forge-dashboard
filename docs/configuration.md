@@ -42,10 +42,7 @@ authenticated user," which an installation access token has none of, so
 this path lists the installation's own granted repos via REST
 `GET /installation/repositories` instead, then still fetches each one's
 open pull requests/issues/CI status via GraphQL (`repository(owner:,
-name:)`, which has no such restriction). With only a username, it lists
-that account's public repositories (`GET /users/<username>/repos` on
-both) with no credential in play at all — GitHub's GraphQL API allows no
-anonymous access, so this mode stays REST-based there too. Either way
+name:)`, which has no such restriction). Either way
 there's no per-repo allowlist to maintain — archived and forked
 repositories are excluded automatically, on both forges, in every mode.
 On Forgejo, a mirrored repository is excluded too — a pull mirror has no
@@ -71,13 +68,12 @@ was asked to review doesn't count.
 The **Review requested** pill keeps the pull requests that ask
 you in particular: `reviewRequestedFromMe` on each pull request, which the
 server matches, ignoring case, against your login on that forge. With a GitHub
-account connected that's the account's own login. Otherwise it's the username
-saved for that forge in Settings, and with none saved, none of that forge's pull
-requests match. The saved username also stands in while a connected account
-needs signing in again, or GitHub hasn't answered yet: the board never waits
-for that answer, so just after a restart the mark can take one more update to
-appear. It adds no requests to each refresh, since the requested reviewers'
-names come with the data already fetched.
+account connected that's the account's own login, and on Forgejo the linked
+account's name. With no account linked on a forge, none of that forge's pull
+requests match. The board never waits for GitHub to say who you are, so just
+after a restart the mark can take one more update to appear. It adds no
+requests to each refresh, since the requested reviewers' names come with the
+data already fetched.
 
 Each pull request also counts its review comments, `reviewComments` in
 `/api/v1/dashboard`, and the review threads still open, `unresolvedThreads`.
@@ -85,8 +81,7 @@ Ordinary conversation comments are counted apart, as `conversationComments`, and
 the row's comment pill shows the sum of the two. GitHub reads the review numbers
 from the review threads in the pull request query, so it costs no request. It
 reads the first 30 threads, so a pull request with more reports fewer than it
-has. The unauthenticated fallback has no thread data and reports 0 comments and
-a `null` `unresolvedThreads`. Forgejo's count is the sum of each review's
+has. Forgejo's count is the sum of each review's
 comments from the reviews call that already feeds `review`, so a draft
 reports 0. Forgejo gives no resolved state without a request per review, so its
 `unresolvedThreads` is `null`: unknown, not zero.
@@ -96,7 +91,7 @@ written: its creation time, so an edit doesn't move it. GitHub reads it from the
 same query, the newest conversation comment and the newest comment of each of
 the first 30 review threads, so it costs no request. Forgejo's pull request
 payload has only a count, so a timestamp would cost a request per pull request:
-the field is left out there, and so in GitHub's unauthenticated fallback.
+the field is left out there.
 GitHub returns the oldest 30 review threads, so on a pull request with more than
 30 a newer comment in a later thread is missed and the time can read older than
 the truth.
@@ -127,8 +122,8 @@ holds create no check runs, so when a required check hasn't reported the
 dashboard asks the repository's Actions runs for the head commit once, and a
 held run sets it too, with `ci` failing instead of pending. It can be true
 while `ci` is pending or failing for another reason. A third-party check that
-concludes `action_required` counts too. Forgejo and the unauthenticated fallback
-always report false. The page reads `runAwaitingApproval` (`waiting`,
+concludes `action_required` counts too. Forgejo
+always reports false. The page reads `runAwaitingApproval` (`waiting`,
 `not_waiting` or `unknown`) instead, which says `unknown` where this field can
 only say false; `awaitingWorkflowApproval` stays on the API for now.
 
@@ -337,7 +332,7 @@ into one GitHub board. If one installation fails to read, the others still
 load, its last rows stay on the board, and the health response names it under
 `failedInstallations`. All the installations share the App's one private key,
 so a key that can't be read fails them all together: the dashboard then reads
-with your linked account or saved username, and with neither it reports GitHub
+with your linked account, and without one it reports GitHub
 as unreachable. A repo
 is read through one installation: if two see the same repo, the first one added
 keeps it. An action on a repo no installation has reported yet is refused with
@@ -412,8 +407,7 @@ Who posts a comment on GitHub:
 - **An installation, a linked account and no saved token:** you for
   `@dependabot` commands, the App for every other comment.
 - **An installation and neither:** the App. The Dependabot buttons are locked.
-- **No installation:** the linked account. With only a username, nothing can
-  be posted.
+- **No installation:** the linked account. Without one, nothing can be posted.
 
 ## GitHub App support
 
@@ -465,14 +459,15 @@ To use it:
    `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
-   `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
+   `branch_protection_rule`, `repository_ruleset`, `workflow_run`, `star` and
+   `fork`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
 event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Issues for `milestone`, Checks for `check_run`, Commit statuses for
    `status`, Contents for
-   `push` and `release`, Metadata for `repository`,
+   `push`, `release` and `fork`, Metadata for `repository` and `star`,
    Dependabot alerts for `dependabot_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
    `workflow_run`. An installation made without one of these, Administration

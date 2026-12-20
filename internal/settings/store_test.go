@@ -28,19 +28,17 @@ func TestStore_SetThenGet_RoundTrips(t *testing.T) {
 	store := newTestStore(t)
 
 	want := settings.Credentials{
-		GitHubToken:     "ghp_abc123",
-		GitHubUsername:  "ryan",
-		ForgejoURL:      "https://git.example.com",
-		ForgejoUsername: "ryan",
+		GitHubToken:    "ghp_abc123",
+		ForgejoURL:     "https://git.example.com",
+		ForgejoAccount: "ryan",
 	}
 	require.NoError(t, store.Set(t.Context(), want))
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, want.GitHubToken, got.GitHubToken)
-	assert.Equal(t, want.GitHubUsername, got.GitHubUsername)
 	assert.Equal(t, want.ForgejoURL, got.ForgejoURL)
-	assert.Equal(t, want.ForgejoUsername, got.ForgejoUsername)
+	assert.Equal(t, want.ForgejoAccount, got.ForgejoAccount)
 	assert.False(t, got.UpdatedAt.IsZero())
 }
 
@@ -162,7 +160,7 @@ func TestStore_EnsureWebhookCredentials_AfterExistingSettingsSaved_LeavesThemInt
 	t.Parallel()
 	store := newTestStore(t)
 
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "ghp_existing", GitHubUsername: "ryan"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "ghp_existing", RenovateRebaseLabel: "retry"}))
 
 	_, _, err := store.EnsureWebhookCredentials(t.Context())
 	require.NoError(t, err)
@@ -170,7 +168,7 @@ func TestStore_EnsureWebhookCredentials_AfterExistingSettingsSaved_LeavesThemInt
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "ghp_existing", got.GitHubToken, "generating webhook credentials must not disturb settings already saved")
-	assert.Equal(t, "ryan", got.GitHubUsername)
+	assert.Equal(t, "retry", got.RenovateRebaseLabel)
 }
 
 func TestStore_Set_NeverOverwritesAlreadyGeneratedWebhookCredentials(t *testing.T) {
@@ -183,7 +181,7 @@ func TestStore_Set_NeverOverwritesAlreadyGeneratedWebhookCredentials(t *testing.
 	// A real settings save (the Settings page's own Save button) — it
 	// doesn't know about webhook credentials at all, and shouldn't need
 	// to for them to survive.
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "octocat"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{RenovateRebaseLabel: "retry"}))
 
 	gotToken, gotSecret, err := store.EnsureWebhookCredentials(t.Context())
 	require.NoError(t, err)
@@ -278,14 +276,14 @@ func TestStore_SetFilterState_BeforeAnySettingsSaved_StillWorks(t *testing.T) {
 func TestStore_SetFilterState_AfterExistingSettingsSaved_LeavesThemIntact(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "ryan"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{RenovateRebaseLabel: "retry"}))
 
 	_, err := store.SetFilterState(t.Context(), `{"shared":{"forge":"github"}}`)
 	require.NoError(t, err)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "ryan", got.GitHubUsername, "saving filter state must not disturb settings already saved")
+	assert.Equal(t, "retry", got.RenovateRebaseLabel, "saving filter state must not disturb settings already saved")
 }
 
 func TestStore_Set_NeverOverwritesAlreadySavedFilterState(t *testing.T) {
@@ -297,7 +295,7 @@ func TestStore_Set_NeverOverwritesAlreadySavedFilterState(t *testing.T) {
 	// A real settings save (the Settings page's own Save button) — it
 	// doesn't know about filter state at all, and shouldn't need to for
 	// it to survive.
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "octocat"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{RenovateRebaseLabel: "retry"}))
 
 	got, err := store.GetFilterState(t.Context())
 	require.NoError(t, err)
@@ -634,7 +632,7 @@ func TestStore_WebhookSecretFor_EmptyToken_ReturnsErrNotFound(t *testing.T) {
 
 	// Settings saved before the webhook was set up hold an empty token. An
 	// empty token in a request must never match it.
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "ryan"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{RenovateRebaseLabel: "retry"}))
 
 	_, err := store.WebhookSecretFor(t.Context(), "")
 

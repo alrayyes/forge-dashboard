@@ -188,7 +188,7 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 // handleGitHubConnectionDelete answers DELETE /api/v1/connections/github. It
 // revokes the grant at GitHub where it can and removes everything saved for
 // GitHub, however it was configured: the token pair, every installation, a
-// pasted token and the username.
+// pasted token.
 func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		end := endLink(removeOnly)

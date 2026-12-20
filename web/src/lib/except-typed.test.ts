@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { exceptTyped } from './except-typed';
 
 const sent = {
-  githubUsername: 'first',
+  forgejoUrl: 'first',
   githubToken: 'not-a-real-token',
   hideDependencyDashboard: false,
   ignoredTitles: ['^Weekly report'],
@@ -11,7 +11,7 @@ const sent = {
 describe('exceptTyped', () => {
   test('a field left as it was sent takes the answer', () => {
     const answer = {
-      githubUsername: '',
+      forgejoUrl: '',
       githubToken: '',
       hideDependencyDashboard: true,
       ignoredTitles: [],
@@ -21,13 +21,13 @@ describe('exceptTyped', () => {
 
   test('a field edited since it was sent is left alone', () => {
     const now = {
-      githubUsername: 'first-more',
+      forgejoUrl: 'first-more',
       githubToken: 'not-a-real-token-either',
       hideDependencyDashboard: true,
       ignoredTitles: ['^Weekly report', 'chore'],
     };
     const answer = {
-      githubUsername: 'first',
+      forgejoUrl: 'first',
       githubToken: '',
       hideDependencyDashboard: false,
       ignoredTitles: ['^Weekly report'],
@@ -36,8 +36,8 @@ describe('exceptTyped', () => {
   });
 
   test('each field is judged on its own', () => {
-    const now = { ...sent, githubUsername: 'first-more' };
-    const answer = { githubUsername: 'first', githubToken: '' };
+    const now = { ...sent, forgejoUrl: 'first-more' };
+    const answer = { forgejoUrl: 'first', githubToken: '' };
     expect(exceptTyped(answer, sent, now)).toEqual({ githubToken: '' });
   });
 

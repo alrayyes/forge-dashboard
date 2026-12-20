@@ -21,7 +21,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	switch forge {
 	case "github":
 		statements = []string{
-			`UPDATE settings SET github_token = '', github_username = '', updated_at = ?`,
+			`UPDATE settings SET github_token = '', updated_at = ?`,
 			`DELETE FROM github_app_installations`,
 			// With the account gone, the next sign-in starts over.
 			`DELETE FROM github_app_known_installations`,
@@ -29,7 +29,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		}
 	case "forgejo":
 		statements = []string{
-			`UPDATE settings SET forgejo_url = '', forgejo_username = '', updated_at = ?`,
+			`UPDATE settings SET forgejo_url = '', forgejo_account = '', updated_at = ?`,
 		}
 	default:
 		return fmt.Errorf("%w: %q", errUnknownForge, forge)
