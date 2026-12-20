@@ -108,7 +108,7 @@ func milestoneItem(i *gitea.Issue, fullName string, milestone *dashboard.Milesto
 		Forge: dashboard.ForgeForgejo, Repo: fullName, Number: int(i.Index), Title: i.Title, URL: i.HTMLURL,
 		Author: posterLogin(i.Poster), AuthorAvatarURL: posterAvatarURL(i.Poster), Labels: toLabels(i.Labels),
 		CreatedAt: i.Created, UpdatedAt: i.Updated, Milestone: milestone,
-		State: dashboard.IssueStateOpen,
+		State: dashboard.IssueStateOpen, DueOn: dashboard.DueDate(i.Deadline),
 	}
 	if i.State == gitea.StateClosed {
 		item.State = dashboard.IssueStateClosed

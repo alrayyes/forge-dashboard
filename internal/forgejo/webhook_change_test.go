@@ -9,8 +9,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A Forgejo row shows no release, so a release delivery moves nothing. A push
-// says which branch moved and where it points.
+// A Forgejo row shows no release, so a release delivery moves no row: it is
+// only reported for the releases list. A push says which branch moved and where
+// it points.
 func TestWebhookChange(t *testing.T) {
 	t.Parallel()
 
@@ -18,7 +19,10 @@ func TestWebhookChange(t *testing.T) {
 
 	got, ok := forgejo.WebhookChange([]byte(`{"action":"published","release":{"tag_name":"v2"},` + repo + `}`))
 	assert.True(t, ok)
-	assert.Equal(t, dashboard.RepoChange{Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main"}, got)
+	assert.Equal(t, dashboard.RepoChange{
+		Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main",
+		Release: &dashboard.ReleaseDelivery{Tag: "v2", Gone: true, Removed: true},
+	}, got)
 
 	change := func(facts ...dashboard.Fact) dashboard.RepoChange {
 		return dashboard.RepoChange{Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main", Facts: facts}
@@ -35,6 +39,9 @@ func TestWebhookChange(t *testing.T) {
 		"push of a new branch":   {`{"ref":"refs/heads/new","before":"` + zero + `","after":"2",` + repo + `}`, change(push("new", "2", ""))},
 		"push deleting a branch": {`{"ref":"refs/heads/old","before":"1","after":"` + zero + `",` + repo + `}`, change(push("old", "", "1"))},
 		"push of a tag":          {`{"ref":"refs/tags/v1","before":"1","after":"2",` + repo + `}`, change()},
+		// Forgejo sends a deletion its own event, with no push.
+		"deleting a branch": {`{"ref":"refs/heads/a/b","ref_type":"branch","pusher_type":"user",` + repo + `}`, change(push("a/b", "", ""))},
+		"deleting a tag":    {`{"ref":"refs/tags/v1","ref_type":"tag","pusher_type":"user",` + repo + `}`, change()},
 	} {
 		got, ok := forgejo.WebhookChange([]byte(tc.body))
 

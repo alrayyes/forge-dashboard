@@ -100,6 +100,7 @@ request or a comment but never to that pull request's checks finishing.
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
 | **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                         |
 | A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
+| A branch being deleted                                                                          | Pushes                                             | Delete                                                                                  |
 | A release being published, edited, or removed                                                   | Releases                                           | Release (nothing shown uses it yet)                                                     |
 | A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                             |
 | A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                             |
@@ -130,8 +131,9 @@ Workflow jobs are left out: check runs already report what they would.
 
 Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 **Release**,
-which the hook subscribes to, but a Forgejo row shows no release, so the
-delivery is acknowledged and nothing is fetched. A repository event isn't
+which the hook subscribes to. A Forgejo row shows no release, so nothing is
+fetched. The releases list takes the release from the
+delivery. A repository event isn't
 added there.
 
 Forgejo has no event for editing a milestone. Its events only cover putting

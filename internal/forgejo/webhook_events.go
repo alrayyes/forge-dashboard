@@ -13,6 +13,8 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // listed here is fetched as an unread one and counted.
 var webhookHandlings = dashboard.EventHandlings{
 	{Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
+	// A deleted branch or tag sends this and no push.
+	{Event: "delete", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
 	{
 		Event: "pull_request", Actions: []string{"opened"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},
@@ -112,6 +114,6 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "release", Actions: []string{"deleted", "published", "updated"},
-		Handling: dashboard.HandlingIgnored, Reason: "A Forgejo row shows no release.",
+		Handling: dashboard.HandlingIgnored, Reason: "A Forgejo row shows no release. The releases list takes it from the delivery.",
 	},
 }
