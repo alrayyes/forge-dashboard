@@ -103,7 +103,7 @@ request or a comment but never to that pull request's checks finishing.
 | A repository being forked                                                                       | Forks                                              | Fork                                                                                    |
 | A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
 | A branch being deleted                                                                          | Pushes                                             | Delete                                                                                  |
-| A release being published, edited, or removed                                                   | Releases                                           | Release (nothing shown uses it yet)                                                     |
+| A release being published, edited, or removed                                                   | Releases                                           | Release                                                                                 |
 | A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                             |
 | A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                             |
 | A branch's up-to-date or required-check rule changing                                           | Branch protection rules, Repository rulesets       | not tracked                                                                             |
@@ -133,10 +133,9 @@ Workflow jobs are left out: check runs already report what they would.
 
 Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 **Release**,
-which the hook subscribes to. A Forgejo row shows no release, so nothing is
-fetched. The releases list takes the release from the
-delivery. A repository event isn't
-added there.
+which the hook subscribes to. Nothing is fetched for it: the releases list
+takes the release from the delivery, and the Branches row takes its latest
+release from that list. A repository event isn't added there.
 
 Forgejo has no event for editing a milestone. Its events only cover putting
 an issue in one or taking it out, so an edit there shows at the next poll.
@@ -154,7 +153,7 @@ nothing, because nothing on the board can have changed:
 - a new or deleted rule for one named branch that nothing shown uses;
 - a workflow run that is in progress or succeeded, or one on a commit and branch
   no row has;
-- a Forgejo release.
+- a Forgejo release, which the row takes from the delivery itself.
 
 Any other delivery about a repository that isn't on the board yet refreshes it.
 A delivery for a Dependabot alert, a branch rule or a held run first drops the

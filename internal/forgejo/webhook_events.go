@@ -118,6 +118,6 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "release", Actions: []string{"deleted", "published", "updated"},
-		Handling: dashboard.HandlingIgnored, Reason: "A Forgejo row shows no release. The releases list takes it from the delivery.",
+		Handling: dashboard.HandlingIgnored, Reason: "Nothing to fetch: the releases list takes the release from the delivery, and the row takes it from that list.",
 	},
 }

@@ -62,7 +62,7 @@ reader hears it as "Latest
 release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
 underlined like the repo name, and a tag too long for the row is cut to one
 line, with the whole tag on hover. A repo with no release, or only drafts and
-pre-releases, shows no tag, and so does every Forgejo repo for now. A GitHub
+pre-releases, shows no tag. A GitHub
 repo with open Dependabot alerts on its default branch also shows a pill with
 the count and the highest severity in words, for example "3 advisories,
 critical". The pill is a button that opens a [dialog of the
@@ -530,8 +530,12 @@ cheaply:
   run's list is final five minutes after it ends). A run listed as running
   whose jobs have all finished reads as finished, and costs one read of that
   run for when it stopped, at most five a row, since Forgejo's jobs name no
-  time. Forgejo has no rate limit by default. Its latest release would be one
-  more read per repo, so a Forgejo row has none for now.
+  time. Forgejo has no rate limit by default. Reading its latest release with
+  the row would be one more read per repo on every refresh, so the row takes it
+  from the releases the server already keeps for the Releases page: the newest
+  by publish date that isn't a pre-release. A `release` delivery updates that
+  store and the row with no forge read. Each repo's releases are read once,
+  then again after each full catch-up, which makes up for a lost delivery.
   The jobs it counted also ride on the row as `runs`, one entry for each run
   attempt with its status and its jobs, so a client can work out the pill from
   the same facts. That costs no request, and a GitHub row carries them too.

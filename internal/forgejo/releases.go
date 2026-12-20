@@ -11,6 +11,11 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 )
 
+// RowsTakeStoredReleases says that a default-branch read here brings no latest
+// release: the rows take it from the releases ListReleases and the webhook
+// stored, so showing it costs no further read.
+func (c *Client) RowsTakeStoredReleases() bool { return true }
+
 // ListReleases returns every release and pre-release of the repository, drafts
 // left out, following every page. A repository with releases turned off
 // answers 404, and has none.

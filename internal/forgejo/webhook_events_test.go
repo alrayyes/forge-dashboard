@@ -77,8 +77,8 @@ func declared() map[string]string {
 
 // Every event type and action Forgejo is declared for, spelled out, so losing
 // one, adding one or changing what one does fails here. The rows are the
-// design's table (openspec/changes/event-driven-snapshot/design.md). A Forgejo
-// row shows no release, so that one reaches none.
+// design's table (openspec/changes/event-driven-snapshot/design.md). A release
+// reaches none: a row takes it from the releases list, not from a fetch.
 func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	t.Parallel()
 

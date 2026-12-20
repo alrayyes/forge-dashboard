@@ -17,7 +17,7 @@ slower path while the rest updates live.
 | A repo is forked                                  | Forks                                              | Fork                                               |
 | A commit lands on a branch                        | Pushes                                             | Push                                               |
 | A branch is deleted                               | Pushes                                             | Delete                                             |
-| A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
+| A release is published, edited or removed         | Releases                                           | Release                                            |
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |

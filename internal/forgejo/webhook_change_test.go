@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A Forgejo row shows no release, so a release delivery moves no row: it is
-// only reported for the releases list. A push says which branch moved and where
+// A release delivery moves no row by itself: it is only reported for the
+// releases list, which a row's latest release is taken from. A push says which branch moved and where
 // it points.
 func TestWebhookChange(t *testing.T) {
 	t.Parallel()

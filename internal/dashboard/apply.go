@@ -122,6 +122,9 @@ type board struct {
 	// branch and a review that states a verdict set it, once the forge's
 	// comparisons of that kind are proven; only a check marks a main branch.
 	rechecking map[string]recheck
+	// stored is the latest releases of the forges whose rows take them from the
+	// releases store. It is replaced, never edited, like stacks.
+	stored releasesStored
 	// stacks is what merged out of stacks that still have an open pull request.
 	// Its slice is replaced, never edited, so clone needs no copy of it.
 	stacks StackHistory
@@ -397,7 +400,11 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyCounts(c)
 	case rereadAsked:
 		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
+	case releasesStored:
+		next.stored = c
 	}
+	// Last, so it goes over the rows the change wrote.
+	eff.wrote = next.showStoredReleases() || eff.wrote
 	// A snapshot is never dated before the one it replaces. A stream drops a
 	// snapshot older than the newest it has sent, and a writer takes its time
 	// before it takes the lock, so another can stamp a later one in between;

@@ -343,6 +343,18 @@ func (s *Service) SetReleases(store ReleaseStore, interval time.Duration) {
 	s.releases, s.releasesInterval = store, interval
 }
 
+// ReleasesChanged tells the running Aggregator that the releases store holds
+// something new, so a row that takes its latest release from it follows. A
+// no-op if none is running or releases are off.
+func (s *Service) ReleasesChanged(ctx context.Context) {
+	s.mu.Lock()
+	store := s.releases
+	s.mu.Unlock()
+	if agg := s.aggregator(); agg != nil && store != nil {
+		agg.ShowStoredReleases(ctx, store)
+	}
+}
+
 // SetCIPollInterval turns on the CI-status poll fallback (#177) for
 // every Aggregator this Service builds from here on — a setter rather
 // than a NewService parameter, the same reason
