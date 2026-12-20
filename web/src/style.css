@@ -3372,6 +3372,11 @@ select.col-filter {
   min-width: 30px;
   text-align: center;
 }
+.pagination-ellipsis {
+  align-self: center;
+  color: var(--ink-3);
+  padding: 0 2px;
+}
 .pagination-nav:hover,
 .pagination-page:hover {
   color: var(--ink);
@@ -6048,7 +6053,8 @@ footer a[aria-current="page"] {
     flex: 1 1 100%;
     justify-content: space-between;
   }
-  .pagination-page {
+  .pagination-page,
+  .pagination-ellipsis {
     display: none;
   }
   .pagination-status {
