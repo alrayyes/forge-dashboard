@@ -25,8 +25,12 @@ var issueActions = []string{
 
 // webhookBody holds the keys that tell one kind of delivery from another.
 type webhookBody struct {
-	Action      string    `json:"action"`
-	Ref         string    `json:"ref"`
+	Action string `json:"action"`
+	Ref    string `json:"ref"`
+	// RefType and PusherType are set on the delivery of a deleted branch or
+	// tag, which has no Before or After (modules/structs/hook.go DeletePayload).
+	RefType     string    `json:"ref_type"`
+	PusherType  string    `json:"pusher_type"`
 	Before      string    `json:"before"`
 	After       string    `json:"after"`
 	Release     *struct{} `json:"release"`
@@ -60,6 +64,15 @@ type webhookBody struct {
 	} `json:"repository"`
 }
 
+// movesRef reports whether the body is a push, which names both ends of the
+// move, or a deletion, which names neither.
+func (p *webhookBody) movesRef() bool {
+	pushed := p.Before != "" && p.After != ""
+	deleted := p.RefType != "" && p.PusherType != ""
+
+	return p.Ref != "" && (pushed || deleted)
+}
+
 func (p *webhookBody) pullRequestNumber() int {
 	if p.PullRequest == nil {
 		return 0
@@ -76,7 +89,7 @@ func (p *webhookBody) issueNumber() int {
 	return p.Issue.Number
 }
 
-// WebhookChange reads what a release, push, pull request, issue, review or
+// WebhookChange reads what a release, push, deletion, pull request, issue, review or
 // comment delivery moved, and reports false for every other delivery. A Forgejo
 // row shows no release, so that one moved nothing; a push names the branch that
 // moved and where it points. The kind comes from the body's
@@ -92,7 +105,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	switch {
 	case p.Release != nil:
 		return c, true
-	case p.Ref != "" && p.Before != "" && p.After != "":
+	case p.movesRef():
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {
 			c.Facts = append(c.Facts, dashboard.PushFact(dashboard.ForgeForgejo, c.Repo, branch, p.Before, p.After))
 		}
