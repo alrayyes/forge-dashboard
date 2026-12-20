@@ -60,6 +60,7 @@
   import { wireRowChips } from "#lib/wire-row-chips.js";
   import { createRowsBoardsPage } from "#lib/wire-rows-adapters.js";
   import { wireRowsFiltersBoards } from "#lib/wire-rows-filters-boards.js";
+  import { createFilterSurfacePage } from "#lib/wire-filter-adapters.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
@@ -657,20 +658,7 @@
 
     // ---- what the lists draw, the filters both boards share and the boards,
     // in wire-rows-filters-boards.ts ----
-    const {
-      issuePart,
-      placeAllNotes,
-      sharedState,
-      sharedControls,
-      page,
-      picks,
-      applyPicks,
-      offerTitles,
-      updateSharedFilterOptions,
-      toggles,
-      bar,
-      boards,
-    } = wireRowsFiltersBoards(
+    const rowsWiring = wireRowsFiltersBoards(
       createRowsBoardsPage(
         {
           boardState,
@@ -745,41 +733,47 @@
         () => ({ chrome, syncAutoMerge, syncRefs }),
       ),
     );
+    const {
+      issuePart,
+      placeAllNotes,
+      sharedState,
+      sharedControls,
+      page,
+      picks,
+      applyPicks,
+      offerTitles,
+      updateSharedFilterOptions,
+      toggles,
+      bar,
+      boards,
+    } = rowsWiring;
+
     const { renderBoth, prBoard, issueBoard } = boards;
     togglePause = boards.togglePause;
     reads.syncDraftsToggle();
 
     // The hold release, the filter bar, the Show row reveal and the filter
     // controls, in wire-filter-surface.ts.
-    const { filterBar, revealRow } = wireFilterSurface({
-      sharedState,
-      toggles,
-      picks,
-      applyPicks,
-      bar,
-      syncPills: sharedControls.syncPills,
-      reads,
-      dashboard,
-      prRows,
-      issueRows,
-      signal: leaving.signal,
-      boardState,
-      prBoard,
-      issueBoard,
-      renderBoth,
-      view: () => view,
-      pullsView: () => pullsView,
-      updateSharedFilterOptions,
-      drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
-      setHeld: (held) => {
-        heldList = held;
-        drawNow();
-      },
-      setChips: (chips) => {
-        shownChips = chips;
-        drawNow();
-      },
-    });
+    const { filterBar, revealRow } = wireFilterSurface(
+      createFilterSurfacePage(
+        rowsWiring,
+        {
+          reads,
+          dashboard,
+          prRows,
+          issueRows,
+          boardState,
+          leaving,
+          empty,
+          drawNow,
+        },
+        () => ({ view, pullsView }),
+        {
+          held: (held) => (heldList = held),
+          chips: (chips) => (shownChips = chips),
+        },
+      ),
+    );
     const { chrome, syncAutoMerge, syncRefs, stopSlashShortcut } = filterBar;
     pillClick = filterBar.pillClick;
     pillsDrawn = filterBar.pillsDrawn;

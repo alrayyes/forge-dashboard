@@ -498,6 +498,9 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows, filters and boards wiring: values made earlier pass through, and the
   page's own state and the filter bar made after the boards are read at each
   call.
+  `web/src/lib/wire-filter-adapters.ts` (`createFilterSurfacePage`) does it for
+  the filter bar wiring: it takes the rows wiring's result and the values made
+  before it, reads the view at each call, and draws what it writes.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
