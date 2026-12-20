@@ -26,7 +26,7 @@ func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 				"pull_request_review_thread",
 				"status", "check_run",
 				"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
-				"star", "fork",
+				"star", "fork", "sub_issues",
 			}, func(e string) bool { return e == lacking })
 			var patched []string
 			mux := http.NewServeMux()

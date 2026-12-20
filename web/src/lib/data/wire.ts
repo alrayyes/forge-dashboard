@@ -96,7 +96,12 @@ export type ServerUpdateRequest = Schema<'UpdateRequest'>;
 
 export type IssueItem = FilterableItem &
   Pick<Schema<'Issue'>, 'number' | 'url'> &
-  Partial<Pick<Schema<'Issue'>, 'authorAvatarUrl' | 'authorUrl' | 'dueOn'>> &
+  Partial<
+    Pick<
+      Schema<'Issue'>,
+      'authorAvatarUrl' | 'authorUrl' | 'dueOn' | 'subIssues'
+    >
+  > &
   Retyped<
     'Issue',
     {

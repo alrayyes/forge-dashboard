@@ -31,6 +31,8 @@ layout drops that cell, avatar included.
 - A milestone shows as a dashed chip with a flag, after the labels. Press it
   to [read the milestone](read-a-milestone-dialog.md). It doesn't open the
   issue.
+- An issue with sub-issues shows "3 of 7 done" and a bar after the labels.
+  Forgejo has no sub-issues.
 
 Press the title to open the [issue's pop-up](read-an-issue-pop-up.md).
 

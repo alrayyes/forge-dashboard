@@ -42,6 +42,7 @@ query($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: Stri
           labels(first: 20) { nodes { name color } }
           createdAt
           updatedAt
+          subIssuesSummary { total completed }
           closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
             nodes { number url merged repository { nameWithOwner } }
           }
