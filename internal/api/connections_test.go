@@ -393,7 +393,7 @@ func TestSettingsPut_WhileConnected_RefusesAnotherForgejoURL(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status, "saving the other settings still works")
 }
 
-func TestConnectionsDelete_DeletesTheTokensAndClearsTheInstance(t *testing.T) {
+func TestConnectionsDelete_DeletesTheTokensAndKeepsTheInstance(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
@@ -403,7 +403,7 @@ func TestConnectionsDelete_DeletesTheTokensAndClearsTheInstance(t *testing.T) {
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.ForgejoOAuthConnected)
-	assert.Empty(t, got.ForgejoURL)
+	assert.Equal(t, c.forge.server.URL, got.ForgejoURL)
 	assert.Empty(t, got.ForgejoLogin)
 	assert.Zero(t, c.storedRows(t))
 	assert.Equal(t, http.StatusNoContent, c.disconnect(t), "disconnecting twice is fine")

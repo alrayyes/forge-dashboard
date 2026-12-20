@@ -359,13 +359,16 @@ func TestStore_Init_KeepsChoicesWhenTheRememberedInstanceIsTheSavedOne(t *testin
 	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
 }
 
-// Disconnected before the upgrade: nothing says which instance the choices were
-// made on, so none of them may act on the next one.
+// Disconnected before the upgrade, when that cleared the address too: nothing
+// says which instance the choices were made on, so none of them may act on the
+// next one.
 func TestStore_ChoicesWithNoKnownInstance_AreForgottenOnTheNextConnection(t *testing.T) {
 	t.Parallel()
 	store, db := linkedWithChoices(t)
 	require.NoError(t, store.DisconnectForge(t.Context(), "forgejo"))
-	_, err := db.ExecContext(t.Context(), `DROP TABLE choice_instances`)
+	_, err := db.ExecContext(t.Context(), `UPDATE settings SET forgejo_url = ''`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), `DROP TABLE choice_instances`)
 	require.NoError(t, err)
 	require.NoError(t, store.Init(t.Context()))
 

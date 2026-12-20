@@ -97,7 +97,9 @@ export function hasSaved(forge: Forge, s: SavedConnection): boolean {
     return Boolean(
       s.githubOAuthConnected || s.githubTokenSet || s.githubAppInstalled,
     );
-  return Boolean(s.forgejoOAuthConnected || s.forgejoUrl);
+  // The address and Client ID stay after a disconnect, so they alone are
+  // nothing to remove.
+  return s.forgejoOAuthConnected;
 }
 
 const LAST_FORGE =
@@ -108,16 +110,14 @@ export function disconnectConfirmation(
   forge: Forge,
   s: SavedConnection,
 ): string[] {
-  const signedIn =
-    forge === 'github' ? s.githubOAuthConnected : s.forgejoOAuthConnected;
-  const account = signedIn ? 'the linked account, ' : '';
+  const account = s.githubOAuthConnected ? 'the linked account, ' : '';
   if (forge === 'github')
     return [
       `This removes from Forge Board: ${account}the saved installation and any saved token. The App stays installed on GitHub. ${LAST_FORGE}`,
     ];
   const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
   return [
-    `This removes from Forge Board: ${account}the instance address and the Client ID you entered to connect. Webhooks on ${host} stay. ${LAST_FORGE}`,
+    `This removes from Forge Board: the linked account. The instance address and the Client ID stay, ready to connect again. Webhooks on ${host} stay. ${LAST_FORGE}`,
     `Forge Board cannot revoke access on ${host}. The grant stays there until you remove it under Settings, Applications.`,
   ];
 }

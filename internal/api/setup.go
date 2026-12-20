@@ -50,6 +50,7 @@ type SetupForgejo struct {
 	RedirectURI     string   `json:"redirectUri"`
 	Scopes          []string `json:"scopes"`
 	InstanceURL     string   `json:"instanceUrl"`
+	ClientID        string   `json:"clientId"`
 	Linked          bool     `json:"linked"`
 	Account         string   `json:"account"`
 	RepositoryCount int      `json:"repositoryCount"`
@@ -154,13 +155,22 @@ func buildSetup(ctx context.Context, deps Deps) (SetupResponse, error) {
 		return SetupResponse{}, err
 	}
 
+	// The address and client id are given whether or not an account is linked:
+	// they outlive a disconnect, to fill in the sign-in form again.
+	clientID, err := deps.SettingsStore.OAuthClientID(ctx, forgejoForge)
+	if err != nil {
+		return SetupResponse{}, fmt.Errorf("read forgejo client id: %w", err)
+	}
+
 	fj := SetupForgejo{
 		RedirectURI: deps.PublicOrigin + "/api/v1/connections/forgejo/callback",
 		Scopes:      oauth.ForgejoScopes(),
+		InstanceURL: publicForgejoURL(creds.ForgejoURL),
+		ClientID:    clientID,
 		Reachable:   true,
 	}
 	if forgejoLinked {
-		fj.Linked, fj.Account, fj.InstanceURL = true, creds.ForgejoAccount, publicForgejoURL(creds.ForgejoURL)
+		fj.Linked, fj.Account = true, creds.ForgejoAccount
 	}
 
 	if fj.Choices, err = setupForgejoChoices(ctx, deps.SettingsStore); err != nil {

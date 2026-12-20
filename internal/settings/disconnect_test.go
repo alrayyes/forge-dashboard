@@ -84,15 +84,27 @@ func TestStore_DisconnectForge_Forgejo_RemovesEverythingSavedForIt(t *testing.T)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{}, [2]string{got.ForgejoURL, got.ForgejoAccount})
+	assert.Empty(t, got.ForgejoAccount)
 
 	linked, err := store.HasOAuthToken(t.Context(), "forgejo")
 	require.NoError(t, err)
 	assert.False(t, linked, "the sign-in")
+}
+
+// The owner typed both, so signing in again needs neither a second time.
+func TestStore_DisconnectForge_Forgejo_KeepsTheAddressAndTheClientID(t *testing.T) {
+	t.Parallel()
+	store, _ := bothForgesSaved(t)
+
+	require.NoError(t, store.DisconnectForge(t.Context(), "forgejo"))
+
+	got, err := store.Get(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 
 	id, err := store.OAuthClientID(t.Context(), "forgejo")
 	require.NoError(t, err)
-	assert.Empty(t, id, "the client id")
+	assert.Equal(t, "client-1", id)
 }
 
 func TestStore_DisconnectForge_Forgejo_LeavesGitHubAlone(t *testing.T) {

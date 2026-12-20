@@ -194,8 +194,8 @@ Without these variables an owner can still link an account from the
 an OAuth app they register on their own Forgejo (**Confidential client** turned
 off). The Client ID is public and is kept so refreshes can name it.
 
-[Disconnecting](disconnect-a-forge.md) removes everything saved for
-Forgejo.
+[Disconnecting](disconnect-a-forge.md) removes the link and its tokens, and keeps
+the instance address and Client ID.
 
 To turn it on:
 

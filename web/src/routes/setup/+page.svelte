@@ -42,6 +42,7 @@
   let revokeUnconfirmed = $state(false);
 
   let instanceUrl = $state("");
+  let clientId = $state("");
 
   // Signing in to another instance deletes the Forgejo choices stored for the
   // last one (#5364). What is stored may have changed since the page loaded,
@@ -77,6 +78,13 @@
 
   let installHeading = $state<HTMLElement>();
 
+  // A disconnect keeps both, so connecting again needs no typing. What is
+  // already typed stays.
+  function prefill(saved: SetupFacts["forgejo"]) {
+    instanceUrl ||= saved.instanceUrl;
+    clientId ||= saved.clientId;
+  }
+
   async function load() {
     checking = true;
     const waited = awaiting;
@@ -95,7 +103,7 @@
         loadFailed = false;
         // That one failure is over once a read lists them, all saved.
         if (installationsFailureOver(read.github, failure)) failure = "";
-        if (!instanceUrl) instanceUrl = read.forgejo.instanceUrl;
+        prefill(read.forgejo);
       } else {
         loadFailed = true;
       }
@@ -596,6 +604,7 @@
                 <ForgejoSignIn
                   asForm
                   bind:instanceUrl
+                  bind:clientId
                   label="Authorize with Forgejo"
                   busyLabel="Authorizing…"
                   confirm={mayAuthorize}

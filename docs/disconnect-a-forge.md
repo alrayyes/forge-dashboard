@@ -1,24 +1,28 @@
 # Disconnect a forge
 
-**Disconnect** appears on a forge's card in Settings, then Connections, as soon
-as anything is saved for that forge: a sign-in, a token, an App
-installation or an instance address. It says what it removes and asks you to
+**Disconnect** appears on a forge's card in Settings, then Connections, while
+there is something to remove: a sign-in, and for GitHub a token or an App
+installation too. It says what it removes and asks you to
 confirm on the card. **Cancel** or Escape backs out.
 
 ## What it removes
 
-Everything saved for that forge, however it was set up:
+What gives the dashboard access to that forge, however it was set up:
 
 - the linked account
 - the list of published releases it keeps
 - for GitHub, every App installation and the token for Dependabot commands
-- for Forgejo, the instance address and the Client ID you gave
 
 There is no fallback to an earlier credential. The dashboard stops reading that
 forge at once, and a sign-in you started earlier can't be finished. The other
 forge isn't touched.
 
 ## What it leaves
+
+Your Forgejo instance address and the Client ID you gave stay, filled in on the
+card and on the setup page, so **Connect Forgejo** works without typing. To use
+another instance, type over them. An address alone links nothing: the dashboard
+reads nothing from it and doesn't count Forgejo as set up.
 
 Nothing is deleted on the forge itself.
 
@@ -45,8 +49,8 @@ If no answer comes back, the card reads your settings again and says what is
 still saved. The next **Save** checks again first, and if it can't check, or
 something changed, it saves nothing and says so.
 
-The forge's form fields are emptied, so a later **Save** can't put anything
-back. Edits elsewhere in the form stay unsaved.
+The forge's form fields then show what is still saved, so a later **Save**
+can't put anything back. Edits elsewhere in the form stay unsaved.
 
 Disconnecting the last forge the board reads opens
 [Set up your board](set-up-your-board.md).

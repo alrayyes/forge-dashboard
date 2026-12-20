@@ -95,7 +95,7 @@ func TestConnectionsStart_WithoutAnyClient_Is400NamingTheField(t *testing.T) {
 	assert.Equal(t, "clientId", body["field"])
 }
 
-func TestConnectionsCallback_KeepsAPublicClientsIDUntilDisconnect(t *testing.T) {
+func TestConnectionsCallback_KeepsAPublicClientsIDThroughADisconnect(t *testing.T) {
 	t.Parallel()
 
 	c := newPublicConnFixture(t)
@@ -122,7 +122,7 @@ func TestConnectionsCallback_KeepsAPublicClientsIDUntilDisconnect(t *testing.T) 
 
 	require.Equal(t, http.StatusNoContent, c.disconnect(t))
 
-	t.Run("id forgotten on disconnect", func(t *testing.T) {
-		assert.Zero(t, c.storedClientIDs(t))
+	t.Run("id kept after disconnect", func(t *testing.T) {
+		assert.Equal(t, 1, c.storedClientIDs(t))
 	})
 }

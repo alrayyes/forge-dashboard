@@ -266,6 +266,7 @@ const setupFacts = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: true,
     account: 'octo-demo',
     repositoryCount: 0,

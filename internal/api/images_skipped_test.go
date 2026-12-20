@@ -60,6 +60,18 @@ func TestSettings_SkippedAvatarHosts_NamesTheHostOfARefusedForgejoAvatar(t *test
 	assert.Equal(t, []any{"gravatar.example"}, summary["forgejoSkippedAvatarHosts"])
 }
 
+func TestSettings_SkippedAvatarHosts_IsEmptyOnceForgejoIsDisconnected(t *testing.T) {
+	t.Parallel()
+	srv, cookie := skippedServer(t)
+	refuseAvatar(t, srv, cookie, "forgejo", "http://gravatar.example/avatar/abc", "avatar")
+
+	require.Equal(t, http.StatusNoContent, deleteConnection(t, &httptest.Server{URL: srv}, cookie, "forgejo"))
+
+	assert.Empty(t, getSettings(t, srv, cookie).ForgejoSkippedAvatarHosts)
+	_, _, summary := getSettingsSummary(t, srv, cookie)
+	assert.Equal(t, []any{}, summary["forgejoSkippedAvatarHosts"])
+}
+
 func TestSettings_SkippedAvatarHosts_ListsEachHostOnceInOrder(t *testing.T) {
 	t.Parallel()
 	srv, cookie := skippedServer(t)
