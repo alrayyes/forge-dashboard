@@ -45,7 +45,7 @@ func NewBearerClient(bearer func() (string, error), login, baseURL string, recor
 		baseURL = defaultBaseURL
 	}
 
-	credential := apistats.AccountCredential("oauth:" + login)
+	credential := apistats.LinkedAccountCredential(login)
 	etag := newETagTransport(nil, credential)
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(bearerTransport{base: etag, bearer: bearer})}
 	newRESTClient := func() *ghsdk.Client {

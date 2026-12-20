@@ -60,9 +60,16 @@ func resolveForgeAPIStatsFor(ctx context.Context, deps Deps) (forgeAPIStatsRespo
 	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
 	snap := deps.Service.Get()
 
+	refs := creds.StatsCredentials()
+	// The linked account's login isn't a saved setting: the connection learns it
+	// from GitHub and keeps it in memory, so it joins the refs here (#8109).
+	if login := linkedGitHubLogin(ctx, deps); login != "" {
+		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.LinkedAccountCredential(login)})
+	}
+
 	return forgeAPIStatsResponse{
 		Since:   deps.APIStats.Since(),
-		Buckets: ownBuckets(deps.APIStats.Snapshot(), creds.StatsCredentials()),
+		Buckets: ownBuckets(deps.APIStats.Snapshot(), refs),
 		Budgets: budgetsOf(snap.Forges),
 	}, nil
 }

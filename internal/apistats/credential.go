@@ -30,6 +30,12 @@ func AccountCredential(username string) string {
 	return "public:" + username
 }
 
+// LinkedAccountCredential labels the requests made as a linked GitHub account,
+// by its login.
+func LinkedAccountCredential(login string) string {
+	return AccountCredential("oauth:" + login)
+}
+
 // CredentialRef pairs a forge with one of its credential labels.
 type CredentialRef struct {
 	Forge      string

@@ -710,8 +710,9 @@ A few things to know when you read the numbers:
 - Rows are matched to the credentials you saved. An installation is saved only
   when GitHub lists it for your linked account. Tokens can't be matched this
   way without knowing them. Requests made with your linked GitHub account
-  aren't listed.
-- The credential is a label, `app:<installation id>`, `public:<account>` or
+  are listed under its login.
+- The credential is a label, `app:<installation id>`, `public:<account>`,
+  `public:oauth:<login>` for a linked GitHub account, or
   `token:<short hash>`. It holds no secret. Two users who share a credential
   share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
