@@ -794,13 +794,14 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // rules. workflow_run is there for a run held for approval, which has no check
 // run to report it. milestone reports a rename, a new due date or a close,
 // which no issue delivery does. star and fork move only the row's counts.
+// sub_issues moves a parent's progress.
 var githubWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
 	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
-	"star", "fork",
+	"star", "fork", "sub_issues",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
@@ -2442,6 +2443,22 @@ type graphqlIssue struct {
 	CreatedAt time.Time         `json:"createdAt"`
 	UpdatedAt time.Time         `json:"updatedAt"`
 	Milestone *graphqlMilestone `json:"milestone"`
+	SubIssues subIssuesSummary  `json:"subIssuesSummary"`
+}
+
+// subIssuesSummary is the same two counts in GraphQL and in REST.
+type subIssuesSummary struct {
+	Total     int `json:"total"`
+	Completed int `json:"completed"`
+}
+
+// progress is nil for an issue with no sub-issues.
+func (s subIssuesSummary) progress() *dashboard.SubIssueProgress {
+	if s.Total == 0 {
+		return nil
+	}
+
+	return &dashboard.SubIssueProgress{Done: s.Completed, Total: s.Total}
 }
 
 // graphqlMilestone's openIssueCount and closedIssueCount include pull
@@ -2726,6 +2743,7 @@ query($cursor: String, $since: DateTime) {
             }
             createdAt
             updatedAt
+            subIssuesSummary { total completed }
             milestone {
               number
               title
@@ -2899,6 +2917,7 @@ const appRepoFieldsTemplate = `
         }
         createdAt
         updatedAt
+        subIssuesSummary { total completed }
         milestone {
           number
           title
@@ -4523,6 +4542,7 @@ func mapIssue(fullName string, i graphqlIssue) dashboard.Issue {
 		CreatedAt:       i.CreatedAt,
 		UpdatedAt:       i.UpdatedAt,
 		Milestone:       mapMilestone(i.Milestone),
+		SubIssues:       i.SubIssues.progress(),
 	}
 }
 
@@ -4668,6 +4688,7 @@ query($owner: String!, $name: String!) {
         }
         createdAt
         updatedAt
+        subIssuesSummary { total completed }
         milestone {
           number
           title
@@ -4723,6 +4744,7 @@ query($owner: String!, $name: String!, $after: String!) {
         }
         createdAt
         updatedAt
+        subIssuesSummary { total completed }
         milestone {
           number
           title
@@ -5430,7 +5452,7 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 
 	for {
 		slog.Debug("github request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.restClient.Issues.ListByRepo(ctx, owner, name, opts)
+		batch, resp, err := c.listIssuesPageREST(ctx, path, opts)
 		if err != nil {
 			// 410 is GitHub's answer for a repo with issues switched off: an
 			// empty list, not a failure worth keeping stale rows for.
@@ -5459,6 +5481,7 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 				CreatedAt:       i.GetCreatedAt().Time,
 				UpdatedAt:       i.GetUpdatedAt().Time,
 				Milestone:       restMilestone(i.Milestone),
+				SubIssues:       i.SubIssues.progress(),
 			})
 		}
 		if resp.NextPage == 0 {
@@ -5469,6 +5492,33 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 	c.restIssueCounts(ctx, owner, name, issues)
 
 	return issues, nil
+}
+
+// restIssue is go-github's issue plus the sub-issue counts it doesn't decode.
+type restIssue struct {
+	ghsdk.Issue
+	SubIssues subIssuesSummary `json:"sub_issues_summary"`
+}
+
+// listIssuesPageREST is Issues.ListByRepo, decoded into restIssue.
+func (c *Client) listIssuesPageREST(ctx context.Context, path string, opts *ghsdk.IssueListByRepoOptions) ([]*restIssue, *ghsdk.Response, error) {
+	query := url.Values{"state": {opts.State}, "per_page": {strconv.Itoa(opts.ListOptions.PerPage)}}
+	if opts.ListOptions.Page > 0 {
+		query.Set("page", strconv.Itoa(opts.ListOptions.Page))
+	}
+	req, err := c.restClient.NewRequest(http.MethodGet, strings.TrimPrefix(path, "/")+"?"+query.Encode(), nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build the issues request: %w", err)
+	}
+	var batch []*restIssue
+	resp, err := c.restClient.Do(ctx, req, &batch)
+	if err != nil {
+		// The caller reads the status out of go-github's error, so it stays
+		// reachable through the wrap.
+		err = fmt.Errorf("list issues: %w", err)
+	}
+
+	return batch, resp, err
 }
 
 // restIssueCounts gives each milestone the counts of issues only: REST's own

@@ -9,6 +9,7 @@ slower path while the rest updates live.
 | A pull request opens, closes or changes labels    | Pull requests                                      | Pull Request                                       |
 | An issue opens or closes                          | Issues                                             | Issue                                              |
 | A milestone changes                               | Milestones                                         | none: waits for the next poll                      |
+| A sub-issue is added or removed                   | Sub-issues                                         | none: Forgejo has no sub-issues                    |
 | A comment on an issue or pull request             | Issue comments                                     | Issue Comment, Pull Request Comment                |
 | A review, or a comment on a diff                  | Pull request reviews, Pull request review comments | Pull Request Review Approved, Rejected and Comment |
 | A review thread resolved or reopened              | Pull request review threads                        | not tracked                                        |
@@ -17,7 +18,7 @@ slower path while the rest updates live.
 | A repo is forked                                  | Forks                                              | Fork                                               |
 | A commit lands on a branch                        | Pushes                                             | Push                                               |
 | A branch is deleted                               | Pushes                                             | Delete                                             |
-| A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
+| A release is published, edited or removed         | Releases                                           | Release                                            |
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
 | A leaked secret alert opens or closes             | Secret scanning alerts                             | not tracked                                        |

@@ -1,0 +1,173 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import './../../.storybook/app-styles.ts';
+import Dashboard from './Dashboard.svelte';
+import { resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+// The list's count, Sort and Group sit in the section header, above the rows
+// they describe, and not in the filter bar (#5896, #5870). The real Dashboard
+// is mounted over a stand-in answer from /api/v1/dashboard.
+
+const table = generated as { forges: Record<string, object> };
+
+const realFetch = window.fetch;
+let unstubbed: string[] = [];
+let answer: unknown = {};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+function forgetState() {
+  sessionStorage.clear();
+  localStorage.clear();
+  // The filters are kept in a cookie, so a pill chosen in one test would
+  // still be on in the next.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+}
+
+beforeEach(() => {
+  forgetState();
+  teachShippedForges();
+  // The live stream never connects: the page draws what the read answered.
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    },
+  );
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/v1/dashboard') return Promise.resolve(json(answer));
+    if (path === '/api/v1/status')
+      return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
+    if (path === '/api/v1/settings/filter-state')
+      return Promise.resolve(json({}));
+    if (path === '/api/v1/issues/details')
+      return Promise.resolve(json({ issues: [] }));
+    unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
+    return Promise.resolve(json({ error: 'not stubbed' }, 404));
+  }) as typeof fetch;
+});
+
+afterEach(() => {
+  forgetState();
+  window.fetch = realFetch;
+  vi.unstubAllGlobals();
+  resetForgeCapabilities();
+  expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
+  unstubbed = [];
+});
+
+const stamp = new Date().toISOString();
+
+const pr = (number: number, title: string, forge: string, repo: string) => ({
+  forge,
+  repo,
+  number,
+  title,
+  url: `https://example.com/${number}`,
+  author: 'claude',
+  ci: 'success',
+  labels: [],
+  createdAt: stamp,
+  updatedAt: stamp,
+});
+
+function answerWith(
+  forges: string[],
+  pullRequests: object[],
+  issues: object[] = [],
+) {
+  answer = {
+    generatedAt: stamp,
+    forges: forges.map((forge) => ({
+      forge,
+      reachable: true,
+      repoCount: 2,
+      capabilities: { ...table.forges[forge] },
+    })),
+    repos: [],
+    pullRequests,
+    issues,
+    openIssueCount: issues.length,
+    readIntervalSeconds: 30,
+  };
+}
+
+const PULLS = [
+  pr(1, 'Wiki PR', 'github', 'acme/wiki'),
+  pr(2, 'App PR one', 'github', 'acme/app'),
+  pr(3, 'App PR two', 'github', 'acme/app'),
+];
+
+const find = (selector: string) =>
+  document.querySelector(selector) as HTMLElement;
+const inHeader = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '.board-head :is(#result-count, #pr-sort-select, #shared-group-select, .live-control)',
+    ),
+  ].map((el) => el.id || 'live');
+const ORDER = ['result-count', 'pr-sort-select', 'shared-group-select', 'live'];
+
+async function mount(view: 'pulls' | 'issues', width: number) {
+  answerWith(
+    ['github'],
+    PULLS,
+    PULLS.map((p) => ({ ...p, author: 'sam' })),
+  );
+  await page.viewport(width, 900);
+  await render(Dashboard, { view });
+  await expect
+    .poll(() => find('#result-count')?.textContent, { timeout: 5000 })
+    .toContain('3');
+}
+
+for (const view of ['pulls', 'issues'] as const) {
+  for (const width of [1280, 390]) {
+    test(`${view} at ${width}px: the header holds the count, Sort and Group`, async () => {
+      await mount(view, width);
+
+      expect(inHeader()).toEqual(ORDER);
+      expect(
+        document.querySelector(
+          '.filter-bar :is(#result-count, #pr-sort-select, #shared-group-select)',
+        ),
+      ).toBeNull();
+      // One count only.
+      expect(document.querySelector('#issue-count')).toBeNull();
+      await expect.element(find('#pr-sort-select')).toBeVisible();
+      await expect.element(find('#shared-group-select')).toBeVisible();
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      expect(
+        (await axe.run(find('section.board .board-head'))).violations,
+      ).toEqual([]);
+    });
+  }
+}
+
+test('on a phone Sort and Group share a row and are 44px targets', async () => {
+  await mount('pulls', 390);
+  const sort = find('#pr-sort-select').getBoundingClientRect();
+  const group = find('#shared-group-select').getBoundingClientRect();
+  expect(sort.top).toBe(group.top);
+  expect(sort.height).toBeGreaterThanOrEqual(44);
+  expect(group.height).toBeGreaterThanOrEqual(44);
+});
+
+test('on a desktop an unfiltered bar leaves no empty result row', async () => {
+  await mount('pulls', 1280);
+  expect(find('#result-bar').getClientRects()).toHaveLength(0);
+});

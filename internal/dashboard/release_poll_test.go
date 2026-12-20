@@ -45,6 +45,15 @@ func (m *memoryReleases) ReleaseReads(context.Context) ([]dashboard.ReleaseRead,
 	return reads, nil
 }
 
+func (m *memoryReleases) Releases(context.Context) ([]dashboard.PublishedRelease, error) {
+	var releases []dashboard.PublishedRelease
+	for _, saved := range m.saved {
+		releases = append(releases, saved...)
+	}
+
+	return releases, nil
+}
+
 func (m *memoryReleases) StartReleaseRead(_ context.Context, forge dashboard.Forge, repo string) error {
 	if _, ok := m.reads[m.key(forge, repo)]; !ok {
 		m.reads[m.key(forge, repo)] = dashboard.ReleaseRead{Forge: forge, Repo: repo}

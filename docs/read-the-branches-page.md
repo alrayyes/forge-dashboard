@@ -22,9 +22,8 @@ A failed row names its first failing jobs.
   them reads **Waiting for approval**. The pipeline panel links to GitHub's
   approve button. See [When a run is held or doesn't
 start](when-a-run-is-held-or-doesnt-start.md).
-- A GitHub repo with a published release shows its tag beside the forge badge.
-  Press it to read the release notes and open the release on GitHub. Drafts and
-  pre-releases don't count, and Forgejo rows show no tag.
+- A repo with a published release shows its tag beside the forge badge. Press it
+  for the notes and a link to the release. Drafts and pre-releases don't count.
 - A public repo's row ends with its star and fork counts. Zeros and phones
   leave them out.
 - A repo with open advisories shows a pill with the count and the worst
@@ -38,7 +37,8 @@ pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 
 ## Order and paging
 
-**Sort** picks the order, and the choice is kept for your next visit.
+**Sort**, in the list's header, picks the order, and the choice is kept for your
+next visit.
 
 - **Latest commit** is the default.
 - **Status** puts failed first, then running, queued, waiting for approval,

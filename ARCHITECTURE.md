@@ -1003,10 +1003,11 @@ and the cost are in
   browser's network tab and watch it call only this app's own routes
   (`/api/v1/...` and the static `/changelog.json`), never a forge — and that
   `/api/v1/settings` never echoes a forge token back, only whether one is set.
-- **The release dialog opens from the release a delivery stated.** A GitHub
-  `release` delivery carries the release itself, so `internal/github/webhook_change.go`
-  hands it on in `RepoChange.Release` and the aggregator holds it per
-  repository and tag, 256 at most, oldest first (`internal/dashboard/held_release.go`).
+- **The release dialog opens from the release a delivery stated.** A
+  `release` delivery carries the release itself, so each forge's
+  `webhook_change.go` hands it on in `RepoChange.Release` and the aggregator
+  holds it per repository and tag, 256 at most, oldest first
+  (`internal/dashboard/held_release.go`).
   `GET /api/v1/releases/details?cached=true` answers from it with no forge read
   and `current` set (`internal/api/release_details.go`), unless a newer live
   read has been kept since. Reactions are the one thing no event carries, so they
@@ -1057,7 +1058,9 @@ and the cost are in
   `GET /api/v1/releases` (every published release and pre-release). Both
   answer from the releases the server keeps in SQLite, with no forge budget:
   each repository is read once, and release deliveries keep the list after
-  that. A further tool is
+  that. A Forgejo repository is also read again after each full catch-up, since
+  its Branches row takes the latest release from the same store
+  (`internal/dashboard/release_rows.go`). A further tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST

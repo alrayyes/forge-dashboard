@@ -450,7 +450,9 @@ for (const [name, path] of [
 ] as const) {
   // The Bots view has no Hidden toggle: those pull requests can't be hidden.
   for (const hidden of name === 'Bots' ? [0] : [0, 2, 12]) {
-    for (const width of [820, 1280]) {
+    // At 820px the Hidden toggle, Sort and Group leave no room for a button
+    // on the same line, so it wraps, as in the #5896 mockups.
+    for (const width of hidden ? [1280] : [820, 1280]) {
       test(`${name}: the header keeps its height when the button appears at ${width}px${hidden ? ` with the Hidden toggle (${hidden} hidden)` : ''}`, async ({
         page,
       }) => {

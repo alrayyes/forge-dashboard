@@ -37,6 +37,7 @@ type ReleaseRead struct {
 
 // ReleaseStore keeps the releases list across restarts.
 type ReleaseStore interface {
+	Releases(ctx context.Context) ([]PublishedRelease, error)
 	ReleaseReads(ctx context.Context) ([]ReleaseRead, error)
 	StartReleaseRead(ctx context.Context, forge Forge, repo string) error
 	SaveReleaseRead(ctx context.Context, forge Forge, repo string, releases []PublishedRelease, at time.Time) error
@@ -45,7 +46,9 @@ type ReleaseStore interface {
 
 // BackfillReleases reads the releases of every repository store holds none
 // for yet. A repository is read once; deliveries keep it up to date after
-// that. It reports how many are still unread.
+// that. The one exception is a forge whose rows take their latest release from
+// the store, read again after each full catch-up so a missed delivery is made
+// up for. It reports how many are still unread.
 func (a *Aggregator) BackfillReleases(ctx context.Context, store ReleaseStore) int {
 	reads, err := store.ReleaseReads(ctx)
 	if err != nil {
@@ -67,6 +70,7 @@ func (a *Aggregator) BackfillReleases(ctx context.Context, store ReleaseStore) i
 		}
 		unread += a.backfillForge(ctx, store, src.Forge(), lister, state)
 	}
+	a.ShowStoredReleases(ctx, store)
 
 	return unread
 }
@@ -76,8 +80,12 @@ func (a *Aggregator) BackfillReleases(ctx context.Context, store ReleaseStore) i
 // the rest.
 func (a *Aggregator) pendingReleaseRepos(forge Forge, state map[releaseRepo]ReleaseRead) []string {
 	var pending []string
+	rereads, catchUps := a.takesStoredReleases(forge), a.catchUps.Load()
 	for _, repo := range a.Get().Repos {
-		if repo.Forge == forge && state[releaseRepo{forge, repo.FullName}].ReadAt.IsZero() {
+		key := releaseRepo{forge, repo.FullName}
+		readAfter, _ := a.releasesReadAfter.Load(key)
+		n, _ := readAfter.(uint64)
+		if repo.Forge == forge && (state[key].ReadAt.IsZero() || (rereads && n < catchUps)) {
 			pending = append(pending, repo.FullName)
 		}
 	}
@@ -123,6 +131,8 @@ func (a *Aggregator) readReleases(ctx context.Context, store ReleaseStore, forge
 
 		return false
 	}
+	// Taken before the read: a catch-up during it asks for another.
+	catchUps := a.catchUps.Load()
 	releases, err := lister.ListReleases(ctx, owner, name)
 	if err != nil {
 		slog.Warn("releases backfill: could not read a repository", "forge", forge, "error", err)
@@ -137,14 +147,18 @@ func (a *Aggregator) readReleases(ctx context.Context, store ReleaseStore, forge
 
 		return false
 	}
+	a.releasesReadAfter.Store(releaseRepo{forge, repo}, catchUps)
 
 	return true
 }
 
-// RunReleaseBackfill reads the releases of each repository not read yet: once
+// RunReleaseBackfill reads the releases of each repository that is due: once
 // the first refresh has said which there are, then every interval, so a
-// repository added later or one that failed is read too.
+// repository added later or one that failed is read too, and after each full
+// catch-up.
 func (a *Aggregator) RunReleaseBackfill(ctx context.Context, store ReleaseStore, interval time.Duration) {
+	// What is stored already shows without waiting for the forges.
+	a.ShowStoredReleases(ctx, store)
 	a.WaitFirstRefresh(ctx, 2*time.Minute)
 	wait := time.Minute
 	for ctx.Err() == nil {
@@ -159,6 +173,7 @@ func (a *Aggregator) RunReleaseBackfill(ctx context.Context, store ReleaseStore,
 		select {
 		case <-ctx.Done():
 			return
+		case <-a.releasesDue:
 		case <-time.After(next):
 		}
 	}

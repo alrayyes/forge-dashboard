@@ -53,7 +53,7 @@ const BOARDS: Record<
     url: '/issues.html',
     name: 'issues',
     rows: '#issue-rows > .row',
-    count: '#issue-count',
+    count: '#result-count',
     away: 'pulls',
   },
   releases: {

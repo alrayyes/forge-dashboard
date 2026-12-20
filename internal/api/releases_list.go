@@ -245,7 +245,7 @@ func releasesFilling(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead,
 }
 
 // applyReleaseDelivery puts what a release delivery says into the stored list.
-func applyReleaseDelivery(ctx context.Context, store *settings.Store, c *dashboard.RepoChange) {
+func applyReleaseDelivery(ctx context.Context, store *settings.Store, service *dashboard.Service, c *dashboard.RepoChange) {
 	if c == nil || c.Release == nil || c.Release.ID == 0 {
 		return
 	}
@@ -261,4 +261,6 @@ func applyReleaseDelivery(ctx context.Context, store *settings.Store, c *dashboa
 	if err != nil {
 		slog.Warn("storing a release delivery failed", "forge", c.Forge, "repo", c.Repo, "error", err)
 	}
+	// Not tied to the request: the change is saved with the snapshot.
+	service.ReleasesChanged(context.WithoutCancel(ctx))
 }

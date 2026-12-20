@@ -984,7 +984,7 @@ it draws them from the old page into the new one without a flash; with reduced
 motion nothing animates.
 
 The pages start with their list, with no row of tiles repeating those numbers.
-The result bar under the filter bar says how many rows show: "12 pull requests"
+The list's header says how many rows show: "12 pull requests"
 with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
 pill filters to failing pull requests, and All clears it. How many repositories
 are tracked is a quiet line under the Insights heading. A page with nothing open
@@ -1308,8 +1308,9 @@ Show drafts. Each active filter also shows as a chip you
 can tap to remove without opening anything.
 
 **Filters** opens a bottom sheet with the rest of the controls: the pill
-groups, Show drafts, sort, group, repo, author, label, created, and updated,
-with the repo, author and label dropdowns each named above it.
+groups, Show drafts, repo, author, label, created, and updated, with the repo,
+author and label dropdowns each named above it. Sort and group aren't in the
+sheet: they're in the list's header.
 Filters apply as you change them, and the sheet's **Show N results** button,
 which closes it, says what you would see, so a refresh can't change something
 you are editing. A screen reader announces the count as it changes.

@@ -80,9 +80,7 @@
     AutoMergeSegment,
     DateFilters,
     type FilterChip,
-    GroupSelect,
     HeldPicks,
-    SortSelect,
     TitleSearch,
     forgePillList,
     CI_PILL_STATUS,
@@ -90,6 +88,7 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
+  import ListHeaderControls from "#lib/ListHeaderControls.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
   import * as Filters from "#lib/filters.js";
@@ -1034,7 +1033,6 @@
         </button>
       {/if}
       {@render refsSegment(true)}
-      <GroupSelect />
       <!-- The sheet names each dropdown above it (#4611); in the bar the
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
@@ -1050,10 +1048,10 @@
     <!-- Last in the bar, so the pills above it appearing or going moves
          nothing but this segment and the bar keeps its height. -->
     {@render refsSegment(false)}
-    <!-- The result bar (#4288): the count, whether a filter is on, the sort and
-         Clear filters in one line, on a phone too, where the rest of the bar
-         folds into the Filters sheet. The polite region says "N of M" when the
-         count changes, since the count line itself is redrawn on every render. -->
+    <!-- The result bar (#4288): Clear filters, and on a phone the Filters
+         button, where the rest of the bar folds into the Filters sheet. The
+         count is in the list's header (#5896); the polite region here says
+         "N of M" when it changes, since that line is redrawn on every render. -->
     <div class="result-bar" id="result-bar">
       <!-- Phone only: the Filters button leads the line, as in the draft. -->
       <button
@@ -1066,11 +1064,6 @@
       >
         Filters
       </button>
-      <p class="result-count" id="result-count"></p>
-      <span class="result-tag" id="result-tag" hidden>Filtered</span>
-      <label class="result-sort-wrap">
-        <SortSelect noun={view === "issues" ? "issues" : "pull requests"} />
-      </label>
       <button
         type="button"
         class="clear-filters"
@@ -1110,13 +1103,15 @@
     <section class="board" aria-label="Open pull requests">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          {@render liveControl()}
-          <HiddenToggle hidden={hiddenPulls} {view} />
+          <ListHeaderControls noun="pull requests">
+            <HiddenToggle hidden={hiddenPulls} {view} />
+          </ListHeaderControls>
           <BulkButtons
             bind:this={bulkButtons}
             {view}
             onpress={(kind) => bulk?.press(kind)}
           />
+          {@render liveControl()}
         {/snippet}
       </SectionHeader>
 
@@ -1164,7 +1159,7 @@
     <section class="board" aria-label="Open issues">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          {@render liveControl()}
+          <ListHeaderControls noun="issues" />
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||
@@ -1193,7 +1188,7 @@
             />
           </label>
           <p class="rule-error" id="issue-hide-title-regex-error" hidden></p>
-          <span class="count" id="issue-count">&ndash;</span>
+          {@render liveControl()}
         {/snippet}
         {#snippet after()}
           <p

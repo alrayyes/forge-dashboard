@@ -109,6 +109,9 @@ for (const size of sizes) {
           const row = host
             .locator('.label-filter-option', { hasText: kind.first })
             .first();
+          // The list opens under its button, which can sit at the foot of the
+          // phone sheet, so scroll to the row as a person would.
+          await row.scrollIntoViewIfNeeded();
           const r = await rect(row);
           const n = await rect(row.locator('.pick-name'));
           const x = n.x + n.width / 2;

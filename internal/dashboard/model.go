@@ -555,6 +555,14 @@ type Issue struct {
 	// DueOn is a calendar date (2006-01-02), left out when there is none or
 	// the forge has no due dates on issues.
 	DueOn *string `json:"dueOn,omitempty"`
+	// SubIssues is nil for an issue with none, and on a forge without them.
+	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
+}
+
+// SubIssueProgress matches components.schemas.SubIssueProgress.
+type SubIssueProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // MilestoneState matches components.schemas.Milestone's state.

@@ -564,7 +564,7 @@ test.describe('dashboard page', () => {
       // The default-on Hide Dependency Dashboard filter is already
       // narrowing the board, so the count reads "shown of total" rather
       // than the raw total — same as any other active filter.
-      await expect(page.locator('#issue-count')).toHaveText('Showing 1 of 2');
+      await expect(page.locator('#result-count')).toHaveText('1 of 2 issues');
       await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
     });
 

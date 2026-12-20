@@ -62,7 +62,7 @@ reader hears it as "Latest
 release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
 underlined like the repo name, and a tag too long for the row is cut to one
 line, with the whole tag on hover. A repo with no release, or only drafts and
-pre-releases, shows no tag, and so does every Forgejo repo for now. A GitHub
+pre-releases, shows no tag. A GitHub
 repo with open Dependabot alerts on its default branch also shows a pill with
 the count and the highest severity in words, for example "3 advisories,
 critical". The pill is a button that opens a [dialog of the
@@ -130,14 +130,15 @@ failed read keeps the last answer and is tried again after five minutes.
 ## Order and paging
 
 The page orders the rows itself, whatever order the server sends them in, and
-the sort select picks how. **Latest commit** is the default. **Status** puts
-failed first, then running, queued, waiting for approval, cancelled, unknown,
-passed and no pipeline, latest commit first within each. **Repository** goes by
+the sort select in the list's header picks how. **Latest commit** is the
+default. **Status** puts failed first, then running, queued, waiting for
+approval, cancelled, unknown, passed and no pipeline, latest commit first within
+each. **Repository** goes by
 name, then forge. The pick is kept for the next visit, as the filters are, and
 **Clear filters** leaves it alone.
 
 The list is drawn in pages of 25 rows, or 10, 50 or 100 from **Per page**, with
-the pager under it. A short list has no pager. A count in the filter bar reads
+the pager under it. A short list has no pager. A count in the list's header reads
 "30 repositories", or "3 of 30 repositories" while a filter is on, and the
 chips and the navigation count the whole list, not one page. A filter, a
 search, a sort or a new page size starts over at page 1. The page size is not
@@ -547,8 +548,12 @@ cheaply:
   run's list is final five minutes after it ends). A run listed as running
   whose jobs have all finished reads as finished, and costs one read of that
   run for when it stopped, at most five a row, since Forgejo's jobs name no
-  time. Forgejo has no rate limit by default. Its latest release would be one
-  more read per repo, so a Forgejo row has none for now.
+  time. Forgejo has no rate limit by default. Reading its latest release with
+  the row would be one more read per repo on every refresh, so the row takes it
+  from the releases the server already keeps for the Releases page: the newest
+  by publish date that isn't a pre-release. A `release` delivery updates that
+  store and the row with no forge read. Each repo's releases are read once,
+  then again after each full catch-up, which makes up for a lost delivery.
   The jobs it counted also ride on the row as `runs`, one entry for each run
   attempt with its status and its jobs, so a client can work out the pill from
   the same facts. That costs no request, and a GitHub row carries them too.

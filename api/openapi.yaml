@@ -4473,8 +4473,9 @@ paths:
 
         The server keeps the list. It reads each repository's releases from the
         forge once, then follows the forge's webhooks, so this request never
-        reads a forge. A release published while no delivery could arrive is
-        not picked up later. `summary` is the first line of text in the notes,
+        reads a forge. A Forgejo repository is also read again after each full
+        catch-up, which picks up a release published while no delivery could
+        arrive; a GitHub one is not. `summary` is the first line of text in the notes,
         without Markdown marks; the notes themselves come from
         GET /api/v1/releases/details.
 
@@ -4593,8 +4594,8 @@ paths:
         every call, never as part of GET /api/v1/main-branches' snapshot, so a
         release nobody opens costs no budget.
 
-        GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-        release today, so a Forgejo repository is a 400.
+        GitHub answers with one GraphQL query, Forgejo with one REST request.
+        Forgejo releases carry no reactions, so both are zero there.
 
         The notes are Markdown exactly as the forge stores them (`format` is
         always `markdown`). The server neither converts nor sanitises them, so
@@ -6525,7 +6526,8 @@ paths:
         with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
         legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
         delivery refreshes the repository it names, except a release, which
-        no Forgejo row shows (see docs/design/webhooks.md).
+        fetches nothing: the row takes it from the stored releases (see
+        docs/design/webhooks.md).
       tags: [webhooks]
       # See receiveGitHubWebhook's own comment on this same field.
       security: []
@@ -9396,6 +9398,8 @@ components:
         dueOn:
           type: string
           format: date
+        subIssues:
+          $ref: "#/components/schemas/SubIssueProgress"
         createdAt:
           type: string
           format: date-time
@@ -12613,12 +12617,32 @@ components:
             to another timezone. It comes with the issue list, so it costs the
             forge no request per issue.
           examples: ["2026-12-24"]
+        subIssues:
+          $ref: "#/components/schemas/SubIssueProgress"
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+
+    SubIssueProgress:
+      type: object
+      description: |
+        How many of an issue's sub-issues are closed. Left out for an issue
+        with none, and for a forge without sub-issues (Forgejo). It comes with
+        the issue list, so it costs the forge no request per issue.
+      required: [done, total]
+      properties:
+        done:
+          type: integer
+          minimum: 0
+          description: Sub-issues that are closed, for whatever reason.
+          examples: [3]
+        total:
+          type: integer
+          minimum: 1
+          examples: [7]
 
     Milestone:
       type: object
@@ -13210,9 +13234,10 @@ components:
           description: |
             The repository's latest published release, for a link to its
             notes. Null when the repository has none, when its only releases
-            are drafts or pre-releases, and for every Forgejo repository,
-            whose latest release is a separate read per repository that the
-            refresh does not make.
+            are drafts or pre-releases. GitHub's comes with the row's own read.
+            A Forgejo row's comes from the releases the server keeps for
+            GET /api/v1/releases, so it is null until the repository's releases
+            have been read once.
           oneOf:
             - $ref: "#/components/schemas/MainBranchRelease"
             - type: "null"

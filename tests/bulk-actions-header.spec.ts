@@ -5,9 +5,9 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // One placement rule for the three bulk actions (#3755): Update all, Rerun
-// failed checks and Rebase all sit in the header's controls block, after the
-// live control, as secondary (outlined) buttons. No strip
-// under the header. On a phone they stack, one full-width 44px button a line.
+// failed checks and Rebase all sit in the header's controls block, before the
+// live control (#5896), as secondary (outlined) buttons. No strip under the
+// header. On a phone they stack, one full-width 44px button a line.
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -158,12 +158,12 @@ for (const scheme of ['light', 'dark'] as const) {
               ['rerun under 44px', m.rerun.height >= 44],
               ['rerun not below update', m.rerun.top >= m.update.bottom],
               ['update not full width', m.update.width > width - 80],
-              ['update not below live', m.update.top > m.live.bottom - 1],
+              ['live not below rerun', m.live.top > m.rerun.bottom - 1],
             );
           } else {
-            // Desktop: live control, then the buttons.
+            // Desktop: the buttons, then the live control.
             checks.push(
-              ['update not after live', m.update.left > m.live.right - 1],
+              ['live not after rerun', m.live.left > m.rerun.right - 1],
               ['rerun not after update', m.rerun.left > m.update.right - 1],
               ['update under 28px', m.update.height >= 28],
             );
@@ -267,26 +267,26 @@ for (const width of [390, 1280]) {
     expect(order.dom).toContain('hidden-prs-toggle');
     expect(order.dom).toEqual(order.visual);
     // And Tab really walks it.
-    await page.locator('.live-control button').first().focus();
+    await page.locator('#hidden-prs-toggle').focus();
     const walked: string[] = [];
-    for (let i = 0; i < order.dom.length; i++) {
-      walked.push(
-        await page.evaluate(
-          () =>
-            document.activeElement?.id ||
-            document.activeElement?.textContent?.trim() ||
-            '?',
-        ),
-      );
+    while (walked.length < order.dom.length) {
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement;
+        // Sort and Group are selects, outside the list being walked.
+        if (el?.tagName === 'SELECT') return null;
+        return el?.id || el?.textContent?.trim() || '?';
+      });
+      if (stop !== null) walked.push(stop);
       await page.keyboard.press('Tab');
     }
-    expect(walked.join('|')).toBe(order.dom.slice(0, walked.length).join('|'));
+    expect(walked).toEqual(order.dom);
   });
 }
 
 // A header with the buttons is as tall as one without them, on a desktop, so
-// a row turning failing or behind moves nothing below it.
-for (const width of [820, 1280]) {
+// a row turning failing or behind moves nothing below it. A tablet header
+// wraps the buttons to a second line, as the design draws it (#5896).
+for (const width of [1280, 1440]) {
   test(`the header height doesn't change when the buttons appear at ${width}px`, async ({
     page,
   }) => {

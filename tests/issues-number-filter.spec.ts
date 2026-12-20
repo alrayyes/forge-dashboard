@@ -95,7 +95,7 @@ test.describe('filter the Issues page by ticket number (2155)', () => {
       await expect(rows(page)).toHaveCount(2);
       await expect(rows(page).nth(0)).toContainText('#1884');
       await expect(rows(page).nth(1)).toContainText('#1884');
-      await expect(page.locator('#issue-count')).toContainText('2');
+      await expect(page.locator('#result-count')).toContainText('2');
     });
   }
 

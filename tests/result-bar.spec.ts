@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
-// One result bar under the filter bar: the count, the Filtered tag, the sort
-// and Clear filters (#4288). The menu pill keeps the unfiltered total, and a
+// The count, the Filtered tag and the sort in the list header (#5896), and
+// Clear filters in the result bar under the filters (#4288). The menu pill keeps the unfiltered total, and a
 // polite live region says "N of M" when a filter changes it.
 // https://github.com/alrayyes/forge-dashboard/issues/4288
 
@@ -76,18 +76,16 @@ for (const [name, width, height] of [
     test('no filter: "4 pull requests", no Filtered tag, no Clear filters', async ({
       page,
     }) => {
-      await expect(bar(page).locator('#result-count')).toHaveText(
-        '4 pull requests',
-      );
-      await expect(bar(page).locator('#result-tag')).toBeHidden();
+      await expect(page.locator('#result-count')).toHaveText('4 pull requests');
+      await expect(page.locator('#result-tag')).toBeHidden();
       await expect(bar(page).locator('#clear-filters-button')).toBeHidden();
     });
 
-    test('the board header draws no count of its own, so the bar is the only one (#4788)', async ({
+    test('the header draws the one count on the page (#4788, #5896)', async ({
       page,
     }) => {
       await expect(page.locator('#pr-count')).toHaveCount(0);
-      const count = bar(page).locator('#result-count');
+      const count = page.locator('.board-head #result-count');
       await expect(count).toHaveText('4 pull requests');
       await expect(count).toBeVisible();
       expect(
@@ -102,16 +100,14 @@ for (const [name, width, height] of [
       page,
     }) => {
       await filterTo(page, 'Alpha');
-      await expect(bar(page).locator('#result-count')).toHaveText(
+      await expect(page.locator('#result-count')).toHaveText(
         '2 of 4 pull requests',
       );
-      await expect(bar(page).locator('#result-tag')).toHaveText('Filtered');
+      await expect(page.locator('#result-tag')).toHaveText('Filtered');
       await expect(page.locator('.row')).toHaveCount(2);
       await bar(page).locator('#clear-filters-button').click();
-      await expect(bar(page).locator('#result-count')).toHaveText(
-        '4 pull requests',
-      );
-      await expect(bar(page).locator('#result-tag')).toBeHidden();
+      await expect(page.locator('#result-count')).toHaveText('4 pull requests');
+      await expect(page.locator('#result-tag')).toBeHidden();
       await expect(page.locator('.row')).toHaveCount(4);
     });
 
@@ -132,75 +128,22 @@ for (const [name, width, height] of [
       expect(where.inBar).toBe(true);
     });
 
-    test('the sort select sits in the bar, is 32px high on every width and reads "Sorted by <choice>"', async ({
+    test('the sort select sits in the header, 32px high, 44px on a phone, and reads "Sorted by <choice>"', async ({
       page,
     }) => {
-      const sort = bar(page).locator('#pr-sort-select');
+      const sort = page.locator('.board-head #pr-sort-select');
       await expect(sort).toBeVisible();
       await expect(sort).toHaveAccessibleName(/sort/i);
       await expect(sort.locator('option:checked')).toHaveText(
         'Sorted by Last activity',
       );
       const box = await sort.boundingBox();
-      expect(Math.round(box?.height ?? 0)).toBe(32);
-      // A phone's 44px target is the label around it, not a taller select.
-      const wrap = await bar(page).locator('.result-sort-wrap').boundingBox();
-      expect(Math.round(wrap?.height ?? 0)).toBe(width > 760 ? 32 : 44);
+      expect(Math.round(box?.height ?? 0)).toBe(width > 760 ? 32 : 44);
       await sort.selectOption('created');
       await expect(sort.locator('option:checked')).toHaveText(
         'Sorted by Created',
       );
     });
-
-    if (width <= 760) {
-      test('with no filter on, Filters, the count and the sort share one 44px line', async ({
-        page,
-      }) => {
-        const parts = [
-          '#filters-button',
-          '#result-count',
-          '.result-sort-wrap',
-        ].map((sel) => bar(page).locator(sel));
-        // boundingBox() doesn't wait: it answers null for a part not yet laid
-        // out, so wait for the loaded bar first (#7235).
-        await expect(bar(page).locator('#result-count')).toHaveText(
-          '4 pull requests',
-        );
-        for (const part of parts) await expect(part).toBeVisible();
-        const boxes = await Promise.all(
-          parts.map((part) => part.boundingBox()),
-        );
-        expect(boxes.every(Boolean)).toBe(true);
-        const mids = boxes.map((b) => (b?.y ?? -99) + (b?.height ?? 0) / 2);
-        expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(4);
-        const barBox = await bar(page).boundingBox();
-        expect(barBox?.height ?? 999).toBeLessThanOrEqual(46);
-        const right = (boxes[2]?.x ?? 0) + (boxes[2]?.width ?? 0);
-        expect(right).toBeLessThanOrEqual(390 - 16);
-      });
-
-      test('the Filters button leads the same line as the count', async ({
-        page,
-      }) => {
-        const filters = bar(page).locator('#filters-button');
-        const result = bar(page).locator('#result-count');
-        await expect(result).toHaveText('4 pull requests');
-        await expect(filters).toBeVisible();
-        await expect(result).toBeVisible();
-        const trigger = await filters.boundingBox();
-        const count = await result.boundingBox();
-        expect(trigger).not.toBeNull();
-        expect(count).not.toBeNull();
-        expect(
-          Math.abs(
-            (trigger?.y ?? 0) +
-              (trigger?.height ?? 0) / 2 -
-              ((count?.y ?? 0) + (count?.height ?? 0) / 2),
-          ),
-        ).toBeLessThan(8);
-        expect(trigger?.x ?? 0).toBeLessThan(count?.x ?? 0);
-      });
-    }
 
     test('the menu pill keeps the unfiltered total and its name says the numbers', async ({
       page,
@@ -209,7 +152,7 @@ for (const [name, width, height] of [
       await expect(link).toHaveAttribute('aria-label', /4/);
       const before = await link.getAttribute('aria-label');
       await filterTo(page, 'Alpha');
-      await expect(bar(page).locator('#result-count')).toHaveText(
+      await expect(page.locator('#result-count')).toHaveText(
         '2 of 4 pull requests',
       );
       await expect(link).toHaveAttribute('aria-label', before ?? '');
@@ -237,11 +180,12 @@ for (const [name, width, height] of [
       ] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await filterTo(page, text);
-        await expect(bar(page).locator('#result-count')).toContainText(
+        await expect(page.locator('#result-count')).toContainText(
           text ? '2 of 4' : '4 pull',
         );
         const results = await new AxeBuilder({ page })
           .include('#result-bar')
+          .include('section.board .board-head')
           .analyze();
         expect(results.violations).toEqual([]);
       }

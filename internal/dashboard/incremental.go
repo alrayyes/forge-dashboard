@@ -98,5 +98,10 @@ func (a *Aggregator) notePass(ctx context.Context, fetched bool) {
 		a.passes.Add(1)
 	default:
 		a.passes.Store(1)
+		a.catchUps.Add(1)
+		select {
+		case a.releasesDue <- struct{}{}:
+		default:
+		}
 	}
 }

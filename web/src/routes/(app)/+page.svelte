@@ -1148,35 +1148,6 @@
     .mb-controls .clear-filters {
       margin-left: auto;
     }
-    .mb-result {
-      display: flex;
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 12px;
-      min-width: 0;
-    }
-    /* At 400% text both wrap or shrink, never widen the page. */
-    .mb-result .result-count {
-      min-width: 0;
-      margin: 0;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-    .mb-sort-wrap {
-      display: inline-flex;
-      min-width: 0;
-      max-width: 100%;
-    }
-    .mb-sort-wrap select.result-sort {
-      width: 100%;
-      min-width: 0;
-      max-width: 100%;
-      min-height: 32px;
-      padding: 0 8px;
-      font-size: 0.75rem;
-    }
     .mb-pagination {
       margin-top: 10px;
       background: var(--surface);
@@ -1185,7 +1156,6 @@
       box-shadow: var(--shadow);
     }
     @media (width <= 760px) {
-      .mb-sort-wrap select.result-sort,
       .mb-pagination .pagination-size select {
         min-height: 44px;
       }
@@ -1624,9 +1594,23 @@
   <!-- The heading and the live control are the panel's first row (#5896).
        While the search and filters have not drawn yet it is a panel of its own;
        once they have, it is the top of theirs. -->
-  {#snippet header()}
+  {#snippet header(listed: boolean)}
     <SectionHeader heading="Main branches" class="mb-header">
       {#snippet controls()}
+        {#if listed}
+          <p class="result-count">
+            <strong>{result.number}</strong>{result.rest}
+          </p>
+          <div class="board-sorting">
+            <SortSelect
+              id="mb-sort-select"
+              noun="branches"
+              options={MAIN_SORT_OPTIONS}
+              value={sort}
+              onchange={setSort}
+            />
+          </div>
+        {/if}
         <LiveControl
           forges={healthFacts(data?.forges, data?.generatedAt)}
           shared={dashboardRead.data?.sharedFailure}
@@ -1643,7 +1627,7 @@
   {/snippet}
   <NeedsYou alerts={secretAlerts} ago={relativeTime} />
   {#if !barShown}
-    <div class="mb-panel">{@render header()}</div>
+    <div class="mb-panel">{@render header(false)}</div>
   {/if}
 
   <!-- Always mounted, so it is empty before it speaks and is announced when
@@ -1747,7 +1731,7 @@
       />
 
       <div class="mb-bar" {@attach wireFilterSheet}>
-        {@render header()}
+        {@render header(true)}
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
           <StatusPills
@@ -1875,29 +1859,14 @@
             Clear filters
           </button>
         </div>
-        <!-- The count and the sort stay in the bar on a phone too (#6162). -->
-        <div class="mb-result">
-          <p class="result-count">
-            <strong>{result.number}</strong>{result.rest}
-          </p>
-          <label class="mb-sort-wrap">
-            <SortSelect
-              id="mb-sort-select"
-              noun="branches"
-              options={MAIN_SORT_OPTIONS}
-              value={sort}
-              onchange={setSort}
-            />
-          </label>
-          <span
-            class="sr-only"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {resultNote}
-          </span>
-        </div>
+        <span
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {resultNote}
+        </span>
       </div>
       <FilterSheet />
 

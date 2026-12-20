@@ -167,7 +167,7 @@ test.describe('issues page (#827)', () => {
 
     await expect(page.locator('#issue-rows > .row')).toHaveCount(12);
     await expect(page.locator('#pr-rows')).toHaveCount(0);
-    await expect(page.locator('#issue-count')).toContainText('12');
+    await expect(page.locator('#result-count')).toContainText('12');
   });
 
   test('the issues page filters like pull requests: repo, title, author, label, forge', async ({
