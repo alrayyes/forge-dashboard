@@ -294,10 +294,14 @@ export type ForgeFilter = string;
 // only rows with no answer. Unknown is its own choice and never zero.
 export type AdvisoryFilter = 'all' | 'has' | 'none' | 'unknown';
 
+// Any row, or only rows with merged work that no release holds (#8046).
+export type ReleaseFilter = 'all' | 'unreleased';
+
 export type MainBranchFilter = {
   status: StatusPill;
   forge: ForgeFilter;
   advisories: AdvisoryFilter;
+  release: ReleaseFilter;
   query: string;
   // The picked authors, forge-qualified, one per line (label-filter.ts), and
   // the most minutes since the newest commit. Empty is any (#6163).
@@ -309,6 +313,7 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   status: 'all',
   forge: 'all',
   advisories: 'all',
+  release: 'all',
   query: '',
   author: '',
   committed: '',
@@ -527,6 +532,7 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.status !== 'all' ||
     filter.forge !== 'all' ||
     filter.advisories !== 'all' ||
+    filter.release !== 'all' ||
     filter.query !== '' ||
     filter.author !== '' ||
     filter.committed !== ''
@@ -592,6 +598,15 @@ export function committedOffered(
   );
 }
 
+// Whether the row is under the forge, advisory and release picks.
+const matchesChoices = (
+  b: MainBranch,
+  { forge, advisories, release }: MainBranchFilter,
+) =>
+  (forge === 'all' || b.forge === forge) &&
+  (advisories === 'all' || advisoryChoice(b) === advisories) &&
+  (release === 'all' || Boolean(b.unreleased));
+
 // The rows a filter keeps, in the order given: the page sorts them first with
 // sortMainBranches, and a sort here would only fight it.
 export function applyFilter(
@@ -604,9 +619,7 @@ export function applyFilter(
     if (!matchesCommit(b, authors, filter.committed)) return false;
     if (filter.status !== 'all' && filedStatus(b) !== filter.status)
       return false;
-    if (filter.forge !== 'all' && b.forge !== filter.forge) return false;
-    if (filter.advisories !== 'all' && advisoryChoice(b) !== filter.advisories)
-      return false;
+    if (!matchesChoices(b, filter)) return false;
     if (!query) return true;
     const haystack = [
       b.fullName,
@@ -700,12 +713,17 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
   const without = (group: Partial<MainBranchFilter>) =>
     applyFilter(branches, { ...filter, ...group });
   const forAdvisories = without({ advisories: 'all' });
+  const forRelease = without({ release: 'all' });
   return {
     status: countMainBranches(without({ status: 'all' })),
     forge: forgeCounts(without({ forge: 'all' })),
     advisories: {
       all: forAdvisories.length,
       ...advisoryCounts(forAdvisories),
+    },
+    release: {
+      all: forRelease.length,
+      unreleased: forRelease.filter((b) => b.unreleased).length,
     },
   };
 }
@@ -762,6 +780,8 @@ export function filterFromState(
   const advisories = ADVISORY_CHOICES.includes(saved?.advisories ?? '')
     ? (saved?.advisories as AdvisoryFilter)
     : 'all';
+  const release: ReleaseFilter =
+    saved?.release === 'unreleased' ? 'unreleased' : 'all';
   const query =
     typeof saved?.query === 'string' ? saved.query.slice(0, 200) : '';
   // Held to the limits the pick control holds them to.
@@ -772,7 +792,7 @@ export function filterFromState(
   const committed = AGE_RANGES.some((r) => r.value === saved?.committed)
     ? (saved?.committed as string)
     : '';
-  return { status, forge, advisories, query, author, committed };
+  return { status, forge, advisories, release, query, author, committed };
 }
 
 // A link (a release, an advisories page) is shown only for an http(s) url, so
@@ -795,6 +815,7 @@ export function filterToState(
     status: filter.status,
     forge: filter.forge,
     advisories: filter.advisories,
+    release: filter.release,
     query: filter.query,
     // Written while empty too: a browser takes only the keys the server copy
     // has, so a cleared pick has to be in it.

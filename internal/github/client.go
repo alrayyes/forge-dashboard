@@ -102,6 +102,10 @@ type Client struct {
 	// status is GitHub's status page; nil asks nothing (#3633).
 	status dashboard.ProviderStatusSource
 
+	// comparisons keeps each repository's last release comparison, so it is
+	// read again only when the release or the branch head moves (#8046).
+	comparisons sync.Map
+
 	// renderedBodies holds items' rendered HTML for a few minutes (#3682).
 	renderedBodies *RenderedBodyCache
 
@@ -3967,6 +3971,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		nodes = append(nodes, r.PullRequests.Nodes...)
 	}
 	c.settleHeadChecks(ctx, nodes)
+	unreleased := c.unreleasedForAll(ctx, fetched)
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
 
@@ -3989,7 +3994,9 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		}
 		res.Issues = append(res.Issues, issuesByRepo[fullName]...)
 		c.noteBranchStatuses(fullName, r.DefaultBranchRef)
-		res.MainBranches = append(res.MainBranches, withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName]))
+		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
+		row.Unreleased = unreleased[fullName]
+		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, res.PullRequests, unreported)

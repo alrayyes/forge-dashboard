@@ -201,6 +201,24 @@ focus inside the box. On a phone the button is a 44px target. The filter is
 saved with the other pages' filters, in the shared filter cookie and in the copy
 on the server, so it is still set after a reload and in another browser.
 
+### Unreleased work
+
+`unreleased` on a branch holds the number of commits on the default branch since
+the latest release, and the commit time of the oldest. It's left out when
+nothing is ahead, when there is no release, and on Forgejo. The tag is the
+row's latest release, and the release pull request comes from the pull requests
+the page already has.
+
+GitHub is asked to compare the two only when the tag's commit differs from the
+branch head, and the answer is kept until either one moves, so opening the page
+costs no forge request. The cache is in memory: after a restart each such repo
+is compared once again. A push or a release delivery refreshes the repo and so
+the count. The oldest commit's age is shown up to 250 commits.
+
+The **Release** group (**Any** and **Unreleased work**) works like the
+Advisories group. It's always drawn, and **Unreleased work** is disabled while
+no row would show under it.
+
 ### Advisories filter
 
 An advisories group (**Any**, **Has advisories**, **No advisories** and

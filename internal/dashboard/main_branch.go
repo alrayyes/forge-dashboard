@@ -81,6 +81,15 @@ func ShortSHA(sha string) string {
 	return sha[:short]
 }
 
+// MainBranchUnreleased is what a default branch holds beyond the repository's
+// latest release. Matches components.schemas.MainBranchUnreleased.
+type MainBranchUnreleased struct {
+	// Commits is how many commits the branch is ahead of the release's tag.
+	Commits int `json:"commits"`
+	// OldestCommittedAt is nil when the forge didn't say.
+	OldestCommittedAt *time.Time `json:"oldestCommittedAt"`
+}
+
 // MainBranch is one tracked repo and the CI status of its default branch.
 // Matches components.schemas.MainBranch.
 type MainBranch struct {
@@ -116,6 +125,10 @@ type MainBranch struct {
 	// has none or the forge's read of it costs a request the refresh doesn't
 	// make. Drafts and pre-releases never count.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
+	// Unreleased is nil when the branch holds nothing the latest release
+	// lacks, when there is no release, or when the forge wasn't asked
+	// (Forgejo).
+	Unreleased *MainBranchUnreleased `json:"unreleased,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.

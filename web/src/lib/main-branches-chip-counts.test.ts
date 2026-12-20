@@ -117,6 +117,7 @@ describe('chipCounts', () => {
       status: 'failed',
       forge: 'forgejo',
       advisories: 'none',
+      release: 'all',
       query: 'a',
       author: '',
       committed: '',
