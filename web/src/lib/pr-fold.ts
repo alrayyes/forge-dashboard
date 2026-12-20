@@ -32,11 +32,29 @@ export type PullRequestFold = {
   // kept over (snapshotOf). A row reads the fold only while its own snapshot
   // still says that, so a newer snapshot wins over a kept one (#7713).
   snapshot?: string;
+  // Set on a watched row's fold: the snapshot's ci when its jobs arrived.
+  snapshotCi?: string;
 };
 
 // What a row's snapshot says about its pipeline, as one string.
 export function snapshotOf(item: { ci?: string; checks?: unknown }): string {
   return `${item.ci ?? ''}|${JSON.stringify(item.checks ?? null)}`;
+}
+
+// Whether the snapshot has passed since these jobs were read. The server sends
+// the row's new verdict before it lists the jobs again, so an unfinished list
+// from before it is the older of the two (#8087). One read after it stands, a
+// queued rerun for one.
+export function outrunBySnapshot(
+  fold: PullRequestFold,
+  item: { ci?: string },
+): boolean {
+  return (
+    fold.ci === 'pending' &&
+    item.ci === 'success' &&
+    fold.snapshotCi !== undefined &&
+    fold.snapshotCi !== 'success'
+  );
 }
 
 // Returns null where there is nothing to fold: no jobs. A row given null keeps

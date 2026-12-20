@@ -123,3 +123,12 @@ test('an unblocked Merge is a button where the raw fields said blocked', () => {
   } as Partial<PullRequestItem>);
   expect(offer?.kind).toBe('open');
 });
+
+// #8087 holds no Merge for checks the forge calls optional.
+test('an unstable pull request with checks still running keeps Merge', () => {
+  const offer = listed(
+    { action: 'merge' },
+    { mergeStatus: 'unstable', ci: 'pending' },
+  );
+  expect(offer?.kind).toBe('open');
+});

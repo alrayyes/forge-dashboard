@@ -48,13 +48,15 @@ export function createRowFolds(page: RowWatchPage) {
     onChecks(key, checks, runs) {
       const forge = watchedForge.get(key) ?? page.find(key)?.forge;
       // A pull request that is not on the board has no answer to read.
-      const fold = forge
+      const item = page.find(key);
+      const read = forge
         ? foldPullRequest(
-            parseRunAwaitingApproval(page.find(key)?.runAwaitingApproval),
+            parseRunAwaitingApproval(item?.runAwaitingApproval),
             checks,
             runs,
           )
         : null;
+      const fold = read && { ...read, snapshotCi: item?.ci };
       if (!fold) {
         rowFolds.delete(key);
       } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {

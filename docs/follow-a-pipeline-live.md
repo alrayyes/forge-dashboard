@@ -1,7 +1,7 @@
 # Follow a pipeline live
 
-The pipeline panel and the CI pills on your rows follow the live stream, so you
-rarely need **Refresh now** to see a check change.
+The pipeline panel and your rows' CI pills follow the live stream, so you rarely
+need **Refresh now**.
 
 ## The pipeline panel
 
@@ -29,8 +29,7 @@ The panel reads a `neutral` conclusion as passed, `stale` and
 A queued Forgejo job says why it hasn't started: "Waiting on earlier jobs." or
 "Queued for a runner." A blocked job in a run that has failed never starts, so
 it reads "Not started yet." and isn't counted as waiting. A failed run reads as
-Failed without a spinner. A rerun is a new attempt, so its queued jobs wait
-again.
+Failed without a spinner. A rerun's queued jobs wait again.
 
 ## Rows that are watched
 
@@ -39,6 +38,9 @@ pills follow the live jobs without a dialog open. The stream takes eight
 watched subjects, and the panel keeps the eighth, so at most seven rows are
 watched. Before the page knows which rows are in view, it watches the first
 seven. Scrolling, filtering or paging changes which.
+
+If the refresh says passed while the job list says running, a row's pill reads
+Passed until a newer list or open dialog.
 
 The Main branches page does the same, and the Issues page watches the pull
 requests its rows draw a pill for. Releases and Bots watch nothing, so their

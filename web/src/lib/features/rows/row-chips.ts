@@ -26,6 +26,7 @@ import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import type { UpdateBranchOffer } from '#lib/offers.js';
 import {
+  outrunBySnapshot,
   type PullRequestFold,
   parseRunAwaitingApproval,
   snapshotOf,
@@ -84,17 +85,20 @@ export type RowChipsPage = {
 
 export function createRowChips(page: RowChipsPage) {
   // The jobs the pill reads: the open dialog's list wins for its row, then a
-  // row the page watches. Null leaves the server's pill.
+  // row the page watches, unless the snapshot has passed since they were
+  // read. Null leaves the server's pill.
   function liveFold(item: PullRequestItem): PullRequestFold | null {
     const open = page.pipelineLive();
     const watched = page.rowFolds().get(prKey(item));
     // A fold kept after its dialog closed only stands while the snapshot is
     // the one it was kept over: a newer snapshot has the newer word.
-    const kept =
-      watched?.snapshot === undefined || watched.snapshot === snapshotOf(item);
+    const stands =
+      watched !== undefined &&
+      !outrunBySnapshot(watched, item) &&
+      (watched.snapshot === undefined || watched.snapshot === snapshotOf(item));
     return (
       (open?.key === prKey(item) ? open.fold : null) ??
-      (kept ? watched : null) ??
+      (stands ? watched : null) ??
       null
     );
   }
