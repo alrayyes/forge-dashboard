@@ -1,5 +1,18 @@
 # Changelog
 
+## [22.4.0](https://github.com/alrayyes/forge-dashboard/compare/v22.3.1...v22.4.0) (2026-12-20)
+
+
+### Features
+
+* list leaked secrets under Needs you on Branches ([#8096](https://github.com/alrayyes/forge-dashboard/issues/8096)) ([b475afd](https://github.com/alrayyes/forge-dashboard/commit/b475afd1fa39181423bcf00591920786ece6fc7e))
+* show merged work that is not released ([#8102](https://github.com/alrayyes/forge-dashboard/issues/8102)) ([8a52c53](https://github.com/alrayyes/forge-dashboard/commit/8a52c53a0814fa110774ddf3050e2b65ee5cee71))
+
+
+### Bug Fixes
+
+* **web:** read the passed snapshot over a watched row's older job list ([#8090](https://github.com/alrayyes/forge-dashboard/issues/8090)) ([6669b02](https://github.com/alrayyes/forge-dashboard/commit/6669b02e79317b941d3f0d2b7f5932c62ff6a3fd))
+
 ## [22.3.1](https://github.com/alrayyes/forge-dashboard/compare/v22.3.0...v22.3.1) (2026-12-20)
 
 
