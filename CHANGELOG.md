@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.89.0](https://github.com/alrayyes/forge-dashboard/compare/v18.88.0...v18.89.0) (2026-12-20)
+
+
+### Features
+
+* **web:** show a confirmed conflict as a red note, with no footer ([#8042](https://github.com/alrayyes/forge-dashboard/issues/8042)) ([91ecfad](https://github.com/alrayyes/forge-dashboard/commit/91ecfaddd43f596f9930cb8b2b1fb0f5a10665ea))
+
 ## [18.88.0](https://github.com/alrayyes/forge-dashboard/compare/v18.87.0...v18.88.0) (2026-12-19)
 
 
