@@ -1,16 +1,17 @@
 # Running it
 
 ```sh
+bun install --frozen-lockfile && bun run build:web   # the web interface
 go build -o forge-dashboard ./cmd/forge-dashboard
 mkdir -p data
 export ENCRYPTION_KEY="$(openssl rand -base64 32)"   # once; keep it for later runs
 DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 ```
 
-Then open `http://localhost:8080`, register a passkey — `RP_ID`/
-`RP_ORIGIN` default to `localhost`/`http://localhost:8080`, which matches
-this local run with nothing extra to set — and connect GitHub or
-Forgejo from the Settings page.
+Then open `http://localhost:8080` and register a passkey. `RP_ID` and
+`RP_ORIGIN` default to `localhost` and `http://localhost:8080`, which matches
+this local run with nothing extra to set. Then connect GitHub or Forgejo on the
+setup page it sends you to.
 
 ## Docker
 

@@ -25,12 +25,14 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 ```
 
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
-on the setup page the board sends you to
-([set up your board](docs/set-up-your-board.md)). Settings keeps the
-other options. On the next run, export the same key again:
-a new one can't decrypt the credentials saved in the volume. The full command
-with hardening flags, building from source and the health check are in
-[Running it](docs/running.md).
+on the setup page the board sends you to ([set up your
+board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
+instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs a GitHub
+App first, and [creating one](docs/create-a-github-app-from-settings.md) asks
+for an HTTPS address. Settings keeps the other options. On the next run, export
+the same key again: a new one can't decrypt the credentials saved in the
+volume. The full command with hardening flags, building from source and the
+health check are in [Running it](docs/running.md).
 
 `RP_ID` and `RP_ORIGIN` default to `localhost` and `http://localhost:8080`. For
 any other deployment, set them to your real domain and its `https://` origin;

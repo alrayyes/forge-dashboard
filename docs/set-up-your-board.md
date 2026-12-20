@@ -7,12 +7,17 @@ always there.
 
 ## GitHub
 
+GitHub needs a GitHub App on the server first: [create one from
+Settings](create-a-github-app-from-settings.md) or [by
+hand](create-a-github-app-by-hand.md). Both need the dashboard on HTTPS.
+
 1. Authorize with GitHub.
 2. Install the App on your account, or on an organization you belong to.
 3. See the repositories it can reach.
 
 If you already have installations, signing in saves them, so there is nothing to
-install again. The installation link needs `GITHUB_APP_SLUG` set on the server.
+install again. With an App made by hand, the installation link needs
+`GITHUB_APP_SLUG` set on the server.
 
 If an organization owner has to approve the installation, GitHub sends you back
 without naming the account. The page says one is waiting. Press **Check again**
