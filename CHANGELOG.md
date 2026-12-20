@@ -1,5 +1,16 @@
 # Changelog
 
+## [22.0.0](https://github.com/alrayyes/forge-dashboard/compare/v21.0.0...v22.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* the dashboard response no longer has the optional webhookNeedsToken field.
+
+### Miscellaneous Chores
+
+* audit and remove dead code left behind by the OAuth connections ([#8097](https://github.com/alrayyes/forge-dashboard/issues/8097)) ([30e5761](https://github.com/alrayyes/forge-dashboard/commit/30e576136c593780daaaf69f399c9e295d6c49a5))
+
 ## [21.0.0](https://github.com/alrayyes/forge-dashboard/compare/v20.2.0...v21.0.0) (2026-12-20)
 
 
