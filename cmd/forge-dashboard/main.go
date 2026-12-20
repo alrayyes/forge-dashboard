@@ -178,6 +178,10 @@ const minCIPollInterval = 10 * time.Second
 // list fresh enough for a page that shows days, not minutes.
 const closedIssuesPollInterval = 15 * time.Minute
 
+// releaseBackfillInterval is how often a repository whose releases were never
+// read, one just connected or one that failed, is looked for.
+const releaseBackfillInterval = 5 * time.Minute
+
 // resolveCIPollInterval is resolveRefreshInterval's counterpart for
 // CI_POLL_INTERVAL. An empty, unparseable or negative value falls back to the
 // default. "0s" is a real zero, not an error: it turns the poll off
@@ -419,6 +423,7 @@ func run() error {
 	closedIssues := &dashboard.ClosedIssues{}
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetClosedIssues(closedIssues, closedIssuesPollInterval)
+	service.SetReleases(settingsStore, releaseBackfillInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
 	// One marker for the API and the background merges, so they see each other.
 	merges := &dashboard.MergesInFlight{}

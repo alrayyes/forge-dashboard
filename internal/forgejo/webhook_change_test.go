@@ -9,8 +9,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A Forgejo row shows no release, so a release delivery moves nothing. A push
-// says which branch moved and where it points.
+// A Forgejo row shows no release, so a release delivery moves no row: it is
+// only reported for the releases list. A push says which branch moved and where
+// it points.
 func TestWebhookChange(t *testing.T) {
 	t.Parallel()
 
@@ -18,7 +19,10 @@ func TestWebhookChange(t *testing.T) {
 
 	got, ok := forgejo.WebhookChange([]byte(`{"action":"published","release":{"tag_name":"v2"},` + repo + `}`))
 	assert.True(t, ok)
-	assert.Equal(t, dashboard.RepoChange{Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main"}, got)
+	assert.Equal(t, dashboard.RepoChange{
+		Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main",
+		Release: &dashboard.ReleaseDelivery{Tag: "v2", Gone: true, Removed: true},
+	}, got)
 
 	change := func(facts ...dashboard.Fact) dashboard.RepoChange {
 		return dashboard.RepoChange{Forge: dashboard.ForgeForgejo, Repo: "o/r", DefaultBranch: "main", Facts: facts}

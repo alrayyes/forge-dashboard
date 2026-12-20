@@ -17,6 +17,7 @@ var mcpToolOperations = map[string]string{
 	"get_pull_request_details":     "getPullRequestDetails",
 	"get_issue_details":            "getIssueDetails",
 	"get_release_details":          "getReleaseDetails",
+	"list_releases":                "listReleases",
 	"get_pull_request_merge_state": "getPullRequestMergeState",
 	"list_queued_actions":          "listQueuedActions",
 	"get_version":                  "getVersion",

@@ -9,9 +9,16 @@ import { fileURLToPath } from 'node:url';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, mergeConfig } from 'vitest/config';
+import type { BrowserCommand } from 'vitest/node';
 import viteConfig from './vite.config.ts';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Playwright's mouse keeps its position across tests and files, and hovers
+// whatever is drawn under it next. Off the page, it is over nothing (#8081).
+const parkPointer: BrowserCommand<[]> = async ({ page }) => {
+  await page.mouse.move(-1, -1);
+};
 
 // A function, because Vitest writes each project's name into its instances.
 const browser = () => ({
@@ -54,7 +61,7 @@ export default mergeConfig(
             name: 'component',
             include: ['src/**/*.component.ts'],
             setupFiles: ['./vitest.setup.component.ts'],
-            browser: browser(),
+            browser: { ...browser(), commands: { parkPointer } },
           },
         },
       ],

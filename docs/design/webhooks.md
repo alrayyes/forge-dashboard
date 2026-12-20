@@ -138,8 +138,9 @@ Workflow jobs are left out: check runs already report what they would.
 
 Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 **Release**,
-which the hook subscribes to, but a Forgejo row shows no release, so the
-delivery is acknowledged and nothing is fetched. A repository event isn't
+which the hook subscribes to. A Forgejo row shows no release, so nothing is
+fetched. The releases list takes the release from the
+delivery. A repository event isn't
 added there.
 
 Forgejo has no event for editing a milestone. Its events only cover putting

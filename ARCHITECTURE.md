@@ -1053,7 +1053,11 @@ and the cost are in
   requests plus one per page of reviews on Forgejo. `get_issue_details` and
   `get_release_details` mirror `GET /api/v1/issues/details` and
   `GET /api/v1/releases/details` the same way, through one resolver each that
-  the handler and the tool share. A further tool is
+  the handler and the tool share. `list_releases` mirrors
+  `GET /api/v1/releases` (every published release and pre-release). Both
+  answer from the releases the server keeps in SQLite, with no forge budget:
+  each repository is read once, and release deliveries keep the list after
+  that. A further tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST

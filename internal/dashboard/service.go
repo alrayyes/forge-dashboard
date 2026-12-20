@@ -57,6 +57,10 @@ type Service struct {
 	// SetClosedIssues is called, and closedIssuesInterval how often.
 	closedIssues         *ClosedIssues
 	closedIssuesInterval time.Duration
+	// releases is the store the backfill below fills, nil until SetReleases
+	// is called, and releasesInterval how often.
+	releases         ReleaseStore
+	releasesInterval time.Duration
 	// activity is nil until SetActivity is called; every Aggregator built
 	// before that, or ever, if it's never called, refreshes on its schedule
 	// whether or not anyone is using the dashboard.
@@ -329,6 +333,16 @@ func (s *Service) SetClosedIssues(ledger *ClosedIssues, interval time.Duration) 
 	s.closedIssues, s.closedIssuesInterval = ledger, interval
 }
 
+// SetReleases makes every Aggregator this Service builds from now on read the
+// releases of each repository into store, once, checking every interval for
+// one not read yet. A nil store or a zero interval leaves the read off. Call
+// before the first Ensure that should carry it.
+func (s *Service) SetReleases(store ReleaseStore, interval time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.releases, s.releasesInterval = store, interval
+}
+
 // SetCIPollInterval turns on the CI-status poll fallback (#177) for
 // every Aggregator this Service builds from here on — a setter rather
 // than a NewService parameter, the same reason
@@ -540,6 +554,9 @@ func (s *Service) startPollsLocked(runCtx context.Context, agg *Aggregator) {
 	}
 	if s.closedIssues != nil && s.closedIssuesInterval > 0 {
 		agg.work.run(func() { agg.RunClosedIssues(runCtx, s.closedIssues, s.closedIssuesInterval) })
+	}
+	if s.releases != nil && s.releasesInterval > 0 {
+		agg.work.run(func() { agg.RunReleaseBackfill(runCtx, s.releases, s.releasesInterval) })
 	}
 }
 
