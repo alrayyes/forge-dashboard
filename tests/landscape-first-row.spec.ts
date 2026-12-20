@@ -74,11 +74,20 @@ const ISSUES = [1, 2, 3].map((n) => ({
   updatedAt: new Date(Date.now() - n * 1000).toISOString(),
 }));
 
+// A second repository, so the header draws its Group select too.
+const inTwoRepos = <T extends { number: number }>(items: T[]) =>
+  items.map((item) =>
+    item.number === 2 ? { ...item, repo: 'alrayyes/dotfiles' } : item,
+  );
+
 async function open(
   page: Page,
   path: string,
   size: { width: number; height: number },
+  { twoRepos = false } = {},
 ) {
+  const pulls = twoRepos ? inTwoRepos(PULLS) : PULLS;
+  const issues = twoRepos ? inTwoRepos(ISSUES) : ISSUES;
   await page.setViewportSize(size);
   const answer = (route: Route) =>
     route.fulfill({
@@ -88,8 +97,8 @@ async function open(
         dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
-          pullRequests: PULLS,
-          issues: ISSUES,
+          pullRequests: pulls,
+          issues,
           openIssueCount: ISSUES.length,
           ...countFields(navCountsFor(PULLS, ISSUES.length)),
           repos: [],
@@ -108,7 +117,8 @@ async function firstRow(page: Page, rows: string) {
   return row;
 }
 
-// The row's title and its status cell, bottom edges relative to the viewport.
+// The row's title and its status cell, bottom edges relative to the viewport,
+// and where the screen's visible part ends: the bottom nav covers the rest.
 async function rowBottoms(page: Page, rows: string) {
   const row = await firstRow(page, rows);
   return row.evaluate((el) => {
@@ -116,7 +126,12 @@ async function rowBottoms(page: Page, rows: string) {
       node ? node.getBoundingClientRect().bottom : Number.POSITIVE_INFINITY;
     const title = el.querySelector('.title');
     const status = el.querySelector('.status-cell > :first-child');
+    const nav = document.querySelector('.bottom-nav');
+    const covered = nav?.checkVisibility()
+      ? nav.getBoundingClientRect().top
+      : window.innerHeight;
     return {
+      covered,
       row: el.getBoundingClientRect().bottom,
       title: bottom(title),
       status: status ? bottom(status) : bottom(title),
@@ -128,16 +143,18 @@ for (const size of LANDSCAPE) {
   for (const { path, rows } of PAGES) {
     test.describe(`${path} at ${size.width}x${size.height} (#3406)`, () => {
       test('a list row is on the first screen', async ({ page }) => {
-        await open(page, path, size);
+        await open(page, path, size, { twoRepos: true });
+        await expect(page.getByLabel('Group rows by')).toBeVisible();
         // Retries until the row is laid out inside the first screen. A row
         // with no height, or a bottom of zero, never passes.
         await expect
           .poll(async () => {
             const b = await rowBottoms(page, rows);
-            const inside = (v: number) => v > 0 && v <= size.height;
+            const inside = (v: number) => v > 0 && v <= b.covered;
             return size.width === 844
               ? inside(b.row)
-              : inside(b.title) && inside(b.status);
+              : // A stacked row's status sits lower, behind the bottom nav.
+                inside(b.title) && b.status > 0 && b.status <= size.height;
           })
           .toBe(true);
       });
@@ -292,7 +309,8 @@ const EXPECTED: Record<
     // pills are 32px, carry a count and wrap sooner (#4611).
     // Two pixels taller again for the result bar's row (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
-    filterBar: 284,
+    // Shorter by the count and sort row, now in the list header (#5896).
+    filterBar: 242,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -303,6 +321,7 @@ const EXPECTED: Record<
     // Two pixels taller: the pills are 32px high (#4611).
     // And two pixels for the result bar (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
-    filterBar: 182,
+    // Shorter by the count and sort row, now in the list header (#5896).
+    filterBar: 140,
   },
 };

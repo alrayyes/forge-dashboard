@@ -84,18 +84,21 @@ const control = (page: Page) => page.locator('.live-control');
 
 for (const c of CARDS) {
   test.describe(`${c.name} live control (#3699)`, () => {
-    test('is the first control in the card header, with the live status and time', async ({
+    test('is the last control in the card header, with the live status and time', async ({
       page,
     }) => {
       await mockDashboard(page);
       await page.goto(c.path);
       await expect(control(page)).toHaveCount(1);
       await expect(control(page)).toContainText(/\d+s ago/);
-      // First in the right-hand group of the card header.
-      const first = page.locator(
-        `section[aria-label="${c.card}"] .board-head-controls > :first-child`,
-      );
-      await expect(first).toHaveClass(/live-control/);
+      // At the right end of the card header, after the count, Sort and the
+      // actions, as the #5896 design draws it.
+      const last = page
+        .locator(
+          `section[aria-label="${c.card}"] .board-head-controls > :not(.sr-only, .live-details)`,
+        )
+        .last();
+      await expect(last).toHaveClass(/live-control/);
     });
 
     test('switched off reads Paused, and the old pieces are gone', async ({
@@ -313,13 +316,15 @@ test.describe('Branches pause and refresh (#3699)', () => {
     );
   };
 
-  test('the control is first in the header', async ({ page }) => {
+  test('the control is last in the header', async ({ page }) => {
     await open(page);
     await expect(page.locator('.mb-header > :first-child')).toHaveText(
       'Main branches',
     );
     await expect(
-      page.locator('.board-head-controls > :first-child'),
+      page
+        .locator('.board-head-controls > :not(.sr-only, .live-details)')
+        .last(),
     ).toHaveClass(/live-control/);
   });
 

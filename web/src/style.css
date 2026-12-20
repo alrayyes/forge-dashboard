@@ -1045,19 +1045,6 @@ html:has(section.board) {
   }
 }
 
-/* The count is a result total: the number is the one thing a person scans for
-   (#3867), so it takes the main ink at 1.25rem semibold and the words around
-   it stay at sentence size in the secondary ink. */
-.board-head .count {
-  font-size: 0.875rem;
-  color: var(--ink-2);
-}
-.board-head .count strong {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 /* The forge filter doesn't correspond to one of .row's own grid columns
    (forge shows as a badge inside the repo cell, not a column of its
    own), so it lives here rather than fighting the row's grid for space. */
@@ -1066,12 +1053,31 @@ html:has(section.board) {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
-.board-head-controls select.col-filter,
-.board-head-controls select.group-select {
+/* At 400% text the count wraps and doesn't widen the page. */
+.board-head-controls .result-count {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.board-head-controls select.col-filter {
   width: auto;
   font-size: 0.75rem;
   padding: 5px 7px;
+}
+/* Sort and Group sit in the header's line, 32px like the controls beside
+   them. On a phone the wrapper is a row of its own (#5896). */
+.board-sorting {
+  display: contents;
+}
+.board-head-controls select.group-select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding-block: 0;
+  line-height: 30px;
 }
 
 .checkbox-filter {
@@ -2059,6 +2065,7 @@ select.col-filter {
    just hands the arrow to the same drawn chevron. */
 .filter-bar select.col-filter,
 .filter-bar select.group-select,
+.board-head-controls select.group-select,
 .filter-bar .label-filter-button,
 .mb-bar select.col-filter,
 .mb-bar .label-filter-button,
@@ -2088,6 +2095,7 @@ select.col-filter {
 @media (forced-colors: active) {
   .filter-bar select.col-filter,
   .filter-bar select.group-select,
+  .board-head-controls select.group-select,
   .mb-bar select.col-filter,
   .filter-sheet select.col-filter,
   .filter-sheet select.group-select {
@@ -2343,8 +2351,9 @@ select.col-filter {
   cursor: default;
 }
 
-/* The result bar (#4288): the count, whether a filter is on, the sort and
-   Clear filters on one line, the last row of the filter bar. */
+/* The result bar (#4288): the last row of the filter bar, holding Clear
+   filters and, on a phone, the Filters button. The count and the sort are in
+   the list's header (#5896). */
 .result-bar {
   display: flex;
   align-items: center;
@@ -2353,6 +2362,13 @@ select.col-filter {
   gap: 8px 12px;
   min-width: 0;
 }
+/* With no filter on, a desktop bar has nothing to show here: no empty row. */
+.result-bar:has(> .clear-filters[hidden]) {
+  display: contents;
+}
+/* The count is a result total: the number is the one thing a person scans for
+   (#3867), so it takes the main ink at 1.25rem semibold and the words around
+   it stay at sentence size in the secondary ink. */
 .result-count {
   margin: 0;
   font-size: 0.875rem;
@@ -2387,57 +2403,13 @@ select.col-filter {
   color: #a8e6ec;
   background: #12373c;
 }
-/* 32px, and level with the text beside it rather than hanging below it. */
-.filter-bar select.result-sort {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 0;
-  height: 32px;
-  padding-block: 0;
-  line-height: 30px;
-  vertical-align: middle;
-}
 .result-bar .clear-filters {
   margin-inline-start: auto;
 }
-/* The select stays 32px; on a phone the label around it carries the rest of
-   the 44px tap target, and a tap on it focuses the select. */
-.result-sort-wrap {
-  display: inline-flex;
-}
 @media (width <= 760px) {
-  .result-sort-wrap {
-    padding-block: 6px;
-  }
-  :root body .filter-bar .result-sort-wrap select.result-sort {
-    min-height: 32px;
-  }
-  /* Filters, the count and the sort share one line while no filter is on
-     (#4288); Clear filters and the Filtered tag wrap to a second line. */
+  /* Clear filters and the Filters button share the line (#4288). */
   .result-bar {
     column-gap: 8px;
-  }
-  :root body .filter-bar .result-sort-wrap select.result-sort {
-    /* The label keeps clear of the drawn chevron (#4849); a plain 6px put it
-       underneath. A phone line is tight, so the chevron sits closer to the
-       edge than the base 13px and 8px. One number, the left arm's inset from
-       the padding edge, sets both the chevron and the end padding: the right
-       arm is 5px nearer the edge, and the padding is the inset plus the 5px
-       arm plus 2px clear of the label. Physical padding, to match the
-       physical background-position. */
-    --sort-arrow-inset: 9px;
-    padding: 0 calc(var(--sort-arrow-inset) + 7px) 0 4px;
-    background-position:
-      calc(100% - var(--sort-arrow-inset)) 55%,
-      calc(100% - var(--sort-arrow-inset) + 5px) 55%;
-    font-size: 0.75rem;
-  }
-  /* Forced colors swaps the drawn chevron for the native arrow, which brings
-     its own room; the end padding reserved above would only leave a gap. */
-  @media (forced-colors: active) {
-    :root body .filter-bar .result-sort-wrap select.result-sort {
-      padding-right: revert;
-    }
   }
 }
 
@@ -5486,6 +5458,10 @@ button.pipeline-check-link:disabled {
     height: 44px;
     right: 0;
   }
+  /* The Filters button lives in the result bar, so the bar stays a box here. */
+  .result-bar:has(> .clear-filters[hidden]) {
+    display: flex;
+  }
   .filters-trigger {
     display: inline-flex;
     align-items: center;
@@ -6712,8 +6688,8 @@ footer a[aria-current="page"] {
     animation: nav-spin 0.8s linear infinite;
   }
 }
-/* A phone or small screen (760px and narrower): the live control and the count share the first
-   line and each action is a full-width 44px button below, one per line. */
+/* A phone or small screen (760px and narrower): Sort and Group take a row of
+   their own, and each action is a full-width 44px button, one per line. */
 @media (width <= 760px) {
   /* With the stacked buttons showing, the header is far taller than 64px. */
   section.board > .board-head:has(.bulk-action:not([hidden])) {
@@ -6724,20 +6700,23 @@ footer a[aria-current="page"] {
     justify-content: space-between;
     gap: 8px;
   }
-  .board-head-controls .live-control {
-    order: 1;
-    margin-right: auto;
+  .board-sorting {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+    min-width: 0;
+    /* A select's widest option must not widen the page at 400% text. */
+    contain: inline-size;
+    gap: 8px;
   }
-  .board-head-controls .hidden-prs-toggle {
-    order: 2;
+  .board-sorting:not(:has(select:not([hidden]))) {
+    display: none;
   }
-  .board-head-controls .count {
-    order: 3;
+  .board-head-controls .board-sorting select.group-select {
+    flex: 1 1 auto;
+    min-height: 44px;
   }
-  /* The buttons come last in the DOM order of the focusable items too, so the
-     tab order is the reading order. */
   .bulk-actions {
-    order: 4;
     flex: 1 1 100%;
     flex-direction: column;
     align-items: stretch;
@@ -6752,6 +6731,28 @@ footer a[aria-current="page"] {
    the first list row off the screen (#3406). The buttons sit on the controls'
    line when they fit, side by side, at their desktop 30px, which clears the 24px minimum of WCAG 2.5.8. */
 @media (width <= 760px) and (max-height: 440px) and (orientation: landscape) {
+  /* The heading, the count, the controls and Live wrap as one run, so none
+     of them takes a line of its own and a row still shows. */
+  .board-head-controls:has(.board-sorting) {
+    display: contents;
+  }
+  .board-sorting {
+    flex: 1 1 21.5rem;
+  }
+  /* The checkbox's words wrap and the title box gives way, so both share a
+     line with Live. */
+  .board-head-controls .checkbox-filter {
+    flex: 0 1 8rem;
+  }
+  .board-head-controls .text-filter {
+    flex: 1 1 10rem;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .board-head-controls .text-filter input[type="text"] {
+    flex: 1;
+    min-width: 0;
+  }
   .bulk-actions {
     flex: 0 1 auto;
     flex-direction: row;

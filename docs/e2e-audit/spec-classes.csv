@@ -85,7 +85,7 @@ filter-address.spec.ts,5.313,3,2,A,,1.8
 filter-bar-one-control.spec.ts,8.172,6,5,A,,1.4
 filter-bar-overlap.spec.ts,3.937,1,1,A,,0.0
 filter-bar-short-list.spec.ts,29.726,8,7,A,,3.7
-filter-bar-single-row.spec.ts,40.73,15,12,A,web/src/lib/features/filters/list-controls.component.ts (proven),8.1
+filter-bar-single-row.spec.ts,40.73,14,11,A,web/src/lib/features/filters/list-controls.component.ts (proven),8.7
 filter-bar-widths.spec.ts,1.587,1,1,A,,0.0
 filter-choices-board.spec.ts,6.814,5,0,C,,6.8
 filter-choices-edges.spec.ts,1.995,4,2,A,,1.0
@@ -232,7 +232,7 @@ phone-refresh-focus.spec.ts,2.254,4,3,A,,0.6
 phone-row-gap.spec.ts,2.422,3,3,A,,0.0
 phone-row-status-gap.spec.ts,18.978,11,11,A,,0.0
 pick-row-click.spec.ts,13.841,8,5,A,,5.2
-pick-row-mouse.spec.ts,57.798,1,0,C,,57.8
+pick-row-mouse.spec.ts,57.798,1,1,A,,0.0
 pill-groups-combine.spec.ts,6.527,5,2,C,,3.9
 pill-prefetch.spec.ts,4.35,9,8,A,web/src/lib/pill-prefetch.test.ts,0.5
 pill-titles.spec.ts,3.227,8,4,A,,1.6
@@ -311,7 +311,7 @@ repositories-table-reflow.spec.ts,3.982,1,1,A,web/src/lib/repositories.test.ts,0
 rerun-all.spec.ts,25.175,17,8,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,13.3
 rerun-count.spec.ts,12.275,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,9.5
 restarting-banner.spec.ts,15.624,7,2,C,,11.2
-result-bar.spec.ts,9.199,10,6,A,web/src/lib/result-bar.test.ts,3.7
+result-bar.spec.ts,9.199,8,4,A,web/src/lib/result-bar.test.ts,4.6
 result-count.spec.ts,7.681,9,7,A,,1.7
 review-comments-pill.spec.ts,13.98,16,8,A,,7.0
 review-requested-pill.spec.ts,1.868,2,1,A,,0.9

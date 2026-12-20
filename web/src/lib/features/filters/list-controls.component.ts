@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
-import { resultBarText } from '../../result-bar.js';
+import ListHeaderControls from '../../ListHeaderControls.svelte';
 import DateFilters from './DateFilters.svelte';
 import GroupSelect from './GroupSelect.svelte';
 import { drawListControls } from './list-controls.js';
@@ -17,8 +17,8 @@ import SortSelect from './SortSelect.svelte';
 
 const mounted: ReturnType<typeof mount>[] = [];
 
-// The bar as the page draws it: the filters in the bar, the sort in the result
-// bar below.
+// The selects with the date filters, each in a box of its own as the page draws
+// them.
 function bar(noun: 'issues' | 'pull requests' = 'issues') {
   const root = document.body.appendChild(document.createElement('div'));
   const filters = root.appendChild(document.createElement('div'));
@@ -249,33 +249,21 @@ for (const [state, rows] of Object.entries(states)) {
 }
 
 // The sort select's drawn arrow sits in the select's reserved end padding, so
-// the "Sorted by Last activity" label never runs under it (#4849), and on a
-// phone the select stays on the count's line (#4874). Moved from
+// the "Sorted by Last activity" label never runs under it (#4849). Moved from
 // sort-select-arrow.spec.ts (#5931).
 
-// The result bar as the page draws it, count and Filters button included, so
-// the line can be measured.
-function resultBar(noun: 'issues' | 'pull requests') {
+// The list header as the page draws it, so the sort select can be measured.
+function listHeader(noun: 'issues' | 'pull requests') {
   const root = document.body.appendChild(document.createElement('div'));
-  const filters = root.appendChild(document.createElement('div'));
-  filters.className = 'filter-bar';
-  const result = filters.appendChild(document.createElement('div'));
-  result.className = 'result-bar';
-  result.innerHTML =
-    '<button type="button" class="filters-trigger" id="filters-button">Filters</button>' +
-    '<p class="result-count" id="result-count"></p>';
-  // The line the page draws with no filter on, as the e2e spec had it: two
-  // items, the number set apart in <strong>. Two digits already wrap the
-  // select at 390px with this stub.
-  const { number, rest } = resultBarText(2, 2, noun, false);
-  const strong = document.createElement('strong');
-  strong.textContent = number;
-  result.querySelector('#result-count')!.replaceChildren(strong, rest);
-  const wrap = result.appendChild(document.createElement('label'));
-  wrap.className = 'result-sort-wrap';
-  mounted.push(mount(SortSelect, { target: wrap, props: { noun } }));
+  const header = root.appendChild(document.createElement('div'));
+  header.className = 'board-head';
+  const controls = header.appendChild(document.createElement('div'));
+  controls.className = 'board-head-controls';
+  mounted.push(
+    mount(ListHeaderControls, { target: controls, props: { noun } }),
+  );
   flushSync();
-  return { root, filters };
+  return { root, header };
 }
 
 async function media(name: string, value: string) {
@@ -289,7 +277,7 @@ async function media(name: string, value: string) {
 function overlap(): string[] {
   const out: string[] = [];
   for (const sel of document.querySelectorAll<HTMLSelectElement>(
-    '.filter-bar select.group-select',
+    '.board-head-controls select.group-select',
   )) {
     const r = sel.getBoundingClientRect();
     if (r.width === 0) continue;
@@ -327,28 +315,11 @@ afterEach(() => {
 });
 
 for (const noun of ['pull requests', 'issues'] as const) {
-  // The 2px of clearance between label and arrow is the margin that decides
-  // whether the select still fits beside Filters and the count; 390px is the
-  // narrowest phone where all three fit one line (320px wraps by design).
-  test(`${noun}: the sort select stays on the count's line at 390px (#4874)`, async () => {
-    await page.viewport(390, 900);
-    resultBar(noun);
-    draw(TWO);
-    const count = document.getElementById('result-count')!;
-    const sort = select('pr-sort-select');
-    expect(sort.hidden).toBe(false);
-    const c = count.getBoundingClientRect();
-    const s = sort.getBoundingClientRect();
-    // The boxes overlap vertically: one line, not a wrapped second one.
-    expect(s.top).toBeLessThan(c.bottom);
-    expect(s.bottom).toBeGreaterThan(c.top);
-  });
-
   test(`${noun}: forced colors leave the phone sort select its native end padding (#4874)`, async () => {
     await page.viewport(390, 900);
     await media('forced-colors', 'active');
     try {
-      resultBar(noun);
+      listHeader(noun);
       draw(MANY);
       expect(
         parseFloat(getComputedStyle(select('pr-sort-select')).paddingRight),
@@ -369,11 +340,11 @@ for (const noun of ['pull requests', 'issues'] as const) {
             `${text}%`,
             'important',
           );
-          const { filters } = resultBar(noun);
+          const { header } = listHeader(noun);
           draw(MANY);
           expect(select('pr-sort-select').hidden).toBe(false);
           expect(overlap()).toEqual([]);
-          const result = await axe.run(filters);
+          const result = await axe.run(header);
           expect(result.violations).toEqual([]);
         });
       }

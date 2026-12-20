@@ -29,6 +29,11 @@ beforeEach(() => {
   // read, so a test starts with none.
   sessionStorage.clear();
   localStorage.clear();
+  // The filters are kept in a cookie, which outlives the file that set it.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
   teachShippedForges();
   // The live stream never connects: the page draws what the read answered.
   vi.stubGlobal(
@@ -149,8 +154,8 @@ async function mountIssues() {
   // The default-on Hide Dependency Dashboard filter is already narrowing the
   // board, so the count reads "shown of total" like any other active filter.
   await expect
-    .poll(() => document.querySelector('#issue-count')?.textContent?.trim())
-    .toBe('Showing 1 of 2');
+    .poll(() => document.querySelector('#result-count')?.textContent?.trim())
+    .toBe('1 of 2 issues');
   await expect.poll(() => issueRows().length).toBe(1);
 }
 

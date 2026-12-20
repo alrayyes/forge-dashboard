@@ -137,8 +137,8 @@ async function mountWith(view: 'issues' | 'pulls', pullRequests: object[]) {
     await expect.poll(prRows, { timeout: 5000 }).toBe(pullRequests.length);
   else
     await expect
-      .poll(() => document.querySelector('#issue-count')?.textContent?.trim())
-      .toBe('Showing 0 of 1');
+      .poll(() => document.querySelector('#result-count')?.textContent?.trim())
+      .toBe('0 of 1 issue');
 }
 
 const clearButton = () =>
