@@ -58,13 +58,15 @@
   let starting = $state(false);
   const problem = $derived(failure || (retried ? "" : error));
 
-  // What was typed, else the address already saved.
+  // What was typed, else what is already saved.
   let typed = $state<string | null>(null);
   const filledIn = $derived(
     settings.forgejoUrl || facts?.forgejo.instanceUrl || "",
   );
   const address = $derived(typed ?? filledIn);
-  let clientId = $state("");
+  let typedClientId = $state<string | null>(null);
+  const keptClientId = $derived(facts?.forgejo.clientId ?? "");
+  const clientId = $derived(typedClientId ?? keptClientId);
 
   const status = $derived(forgejoStatus(settings));
 
@@ -72,7 +74,10 @@
   const pending = $derived.by(() => {
     if (status.connected) return false;
     const other = typed?.trim();
-    return clientId.trim() !== "" || (!!other && other !== filledIn);
+    const client = typedClientId?.trim();
+    return (
+      (!!client && client !== keptClientId) || (!!other && other !== filledIn)
+    );
   });
   $effect(() => {
     onpending?.(pending);
@@ -117,7 +122,7 @@
       retried = true;
       failure = "";
       typed = null;
-      clientId = "";
+      typedClientId = null;
     }
     await ondisconnected?.(result);
     if (result.kind !== "removed") return;
@@ -214,7 +219,7 @@
   <ForgejoSignIn
     idPrefix="forgejo-signin"
     bind:instanceUrl={() => address, (value) => (typed = value)}
-    bind:clientId
+    bind:clientId={() => clientId, (value) => (typedClientId = value)}
     returnTo="settings"
     serverClient={settings.forgejoOAuthConfigured}
     blocked={blocked || disconnecting}

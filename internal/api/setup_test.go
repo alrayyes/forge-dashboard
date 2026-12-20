@@ -136,6 +136,12 @@ func TestSetupGet_BeforeAnythingIsLinked(t *testing.T) {
 		assert.Equal(t, false, fj["linked"])
 	})
 
+	t.Run("forgejo has no address or client id to fill in", func(t *testing.T) {
+		t.Parallel()
+		assert.Empty(t, fj["instanceUrl"])
+		assert.Empty(t, fj["clientId"])
+	})
+
 	t.Run("nothing has refreshed yet", func(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t, false, body["refreshed"])
@@ -206,6 +212,23 @@ func TestSetupGet_AfterForgejoLinks_NamesTheInstanceAndAccount(t *testing.T) {
 		t.Parallel()
 		assert.Equal(t, f.fj.forge.server.URL, fj["instanceUrl"])
 	})
+}
+
+// Disconnecting keeps what the owner typed, so the form can be filled in again,
+// and an address on its own is still not a set-up forge.
+func TestSetupGet_AfterForgejoIsDisconnected_KeepsTheAddressAndClientID(t *testing.T) {
+	t.Parallel()
+
+	f := newSetupFixture(t, "forge-board")
+	f.linkForgejo(t)
+	require.Equal(t, http.StatusNoContent, f.fj.disconnect(t))
+
+	fj := section(t, f.read(t), "forgejo")
+
+	assert.Equal(t, false, fj["linked"])
+	assert.Empty(t, fj["account"])
+	assert.Equal(t, f.fj.forge.server.URL, fj["instanceUrl"])
+	assert.Equal(t, "owners-client", fj["clientId"])
 }
 
 // setupInstallations is github.installations and whether they could be listed.

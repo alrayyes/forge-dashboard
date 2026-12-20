@@ -33,6 +33,7 @@ const linked = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['write:repository', 'write:issue', 'read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: false,
     account: '',
     repositoryCount: 0,

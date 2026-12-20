@@ -46,11 +46,7 @@ function without<S extends SavedConnection>(forge: Forge, before: S): S {
         githubTokenSet: false,
         githubAppInstalled: false,
       }
-    : {
-        ...before,
-        forgejoOAuthConnected: false,
-        forgejoUrl: '',
-      };
+    : { ...before, forgejoOAuthConnected: false };
 }
 
 // Whether GitHub confirmed the revocation, or null when what came back does

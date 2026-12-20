@@ -121,7 +121,8 @@ func assertForgeRemoved(t *testing.T, forge string, got settingspkg.Credentials)
 
 		return
 	}
-	assert.Empty(t, got.ForgejoURL)
+	// The address outlives a disconnect, the sign-in doesn't.
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 	assert.Empty(t, got.ForgejoAccount)
 }
 
