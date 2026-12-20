@@ -6,6 +6,7 @@
 
 import type { CheckCounts } from './check-counts';
 import {
+  outrunBySnapshot,
   type PullRequestFold,
   parseRunAwaitingApproval,
   snapshotOf,
@@ -58,14 +59,18 @@ function foldQueuedOnly(fold: PullRequestFold): boolean {
 // The fold a row stands on: the open dialog's jobs win for their row, then the
 // jobs of a row the page watches. A fold kept after its dialog closed only
 // stands while the snapshot is the one it was kept over: a newer snapshot has
-// the newer word (#7713). Null leaves the server's answer.
+// the newer word (#7713), and so does one the snapshot has passed since
+// (#8087). Null leaves the server's answer.
 export function standingFold(
   item: SnapshotCi,
   open: PullRequestFold | null | undefined,
   watched: PullRequestFold | null | undefined,
 ): PullRequestFold | null {
   const kept =
-    watched?.snapshot === undefined || watched.snapshot === snapshotOf(item);
+    watched !== null &&
+    watched !== undefined &&
+    !outrunBySnapshot(watched, item) &&
+    (watched.snapshot === undefined || watched.snapshot === snapshotOf(item));
 
   return open ?? (kept ? watched : null) ?? null;
 }

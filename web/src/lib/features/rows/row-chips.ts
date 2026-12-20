@@ -19,18 +19,18 @@ import {
   isEarlierRow,
   isSaidAbove,
 } from '#lib/earlier-data.js';
+import {
+  type EffectiveCi,
+  effectiveCi,
+  standingFold,
+} from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import type { UpdateBranchOffer } from '#lib/offers.js';
-import {
-  outrunBySnapshot,
-  type PullRequestFold,
-  parseRunAwaitingApproval,
-  snapshotOf,
-} from '#lib/pr-fold.js';
+import type { PullRequestFold } from '#lib/pr-fold.js';
 import {
   type RowClaim,
   rowClaim,
@@ -89,17 +89,10 @@ export function createRowChips(page: RowChipsPage) {
   // read. Null leaves the server's pill.
   function liveFold(item: PullRequestItem): PullRequestFold | null {
     const open = page.pipelineLive();
-    const watched = page.rowFolds().get(prKey(item));
-    // A fold kept after its dialog closed only stands while the snapshot is
-    // the one it was kept over: a newer snapshot has the newer word.
-    const stands =
-      watched !== undefined &&
-      !outrunBySnapshot(watched, item) &&
-      (watched.snapshot === undefined || watched.snapshot === snapshotOf(item));
-    return (
-      (open?.key === prKey(item) ? open.fold : null) ??
-      (stands ? watched : null) ??
-      null
+    return standingFold(
+      item,
+      open?.key === prKey(item) ? open.fold : null,
+      page.rowFolds().get(prKey(item)),
     );
   }
 
@@ -110,29 +103,23 @@ export function createRowChips(page: RowChipsPage) {
   }
 
   // A reset pill says nothing of the old checks, so they are all zero.
-  function countsFor(
-    item: PullRequestItem,
-    live: PullRequestFold | null,
-    reset: boolean,
-  ) {
+  function countsFor(read: EffectiveCi, reset: boolean) {
     if (reset) return { passed: 0, running: 0, waiting: 0, failed: 0 };
-    return live?.counts ?? item.checks;
+    return read.counts;
   }
 
   // Which pipeline the pill speaks of: the watched jobs, else the snapshot's.
   // A branch update starts it over: nothing of the old head's result, and no
   // count until the new head's checks are read.
   function ciRead(item: PullRequestItem, live: PullRequestFold | null) {
-    const read = live ? live.ci : item.ci;
-    const reset = read !== 'none' && page.updateRequested(item);
-    const awaiting = live
-      ? live.awaiting
-      : parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting';
+    const read = effectiveCi(item, live);
+    const reset = read.status !== 'none' && page.updateRequested(item);
 
     return {
+      read,
       reset,
-      status: reset ? 'pending' : read,
-      awaiting: awaiting && !reset,
+      status: reset ? 'pending' : read.status,
+      awaiting: read.awaiting && !reset,
     };
   }
 
@@ -151,7 +138,7 @@ export function createRowChips(page: RowChipsPage) {
     // row reads what the dialog lists. Null leaves the server's pill.
     // A row the page watches reads its own jobs the same way; the open
     // dialog's list wins for its row.
-    const { reset, status, awaiting } = ciRead(item, live);
+    const { read, reset, status, awaiting } = ciRead(item, live);
     const model = ciPillModel({
       cls: status,
       glyph: awaiting ? 'awaiting_approval' : (CI_SLOT_GLYPHS[status] ?? ''),
@@ -164,10 +151,10 @@ export function createRowChips(page: RowChipsPage) {
       incomplete: reset || (!live && item.checksIncomplete === true),
       // Kept on the dialog's own list too: that row is still being re-read.
       rechecking: isRechecking(item),
-      counts: countsShown(status) ? countsFor(item, live, reset) : undefined,
+      counts: countsShown(status) ? countsFor(read, reset) : undefined,
       // Before a read of the jobs, only the server knows the pipeline is
       // queued and nothing has run.
-      reportsQueued: live ? live.reportsQueued : item.queuedOnly === true,
+      reportsQueued: read.reportsQueued,
     });
     return { status, awaiting, model };
   }
