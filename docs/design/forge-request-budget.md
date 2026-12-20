@@ -903,11 +903,6 @@ second case costs no request. Forgejo has no such case, so it always reads.
   query, which asks for the first 100 and does not page. A milestone past them
   keeps its own open and closed counts, which include pull requests, and
   there is no extra request to correct them.
-- **The REST fallback** counts the closed issues of each milestone with one
-  search request (`/search/issues`, at 30 searches a minute, a budget of its
-  own). The result is kept by repository and milestone while the closed
-  count from the REST listing is unchanged, so a milestone that did not move
-  is not searched again on the next poll.
 
 ## What you can do
 

@@ -195,7 +195,8 @@ so it stands.
 
 Username-only access is gone. The upgrade deletes saved usernames and nothing
 else, so a forge that had only a username shows as not connected. Sign in under
-Settings, Connections.
+Settings, Connections. A GitHub App installation with no linked account no
+longer marks Review requested until you sign in.
 
 Pasted forge credentials are gone. The upgrade deletes the stored Forgejo token
 and any installation that came from a pasted GitHub installation ID. A saved
