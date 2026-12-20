@@ -74,6 +74,12 @@ const pill = () => page.getByRole('button', { name: /Unreleased work/ });
 
 afterEach(() => {
   window.fetch = realFetch;
+  // A picked filter is saved, and every test file shares the origin.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+  localStorage.clear();
   resetDashboardRead();
 });
 
@@ -119,6 +125,14 @@ test('the filter is drawn and disabled when nothing is unreleased', async () => 
   await draw([row('demo/quiet', {})]);
 
   await expect.element(pill()).toBeDisabled();
+});
+
+// WCAG exempts a disabled control, but the count is still read: it says why.
+test('the disabled count is not faded below its own colour', async () => {
+  await draw([row('demo/quiet', {})]);
+
+  const count = pill().element().querySelector('.filter-pill-count');
+  expect(getComputedStyle(count as Element).opacity).toBe('1');
 });
 
 test('picking the filter keeps only the rows with unreleased work', async () => {
