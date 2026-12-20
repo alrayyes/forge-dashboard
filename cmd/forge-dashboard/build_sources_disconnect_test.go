@@ -30,7 +30,7 @@ func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
 			store := savedSettings(t)
 			require.NoError(t, store.Set(t.Context(), settings.Credentials{
 				GitHubToken: "gh", GitHubUsername: "octocat",
-				ForgejoURL: "https://git.example.com", ForgejoToken: "fj", ForgejoUsername: "alice",
+				ForgejoURL: "https://git.example.com", ForgejoUsername: "alice",
 			}))
 			require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 42, AccountLogin: "octocat"}))
 			build := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, nil)

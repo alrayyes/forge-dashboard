@@ -86,7 +86,6 @@ func (m *multiServer) builder(t *testing.T, counters *apistats.Counters, c setti
 	githubStatusURL = status.URL
 	t.Cleanup(func() { githubStatusURL = githubstatus.BaseURL })
 
-	c.GitHubAppInstallationID = 42
 	c.GitHubAppInstallationIDs = []int64{42, 43}
 	build := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, counters, nil, nil)
 

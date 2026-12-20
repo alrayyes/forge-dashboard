@@ -10,6 +10,8 @@ export type AttrIconName =
   | 'bot'
   | 'behind'
   | 'auto-update'
+  // An issue's due date.
+  | 'calendar'
   // The Main branches page's "No pipeline" and release tag.
   | 'no-pipeline'
   | 'tag'

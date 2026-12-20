@@ -9,8 +9,8 @@ confirm on the card. **Cancel** or Escape backs out.
 
 Everything saved for that forge, however it was set up:
 
-- the linked account, a pasted token and the username
-- for GitHub, every App installation
+- the linked account and the username
+- for GitHub, every App installation and the token for Dependabot commands
 - for Forgejo, the instance address and the Client ID you gave
 
 There is no fallback to an earlier credential. The dashboard stops reading that

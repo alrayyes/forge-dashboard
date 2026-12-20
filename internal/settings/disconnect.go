@@ -10,18 +10,18 @@ import (
 var errUnknownForge = errors.New("settings: unknown forge")
 
 // DisconnectForge removes everything saved for forge, "github" or "forgejo":
-// the OAuth token pair and client id, the pasted token, the account name, for
-// Forgejo the instance address and for GitHub every App installation, plus the webhook fact counts and the dialog reads kept for it. It is one
-// transaction, so a failure leaves it all in place. The other forge, the
-// webhook token and secret and the rest of the settings stay, and no settings
-// row is created.
+// the OAuth token pair and client id, the account name, for GitHub the token
+// that posts Dependabot commands and every App installation, for Forgejo the
+// instance address, plus the webhook fact counts and the dialog reads kept for
+// it. It is one transaction, so a failure leaves it all in place. The other
+// forge, the webhook token and secret and the rest of the settings stay, and no
+// settings row is created.
 func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	var statements []string
 	switch forge {
 	case "github":
-		// The column goes too: Get falls back to it when no row is left.
 		statements = []string{
-			`UPDATE settings SET github_token = '', github_username = '', github_app_installation_id = 0, updated_at = ?`,
+			`UPDATE settings SET github_token = '', github_username = '', updated_at = ?`,
 			`DELETE FROM github_app_installations`,
 			// With the account gone, the next sign-in starts over.
 			`DELETE FROM github_app_known_installations`,
@@ -29,7 +29,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		}
 	case "forgejo":
 		statements = []string{
-			`UPDATE settings SET forgejo_url = '', forgejo_token = '', forgejo_username = '', updated_at = ?`,
+			`UPDATE settings SET forgejo_url = '', forgejo_username = '', updated_at = ?`,
 		}
 	default:
 		return fmt.Errorf("%w: %q", errUnknownForge, forge)

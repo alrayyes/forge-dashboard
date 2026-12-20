@@ -105,8 +105,7 @@ func isUnsavedInstallation(ctx context.Context, q queryer, id int64) (bool, erro
 	var unknown bool
 	err := q.QueryRowContext(ctx, `
 		SELECT NOT EXISTS (SELECT 1 FROM github_app_known_installations WHERE installation_id = ?1 AND removed)
-			AND NOT EXISTS (SELECT 1 FROM github_app_installations WHERE installation_id = ?1)
-			AND NOT EXISTS (SELECT 1 FROM settings WHERE github_app_installation_id = ?1)`, id).Scan(&unknown)
+			AND NOT EXISTS (SELECT 1 FROM github_app_installations WHERE installation_id = ?1)`, id).Scan(&unknown)
 	if err != nil {
 		return false, fmt.Errorf("look up installation: %w", err)
 	}
@@ -114,15 +113,11 @@ func isUnsavedInstallation(ctx context.Context, q queryer, id int64) (bool, erro
 	return unknown, nil
 }
 
-// addInstallation makes the settings row if there is none, and keeps an ID only
-// the old column holds, before it adds in.
+// addInstallation makes the settings row if there is none before it adds in.
 func addInstallation(ctx context.Context, q queryer, in Installation) error {
 	if _, err := q.ExecContext(ctx,
 		`INSERT OR IGNORE INTO settings (id, updated_at) VALUES (1, ?)`, time.Now().UTC()); err != nil {
 		return fmt.Errorf("make the settings row: %w", err)
-	}
-	if err := keepColumnInstallation(ctx, q); err != nil {
-		return err
 	}
 
 	return upsertInstallation(ctx, q, in)
@@ -143,8 +138,8 @@ func recordListing(ctx context.Context, q queryer, ids []int64) error {
 }
 
 // deleteInstallation removes id's row and remembers it as removed, so that a
-// later listing doesn't save it again. It does so with no row too: an ID only
-// the old settings column held is removed all the same.
+// later listing doesn't save it again. It does so with no row too: GitHub may
+// say an installation is gone before any listing saved it.
 func deleteInstallation(ctx context.Context, q queryer, id int64) error {
 	if id <= 0 {
 		return nil

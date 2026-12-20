@@ -39,6 +39,14 @@ say what it means.
       d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3.5 13.5h9"
     />{:else if name === "auto-update"}<path
       d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"
+    />{:else if name === "calendar"}<rect
+      x="2.5"
+      y="3.5"
+      width="11"
+      height="10"
+      rx="2"
+    /><path
+      d="M2.5 7h11M5.5 2v3M10.5 2v3"
     />{:else if name === "no-pipeline"}<circle
       cx="8"
       cy="8"

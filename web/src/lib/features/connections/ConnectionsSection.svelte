@@ -35,10 +35,7 @@
   bind:githubToken={form.githubToken}
   bind:githubTokenShown={form.githubTokenShown}
   bind:githubUsername={form.githubUsername}
-  bind:githubAppInstallationId={form.githubAppInstallationId}
   bind:forgejoUrl={form.forgejoUrl}
-  bind:forgejoToken={form.forgejoToken}
-  bind:forgejoTokenShown={form.forgejoTokenShown}
   bind:forgejoUsername={form.forgejoUsername}
   savedSettings={form.savedSettings}
   setupFacts={form.setupFacts}
@@ -46,8 +43,6 @@
   signInReturn={form.signInReturn}
   listedBefore={form.listedBefore}
   githubTokenSet={form.githubTokenSet}
-  githubAppConfigured={form.githubAppConfigured}
-  forgejoTokenSet={form.forgejoTokenSet}
   skippedAvatarHostList={form.skippedAvatarHostList}
   fieldErrors={form.fieldErrors}
   saving={form.saving}

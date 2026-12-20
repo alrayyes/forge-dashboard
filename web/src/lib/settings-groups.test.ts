@@ -67,7 +67,7 @@ describe('settings groups', () => {
         anchor: id,
       });
     }
-    for (const id of ['github-token', 'forgejo-token', 'forgejo-url']) {
+    for (const id of ['github-token', 'forgejo-url']) {
       expect(groupFromHash(`#${id}`)).toEqual({
         group: 'connections',
         anchor: id,

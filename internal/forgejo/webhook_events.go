@@ -17,6 +17,8 @@ var webhookHandlings = dashboard.EventHandlings{
 		Reason: "Sets the fork count the body states on the repository's row and fetches nothing.",
 	},
 	{Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
+	// A deleted branch or tag sends this and no push.
+	{Event: "delete", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
 	{
 		Event: "pull_request", Actions: []string{"opened"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPullRequestChanged},

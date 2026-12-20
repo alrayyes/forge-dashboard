@@ -22,13 +22,12 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 };
 
 const facts = {

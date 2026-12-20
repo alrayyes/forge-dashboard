@@ -19,9 +19,11 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	githubpkg "github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 var imagesPNG, _ = base64.StdEncoding.DecodeString(
@@ -29,23 +31,18 @@ var imagesPNG, _ = base64.StdEncoding.DecodeString(
 
 const imagesToken = "forgejo-token-for-images" //nolint:gosec // a fixture, not a credential
 
-// imagesServer signs in and saves a Forgejo account whose instance is forge, so
+// imagesServer signs in and links a Forgejo account whose instance is forge, so
 // the proxy's allowed host is that test server.
 func imagesServer(t *testing.T, forge *httptest.Server, opts ...func(*api.Deps)) (srv string, cookie *http.Cookie) {
 	t.Helper()
-	testSrv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0, opts...)
+	linked := func(d *api.Deps) {
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+	}
+	testSrv, _, _, store := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0, append(opts, linked)...)
 	cookie, _, _ = registerViaRealCeremony(t, testSrv)
-
-	body, err := json.Marshal(map[string]string{"forgejoUrl": forge.URL, "forgejoToken": imagesToken})
-	require.NoError(t, err)
-	req, err := http.NewRequest(http.MethodPut, testSrv.URL+"/api/v1/settings", strings.NewReader(string(body)))
-	require.NoError(t, err)
-	req.AddCookie(cookie)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := testClient(t).Do(req)
-	require.NoError(t, err)
-	_ = resp.Body.Close()
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NoError(t, store.SaveForgejoLink(t.Context(), settingspkg.ForgejoLink{
+		Instance: forge.URL, Account: "ann", Token: &oauth2.Token{AccessToken: imagesToken},
+	}))
 
 	return testSrv.URL, cookie
 }
@@ -99,7 +96,7 @@ func TestImages_ServesAPrivateAttachmentWithTheTokenKeptServerSide(t *testing.T)
 	assert.Equal(t, imagesPNG, got)
 	mu.Lock()
 	defer mu.Unlock()
-	assert.Equal(t, "token "+imagesToken, auth, "the forge is asked with the saved token")
+	assert.Equal(t, "token "+imagesToken, auth, "the forge is asked with the linked account's token")
 	for name, values := range resp.Header {
 		for _, v := range values {
 			assert.NotContains(t, v, imagesToken, "header %s leaks the token", name)

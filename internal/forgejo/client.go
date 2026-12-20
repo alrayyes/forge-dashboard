@@ -363,12 +363,13 @@ func (c *Client) findOwnHooks(ctx context.Context, owner, name, wantPath string)
 // of an Actions run reach us: a rerun posts no commit status of its own until
 // a job ends, so without them a branch pill stays on the old run. Forgejo has
 // no commit status event, so the CI poll (dashboard.PollCI) reads those.
-// release is subscribed for when a row shows one (#5249). fork moves the row's
-// fork count; a star sends nothing, so that count moves at the next read.
+// release is subscribed for when a row shows one (#5249). delete is what a
+// deleted branch sends instead of a push (#8055). fork moves the row's fork
+// count; a star sends nothing, so that count moves at the next read.
 var forgejoWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "pull_request_comment",
 	"pull_request_review_comment", "pull_request_review_approved",
-	"pull_request_review_rejected", "push",
+	"pull_request_review_rejected", "push", "delete",
 	"action_run_failure", "action_run_success", "release", "fork",
 }
 
@@ -1641,6 +1642,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				CreatedAt:       i.Created,
 				UpdatedAt:       i.Updated,
 				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
+				DueOn:           dashboard.DueDate(i.Deadline),
 			})
 		}
 		if resp.NextPage == 0 {

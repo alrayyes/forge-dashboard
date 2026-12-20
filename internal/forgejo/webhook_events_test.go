@@ -102,6 +102,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 	want := map[string]string{
 		"fork.":                                              "translated repository",
 		"push.":                                              push,
+		"delete.":                                            push,
 		"pull_request.edited":                                pullTitled,
 		"pull_request.opened":                                changed,
 		"pull_request_assign.assigned":                       changed,

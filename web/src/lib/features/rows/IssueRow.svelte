@@ -5,10 +5,12 @@
   // row's grid and flex cells expect.
   import type { ComponentProps } from "svelte";
   import { domSafeId } from "#lib/data/pull-key.js";
+  import AttrChip from "#lib/ui/AttrChip.svelte";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
+  import { dueChip } from "./due-date.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import StateIcon from "./StateIcon.svelte";
@@ -43,6 +45,8 @@
     item: RepoProps["item"] &
       TitleProps["item"] &
       TimesProps["item"] & {
+        /** The issue's due date, a calendar date. */
+        dueOn?: string;
         milestone?:
           ({ number: number; title: string } & MilestoneCounts) | null;
       };
@@ -74,6 +78,9 @@
      * its own, so the board never finds a row that is not its own. */
     keyAttr?: string;
   } = $props();
+
+  // A closed issue's due date no longer asks anything of anyone.
+  const due = $derived(closed ? null : dueChip(item?.dueOn));
 </script>
 
 <!-- No whitespace between the nodes, which would be text in the row's cells.
@@ -86,7 +93,11 @@
       {...title}
       {item}
       {titleHover}
-    />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+    />{#if due}<AttrChip
+        name={due.overdue ? "due overdue" : "due"}
+        label={due.label}
+        icon="calendar"
+      />{/if}{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}

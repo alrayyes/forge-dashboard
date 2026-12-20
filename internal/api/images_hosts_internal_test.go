@@ -26,7 +26,7 @@ func TestGithubImageHosts_CoverAvatarsAndRepositoryLogos(t *testing.T) {
 // exact name: a lookalike or a sibling host is refused.
 func TestImageProxyFor_TakesGistRawHostExactly(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "t"}
+	creds := settings.Credentials{ForgejoURL: "https://git.example"}
 	for _, tc := range []struct {
 		forge, raw string
 		listed     bool
@@ -37,7 +37,7 @@ func TestImageProxyFor_TakesGistRawHostExactly(t *testing.T) {
 		{"github", "https://gist.github.com/o/1/raw/a.png", false},
 		{"forgejo", "https://gist.githubusercontent.com/o/1/raw/r/a.png", false},
 	} {
-		proxy, serr := imageProxyFor(Deps{}, tc.forge, creds)
+		proxy, serr := imageProxyFor(t.Context(), Deps{}, tc.forge, creds)
 		require.Nil(t, serr)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -56,7 +56,7 @@ func TestImageProxyFor_TakesGistRawHostExactly(t *testing.T) {
 // control that shows the refusals are about the host.
 func TestImageProxyFor_TakesEachForgesOwnHostsOnly(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "t"}
+	creds := settings.Credentials{ForgejoURL: "https://git.example"}
 	const (
 		forgejoOwn = "https://git.example/avatars/abc"
 		ghAvatar   = "https://avatars.githubusercontent.com/u/1?v=4"
@@ -77,7 +77,7 @@ func TestImageProxyFor_TakesEachForgesOwnHostsOnly(t *testing.T) {
 		{"github", forgejoOwn, false},
 		{"github", stranger, false},
 	} {
-		proxy, serr := imageProxyFor(Deps{}, tc.forge, creds)
+		proxy, serr := imageProxyFor(t.Context(), Deps{}, tc.forge, creds)
 		require.Nil(t, serr)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -119,8 +119,8 @@ func TestImageFailure_ADowngradingRedirectAnswersLikeAWrongSchemeEmbed(t *testin
 // the image host.
 func TestImageProxyFor_GithubProxyCarriesNoToken(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "saved-token"}
-	proxy, serr := imageProxyFor(Deps{}, "github", creds)
+	creds := settings.Credentials{ForgejoURL: "https://git.example"}
+	proxy, serr := imageProxyFor(t.Context(), Deps{}, "github", creds)
 	require.Nil(t, serr)
 	cfg := proxy.Config()
 	assert.Empty(t, cfg.Token, "no token for the image host")
@@ -149,7 +149,7 @@ func TestImageProxyForCapabilities_FollowsTheForgesFixedHosts(t *testing.T) {
 		ImageHosts:  []string{"img.third.example"},
 		AvatarHosts: []string{"avatars.third.example"},
 	}
-	proxy, serr := imageProxyForCapabilities(Deps{}, "third", caps, settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "t"})
+	proxy, serr := imageProxyForCapabilities(t.Context(), Deps{}, "third", caps, settings.Credentials{ForgejoURL: "https://git.example"})
 	require.Nil(t, serr)
 	cfg := proxy.Config()
 	assert.ElementsMatch(t, []string{"img.third.example", "avatars.third.example"}, cfg.Hosts)
@@ -163,7 +163,7 @@ func TestImageProxyForCapabilities_FollowsTheForgesFixedHosts(t *testing.T) {
 func TestImageProxyForCapabilities_NoHostsMeansTheSavedInstance(t *testing.T) {
 	t.Parallel()
 	creds := settings.Credentials{Instances: map[string]settings.Instance{"third": {URL: "http://git.example:3000", Token: "t"}}}
-	proxy, serr := imageProxyForCapabilities(Deps{}, "third", dashboard.ForgeCapabilities{}, creds)
+	proxy, serr := imageProxyForCapabilities(t.Context(), Deps{}, "third", dashboard.ForgeCapabilities{}, creds)
 	require.Nil(t, serr)
 	cfg := proxy.Config()
 	assert.Equal(t, []string{"git.example:3000"}, cfg.Hosts)
@@ -171,18 +171,18 @@ func TestImageProxyForCapabilities_NoHostsMeansTheSavedInstance(t *testing.T) {
 	assert.Equal(t, "git.example:3000", cfg.TokenHost)
 	assert.True(t, cfg.AllowLocal)
 
-	_, serr = imageProxyForCapabilities(Deps{}, "third", dashboard.ForgeCapabilities{}, settings.Credentials{})
+	_, serr = imageProxyForCapabilities(t.Context(), Deps{}, "third", dashboard.ForgeCapabilities{}, settings.Credentials{})
 	require.NotNil(t, serr)
 	assert.Equal(t, 400, serr.status)
 
 	// Another forge's saved instance is not borrowed.
-	_, serr = imageProxyForCapabilities(Deps{}, "third", dashboard.ForgeCapabilities{}, settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "fj"})
+	_, serr = imageProxyForCapabilities(t.Context(), Deps{}, "third", dashboard.ForgeCapabilities{}, settings.Credentials{ForgejoURL: "https://git.example"})
 	require.NotNil(t, serr)
 }
 
 func TestImageProxyFor_RefusesAForgeNobodyDescribed(t *testing.T) {
 	t.Parallel()
-	_, serr := imageProxyFor(Deps{}, "nowhere", settings.Credentials{})
+	_, serr := imageProxyFor(t.Context(), Deps{}, "nowhere", settings.Credentials{})
 	require.NotNil(t, serr)
 	assert.Equal(t, 400, serr.status)
 }
@@ -256,7 +256,7 @@ func TestIsSignedAttachment_RefusesPathsThatEscapeThePrefix(t *testing.T) {
 // name over https, with no token and no private address.
 func TestAvatarProxyFor_TakesFederatedAvatarHostsForAvatarsOnly(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{ForgejoURL: "https://git.example", ForgejoToken: "saved-token"}
+	creds := settings.Credentials{ForgejoURL: "https://git.example"}
 	listed := []string{
 		"https://gravatar.com/avatar/abc?s=64",
 		"https://secure.gravatar.com/avatar/abc?s=64",
@@ -274,7 +274,7 @@ func TestAvatarProxyFor_TakesFederatedAvatarHostsForAvatarsOnly(t *testing.T) {
 		"https://secure.gravatar.com:8443/avatar/abc",
 	}
 	for _, forge := range []string{"forgejo", "github"} {
-		base, serr := imageProxyFor(Deps{}, forge, creds)
+		base, serr := imageProxyFor(t.Context(), Deps{}, forge, creds)
 		require.Nil(t, serr)
 		for _, raw := range listed {
 			require.NotErrorIs(t, cancelledFetch(avatarProxyFor(Deps{}, base, imageAvatar, raw), raw), imageproxy.ErrHostNotAllowed, "%s avatar takes %s", forge, raw)
@@ -288,8 +288,8 @@ func TestAvatarProxyFor_TakesFederatedAvatarHostsForAvatarsOnly(t *testing.T) {
 
 func TestAvatarProxyFor_FederatedProxyIsTokenlessPublicAndHttpsOnly(t *testing.T) {
 	t.Parallel()
-	creds := settings.Credentials{ForgejoURL: "http://git.example:3000", ForgejoToken: "saved-token"}
-	base, serr := imageProxyFor(Deps{}, "forgejo", creds)
+	creds := settings.Credentials{ForgejoURL: "http://git.example:3000"}
+	base, serr := imageProxyFor(t.Context(), Deps{}, "forgejo", creds)
 	require.Nil(t, serr)
 	proxy := avatarProxyFor(Deps{}, base, imageAvatar, "https://secure.gravatar.com/avatar/abc")
 	require.NotSame(t, base, proxy)

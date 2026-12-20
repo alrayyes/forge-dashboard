@@ -186,9 +186,8 @@ type Deps struct {
 	// GitHubAppConfigured is whether this deployment has a GitHub App set
 	// up at all (#620) — server-wide GITHUB_APP_ID/
 	// GITHUB_APP_PRIVATE_KEY_BASE64, read once at startup, never a
-	// saved setting. handleSettingsGet/handleSettingsPut use it to
-	// explain and enforce why a saved githubAppInstallationId can't work
-	// on a server with no App configured.
+	// saved setting. Settings reports it, so the UI can explain why no
+	// installation is read on a server with no App configured.
 	GitHubAppConfigured bool
 
 	// GitHubAppSource, GitHubAppID and GitHubAppClientID describe the App the

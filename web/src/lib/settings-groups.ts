@@ -45,7 +45,6 @@ const ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
   passkeys: 'integrations',
   'api-tokens': 'integrations',
   'github-token': 'connections',
-  'forgejo-token': 'connections',
   'forgejo-url': 'connections',
   'timezone-select': 'display',
 };

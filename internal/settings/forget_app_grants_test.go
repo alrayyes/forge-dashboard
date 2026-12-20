@@ -12,23 +12,19 @@ import (
 // forgets it. A pasted token or username belongs to the person, not the App.
 func TestStore_ForgetGitHubAppGrants_RemovesTheSignInAndInstallationsOnly(t *testing.T) {
 	t.Parallel()
-	store, db := bothForgesSaved(t)
+	store, _ := bothForgesSaved(t)
 
 	require.NoError(t, store.ForgetGitHubAppGrants(t.Context(), 0))
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Zero(t, got.GitHubAppInstallationID)
+	assert.Empty(t, got.GitHubAppInstallationIDs)
 	assert.Equal(t, [2]string{"gh-pasted", "octocat"}, [2]string{got.GitHubToken, got.GitHubUsername}, "the pasted token and username stay")
-	assert.Equal(t, "fj-pasted", got.ForgejoToken)
+	assert.Equal(t, "alice", got.ForgejoUsername)
 
 	rows, err := store.Installations(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, rows)
-
-	var column int64
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT github_app_installation_id FROM settings`).Scan(&column))
-	assert.Zero(t, column)
 
 	linked, err := store.HasOAuthToken(t.Context(), "github")
 	require.NoError(t, err)

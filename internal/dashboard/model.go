@@ -552,6 +552,9 @@ type Issue struct {
 	UpdatedAt       time.Time `json:"updatedAt"`
 	// Milestone is nil for an issue in none.
 	Milestone *Milestone `json:"milestone"`
+	// DueOn is a calendar date (2006-01-02), left out when there is none or
+	// the forge has no due dates on issues.
+	DueOn *string `json:"dueOn,omitempty"`
 }
 
 // MilestoneState matches components.schemas.Milestone's state.

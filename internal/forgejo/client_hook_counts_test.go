@@ -19,7 +19,7 @@ func TestUpgradeWebhook_HookLacksOnlyFork_AddsIt(t *testing.T) {
 	events := []string{
 		"pull_request", "issues", "issue_comment", "pull_request_comment",
 		"pull_request_review_comment", "pull_request_review_approved",
-		"pull_request_review_rejected", "push",
+		"pull_request_review_rejected", "push", "delete",
 		"action_run_failure", "action_run_success", "release",
 	}
 	var patches int

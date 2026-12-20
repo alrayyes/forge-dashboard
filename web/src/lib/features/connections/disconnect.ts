@@ -44,13 +44,12 @@ function without<S extends SavedConnection>(forge: Forge, before: S): S {
         ...before,
         githubOAuthConnected: false,
         githubTokenSet: false,
-        githubAppInstallationId: 0,
+        githubAppInstalled: false,
         githubUsername: '',
       }
     : {
         ...before,
         forgejoOAuthConnected: false,
-        forgejoTokenSet: false,
         forgejoUsername: '',
         forgejoUrl: '',
       };
@@ -147,15 +146,10 @@ const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
   github: [
     'githubOAuthConnected',
     'githubTokenSet',
-    'githubAppInstallationId',
+    'githubAppInstalled',
     'githubUsername',
   ],
-  forgejo: [
-    'forgejoOAuthConnected',
-    'forgejoTokenSet',
-    'forgejoUsername',
-    'forgejoUrl',
-  ],
+  forgejo: ['forgejoOAuthConnected', 'forgejoUsername', 'forgejoUrl'],
 };
 
 // A disconnect that seemed to fail may have happened since, and a Save of what
@@ -186,8 +180,6 @@ export async function recheck<S extends SavedConnection>(
 export type ConnectionFields = Partial<{
   githubToken: string;
   githubUsername: string;
-  githubAppInstallationId: string;
-  forgejoToken: string;
   forgejoUsername: string;
   forgejoUrl: string;
 }>;
@@ -205,7 +197,7 @@ export function savedFields(
     removed || before?.[key] !== after[key];
   return forge === 'github'
     ? githubFields(removed, changed, after)
-    : forgejoFields(removed, changed, after);
+    : forgejoFields(changed, after);
 }
 
 function githubFields(
@@ -216,20 +208,14 @@ function githubFields(
   const out: ConnectionFields = {};
   if (removed) out.githubToken = '';
   if (changed('githubUsername')) out.githubUsername = after.githubUsername;
-  if (changed('githubAppInstallationId'))
-    out.githubAppInstallationId = after.githubAppInstallationId
-      ? String(after.githubAppInstallationId)
-      : '';
   return out;
 }
 
 function forgejoFields(
-  removed: boolean,
   changed: (key: keyof SavedConnection) => boolean,
   after: SavedConnection,
 ): ConnectionFields {
   const out: ConnectionFields = {};
-  if (removed) out.forgejoToken = '';
   if (changed('forgejoUsername')) out.forgejoUsername = after.forgejoUsername;
   if (changed('forgejoUrl')) out.forgejoUrl = after.forgejoUrl;
   return out;

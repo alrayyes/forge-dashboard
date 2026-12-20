@@ -35,6 +35,9 @@ func TestWebhookChange(t *testing.T) {
 		"push of a new branch":   {`{"ref":"refs/heads/new","before":"` + zero + `","after":"2",` + repo + `}`, change(push("new", "2", ""))},
 		"push deleting a branch": {`{"ref":"refs/heads/old","before":"1","after":"` + zero + `",` + repo + `}`, change(push("old", "", "1"))},
 		"push of a tag":          {`{"ref":"refs/tags/v1","before":"1","after":"2",` + repo + `}`, change()},
+		// Forgejo sends a deletion its own event, with no push.
+		"deleting a branch": {`{"ref":"refs/heads/a/b","ref_type":"branch","pusher_type":"user",` + repo + `}`, change(push("a/b", "", ""))},
+		"deleting a tag":    {`{"ref":"refs/tags/v1","ref_type":"tag","pusher_type":"user",` + repo + `}`, change()},
 	} {
 		got, ok := forgejo.WebhookChange([]byte(tc.body))
 

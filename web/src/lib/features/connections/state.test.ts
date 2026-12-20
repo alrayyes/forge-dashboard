@@ -13,10 +13,9 @@ import {
 const nothing = {
   githubOAuthConnected: false,
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConnected: false,
-  forgejoTokenSet: false,
   forgejoUsername: '',
   forgejoUrl: '',
 };
@@ -30,10 +29,9 @@ describe('hasSaved', () => {
   test.each([
     ['github', { githubOAuthConnected: true }],
     ['github', { githubTokenSet: true }],
-    ['github', { githubAppInstallationId: 7 }],
+    ['github', { githubAppInstalled: true }],
     ['github', { githubUsername: 'octo-demo' }],
     ['forgejo', { forgejoOAuthConnected: true }],
-    ['forgejo', { forgejoTokenSet: true }],
     ['forgejo', { forgejoUsername: 'octo-demo' }],
     ['forgejo', { forgejoUrl: 'https://git.example.com' }],
   ] as const)('%s has something to remove with %o', (forge, over) => {
@@ -51,14 +49,14 @@ describe('disconnectConfirmation', () => {
   test('a signed-in GitHub', () => {
     const settings = { ...nothing, githubOAuthConnected: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the saved installation ID, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the linked account, the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
   test('GitHub without a sign-in names no linked account', () => {
     const settings = { ...nothing, githubTokenSet: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the saved installation ID, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the saved installation, any saved token and the saved username. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
@@ -69,7 +67,7 @@ describe('disconnectConfirmation', () => {
       forgejoUrl: 'https://git.example.com',
     };
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the instance address, the Client ID you entered to connect, any saved token and the saved username. Webhooks on git.example.com stay. ${last}`,
+      `This removes from Forge Board: the linked account, the instance address, the Client ID you entered to connect and the saved username. Webhooks on git.example.com stay. ${last}`,
       'Forge Board cannot revoke access on git.example.com. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });
@@ -77,7 +75,7 @@ describe('disconnectConfirmation', () => {
   test('Forgejo with no sign-in and no address', () => {
     const settings = { ...nothing, forgejoUsername: 'octo-demo' };
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the instance address, the Client ID you entered to connect, any saved token and the saved username. Webhooks on your Forgejo stay. ${last}`,
+      `This removes from Forge Board: the instance address, the Client ID you entered to connect and the saved username. Webhooks on your Forgejo stay. ${last}`,
       'Forge Board cannot revoke access on your Forgejo. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });
@@ -87,27 +85,26 @@ const gh = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
 };
 
 const fj = {
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 };
 
 describe('githubStatus', () => {
   test.each([
     ['nothing saved', gh, 'Not connected.'],
     [
-      'a token',
+      'a token, which reads nothing',
       { ...gh, githubTokenSet: true },
-      'Not signed in. Using a saved token.',
+      'Not connected.',
     ],
     [
       'an installation, which wins over a token',
-      { ...gh, githubTokenSet: true, githubAppInstallationId: 7 },
+      { ...gh, githubTokenSet: true, githubAppInstalled: true },
       'Not signed in. Using a saved GitHub App installation.',
     ],
   ])('not signed in, %s', (_, settings, text) => {
@@ -163,12 +160,6 @@ describe('forgejoStatus', () => {
       connected: false,
       text: 'Not connected.',
     });
-  });
-
-  test('a pasted token is not "not connected"', () => {
-    expect(forgejoStatus({ ...fj, forgejoTokenSet: true }).text).toBe(
-      'Not signed in. Using a saved token.',
-    );
   });
 
   test('signed in names the account and the instance host', () => {
@@ -306,12 +297,7 @@ describe('signInWarnings', () => {
     ]);
   });
 
-  const token = {
-    forgejoTokenSet: true,
-    forgejoUrl: 'https://git.example.com',
-  };
-
-  test('nothing to say with nothing unsaved and no token to lose', () => {
+  test('nothing to say with nothing unsaved', () => {
     expect(signInWarnings('GitHub', [])).toEqual([]);
   });
 
@@ -322,73 +308,6 @@ describe('signInWarnings', () => {
     expect(signInWarnings('GitHub', unsaved)).toEqual([
       `This leaves Settings for GitHub and discards your unsaved changes in ${named}. To keep them, cancel, then save.`,
     ]);
-  });
-
-  test('another Forgejo instance removes the saved token', () => {
-    expect(
-      signInWarnings('Forgejo', [], {
-        saved: token,
-        address: 'https://other.example.com',
-      }),
-    ).toEqual([
-      'The saved Forgejo token belongs to https://git.example.com. Signing in to https://other.example.com removes it.',
-    ]);
-  });
-
-  test('both are said, the unsaved changes first', () => {
-    const said = signInWarnings('Forgejo', ['Behaviour'], {
-      saved: token,
-      address: 'https://other.example.com',
-    });
-    expect(said).toHaveLength(2);
-    expect(said[0]).toContain('unsaved changes in Behaviour');
-    expect(said[1]).toContain('saved Forgejo token');
-  });
-
-  // The server's rule (saveForgejoLink and sameInstance): the typed address
-  // trimmed of spaces, then a trailing slash is not a difference. Nothing else
-  // is normalised.
-  test.each([
-    ['https://git.example.com', 'https://git.example.com'],
-    ['https://git.example.com', '  https://git.example.com/ '],
-    ['https://git.example.com/', 'https://git.example.com'],
-    // One slash comes off when the sign-in starts, one when they are compared.
-    ['https://git.example.com', 'https://git.example.com//'],
-    ['https://git.example.com/forge', 'https://git.example.com/forge/'],
-  ])('a token saved for %s stays when signing in to "%s"', (saved, address) => {
-    expect(
-      signInWarnings('Forgejo', [], {
-        saved: { ...token, forgejoUrl: saved },
-        address,
-      }),
-    ).toEqual([]);
-  });
-
-  test.each([
-    ['https://git.example.com', 'http://git.example.com'],
-    ['https://git.example.com', 'https://GIT.example.com'],
-    ['https://git.example.com', 'https://git.example.com:443'],
-    ['https://git.example.com', 'https://git.example.com/forge'],
-    ['https://git.example.com', 'https://git.example.com///'],
-    ['https://git.example.com//', 'https://git.example.com'],
-  ])('a token saved for %s goes when signing in to %s', (saved, address) => {
-    expect(
-      signInWarnings('Forgejo', [], {
-        saved: { ...token, forgejoUrl: saved },
-        address,
-      }),
-    ).toHaveLength(1);
-  });
-
-  test.each([
-    [
-      'no token is saved',
-      { ...token, forgejoTokenSet: false },
-      'https://b.test',
-    ],
-    ['no address is typed, which the server refuses', token, '  '],
-  ])('no token warning when %s', (_, saved, address) => {
-    expect(signInWarnings('Forgejo', [], { saved, address })).toEqual([]);
   });
 });
 
@@ -465,9 +384,8 @@ describe('warnForgejoChoices', () => {
     ]);
   });
 
-  test('signInWarnings says it after the token', () => {
+  test('signInWarnings says the choices go', () => {
     const said = signInWarnings('Forgejo', [], {
-      saved: { forgejoTokenSet: false, forgejoUrl: '' },
       address: 'https://other.test',
       choices: stored,
     });

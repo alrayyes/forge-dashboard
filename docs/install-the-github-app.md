@@ -41,13 +41,3 @@ organization** when you create the App instead.
 If you're a member but not an owner, an owner may need to approve the
 installation. The page says it is waiting. Press **Check again** after they
 approve.
-
-## Paste an installation ID instead
-
-You can skip sign-in and paste an ID. Install the App from its own settings
-page, copy the number at the end of the address of the installation's settings
-page, and paste it into **GitHub App installation ID**, which sits under **Advanced:
-installation ID** in **Settings, Connections**. The section opens by itself when
-an ID is saved or sign-in isn't set up. The field is hidden until the server has
-an App. It holds one
-installation: saving another replaces it. For a second account, use sign-in.

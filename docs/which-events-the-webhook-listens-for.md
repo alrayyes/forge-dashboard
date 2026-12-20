@@ -16,6 +16,7 @@ slower path while the rest updates live.
 | A repo gains or loses a star                      | Stars                                              | none: waits for the next read                      |
 | A repo is forked                                  | Forks                                              | Fork                                               |
 | A commit lands on a branch                        | Pushes                                             | Push                                               |
+| A branch is deleted                               | Pushes                                             | Delete                                             |
 | A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |

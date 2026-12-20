@@ -81,19 +81,10 @@ every repo, so a missing one is rare; when it happens the reason says Forgejo
 didn't report your access, instead of telling you to ask an owner, because
 nothing says you aren't an admin.
 
-With no Forgejo token saved, the dashboard lists your public repos by username
-and Forgejo answers as an anonymous caller, so it reports no admin rights on any
-of them. Those repos say a saved token is needed and link to Settings. Once a
-token is saved, a repo that says it needs admin access means the account isn't
-an admin on that repo, or the saved token lacks admin scope.
-
-A GitHub fine-grained token also gates _which_ repos it can see at all,
-separately from the preceding permissions — set at token creation, either
-"All repositories" or an explicit list. A repo left out of that list fails
-with "Resource not accessible by personal access token" even with every
-permission granted correctly, which reads like a scope problem but isn't
-one. This is easy to hit for a repo created after the token, or a token
-deliberately scoped to a subset of repos.
+With only a Forgejo username, the dashboard lists your public repos and Forgejo
+answers as an anonymous caller, so it reports no admin rights on any of them.
+Linking your account fixes that. A repo that still says it needs admin access
+then means the account isn't an admin on it.
 
 **A webhook is only as complete as the events it subscribes to.** The
 dashboard subscribes to every event below. A hook missing one leaves part of
@@ -116,6 +107,7 @@ request or a comment but never to that pull request's checks finishing.
 | A repository gaining or losing a star                                                           | Stars                                              | none: waits for the next read                                                           |
 | A repository being forked                                                                       | Forks                                              | Fork                                                                                    |
 | A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
+| A branch being deleted                                                                          | Pushes                                             | Delete                                                                                  |
 | A release being published, edited, or removed                                                   | Releases                                           | Release (nothing shown uses it yet)                                                     |
 | A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                             |
 | A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                             |
@@ -545,9 +537,9 @@ the permission, accept it on the installation, and the next check after the
 hour sees it. Rows stay locked until then, up to an hour; restarting the
 dashboard clears it at once.
 
-The dashboard writes webhooks on its own, so it needs a token that can: GitHub's
-Webhooks permission set to **Read and write**, and on Forgejo `write:repository`
-with admin on the repo.
+The dashboard writes webhooks on its own, so it needs a credential that can: the
+App's Webhooks permission set to **Read and write**, and on Forgejo a linked
+account with admin on the repo.
 
 - **A repo with no hook** that the token can administer gets one after the next
   refresh, pointed at this dashboard with the current event list. A hook of

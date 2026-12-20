@@ -23,7 +23,7 @@ func countedCredentials(counters *apistats.Counters, forge string) []string {
 	return out
 }
 
-func TestBuildGitHubSource_CountsATokenClientUnderItsLabel(t *testing.T) {
+func TestBuildGitHubSource_CountsAUsernameClientUnderItsLabel(t *testing.T) {
 	t.Parallel()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -32,11 +32,11 @@ func TestBuildGitHubSource_CountsATokenClientUnderItsLabel(t *testing.T) {
 	defer srv.Close()
 	counters := apistats.New()
 
-	source := buildGitHubSource(settings.Credentials{GitHubToken: "pat-value"}, 0, nil, srv.URL, nil, counters, githubShared{})
+	source := buildGitHubSource(settings.Credentials{GitHubUsername: "octocat"}, 0, nil, srv.URL, nil, counters, githubShared{})
 	require.NotNil(t, source)
 	source.Fetch(t.Context())
 
-	assert.Contains(t, countedCredentials(counters, "github"), apistats.TokenCredential("pat-value"))
+	assert.Contains(t, countedCredentials(counters, "github"), apistats.AccountCredential("octocat"))
 }
 
 func TestBuildSources_CountsAForgejoClientUnderItsLabel(t *testing.T) {
@@ -48,9 +48,9 @@ func TestBuildSources_CountsAForgejoClientUnderItsLabel(t *testing.T) {
 	defer srv.Close()
 	counters := apistats.New()
 
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, counters, nil, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoToken: "fj-value"})
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, counters, nil, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoUsername: "alice"})
 	require.Len(t, sources, 1)
 	sources[0].Fetch(t.Context())
 
-	assert.Contains(t, countedCredentials(counters, string(dashboard.ForgeForgejo)), apistats.TokenCredential("fj-value"))
+	assert.Contains(t, countedCredentials(counters, string(dashboard.ForgeForgejo)), apistats.AccountCredential("alice"))
 }
