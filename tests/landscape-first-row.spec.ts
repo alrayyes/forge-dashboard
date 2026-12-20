@@ -292,7 +292,8 @@ const EXPECTED: Record<
     // pills are 32px, carry a count and wrap sooner (#4611).
     // Two pixels taller again for the result bar's row (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
-    filterBar: 284,
+    // Shorter by the count and sort row, now in the list header (#5896).
+    filterBar: 242,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -303,6 +304,7 @@ const EXPECTED: Record<
     // Two pixels taller: the pills are 32px high (#4611).
     // And two pixels for the result bar (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
-    filterBar: 182,
+    // Shorter by the count and sort row, now in the list header (#5896).
+    filterBar: 140,
   },
 };

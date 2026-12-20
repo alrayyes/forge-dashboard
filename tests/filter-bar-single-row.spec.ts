@@ -297,31 +297,11 @@ test.describe('filter bar over one row on a phone (#3886)', () => {
     const sheet = page.locator('dialog#filter-sheet');
     await sheet.getByRole('button', { name: /^Forgejo( \d+)?$/ }).click();
     await expect(page.locator('#pr-sort-select')).toBeHidden();
-    await expect(sheet.locator('#shared-group-select')).toBeHidden();
+    await expect(page.locator('#shared-group-select')).toBeHidden();
     await expect(sheet.locator('#created-filter')).toBeHidden();
     await expect(sheet.locator('#shared-label-filter-button')).toBeHidden();
     await expect(sheet.locator('#list-controls-note')).toHaveCount(0);
     expect((await axe(page)).violations).toEqual([]);
-  });
-
-  test('a focused group select that hides in the open sheet keeps focus in it', async ({
-    page,
-  }) => {
-    await open(page);
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    const sheet = page.locator('dialog#filter-sheet');
-    await sheet.locator('#shared-group-select').focus();
-    await page.evaluate(() => {
-      document
-        .querySelector<HTMLElement>('#filter-sheet [data-pill="forgejo"]')
-        ?.click();
-    });
-    await expect(sheet.locator('#shared-group-select')).toBeHidden();
-    expect(
-      await page.evaluate(
-        () => !!document.activeElement?.closest('#filter-sheet'),
-      ),
-    ).toBe(true);
   });
 
   test('a picked label keeps its filter in the sheet over one row', async ({

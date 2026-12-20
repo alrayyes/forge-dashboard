@@ -33,7 +33,8 @@ pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 
 ## Order and paging
 
-**Sort** picks the order, and the choice is kept for your next visit.
+**Sort**, in the list's header, picks the order, and the choice is kept for your
+next visit.
 
 - **Latest commit** is the default.
 - **Status** puts failed first, then running, queued, waiting for approval,

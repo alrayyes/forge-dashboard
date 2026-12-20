@@ -149,8 +149,8 @@ async function mountIssues() {
   // The default-on Hide Dependency Dashboard filter is already narrowing the
   // board, so the count reads "shown of total" like any other active filter.
   await expect
-    .poll(() => document.querySelector('#issue-count')?.textContent?.trim())
-    .toBe('Showing 1 of 2');
+    .poll(() => document.querySelector('#result-count')?.textContent?.trim())
+    .toBe('1 of 2 issues');
   await expect.poll(() => issueRows().length).toBe(1);
 }
 

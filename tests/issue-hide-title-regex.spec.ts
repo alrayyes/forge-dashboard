@@ -101,7 +101,7 @@ test.describe('hide titles matching a pattern (#1593)', () => {
     await input(page).fill('weekly report');
 
     await expect(rows(page)).toHaveCount(2);
-    await expect(page.locator('#issue-count')).toHaveText('Showing 2 of 5');
+    await expect(page.locator('#result-count')).toHaveText('2 of 5 issues');
     await expect(note(page)).toHaveText('3 hidden by this pattern');
     await expect(error(page)).toBeHidden();
     await expect(input(page)).not.toHaveAttribute('aria-invalid', 'true');
@@ -148,7 +148,7 @@ test.describe('hide titles matching a pattern (#1593)', () => {
 
     await input(page).fill('^Weekly');
 
-    await expect(page.locator('#issue-count')).toHaveText('Showing 27 of 30');
+    await expect(page.locator('#result-count')).toHaveText('27 of 30 issues');
     await expect(rows(page)).toHaveCount(25);
     await expect(note(page)).toHaveText('3 hidden by this pattern');
     await input(page).fill('^Task 1|^Weekly');
@@ -272,7 +272,7 @@ test.describe('hide titles matching a pattern (#1593)', () => {
       .toBeGreaterThanOrEqual(44);
   });
 
-  test('the error line sits right under the field, before the count note', async ({
+  test('the error line sits right under the field, before the hidden-count note', async ({
     page,
   }) => {
     await input(page).fill('(unclosed');
@@ -288,10 +288,6 @@ test.describe('hide titles matching a pattern (#1593)', () => {
           ?.compareDocumentPosition(
             document.getElementById('issue-hide-title-note') as Node,
           ) ?? 0,
-    );
-    const count = await page.locator('#issue-count').boundingBox();
-    expect((err?.y ?? 0) + (err?.height ?? 0)).toBeLessThanOrEqual(
-      (count?.y ?? 0) + 1,
     );
     // 4 is DOCUMENT_POSITION_FOLLOWING: the note comes after the error.
     expect(order & 4).toBeTruthy();

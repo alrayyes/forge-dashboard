@@ -158,7 +158,7 @@ test.describe('one line says how many are shown (#1325)', () => {
     await page.goto('/issues.html');
     await page.locator('input[data-col="title"]').fill('Another');
 
-    await expect(page.locator('#issue-count')).toHaveText('Showing 1 of 2');
+    await expect(page.locator('#result-count')).toHaveText('1 of 2 issues');
   });
 });
 

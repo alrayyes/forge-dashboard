@@ -100,12 +100,15 @@ export function createFilterBar(page: FilterBarPage) {
     if (!count) return;
     const filtered = !filtersAreDefault();
     const subject = page.subject();
-    const { number, rest } = resultBarText(shown, total, subject, filtered);
+    // Issues hides rows without being filtered (the Dependency Dashboard rule
+    // is on by default), and this is the one count there, so it says so.
+    const narrowed = filtered || (!page.pulls() && shown < total);
+    const { number, rest } = resultBarText(shown, total, subject, narrowed);
     const strong = document.createElement('strong');
     strong.textContent = number;
     count.replaceChildren(strong, rest);
     if (tag) tag.hidden = !filtered;
-    const sentence = resultBarSentence(shown, total, subject, filtered);
+    const sentence = resultBarSentence(shown, total, subject, narrowed);
     if (live) {
       const last = live.dataset.sentence;
       if (last !== undefined && last !== sentence) live.textContent = sentence;

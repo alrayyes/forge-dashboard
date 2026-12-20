@@ -11,9 +11,7 @@ afterEach(() => root?.remove());
 function setup(pullsView: boolean) {
   root = document.body.appendChild(document.createElement('div'));
   root.innerHTML = `
-    <div id="pr-empty" hidden></div>
-    <span id="pr-count"></span>
-    <span id="issue-count"></span>`;
+    <div id="pr-empty" hidden></div>`;
   const calls: string[] = [];
   const noResults: boolean[] = [];
   const shown = createBoardShown({
@@ -66,13 +64,4 @@ test('every row filtered out reads as no results, not an empty list', () => {
   const { shown, noResults, drawn } = setup(true);
   shown(drawn(true, 3, 0), (n) => noResults.push(n), 'pr-empty');
   expect(noResults).toEqual([true]);
-});
-
-test('only the issues board draws its header count', () => {
-  const { shown, drawn } = setup(false);
-  shown(drawn(false, 3, 1), () => {}, 'pr-empty');
-  expect(document.getElementById('issue-count')?.textContent).toBe(
-    'Showing 1 of 3',
-  );
-  expect(document.getElementById('pr-count')?.textContent).toBe('');
 });

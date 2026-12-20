@@ -56,13 +56,10 @@ const TRIGGERS = [
   '#shared-author-filter-button',
   '#shared-label-filter-button',
 ];
-// The sort select is the result bar's own 32px control (#4288), so it is not
-// held to the filter controls' size.
-const SELECTS = [
-  '#shared-group-select',
-  'select[data-col="created"]',
-  'select[data-col="updated"]',
-];
+// The sort and grouping selects are the list header's own 32px controls
+// (#5896), so they are not held to the filter controls' size.
+const HEADER_SELECTS = ['#pr-sort-select', '#shared-group-select'];
+const SELECTS = ['select[data-col="created"]', 'select[data-col="updated"]'];
 
 async function look(page: Page, selector: string) {
   return page.locator(selector).evaluate((el) => {
@@ -96,12 +93,14 @@ for (const [name, path] of [
         for (const selector of [...TRIGGERS.slice(1), ...SELECTS]) {
           expect(await look(page, selector), selector).toEqual(reference);
         }
-        // The sort select is 32px by design (#4288, result-bar.spec pins it);
-        // everything else about it matches the other controls.
+        // The header selects are 32px by design (result-bar.spec pins the sort);
+        // everything else about them matches the other controls.
         if (name === 'pull requests') {
-          const { height: _h, ...rest } = await look(page, '#pr-sort-select');
           const { height: _r, ...want } = reference;
-          expect(rest, '#pr-sort-select').toEqual(want);
+          for (const selector of HEADER_SELECTS) {
+            const { height: _h, ...rest } = await look(page, selector);
+            expect(rest, selector).toEqual(want);
+          }
         }
       }).toPass();
     });
@@ -118,7 +117,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
     await open(page, '/pull-requests.html', 1280);
     await expect(async () => {
-      for (const selector of SELECTS) {
+      for (const selector of [...SELECTS, ...HEADER_SELECTS]) {
         const shown = await page.locator(selector).evaluate((el) => ({
           appearance: getComputedStyle(el).appearance,
           chevron: getComputedStyle(el).backgroundImage,
@@ -136,7 +135,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
     await open(page, '/pull-requests.html', 1280);
     await expect(async () => {
-      for (const selector of SELECTS) {
+      for (const selector of [...SELECTS, ...HEADER_SELECTS]) {
         const fit = await page.locator(selector).evaluate((el) => {
           const select = el as HTMLSelectElement;
           const cs = getComputedStyle(select);

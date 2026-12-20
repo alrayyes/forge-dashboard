@@ -1,26 +1,29 @@
 # Read the result bar
 
-The last row of the filter bar is one line with the count, whether a filter is
-on, the sort and **Clear filters**.
+The count, whether a filter is on, and the **Sort** and **Group** selects sit in
+the list's header, above the rows. The **Clear filters** button sits on a line of
+its own, under the filters.
 
 - With no filter it reads "42 pull requests", with no **Filtered** tag and no
   **Clear filters** button.
 - With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
   and the button, which resets every group. The tag is text, so the state is
   never colour alone.
+- On Issues the count also reads "12 of 42 issues" when a hide rule leaves some
+  out, with no filter of your own on.
 - The sort select reads "Sorted by Last activity", "Sorted by Created" or
   "Sorted by Repository".
 - A polite live region says "N of M" when a filter or a refresh changes the
   count. It says nothing on first load.
 
 The navigation pill keeps the unfiltered totals. The Issues, Releases and Bots
-pages draw the same bar with their own noun. There's no count in the board
-header, so the bar is the one count on screen.
+pages draw the same header and bar with their own noun. That's the one count on
+screen.
 
-On a phone this row stays while the rest of the filters fold into the Filters
-sheet. The **Filters** button leads the line. With no filter on, the bar is one
-line at 390px. Pressing **Clear filters** from the keyboard moves focus to the
-filter bar, since the button hides.
+On a phone the rest of the filters fold into the Filters sheet, whose
+**Filters** button sits under the search field. **Sort** and **Group** take a row
+of their own in the list's header. Pressing **Clear filters** from the keyboard
+moves focus to the filter bar, since the button hides.
 
 ## Short lists
 

@@ -156,10 +156,10 @@ test.describe('result count prominence (#3867)', () => {
     });
   }
 
-  test('issues: the same style on #issue-count', async ({ page }) => {
+  test('issues: the same style on the Issues count', async ({ page }) => {
     await open(page, '/issues.html');
-    await expect(page.locator('#issue-count')).toHaveText('3 open');
-    await expectEmphasised(page, 'issue-count');
+    await expect(page.locator('#result-count')).toHaveText('3 issues');
+    await expectEmphasised(page, 'result-count');
   });
 
   // These shrink the layout width to what a 390px phone has at that zoom
@@ -210,7 +210,7 @@ test.describe('result count prominence (#3867)', () => {
     ).toBe(true);
   });
 
-  test('820px: the count sits in the result bar on one line', async ({
+  test('820px: the count sits in the list header on one line', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 820, height: 800 });
@@ -218,7 +218,7 @@ test.describe('result count prominence (#3867)', () => {
     const count = page.locator('#result-count');
     await expect(count).toHaveText('4 pull requests');
     const box = await count.boundingBox();
-    const bar = await page.locator('.filter-bar').boundingBox();
+    const bar = await page.locator('section.board > .board-head').boundingBox();
     expect(box?.height).toBeLessThan(40);
     expect(box?.x).toBeGreaterThanOrEqual(bar?.x ?? 0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(

@@ -172,7 +172,6 @@ for (const size of [
         'Filter by label',
         'Filter by created',
         'Filter by updated',
-        'Group rows by',
       ]) {
         await expect(sheet(page).getByLabel(name)).toBeVisible();
       }
@@ -282,8 +281,8 @@ for (const size of [
         });
       });
       // A new sort re-renders the board without changing the count. The sort
-      // sits in the result bar, not in the sheet (#4288).
-      const sort = page.locator('#result-bar #pr-sort-select');
+      // sits in the list header, not in the sheet (#5896).
+      const sort = page.locator('.board-head #pr-sort-select');
       const other = await sort.evaluate(
         (el: HTMLSelectElement) =>
           Array.from(el.options).find((o) => o.value !== el.value)?.value,
