@@ -7,14 +7,11 @@ never as zero.
 
 ## Give the credential the permission
 
-Pick the one that matches how you connected:
-
-- **A fine-grained token:** set the repository permission **Dependabot alerts**
-  to **Read-only**.
-- **A classic token:** the `repo` scope is enough. So is `security_events`
-  alone. `public_repo` is enough when every tracked repo is public.
-- **A GitHub App:** set **Dependabot alerts** to **Read-only** in its
-  permissions. See [Set the GitHub App permissions](set-the-github-app-permissions.md).
+The dashboard reads alerts with your GitHub App, through an installation or
+your linked account. Set **Dependabot alerts** to **Read-only** in the App's
+permissions. See [Set the GitHub App
+permissions](set-the-github-app-permissions.md). A token saved for Dependabot
+commands reads nothing, so changing its permissions won't help.
 
 On an App that's already installed, GitHub holds a new permission until the
 owner accepts it. Open the installation's page and accept the request, or the

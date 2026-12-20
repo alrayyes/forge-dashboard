@@ -475,26 +475,25 @@ requests, as the endpoint does.
 ### The endpoint
 
 `GET /api/v1/main-branches` answers the CI status of every tracked repo's
-default branch, so a broken main shows up without opening each repo. One row per
-repo: its default branch, the status of the pipeline on the newest commit
+default branch, so a broken main shows up without opening each repo. One row
+per repo: its default branch, the status of the pipeline on the newest commit
 (`failed`, `passed`, `running`, `cancelled`, `awaiting_approval`, `unknown` or
 `none`), the commit (short and full SHA, its address on the forge, subject,
-author), the names of the failed jobs,
-when the pipeline finished and how long it ran, a link to the run, and the repository's
-latest published release (`latestRelease`, its tag and the page of its notes, or
-null) and its open dependency advisories (`advisories`: `state`, `count`, the
-`highest` severity and a `url` to the alerts). A Forgejo repo's
-`advisories` is `unknown` with the reason `not_enabled` until `OSV_ADVISORIES=on`.
-`state` is `unknown` when the
-forge could not say, for example alerts switched off, or a token without the
-scope, and is never a count of zero; `reason` then says why when the dashboard
-can tell. The release's title and notes are a
-separate read, `GET /api/v1/releases/details`, made when the dialog opens. The
-response carries no tally: the page counts the rows it holds, and the
-navigation badge counts the same rows from the dashboard snapshot. Every row is
-returned whatever its status, ordered by commit time, latest first (rows with
-no commit time last, then by repo name), so a client filters it and its counts
-always match what it lists. Status is a filter, not the order.
+author), the names of the failed jobs, when the pipeline finished and how long
+it ran, a link to the run, and the repository's latest published release
+(`latestRelease`, its tag and the page of its notes, or null) and its open
+dependency advisories (`advisories`: `state`, `count`, the `highest` severity
+and a `url` to the alerts). A Forgejo repo's `advisories` is `unknown` with the
+reason `not_enabled` until `OSV_ADVISORIES=on`. `state` is `unknown` when the
+forge could not say, for example alerts switched off, or a connection without
+the permission, and is never a count of zero; `reason` then says why when the
+dashboard can tell. The release's title and notes are a separate read, `GET
+/api/v1/releases/details`, made when the dialog opens. The response carries no
+tally: the page counts the rows it holds, and the navigation badge counts the
+same rows from the dashboard snapshot. Every row is returned whatever its
+status, ordered by commit time, latest first (rows with no commit time last,
+then by repo name), so a client filters it and its counts always match what it
+lists. Status is a filter, not the order.
 
 It reads the snapshot the background refresh already holds and never calls a
 forge, so reading it costs no rate-limit budget. The refresh gets the data

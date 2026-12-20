@@ -8,40 +8,39 @@ the tasks: [Why a repo has no webhook](../why-a-repo-has-no-webhook.md),
 [How fast the board reacts to a webhook](../how-fast-the-board-reacts-to-a-webhook.md)
 and [Fix a webhook that isn't updating](../fix-a-webhook-that-isnt-updating.md).
 
-The dashboard registers and repairs its own webhook on every repo your token can
-administer, and only the dashboard does (see
-[What the dashboard checks on its own](#what-the-dashboard-checks-on-its-own)).
-There is no URL or secret to copy into a forge. A hook made by hand would
-carry a secret the dashboard didn't write, and it would be rewritten or
-duplicated, so don't add one.
-Without one, the dashboard still refreshes on its own schedule
+The dashboard registers and repairs its own webhook on every repo your
+connection can manage hooks on, and only the dashboard does (see [What the
+dashboard checks on its own](#what-the-dashboard-checks-on-its-own)). There is
+no URL or secret to copy into a forge. A hook made by hand would carry a secret
+the dashboard didn't write, and it would be rewritten or duplicated, so don't
+add one. Without one, the dashboard still refreshes on its own schedule
 (`REFRESH_INTERVAL`, 20 minutes by default, longer while every repo has a
 healthy webhook, every forge's last fetch worked and every repo was fully
 fetched) and the browser tab polls it every 30 seconds — a webhook just closes
-that gap, so a new pull request, a closed issue, or a CI status change on a repo
-you're tracking shows up within seconds instead of at the next poll. Nothing
-about this is required for the dashboard to work; without a webhook everything
-still functions on the poll.
+that gap, so a new pull request, a closed issue, or a CI status change on a
+repo you're tracking shows up within seconds instead of at the next poll.
+Nothing about this is required for the dashboard to work; without a webhook
+everything still functions on the poll.
 
 Which repos have a confirmed webhook isn't a page of its own. A repo without
 one says so where you already work: Branches marks it with a "Polling only"
 chip, and Settings, Repositories gives its row the reason and the fix (see
 [Polling only](#polling-only)). The dashboard checks the forge's own webhook
 list directly, so a repo with one already pointed at this dashboard counts as
-confirmed immediately, not once something happens to trigger it. That live check
-can fail (rate limiting, an unreachable forge, a token missing the webhook-list
-scope; Settings' own field hints say what that is per forge), in which case it
-falls back to whether this app has ever received a signature-verified delivery
-for that repo. For why a forge refuses requests, see
-[Why a forge limits your requests](../why-the-forge-limits-your-requests.md).
+confirmed immediately, not once something happens to trigger it. That live
+check can fail (rate limiting, an unreachable forge, a connection that may not
+list webhooks), in which case it falls back to whether this app has ever
+received a signature-verified delivery for that repo. For why a forge refuses
+requests, see [Why a forge limits your
+requests](../why-the-forge-limits-your-requests.md).
 
-The old Webhooks page (`/webhooks.html`) is gone. Its address, and `/webhooks`,
-send you to Settings, Repositories. The per-repo controls (Auto-update,
-bot-rebase and Ignore) live in that group. Auto-update and bot-rebase are
-described under
-[Update branches automatically](../update-branches-automatically.md). Settings
-has no Webhooks card,
-and old `#webhooks` and `#webhook-howto` links open Integrations and security.
+The page this replaced is gone. Its addresses, `/webhooks.html` and
+`/webhooks`, send you to Settings, Repositories. The per-repo controls
+(Auto-update, bot-rebase and Ignore) live in that group. Auto-update and
+bot-rebase are described under [Update branches
+automatically](../update-branches-automatically.md). Settings has no Webhooks
+card, and old `#webhooks` and `#webhook-howto` links open Integrations and
+security.
 
 ## When the dashboard can't create a hook
 
@@ -55,13 +54,10 @@ repo the forge refused, or one the dashboard is waiting out a retry on, is
 tried again on its own, with nothing to press: a refusal after an hour, a
 rate-limited or unreachable forge on a later refresh.
 
-This needs a broader token scope than just reading your repos. GitHub's
-fine-grained tokens need the Webhooks permission set to **Read and write**, and
-Forgejo's `write:repository` (already required just to check coverage, since
-Forgejo's webhook API has no separate read-only scope). See Settings' own field
-hints for the exact scope per forge. A repo the token
-can't administer stays on polling, and its row in Settings, Repositories says
-which scope is missing.
+Managing hooks takes more than reading repos. On GitHub, the App needs the
+Webhooks permission set to **Read and write**. On Forgejo, the linked account
+needs admin on the repo. A repo the dashboard can't administer stays on
+polling, and its row in Settings, Repositories says so.
 
 A GitHub App connection has no role on a repo, so it needs the App's
 **Repository permissions → Webhooks** set to **Read and write** (not the
@@ -528,7 +524,7 @@ Each refresh also asks GitHub whether every repo's webhook is pointed at the
 dashboard. A GitHub App without the repository webhooks permission gets
 "Resource not accessible by integration" for all of them, so that answer is
 remembered for an hour and the checks are skipped, with one warning in the log.
-A token that can't administer one repo is skipped for that repo alone. Grant
+A connection that can't administer one repo is skipped for that repo alone. Grant
 the permission, accept it on the installation, and the next check after the
 hour sees it. Rows stay locked until then, up to an hour; restarting the
 dashboard clears it at once.
@@ -537,9 +533,9 @@ The dashboard writes webhooks on its own, so it needs a credential that can: the
 App's Webhooks permission set to **Read and write**, and on Forgejo a linked
 account with admin on the repo.
 
-- **A repo with no hook** that the token can administer gets one after the next
-  refresh, pointed at this dashboard with the current event list. A hook of
-  this dashboard's that already exists is edited, never duplicated.
+- **A repo with no hook** that the dashboard can administer gets one after the
+  next refresh, pointed at this dashboard with the current event list. A hook
+  of this dashboard's that already exists is edited, never duplicated.
 - **A hook that is switched off or lacks an event** the dashboard now subscribes
   to is edited in place on the first refresh after it is found. The dashboard
   lists each hooked repo's hooks for this at most once an hour, so a hook
@@ -584,8 +580,8 @@ account with admin on the repo.
   rewrites nothing, since there is nothing to compare against. A hook whose
   secret was replaced earlier still holds the old one until the secret
   changes again, which rewrites every hook the dashboard made.
-- **A repo the token can't administer**, a forge that is unreachable or out of
-  REST budget, and a repo the forge refuses are skipped without failing the
+- **A repo the dashboard can't administer**, a forge that is unreachable or out
+  of REST budget, and a repo the forge refuses are skipped without failing the
   refresh. The dashboard asks a refused repo again after an hour, with no
   restart, and a forge that is down on the next refresh.
 - **A public address a forge can't reach** (`RP_ORIGIN` on localhost, a private

@@ -132,8 +132,8 @@ saved, every issue and pull request comment goes out with it and spends that
 token's budget. With none saved, `@dependabot` commands go out as your linked
 GitHub account and spend its budget, because Dependabot ignores commands from
 an App. An installation is still the
-better choice when a token is shared, because the polling, the largest cost, no
-longer draws on the shared budget.
+better choice when other tools use your account, because the polling, the
+largest cost, no longer draws on the shared budget.
 Setup is in [Create a GitHub App from Settings](../create-a-github-app-from-settings.md).
 
 ## What the dashboard shows
@@ -710,9 +710,9 @@ A few things to know when you read the numbers:
 - Rows are matched to the credentials you saved. An installation is saved only
   when GitHub lists it for your linked account. Tokens can't be matched this way
   without knowing them.
-- The credential is a label, `app:<installation id>` or
-  `token:<short hash>`. It holds no secret. Two accounts that connect the same
-  token share a row, because they share a budget.
+- The credential is a label, `app:<installation id>`, `public:<account>` or
+  `token:<short hash>`. It holds no secret. Two users who share a credential
+  share a row, because they share a budget.
 - When the forge rate-limits or can't be reached while reading details, the
   answer is the last read kept for them, if there is one, marked stale: see
   [Pull request pages](pull-request-pages.md#when-the-forge-cant-be-read).
@@ -906,10 +906,10 @@ second case costs no request. Forgejo has no such case, so it always reads.
 
 ## What you can do
 
-- **Connect a GitHub App installation** instead of a token or a linked account,
-  or give the token to the dashboard alone, so nothing else spends its budget.
-  A saved token still posts every comment, and with none saved your linked
-  account posts the `@dependabot` commands.
+- **Install the GitHub App** rather than rely on your linked account alone. An
+  installation has its own budget. A token saved for Dependabot commands still
+  posts every comment, and with none saved your linked account posts the
+  `@dependabot` commands.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A webhook delivery refreshes only the repo that
   changed, which costs far less than a full refresh. A burst of deliveries for one

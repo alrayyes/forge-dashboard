@@ -172,15 +172,13 @@ pull request state, so the app needs the server to be reachable.
   generate one.
   It's what encrypts the forge tokens at rest; there's no
   sensible default for a secret like this one.
-- You configure your forge credentials from the
-  Settings page after registering — see
-  [Connect GitHub](docs/connect-github.md) and
-  [Connect Forgejo](docs/connect-forgejo.md) for exactly which permissions to
-  grant. Nothing forge-related needs setting before
-  the process starts.
-- **Optional: advisories.** Read-only access is enough. A GitHub credential
-  reads Dependabot alerts with **`Dependabot alerts: Read-only`** (or the classic
-  `security_events` scope), and so does a GitHub App with the same permission.
+- You link your forges by signing in to them on the setup page, after
+  registering. See [Connect GitHub](docs/connect-github.md) and
+  [Connect Forgejo](docs/connect-forgejo.md). GitHub sign-in needs a GitHub App:
+  set it in the [configuration](docs/configuration.md), or create one from
+  Settings.
+- **Optional: advisories.** Read-only access is enough. The GitHub App
+  reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows
   advisories as unknown, not zero; a rate limit or a GitHub error does the same.
   Answers are cached for fifteen minutes, so a fix can take that long to show

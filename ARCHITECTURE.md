@@ -995,8 +995,8 @@ and the cost are in
   Pass, 1Password, iCloud Keychain, a platform authenticator, or a
   hardware key, anything that speaks passkeys. Nothing password-shaped is
   ever stored or transmitted.
-- **You configure your own forges.** You connect GitHub and Forgejo from
-  the Settings page, and their tokens never leave the backend.
+- **You configure your own forges.** You connect GitHub and Forgejo on the
+  setup page or in Settings, and their tokens never leave the backend.
 - **Credentials never reach the browser.** The Go backend holds the
   owner's tokens server-side, encrypted at rest, and only ever hands the
   frontend its own already-filtered JSON. Confirm this yourself: open the
@@ -1619,9 +1619,8 @@ server runs it in the background, see below.
 
 ### What the passkey login covers
 
-It covers passkey registration and login gating the
-dashboard, GitHub/Forgejo tokens (configured from the Settings
-page).
+It covers passkey registration and login gating the dashboard, GitHub/Forgejo
+connections (made on the setup page or in Settings).
 
 ## Where to look next
 

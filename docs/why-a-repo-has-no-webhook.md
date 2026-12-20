@@ -16,9 +16,9 @@ fix it, but a webhook turns a wait of minutes into seconds.
 
 ## The reasons
 
-- **Your token can't manage webhooks on that repo.** **Fix in Connections**
-  opens Settings, Connections. See
-  [Let the dashboard manage webhooks](let-the-dashboard-manage-webhooks.md).
+- **Your connection can't manage webhooks on that repo.** The row calls it your
+  token. **Fix in Connections** opens Settings, Connections. See [Let the
+dashboard manage webhooks](let-the-dashboard-manage-webhooks.md).
 - **The forge was rate limited or unreachable.** The dashboard tries again on
   its own. There's nothing to press.
 - **The forge refused the request.** The row shows when the next attempt is,
