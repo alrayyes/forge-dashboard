@@ -352,10 +352,18 @@ eachLook(
       expect(waitingWords(r)).toBe(0);
       expect(count(r, '.status-area')).toBe(0);
       if (title === 'Armed') expect(count(r, '.wait-chip')).toBe(0);
-      else
+      else {
+        await expect
+          .poll(() =>
+            [...r.querySelectorAll('.wait-chip .wait-chip-label')].map(
+              (label) => label.textContent?.replace(/\s+/g, ' ').trim(),
+            ),
+          )
+          .toEqual(['Waiting for the forge']);
         await expect
           .element(within(r).getByText('Waiting for the forge'))
           .toBeVisible();
+      }
     }
   },
 );
