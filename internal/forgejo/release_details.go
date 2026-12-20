@@ -15,7 +15,7 @@ import (
 var errReleaseNotFound = errors.New("forgejo: release not found")
 
 // GetReleaseDetails implements dashboard.ReleaseDetailer: owner/name's
-// published release at tag. A draft, a pre-release and a release with no
+// published release or pre-release at tag. A draft and a release with no
 // publish date are not found, as they are on GitHub.
 func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string) (dashboard.ReleaseDetails, error) {
 	c = c.withContext(ctx)
@@ -26,7 +26,7 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 		return dashboard.ReleaseDetails{}, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 	}
 	c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
-	if release.IsDraft || release.IsPrerelease || release.PublishedAt.IsZero() {
+	if release.IsDraft || release.PublishedAt.IsZero() {
 		return dashboard.ReleaseDetails{}, &dashboard.ClientError{
 			Kind: dashboard.ForgeErrorNotFound,
 			Err:  fmt.Errorf("%w: %s/%s@%s", errReleaseNotFound, owner, name, tag),
@@ -37,7 +37,7 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 
 	return dashboard.ReleaseDetails{
 		Tag: release.TagName, Name: release.Title, URL: release.HTMLURL,
-		PublishedAt: release.PublishedAt.UTC().Format(time.RFC3339),
-		Notes:       dashboard.DetailsBody{Text: text, Format: dashboard.FormatMarkdown, Truncated: truncated, Reactions: reactionsOf(nil)},
+		PublishedAt: release.PublishedAt.UTC().Format(time.RFC3339), Prerelease: release.IsPrerelease,
+		Notes: dashboard.DetailsBody{Text: text, Format: dashboard.FormatMarkdown, Truncated: truncated, Reactions: reactionsOf(nil)},
 	}, nil
 }

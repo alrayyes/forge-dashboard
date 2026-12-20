@@ -18,13 +18,13 @@ type ReleaseDelivery struct {
 	URL         string
 	PublishedAt string
 	Notes       string
-	// Gone says the delivery took the release away: a deletion, or a release that
-	// stopped being a published one (a draft, a pre-release, unpublished). The
-	// dialog finds no such release, as a live read does.
+	// Gone says the delivery took the release away: a deletion, a draft, or a
+	// release that was unpublished. The dialog finds no such release, as a live
+	// read does. A pre-release is not gone: the dialog opens it.
 	Gone bool
 	// ID, Prerelease and Removed are what the releases list needs. Removed
-	// says the release is no longer published at all; a pre-release is Gone to
-	// the dialog but stays listed.
+	// says the release is no longer published at all; a pre-release stays
+	// listed and opens in the dialog.
 	ID         int64
 	Prerelease bool
 	Removed    bool
@@ -65,7 +65,7 @@ func (a *Aggregator) holdRelease(c RepoChange) {
 	text, truncated := CapText(r.Notes, MaxDetailsBodyRunes)
 	s.releases[heldReleaseKey{c.Forge, c.Repo, r.Tag}] = heldRelease{
 		details: ReleaseDetails{
-			Tag: r.Tag, Name: r.Name, URL: r.URL, PublishedAt: r.PublishedAt,
+			Tag: r.Tag, Name: r.Name, URL: r.URL, PublishedAt: r.PublishedAt, Prerelease: r.Prerelease,
 			Notes: DetailsBody{Text: text, Format: FormatMarkdown, Truncated: truncated},
 		},
 		at: now, gone: r.Gone,

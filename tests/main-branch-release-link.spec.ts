@@ -64,6 +64,7 @@ function releaseBody(notes: string, name = 'Spring cleaning') {
     name,
     url: 'https://example.com/acme/shipped/releases/tag/v1.2.3',
     publishedAt: '2026-10-01T10:00:00Z',
+    prerelease: false,
     notes: {
       text: notes,
       format: 'markdown',

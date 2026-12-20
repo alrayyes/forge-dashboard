@@ -46,7 +46,7 @@ type releaseDetailsResponse struct {
 }
 
 // GetReleaseDetails implements dashboard.ReleaseDetailer: one GraphQL query for
-// owner/name's published release at tag.
+// owner/name's published release or pre-release at tag.
 func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string) (dashboard.ReleaseDetails, error) {
 	var resp releaseDetailsResponse
 	vars := map[string]any{"owner": owner, "name": name, "tag": tag}
@@ -55,10 +55,9 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 	}
 
 	release := resp.Repository.Release
-	// A draft, a pre-release and a release with no publish date are not
-	// published as far as the board goes (it lists none of them), so each is
-	// not found.
-	if release == nil || release.IsDraft || release.IsPrerelease || release.PublishedAt == nil {
+	// A draft and a release with no publish date are not published, so each is
+	// not found. A pre-release is read and marked as one.
+	if release == nil || release.IsDraft || release.PublishedAt == nil {
 		return dashboard.ReleaseDetails{}, &dashboard.ClientError{
 			Kind: dashboard.ForgeErrorNotFound,
 			Err:  fmt.Errorf("%w: %s/%s@%s", errReleaseNotFound, owner, name, tag),
@@ -68,7 +67,7 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 	text, truncated := dashboard.CapText(release.Description, dashboard.MaxDetailsBodyRunes)
 	details := dashboard.ReleaseDetails{
 		Tag: release.TagName, Name: release.Name, URL: release.URL,
-		PublishedAt: *release.PublishedAt,
+		PublishedAt: *release.PublishedAt, Prerelease: release.IsPrerelease,
 		Notes: dashboard.DetailsBody{
 			Text: text, Format: dashboard.FormatMarkdown, Truncated: truncated,
 			Reactions: reactionsOf(release.ReactionGroups),

@@ -141,6 +141,31 @@ func TestReleaseDetails_APublishAfterADeletionIsServedAgain(t *testing.T) {
 	assert.Equal(t, "Back again", body["name"])
 }
 
+func TestReleaseDetails_CachedAfterAPreReleaseDeliveryAnswersAndMarksIt(t *testing.T) {
+	t.Parallel()
+	f := newHeldReleaseFixture(t)
+	pre := publishedRelease("Release candidate", "rc notes")
+	pre.Prerelease = true
+	f.deliver(pre)
+
+	status, body := f.get(true)
+
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "Release candidate", body["name"])
+	assert.Equal(t, true, body["prerelease"])
+	assert.Zero(t, f.source.reads.Load(), "the forge was not read")
+}
+
+func TestReleaseDetails_AFullReleaseIsNotMarkedAPreRelease(t *testing.T) {
+	t.Parallel()
+	f := newHeldReleaseFixture(t)
+	f.deliver(publishedRelease("Spring cleaning", "notes"))
+
+	_, body := f.get(true)
+
+	assert.Equal(t, false, body["prerelease"])
+}
+
 func TestReleaseDetails_AHeldReleaseIsPerRepository(t *testing.T) {
 	t.Parallel()
 	f := newHeldReleaseFixture(t)

@@ -193,8 +193,7 @@ func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 
 // carryTo hands over the release as the dialog shows it, so it opens with no
 // forge read. A release a delivery leaves unpublished (deleted, unpublished, a
-// draft, a pre-release, or one with no readable publish time) is carried as
-// gone, so a copy held before is not served.
+// draft, or one with no readable publish time) is carried as gone, so a copy held before is not served.
 func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
 	if r.TagName == "" {
 		return
@@ -202,7 +201,7 @@ func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
 	removed := action == "deleted" || action == "unpublished" || r.Draft || unixOf(r.PublishedAt) == 0
 	c.Release = &dashboard.ReleaseDelivery{
 		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
-		Gone: removed || action == "prereleased" || r.Prerelease,
+		Gone: removed,
 		ID:   r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}
 }

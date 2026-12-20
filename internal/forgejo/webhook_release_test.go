@@ -18,7 +18,7 @@ func TestWebhookChange_Releases(t *testing.T) {
 	}
 	removed, prerelease := want, want
 	removed.Removed, removed.Gone = true, true
-	prerelease.Prerelease, prerelease.Gone = true, true
+	prerelease.Prerelease = true
 
 	for name, tc := range map[string]struct {
 		action, release string

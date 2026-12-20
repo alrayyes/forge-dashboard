@@ -71,13 +71,31 @@ func TestGetReleaseDetails_CapsLongNotes(t *testing.T) {
 	assert.True(t, details.Notes.Truncated)
 }
 
+func TestGetReleaseDetails_APreReleaseIsReadAndMarked(t *testing.T) {
+	t.Parallel()
+
+	details, err := releaseByTag(t, publishedReleaseBody(map[string]any{"prerelease": true}))
+
+	require.NoError(t, err)
+	assert.True(t, details.Prerelease)
+	assert.Equal(t, "First", details.Name)
+}
+
+func TestGetReleaseDetails_AFullReleaseIsNotMarkedAPreRelease(t *testing.T) {
+	t.Parallel()
+
+	details, err := releaseByTag(t, publishedReleaseBody(nil))
+
+	require.NoError(t, err)
+	assert.False(t, details.Prerelease)
+}
+
 func TestGetReleaseDetails_AnythingButAPublishedReleaseIsNotFound(t *testing.T) {
 	t.Parallel()
 
 	for name, release := range map[string]map[string]any{
 		"missing":     nil,
 		"draft":       publishedReleaseBody(map[string]any{"draft": true}),
-		"pre-release": publishedReleaseBody(map[string]any{"prerelease": true}),
 		"unpublished": publishedReleaseBody(map[string]any{"published_at": nil}),
 	} {
 		t.Run(name, func(t *testing.T) {
