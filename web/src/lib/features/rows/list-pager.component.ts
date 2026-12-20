@@ -122,6 +122,46 @@ test('a page number keeps focus on that page number', async () => {
   expect(focused()).toEqual(['BUTTON', '2']);
 });
 
+const drawnNumbers = (el: Element) =>
+  [...el.querySelectorAll('.pagination-page, .pagination-ellipsis')].map(
+    (node) => node.textContent,
+  );
+
+test('a long list shows the pages near the current one, with ellipses', async () => {
+  const { el, show } = draw(10, 20);
+  expect(drawnNumbers(el)).toEqual(['1', '…', '9', '10', '11', '…', '20']);
+
+  await show(1);
+
+  expect(drawnNumbers(el)).toEqual(['1', '2', '…', '20']);
+});
+
+test('focus on a number that left the window moves to the page shown', async () => {
+  const { show, button } = draw(10, 20);
+  button('9').focus();
+
+  await show(15);
+
+  expect(focused()).toEqual(['BUTTON', '15']);
+});
+
+// The window slides under the keyboard: the pressed number stays, moved along.
+for (const [from, to] of [
+  [5, 6],
+  [6, 5],
+  [4, 5],
+  [1, 20],
+  [20, 1],
+] as const)
+  test(`Enter on page ${to} from page ${from} keeps focus on it`, async () => {
+    const { shown, press } = wired(from, 20);
+
+    await press(String(to));
+
+    expect(shown()).toBe(String(to));
+    expect(focused()).toEqual(['BUTTON', String(to)]);
+  });
+
 afterEach(() => {
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
