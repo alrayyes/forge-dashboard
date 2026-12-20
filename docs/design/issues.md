@@ -291,9 +291,10 @@ The words carry it, so the bar is hidden from screen readers. A sub-issue
 closed as not planned counts as done, as on GitHub. An issue with none, and
 every Forgejo issue, shows no chip. The counts come with the issue list, so
 they cost no request per issue. Adding or removing a sub-issue reads the
-repository again. Closing a sub-issue in the parent's repository also reads it,
-since the sub-issue leaves the open list. A sub-issue in another repository can
-close without the number moving until the next full refresh.
+repository again. Closing, deleting or transferring any issue does too, while
+that repository has a parent with sub-issues open, since the closed one may be
+among them. A sub-issue in another repository can close without the number
+moving until the next full refresh.
 
 ## Milestone
 

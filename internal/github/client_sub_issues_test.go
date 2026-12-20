@@ -1,11 +1,13 @@
 package github_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -16,6 +18,10 @@ import (
 // The counts are two scalars on the issue itself, so they cost no request and
 // no extra node per issue.
 const subIssuesSelection = `subIssuesSummary \{\s*total\s+completed\s*\}`
+
+// sinceFilter marks the queries that read only the issues changed since the
+// last poll.
+const sinceFilter = "filterBy: {since: $since}"
 
 func subIssueNodes() []map[string]any {
 	parent := issueNode(1, "has sub-issues")
@@ -60,6 +66,43 @@ func TestFetch_CarriesTheSubIssueCounts(t *testing.T) {
 
 	assertSubIssues(t, result.Issues)
 	assertAsksForSubIssues(t, query)
+	assert.Contains(t, query, sinceFilter)
+}
+
+// An App installation reads its repositories in batches, through a query of its
+// own.
+func TestAppClient_Fetch_CarriesTheSubIssueCounts(t *testing.T) {
+	t.Parallel()
+
+	var query string
+	mux := http.NewServeMux()
+	mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"token": "installation-token-value", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	})
+	mux.HandleFunc("/installation/repositories", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"total_count": 1, "repositories": []map[string]any{
+			{"name": "a", "full_name": "alrayyes/a", "owner": map[string]any{"login": "alrayyes"}},
+		}})
+	})
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		if q := readGraphQLRequest(t, r).Query; strings.Contains(q, "issues(") {
+			query = q
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"r0": map[string]any{
+			"pullRequests": map[string]any{"nodes": []map[string]any{}},
+			"issues":       map[string]any{"nodes": subIssueNodes()},
+		}}})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+
+	result := client.Fetch(t.Context())
+
+	assertSubIssues(t, result.Issues)
+	assertAsksForSubIssues(t, query)
+	assert.Contains(t, query, sinceFilter)
 }
 
 // The first page and the pages after it have a selection each.

@@ -96,6 +96,10 @@ func (q *targetQueue) take(key string) repoTargets {
 // that row alone. A pull request's change reaches the issues it links, but an
 // issue row holds nothing of the pull request, so those need no fetch.
 //
+// A closed issue under a repository with a parent that has sub-issues open also
+// reports false: it may have been one of them, and only a read of the
+// repository moves the parent's counts.
+//
 // A targeted fetch that fails changes nothing, and has the repository fetched
 // in full in its place, through the same debounce, minimum interval and budget
 // hold as any webhook fetch.
@@ -133,6 +137,14 @@ func (a *Aggregator) rowsMoved(f Fact) []Item {
 	defer a.mu.RUnlock()
 
 	return a.toFetch(f)
+}
+
+// holdsOpenSubIssues reports whether an issue the board holds in repo has
+// sub-issues still open.
+func (a *Aggregator) holdsOpenSubIssues(forge Forge, repo string) bool {
+	return slices.ContainsFunc(a.Get().Issues, func(i Issue) bool {
+		return i.Forge == forge && i.Repo == repo && i.SubIssues != nil && i.SubIssues.Done < i.SubIssues.Total
+	})
 }
 
 // targetsOf is what fact f needs fetched. It is false when something it reaches
@@ -262,6 +274,9 @@ func (a *Aggregator) wanted(c RepoChange, refresher RepoRefresher) ([]PullReques
 	var refs []PullRequestRef
 	var branch bool
 	for _, f := range c.Facts {
+		if f.Kind == FactIssueClosed && a.holdsOpenSubIssues(f.Forge, f.Repo) {
+			return nil, false, false
+		}
 		items, ok := a.targetsOf(f)
 		if !ok {
 			return nil, false, false

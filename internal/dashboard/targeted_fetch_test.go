@@ -402,3 +402,33 @@ func TestTargetedFetch_ATrustedCheckFactMarksTheRowAndTheReadThatFollowsEndsIt(t
 	assert.Zero(t, f.src.repoFetchCallCount(tfRepo))
 	assert.Empty(t, rechecking(), "the read that began after the fact answers it")
 }
+
+// A closed, deleted or transferred sub-issue changes its parent's counts, and
+// the delivery only names the sub-issue, so the repository is read again.
+func TestTargetedFetch_AClosedIssueUnderAnUnfinishedParentKeepsTheRepositoryRefetch(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		progress dashboard.SubIssueProgress
+		refetch  bool
+	}{
+		"a parent with sub-issues open":  {dashboard.SubIssueProgress{Done: 3, Total: 7}, true},
+		"a parent with all of them done": {dashboard.SubIssueProgress{Done: 7, Total: 7}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newTargetFixture(t)
+			f.src.issues[tfRepo][0].SubIssues = &tc.progress
+			f.agg.Refresh(t.Context())
+			closed := tf(dashboard.FactIssueClosed)
+			closed.Number = 8
+			// The handler reports the close before it asks what to fetch.
+			f.agg.Report(closed)
+
+			ok := f.agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: tfRepo, Facts: []dashboard.Fact{closed}}, "o", "a")
+
+			assert.Equal(t, !tc.refetch, ok)
+		})
+	}
+}
