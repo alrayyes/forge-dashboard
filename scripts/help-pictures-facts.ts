@@ -49,7 +49,9 @@ export const BEHIND_MAIN = fullPullRequest({
 // with the code `conflict`, and the row offers Resolve.
 const conflict = {
   code: 'conflict',
-  message: 'Merge conflict. Resolve it on the forge, then merge.',
+  message: 'Merge conflict',
+  next: 'Resolve it on the forge to unlock Merge',
+  reason: 'conflict',
 };
 
 export const CONFLICT = fullPullRequest({
