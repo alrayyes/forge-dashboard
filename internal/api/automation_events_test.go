@@ -70,14 +70,14 @@ func appHeldServer(t *testing.T, wrap ...func(*fakeConfiguredSource) dashboard.S
 	}
 	sink := &eventSink{}
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.ForgejoToken == "" {
+		if c.ForgejoURL == "" {
 			return nil
 		}
 
 		return []dashboard.Source{source}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoToken":"fj_secret"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://f.example"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Eventually(t, func() bool {

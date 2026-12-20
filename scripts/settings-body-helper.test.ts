@@ -6,7 +6,7 @@ import {
 
 test('a settings body is a user with nothing connected', () => {
   const body = settingsBody({});
-  expect(body.githubAppInstallationId).toBe(0);
+  expect(body.githubAppInstalled).toBe(false);
   expect(body.forgejoOAuthConfigured).toBe(false);
 });
 

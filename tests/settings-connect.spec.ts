@@ -512,42 +512,31 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   page,
 }) => {
   await answerSignIn(page);
-  // The installation ID is only editable on a server with a GitHub App.
-  const settings = await holdSettings(page, 'PUT', {
-    githubAppConfigured: true,
-  });
+  const settings = await holdSettings(page, 'PUT', {});
   await page.goto('/settings.html#connections');
   const token = page.locator('#github-token');
-  const installation = page.locator('#github-app-installation-id');
   const username = page.locator('#github-username');
   const address = page.locator('#forgejo-url');
-  const forgejoToken = page.locator('#forgejo-token');
   const forgejoUsername = page.locator('#forgejo-username');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-  await page.getByRole('button', { name: 'Advanced: installation ID' }).click();
   await token.fill('not-a-real-token');
   // Trimmed by the server, so its answer differs from what the field holds.
   await username.fill(' first ');
   await address.fill('https://git.example.com ');
-  await forgejoToken.fill('not-a-real-token');
   await forgejoUsername.fill(' first ');
   await page.locator('#save-connections-button').click();
   await expect.poll(() => settings.asked.length).toBe(1);
 
   await token.fill('typed-meanwhile');
-  await installation.fill('42');
   await username.fill('first-more');
   await address.fill('https://git.example.org');
-  await forgejoToken.fill('typed-meanwhile');
   await forgejoUsername.fill('first-more');
   settings.release();
   await expect(page.locator('#connections-status')).toContainText('Saved');
 
   await expect(token).toHaveValue('typed-meanwhile');
-  await expect(installation).toHaveValue('42');
   await expect(username).toHaveValue('first-more');
   await expect(address).toHaveValue('https://git.example.org');
-  await expect(forgejoToken).toHaveValue('typed-meanwhile');
   await expect(forgejoUsername).toHaveValue('first-more');
   await page.getByRole('button', { name: 'Connect GitHub' }).click();
   await expect(discards(page, 'Connections')).toBeVisible();
@@ -563,7 +552,6 @@ test('a value the server removed during a Save leaves the form', async ({
       githubUsername: 'octo-demo',
       forgejoUrl: 'https://git.example.com',
       forgejoUsername: 'octo-demo',
-      forgejoToken: 'not-a-real-token',
     },
   });
   expect(saved.ok()).toBe(true);
@@ -578,7 +566,6 @@ test('a value the server removed during a Save leaves the form', async ({
           githubUsername: '',
           forgejoUrl: '',
           forgejoUsername: '',
-          forgejoTokenSet: false,
         },
       });
     },
@@ -586,16 +573,14 @@ test('a value the server removed during a Save leaves the form', async ({
   await page.goto('/settings.html#connections');
   const username = page.locator('#github-username');
   await expect(username).toHaveValue('octo-demo');
-  await expect(page.locator('#forgejo-token-badge')).toBeVisible();
-  await page.locator('#forgejo-token').fill('not-a-real-token');
+  await page.locator('#github-token').fill('not-a-real-token');
   await page.locator('#save-connections-button').click();
   await expect(page.locator('#connections-status')).toHaveText('Saved.');
 
   await expect(username).toHaveValue('');
   await expect(page.locator('#forgejo-url')).toHaveValue('');
   await expect(page.locator('#forgejo-username')).toHaveValue('');
-  await expect(page.locator('#forgejo-token')).toHaveValue('');
-  await expect(page.locator('#forgejo-token-badge')).toBeHidden();
+  await expect(page.locator('#github-token')).toHaveValue('');
 });
 
 test('a disconnect leaves nothing unsaved behind', async ({ page }) => {
@@ -659,7 +644,6 @@ async function seedForgejo(page: Page) {
     data: {
       forgejoUrl: 'https://git.example.com',
       forgejoUsername: 'octo-demo',
-      forgejoToken: 'not-a-real-token',
     },
   });
   expect(saved.ok()).toBe(true);
@@ -711,7 +695,6 @@ test('disconnecting empties the form, and the last forge opens /setup with the w
     data: {
       forgejoUrl: 'https://git.example.com',
       forgejoUsername: 'octo-demo',
-      forgejoToken: 'not-a-real-token',
     },
   });
   expect(saved.ok()).toBe(true);
@@ -780,7 +763,6 @@ test('disconnecting empties the form, and the last forge opens /setup with the w
   expect(after).toMatchObject({
     forgejoUrl: '',
     forgejoUsername: '',
-    forgejoTokenSet: false,
   });
 
   await disconnect('GitHub');
@@ -872,7 +854,15 @@ test('with storage blocked the page stays on Settings and shows nothing as saved
       throw new DOMException('blocked', 'SecurityError');
     };
   });
-  await seedForgejo(page);
+  // A username beside it, so GitHub is still there once Forgejo is gone.
+  const seeded = await page.request.put('/api/v1/settings', {
+    data: {
+      githubUsername: 'octo-demo',
+      forgejoUrl: 'https://git.example.com',
+      forgejoUsername: 'octo-demo',
+    },
+  });
+  expect(seeded.ok()).toBe(true);
   await realSetupAnswer(page);
   let github = true;
   await page.route(
@@ -886,7 +876,7 @@ test('with storage blocked the page stays on Settings and shows nothing as saved
           githubOAuthConnected: github,
           githubTokenSet: github,
           githubAppConfigured: github,
-          forgejoSkippedAvatarHosts: real.forgejoTokenSet
+          forgejoSkippedAvatarHosts: real.forgejoUsername
             ? ['avatars.example.com']
             : [],
         },
@@ -902,17 +892,11 @@ test('with storage blocked the page stays on Settings and shows nothing as saved
   );
   await page.goto('/settings.html#connections');
 
-  const forgejoSaved = [
-    page.locator('#forgejo-token-badge'),
-    page.locator('#forgejo-token-saved'),
-    page.locator('#forgejo-avatar-skipped'),
-  ];
+  const forgejoSaved = [page.locator('#forgejo-avatar-skipped')];
   for (const shown of forgejoSaved) await expect(shown).toBeVisible();
   await disconnect(page, 'Forgejo');
   for (const shown of forgejoSaved) await expect(shown).toBeHidden();
 
-  const installation = page.locator('#github-app-installation-id');
-  await expect(installation).toBeEnabled();
   await expect(page.locator('#github-token-badge')).toBeVisible();
   await disconnect(page, 'GitHub');
 
@@ -920,7 +904,6 @@ test('with storage blocked the page stays on Settings and shows nothing as saved
   await expect(revokeWarning(page)).toBeVisible();
   await expect(page.locator('#github-token-badge')).toBeHidden();
   await expect(page.locator('#github-token-saved')).toBeHidden();
-  await expect(installation).toBeDisabled();
   await page.waitForLoadState('networkidle');
   await expect(page).toHaveURL(/\/settings\.html/);
 });
@@ -992,7 +975,6 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   ).toMatchObject({
     githubUsername: 'typed-not-saved',
     forgejoUrl: '',
-    forgejoTokenSet: false,
   });
 });
 
@@ -1008,7 +990,6 @@ test('what one disconnect reads also empties the other forge, so Save restores n
       githubUsername: 'octo-demo',
       forgejoUrl: 'https://git.example.com',
       forgejoUsername: 'octo-demo',
-      forgejoToken: 'not-a-real-token',
     },
   });
   expect(saved.ok()).toBe(true);
@@ -1362,268 +1343,6 @@ test('any dashboard page drops a note an install left behind', async ({
   expect(await note()).toBeNull();
 });
 
-// A sign-in that couldn't list the installations leaves the next setup read to
-// save them (#5315). The form sends the installation ID with every Save, so it
-// has to follow what that read saved, or the Save takes it away again.
-for (const when of [
-  'on Check again',
-  'while the page loads',
-  'before the first settings read answers',
-] as const) {
-  const early = when === 'before the first settings read answers';
-  test(`an installation a setup read saves ${when} survives the next Save`, async ({
-    page,
-  }) => {
-    const github = {
-      ...notInstalled.github,
-      installations: [],
-      installationsUnavailable: true,
-    };
-    let canList = early;
-    let reads = 0;
-    let installationId = 0;
-    let release = () => {};
-    const held = new Promise<void>((done) => {
-      release = done;
-    });
-    await page.route(
-      (url) => url.pathname === '/api/v1/setup',
-      async (route) => {
-        if (when === 'while the page loads') {
-          await held;
-          canList = true;
-        }
-        if (canList) installationId = 100;
-        await route.fulfill({
-          json: {
-            ...notInstalled,
-            github: canList
-              ? {
-                  ...github,
-                  installations: [
-                    {
-                      id: 100,
-                      accountLogin: 'octo-demo',
-                      saved: true,
-                      suspended: false,
-                    },
-                  ],
-                  installationsUnavailable: false,
-                }
-              : github,
-          },
-        });
-      },
-    );
-    let answered: Record<string, unknown> = {};
-    let sent: Record<string, unknown> | undefined;
-    await page.route(
-      (url) => url.pathname === '/api/v1/settings',
-      async (route) => {
-        if (route.request().method() === 'PUT') {
-          sent = route.request().postDataJSON();
-          return route.fulfill({ json: answered });
-        }
-        reads += 1;
-        const first = reads === 1;
-        const response = await route.fetch();
-        answered = {
-          ...(await response.json()),
-          githubOAuthConfigured: true,
-          githubOAuthConnected: true,
-          githubLogin: 'octo-demo',
-          githubAppConfigured: true,
-          // The first read left before the setup read saved anything.
-          githubAppInstallationId: early && first ? 0 : installationId,
-        };
-        const json = answered;
-        if (early && first) await held;
-        await route.fulfill({ json });
-      },
-    );
-
-    await page.goto(
-      '/settings.html?error=installations_unavailable&forge=github#connections',
-    );
-    const save = page.locator('#save-connections-button');
-    if (!early)
-      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-    const unsaved = page.locator('input[name="forgejoUsername"]');
-    await unsaved.fill('not-yet-saved');
-    if (when === 'on Check again') {
-      canList = true;
-      await page.getByRole('button', { name: 'Check again' }).click();
-    } else if (when === 'while the page loads') release();
-
-    if (early) {
-      await expect.poll(() => installationId).toBe(100);
-      await expect(save).toBeDisabled();
-      release();
-      await expect(save).toBeEnabled();
-    }
-    await expect(
-      page.locator('input[name="githubAppInstallationId"]'),
-    ).toHaveValue('100');
-    await expect(unsaved).toHaveValue('not-yet-saved');
-    await save.click();
-
-    await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
-    expect(sent?.forgejoUsername).toBe('not-yet-saved');
-  });
-}
-
-// A disconnect, and a Save that reads first, also read the setup again, and the
-// disconnect asks the setup gate, which reads it once more. Either read can be
-// the one that saves.
-for (const when of [
-  'after a disconnect',
-  'through the setup gate after a disconnect',
-  'after a disconnect that failed',
-  'at a Save that finds a change',
-] as const) {
-  test(`an installation saved ${when} survives the next Save`, async ({
-    page,
-  }) => {
-    await page.clock.install();
-    const atSave = when === 'at a Save that finds a change';
-    const lost = atSave || when === 'after a disconnect that failed';
-    // Which setup read, counted from the disconnect, is the first to save.
-    const saving = when === 'through the setup gate after a disconnect' ? 2 : 1;
-    let armed = false;
-    let reads = 0;
-    // Requests the routes are answering, and what the disconnect set going:
-    // the setup read it asks for, then the settings read that follows it.
-    let pending = 0;
-    const seen = { aborted: false, setup: 0, settings: 0 };
-    // The gate's read is held until the test has seen it arrive.
-    let gateArrived = false;
-    let letGateAnswer = () => {};
-    const gate = new Promise<void>((done) => {
-      letGateAnswer = done;
-    });
-    let installationId = 0;
-    let forgejo = true;
-    await page.route(
-      (url) => url.pathname === '/api/v1/setup',
-      async (route) => {
-        pending++;
-        try {
-          seen.setup += Number(seen.aborted);
-          if (armed && ++reads >= saving) installationId = 100;
-          // The gate's read is the slow one, so reading the settings before it
-          // answers would miss what it saved.
-          if (reads === 2) {
-            gateArrived = true;
-            await gate;
-          }
-          await route.fulfill({
-            json: {
-              ...notInstalled,
-              github: {
-                ...notInstalled.github,
-                installations: installationId
-                  ? [
-                      {
-                        id: 100,
-                        accountLogin: 'octo-demo',
-                        saved: true,
-                        suspended: false,
-                      },
-                    ]
-                  : [],
-                installationsUnavailable: !installationId,
-              },
-            },
-          });
-        } finally {
-          pending--;
-        }
-      },
-    );
-    let answered: Record<string, unknown> = {};
-    let sent: Record<string, unknown> | undefined;
-    await page.route(
-      (url) => url.pathname === '/api/v1/settings',
-      async (route) => {
-        if (route.request().method() === 'PUT') {
-          sent = route.request().postDataJSON();
-          return route.fulfill({ json: answered });
-        }
-        pending++;
-        try {
-          seen.settings += Math.min(seen.setup, 1);
-          const response = await route.fetch();
-          answered = {
-            ...(await response.json()),
-            githubOAuthConfigured: true,
-            githubOAuthConnected: true,
-            githubLogin: 'octo-demo',
-            githubAppConfigured: true,
-            githubAppInstallationId: installationId,
-            forgejoUrl: forgejo ? 'https://git.example.com' : '',
-            forgejoUsername: forgejo ? 'octo-demo' : '',
-            forgejoTokenSet: forgejo,
-          };
-          await route.fulfill({ json: answered });
-        } finally {
-          pending--;
-        }
-      },
-    );
-    await page.route(
-      (url) => url.pathname === '/api/v1/connections/forgejo',
-      (route) => {
-        seen.aborted = true;
-        if (lost) {
-          armed = !atSave;
-          return route.abort();
-        }
-        armed = true;
-        forgejo = false;
-        return route.fulfill({ status: 204 });
-      },
-    );
-
-    await page.goto('/settings.html#connections');
-    const save = page.locator('#save-connections-button');
-    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-    await page.waitForLoadState('networkidle');
-    await disconnect(page, 'Forgejo');
-    if (atSave) {
-      await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
-      // The failed disconnect asks for the setup, then reads the settings. The
-      // server only gets to the disconnect once that read has been answered,
-      // or it would be the one that finds the change, not the Save.
-      await expect.poll(() => seen.settings > 0 && pending === 0).toBe(true);
-      // The server gets to the disconnect after all.
-      forgejo = false;
-      armed = true;
-      await page.locator('#forgejo-username').fill('typed-meanwhile');
-      await save.click();
-      await expect(page.locator('#connections-status')).toContainText(
-        'changed on the server',
-      );
-    }
-    // Both the setup read after the disconnect and the Save's own wait here.
-    const answerGate = async () => {
-      await expect.poll(() => gateArrived).toBe(true);
-      letGateAnswer();
-    };
-    if (atSave || when !== 'after a disconnect that failed') await answerGate();
-
-    await expect(
-      page.locator('input[name="githubAppInstallationId"]'),
-    ).toHaveValue('100');
-    await page.locator('#forgejo-username').fill('typed-meanwhile');
-    await save.click();
-    // The Save's own setup read is the one held, here.
-    if (!atSave && when === 'after a disconnect that failed')
-      await answerGate();
-
-    await expect.poll(() => sent?.githubAppInstallationId).toBe(100);
-  });
-}
-
 // The settings read that follows a setup read changes nothing the Save refused,
 // so what the server said about a field stays beside it.
 test('a refused field keeps its error through Check again', async ({
@@ -1675,88 +1394,3 @@ test('a refused field keeps its error through Check again', async ({
 
   await expect(refused).toBeVisible();
 });
-
-// What a followed setup read brought in is the server's, so a sign-in doesn't
-// ask about it. What was typed meanwhile still counts as unsaved.
-for (const when of [
-  'on Check again',
-  'before the first settings read answers',
-] as const) {
-  test(`an installation a setup read saves ${when} isn't an unsaved change`, async ({
-    page,
-  }) => {
-    const early = when === 'before the first settings read answers';
-    let canList = early;
-    let installationId = 0;
-    await page.route(
-      (url) => url.pathname === '/api/v1/setup',
-      (route) => {
-        if (canList) installationId = 100;
-        return route.fulfill({
-          json: {
-            ...notInstalled,
-            github: {
-              ...notInstalled.github,
-              installations: canList
-                ? [
-                    {
-                      id: 100,
-                      accountLogin: 'octo-demo',
-                      saved: true,
-                      suspended: false,
-                    },
-                  ]
-                : [],
-              installationsUnavailable: !canList,
-            },
-          },
-        });
-      },
-    );
-    let reads = 0;
-    let release = () => {};
-    const held = new Promise<void>((done) => {
-      release = done;
-    });
-    await page.route(
-      (url) => url.pathname === '/api/v1/settings',
-      async (route) => {
-        reads += 1;
-        const first = reads === 1;
-        const response = await route.fetch();
-        const json = {
-          ...(await response.json()),
-          githubOAuthConfigured: true,
-          githubOAuthConnected: true,
-          githubLogin: 'octo-demo',
-          githubAppConfigured: true,
-          githubAppInstallationId: early && first ? 0 : installationId,
-        };
-        if (early && first) await held;
-        await route.fulfill({ json });
-      },
-    );
-
-    await page.goto('/settings.html#behaviour');
-    // Filled in by the page's own script, so typing from here on is kept.
-    await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
-    await page.locator('#ignored-pattern').fill('^Weekly');
-    if (early) {
-      await expect.poll(() => installationId).toBe(100);
-      release();
-    }
-    await page.goto('/settings.html#connections');
-    if (!early) {
-      await page.waitForLoadState('networkidle');
-      canList = true;
-      await page.getByRole('button', { name: 'Check again' }).click();
-    }
-    await expect(
-      page.locator('input[name="githubAppInstallationId"]'),
-    ).toHaveValue('100');
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'Sign in again to GitHub' }).click();
-
-    await expect(discards(page, 'Behaviour')).toBeVisible();
-  });
-}

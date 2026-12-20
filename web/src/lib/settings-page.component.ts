@@ -314,10 +314,10 @@ for (const scheme of SCHEMES) {
             [],
           );
         }
-        // Show on each forge's token field, Copy on the MCP address
+        // Show on the GitHub token field, Copy on the MCP address
         // and on the new-token field.
-        expect(checked).toBeGreaterThanOrEqual(4);
-        expect(toggles).toBeGreaterThanOrEqual(2);
+        expect(checked).toBeGreaterThanOrEqual(3);
+        expect(toggles).toBeGreaterThanOrEqual(1);
         expect(sawReveal).toBe(true);
       });
     }
@@ -498,7 +498,7 @@ for (const scheme of SCHEMES) {
 
 // --- The token field's saved hint ----------------------------------------
 
-// The self-hosted forge's token input carried "Leave blank to keep the saved token" only as its
+// The token input carried "Leave blank to keep the saved token" only as its
 // placeholder: clipped at 320px, gone on focus, and shown with no token saved.
 // A saved token gets a permanent helper line tied to the input and a short
 // placeholder; none gets neither claim (#3372). Moved from
@@ -507,7 +507,7 @@ const HINT = FIXTURE.tokenHint;
 for (const saved of [true, false]) {
   for (const width of [320, 390, 1280]) {
     for (const scheme of SCHEMES) {
-      test(`${saved ? 'a saved' : 'no saved'} forge token at ${width}px, ${scheme}`, async () => {
+      test(`${saved ? 'a saved' : 'no saved'} GitHub token at ${width}px, ${scheme}`, async () => {
         await open({
           width,
           scheme,

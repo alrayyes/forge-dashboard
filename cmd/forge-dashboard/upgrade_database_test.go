@@ -64,7 +64,11 @@ func TestOpenUpgradedDatabase_OldDatabase_IsReadableThroughTheStoresAfterwards(t
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "ghp_owner", got.GitHubToken, "the sealed token still opens")
-	assert.Equal(t, "fj_owner", got.ForgejoToken)
+	for _, column := range []string{"forgejo_token", "github_app_installation_id"} {
+		var n int
+		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info('settings') WHERE name = ?`, column).Scan(&n))
+		assert.Zero(t, n, "%s is deleted", column)
+	}
 	assert.Equal(t, "hook-token", got.WebhookToken, "the installed hook keeps its URL")
 	assert.Equal(t, "hook-secret", got.WebhookSecret)
 	secret, err := store.WebhookSecretFor(t.Context(), "hook-token")

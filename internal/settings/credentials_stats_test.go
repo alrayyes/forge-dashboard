@@ -11,15 +11,15 @@ import (
 func TestCredentials_StatsCredentials(t *testing.T) {
 	t.Parallel()
 
-	t.Run("a token and an app installation on GitHub, a token on Forgejo", func(t *testing.T) {
+	t.Run("a token and an app installation on GitHub, an account on Forgejo", func(t *testing.T) {
 		t.Parallel()
 
-		c := settings.Credentials{GitHubToken: "ghp_secret", GitHubAppInstallationID: 7, ForgejoURL: "https://git.example", ForgejoToken: "fj_secret"}
+		c := settings.Credentials{GitHubToken: "ghp_secret", GitHubAppInstallationIDs: []int64{7}, ForgejoURL: "https://git.example", ForgejoUsername: "alice"}
 
 		assert.ElementsMatch(t, []apistats.CredentialRef{
 			{Forge: "github", Credential: apistats.AppCredential(7)},
 			{Forge: "github", Credential: apistats.TokenCredential("ghp_secret")},
-			{Forge: "forgejo", Credential: apistats.TokenCredential("fj_secret")},
+			{Forge: "forgejo", Credential: apistats.AccountCredential("alice")},
 		}, c.StatsCredentials())
 	})
 
@@ -40,7 +40,7 @@ func TestCredentials_StatsCredentials(t *testing.T) {
 	t.Run("no label carries a secret", func(t *testing.T) {
 		t.Parallel()
 
-		for _, ref := range (settings.Credentials{GitHubToken: "ghp_secret", ForgejoURL: "https://x", ForgejoToken: "fj_secret"}).StatsCredentials() {
+		for _, ref := range (settings.Credentials{GitHubToken: "ghp_secret", ForgejoURL: "https://x"}).StatsCredentials() {
 			assert.NotContains(t, ref.Credential, "secret")
 		}
 	})

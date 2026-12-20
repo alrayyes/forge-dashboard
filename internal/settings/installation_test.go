@@ -62,53 +62,7 @@ func TestStore_Get_ReadsTheAppInstallationFromTheFirstEnabledRow(t *testing.T) {
 	c, err := store.Get(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, int64(77), c.GitHubAppInstallationID)
-}
-
-func TestStore_Set_AnInstallationID_BecomesTheFirstRow(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 42}))
-
-	got, err := store.Installations(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, got, 1)
-	assert.Equal(t, int64(42), got[0].ID)
-}
-
-func TestStore_Set_ReplacingTheInstallationID_SwapsTheFirstRowAndKeepsTheOthers(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 42}))
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 8, AccountLogin: "acme"}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 43}))
-
-	got, err := store.Installations(t.Context())
-
-	require.NoError(t, err)
-	ids := make([]int64, 0, len(got))
-	for _, in := range got {
-		ids = append(ids, in.ID)
-	}
-	assert.ElementsMatch(t, []int64{8, 43}, ids)
-}
-
-func TestStore_Set_ClearingTheInstallationID_RemovesTheFirstRowOnly(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 42}))
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 8, AccountLogin: "acme"}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 0}))
-
-	got, err := store.Installations(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, got, 1)
-	assert.Equal(t, int64(8), got[0].ID)
+	assert.Equal(t, []int64{77}, c.GitHubAppInstallationIDs)
 }
 
 func TestMigrateInstallations_CopiesTheSavedIDInAsTheFirstRowAfterABackup(t *testing.T) {
@@ -166,41 +120,6 @@ func TestMigrateInstallations_AnAlreadyMigratedDatabase_IsNotCopiedAgain(t *test
 	assert.Equal(t, 1, scalar[int](t, db, `SELECT count(*) FROM github_app_installations`))
 }
 
-func TestStore_Set_AnIDThatIsAlreadyALaterRow_KeepsItsAccountAndStatusAndBecomesFirst(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 100}))
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 200, AccountLogin: "acme"}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 200}))
-
-	got, err := store.Installations(t.Context())
-
-	require.NoError(t, err)
-	require.NotEmpty(t, got)
-	assert.Equal(t, int64(200), got[0].ID)
-	assert.Equal(t, "acme", got[0].AccountLogin)
-	assert.Equal(t, settings.InstallationConnected, got[0].Status)
-
-	c, err := store.Get(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, int64(200), c.GitHubAppInstallationID)
-}
-
-func TestStore_Set_ANewID_BecomesTheFirstRead(t *testing.T) {
-	t.Parallel()
-
-	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 42}))
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 8, AccountLogin: "acme"}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 43}))
-
-	c, err := store.Get(t.Context())
-
-	require.NoError(t, err)
-	assert.Equal(t, int64(43), c.GitHubAppInstallationID)
-}
-
 func TestMigrateInstallations_ATableThatAlreadyHasRows_KeepsThem(t *testing.T) {
 	db, path := openMigrationDB(t)
 	seedOldShape(t, db)
@@ -228,7 +147,6 @@ func TestStore_Get_ListsEveryEnabledInstallationInOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []int64{77, 5}, c.GitHubAppInstallationIDs)
-	assert.Equal(t, int64(77), c.GitHubAppInstallationID, "the single ID stays the first one")
 }
 
 func TestStore_Get_NoInstallations_ListsNone(t *testing.T) {
@@ -241,20 +159,6 @@ func TestStore_Get_NoInstallations_ListsNone(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, c.GitHubAppInstallationIDs)
-}
-
-func TestStore_Get_ASavedIDWithNoTableRows_IsTheOnlyListedInstallation(t *testing.T) {
-	t.Parallel()
-
-	store, db := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
-	_, err := db.ExecContext(t.Context(), `DELETE FROM github_app_installations`)
-	require.NoError(t, err)
-
-	c, err := store.Get(t.Context())
-
-	require.NoError(t, err)
-	assert.Equal(t, []int64{9}, c.GitHubAppInstallationIDs)
 }
 
 // An installation can arrive before any settings are saved, and Get is what the

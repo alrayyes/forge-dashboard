@@ -60,7 +60,6 @@ func TestSettingsGet_NothingSavedYet_ReturnsAllUnset(t *testing.T) {
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(resp, &got))
 	assert.False(t, got.GitHubTokenSet)
-	assert.False(t, got.ForgejoTokenSet)
 	assert.Empty(t, got.GitHubUsername)
 }
 
@@ -71,7 +70,7 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
 	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"githubToken":"ghp_secret","githubUsername":"ryan","forgejoUrl":"https://git.example.com","forgejoToken":"fj_secret","forgejoUsername":"ryan"}`,
+		`{"githubToken":"ghp_secret","githubUsername":"ryan","forgejoUrl":"https://git.example.com","forgejoUsername":"ryan"}`,
 		sessionCookie)
 	defer func() { _ = putResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
@@ -79,7 +78,6 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	body, err := io.ReadAll(putResp.Body)
 	require.NoError(t, err)
 	assert.NotContains(t, string(body), "ghp_secret", "the response to a settings save must never echo the token back")
-	assert.NotContains(t, string(body), "fj_secret")
 
 	getResp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/settings", "", sessionCookie)
 	defer func() { _ = getResp.Body.Close() }()
@@ -89,7 +87,6 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	assert.True(t, got.GitHubTokenSet)
 	assert.Equal(t, "ryan", got.GitHubUsername)
 	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
-	assert.True(t, got.ForgejoTokenSet)
 }
 
 func TestThemeGet_NothingSavedYet_ReturnsEmptyMeaningSystem(t *testing.T) {
@@ -398,8 +395,7 @@ func TestSettingsPut_DoesNotDisturbAlreadyGeneratedWebhookCredentials(t *testing
 }
 
 // newTestServerWithGitHubAppConfigured is newTestServer with
-// Deps.GitHubAppConfigured set — for the #620 tests that need a server
-// where a saved githubAppInstallationId is actually allowed to work.
+// Deps.GitHubAppConfigured set.
 func newTestServerWithGitHubAppConfigured(t *testing.T) *httptest.Server {
 	t.Helper()
 
@@ -473,72 +469,6 @@ func TestSettingsGet_ReportsGitHubAppConfigured_WhenServerHasOneConfigured(t *te
 	assert.True(t, got.GitHubAppConfigured)
 }
 
-func TestSettingsPut_GitHubAppInstallationIdWithoutServerAppConfigured_Rejected(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":42}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
-func TestSettingsPut_GitHubAppInstallationIdWithServerAppConfigured_Accepted(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServerWithGitHubAppConfigured(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":42}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusOK, resp.StatusCode)
-}
-
-func TestSettingsPut_GitHubAppInstallationIdWithServerAppConfigured_RoundTrips(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServerWithGitHubAppConfigured(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":42}`, sessionCookie)
-	_ = putResp.Body.Close()
-	require.Equal(t, http.StatusOK, putResp.StatusCode)
-
-	getResp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/settings", "", sessionCookie)
-	defer func() { _ = getResp.Body.Close() }()
-
-	var got api.SettingsResponse
-	require.NoError(t, readJSON(getResp, &got))
-	assert.EqualValues(t, 42, got.GitHubAppInstallationID)
-}
-
-func TestSettingsPut_NegativeGitHubAppInstallationId_Rejected(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServerWithGitHubAppConfigured(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":-1}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
-func TestSettingsPut_ForgejoTokenWithoutURL_Rejected(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoToken":"fj_secret"}`, sessionCookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
 func TestSettingsPut_ForgejoUsernameWithoutURL_Rejected(t *testing.T) {
 	t.Parallel()
 
@@ -551,7 +481,7 @@ func TestSettingsPut_ForgejoUsernameWithoutURL_Rejected(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
-func TestSettingsPut_ForgejoURLAlongsideTokenOrUsername_Accepted(t *testing.T) {
+func TestSettingsPut_ForgejoURLAlongsideAUsername_Accepted(t *testing.T) {
 	t.Parallel()
 
 	srv := newTestServer(t)
@@ -562,27 +492,6 @@ func TestSettingsPut_ForgejoURLAlongsideTokenOrUsername_Accepted(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
-}
-
-func TestSettingsPut_ClearingForgejoURLWhileATokenIsAlreadySaved_Rejected(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-
-	first := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"forgejoUrl":"https://git.example.com","forgejoToken":"fj_secret"}`, sessionCookie)
-	_ = first.Body.Close()
-	require.Equal(t, http.StatusOK, first.StatusCode)
-
-	// The token field is blank here too, but that means "keep the saved
-	// token" (see settingsPutRequest's doc comment) — so this still leaves
-	// a Forgejo token on file with no URL to use it against, and should be
-	// refused the same as never having set a URL at all.
-	second := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":""}`, sessionCookie)
-	defer func() { _ = second.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, second.StatusCode)
 }
 
 func TestSettingsPut_BlankTokenField_KeepsThePreviouslySavedToken(t *testing.T) {
@@ -618,11 +527,7 @@ func TestSettingsPut_Rejections_NameTheField(t *testing.T) {
 		body  string
 		field string
 	}{
-		{"a Forgejo token with no URL", `{"forgejoToken":"fj_secret"}`, "forgejoUrl"},
 		{"a Forgejo username with no URL", `{"forgejoUsername":"ryan"}`, "forgejoUrl"},
-		{"a negative installation ID", `{"githubAppInstallationId":-1}`, "githubAppInstallationId"},
-		{"an installation ID on a server with no GitHub App", `{"githubAppInstallationId":123}`, "githubAppInstallationId"},
-		{"an installation ID that isn't a number", `{"githubAppInstallationId":"abc"}`, "githubAppInstallationId"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -651,12 +556,12 @@ func TestSettingsPut_WrongTypeMessageIsPlainWords(t *testing.T) {
 	srv := newTestServer(t)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubAppInstallationId":"abc"}`, sessionCookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"hideDependencyDashboard":"abc"}`, sessionCookie)
 	defer func() { _ = resp.Body.Close() }()
 
 	var body map[string]string
 	require.NoError(t, readJSON(resp, &body))
-	assert.Equal(t, "githubAppInstallationId must be a whole number", body["error"])
+	assert.Equal(t, "hideDependencyDashboard must be true or false", body["error"])
 }
 
 // putSettings sends body to PUT /api/v1/settings and answers the status and the

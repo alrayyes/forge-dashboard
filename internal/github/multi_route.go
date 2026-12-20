@@ -438,6 +438,24 @@ func (m *Multi) GetReleaseDetails(ctx context.Context, owner, name, tag string) 
 	return t.GetReleaseDetails(ctx, owner, name, tag)
 }
 
+// ReadsReleases says every installation can list releases.
+func (m *Multi) ReadsReleases() bool { return true }
+
+// ListReleases implements dashboard.ReleaseLister.
+func (m *Multi) ListReleases(ctx context.Context, owner, name string) ([]dashboard.PublishedRelease, error) {
+	t, err := routeTo[releaseLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListReleases(ctx, owner, name)
+}
+
+// releaseLister is an installation's source that can list releases.
+type releaseLister interface {
+	ListReleases(ctx context.Context, owner, name string) ([]dashboard.PublishedRelease, error)
+}
+
 // DeletePullRequestBranch implements dashboard.PullRequestBranchDeleter.
 func (m *Multi) DeletePullRequestBranch(ctx context.Context, owner, name string, number int) dashboard.BranchDeletion {
 	t, err := routeWrite[dashboard.PullRequestBranchDeleter](m, owner, name)

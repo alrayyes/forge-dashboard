@@ -9,8 +9,8 @@ DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 
 Then open `http://localhost:8080`, register a passkey — `RP_ID`/
 `RP_ORIGIN` default to `localhost`/`http://localhost:8080`, which matches
-this local run with nothing extra to set — and add your GitHub/Forgejo
-credentials from the Settings page.
+this local run with nothing extra to set — and connect GitHub or
+Forgejo from the Settings page.
 
 ## Docker
 
@@ -192,6 +192,12 @@ twice its 128 MiB floor, and leaves the room real bodies and check lists need,
 so it stands.
 
 ## Before you upgrade
+
+Pasted forge credentials are gone. The upgrade deletes the stored Forgejo token
+and any installation that came from a pasted GitHub installation ID. A saved
+GitHub token is kept, but it no longer reads anything and only posts Dependabot
+commands. If you connected with a pasted Forgejo token, GitHub token or
+installation ID, sign in under Settings, Connections after upgrading.
 
 An instance has one owner. The first start after upgrading from a version that
 allowed several users keeps the oldest user who has a passkey and deletes every

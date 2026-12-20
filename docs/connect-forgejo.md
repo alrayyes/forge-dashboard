@@ -1,7 +1,7 @@
 # Connect Forgejo
 
 Open **Settings**, then **Connections**. The Forgejo card needs the address of
-your instance, then one of three ways in.
+your instance, then one of two ways in.
 
 ## Link your account
 
@@ -11,26 +11,16 @@ your instance, then one of three ways in.
    Forgejo**.
 
 Where the deployment has its own Forgejo client, leave the Client ID empty. The
-access token renews itself, is stored encrypted, and wins over a pasted token
-while the account is linked.
+access token renews itself and is stored encrypted.
 
 While an account is connected, **Instance URL** is read-only. Disconnect to use
 another instance, or sign in to another instance to move the link there, as
 described in [Move to another Forgejo instance](move-to-another-forgejo-instance.md).
-A pasted token saved for a different instance is cleared when you link, since it
-was issued for another host.
-
-## Token
-
-Generate one under Settings, then Applications, then **Generate New Token** on
-your Forgejo. The field's own hint lists every scope. The easy one to miss is
-`read:user`. Without it, repository discovery is refused with a 403.
 
 ## Username only
 
-Leave the token blank with the instance address set. You see that account's
-public repositories on that instance, with no credential. A token wins over a
-username if you set both, and a blank token field on save keeps the saved one.
+Save the instance address and your username, without linking. You see that account's
+public repositories on that instance, with no credential.
 
 ## Sign in again
 

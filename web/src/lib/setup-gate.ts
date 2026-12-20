@@ -57,11 +57,9 @@ export async function boardNeedsSetup(
     if (!settings.ok) return false;
     const s = (await settings.json()) as Unchecked<'SettingsResponse'>;
     return !(
-      s.githubTokenSet === true ||
-      s.forgejoTokenSet === true ||
       nonEmpty(s.githubUsername) ||
       nonEmpty(s.forgejoUsername) ||
-      Number(s.githubAppInstallationId) > 0
+      s.githubAppInstalled === true
     );
   } catch {
     return false;

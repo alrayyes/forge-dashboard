@@ -250,7 +250,7 @@ func TestQueuedActions_BotRebaseOfADependabotPullRequestOnForgejo_Answers409Unsu
 		}},
 	}
 	url, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
-	saved := doJSON(t, http.MethodPut, url+"/api/v1/settings", `{"forgejoUrl":"https://forge.example","forgejoToken":"t"}`, cookie)
+	saved := doJSON(t, http.MethodPut, url+"/api/v1/settings", `{"forgejoUrl":"https://forge.example"}`, cookie)
 	_ = saved.Body.Close()
 	require.Equal(t, http.StatusOK, saved.StatusCode)
 	require.Eventually(t, func() bool {

@@ -19,13 +19,12 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUsername: '',
   forgejoUrl: '',
-  forgejoTokenSet: false,
 } as unknown as Schema<'SettingsResponse'>;
 
 let restore = () => {};
@@ -38,10 +37,7 @@ const base = {
   githubToken: '',
   githubTokenShown: false,
   githubUsername: '',
-  githubAppInstallationId: '',
   forgejoUrl: '',
-  forgejoToken: '',
-  forgejoTokenShown: false,
   forgejoUsername: '',
   savedSettings: null,
   setupFacts: null,
@@ -54,8 +50,6 @@ const base = {
   },
   listedBefore: null,
   githubTokenSet: false,
-  githubAppConfigured: false,
-  forgejoTokenSet: false,
   skippedAvatarHostList: [] as string[],
   fieldErrors: {} as Record<string, string>,
   saving: false,
@@ -69,7 +63,7 @@ const base = {
   ondisconnected: () => {},
 };
 
-test('shows a card for each forge with its token and username fields', async () => {
+test("asks for one token, GitHub's, beside the username fields", async () => {
   await render(ConnectionsCards, base);
   await expect
     .element(page.getByRole('heading', { name: 'GitHub', level: 2 }))
@@ -81,7 +75,12 @@ test('shows a card for each forge with its token and username fields', async () 
   await expect
     .element(page.getByLabelText(/^Personal access token/))
     .toBeVisible();
-  await expect.element(page.getByLabelText(/^API token/)).toBeVisible();
+  await expect
+    .element(page.getByLabelText(/^API token/))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByLabelText(/installation ID/))
+    .not.toBeInTheDocument();
 });
 
 test('keeps a token masked until the person asks to see it', async () => {
@@ -101,7 +100,6 @@ test('says a saved token is kept, and offers to leave the field blank', async ()
   await render(ConnectionsCards, {
     ...base,
     githubTokenSet: true,
-    forgejoTokenSet: true,
   });
   await expect
     .element(page.getByText('Token saved. Leave blank to keep it.').first())
@@ -122,39 +120,6 @@ test('flags a field the server refused and shows the refusal', async () => {
     .element(url)
     .toHaveAttribute('aria-describedby', 'forgejo-url-hint forgejo-url-error');
   await expect.element(page.getByText('Not a URL')).toBeVisible();
-});
-
-test('shows the App installation field only when the App is configured', async () => {
-  const { rerender } = await render(ConnectionsCards, base);
-  await expect
-    .element(page.getByLabelText(/GitHub App installation ID/))
-    .not.toBeVisible();
-  await rerender({ ...base, githubAppConfigured: true });
-  await userEvent.click(
-    page.getByRole('button', { name: 'Advanced: installation ID' }),
-  );
-  await expect
-    .element(page.getByLabelText(/GitHub App installation ID/))
-    .toBeVisible();
-});
-
-test('points the token help at the typed instance, and waits until there is one', async () => {
-  const { rerender } = await render(ConnectionsCards, base);
-  await page
-    .elementLocator(
-      document.getElementById('forgejo-token-hint-toggle') as HTMLElement,
-    )
-    .click();
-  await expect
-    .element(page.getByText('(fill in the instance URL above first)'))
-    .toBeVisible();
-  await rerender({ ...base, forgejoUrl: 'git.example.com/' });
-  await expect
-    .element(page.getByRole('link', { name: /token settings/ }))
-    .toHaveAttribute(
-      'href',
-      'https://git.example.com/user/settings/applications',
-    );
 });
 
 test('locks the instance URL while Forgejo sign-in is connected', async () => {
@@ -196,10 +161,7 @@ function bound(initial: Record<string, string | boolean> = {}) {
     githubToken: '',
     githubTokenShown: false,
     githubUsername: '',
-    githubAppInstallationId: '',
     forgejoUrl: '',
-    forgejoToken: '',
-    forgejoTokenShown: false,
     forgejoUsername: '',
     ...initial,
   };
@@ -218,29 +180,18 @@ function bound(initial: Record<string, string | boolean> = {}) {
 
 test('writes what is typed back to the page, field by field', async () => {
   const { props, values } = bound();
-  props.githubAppConfigured = true;
   await render(ConnectionsCards, props);
-  await userEvent.click(
-    page.getByRole('button', { name: 'Advanced: installation ID' }),
-  );
   await userEvent.fill(
     page.getByLabelText(/^Personal access token/),
     'ghp_demo',
   );
-  await userEvent.fill(
-    page.getByLabelText(/^GitHub App installation ID/),
-    '1234',
-  );
   await userEvent.fill(page.getByLabelText(/^Username/).first(), 'octo-demo');
   await userEvent.fill(page.getByLabelText('Instance URL'), 'git.example.com');
-  await userEvent.fill(page.getByLabelText(/^API token/), 'fj-demo');
   await userEvent.fill(page.getByLabelText(/^Username/).nth(1), 'fj-demo');
   expect(values).toMatchObject({
     githubToken: 'ghp_demo',
-    githubAppInstallationId: '1234',
     githubUsername: 'octo-demo',
     forgejoUrl: 'git.example.com',
-    forgejoToken: 'fj-demo',
     forgejoUsername: 'fj-demo',
   });
 });
@@ -268,16 +219,13 @@ test('reports each Show and Hide press to the page', async () => {
   await expect.element(github).toHaveAttribute('aria-pressed', 'false');
   await userEvent.click(github);
   expect(values.githubTokenShown).toBe(true);
-  await userEvent.click(page.getByRole('button', { name: 'Show API token' }));
-  expect(values.forgejoTokenShown).toBe(true);
 });
 
 test('hides the Configured badge until a token is saved', async () => {
   const { rerender } = await render(ConnectionsCards, base);
   await expect.element(page.getByText('Configured').first()).not.toBeVisible();
-  await rerender({ ...base, githubTokenSet: true, forgejoTokenSet: true });
+  await rerender({ ...base, githubTokenSet: true });
   await expect.element(page.getByText('Configured').first()).toBeVisible();
-  await expect.element(page.getByText('Configured').nth(1)).toBeVisible();
 });
 
 test('ties each field to its hint, the refusal when there is one, and the avatar note', async () => {
@@ -427,144 +375,4 @@ test('Forgejo: tells the page when a sign-in form holds something typed', async 
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(false);
   await page.getByLabelText(/^Client ID/).fill('demo-client');
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(true);
-});
-
-// The saved-token note beside the step list (#7358).
-const signedIn = {
-  ...settings,
-  githubOAuthConfigured: true,
-  githubOAuthConnected: true,
-  githubLogin: 'octo-demo',
-  githubTokenSet: true,
-} as unknown as Schema<'SettingsResponse'>;
-
-const github = (installations: object[]) =>
-  ({
-    github: {
-      configured: true,
-      installUrl: 'https://github.com/apps/demo/installations/new',
-      account: '',
-      installations,
-      installationsUnavailable: false,
-    },
-    forgejo: {
-      redirectUri:
-        'https://board.example.com/api/v1/connections/forgejo/callback',
-      scopes: ['write:repository', 'read:user'],
-      instanceUrl: '',
-      linked: false,
-      account: '',
-      repositoryCount: 0,
-      reachable: true,
-      choices: null,
-    },
-  }) as never;
-
-const tokenNote =
-  /A token is saved, but it isn't in use while you're signed in with GitHub\./;
-
-test('says a saved token is not in use while signed in and the app is not installed', async () => {
-  await render(ConnectionsCards, {
-    ...base,
-    githubTokenSet: true,
-    savedSettings: signedIn,
-    setupFacts: github([]),
-  });
-  await expect.element(page.getByText(tokenNote)).toBeVisible();
-  // The note only: the card's other controls sit on the page background here,
-  // not on the card surface they have in Settings.
-  const result = await axe.run(page.getByText(tokenNote).element(), {
-    runOnly: { type: 'tag', values: AXE_TAGS },
-  });
-  expect(result.violations).toEqual([]);
-});
-
-test('says nothing about a saved token that is in use', async () => {
-  const installed = [
-    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
-  ];
-  const cases = [
-    { savedSettings: signedIn, setupFacts: github(installed) },
-    {
-      savedSettings: { ...signedIn, githubOAuthConnected: false },
-      setupFacts: github([]),
-    },
-    { savedSettings: signedIn, setupFacts: null },
-  ];
-  const noToken = {
-    githubTokenSet: false,
-    savedSettings: { ...signedIn, githubTokenSet: false },
-    setupFacts: github([]),
-  };
-  for (const over of [...cases, noToken]) {
-    const { unmount } = await render(ConnectionsCards, {
-      ...base,
-      githubTokenSet: true,
-      ...over,
-    });
-    await expect
-      .element(
-        page.getByRole('heading', { name: 'Or use a personal access token' }),
-      )
-      .toBeVisible();
-    await expect.element(page.getByText(tokenNote)).not.toBeInTheDocument();
-    unmount();
-  }
-});
-
-// The installation ID sits behind a disclosure (#7358).
-const advanced = () =>
-  page.getByRole('button', { name: 'Advanced: installation ID' });
-const idField = () =>
-  page.getByLabelText('GitHub App installation ID (optional)');
-const idHint =
-  "Only needed when GitHub sign-in isn't set up on this server. Signing in finds your installations by itself, and an ID here is used only when none were found.";
-const withApp = { ...base, githubAppConfigured: true };
-
-test('the installation ID is closed behind Advanced while sign-in is set up and none is saved', async () => {
-  await render(ConnectionsCards, {
-    ...withApp,
-    savedSettings: signedIn,
-  });
-  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'false');
-  await expect.element(idField()).not.toBeVisible();
-
-  await userEvent.click(advanced());
-  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
-  await expect.element(idField()).toBeVisible();
-  await expect.element(page.getByText(idHint)).toBeVisible();
-});
-
-test('the installation ID is open when a value is saved', async () => {
-  await render(ConnectionsCards, {
-    ...withApp,
-    savedSettings: { ...signedIn, githubAppInstallationId: 12345678 },
-  });
-  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
-  await expect.element(idField()).toBeVisible();
-});
-
-test('the installation ID is open when sign-in with GitHub is not set up', async () => {
-  await render(ConnectionsCards, {
-    ...withApp,
-    savedSettings: { ...signedIn, githubOAuthConfigured: false },
-  });
-  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
-  await expect.element(idField()).toBeVisible();
-});
-
-test('the installation ID is open when the server refused it', async () => {
-  await render(ConnectionsCards, {
-    ...withApp,
-    savedSettings: signedIn,
-    fieldErrors: { githubAppInstallationId: 'Not a number' },
-  });
-  await expect.element(page.getByText('Not a number')).toBeVisible();
-});
-
-test('opening the installation ID by hand stays open when the settings load later', async () => {
-  const { rerender } = await render(ConnectionsCards, withApp);
-  await userEvent.click(advanced());
-  await rerender({ ...withApp, savedSettings: signedIn });
-  await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
 });

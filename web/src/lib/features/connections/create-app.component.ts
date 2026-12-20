@@ -185,7 +185,9 @@ test('Enter in the organization field creates the app and never submits the page
     }),
   );
 
-  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  // Wait for the leaving too: after the test, submit() is the real one again.
+  await vi.waitFor(() => expect(submitted).toHaveLength(1));
+  expect(posts).toHaveLength(1);
   document.removeEventListener('submit', onsubmit);
   expect(onsubmit).not.toHaveBeenCalled();
 });
@@ -230,7 +232,8 @@ test('Enter on a radio or the instant updates box creates the app and does not s
   const onradio = enter();
   radio.element().dispatchEvent(onradio);
   expect(onradio.defaultPrevented).toBe(true);
-  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  await vi.waitFor(() => expect(submitted).toHaveLength(1));
+  expect(posts).toHaveLength(1);
 
   const box = screen.getByRole('checkbox', { name: /Instant updates/ });
   const onbox = enter();

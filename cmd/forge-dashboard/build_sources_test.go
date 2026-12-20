@@ -100,7 +100,7 @@ func TestBuildGitHubSource_BothAppInstallationAndToken_AppWins(t *testing.T) {
 	srv, lastAuthHeader := githubAppTestServer(t)
 
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationID: 42},
+		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42}},
 		1, testGitHubAppPrivateKeyPEM, srv.URL, nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
@@ -110,43 +110,34 @@ func TestBuildGitHubSource_BothAppInstallationAndToken_AppWins(t *testing.T) {
 	assert.Contains(t, *lastAuthHeader, "installation-token-value", "the App installation should have won over the saved PAT")
 }
 
-func TestBuildGitHubSource_AppConstructionFails_FallsBackToToken(t *testing.T) {
+func TestBuildGitHubSource_AppConstructionFails_TheSavedTokenReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	srv, lastAuthHeader := githubAppTestServer(t)
 
-	// A malformed key makes github.NewAppClient fail construction
-	// outright, so the fallback to the saved PAT is what actually ends
-	// up being used.
+	// A malformed key makes github.NewAppClient fail construction. The
+	// saved token only posts Dependabot commands, so nothing reads with it.
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationID: 42},
+		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42, 43}},
 		1, []byte("not a pem"), srv.URL, nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
 
-	source.Fetch(t.Context())
+	result := source.Fetch(t.Context())
 
-	assert.Equal(t, "Bearer pat-value", *lastAuthHeader)
+	assert.False(t, result.Health.Reachable)
+	assert.Empty(t, *lastAuthHeader)
 }
 
-func TestBuildGitHubSource_InstallationIdSetButNoServerApp_FallsBackToToken(t *testing.T) {
+func TestBuildGitHubSource_ASavedTokenAloneReadsNothing(t *testing.T) {
 	t.Parallel()
 
-	srv, lastAuthHeader := githubAppTestServer(t)
-
-	// githubAppID == 0: the server has no App configured at all — a
-	// stale saved installation ID (e.g. an operator removed
-	// GITHUB_APP_ID after users had already connected) must not block
-	// the existing PAT from working.
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationID: 42},
-		0, nil, srv.URL, nil, nil, githubShared{},
+		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42}},
+		0, nil, "", nil, nil, githubShared{},
 	)
-	require.NotNil(t, source)
 
-	source.Fetch(t.Context())
-
-	assert.Equal(t, "Bearer pat-value", *lastAuthHeader)
+	assert.Nil(t, source)
 }
 
 func TestBuildGitHubSource_AppFailsWithNoFallback_ReportsHealthError(t *testing.T) {
@@ -155,7 +146,7 @@ func TestBuildGitHubSource_AppFailsWithNoFallback_ReportsHealthError(t *testing.
 	// No GitHubToken, no GitHubUsername — nothing to fall back to once
 	// the (deliberately broken) App branch fails.
 	source := buildGitHubSource(
-		settings.Credentials{GitHubAppInstallationID: 42},
+		settings.Credentials{GitHubAppInstallationIDs: []int64{42}},
 		1, []byte("not a pem"), "", nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
@@ -174,7 +165,7 @@ func TestBuildGitHubSource_ClientsOnOneCacheShareAnItemsRenderedBody(t *testing.
 	}))
 	t.Cleanup(srv.Close)
 	cache := github.NewRenderedBodyCache()
-	creds := settings.Credentials{GitHubToken: "pat-value"}
+	creds := settings.Credentials{GitHubUsername: "octocat"}
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
 	// A request builds its own client, as buildSources does.
@@ -203,7 +194,7 @@ func TestBuildSources_SourcesBuiltOnSeparateRequestsShareRenderedBodies(t *testi
 	item := dashboard.ImageItem{Kind: dashboard.ImageItemIssue, Number: 7}
 
 	for _, link := range []string{"https://github.com/user-attachments/assets/a", "https://github.com/user-attachments/assets/b"} {
-		sources := build(settings.Credentials{GitHubToken: "pat-value"})
+		sources := build(settings.Credentials{GitHubUsername: "octocat"})
 		require.Len(t, sources, 1)
 		resolver, ok := sources[0].(dashboard.ImageLinkResolver)
 		require.True(t, ok)
@@ -230,7 +221,7 @@ func TestBuildSources_SourcesBuiltOnSeparateRequestsShareAdvisoryLists(t *testin
 	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
 
 	for range 2 {
-		sources := build(settings.Credentials{GitHubToken: "pat-value"})
+		sources := build(settings.Credentials{GitHubUsername: "octocat"})
 		require.Len(t, sources, 1)
 		lister, ok := sources[0].(dashboard.AdvisoryLister)
 		require.True(t, ok)
@@ -254,7 +245,7 @@ func TestBuildSources_GitHubSourceAsksTheStatusPageButForgejoDoesNot(t *testing.
 	t.Cleanup(func() { githubStatusURL = githubstatus.BaseURL })
 	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
 
-	sources := build(settings.Credentials{GitHubToken: "pat-value", ForgejoURL: "https://forge.example", ForgejoToken: "t"})
+	sources := build(settings.Credentials{GitHubUsername: "octocat", ForgejoURL: "https://forge.example", ForgejoUsername: "alice"})
 	require.Len(t, sources, 2)
 	for range 2 {
 		src, ok := sources[0].(dashboard.ProviderStatusSource)
@@ -301,7 +292,7 @@ func TestBuildGitHubSource_SeveralInstallations_EachReadsWithItsOwnToken(t *test
 
 	seen, url := twoInstallationServer(t)
 	source := buildGitHubSource(
-		settings.Credentials{GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42, 43}},
+		settings.Credentials{GitHubAppInstallationIDs: []int64{42, 43}},
 		1, testGitHubAppPrivateKeyPEM, url, nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
@@ -322,7 +313,7 @@ func TestBuildGitHubSource_OneInstallation_IsAPlainClient(t *testing.T) {
 
 	_, url := twoInstallationServer(t)
 	source := buildGitHubSource(
-		settings.Credentials{GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42}},
+		settings.Credentials{GitHubAppInstallationIDs: []int64{42}},
 		1, testGitHubAppPrivateKeyPEM, url, nil, nil, githubShared{},
 	)
 
@@ -359,24 +350,6 @@ func TestBuildGitHubSource_OneInstallation_SharesWhatItListed(t *testing.T) {
 	assert.True(t, learned)
 }
 
-func TestBuildGitHubSource_EveryInstallationFailingToBuild_FallsBackToTheToken(t *testing.T) {
-	t.Parallel()
-
-	srv, lastAuthHeader := githubAppTestServer(t)
-
-	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42, 43}},
-		1, []byte("not a pem"), srv.URL, nil, nil, githubShared{},
-	)
-	require.NotNil(t, source)
-	_, isClient := source.(*github.Client)
-	assert.True(t, isClient, "no installation could build, so the saved token is read instead")
-
-	source.Fetch(t.Context())
-
-	assert.Contains(t, *lastAuthHeader, "pat-value")
-}
-
 // Not parallel: it points the package's GitHub API address at a local server.
 func TestBuildSources_AChecksListSkipsTheStatusReadAnEarlierPollRuledOut(t *testing.T) {
 	var statusReads atomic.Int32
@@ -399,7 +372,7 @@ func TestBuildSources_AChecksListSkipsTheStatusReadAnEarlierPollRuledOut(t *test
 	githubAPIBaseURL = srv.URL
 	t.Cleanup(func() { githubAPIBaseURL = "" })
 	build := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, nil)
-	creds := settings.Credentials{GitHubToken: "pat-value"}
+	creds := settings.Credentials{GitHubUsername: "octocat"}
 
 	poll, ok := build(creds)[0].(dashboard.MainBranchRefresher)
 	require.True(t, ok)

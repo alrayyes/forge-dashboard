@@ -48,11 +48,11 @@ refresh tries again.
 
 ## Why a budget runs out
 
-- **A shared credential.** A personal access token acts as your GitHub
+- **A shared credential.** A user token acts as your GitHub
   account, so its budget is the account's. Anything else acting as that account
   spends the same budget: your own use of `gh`, other tools, scripts, CI. A
-  linked GitHub account is the same:
-  its user token reads from your budget when no installation exists, and the
+  linked GitHub account is such a
+  token: it reads from your budget when no installation exists, and the
   list of repos you can read, one request a minute per installation, comes from
   it too.
 - **Many tracked repositories.** One GraphQL query returns every repository with
@@ -127,7 +127,7 @@ A GitHub App installation has its own budget separate from your tokens and from
 other tools. The dashboard asks GitHub for an installation token for the
 installation you connect and uses it for reading and for most actions. With
 more than one installation each has its own budget; the health response shows
-the one with the least left. The exception is comments: with a personal token
+the one with the least left. The exception is comments: with a Dependabot token
 saved, every issue and pull request comment goes out with it and spends that
 token's budget. With none saved, `@dependabot` commands go out as your linked
 GitHub account and spend its budget, because Dependabot ignores commands from
@@ -755,10 +755,9 @@ A few things to know when you read the numbers:
 - A request that names no repo, such as listing an account's repos, has an empty
   `repo`. A GitHub full refresh is one query for every repo, so it shows under
   the empty repo too.
-- Rows are matched to the credentials you saved. A GitHub App installation id
-  is a number you type in, so if you save another account's installation id you
-  see that installation's counts. Tokens can't be matched this way without
-  knowing them.
+- Rows are matched to the credentials you saved. An installation is saved only
+  when GitHub lists it for your linked account. Tokens can't be matched this way
+  without knowing them.
 - The credential is a label, `app:<installation id>`, `token:<short hash>` or
   `public:<username>`. It holds no secret. Two accounts that connect the same
   token share a row, because they share a budget.

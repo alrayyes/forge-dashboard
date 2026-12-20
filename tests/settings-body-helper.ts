@@ -5,11 +5,10 @@
 export const settingsBody = <T extends object>(over: T) => ({
   githubUsername: '',
   githubTokenSet: false,
-  githubAppInstallationId: 0,
+  githubAppInstalled: false,
   githubAppConfigured: false,
   forgejoUrl: '',
   forgejoUsername: '',
-  forgejoTokenSet: false,
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   githubOAuthConfigured: false,

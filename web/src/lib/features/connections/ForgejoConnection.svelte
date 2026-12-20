@@ -83,7 +83,6 @@
   let check = $state<SignInCheck>();
   const warnings = $derived(
     signInWarnings("Forgejo", unsaved, {
-      saved: settings,
       // The address a sign-in from here would send.
       address: status.connected ? settings.forgejoUrl : address,
       choices: facts?.forgejo.choices,

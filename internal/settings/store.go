@@ -22,10 +22,11 @@ var ErrNotFound = errors.New("settings: not found")
 // use — never itself serialized back to a client once saved; see
 // internal/api's settings handlers for what does reach the browser.
 type Credentials struct {
+	// GitHubToken is a personal access token. Nothing is read with it: it only
+	// posts "@dependabot" commands, which Dependabot ignores from a GitHub App.
 	GitHubToken     string
 	GitHubUsername  string
 	ForgejoURL      string
-	ForgejoToken    string
 	ForgejoUsername string
 	// WebhookToken identifies this user in a webhook URL
 	// (/api/webhooks/{provider}/{token}); WebhookSecret signs each
@@ -66,19 +67,10 @@ type Credentials struct {
 	// from Settings and read on every page load via GET /api/v1/settings/timezone.
 	Timezone  string
 	UpdatedAt time.Time
-	// GitHubAppInstallationID identifies which installation of the
-	// server's GitHub App (#620) this user has connected — 0
-	// means none. Not a secret the way GitHubToken is (it's meaningless
-	// without the App's own private key, which never leaves server-wide
-	// config), so it isn't run through Store's AES-256-GCM cipher and is
-	// stored as a plain integer column. Wins over GitHubToken when both
-	// are set and the server has an App configured — see
-	// cmd/forge-dashboard's buildSources.
-	GitHubAppInstallationID int64
-	// GitHubAppInstallationIDs is every enabled, shown installation, in the order they
-	// were added (#4586), and starts with GitHubAppInstallationID. Get fills it;
-	// Set ignores it, since the installations table is the source. Reads use
-	// one token per ID.
+	// GitHubAppInstallationIDs is every enabled, shown installation of the
+	// server's GitHub App (#620), in the order they were added (#4586). Get
+	// fills it; Set ignores it, since the installations table is the source.
+	// Reads use one token per ID.
 	GitHubAppInstallationIDs []int64
 	// Instances holds the own-instance address and token of self-hosted forges
 	// other than Forgejo, keyed by forge name. Read it through InstanceFor.
@@ -129,7 +121,6 @@ func (s *Store) Init(ctx context.Context) error {
 		github_token TEXT NOT NULL DEFAULT '',
 		github_username TEXT NOT NULL DEFAULT '',
 		forgejo_url TEXT NOT NULL DEFAULT '',
-		forgejo_token TEXT NOT NULL DEFAULT '',
 		forgejo_username TEXT NOT NULL DEFAULT '',
 		webhook_token TEXT NOT NULL DEFAULT '',
 		webhook_secret TEXT NOT NULL DEFAULT '',
@@ -140,7 +131,6 @@ func (s *Store) Init(ctx context.Context) error {
 		filter_state TEXT NOT NULL DEFAULT '{}',
 		theme TEXT NOT NULL DEFAULT '',
 		timezone TEXT NOT NULL DEFAULT '',
-		github_app_installation_id INTEGER NOT NULL DEFAULT 0,
 		updated_at TIMESTAMP NOT NULL
 	);
 	CREATE TABLE IF NOT EXISTS webhook_deliveries (
@@ -173,7 +163,7 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema
+	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
@@ -221,9 +211,6 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 	if err := s.writeCredentials(ctx, tx, c); err != nil {
 		return err
 	}
-	if err := syncSavedInstallation(ctx, tx, c.GitHubAppInstallationID); err != nil {
-		return err
-	}
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("settings: save credentials: %w", err)
@@ -232,14 +219,9 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 	return nil
 }
 
-// writeCredentials writes the settings row inside the caller's transaction. It
-// leaves the installations table to the caller.
+// writeCredentials writes the settings row inside the caller's transaction.
 func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) error {
 	encGitHubToken, err := s.cipher.Encrypt(c.GitHubToken)
-	if err != nil {
-		return err
-	}
-	encForgejoToken, err := s.cipher.Encrypt(c.ForgejoToken)
 	if err != nil {
 		return err
 	}
@@ -251,13 +233,12 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 
 	_, err = q.ExecContext(ctx, `
 		INSERT INTO settings
-			(id, github_token, github_username, forgejo_url, forgejo_token, forgejo_username, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, github_app_installation_id, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, github_token, github_username, forgejo_url, forgejo_username, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET
 			github_token = excluded.github_token,
 			github_username = excluded.github_username,
 			forgejo_url = excluded.forgejo_url,
-			forgejo_token = excluded.forgejo_token,
 			forgejo_username = excluded.forgejo_username,
 			renovate_rebase_label = excluded.renovate_rebase_label,
 			renovate_authors = excluded.renovate_authors,
@@ -265,9 +246,8 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 			ignored_titles = excluded.ignored_titles,
 			theme = excluded.theme,
 			timezone = excluded.timezone,
-			github_app_installation_id = excluded.github_app_installation_id,
 			updated_at = excluded.updated_at`,
-		encGitHubToken, c.GitHubUsername, c.ForgejoURL, encForgejoToken, c.ForgejoUsername, c.RenovateRebaseLabel, strings.Join(c.RenovateAuthors, ","), c.HideDependencyDashboard, titles, c.Theme, c.Timezone, c.GitHubAppInstallationID, time.Now().UTC(),
+		encGitHubToken, c.GitHubUsername, c.ForgejoURL, c.ForgejoUsername, c.RenovateRebaseLabel, strings.Join(c.RenovateAuthors, ","), c.HideDependencyDashboard, titles, c.Theme, c.Timezone, time.Now().UTC(),
 	)
 	if err != nil {
 		return fmt.Errorf("settings: save credentials: %w", err)
@@ -283,15 +263,12 @@ func (s *Store) Get(ctx context.Context) (Credentials, error) {
 
 // read is Get through q, so Update can make it part of its transaction.
 func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
-	var (
-		c                               Credentials
-		encGitHubToken, encForgejoToken string
-	)
-	var authors, titles string
+	var c Credentials
+	var encGitHubToken, authors, titles string
 	err := q.QueryRowContext(ctx, `
-		SELECT github_token, github_username, forgejo_url, forgejo_token, forgejo_username, webhook_token, webhook_secret, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, github_app_installation_id, updated_at
+		SELECT github_token, github_username, forgejo_url, forgejo_username, webhook_token, webhook_secret, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at
 		FROM settings WHERE id = 1`,
-	).Scan(&encGitHubToken, &c.GitHubUsername, &c.ForgejoURL, &encForgejoToken, &c.ForgejoUsername, &c.WebhookToken, &c.WebhookSecret, &c.RenovateRebaseLabel, &authors, &c.HideDependencyDashboard, &titles, &c.Theme, &c.Timezone, &c.GitHubAppInstallationID, &c.UpdatedAt)
+	).Scan(&encGitHubToken, &c.GitHubUsername, &c.ForgejoURL, &c.ForgejoUsername, &c.WebhookToken, &c.WebhookSecret, &c.RenovateRebaseLabel, &authors, &c.HideDependencyDashboard, &titles, &c.Theme, &c.Timezone, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Credentials{}, ErrNotFound
 	}
@@ -309,33 +286,17 @@ func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 		c.IgnoredTitles = nil
 	}
 
-	// The installations table is the source; the saved column is only what an
-	// older release left, and still answers when the table has no enabled row.
 	rows, err := listInstallations(ctx, q)
 	if err != nil {
 		return Credentials{}, err
 	}
-	var ids []int64
 	for _, in := range rows {
 		if in.Enabled && !in.Hidden {
-			ids = append(ids, in.ID)
+			c.GitHubAppInstallationIDs = append(c.GitHubAppInstallationIDs, in.ID)
 		}
-	}
-	switch {
-	case len(ids) > 0:
-		c.GitHubAppInstallationID = ids[0]
-		c.GitHubAppInstallationIDs = ids
-	case len(rows) > 0:
-		// Every row is suspended or hidden: the saved column must not bring one back.
-		c.GitHubAppInstallationID = 0
-	case c.GitHubAppInstallationID != 0:
-		c.GitHubAppInstallationIDs = []int64{c.GitHubAppInstallationID}
 	}
 
 	if c.GitHubToken, err = s.cipher.Decrypt(encGitHubToken); err != nil {
-		return Credentials{}, err
-	}
-	if c.ForgejoToken, err = s.cipher.Decrypt(encForgejoToken); err != nil {
 		return Credentials{}, err
 	}
 

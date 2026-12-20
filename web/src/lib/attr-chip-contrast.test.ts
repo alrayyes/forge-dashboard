@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 // colour on --warning-bg so a stale pull request stands out. Its text and icon
 // are measured against its own fill at 4.5:1, and its outline and the fill's
 // edge against the row at 3:1 (1.4.11), so it holds in both themes.
+// An overdue due date chip (#8059) does the same, so it is measured the same.
 // The outline of the other chips is not measured: the word names the chip, so the outline is not
 // needed to identify it (1.4.11 covers parts needed to understand a control).
 
@@ -101,13 +102,15 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
-// The Out of date chip brings its own colours, all of them, and keeps opaque.
-function behindProblems(body: string): string[] {
+// The chips with a fill of their own: Out of date, and an overdue due date.
+const filled = ['.attr-chip.behind', '.attr-chip.overdue'];
+
+// A filled chip brings its own colours, all of them, and keeps opaque.
+function filledProblems(selector: string, body: string): string[] {
   const problems = ['color', 'background', 'border-color']
     .filter((prop) => !declared(body, prop))
-    .map((prop) => `.attr-chip.behind sets no ${prop}`);
-  if (declared(body, 'opacity'))
-    problems.push('.attr-chip.behind sets opacity');
+    .map((prop) => `${selector} sets no ${prop}`);
+  if (declared(body, 'opacity')) problems.push(`${selector} sets opacity`);
   return problems;
 }
 
@@ -122,7 +125,7 @@ const measuredElsewhere = (selector: string) =>
 function ruleProblems(selector: string, body: string): string[] {
   if (!/\.attr-chip\b/.test(selector) || selector === '.attr-chip') return [];
   if (measuredElsewhere(selector)) return [];
-  if (selector === '.attr-chip.behind') return behindProblems(body);
+  if (filled.includes(selector)) return filledProblems(selector, body);
   return ['color', 'background', 'opacity', 'border-color']
     .filter((prop) => declared(body, prop))
     .map((prop) => `${selector} sets ${prop}`);
@@ -155,10 +158,14 @@ function failures(source: string, theme: Map<string, string>): string[] {
   });
 }
 
-// The Out of date chip: its own text on its own fill, and its outline against
-// the two row backgrounds.
-function behindFailures(source: string, theme: Map<string, string>): string[] {
-  const own = block(source, '.attr-chip.behind {');
+// A filled chip: its own text on its own fill, and its outline against the two
+// row backgrounds.
+function filledFailures(
+  selector: string,
+  source: string,
+  theme: Map<string, string>,
+): string[] {
+  const own = block(source, `${selector} {`);
   const text = resolve(declared(own, 'color') ?? '', theme);
   const fill = resolve(declared(own, 'background') ?? '', theme);
   const edge = resolve(declared(own, 'border-color') ?? '', theme);
@@ -187,9 +194,11 @@ describe('attribute chip colours', () => {
       expect(failures(chipCss, theme)).toEqual([]);
     });
 
-    test(`the Out of date chip is readable in the ${name} theme`, () => {
-      expect(behindFailures(chipCss, theme)).toEqual([]);
-    });
+    for (const selector of filled) {
+      test(`${selector} is readable in the ${name} theme`, () => {
+        expect(filledFailures(selector, chipCss, theme)).toEqual([]);
+      });
+    }
   }
 });
 

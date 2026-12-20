@@ -4,11 +4,10 @@
     "/api/v1/settings": {
       "githubUsername": "somebody",
       "githubTokenSet": false,
-      "githubAppInstallationId": 0,
+      "githubAppInstalled": false,
       "githubAppConfigured": false,
       "forgejoUrl": "https://forge.example.test",
       "forgejoUsername": "somebody",
-      "forgejoTokenSet": false,
       "forgejoOAuthConfigured": false,
       "forgejoOAuthConnected": false,
       "githubOAuthConfigured": false,
@@ -82,9 +81,9 @@
     "token": "fdb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
   },
   "tokenHint": {
-    "input": "forgejo-token",
-    "saved": "forgejo-token-saved",
-    "badge": "forgejo-token-badge",
-    "setKey": "forgejoTokenSet"
+    "input": "github-token",
+    "saved": "github-token-saved",
+    "badge": "github-token-badge",
+    "setKey": "githubTokenSet"
   }
 }

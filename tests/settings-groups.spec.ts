@@ -275,7 +275,7 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
   // The field just below the fold, the one before it focused: Tab scrolls
   // the next field in from below.
   await page.evaluate(() => {
-    const next = document.querySelector<HTMLElement>('#forgejo-token');
+    const next = document.querySelector<HTMLElement>('#forgejo-username');
     const prev = document.querySelector<HTMLElement>('#forgejo-url');
     if (!next || !prev) throw new Error('fields missing');
     prev.focus({ preventScroll: true });

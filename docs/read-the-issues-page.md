@@ -21,6 +21,13 @@ layout drops that cell, avatar included.
   server fetches them.
 - On Forgejo, avatars load only from your instance, Gravatar and Libravatar.
   Any other host shows the initial.
+- A due date shows as a chip with a calendar, such as "Due 24 Dec", with the
+  year when it isn't this one. Once the day has passed it says "Overdue since"
+  in bold, on an amber fill. Forgejo has due dates on issues; GitHub doesn't.
+  Forgejo sends no webhook when a due date is set, changed or removed, so the
+  row can take until the next full refresh to follow: 20 minutes by default,
+  and up to 80 when every repository has a working webhook. The
+  `REFRESH_INTERVAL` setting changes it.
 - A milestone shows as a dashed chip with a flag, after the labels. Press it
   to [read the milestone](read-a-milestone-dialog.md). It doesn't open the
   issue.

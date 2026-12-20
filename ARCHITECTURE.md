@@ -995,8 +995,8 @@ and the cost are in
   Pass, 1Password, iCloud Keychain, a platform authenticator, or a
   hardware key, anything that speaks passkeys. Nothing password-shaped is
   ever stored or transmitted.
-- **You configure your own forges.** The GitHub/Forgejo tokens are set from
-  the Settings page and never leave the backend.
+- **You configure your own forges.** You connect GitHub and Forgejo from
+  the Settings page, and their tokens never leave the backend.
 - **Credentials never reach the browser.** The Go backend holds the
   owner's tokens server-side, encrypted at rest, and only ever hands the
   frontend its own already-filtered JSON. Confirm this yourself: open the
@@ -1053,7 +1053,11 @@ and the cost are in
   requests plus one per page of reviews on Forgejo. `get_issue_details` and
   `get_release_details` mirror `GET /api/v1/issues/details` and
   `GET /api/v1/releases/details` the same way, through one resolver each that
-  the handler and the tool share. A further tool is
+  the handler and the tool share. `list_releases` mirrors
+  `GET /api/v1/releases` (every published release and pre-release). Both
+  answer from the releases the server keeps in SQLite, with no forge budget:
+  each repository is read once, and release deliveries keep the list after
+  that. A further tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST
@@ -1153,7 +1157,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   Dependabot and Renovate rebase), the same actions it runs for you when you
   queue them or turn on auto-update or auto-merge, and the webhooks it
   creates on its own, plus the events it adds to a webhook it
-  created earlier (a Forgejo token needs write access for that, since its
+  created earlier (a Forgejo account needs write access for that, since its
   hooks API has no separate read-only scope).
 - **Every forge request is counted.** A counting transport sits under each
   client's HTTP cache, so it sees the real answers, including a `304`. Each
@@ -1447,7 +1451,7 @@ can't fire a tracking pixel when the dialog opens.
   real private repository. When the page names the item it sits in, or the
   comment, the server reads that rendered HTML from the GitHub API. A comment's
   body is a different object, read from `/repos/{owner}/{repo}/issues/comments/{id}`;
-  the page sends its numeric id, which wins over the item. The saved token is
+  the page sends its numeric id, which wins over the item. The token is
   sent to the API host and nowhere else, and the server fetches the signed
   `private-user-images.githubusercontent.com` address found there. That
   second fetch carries no token and goes through the same host list. If the
@@ -1462,7 +1466,7 @@ can't fire a tracking pixel when the dialog opens.
 - A `github.com/{owner}/{repo}/blob/{ref}/{path}?raw=true` or `.../raw/{ref}/{path}`
   link answers with a redirect that needs the viewer's session, so it is never
   fetched. `repoFileOf` maps it (capability `RepoFileURL`, server-side) to a
-  contents API read with the saved token, only when the repository the
+  contents API read with that token, only when the repository the
   request names (`fullName`, sent by the page) matches the link's, the `ref`
   is one plain segment and the path has no `..`, escape or empty segment. A
   `blob` link without `raw=true` and any other refusal answer 415 without a
