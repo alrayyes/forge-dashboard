@@ -29,6 +29,11 @@ beforeEach(() => {
   // read, so a test starts with none.
   sessionStorage.clear();
   localStorage.clear();
+  // The filters are kept in a cookie, which outlives the file that set it.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
   teachShippedForges();
   // The live stream never connects: the page draws what the read answered.
   vi.stubGlobal(
