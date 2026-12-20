@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.2.0](https://github.com/alrayyes/forge-dashboard/compare/v22.1.0...v22.2.0) (2026-12-20)
+
+
+### Features
+
+* **server:** open a pre-release in the release dialog ([#8110](https://github.com/alrayyes/forge-dashboard/issues/8110)) ([b660481](https://github.com/alrayyes/forge-dashboard/commit/b660481af59c76e897992f058eff17408c88781c))
+
 ## [22.1.0](https://github.com/alrayyes/forge-dashboard/compare/v22.0.0...v22.1.0) (2026-12-20)
 
 
