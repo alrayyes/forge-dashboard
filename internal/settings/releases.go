@@ -45,15 +45,24 @@ CREATE TABLE IF NOT EXISTS release_delivered (
 // StartReleaseRead notes that a repository's releases are about to be read,
 // so a delivery that arrives meanwhile is kept.
 func (s *Store) StartReleaseRead(ctx context.Context, forge dashboard.Forge, repo string) error {
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("start release read: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	_, err = tx.ExecContext(ctx,
 		`DELETE FROM release_delivered WHERE forge = ? AND repo_full_name = ?`, string(forge), repo)
 	if err != nil {
 		return fmt.Errorf("start release read: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT OR IGNORE INTO release_reads (forge, repo_full_name, read_at, failed) VALUES (?, ?, NULL, 0)`,
 		string(forge), repo)
 	if err != nil {
+		return fmt.Errorf("start release read: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("start release read: %w", err)
 	}
 
@@ -121,14 +130,21 @@ func (s *Store) FailReleaseRead(ctx context.Context, forge dashboard.Forge, repo
 
 // ApplyReleaseDelivery stores what a delivery said about one release, without
 // a forge read. It keeps nothing for a repository that was never read: its
-// first read brings the release.
+// first read brings the release. It is one transaction, so a read being saved
+// can't come between the release and the mark that protects it.
 func (s *Store) ApplyReleaseDelivery(ctx context.Context, r dashboard.PublishedRelease, removed bool, at time.Time) error {
 	forge := string(r.Forge)
 	var published any
 	if !r.PublishedAt.IsZero() {
 		published = r.PublishedAt.UTC()
 	}
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("apply release delivery: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO releases (forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, removed)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE EXISTS (SELECT 1 FROM release_reads WHERE forge = ? AND repo_full_name = ?)
@@ -139,7 +155,7 @@ func (s *Store) ApplyReleaseDelivery(ctx context.Context, r dashboard.PublishedR
 	if err != nil {
 		return fmt.Errorf("apply release delivery: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT OR IGNORE INTO release_delivered (forge, repo_full_name, id)
 		SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM release_reads WHERE forge = ? AND repo_full_name = ?)`,
 		forge, r.Repo, r.ID, forge, r.Repo)
@@ -147,10 +163,13 @@ func (s *Store) ApplyReleaseDelivery(ctx context.Context, r dashboard.PublishedR
 		return fmt.Errorf("apply release delivery: %w", err)
 	}
 	// The list of a read repository is now as recent as the delivery.
-	_, err = s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`UPDATE release_reads SET read_at = ? WHERE forge = ? AND repo_full_name = ? AND read_at IS NOT NULL`,
 		at.UTC(), forge, r.Repo)
 	if err != nil {
+		return fmt.Errorf("apply release delivery: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("apply release delivery: %w", err)
 	}
 
