@@ -276,6 +276,123 @@ test('a conflict keeps the ⋯ menu, with what the footer would have held', () =
   expect(chromes[0]?.menu.flat()).toContain('Hide');
 });
 
+function dependabotCells(): [string, HTMLElement][] {
+  return [
+    ['dependabot_rebase', button('Rebase')],
+    ['dependabot_recreate', button('Recreate')],
+  ];
+}
+
+test('a conflict keeps the Dependabot pair in the footer, without the locked Merge', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  footer.named = () =>
+    [
+      ['merge', locked('Merge', 'The branch has a conflict.')],
+      ...dependabotCells(),
+    ] as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual(['Rebase', 'Recreate']);
+  expect(chromes[0]?.menu.flat()).not.toContain('Merge');
+});
+
+test('a conflict drops a locked Merge that is described by words elsewhere', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  const wrap = locked('Merge', 'x');
+  wrap.querySelector('.row-action-note')?.remove();
+  footer.named = () => [['merge', wrap]] as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([]);
+});
+
+test('a conflict keeps Rebase and Recreate when one of them is the primary action', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  footer.named = () => dependabotCells() as never;
+  footer.primary = () => 'dependabot_recreate' as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual(['Rebase', 'Recreate']);
+});
+
+test('a conflict moves another action the footer would have held to the ⋯ menu', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  footer.named = () =>
+    [['rerun_checks', button('Rerun failed checks')]] as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([]);
+  expect(chromes[0]?.menu.flat()).toContain('Rerun failed checks');
+});
+
+test('a Merge already running stays in the footer when a conflict is confirmed', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  footer.named = () => [['merge', button('Merging')]] as never;
+  footer.extras = () => [];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual(['Merging']);
+});
+
+test('a locked Close keeps its reason under the red note', () => {
+  const { boardDialog, drawn, footer, state } = page();
+  state.conflict = { base: 'main', files: [] };
+  const close = locked('Close pull request', 'The forge is unreachable.');
+  footer.close = () => close as never;
+
+  boardDialog.open(item, 'trigger');
+
+  const status = drawn[0]?.status as HTMLElement;
+  expect(status.firstElementChild?.matches('.details-conflict')).toBe(true);
+  expect(status.textContent).toContain('Close pull request is locked');
+  expect(status.textContent).toContain('The forge is unreachable.');
+});
+
+test('the status the page built stays under the red note', () => {
+  const { boardDialog, drawn, state, chrome } = page();
+  state.conflict = { base: 'main', files: [] };
+  const built = document.createElement('p');
+  built.textContent = 'Stacked on #3';
+  chrome.status = () => built;
+
+  boardDialog.open(item, 'trigger');
+
+  const status = drawn[0]?.status as HTMLElement;
+  expect(status.firstElementChild?.matches('.details-conflict')).toBe(true);
+  expect(status.textContent).toContain('Stacked on #3');
+});
+
+test('the red note is marked as the conflict says to', () => {
+  const { boardDialog, drawn, state } = page();
+  state.conflict = {
+    base: 'main',
+    files: [],
+    mark: (note: HTMLElement) => {
+      note.dataset.claim = 'carried_over';
+      return note;
+    },
+  } as never;
+
+  boardDialog.open(item, 'trigger');
+
+  const status = drawn[0]?.status as HTMLElement;
+  expect(status.matches('.details-conflict[data-claim]')).toBe(true);
+});
+
 // A locked action is a wrapper: the button, and the reason printed beside it.
 function locked(label: string, reason: string, next?: string): HTMLElement {
   const wrap = document.createElement('span');

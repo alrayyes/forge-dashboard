@@ -201,6 +201,57 @@ describe('the dialog header', () => {
     expect(armedBlock.drawn.chips).toEqual(['bot']);
   });
 
+  const conflicted = (code: string) =>
+    pr({
+      mergeStatus: 'conflicting',
+      conflictConfirmed: true,
+      conflictFiles: ['a.ts'],
+      baseBranch: 'main',
+      status: { code, message: 'words' },
+    } as never);
+  const model = () => ({ stacked: false, earlier: null }) as never;
+
+  test('leaves the conflict words to the dialog note', () => {
+    const h = header({ statusModel: model });
+    expect(h.dialogStatus(conflicted('conflict'))).toBeNull();
+  });
+
+  test('keeps another status on a conflicting pull request', () => {
+    const h = header({ statusModel: model });
+    expect(h.dialogStatus(conflicted('stacked'))).not.toBeNull();
+  });
+
+  test('keeps the armed wait where the conflict note replaces the status', () => {
+    const h = header({
+      statusModel: model,
+      armedChipOf: () =>
+        ({
+          state: 'waiting',
+          label: 'Waiting',
+          detail: '',
+          tooltip: 'T',
+        }) as never,
+    });
+    const status = h.dialogStatus(conflicted('conflict')) as never as Element;
+    expect(status.className).toBe('details-auto-merge');
+  });
+
+  test('gives the note the base, the files and the earlier-answer mark', () => {
+    const marked: unknown[] = [];
+    const item = conflicted('conflict');
+    const h = header({
+      claimed: (node, of) => {
+        marked.push(of);
+        return node;
+      },
+    });
+    const conflict = h.conflict(item);
+    expect(conflict).toMatchObject({ base: 'main', files: ['a.ts'] });
+    conflict?.mark?.({} as HTMLElement);
+    expect(marked).toEqual([item]);
+    expect(h.conflict(pr())).toBeNull();
+  });
+
   test('has no status block for a settled pull request', () => {
     const h = header({
       isSettled: () => true,
