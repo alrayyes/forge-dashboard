@@ -1,5 +1,13 @@
 # Changelog
 
+## [20.2.0](https://github.com/alrayyes/forge-dashboard/compare/v20.1.0...v20.2.0) (2026-12-20)
+
+
+### Features
+
+* show sub-issue progress on issue rows ([#8098](https://github.com/alrayyes/forge-dashboard/issues/8098)) ([c4c684f](https://github.com/alrayyes/forge-dashboard/commit/c4c684fad02e193ddf2868eaa719952281c26bbb))
+* **web:** put count, sort and group in the list header ([#8082](https://github.com/alrayyes/forge-dashboard/issues/8082)) ([396f551](https://github.com/alrayyes/forge-dashboard/commit/396f55110c6a27d8c6f726e107939d486923a9a0))
+
 ## [20.1.0](https://github.com/alrayyes/forge-dashboard/compare/v20.0.0...v20.1.0) (2026-12-20)
 
 
