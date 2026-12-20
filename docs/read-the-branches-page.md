@@ -46,10 +46,10 @@ next visit.
   cancelled, unknown, passed and no pipeline.
 - **Repository** goes by name, then forge.
 
-The list shows 25 rows at a time. **Per page** offers 10, 50 or 100. A short
-list has no pager. Past seven pages, the pager numbers the first, last, current
-and neighbouring ones, with … for the rest. The size isn't kept. Any filter,
-search or sort starts again at page 1.
+The list shows 25 rows at a time. **Per page** offers 10, 50 or 100. Past seven
+pages, the pager numbers the first, last, current and neighbouring ones, with …
+for the rest. The size isn't kept. Any filter, search or sort starts again at
+page 1.
 
 ## Rows that are out of date
 
