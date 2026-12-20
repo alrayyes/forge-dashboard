@@ -99,3 +99,12 @@ test('the page state is read when a snapshot is applied', () => {
   expect(t.page.paused()).toBe(true);
   expect(t.page.issuesView()).toBe(true);
 });
+
+test.each(['bots', 'releases'])(
+  'the %s view is not the issues view',
+  (view) => {
+    const t = build();
+    t.swapLate({ viewKind: 'pr', paused: false, view });
+    expect(t.page.issuesView()).toBe(false);
+  },
+);

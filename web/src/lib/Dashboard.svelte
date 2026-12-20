@@ -731,14 +731,10 @@
       issuePart,
       placeAllNotes,
       sharedState,
-      sharedControls,
       page,
       picks,
-      applyPicks,
       offerTitles,
       updateSharedFilterOptions,
-      toggles,
-      bar,
       boards,
     } = rowsWiring;
 
