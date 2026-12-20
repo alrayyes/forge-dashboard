@@ -123,8 +123,8 @@ func (p *webhookBody) issueNumber() int {
 
 // WebhookChange reads what a release, push, deletion, pull request, issue,
 // review, comment or fork delivery moved, and reports false for every other
-// delivery. A Forgejo row shows no release, so that one moves no row and only
-// carries the release, for the releases list; a push names the branch that
+// delivery. A release moves no row here and is only carried, for the releases
+// list, which a row's latest release is taken from; a push names the branch that
 // moved and where it points. The kind comes from the body's own keys: the
 // signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
