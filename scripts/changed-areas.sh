@@ -25,11 +25,31 @@ while IFS= read -r path; do
     .github/workflows/ci.yml | scripts/changed-areas.sh | scripts/test-changed-areas.sh)
       all
       ;;
+    # The web build puts it on the Licence page (web/vite.config.ts), the image
+    # build copies it and the docs link to it (#8088).
+    LICENSE)
+      web=true prose=true
+      ;;
+    # Unit tests read these workflows.
+    .github/workflows/lighthouse.yml | .github/workflows/screenshots.yml | \
+      .github/workflows/pin-playwright-image.yml)
+      web_checks=true
+      ;;
+    # The unit tests run the secret hook with this config.
+    .gitleaks.toml)
+      web_checks=true
+      ;;
+    # Biome reads these: it skips what .gitignore names, and lints and formats
+    # the release-please files.
+    .gitignore | release-please-config.json | .release-please-manifest.json)
+      web_checks=true prose=true
+      ;;
+    .prettierignore)
+      prose=true
+      ;;
     # Workflows with their own filter or no gate at all, and files no job
     # in ci.yml reads.
-    .github/workflows/* | .github/dependabot.yml | renovate.json | .gitleaks.toml | codecov.yml | \
-      release-please-config.json | .release-please-manifest.json | LICENSE | \
-      .gitignore | .prettierignore | openspec/*)
+    .github/workflows/* | .github/dependabot.yml | renovate.json | codecov.yml | openspec/*)
       ;;
     # The test job runs these, and needs go for them.
     scripts/build-reports.sh | scripts/test-build-reports.sh | scripts/*.go)
