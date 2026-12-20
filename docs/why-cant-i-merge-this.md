@@ -27,6 +27,8 @@ Forgejo can't say whether there is a conflict. Press **↻ Update**, beside the
 label, to find out. If the row doesn't have that button, open the pull request
 on Forgejo.
 
+![Conflict not confirmed label and Update button](pictures/conflict-not-confirmed.webp)
+
 ### Blocked, CI is failing
 
 Press **Failed** to see what went wrong. Fix it, or press **Rerun failed

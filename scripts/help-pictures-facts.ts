@@ -49,7 +49,9 @@ export const BEHIND_MAIN = fullPullRequest({
 // with the code `conflict`, and the row offers Resolve.
 const conflict = {
   code: 'conflict',
-  message: 'Merge conflict. Resolve it on the forge, then merge.',
+  message: 'Merge conflict',
+  next: 'Resolve it on the forge to unlock Merge',
+  reason: 'conflict',
 };
 
 export const CONFLICT = fullPullRequest({
@@ -72,24 +74,68 @@ export const CONFLICT = fullPullRequest({
   status: { ...conflict },
 });
 
+// What the server sends for a Forgejo pull request whose mergeable flag stayed
+// false with no refused merge to prove a conflict: Merge is refused with the
+// code `conflict`, and Update branch is how to find out.
+const unconfirmed = {
+  code: 'conflict',
+  message: 'Conflict not confirmed',
+  next: "The forge hasn't confirmed it. Update the branch to find out",
+  reason: 'conflict_unconfirmed',
+};
+
+export const CONFLICT_UNCONFIRMED = fullPullRequest({
+  forge: 'forgejo',
+  repo: 'example-org/shop',
+  number: 58,
+  title: 'Sort orders by date',
+  url: 'https://forge.example.com/example-org/shop/pulls/58',
+  author: 'sam-example',
+  draft: false,
+  ci: 'success',
+  labels: [],
+  createdAt: minutesAgo(240),
+  updatedAt: minutesAgo(40),
+  kind: 'regular',
+  mergeStatus: 'conflicting',
+  conflictConfirmed: false,
+  behind: true,
+  baseBranch: 'main',
+  allowedActions: [
+    { action: 'merge', blocked: unconfirmed },
+    { action: 'close' },
+    { action: 'update_branch' },
+  ],
+  status: { ...unconfirmed },
+});
+
 /** One picture: the row it crops, drawn from these facts. */
 export interface Picture {
   /** The file name, without the theme suffix or extension. */
   name: string;
   /** The pull request the row is about. */
   pullRequest: ReturnType<typeof fullPullRequest>;
-  /** The words the picture is of, found in the row. */
+  /** The row's chip. */
   chip: string;
+  /** What the row says where it says more than its chip. */
+  words?: string;
 }
 
 export const PICTURES: readonly Picture[] = [
   { name: 'behind-main', pullRequest: BEHIND_MAIN, chip: 'Behind main' },
   { name: 'conflict', pullRequest: CONFLICT, chip: 'Conflict' },
+  {
+    name: 'conflict-not-confirmed',
+    pullRequest: CONFLICT_UNCONFIRMED,
+    chip: 'Conflict',
+    words: 'Conflict not confirmed',
+  },
 ];
 
 /** What GET /api/v1/dashboard answers with this one pull request. */
 export function dashboardWith(pullRequest: Picture['pullRequest']) {
-  const forges = [forgeHealth('github')];
+  const { forge } = pullRequest as unknown as { forge: 'github' | 'forgejo' };
+  const forges = [forgeHealth(forge)];
   const generatedAt = new Date().toISOString();
   const branches = mainBranchesBody({
     generatedAt,

@@ -123,7 +123,10 @@ async function main() {
         );
         const row = page.locator('#pr-rows > .row').first();
         // A renamed chip fails here, naming the picture, not as a stale one.
-        await row.getByText(picture.chip).first().waitFor();
+        await row
+          .getByText(picture.words ?? picture.chip)
+          .first()
+          .waitFor();
         await page.waitForLoadState('networkidle');
         const png = path.join(scratch, `${picture.name}-${theme}.png`);
         await row.screenshot({ path: png });
