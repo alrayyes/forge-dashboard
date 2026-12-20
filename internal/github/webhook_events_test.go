@@ -99,6 +99,9 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		unarchived   = "translated repository,unarchived"
 	)
 	want := map[string]string{
+		"star.created":                          repositories,
+		"star.deleted":                          repositories,
+		"fork.":                                 repositories,
 		"milestone.closed":                      milestoned,
 		"milestone.created":                     milestoned,
 		"milestone.deleted":                     milestoned,
@@ -217,7 +220,10 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 
 // sampleBody is a delivery with the keys that tell an event's body apart.
 func sampleBody(event, action string) string {
-	const repo = `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+	repo := `"repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"}}`
+	if event == "star" || event == "fork" {
+		repo = `"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"},"stargazers_count":1,"forks_count":1}`
+	}
 	subject := map[string]string{
 		"pull_request":  `"pull_request":{"number":1,"merged":false}`,
 		"issues":        `"issue":{"number":1}`,
@@ -236,6 +242,8 @@ func sampleBody(event, action string) string {
 		"repository":                  `"sender":{}`,
 		"installation":                `"installation":{"id":1}`,
 		"installation_target":         `"account":{}`,
+		"star":                        `"starred_at":null`,
+		"fork":                        `"forkee":{}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`
@@ -297,7 +305,7 @@ func assertReadAs(t *testing.T, h dashboard.EventHandling, change *dashboard.Rep
 
 		return
 	}
-	assert.True(t, change.Relisted || len(change.Facts) > 0)
+	assert.True(t, change.Relisted || len(change.Facts) > 0 || change.Counts != nil)
 	for _, fact := range change.Facts {
 		assert.Contains(t, h.Reaches, fact.Kind)
 	}

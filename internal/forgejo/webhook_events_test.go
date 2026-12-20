@@ -100,6 +100,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		ignored     = "ignored"
 	)
 	want := map[string]string{
+		"fork.":                                              "translated repository",
 		"push.":                                              push,
 		"pull_request.edited":                                pullTitled,
 		"pull_request.opened":                                changed,
@@ -177,8 +178,7 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 				}
 				if h.Handling == dashboard.HandlingTranslated {
 					require.NotNil(t, d.Change)
-					require.Len(t, d.Change.Facts, 1)
-					assert.Contains(t, h.Reaches, d.Change.Facts[0].Kind)
+					assertTranslated(t, h, *d.Change)
 
 					return
 				}
@@ -186,6 +186,20 @@ func TestDeclaredHandlingIsWhatADeliveryDoes(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A translated delivery states one fact of a kind it declares, but a fork
+// states a count, which is no fact about a row's subject.
+func assertTranslated(t *testing.T, h dashboard.EventHandling, c dashboard.RepoChange) {
+	t.Helper()
+
+	if h.Event == "fork" {
+		assert.NotNil(t, c.Counts)
+
+		return
+	}
+	require.Len(t, c.Facts, 1)
+	assert.Contains(t, h.Reaches, c.Facts[0].Kind)
 }
 
 // The event type names the event exactly; the coarser event header is the same
@@ -223,6 +237,8 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 func translatedSubject(h dashboard.EventHandling) string {
 	has := func(kind dashboard.FactKind) bool { return slices.Contains(h.Reaches, kind) }
 	switch {
+	case h.Event == "fork":
+		return `"forkee":{"name":"r","full_name":"o/r","owner":{"login":"o"},"forks_count":1}`
 	case has(dashboard.FactPush):
 		return `"ref":"refs/heads/main","before":"a","after":"b"`
 	case has(dashboard.FactReview):

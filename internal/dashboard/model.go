@@ -958,6 +958,10 @@ type Repo struct {
 	// GitHub's own visibility, or Forgejo's private and internal flags.
 	// Empty when the forge did not say, never a guessed public.
 	Visibility Visibility `json:"visibility,omitempty"`
+	// Stars and Forks are how many the forge counts, from its repository
+	// listing or a delivery. Neither is work: nothing filters or notifies on them.
+	Stars int `json:"stars,omitempty"`
+	Forks int `json:"forks,omitempty"`
 	// HasWebhook is a live signal from the Source itself — the forge's
 	// own webhook list, matched against this app's expected URL — not
 	// the settings.Store delivery table. False here doesn't mean "no

@@ -66,6 +66,7 @@ query($cursor: String) {
         isArchived
         isFork
         visibility
+        stargazerCount forkCount
         viewerPermission
         owner {
           login
@@ -427,6 +428,7 @@ func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]p
 func appRepoIdentity(r *ghsdk.Repository, probe probeNode) graphqlRepo {
 	repo := graphqlRepo{
 		Name: r.GetName(), URL: r.GetHTMLURL(), ViewerPermission: "WRITE", Visibility: r.GetVisibility(),
+		Stars: r.GetStargazersCount(), Forks: r.GetForksCount(),
 		UsesCustomOpenGraphImage: probe.UsesCustomOpenGraphImage, OpenGraphImageURL: probe.OpenGraphImageURL,
 	}
 	repo.Owner.Login = r.GetOwner().GetLogin()
@@ -462,6 +464,7 @@ func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since 
 	for _, p := range named {
 		candidates = append(candidates, &ghsdk.Repository{
 			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL), Visibility: new(p.repo.Visibility),
+			StargazersCount: new(p.repo.Stars), ForksCount: new(p.repo.Forks),
 			Owner: &ghsdk.User{Login: new(p.repo.Owner.Login)},
 		})
 		identities[p.fullName()] = p.repo

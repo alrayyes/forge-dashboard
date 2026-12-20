@@ -363,12 +363,13 @@ func (c *Client) findOwnHooks(ctx context.Context, owner, name, wantPath string)
 // of an Actions run reach us: a rerun posts no commit status of its own until
 // a job ends, so without them a branch pill stays on the old run. Forgejo has
 // no commit status event, so the CI poll (dashboard.PollCI) reads those.
-// release is subscribed for when a row shows one (#5249).
+// release is subscribed for when a row shows one (#5249). fork moves the row's
+// fork count; a star sends nothing, so that count moves at the next read.
 var forgejoWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "pull_request_comment",
 	"pull_request_review_comment", "pull_request_review_approved",
 	"pull_request_review_rejected", "push",
-	"action_run_failure", "action_run_success", "release",
+	"action_run_failure", "action_run_success", "release", "fork",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
@@ -1112,6 +1113,8 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 		// a fallback.
 		LogoURL:           repoLogoURL(r.AvatarURL),
 		Visibility:        repoVisibility(r),
+		Stars:             r.Stars,
+		Forks:             r.Forks,
 		CanManageWebhooks: r.Permissions != nil && r.Permissions.Admin,
 		// Forgejo and Gitea set the permissions object on every repo they
 		// convert, anonymous callers included (all flags false), so a missing
