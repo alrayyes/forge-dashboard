@@ -79,7 +79,8 @@ export function effectiveZone(): string {
 
 // A calendar day in the zone, to tell whether two instants share one.
 // en-CA writes year-month-day, which compares as a string.
-function dayKey(date: Date, zone: string): string {
+// The calendar date (2006-01-02) of an instant in a zone.
+export function dayKey(date: Date, zone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: zone,
     year: 'numeric',

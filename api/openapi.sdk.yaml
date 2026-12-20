@@ -7252,6 +7252,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Milestone"
             - type: "null"
+        dueOn:
+          type: string
+          format: date
         createdAt:
           type: string
           format: date-time
@@ -9929,6 +9932,17 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Milestone"
             - type: "null"
+        dueOn:
+          type: string
+          format: date
+          description: |
+            The issue's due date as a calendar date, left out when it has none.
+            Only a forge with due dates on issues sends it (Forgejo today);
+            a milestone's due date is `milestone.dueOn`, never this. It is
+            the date the forge holds, so show it as it is and don't convert it
+            to another timezone. It comes with the issue list, so it costs the
+            forge no request per issue.
+          examples: ["2026-12-24"]
         createdAt:
           type: string
           format: date-time

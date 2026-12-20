@@ -287,3 +287,37 @@ test('a closed row strikes and dims its title, not the number (#7176)', () => {
   expect(styleOf(row, '.repo-name').color).toBe(title.color);
   expect(styleOf(open, '.title-text').textDecorationLine).toBe('none');
 });
+
+test('an issue with a due date draws it after the labels', () => {
+  const { row } = draw({ item: { ...item, dueOn: '2999-12-24' } });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.due');
+
+  expect(chip?.textContent?.trim()).toBe('Due 24 Dec 2999');
+  expect(chip?.classList.contains('overdue')).toBe(false);
+  expect(chip?.previousElementSibling?.classList[0]).toBe('label-chip');
+});
+
+test('a passed due date says so in words, bold and outlined', () => {
+  const { row } = draw({ item: { ...item, dueOn: '2000-12-18' } });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.due.overdue');
+
+  expect(chip?.textContent?.trim()).toBe('Overdue since 18 Dec 2000');
+  const style = getComputedStyle(chip as HTMLElement);
+  expect(style.fontWeight).toBe('700');
+  expect(style.borderStyle).toBe('solid');
+});
+
+test('an issue with no due date draws no chip', () => {
+  const { row } = draw();
+
+  expect(row.querySelector('.attr-chip.due')).toBeNull();
+});
+
+test('a closed issue draws no due date', () => {
+  const { row } = draw({
+    item: { ...item, dueOn: '2000-12-18' },
+    closed: true,
+  });
+
+  expect(row.querySelector('.attr-chip.due')).toBeNull();
+});
