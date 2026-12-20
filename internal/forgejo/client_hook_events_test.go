@@ -252,7 +252,7 @@ func TestUpgradeWebhook_InactiveAfterGivingUp_PatchesWithoutReplacing(t *testing
 func TestUpgradeWebhook_InactiveHookWithEveryEvent_PatchesOnce(t *testing.T) {
 	t.Parallel()
 	s, client := newStickyHookServer(t, hookServerOpts{inactive: true})
-	s.hooks[7] = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release"}
+	s.hooks[7] = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "delete"}
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
 
@@ -283,9 +283,26 @@ func TestUpgradeWebhook_ServerNeverKeepsRunEvents_StopsWriting(t *testing.T) {
 	assert.Len(t, s.hooks, 1, "one hook of ours is left")
 }
 
+// A hook made before deletions were listened for gets the event added.
+func TestUpgradeWebhook_HookWithoutDelete_AddsIt(t *testing.T) {
+	t.Parallel()
+	s, client := newStickyHookServer(t, hookServerOpts{hooks: map[int64][]string{7: fullEvents[:len(fullEvents)-1]}})
+
+	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
+
+	require.NoError(t, err)
+	assert.True(t, updated)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	require.Len(t, s.hooks, 1)
+	for _, events := range s.hooks {
+		assert.Contains(t, events, "delete")
+	}
+}
+
 var (
 	partialEvents = []string{"pull_request", "issues", "push"}
-	fullEvents    = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release"}
+	fullEvents    = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "delete"}
 )
 
 func TestUpgradeWebhook_DuplicatesAndNoneGood_ReplacementLeavesOneHook(t *testing.T) {

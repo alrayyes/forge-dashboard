@@ -14,6 +14,7 @@ slower path while the rest updates live.
 | A review thread resolved or reopened              | Pull request review threads                        | not tracked                                        |
 | **CI status**: Actions, another check or a status | Statuses, Check runs                               | none: see below                                    |
 | A commit lands on a branch                        | Pushes                                             | Push                                               |
+| A branch is deleted                               | Pushes                                             | Delete                                             |
 | A release is published, edited or removed         | Releases                                           | Release (no Forgejo row shows one)                 |
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
