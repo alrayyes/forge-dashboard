@@ -1,5 +1,17 @@
 # Changelog
 
+## [19.1.0](https://github.com/alrayyes/forge-dashboard/compare/v19.0.0...v19.1.0) (2026-12-20)
+
+
+### Features
+
+* show issue due dates and mark overdue ([#8072](https://github.com/alrayyes/forge-dashboard/issues/8072)) ([9106423](https://github.com/alrayyes/forge-dashboard/commit/91064239707c8adc0c141a420a7baf06accff008))
+
+
+### Bug Fixes
+
+* **forgejo:** drop a deleted branch at once by listening for delete ([#8074](https://github.com/alrayyes/forge-dashboard/issues/8074)) ([52f92aa](https://github.com/alrayyes/forge-dashboard/commit/52f92aa2ace353036bcb49bdcf89db73d3dd3135))
+
 ## [19.0.0](https://github.com/alrayyes/forge-dashboard/compare/v18.91.0...v19.0.0) (2026-12-20)
 
 
