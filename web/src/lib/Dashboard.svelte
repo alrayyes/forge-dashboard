@@ -44,6 +44,7 @@
   import { wirePageClock } from "#lib/wire-page-clock.js";
   import { stopPageInOrder } from "#lib/wire-teardown-steps.js";
   import { createBoardState } from "#lib/wire-boards.js";
+  import { createSnapshotWiring } from "#lib/wire-snapshot-adapters.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createDialogHooks } from "#lib/wire-dialog-hooks.js";
   import { wireRowCells } from "#lib/wire-row-cells.js";
@@ -796,44 +797,43 @@
     // ---- main fetch/render loop ----
     // What the page does around each snapshot the store writes, in the order it
     // asks, in wire-snapshot-page.ts.
-    const snapshotPage = wireSnapshotPage({
-      kind: () => viewKind,
-      paused: () => livePaused,
-      issuesView: () => view === "issues",
-      refreshForgePills,
-      showHealth: (forges, failure) => {
-        healthForges = forges;
-        sharedFailure = failure;
-      },
-      dashboard,
-      updating,
-      reads,
-      feedback,
-      locks,
-      queuedCancel,
-      autoUpdate,
-      autoMergeChoice,
-      hiddenPulls,
-      serverRequests,
-      waits,
-      pullChecks,
-      reruns,
-      sharedControls,
-      prRows,
-      issueRows,
-      issueBoard,
-      following,
-      clearError,
-      rateLimitsRead,
-      syncQueuedActions,
-      cancelRenovateRebaseState,
-      updateSharedFilterOptions,
-      renderPRBoard,
-      keepFocusAcross,
-      followIssueDialog,
-      followReadOnlyPull,
-      renderBoth,
-    });
+    const snapshotPage = wireSnapshotPage(
+      createSnapshotWiring(
+        rowsWiring,
+        {
+          refreshForgePills,
+          showHealth: (forges, failure) => {
+            healthForges = forges;
+            sharedFailure = failure;
+          },
+          dashboard,
+          updating,
+          reads,
+          feedback,
+          locks,
+          queuedCancel,
+          autoUpdate,
+          autoMergeChoice,
+          hiddenPulls,
+          serverRequests,
+          waits,
+          pullChecks,
+          reruns,
+          prRows,
+          issueRows,
+          following,
+          clearError,
+          rateLimitsRead,
+          syncQueuedActions,
+          cancelRenovateRebaseState,
+          renderPRBoard,
+          keepFocusAcross,
+          followIssueDialog,
+          followReadOnlyPull,
+        },
+        () => ({ viewKind, paused: livePaused, view }),
+      ),
+    );
 
     // The last page's rows, before the first answer.
     keptSnapshot.show((data: DashboardSnapshot) =>

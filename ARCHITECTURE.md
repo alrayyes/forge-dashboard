@@ -501,6 +501,9 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/wire-filter-adapters.ts` (`createFilterSurfacePage`) does it for
   the filter bar wiring: it takes the rows wiring's result and the values made
   before it, reads the view at each call, and draws what it writes.
+  `web/src/lib/wire-snapshot-adapters.ts` (`createSnapshotWiring`) does the
+  same for the snapshot wiring, reading the view and the pause when a snapshot
+  is applied.
 - **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
   listens on the document, the window or `document.fonts`, watches the DOM or
   holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
