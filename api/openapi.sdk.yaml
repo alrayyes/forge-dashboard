@@ -3622,8 +3622,8 @@ paths:
         every call, never as part of GET /api/v1/main-branches' snapshot, so a
         release nobody opens costs no budget.
 
-        GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-        release today, so a Forgejo repository is a 400.
+        GitHub answers with one GraphQL query, Forgejo with one REST request.
+        Forgejo releases carry no reactions, so both are zero there.
 
         The notes are Markdown exactly as the forge stores them (`format` is
         always `markdown`). The server neither converts nor sanitises them, so
