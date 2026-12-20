@@ -1,6 +1,7 @@
 import axe from 'axe-core';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
 import {
@@ -999,6 +1000,9 @@ const barOpacity = (bucket: string) =>
 async function openAged(width = 1280) {
   await open({ pullRequests: aged, issues: [pull('foundry', 9)], width });
   await expect.poll(() => all('#pr-age-chart [data-chart-row]').length).toBe(5);
+  await expect.poll(() => all('.counting').length).toBe(0);
+  // A pointer left over a row by the last test would show its label.
+  await userEvent.hover(document.querySelector('h1') as Element);
 }
 
 test('pointing at an age row shows its share and fades only the other bars', async () => {
@@ -1506,6 +1510,7 @@ test('pointing at a CI status row shows its share and fades only the other bars'
   await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
   await expect.poll(() => ciOpacity('success')).toBe('0.4');
   expect(ciOpacity('failure')).toBe('1');
+  await expect.poll(() => all('.counting').length).toBe(0);
   for (const text of ciRow('success').querySelectorAll('span'))
     expect(getComputedStyle(text).opacity).toBe('1');
 
@@ -1646,6 +1651,7 @@ async function openRanked(width = 1280) {
   await expect
     .poll(() => all('#repo-issue-ranking [data-chart-row]').length)
     .toBe(2);
+  await expect.poll(() => all('.counting').length).toBe(0);
   // A pointer left over a row by the last test would outrank the keyboard.
   await userEvent.hover(document.querySelector('h1') as Element);
 }
@@ -1978,3 +1984,136 @@ test.each([
     }
   },
 );
+
+// A clock and frames that only move when the test says so.
+function stillClock() {
+  let now = 0;
+  let waiting = new Map<number, FrameRequestCallback>();
+  let ids = 0;
+  const spies = [
+    vi.spyOn(performance, 'now').mockImplementation(() => now),
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+      waiting.set(++ids, run);
+      return ids;
+    }),
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      waiting.delete(id);
+    }),
+  ];
+  return {
+    advance(ms: number) {
+      now += ms;
+      const due = waiting;
+      waiting = new Map();
+      for (const run of due.values()) run(now);
+      flushSync();
+    },
+    restore: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
+}
+
+// The number and bar width each of the four charts draws this frame.
+const drawn = () => {
+  const read = (row: string, count: string) => {
+    const el = document.querySelector<HTMLElement>(row);
+    const counter = el?.querySelector<HTMLElement>(`${count} .count-up`);
+    return {
+      step: counter?.dataset.step ?? counter?.textContent?.trim(),
+      width: Number.parseFloat(
+        el?.querySelector<HTMLElement>('[data-chart-bar]')?.style.width ?? '',
+      ),
+    };
+  };
+  return {
+    ci: read('[data-ci-status="success"]', '.ci-count'),
+    prAge: read('#pr-age-chart [data-age-bucket="lt1"]', '.age-count'),
+    issueAge: read('#issue-age-chart [data-age-bucket="lt1"]', '.age-count'),
+    prRank: read('#repo-pr-ranking .rank-row', '.rank-count'),
+    issueRank: read('#repo-issue-ranking .rank-row', '.rank-count'),
+  };
+};
+
+const many = (count: number) =>
+  Array.from({ length: count }, (_, i) => pull('foundry', i + 1));
+
+const charts = ['ci', 'prAge', 'issueAge', 'prRank', 'issueRank'] as const;
+
+test('the four charts draw together over 450ms and keep their width', async () => {
+  const clock = stillClock();
+  try {
+    await open({ pullRequests: many(8), issues: many(8) });
+    await expect.poll(() => drawn().ci.step).toBe('0');
+    const counters = () => all('.ci-count, .age-count, .rank-count');
+    const widths = () =>
+      counters().map((el) => el.getBoundingClientRect().width);
+    const first = widths();
+    for (const chart of charts) expect(drawn()[chart].width, chart).toBe(0);
+
+    clock.advance(440);
+    for (const chart of charts)
+      expect(drawn()[chart].width, chart).toBeLessThan(100);
+    clock.advance(10);
+    for (const chart of charts)
+      expect(drawn()[chart], chart).toEqual({ step: '8', width: 100 });
+    expect(widths()).toEqual(first);
+  } finally {
+    clock.restore();
+  }
+});
+
+test('a filter change takes 300ms, and a live update switches the numbers at once', async () => {
+  const clock = stillClock();
+  try {
+    const mine = { ...pull('foundry', 9), title: 'Keep me' };
+    const red = many(3).map((item) => ({ ...item, ci: 'failure' }));
+    await open({ pullRequests: [...red, mine] });
+    await expect.poll(() => drawn().ci.step).toBe('0');
+    clock.advance(450);
+
+    await page.getByLabelText('Filter by title').fill('Keep');
+    await expect.poll(() => drawn().prRank.step).toBe('4');
+    clock.advance(290);
+    expect(drawn().ci.width).toBeLessThan(100);
+    clock.advance(10);
+    expect(drawn().ci).toEqual({ step: '1', width: 100 });
+    expect(drawn().prRank.step).toBe('1');
+
+    settleDashboardRead({
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      pullRequests: [mine, { ...mine, number: 10, ci: 'failure' }],
+      issues: [],
+      repos: [],
+      firstRefreshDone: true,
+    } as never);
+    flushSync();
+    // The bar is still on its way; the number is not.
+    expect(drawn().ci).toEqual({ step: '1', width: 100 });
+    expect(drawn().prRank.step).toBe('2');
+    clock.advance(300);
+    expect(drawn().ci).toEqual({ step: '1', width: 50 });
+    // The picks outlive the page, so take this one back for the next test.
+    await page.getByLabelText('Filter by title').fill('');
+  } finally {
+    clock.restore();
+  }
+});
+
+test('with reduced motion the four charts show their final values at once', async () => {
+  const motion = (value: 'reduce' | 'no-preference') =>
+    cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }],
+    });
+  await motion('reduce');
+  try {
+    await open({ pullRequests: many(2), issues: many(2) });
+    await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+    for (const chart of charts)
+      expect(drawn()[chart], chart).toEqual({ step: '2', width: 100 });
+    expect(document.querySelectorAll('.counting').length).toBe(0);
+  } finally {
+    await motion('no-preference');
+  }
+});
