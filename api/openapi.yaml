@@ -2387,7 +2387,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -2505,7 +2505,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover this, or the repo doesn't allow auto-merge to be armed at all.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover this, or the repo doesn't allow auto-merge to be armed at all.
           content:
             application/json:
               schema:
@@ -2672,7 +2672,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover closing, or it isn't allowed to close on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover closing, or it isn't allowed to close on that repo.
           content:
             application/json:
               schema:
@@ -2761,7 +2761,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover reopening, or it isn't allowed to reopen on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover reopening, or it isn't allowed to reopen on that repo.
           content:
             application/json:
               schema:
@@ -2875,7 +2875,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -2977,7 +2977,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -3219,7 +3219,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover updating the branch, or it isn't allowed to push on that repo.
+          description: The forge rejected the request as unauthorized — your connection's permissions don't cover updating the branch, or it isn't allowed to push on that repo.
           content:
             application/json:
               schema:
@@ -3317,7 +3317,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized, because the saved token's scope doesn't cover it.
+          description: The forge rejected the request as unauthorized, because your connection's permissions don't cover it.
           content:
             application/json:
               schema:
@@ -3805,7 +3805,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this pull request."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this pull request."
           content:
             application/json:
               schema:
@@ -3941,7 +3941,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this issue."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this issue."
           content:
             application/json:
               schema:
@@ -4021,7 +4021,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -4089,7 +4089,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -4162,7 +4162,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`."
+          description: "The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`."
           content:
             application/json:
               schema:
@@ -4436,7 +4436,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this repository's issues."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this repository's issues."
           content:
             application/json:
               schema:
@@ -4662,7 +4662,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this release."
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading this release."
           content:
             application/json:
               schema:
@@ -5596,7 +5596,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The saved token's scope doesn't cover reading job logs, or it isn't allowed to see that repo.
+          description: The connection's permissions don't cover reading job logs, or it isn't allowed to see that repo.
           content:
             application/json:
               schema:
@@ -5997,7 +5997,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`.
+          description: The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`.
           content:
             application/json:
               schema:
@@ -6058,10 +6058,9 @@ paths:
         account or App installation by a label that carries no secret and no
         user id (`app:<installation id>`, `token:<short hash>`,
         `public:<name>`). Only the buckets of the caller's own
-        credentials are returned. They are matched to the credentials
-        the caller has saved, and a GitHub App installation id is a number the
-        caller types in, so until the dashboard has one user, someone who saves
-        another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+        credentials are returned. They are matched to the
+        credentials the caller has saved or linked. An installation is saved
+        only when GitHub lists it for the caller's linked account. `budgets` are the rate limits each forge last
         reported, the same figures as `forges` on GET /api/v1/dashboard.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
