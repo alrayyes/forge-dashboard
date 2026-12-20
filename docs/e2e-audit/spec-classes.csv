@@ -398,5 +398,4 @@ update-branch-one-place.spec.ts,9.321,2,1,A,web/src/lib/features/actions/update-
 update-branch-request.spec.ts,5.444,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.4
 wait-chip-desktop.spec.ts,22.428,10,7,A,web/src/lib/wait-chip.test.ts,6.7
 wait-chip.spec.ts,18.108,19,6,C,web/src/lib/wait-chip.test.ts,12.4
-waiting-for-ci-once.spec.ts,30.264,15,5,C,,20.2
 wide-screen-title.spec.ts,5.711,6,3,A,,2.9
