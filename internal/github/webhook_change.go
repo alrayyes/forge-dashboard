@@ -12,6 +12,7 @@ import (
 )
 
 type webhookRelease struct {
+	ID          int64  `json:"id"`
 	TagName     string `json:"tag_name"`
 	Name        string `json:"name"`
 	HTMLURL     string `json:"html_url"`
@@ -181,10 +182,11 @@ func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
 	if r.TagName == "" {
 		return
 	}
-	gone := action == "deleted" || action == "unpublished" || action == "prereleased" ||
-		r.Draft || r.Prerelease || unixOf(r.PublishedAt) == 0
+	removed := action == "deleted" || action == "unpublished" || r.Draft || unixOf(r.PublishedAt) == 0
 	c.Release = &dashboard.ReleaseDelivery{
-		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body, Gone: gone,
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
+		Gone: removed || action == "prereleased" || r.Prerelease,
+		ID:   r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}
 }
 

@@ -4461,6 +4461,126 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/releases:
+    get:
+      operationId: listReleases
+      summary: List the published releases of every repository
+      description: |
+        Every published release and pre-release of the connected repositories,
+        filtered, sorted and paged by the server. Drafts are never listed. A
+        repository ignored for pull requests, or no longer tracked, is left out.
+
+        The server keeps the list. It reads each repository's releases from the
+        forge once, then follows the forge's webhooks, so this request never
+        reads a forge. A release published while no delivery could arrive is
+        not picked up later. `summary` is the first line of text in the notes,
+        without Markdown marks; the notes themselves come from
+        GET /api/v1/releases/details.
+
+        `latest` marks each repository's newest published release that isn't a
+        pre-release, by publish date.
+
+        Each figure in `counts` is over the releases the other filters leave,
+        so it says how many choosing that option would list. `total` is how
+        many match every filter, `all` how many there are with none.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [published, prerelease]
+          description: "`published` leaves pre-releases out, `prerelease` lists only them."
+        - name: forge
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: repository
+          in: query
+          required: false
+          schema:
+            type: string
+          description: '"owner/repo". Only that repository''s releases.'
+        - name: latest
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Only each repository's latest release.
+        - name: publishedAfter
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only releases published at or after this time.
+        - name: publishedBefore
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Only releases published before this time.
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Text to find, ignoring case, in the repository, tag or title.
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [newest, repository]
+            default: newest
+          description: |
+            `newest` lists the last published first. `repository` groups by
+            repository name, newest first within each.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: A page past the last is empty.
+        - name: perPage
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: One page of releases.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Releases"
+        "400":
+          description: A parameter isn't one of the values above.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The stored list could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
@@ -9521,6 +9641,129 @@ components:
             for any other pull request, and for a release pull request this
             app can't identify. Never an empty string.
 
+    Releases:
+      type: object
+      additionalProperties: false
+      required: [releases, total, all, page, perPage, counts, forges, filling]
+      properties:
+        releases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublishedRelease"
+        total:
+          type: integer
+          description: Releases matching every filter.
+        all:
+          type: integer
+          description: Releases with no filter at all.
+        page:
+          type: integer
+        perPage:
+          type: integer
+        counts:
+          $ref: "#/components/schemas/ReleaseCounts"
+        forges:
+          type: array
+          description: Each forge that has a repository on the list or being read.
+          items:
+            $ref: "#/components/schemas/ReleaseForge"
+        filling:
+          type: boolean
+          description: |
+            True while a repository's first read has neither finished nor
+            failed, so a short list is not mistaken for a repository with no
+            releases.
+    PublishedRelease:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          forge,
+          repo,
+          id,
+          tag,
+          name,
+          url,
+          publishedAt,
+          prerelease,
+          latest,
+          summary,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: '"owner/repo".'
+        id:
+          type: integer
+          format: int64
+          description: The forge's id for the release, which stays when its tag changes.
+        tag:
+          type: string
+        name:
+          type: string
+          description: The release's title, empty when it has none.
+        url:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        prerelease:
+          type: boolean
+        latest:
+          type: boolean
+        summary:
+          type: string
+          description: The first line of text in the notes, empty when there is none.
+    ReleaseCounts:
+      type: object
+      additionalProperties: false
+      required: [published, prerelease, github, forgejo, latest, repositories]
+      properties:
+        published:
+          type: integer
+        prerelease:
+          type: integer
+        github:
+          type: integer
+        forgejo:
+          type: integer
+        latest:
+          type: integer
+          description: What `latest=true` would list.
+        repositories:
+          type: array
+          description: Every repository with a release, by name.
+          items:
+            type: object
+            additionalProperties: false
+            required: [forge, repo, count]
+            properties:
+              forge:
+                $ref: "#/components/schemas/Forge"
+              repo:
+                type: string
+              count:
+                type: integer
+    ReleaseForge:
+      type: object
+      additionalProperties: false
+      required: [forge, readable]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        readable:
+          type: boolean
+          description: |
+            False when the dashboard's last refresh couldn't read the forge, or
+            a repository's releases couldn't be read from it.
+        lastReadAt:
+          type: string
+          format: date-time
+          description: |
+            When the server last got releases from this forge, by reading them
+            or by webhook. Absent when it never has.
     ReleaseDetails:
       type: object
       required: [tag, name, url, publishedAt, notes]

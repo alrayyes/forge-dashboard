@@ -22,6 +22,12 @@ type ReleaseDelivery struct {
 	// stopped being a published one (a draft, a pre-release, unpublished). The
 	// dialog finds no such release, as a live read does.
 	Gone bool
+	// ID, Prerelease and Removed are what the releases list needs. Removed
+	// says the release is no longer published at all; a pre-release is Gone to
+	// the dialog but stays listed.
+	ID         int64
+	Prerelease bool
+	Removed    bool
 }
 
 type heldReleaseKey struct {

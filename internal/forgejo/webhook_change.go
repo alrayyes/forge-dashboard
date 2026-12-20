@@ -23,13 +23,38 @@ var issueActions = []string{
 	"assigned", "demilestoned", "edited", "label_cleared", "label_updated", "milestoned", "opened", "unassigned",
 }
 
+type webhookRelease struct {
+	ID          int64  `json:"id"`
+	TagName     string `json:"tag_name"`
+	Name        string `json:"name"`
+	HTMLURL     string `json:"html_url"`
+	Body        string `json:"body"`
+	Draft       bool   `json:"draft"`
+	Prerelease  bool   `json:"prerelease"`
+	PublishedAt string `json:"published_at"`
+}
+
+// delivery is the release as the releases list keeps it.
+func (r *webhookRelease) delivery(action string) *dashboard.ReleaseDelivery {
+	if r.TagName == "" {
+		return nil
+	}
+	published, err := time.Parse(time.RFC3339, r.PublishedAt)
+	removed := action == "deleted" || r.Draft || err != nil || published.Unix() <= 0
+
+	return &dashboard.ReleaseDelivery{
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
+		Gone: removed || r.Prerelease, ID: r.ID, Prerelease: r.Prerelease, Removed: removed,
+	}
+}
+
 // webhookBody holds the keys that tell one kind of delivery from another.
 type webhookBody struct {
-	Action      string    `json:"action"`
-	Ref         string    `json:"ref"`
-	Before      string    `json:"before"`
-	After       string    `json:"after"`
-	Release     *struct{} `json:"release"`
+	Action      string          `json:"action"`
+	Ref         string          `json:"ref"`
+	Before      string          `json:"before"`
+	After       string          `json:"after"`
+	Release     *webhookRelease `json:"release"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
@@ -78,7 +103,8 @@ func (p *webhookBody) issueNumber() int {
 
 // WebhookChange reads what a release, push, pull request, issue, review or
 // comment delivery moved, and reports false for every other delivery. A Forgejo
-// row shows no release, so that one moved nothing; a push names the branch that
+// row shows no release, so that one moves no row and only carries the release,
+// for the releases list; a push names the branch that
 // moved and where it points. The kind comes from the body's
 // own keys: the signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
@@ -91,6 +117,8 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var number int
 	switch {
 	case p.Release != nil:
+		c.Release = p.Release.delivery(p.Action)
+
 		return c, true
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {

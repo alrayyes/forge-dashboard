@@ -1101,6 +1101,24 @@ func (s *GenericSource) ReadStackMemberArmed(ctx context.Context, owner, name st
 	return r.ReadStackMemberArmed(ctx, owner, name, number) //nolint:wrapcheck // see AddLabel
 }
 
+// ReadsReleases says whether the client can list releases, the way
+// ReadsClosedIssues does for closed issues.
+func (s *GenericSource) ReadsReleases() bool {
+	_, ok := s.client.(releaseListingClient)
+
+	return ok
+}
+
+// ListReleases implements ReleaseLister for a client that does.
+func (s *GenericSource) ListReleases(ctx context.Context, owner, name string) ([]PublishedRelease, error) {
+	r, ok := s.client.(releaseListingClient)
+	if !ok {
+		return nil, fmt.Errorf("list releases on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ListReleases(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
 // ReadsClosedIssues says whether the client can read closed issues. The method
 // below is there for every GenericSource, so this is how a poll tells one that
 // can from one that can't.
