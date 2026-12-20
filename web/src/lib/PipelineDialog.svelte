@@ -30,6 +30,9 @@
     pill?: (checks: Check[], runs: RunFacts[]) => CiPillModel | null;
     // The log excerpts a hover already read, and the reads left of the five.
     warm?: { excerpts: Record<string, string>; reads: ExcerptReads };
+    // A job to scroll to and focus once the list arrives, by name. A name the
+    // list lacks leaves the dialog as it opens.
+    job?: string;
     // The control to give focus back to when the dialog closes.
     opener?: HTMLElement | null;
     // Runs after the dialog closed, whichever way it closed.
@@ -561,6 +564,7 @@
       phase = "ready";
       if (said) speak(said);
       askForExcerpts(checks);
+      if (row.job) void revealJob(row.job);
       return;
     }
     // Each check changes where it stands; nothing moves or redraws when no
@@ -591,6 +595,20 @@
       await tick();
       restoreFocus(spot);
     }
+  }
+
+  // Brings the named job's row into view and gives it the focus, so a chip that
+  // named the job leaves a keyboard or screen reader user on it. The row takes
+  // focus only by script (tabindex -1), so it joins no tab order.
+  async function revealJob(name: string) {
+    await tick();
+    const row = [...dialog.querySelectorAll<HTMLElement>("[data-check]")].find(
+      (li) => li.querySelector(".pipeline-check-name")?.textContent === name,
+    );
+    if (!row) return;
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
   }
 
   // Each check's group, by the check's key.
