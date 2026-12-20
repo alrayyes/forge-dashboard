@@ -52,7 +52,13 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
       page.inDialogScope(() => page.ciPillProps(item, true)),
     );
     state.appendChild(slot);
-    const merge = page.inDialogScope(() => page.mergeFacts(item, false));
+    const facts = page.inDialogScope(() => page.mergeFacts(item, false));
+    // A confirmed conflict is a note in the body that names its files (#7283),
+    // so the header leaves them out.
+    const merge =
+      conflictShown(item) && !page.isSettled(item)
+        ? { ...facts, conflict: { ...facts.conflict, files: [] } }
+        : facts;
     page.parts.drawMerge(state, merge);
     // The switch says auto-merge is on, or else the armed block under the
     // header does (#4655), so the chip would be a second statement.
@@ -85,6 +91,8 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
   // The dialog's block, a node its footer adopts. Its footer already lists
   // every action, so it has no button.
   function statusArea(item: PullRequestItem): HTMLElement | null {
+    // A confirmed conflict's own status is the dialog's red note (#7283).
+    if (item.status?.code === 'conflict' && conflictShown(item)) return null;
     const model = page.statusModel(item, false);
     if (!model) return null;
     const { stacked, earlier, ...block } = model;
@@ -139,5 +147,16 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     return both;
   }
 
-  return { detailsStatus, dialogStatus, armedWords };
+  // What the red note says about a confirmed conflict (#7283), marked as an
+  // earlier answer while the forge can't be asked.
+  function conflict(item: PullRequestItem) {
+    if (!conflictShown(item)) return null;
+    return {
+      base: item.baseBranch?.trim() || 'the base branch',
+      files: item.conflictFiles ?? [],
+      mark: (note: HTMLElement) => page.claimed(note, item),
+    };
+  }
+
+  return { detailsStatus, dialogStatus, armedWords, conflict };
 }

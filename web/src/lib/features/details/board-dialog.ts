@@ -63,6 +63,9 @@ export type BoardDialogPage = {
     armedWords: (item: PullRequestItem) => string[] | null;
     inlineLines: (key: string) => HTMLElement | null;
     ownFailureLines: (item: PullRequestItem) => HTMLElement[];
+    // A confirmed conflict: the base it is with and the files it names, which
+    // leaves the footer empty and the status a red note (#7283). Null else.
+    conflict: (item: PullRequestItem) => Conflict | null;
   };
   footer: {
     isSettled: (item: PullRequestItem) => boolean;
@@ -144,6 +147,27 @@ function dependabotPair(
   return cells;
 }
 
+// A held Merge sits in this wrapper; one that is confirming or running doesn't.
+function isLocked(cell: HTMLElement): boolean {
+  const locked = '.row-action-locked';
+  return cell.matches(locked) || cell.querySelector(locked) !== null;
+}
+
+// The footer's one action, and a locked Merge to drop. On a confirmed conflict
+// only a Merge is offered, and only while it isn't locked: the red note is the
+// locked one's reason (#7283).
+function footerChoice(
+  named: readonly (readonly [ActionName, HTMLElement | null])[],
+  picked: HTMLElement | null,
+  conflicted: boolean,
+): { one: HTMLElement | null; gone: HTMLElement | null } {
+  if (!conflicted) return { one: picked, gone: null };
+  const merge = named.find(([action]) => action === 'merge')?.[1] ?? null;
+  return merge && isLocked(merge)
+    ? { one: null, gone: merge }
+    : { one: merge, gone: null };
+}
+
 // The footer's cells: the one action, then the Dependabot pair.
 function drawFooter(
   one: HTMLElement | null,
@@ -175,6 +199,39 @@ function lockNotes(cell: HTMLElement): HTMLElement[] {
   text.append(el('span', 'status-area-message', `${label} is locked`), note);
   box.append(text);
   return [box];
+}
+
+type Conflict = {
+  base: string;
+  files: string[];
+  // Marks the note as an earlier answer while the forge can't be asked.
+  mark?: (note: HTMLElement) => HTMLElement;
+};
+
+// A confirmed conflict, as a red note at the top of the body: the reason, where
+// to resolve it, and the files the forge named. The header's repository link
+// is the way to the forge, so the note holds no button.
+function conflictNote(forge: string, conflict: Conflict): HTMLElement {
+  const box = el('div', 'status-area details-conflict');
+  const text = el('span', 'status-area-text');
+  text.append(
+    el('strong', 'status-area-message', `Conflict with ${conflict.base}`),
+    el(
+      'span',
+      '',
+      `Resolve it on ${forgeLabelOf(forge)}: tap the repository link above.`,
+    ),
+  );
+  if (conflict.files.length > 0) {
+    const files = el('span', 'details-conflict-files', 'Files: ');
+    conflict.files.forEach((name, at) => {
+      if (at > 0) files.append(', ');
+      files.append(el('code', '', name));
+    });
+    text.append(files);
+  }
+  box.append(text);
+  return conflict.mark?.(box) ?? box;
 }
 
 // The status the page built, then the footer's notes, in one block.
@@ -232,7 +289,11 @@ export function createBoardDialog(page: BoardDialogPage) {
   // locked button's reason is a note at the top of the body. Close is not
   // here: a Close that may be pressed is in the menu of the header's state
   // pill (#7278), and a locked one is a note, with its reason.
-  function footerActionCells(item: PullRequestItem): FooterCells & {
+  // On a confirmed conflict any other action waits in the ⋯ menu.
+  function footerActionCells(
+    item: PullRequestItem,
+    conflicted: boolean,
+  ): FooterCells & {
     closeButton: HTMLButtonElement | null;
   } {
     const footer = page.footer;
@@ -252,13 +313,14 @@ export function createBoardDialog(page: BoardDialogPage) {
     const primary = footer.primary(item);
     const extras = footer.extras(item);
     const ordered = footerOrder(named, primary, extras, null);
-    const one = pickOne(named, primary, extras);
+    const picked = pickOne(named, primary, extras);
+    const { one, gone } = footerChoice(named, picked, conflicted);
     // Dependabot's Rebase and Recreate are one pair: Recreate asks to confirm
     // in its own cell, which a menu item would press out of sight. They stay
     // beside the action that is there, until the menu can hold a confirm.
     const pair = dependabotPair(named, one);
     const demoted = ordered.cells.filter(
-      (cell) => cell !== one && !pair.includes(cell),
+      (cell) => cell !== one && cell !== gone && !pair.includes(cell),
     );
     const notes = [
       ...(one ? lockNotes(one) : []),
@@ -437,10 +499,20 @@ export function createBoardDialog(page: BoardDialogPage) {
     if (composing && composing.key === prKey(item))
       return composeChrome(item, composing);
     const feedbackNode = feedbackFor(item);
-    const footer = footerActionCells(item);
+    const conflict = page.footer.isSettled(item)
+      ? null
+      : page.chrome.conflict(item);
+    const footer = footerActionCells(item, conflict !== null);
     const menu = page.footer.isSettled(item) ? [] : page.footer.menu(item);
     return {
-      status: withNotes(page.chrome.status(item), footer.notes),
+      status: conflict
+        ? withNotes(
+            conflictNote(item.forge, conflict),
+            [page.chrome.status(item), ...footer.notes].filter(
+              (node) => node !== null,
+            ),
+          )
+        : withNotes(page.chrome.status(item), footer.notes),
       feedback: feedbackNode,
       option: null,
       autoUpdate: page.chrome.option(item),

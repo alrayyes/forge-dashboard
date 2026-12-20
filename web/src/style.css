@@ -4076,6 +4076,27 @@ select.col-filter {
   display: flex;
   flex-direction: column;
 }
+/* A confirmed conflict (#7283): the one note drawn red, as the row's Conflict
+   chip is. Words stay in the body ink, which clears the red tint in both
+   themes; the red is the border and the box. */
+.details-conflict {
+  background: var(--critical-bg);
+  border: 1px solid var(--critical);
+  color: var(--ink);
+}
+.details-conflict .status-area-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.details-conflict .status-area-message {
+  font-weight: 600;
+}
+.details-conflict code {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
 .details-lock-note-words .row-action-note-reason {
   font-weight: 400;
   color: var(--ink-2);

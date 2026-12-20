@@ -187,7 +187,7 @@ test('a confirmed conflict on a Renovate pull request keeps the cancel of a pend
   ).toHaveCount(1);
 });
 
-test('AC4: a conflicting pull request pop-up footer still lists Merge and Update branch locked with reasons', async ({
+test('AC4: a conflicting pull request pop-up footer shows a red note and no Merge or Update branch', async ({
   page,
 }) => {
   await open(page, 1280, PRS);
@@ -195,15 +195,17 @@ test('AC4: a conflicting pull request pop-up footer still lists Merge and Update
     .getByRole('button', { name: /^#1 / })
     .click();
   const dialog = page.locator('dialog[open]');
-  const merge = dialog.getByRole('button', { name: 'Merge', exact: true });
   // A conflict has no way to update the branch, so no Update branch at all
-  // (#7280); Merge stays locked.
-  await expect(merge).toHaveAttribute('aria-disabled', 'true');
+  // (#7280), and the red note replaces the footer, so no Merge either.
+  await expect(dialog.locator('.details-conflict')).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Merge', exact: true }),
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole('button', { name: 'Update branch' }),
   ).toHaveCount(0);
-  // The reason is printed once, by the status block both buttons point to.
-  await expect(dialog).toContainText('Resolve it on the forge');
+  // The reason is printed once, in that note.
+  await expect(dialog).toContainText('Resolve it on');
   await expect(dialog).not.toContainText('Conflicts need fixing by hand');
   expect((await axe(page)).violations).toEqual([]);
 });

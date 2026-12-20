@@ -11,12 +11,12 @@ generated description folded under **Generated description** until you press it.
 
 The footer holds one action: **Merge** when the pull request can be merged or is
 waiting to be, else the one it calls for, such as **Rerun failed checks**.
-**Close pull request** comes last, alone under a divider, as an outlined red
-button, so it can't pass for the pop-up's own X. It asks twice.
+Closing is in the menu on the state pill, not the footer.
 
 - A locked **Merge** stays in the footer, greyed. The reason is a note at the
   top of the pop-up.
 - A failed action is a note at the top, with Retry and Dismiss.
+- A confirmed conflict is a red note naming the files, in place of Merge.
 - The **More actions** menu next to the X holds the rest: the other actions,
   **Hide this pull request** and **Hide for 7 days**. A Dependabot pull request
   keeps its Rebase and Recreate in the footer.

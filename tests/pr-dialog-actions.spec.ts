@@ -1205,3 +1205,60 @@ test(`has no axe-core violations in the open dialog (light and dark, every width
     }
   }
 });
+
+// A confirmed conflict (#7283): a red note with the reason and the files, and
+// no footer. The header's repository link is the way to the forge.
+for (const [width, height] of [
+  [390, 701],
+  [768, 800],
+  [1280, 800],
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`a confirmed conflict is a red note and no footer at ${width}px, ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await start(page, [
+        makePR({
+          mergeStatus: 'conflicting',
+          conflictConfirmed: true,
+          conflictFiles: ['web/src/lib/Row.svelte', 'api/openapi.yaml'],
+          baseBranch: 'main',
+          status: { code: 'conflict', message: 'Merge conflict' },
+          allowedActions: [
+            {
+              action: 'merge',
+              blocked: {
+                code: 'conflict',
+                message: 'The branch has a merge conflict.',
+              },
+            },
+            { action: 'close' },
+          ],
+        }),
+      ]);
+      const dialog = await openActionsDialog(row(page));
+      const note = dialog.locator('.details-conflict');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText('Conflict with main');
+      await expect(note).toContainText('Resolve it on');
+      await expect(note).toContainText('web/src/lib/Row.svelte');
+      await expect(note).toContainText('api/openapi.yaml');
+      // The files are said once, in the note, not again in the header.
+      await expect(dialog.getByText('web/src/lib/Row.svelte')).toHaveCount(1);
+      await expect(footer(dialog).getByRole('button')).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/conflict-${width}-${scheme}.png`,
+        });
+    });
+  }
+}
