@@ -699,6 +699,10 @@ example. The `.component.ts` suffix keeps `bun test` from picking it up.
 Only that exact suffix under `web/src` runs. A file named any other way is
 skipped without a word.
 
+The mouse belongs to the browser page, so it would stay where the last test
+left it, over the next one's page. The shared setup of the plain component tests
+(`web/vitest.setup.component.ts`) moves it off the page before each test.
+
 ## How it fits together
 
 - `api/openapi.yaml` is the contract — handwritten and reviewed as the
