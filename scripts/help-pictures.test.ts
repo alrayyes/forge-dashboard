@@ -7,7 +7,11 @@ import {
   SpecValidator,
 } from '../tests/mock-spec/spec-validator';
 import { rowState } from '../web/src/lib/row-state';
-import { dashboardWith, PICTURES } from './help-pictures-facts';
+import {
+  CONFLICT_UNCONFIRMED,
+  dashboardWith,
+  PICTURES,
+} from './help-pictures-facts';
 
 const validator = new SpecValidator(loadSpec(defaultSpecFile()));
 const docs = join(import.meta.dir, '..', 'docs');
@@ -36,6 +40,13 @@ describe('the facts behind each Help picture', () => {
       expect(rowState(facts).chipLabel).toBe(picture.chip);
     },
   );
+
+  test('the unconfirmed conflict is one the row marks as unconfirmed', () => {
+    const facts = CONFLICT_UNCONFIRMED as unknown as Parameters<
+      typeof rowState
+    >[0];
+    expect(rowState(facts).conflict).toBe('unconfirmed');
+  });
 
   test('every picture file belongs to a picture in the list', () => {
     const names = new Set(PICTURES.flatMap((p) => [p.name, `${p.name}-dark`]));
