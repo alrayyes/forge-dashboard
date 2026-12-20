@@ -52,6 +52,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	}
 	for _, statement := range []string{
 		`DELETE FROM releases WHERE forge = ?`, `DELETE FROM release_reads WHERE forge = ?`,
+		`DELETE FROM release_delivered WHERE forge = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, forge); err != nil {
 			return fmt.Errorf("settings: disconnect %s: %w", forge, err)
