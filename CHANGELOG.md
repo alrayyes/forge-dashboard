@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.1.0](https://github.com/alrayyes/forge-dashboard/compare/v20.0.0...v20.1.0) (2026-12-20)
+
+
+### Features
+
+* show the latest release on Forgejo rows ([#8094](https://github.com/alrayyes/forge-dashboard/issues/8094)) ([090795b](https://github.com/alrayyes/forge-dashboard/commit/090795bfe68d3090d451c9c9efc086b59e9f4c8d))
+
 ## [20.0.0](https://github.com/alrayyes/forge-dashboard/compare/v19.3.0...v20.0.0) (2026-12-20)
 
 
