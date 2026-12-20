@@ -13,6 +13,8 @@ say what it means.
 <svg viewBox="0 0 16 16" class="attr-icon" aria-hidden="true" focusable="false">
   {#if name === "star"}<path
       d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"
+    />{:else if name === "person"}<circle cx="8" cy="5" r="2.75" /><path
+      d="M2.8 14c.4-2.8 2.5-4.2 5.2-4.2s4.8 1.4 5.2 4.2"
     />{:else if name === "fork"}<circle cx="4" cy="3.5" r="1.5" /><circle
       cx="12"
       cy="3.5"

@@ -12,6 +12,8 @@ export type AttrIconName =
   | 'auto-update'
   // An issue's due date.
   | 'calendar'
+  // Someone else's issue or pull request.
+  | 'person'
   // The Main branches page's "No pipeline" and release tag.
   | 'no-pipeline'
   | 'tag'

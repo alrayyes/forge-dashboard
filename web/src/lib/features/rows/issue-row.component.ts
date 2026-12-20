@@ -374,3 +374,17 @@ test('an issue with no sub-issues draws no progress chip', () => {
 
   expect(row.querySelector('.attr-chip.sub-issues')).toBeNull();
 });
+
+test("someone else's issue is marked, after the labels", () => {
+  const { row } = draw({ item: { ...item, authorIsMe: false } });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.outside');
+
+  expect(chip?.textContent?.trim()).toBe('Outside contributor');
+  expect(chip?.previousElementSibling?.classList[0]).toBe('label-chip');
+});
+
+test('my own issue carries no mark', () => {
+  const { row } = draw({ item: { ...item, authorIsMe: true } });
+
+  expect(row.querySelector('.attr-chip.outside')).toBeNull();
+});

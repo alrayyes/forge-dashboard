@@ -21,6 +21,8 @@ layout drops that cell, avatar included.
   server fetches them.
 - On Forgejo, avatars load only from your instance, Gravatar and Libravatar.
   Any other host shows the initial.
+- [Someone else's issue](who-is-marked-as-an-outside-contributor.md) is
+  marked after the labels.
 - A due date shows as a chip with a calendar, such as "Due 24 Dec", with the
   year when it isn't this one. Once the day has passed it says "Overdue since"
   in bold, on an amber fill. Forgejo has due dates on issues; GitHub doesn't.

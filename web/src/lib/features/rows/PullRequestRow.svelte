@@ -6,6 +6,7 @@
   // list (place-notes.ts). No text between the elements, as the row's grid and
   // flex cells expect.
   import type { ComponentProps } from "svelte";
+  import type { Authorship } from "#lib/data/outside-contributor.js";
   import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
@@ -13,6 +14,7 @@
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
+  import OutsideContributorChip from "./OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import StackLines from "./StackLines.svelte";
@@ -69,7 +71,8 @@
         TitleProps["item"] &
         TimesProps["item"] &
         ReleaseProps["item"] &
-        StatusProps["item"] & {
+        StatusProps["item"] &
+        Authorship & {
           milestone?:
             ({ number: number; title: string } & MilestoneCounts) | null;
         };
@@ -107,7 +110,7 @@
       {...title}
       {item}
       {titleHover}
-    />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+    /><OutsideContributorChip {item} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}

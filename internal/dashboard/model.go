@@ -314,12 +314,18 @@ type PullRequest struct {
 	Author string `json:"author"`
 	// AuthorAvatarURL is the forge's own avatar URL for the author; empty
 	// when the forge supplies none (a deleted account).
-	AuthorAvatarURL string    `json:"authorAvatarUrl"`
-	Draft           bool      `json:"draft"`
-	Labels          []Label   `json:"labels"`
-	CreatedAt       time.Time `json:"createdAt"`
-	UpdatedAt       time.Time `json:"updatedAt"`
-	CI              CIStatus  `json:"ci"`
+	AuthorAvatarURL string `json:"authorAvatarUrl"`
+	// AuthorIsBot is the forge's own word that a bot wrote it. The API adds the
+	// logins it knows as bots before serving it.
+	AuthorIsBot bool `json:"authorIsBot,omitempty"`
+	// FirstContribution is true only where the forge says this is the author's
+	// first contribution to the repository; Forgejo says nothing.
+	FirstContribution bool      `json:"firstContribution,omitempty"`
+	Draft             bool      `json:"draft"`
+	Labels            []Label   `json:"labels"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+	CI                CIStatus  `json:"ci"`
 	// Checks says how many checks passed, are running, are waiting and
 	// failed, so a client can show how far a pipeline is without opening it.
 	Checks      CheckCounts `json:"checks"`
@@ -554,6 +560,12 @@ type Issue struct {
 	// DueOn is a calendar date (2006-01-02), left out when there is none or
 	// the forge has no due dates on issues.
 	DueOn *string `json:"dueOn,omitempty"`
+	// AuthorIsBot is the forge's own word that a bot wrote it. The API adds the
+	// logins it knows as bots before serving it.
+	AuthorIsBot bool `json:"authorIsBot,omitempty"`
+	// FirstContribution is true only where the forge says this is the author's
+	// first contribution to the repository; Forgejo says nothing.
+	FirstContribution bool `json:"firstContribution,omitempty"`
 	// SubIssues is nil for an issue with none, and on a forge without them.
 	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
 }

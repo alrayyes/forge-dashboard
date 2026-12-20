@@ -42,7 +42,8 @@ The pages:
 
 - **Branches**. The CI status of every default branch, latest commit first.
 - **Pull requests**. Open pull requests across both forges, with CI status,
-  filters, sorting, and an update-all action.
+  filters, sorting, and an update-all action. A row someone else wrote is
+  marked "Outside contributor" or "First-time contributor".
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
@@ -53,9 +54,10 @@ The pages:
   output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
   step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
-  commenting if you like. A Forgejo issue with a due date says when, or since
-  when it's overdue. Group by milestone for each one's progress and due date,
-  overdue first.
+  commenting if you like. Someone else's issue is marked the same way as a
+  pull request. A Forgejo issue with a due date says when, or since when it's
+  overdue. Group by milestone for each one's progress and due date, overdue
+  first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
@@ -247,6 +249,8 @@ The footer, the phone More sheet and (on a desktop) the header link to it, and
 so do Privacy, Settings and the board's notices: nothing in `web/src` links to
 a docs file on a code host (`web/src/help-links.test.ts` checks it).
 
+- [Who is marked as an outside
+contributor](docs/who-is-marked-as-an-outside-contributor.md)
 - [Read a pull request row](docs/read-a-pull-request-row.md), [open a pull
 request pop-up](docs/open-a-pull-request-pop-up.md), [read the pull request
 details](docs/read-the-pull-request-details.md), [when the pop-up can't reach

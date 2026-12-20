@@ -1,0 +1,24 @@
+# Who is marked as an outside contributor
+
+A row someone else wrote carries an **Outside contributor** mark, so it isn't
+lost among your own. It sits under a pull request's title and after an issue's
+labels, and a milestone's open issues carry it too. **First-time contributor**
+replaces it when GitHub says this is the author's first contribution.
+
+## Who counts
+
+- Your own rows and bot rows are never marked. A bot is an account the forge
+  calls one, a well-known one such as Dependabot, or a bot account you set in
+  Settings.
+- A pull request on a `renovate/` branch of the repository itself counts as a
+  bot's, whatever its account is called.
+- "You" is the username saved for Forgejo and the linked account on
+  GitHub. Without one for a forge, nothing on that forge is marked.
+- Everyone else counts, including people who belong to the repository's
+  organisation.
+
+## On Forgejo
+
+Forgejo doesn't say whether this is someone's first contribution, or whether an
+account is a bot. Its rows say **Outside contributor** only, so add your bots'
+account names in Settings to keep them unmarked.

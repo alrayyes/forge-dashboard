@@ -35,6 +35,9 @@ export type PullRequestItem = FilterableItem &
       PullRequestWire,
       | 'authorAvatarUrl'
       | 'authorUrl'
+      | 'authorIsBot'
+      | 'authorIsMe'
+      | 'firstContribution'
       | 'baseBranch'
       | 'conflictConfirmed'
       | 'headSha'
@@ -99,7 +102,13 @@ export type IssueItem = FilterableItem &
   Partial<
     Pick<
       Schema<'Issue'>,
-      'authorAvatarUrl' | 'authorUrl' | 'dueOn' | 'subIssues'
+      | 'authorAvatarUrl'
+      | 'authorUrl'
+      | 'authorIsBot'
+      | 'authorIsMe'
+      | 'firstContribution'
+      | 'dueOn'
+      | 'subIssues'
     >
   > &
   Retyped<

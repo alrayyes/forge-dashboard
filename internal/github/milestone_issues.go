@@ -38,7 +38,8 @@ query($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: Stri
           url
           state
           closedAt
-          author { login avatarUrl }
+          authorAssociation
+          author { login avatarUrl __typename }
           labels(first: 20) { nodes { name color } }
           createdAt
           updatedAt
