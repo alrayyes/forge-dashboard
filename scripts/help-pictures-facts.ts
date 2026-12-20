@@ -19,7 +19,11 @@ const minutesAgo = (n: number) =>
 
 // What the server sends for a branch that has fallen behind main: the Merge
 // action is refused with the code `behind`, and the fix is Update branch.
-const behind = { code: 'behind', message: 'Behind the base branch' };
+const behind = {
+  code: 'behind',
+  message: 'Behind the base branch',
+  reason: 'behind',
+};
 
 export const BEHIND_MAIN = fullPullRequest({
   forge: 'github',
@@ -36,11 +40,15 @@ export const BEHIND_MAIN = fullPullRequest({
   kind: 'regular',
   mergeStatus: 'blocked',
   behind: true,
+  outOfDate: true,
+  navBehind: true,
+  readyToMerge: false,
   baseBranch: 'main',
   allowedActions: [
     { action: 'merge', blocked: behind },
-    { action: 'update_branch' },
     { action: 'close' },
+    { action: 'update_branch', primary: true },
+    { action: 'auto_merge' },
   ],
   status: { ...behind, action: 'update_branch' },
 });

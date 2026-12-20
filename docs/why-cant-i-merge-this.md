@@ -10,7 +10,7 @@ Main has changes this pull request doesn't have yet. Press **↻ Update**,
 beside the label. On a Renovate or Dependabot pull request, press its rebase
 button.
 
-![Behind main label and Update branch button](pictures/behind-main.webp)
+![Behind main label and Update button](pictures/behind-main.webp)
 
 If your branch isn't called main, the label shows its name instead.
 

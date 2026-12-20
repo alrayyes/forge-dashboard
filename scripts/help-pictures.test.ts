@@ -65,3 +65,22 @@ describe('the facts behind each Help picture', () => {
     }
   });
 });
+
+describe('the Behind main picture', () => {
+  const behind = PICTURES.find((p) => p.name === 'behind-main');
+
+  test('offers what the server offers a GitHub pull request that is behind', () => {
+    expect(behind?.pullRequest).toMatchObject({
+      allowedActions: [
+        { action: 'merge', blocked: { code: 'behind', reason: 'behind' } },
+        { action: 'close' },
+        { action: 'update_branch', primary: true },
+        { action: 'auto_merge' },
+      ],
+      status: { code: 'behind', reason: 'behind', action: 'update_branch' },
+      outOfDate: true,
+      navBehind: true,
+      readyToMerge: false,
+    });
+  });
+});
