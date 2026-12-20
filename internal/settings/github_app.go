@@ -5,20 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 )
-
-// addGitHubAppWebhookRequested gives an App saved before the board could set its
-// webhook the column, as "never asked".
-func (s *Store) addGitHubAppWebhookRequested(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `ALTER TABLE github_app ADD COLUMN webhook_requested INTEGER NOT NULL DEFAULT 0`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-		return fmt.Errorf("settings: add the GitHub App webhook flag: %w", err)
-	}
-
-	return nil
-}
 
 // ErrEncryptionKeyMissing is what saving a secret answers on a store with no
 // cipher. The message says what to set; it holds no secret.

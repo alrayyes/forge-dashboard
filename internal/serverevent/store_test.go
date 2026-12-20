@@ -344,30 +344,6 @@ func TestRecord_AnEventWithNoAttributesReadsBackWithNone(t *testing.T) {
 	assert.Empty(t, readOne(t, s).Attrs)
 }
 
-func TestInit_AddsTheAttributesColumnToATableAnEarlierVersionMade(t *testing.T) {
-	t.Parallel()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "events.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	_, err = db.Exec(`CREATE TABLE server_events (
-		id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, type TEXT NOT NULL,
-		severity INTEGER NOT NULL, subject TEXT NOT NULL, method TEXT NOT NULL,
-		status INTEGER NOT NULL, duration_ms INTEGER NOT NULL, code TEXT NOT NULL, actor TEXT NOT NULL)`)
-	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor)
-		VALUES (?, 'request', 0, 'GET /x', 'GET', 200, 1, '', '')`, t0.UnixMilli())
-	require.NoError(t, err)
-	s, err := serverevent.NewStore(db, defaults(), func() time.Time { return t0 })
-	require.NoError(t, err)
-
-	require.NoError(t, s.Init(context.Background()))
-	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{"forge": "github"})))
-
-	page, err := s.Read(context.Background(), serverevent.Query{})
-	require.NoError(t, err)
-	assert.Len(t, page.Events, 2)
-}
-
 func TestStore_KeepsSystemAndDegradedEvents(t *testing.T) {
 	t.Parallel()
 

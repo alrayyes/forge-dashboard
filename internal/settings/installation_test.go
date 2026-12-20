@@ -65,76 +65,6 @@ func TestStore_Get_ReadsTheAppInstallationFromTheFirstEnabledRow(t *testing.T) {
 	assert.Equal(t, []int64{77}, c.GitHubAppInstallationIDs)
 }
 
-func TestMigrateInstallations_CopiesTheSavedIDInAsTheFirstRowAfterABackup(t *testing.T) {
-	db, path := openMigrationDB(t)
-	seedOldShape(t, db)
-
-	res, err := migrateAll(t, db, path)
-
-	require.NoError(t, err)
-	assert.NotEmpty(t, res.BackupPath, "the database is copied before the first step")
-	assert.Equal(t, 1, scalar[int](t, db, `SELECT count(*) FROM github_app_installations`))
-	assert.Equal(t, 42, scalar[int](t, db, `SELECT installation_id FROM github_app_installations`))
-	assert.Equal(t, 42, scalar[int](t, db, `SELECT github_app_installation_id FROM settings`), "the saved column is left as it was")
-}
-
-func TestMigrateInstallations_ReadsStillUseTheCopiedID(t *testing.T) {
-	db, path := openMigrationDB(t)
-	seedOldShape(t, db)
-	_, err := migrateAll(t, db, path)
-	require.NoError(t, err)
-	cipher, err := settings.NewCipher(randomKey(t))
-	require.NoError(t, err)
-	store := settings.NewStore(db, cipher)
-	require.NoError(t, store.Init(t.Context()))
-
-	rows, err := store.Installations(t.Context())
-
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	assert.Equal(t, int64(42), rows[0].ID)
-	assert.True(t, rows[0].Enabled)
-}
-
-func TestMigrateInstallations_NoSavedID_CopiesNothing(t *testing.T) {
-	db, path := openMigrationDB(t)
-	seedOldShape(t, db)
-	mustExec(t, db, `UPDATE user_credentials SET github_app_installation_id = 0`)
-
-	_, err := migrateAll(t, db, path)
-
-	require.NoError(t, err)
-	assert.Zero(t, scalar[int](t, db, `SELECT count(*) FROM github_app_installations`))
-}
-
-func TestMigrateInstallations_AnAlreadyMigratedDatabase_IsNotCopiedAgain(t *testing.T) {
-	db, path := openMigrationDB(t)
-	seedOldShape(t, db)
-	_, err := migrateAll(t, db, path)
-	require.NoError(t, err)
-
-	res, err := migrateAll(t, db, path)
-
-	require.NoError(t, err)
-	assert.Zero(t, res.Applied)
-	assert.Equal(t, 1, scalar[int](t, db, `SELECT count(*) FROM github_app_installations`))
-}
-
-func TestMigrateInstallations_ATableThatAlreadyHasRows_KeepsThem(t *testing.T) {
-	db, path := openMigrationDB(t)
-	seedOldShape(t, db)
-	mustExec(t, db, `CREATE TABLE github_app_installations (
-		installation_id INTEGER PRIMARY KEY, account_login TEXT NOT NULL DEFAULT '',
-		enabled BOOLEAN NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'connected', position INTEGER NOT NULL)`)
-	mustExec(t, db, `INSERT INTO github_app_installations VALUES (42, 'acme', 1, 'connected', 1), (7, 'other', 1, 'connected', 2)`)
-
-	_, err := migrateAll(t, db, path)
-
-	require.NoError(t, err)
-	assert.Equal(t, 2, scalar[int](t, db, `SELECT count(*) FROM github_app_installations`))
-	assert.Equal(t, "acme", scalar[string](t, db, `SELECT account_login FROM github_app_installations WHERE installation_id = 42`))
-}
-
 func TestStore_Get_ListsEveryEnabledInstallationInOrder(t *testing.T) {
 	t.Parallel()
 
@@ -186,21 +116,4 @@ func TestStore_SaveInstallation_OverSavedSettings_LeavesThemAlone(t *testing.T) 
 
 	require.NoError(t, err)
 	assert.Equal(t, "retry", got.RenovateRebaseLabel)
-}
-
-func TestStore_Installations_OneSavedBeforeHidingExistedReadsAsShown(t *testing.T) {
-	t.Parallel()
-
-	store, db := newTokenStore(t)
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 7, AccountLogin: "acme"}))
-	_, err := db.ExecContext(t.Context(), `ALTER TABLE github_app_installations DROP COLUMN hidden`)
-	require.NoError(t, err)
-
-	require.NoError(t, store.Init(t.Context()), "the first start after the upgrade adds the column")
-	require.NoError(t, store.Init(t.Context()), "and a second start leaves it alone")
-
-	rows, err := store.Installations(t.Context())
-	require.NoError(t, err)
-	require.Len(t, rows, 1)
-	assert.False(t, rows[0].Hidden)
 }

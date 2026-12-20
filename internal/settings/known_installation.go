@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -151,18 +150,6 @@ func deleteInstallation(ctx context.Context, q queryer, id int64) error {
 	}
 	if _, err := q.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, id); err != nil {
 		return fmt.Errorf("delete installation: %w", err)
-	}
-
-	return nil
-}
-
-// addKnownInstallationRemoved gives a table an earlier release made the column,
-// with every row removed, since nothing says which of them were.
-func (s *Store) addKnownInstallationRemoved(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx,
-		`ALTER TABLE github_app_known_installations ADD COLUMN removed BOOLEAN NOT NULL DEFAULT 1`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-		return fmt.Errorf("settings: add the known installation removed flag: %w", err)
 	}
 
 	return nil

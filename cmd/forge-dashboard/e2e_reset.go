@@ -56,7 +56,7 @@ func withE2EHooks(next http.Handler, deps api.Deps) http.Handler {
 var errNoOwner = errors.New("no user is registered yet")
 
 // findOwner is the first account registered: the oldest user holding a
-// passkey, found by the query the single-user cleanup uses.
+// passkey.
 func findOwner(ctx context.Context, db *sql.DB, store *auth.Store) (*auth.User, error) {
 	username, found, err := singleuser.OwnerUsername(ctx, db)
 	if err != nil {

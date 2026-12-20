@@ -74,7 +74,7 @@ func autoMergeBoardOn(t *testing.T, forge dashboard.Forge, prs ...dashboard.Pull
 	src := &autoMergeCountingSource{}
 	src.health = dashboard.ForgeHealth{Forge: forge, Reachable: true, RepoCount: 1}
 	src.prs = prs
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken != token && c.ForgejoURL == "" {
 			return nil
 		}

@@ -240,7 +240,7 @@ func boardForges(t *testing.T, srv *httptest.Server, cookie *http.Cookie) []stri
 func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *testing.T) {
 	t.Parallel()
 
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		var sources []dashboard.Source
 		if c.GitHubToken != "" {
 			sources = append(sources, forgeSource{dashboard.ForgeGitHub})

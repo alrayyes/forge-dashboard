@@ -32,7 +32,7 @@ func TestConnectionsDelete_AComparisonBeforeTheRebuild_SavesNothing(t *testing.T
 	}
 	var service *dashboard.Service
 	var store *settingspkg.Store
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken == "" {
 			compare(service, 2)
 

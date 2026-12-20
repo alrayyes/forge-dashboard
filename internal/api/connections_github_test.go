@@ -221,7 +221,7 @@ func newGHConnFixtureWithSources(t *testing.T, configured bool, sources []dashbo
 	builds := &atomic.Int32{}
 	built := &atomic.Pointer[settingspkg.Credentials]{}
 	var store *settingspkg.Store
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(creds settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(creds settingspkg.Credentials) []dashboard.Source {
 		built.Store(&creds)
 		builds.Add(1)
 

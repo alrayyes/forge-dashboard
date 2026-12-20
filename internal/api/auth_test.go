@@ -102,15 +102,15 @@ func newTestServerWithFirstLoadWait(tb testing.TB, buildSources func(settingspkg
 // (say, that a read created no webhook credentials). opts adjust the Deps before the mux is built.
 func newTestServerWithSettingsStore(tb testing.TB, buildSources func(settingspkg.Credentials) []dashboard.Source, autoMerge bool, firstLoadWait time.Duration, opts ...func(*api.Deps)) (*httptest.Server, *dashboard.Service, *authpkg.Store, *settingspkg.Store) {
 	tb.Helper()
-	srv, service, authStore, settingsStore, _, _ := newTestServerWithDatabase(tb, buildSources, autoMerge, firstLoadWait, opts...)
+	srv, service, authStore, settingsStore, _ := newTestServerWithDatabase(tb, buildSources, autoMerge, firstLoadWait, opts...)
 
 	return srv, service, authStore, settingsStore
 }
 
 // newTestServerWithDatabase is newTestServerWithSettingsStore plus the open
-// database and the path of its file, for a test that runs something against
-// the database the server is serving, like the single-user cleanup.
-func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Credentials) []dashboard.Source, autoMerge bool, firstLoadWait time.Duration, opts ...func(*api.Deps)) (*httptest.Server, *dashboard.Service, *authpkg.Store, *settingspkg.Store, *sql.DB, string) {
+// database, for a test that runs something against the database the server is
+// serving.
+func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Credentials) []dashboard.Source, autoMerge bool, firstLoadWait time.Duration, opts ...func(*api.Deps)) (*httptest.Server, *dashboard.Service, *authpkg.Store, *settingspkg.Store, *sql.DB) {
 	tb.Helper()
 
 	dbPath := filepath.Join(tb.TempDir(), "app.db")
@@ -164,7 +164,7 @@ func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Cred
 	tb.Cleanup(func() { testStores.Delete(srv.URL) })
 	tb.Cleanup(func() { testSettingsStores.Delete(srv.URL) })
 
-	return srv, service, authStore, settingsStore, db, dbPath
+	return srv, service, authStore, settingsStore, db
 }
 
 var (
@@ -481,7 +481,7 @@ func TestRegisterBegin_AfterAUserRegistered_IsClosed(t *testing.T) {
 // visitor picked then. Signing in asks for none, and the passkey still works.
 func TestLoginBegin_OwnerRegisteredUnderAChosenUsername_StillSignsIn(t *testing.T) {
 	t.Parallel()
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0)
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0)
 	_, cred, authenticator := registerViaRealCeremony(t, srv)
 	_, err := db.ExecContext(t.Context(), `UPDATE users SET username = 'ryan', display_name = 'Ryan'`)
 	require.NoError(t, err)
@@ -655,7 +655,7 @@ func beginAndAttest(tb testing.TB, srv *httptest.Server) string {
 // second to finish is told registration is closed, and no account is left behind.
 func TestRegisterFinish_TwoCeremoniesFinishingTogether_ExactlyOneWins(t *testing.T) {
 	t.Parallel()
-	srv, _, store, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0)
+	srv, _, store, _, _ := newTestServerWithDatabase(t, noSources, false, 0)
 
 	attestations := []string{beginAndAttest(t, srv), beginAndAttest(t, srv)}
 
@@ -789,7 +789,7 @@ func TestLoginFinish_StrangerBeginsAndFinishes_OwnersCeremonySurvives(t *testing
 // authenticator that falls behind it is caught on a later one.
 func TestLoginFinish_StoresTheAuthenticatorsSignCount(t *testing.T) {
 	t.Parallel()
-	srv, _, store, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0)
+	srv, _, store, _, _ := newTestServerWithDatabase(t, noSources, false, 0)
 	_, cred, authenticator := registerViaRealCeremony(t, srv)
 	rp := virtualwebauthn.RelyingParty{Name: "Forge Board Test", ID: testRPID, Origin: testOrigin}
 	cred.Counter = 7

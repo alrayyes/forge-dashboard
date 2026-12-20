@@ -103,7 +103,7 @@ func TestDashboard_ALinkThatCannotAnswerNeverHoldsTheReadUp(t *testing.T) {
 				},
 			}
 			var store *settingspkg.Store
-			srv, _, _, _, _, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
+			srv, _, _, _, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
 				return []dashboard.Source{source}
 			}, false, 0, func(d *api.Deps) {
 				store = d.SettingsStore

@@ -1,22 +1,20 @@
 package auth_test
 
 import (
-	"context"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/base64"
 	"fmt"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
+	"github.com/alrayyes/forge-dashboard/internal/singleuser"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"modernc.org/sqlite"
+	_ "modernc.org/sqlite"
 )
 
 // credentialIDKeyForTest mirrors the unexported encoding
@@ -281,6 +279,25 @@ func TestStore_AddFirstCredential_NobodyRegisteredYet_AttachesThePasskey(t *test
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, got.Credentials, 1)
+}
+
+// A release rolled back to looks for this marker before it deletes all but one
+// user, so the first registration still writes it.
+func TestStore_AddFirstCredential_RecordsThatTheDatabaseHasOneUser(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "auth.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	store := auth.NewStore(db)
+	require.NoError(t, store.Init(t.Context()))
+	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
+	require.NoError(t, err)
+
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+
+	var kept string
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT kept_username FROM `+singleuser.MarkerTable).Scan(&kept))
+	assert.Equal(t, "ryan", kept)
 }
 
 func TestStore_AddFirstCredential_AnotherUserHoldsAPasskey_ReturnsErrRegistrationClosed(t *testing.T) {
@@ -733,38 +750,6 @@ func TestStore_RemoveCredential_UnknownID_IsIdempotent(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-// A database created while invites and the admin flag existed keeps its users,
-// and loses the invites table and users.is_admin on the next start.
-func TestStore_Init_DropsTheInviteMachineryAnOlderDatabaseHad(t *testing.T) {
-	t.Parallel()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "auth.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	for _, stmt := range []string{
-		`CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
-			is_admin INTEGER NOT NULL DEFAULT 0, credentials_json TEXT NOT NULL DEFAULT '[]', created_at TIMESTAMP NOT NULL)`,
-		`INSERT INTO users (id, username, display_name, is_admin, created_at) VALUES ('aWQ', 'ryan', 'Ryan', 1, '2026-01-01T00:00:00Z')`,
-		`CREATE TABLE invites (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, display_name TEXT NOT NULL,
-			created_by TEXT NOT NULL REFERENCES users(id), expires_at TIMESTAMP NOT NULL, consumed_at TIMESTAMP)`,
-	} {
-		_, err := db.ExecContext(t.Context(), stmt)
-		require.NoError(t, err)
-	}
-	store := auth.NewStore(db)
-
-	require.NoError(t, store.Init(t.Context()))
-	require.NoError(t, store.Init(t.Context()), "a second start finds nothing left to drop")
-
-	var invites, isAdmin int
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM sqlite_master WHERE name = 'invites'`).Scan(&invites))
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_table_info('users') WHERE name = 'is_admin'`).Scan(&isAdmin))
-	assert.Zero(t, invites)
-	assert.Zero(t, isAdmin)
-	got, err := store.GetUserByUsername(t.Context(), "ryan")
-	require.NoError(t, err)
-	assert.Equal(t, "Ryan", got.DisplayName)
-}
-
 func newOwnerWithEverything(t *testing.T, store *auth.Store) *auth.User {
 	t.Helper()
 	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
@@ -832,68 +817,6 @@ func TestStore_ResetPasskeys_NoUser_ReturnsErrNotFound(t *testing.T) {
 	_, err := store.ResetPasskeys(t.Context(), false)
 
 	assert.ErrorIs(t, err, auth.ErrNotFound)
-}
-
-// execRecorder wraps the SQLite driver and notes every statement executed.
-type execRecorder struct {
-	dsn  string
-	mu   *sync.Mutex
-	seen *[]string
-}
-
-type recordingConn struct {
-	driver.Conn
-	rec execRecorder
-}
-
-func (c recordingConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
-	c.rec.mu.Lock()
-	*c.rec.seen = append(*c.rec.seen, query)
-	c.rec.mu.Unlock()
-
-	res, err := c.Conn.(driver.ExecerContext).ExecContext(ctx, query, args)
-	if err != nil {
-		return nil, fmt.Errorf("exec: %w", err)
-	}
-
-	return res, nil
-}
-
-func (r execRecorder) Driver() driver.Driver { return &sqlite.Driver{} }
-
-func (r execRecorder) Connect(context.Context) (driver.Conn, error) {
-	conn, err := (&sqlite.Driver{}).Open(r.dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open: %w", err)
-	}
-
-	return recordingConn{Conn: conn, rec: r}, nil
-}
-
-// A database that already lost is_admin is not asked to drop it again: Init
-// looks at the table first instead of running the ALTER and reading the error.
-func TestStore_Init_DoesNotAttemptToDropAColumnThatIsGone(t *testing.T) {
-	t.Parallel()
-	dsn := dbdsn.For(filepath.Join(t.TempDir(), "auth.db"))
-	var (
-		mu   sync.Mutex
-		seen []string
-	)
-	db := sql.OpenDB(execRecorder{dsn: dsn, mu: &mu, seen: &seen})
-	t.Cleanup(func() { _ = db.Close() })
-	store := auth.NewStore(db)
-	require.NoError(t, store.Init(t.Context()))
-
-	mu.Lock()
-	seen = nil
-	mu.Unlock()
-	require.NoError(t, store.Init(t.Context()))
-
-	mu.Lock()
-	defer mu.Unlock()
-	for _, q := range seen {
-		assert.NotContains(t, q, "DROP COLUMN", "a second start has nothing to drop")
-	}
 }
 
 // A pending row made after someone already registered, which no flow does today

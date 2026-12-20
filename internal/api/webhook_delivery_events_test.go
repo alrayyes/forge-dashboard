@@ -22,7 +22,7 @@ import (
 func deliveryServer(t *testing.T, sink *eventSink) (srvURL, token, secret string, breakSettings func(), store *settingspkg.Store) {
 	t.Helper()
 
-	srv, service, _, store, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
+	srv, service, _, store, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
 		return []dashboard.Source{&staticHasWebhookSource{}}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)

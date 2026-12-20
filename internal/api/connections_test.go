@@ -137,7 +137,7 @@ func newConnFixture(t *testing.T, configured bool, configure ...func(*api.Deps))
 	t.Helper()
 
 	c := &connFixture{forge: newFakeForgejoInstance(t)}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			c.store = d.SettingsStore
 			if configured {

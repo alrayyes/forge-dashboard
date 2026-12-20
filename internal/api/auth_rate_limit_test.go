@@ -60,7 +60,7 @@ func limitedServerTrusting(tb testing.TB, burst int, every time.Duration, truste
 	tb.Helper()
 	clock := &testClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 	limiter := ratelimit.New(burst, every, clock.Now)
-	srv, _, _, _, _, _ := newTestServerWithDatabase(tb, noSources, false, 0, func(d *api.Deps) {
+	srv, _, _, _, _ := newTestServerWithDatabase(tb, noSources, false, 0, func(d *api.Deps) {
 		d.AuthLimiter = limiter
 		d.TrustedProxies = trusted
 	})

@@ -69,7 +69,7 @@ func appHeldServer(t *testing.T, wrap ...func(*fakeConfiguredSource) dashboard.S
 		source = w(src)
 	}
 	sink := &eventSink{}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.ForgejoURL == "" {
 			return nil
 		}
@@ -183,7 +183,7 @@ func TestAutomationEvents_AnActionThatCantBeQueued(t *testing.T) {
 		Labels: []dashboard.Label{}, RequestedReviewerLogins: []string{},
 	}}}
 	sink := &eventSink{}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken == "" {
 			return nil
 		}
