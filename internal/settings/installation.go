@@ -4,11 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
-	"strings"
 	"time"
-
-	"github.com/alrayyes/forge-dashboard/internal/dbmigrate"
 )
 
 // InstallationConnected is the status of an installation whose ID GitHub
@@ -33,8 +29,7 @@ type Installation struct {
 }
 
 // installationsSchema holds one row per installation. position keeps the order
-// they were added in, so "the first" is stable. The migration step writes the
-// same shape out for itself.
+// they were added in, so "the first" is stable.
 const installationsSchema = `
 	CREATE TABLE IF NOT EXISTS github_app_installations (
 		installation_id INTEGER PRIMARY KEY,
@@ -45,39 +40,6 @@ const installationsSchema = `
 		hidden BOOLEAN NOT NULL DEFAULT 0
 	);
 `
-
-// InstallationMigrationSteps are the schema steps that move the single saved
-// installation ID into the installations table. They are appended after the
-// settings and auth steps, since a step's position is its version number.
-func InstallationMigrationSteps(log *slog.Logger) []dbmigrate.Step {
-	return []dbmigrate.Step{{
-		Name:   "copy the saved GitHub App installation ID into the installations table",
-		Tables: []string{"github_app_installations"},
-		Run: func(ctx context.Context, tx dbmigrate.Tx) error {
-			return copyInstallationID(ctx, tx, log)
-		},
-	}}
-}
-
-func copyInstallationID(ctx context.Context, tx dbmigrate.Tx, log *slog.Logger) error {
-	if _, err := tx.ExecContext(ctx, installationsSchema); err != nil {
-		return fmt.Errorf("create installations table: %w", err)
-	}
-
-	// The saved column stays as it was: a rollback to the previous release
-	// still finds its installation there.
-	res, err := tx.ExecContext(ctx, `
-		INSERT OR IGNORE INTO github_app_installations (installation_id, enabled, status, position)
-		SELECT github_app_installation_id, 1, 'connected', 1 FROM settings WHERE github_app_installation_id != 0`)
-	if err != nil {
-		return fmt.Errorf("copy the installation ID: %w", err)
-	}
-
-	n, _ := res.RowsAffected()
-	log.Info("migrate: installation ID copied", slog.Int64("rows", n))
-
-	return nil
-}
 
 // Installations returns every installation in the order it was added.
 func (s *Store) Installations(ctx context.Context) ([]Installation, error) {
@@ -184,17 +146,6 @@ func (s *Store) SetInstallationSuspended(ctx context.Context, id int64, suspende
 		!suspended, status, id)
 	if err != nil {
 		return fmt.Errorf("settings: suspend installation: %w", err)
-	}
-
-	return nil
-}
-
-// addInstallationHidden gives an installations table made before the owner
-// could hide one the column, with every installation shown.
-func (s *Store) addInstallationHidden(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `ALTER TABLE github_app_installations ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT 0`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-		return fmt.Errorf("settings: add the installation hidden flag: %w", err)
 	}
 
 	return nil

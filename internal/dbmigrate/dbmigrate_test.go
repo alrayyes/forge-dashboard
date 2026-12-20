@@ -95,6 +95,34 @@ func backups(t *testing.T, path string) []string {
 	return found
 }
 
+func TestRun_DatabaseBehindARemovedStep_IsRefusedWithoutWriting(t *testing.T) {
+	db, path := open(t)
+	seedOld(t, db)
+	steps := []dbmigrate.Step{dbmigrate.Removed("v2.0.0"), rebuild}
+
+	_, err := dbmigrate.Run(context.Background(), db, path, steps, quiet)
+
+	require.ErrorIs(t, err, dbmigrate.ErrOlderDatabase)
+	require.ErrorContains(t, err, "run v2.0.0 first")
+	assert.Equal(t, 0, version(t, db))
+	assert.Equal(t, 1, hasUserID(t, db))
+	assert.Empty(t, backups(t, path))
+}
+
+func TestRun_DatabasePastTheRemovedSteps_RunsTheLaterOnes(t *testing.T) {
+	db, path := open(t)
+	seedOld(t, db)
+	exec(t, db, `CREATE TABLE schema_version (version INTEGER NOT NULL)`)
+	exec(t, db, `INSERT INTO schema_version VALUES (1)`)
+	steps := []dbmigrate.Step{dbmigrate.Removed("v2.0.0"), rebuild}
+
+	res, err := dbmigrate.Run(context.Background(), db, path, steps, quiet)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Applied)
+	assert.Equal(t, 2, version(t, db))
+}
+
 func TestRun_KeepsEveryRowAndStampsTheVersion(t *testing.T) {
 	db, path := open(t)
 	seedOld(t, db)

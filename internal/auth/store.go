@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -124,62 +123,6 @@ const schema = `
 func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("auth: create schema: %w", err)
-	}
-
-	if err := s.addColumnsIfMissing(ctx); err != nil {
-		return err
-	}
-
-	return s.dropInviteMachinery(ctx)
-}
-
-// dropInviteMachinery removes what invites and the admin flag left in a
-// database created before an instance became single-user: the invites table
-// and users.is_admin. Safe on every start: a database without them is left
-// alone. is_admin is a plain column with no key or index, so DROP COLUMN works.
-func (s *Store) dropInviteMachinery(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DROP TABLE IF EXISTS invites`); err != nil {
-		return fmt.Errorf("auth: drop invites table: %w", err)
-	}
-
-	var hasColumn int
-	err := s.db.QueryRowContext(ctx,
-		`SELECT count(*) FROM pragma_table_info('users') WHERE name = 'is_admin'`).Scan(&hasColumn)
-	if err != nil {
-		return fmt.Errorf("auth: look for users.is_admin: %w", err)
-	}
-	if hasColumn == 0 {
-		return nil
-	}
-	if _, err := s.db.ExecContext(ctx, `ALTER TABLE users DROP COLUMN is_admin`); err != nil {
-		return fmt.Errorf("auth: drop users.is_admin: %w", err)
-	}
-
-	return nil
-}
-
-// addColumnsIfMissing exists for a database that already had api_tokens
-// before expires_at was added — CREATE TABLE IF NOT EXISTS above is a
-// no-op against it, so the column needs adding here instead. SQLite has
-// no ADD COLUMN IF NOT EXISTS, so a "duplicate column name" error is the
-// expected, ignored outcome on a database that already has it (including
-// every fresh one, which got it from the CREATE TABLE above already) —
-// the same pattern internal/settings' own Store.addColumnsIfMissing uses.
-func (s *Store) addColumnsIfMissing(ctx context.Context) error {
-	migrations := []string{
-		`ALTER TABLE api_tokens ADD COLUMN expires_at TIMESTAMP`,
-		// A session from before the kind existed began with a passkey: forge
-		// sign-in did not exist yet, so nobody is signed out by this.
-		`ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'passkey'`,
-	}
-	for _, stmt := range migrations {
-		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
-			if strings.Contains(err.Error(), "duplicate column name") {
-				continue
-			}
-
-			return fmt.Errorf("auth: add missing column: %w", err)
-		}
 	}
 
 	return nil
@@ -347,10 +290,8 @@ func (s *Store) HasAnyRegisteredUser(ctx context.Context) (bool, error) {
 }
 
 // OwnerOrder is the tail of every query that picks the instance's one user: the
-// oldest user holding a passkey, the rule the single-user cleanup keeps by, and
-// with none the oldest row (an abandoned registration). The settings and auth
-// migrations build their owner query from it too, so the user whose rows
-// survive the upgrade is the user Owner returns.
+// oldest user holding a passkey, and with none the oldest row (an abandoned
+// registration).
 const OwnerOrder = `ORDER BY credentials_json = '[]', created_at, rowid LIMIT 1`
 
 // Owner returns the instance's one user (see OwnerOrder), or ErrNotFound on an
@@ -534,7 +475,7 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 	if err := tx.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ?`, id).Scan(&kept); err != nil {
 		return fmt.Errorf("auth: read the first registered user: %w", err)
 	}
-	if err := singleuser.WriteMarker(ctx, tx, kept, 0); err != nil {
+	if err := singleuser.WriteMarker(ctx, tx, kept); err != nil {
 		return fmt.Errorf("auth: record the first registration: %w", err)
 	}
 

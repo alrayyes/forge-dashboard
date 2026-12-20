@@ -41,7 +41,7 @@ func authEventServer(t *testing.T) (string, *eventSink, *testClock, *http.Cookie
 	t.Helper()
 	sink := &eventSink{}
 	clock := &testClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.ServerEvents = sink
 		d.AuthEventsNow = clock.Now
 	})
@@ -143,7 +143,7 @@ func TestAuthEvents_ARegistrationOnAClosedServerIsAnonymous(t *testing.T) {
 func serverFailureEvent(t *testing.T) serverevent.Event {
 	t.Helper()
 	sink := &eventSink{}
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.ServerEvents = sink
 	})
 	require.NoError(t, db.Close())
@@ -242,7 +242,7 @@ func TestAuthEvents_ARateLimitedSignInIsRecorded(t *testing.T) {
 	clock := &testClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 	limiter := limiterFor(1, time.Hour, clock)
 	sink := &eventSink{}
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.ServerEvents = sink
 		d.AuthLimiter = limiter
 	})

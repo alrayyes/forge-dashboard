@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -33,20 +32,6 @@ const queuedActionsSchema = `
 // queuedActionColumns is the column list every queued-action read selects, in
 // the order scanQueuedAction reads them.
 const queuedActionColumns = `id, action, forge, repo_full_name, number, status, run_at, created_at, finished_at, code, message, first_due_at`
-
-// addQueuedFirstDue gives a queue made before first_due_at the column, and
-// starts the hour of each action already in it at the time it waits for.
-func (s *Store) addQueuedFirstDue(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `ALTER TABLE queued_actions ADD COLUMN first_due_at TIMESTAMP`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-		return fmt.Errorf("settings: add the queued actions first due time: %w", err)
-	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE queued_actions SET first_due_at = run_at WHERE first_due_at IS NULL`); err != nil {
-		return fmt.Errorf("settings: fill the queued actions first due time: %w", err)
-	}
-
-	return nil
-}
 
 // EnqueueQueuedAction stores a safe action to run once a forge's
 // rate limit resets (#756) and returns it with its new ID and true. Idempotent: a

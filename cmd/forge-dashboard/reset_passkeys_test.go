@@ -181,7 +181,7 @@ func TestRunResetPasskeys_UnmigratedMultiUserDatabase_RefusesAndDeletesNothing(t
 
 	err := runResetPasskeys([]string{"--yes"})
 
-	require.Error(t, err, "the upgrade refuses a database the previous release has not settled")
+	require.Error(t, err, "a database too old to upgrade is refused")
 	var sessions, labels int
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM sessions`).Scan(&sessions))
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM credential_metadata`).Scan(&labels))

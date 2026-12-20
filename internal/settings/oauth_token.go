@@ -26,17 +26,6 @@ const oauthTokensSchema = `
 	);
 `
 
-// addOAuthNeedsSignIn gives a link saved before the board noticed rejected
-// refreshes the column, as "still working".
-func (s *Store) addOAuthNeedsSignIn(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `ALTER TABLE oauth_tokens ADD COLUMN needs_sign_in INTEGER NOT NULL DEFAULT 0`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-		return fmt.Errorf("settings: add the OAuth needs-sign-in flag: %w", err)
-	}
-
-	return nil
-}
-
 // MarkOAuthNeedsSignIn records that the forge rejected the link's refresh
 // token, so only a new sign-in can revive it. It never creates a link, and
 // saving a new pair clears it.

@@ -27,7 +27,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 	ghHost := newFakeGitHubHost(t)
 	forge := newFakeForgejoInstance(t)
 	var store *settingspkg.Store
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+	srv, _, _, _, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			d.PublicOrigin = testOrigin
 			d.GitHubAppSlug = slug

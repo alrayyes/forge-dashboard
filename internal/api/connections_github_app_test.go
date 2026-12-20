@@ -254,7 +254,7 @@ func TestGitHubApp_WithoutAnEncryptionKey_CannotSave(t *testing.T) {
 func TestGitHubApp_ASavedAppThatCannotBeOpened_IsReportedAndRemovable(t *testing.T) {
 	t.Parallel()
 
-	srv, _, _, store, db, _ := newTestServerWithDatabase(t, noSources, false, 0, serverApp)
+	srv, _, _, store, db := newTestServerWithDatabase(t, noSources, false, 0, serverApp)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
 	_, err := db.ExecContext(t.Context(), `UPDATE github_app SET private_key = 'sealed-with-another-key'`)
@@ -279,7 +279,7 @@ func TestGitHubApp_ASavedAppThatCannotBeOpened_IsReportedAndRemovable(t *testing
 func TestGitHubApp_WhenTheSavedAppCannotBeReadAtAll_Answers500WithoutDetail(t *testing.T) {
 	t.Parallel()
 
-	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0)
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	_, err := db.ExecContext(t.Context(), `DROP TABLE github_app`)
 	require.NoError(t, err)

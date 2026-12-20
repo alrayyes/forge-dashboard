@@ -47,7 +47,7 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 
 		return nil
 	}
-	srv, _, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
+	srv, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.SettingsStore = store
 		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, store)
 		d.ForgejoOAuth.UseClientStore(store)
