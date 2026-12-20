@@ -1072,3 +1072,28 @@ export function branchTimes(
     finished: unfinished ? null : (b.finishedAt ?? null),
   };
 }
+
+export type RepoCount = { icon: 'star' | 'fork'; text: string; label: string };
+
+const COMPACT = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+// The counts a row draws: a public repository's, above zero.
+export function repoCounts(
+  b: Pick<MainBranch, 'visibility' | 'stars' | 'forks'>,
+): RepoCount[] {
+  if (b.visibility !== 'public') return [];
+  const counts = [
+    ['star', b.stars ?? 0],
+    ['fork', b.forks ?? 0],
+  ] as const;
+  return counts
+    .filter(([, n]) => n > 0)
+    .map(([icon, n]) => ({
+      icon,
+      text: COMPACT.format(n).replace('K', 'k'),
+      label: `${n} ${icon}${n === 1 ? '' : 's'}`,
+    }));
+}

@@ -28,6 +28,7 @@ type appIncrementalServer struct {
 	order      []string
 	pushedAt   map[string]string
 	visibility map[string]string // repo name -> visibility the installation listing reports
+	stars      map[string]int    // repo name -> stars the installation listing reports; its forks are one more
 	listings   int
 	probes     int
 	probeQuery string
@@ -49,7 +50,7 @@ type appIncrementalServer struct {
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
 	t.Helper()
 
-	s := &appIncrementalServer{t: t, order: repos, pushedAt: map[string]string{}, visibility: map[string]string{}}
+	s := &appIncrementalServer{t: t, order: repos, pushedAt: map[string]string{}, visibility: map[string]string{}, stars: map[string]int{}}
 	for _, r := range repos {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
@@ -90,6 +91,9 @@ func (s *appIncrementalServer) listing(w http.ResponseWriter, _ *http.Request) {
 		}
 		if v, ok := s.visibility[name]; ok {
 			repo["visibility"] = v
+		}
+		if n, ok := s.stars[name]; ok {
+			repo["stargazers_count"], repo["forks_count"] = n, n+1
 		}
 		repos = append(repos, repo)
 	}

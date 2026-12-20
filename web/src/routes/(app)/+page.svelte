@@ -149,6 +149,7 @@
     type StatusPill,
     type ForgeFilter,
     rowsToWatch,
+    repoCounts,
     supersedes,
     withLiveJobs,
     withSnapshotRuns,
@@ -1429,6 +1430,28 @@
       color: var(--ink-2);
       overflow-wrap: anywhere;
     }
+    /* A public repository's stars and forks, ending the row's last line. */
+    .mb-counts {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      margin-left: 12px;
+    }
+    .mb-counts.alone {
+      margin-left: 0;
+    }
+    .mb-count + .mb-count {
+      margin-left: 8px;
+    }
+    .mb-count .attr-icon {
+      display: inline-block;
+      margin-right: 3px;
+      vertical-align: -1px;
+    }
+    @media (width <= 760px) {
+      .mb-counts {
+        display: none;
+      }
+    }
     .mb-sha,
     .mb-branch {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -2057,13 +2080,16 @@
                   <p class="mb-failing">Failing: {failingNames(b)}</p>
                 {/if}
                 {#if b.status === "none"}
-                  <p class="mb-none">{noRunText(b)}</p>
+                  <p class="mb-none">{noRunText(b)}{@render repoFigures(b)}</p>
                 {:else}
                   {@const line = whenLine(b)}
                   <p class="mb-when">
                     {#if line}<ActivityDate
                         {...line}
-                      />{:else if branchTimes(b).unfinished}Running{/if}
+                      />{:else if branchTimes(b).unfinished}Running{/if}{@render repoFigures(
+                      b,
+                      !line && !branchTimes(b).unfinished,
+                    )}
                   </p>
                 {/if}
               </div>
@@ -2116,6 +2142,21 @@
 
 <!-- The subject, its numbers linked, and the author. No space between the
   pieces: the subject's own are the only ones. -->
+{#snippet repoFigures(b: MainBranch, alone = false)}
+  {@const shown = repoCounts(b)}
+  {#if shown.length > 0}
+    <span class="mb-counts" class:alone>
+      {#each shown as count (count.icon)}
+        <span class="mb-count">
+          <AttrIcon name={count.icon} /><span aria-hidden="true">
+            {count.text}
+          </span><span class="sr-only">{count.label}</span>
+        </span>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
+
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
   {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
       ? itemUrl(b, part.number)

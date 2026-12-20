@@ -47,9 +47,15 @@ type webhookBody struct {
 		DefaultBranch string `json:"default_branch"`
 		Visibility    string `json:"visibility"`
 		UpdatedAt     string `json:"updated_at"`
+		Stars         *int   `json:"stargazers_count"`
+		Forks         *int   `json:"forks_count"`
 	} `json:"repository"`
-	Release *webhookRelease `json:"release"`
-	Alert   *struct {
+	// StarredAt is on a star delivery only, null when the star was removed, and
+	// Forkee on a fork one only.
+	StarredAt json.RawMessage `json:"starred_at"`
+	Forkee    json.RawMessage `json:"forkee"`
+	Release   *webhookRelease `json:"release"`
+	Alert     *struct {
 		Number        int             `json:"number"`
 		UpdatedAt     string          `json:"updated_at"`
 		Advisory      json.RawMessage `json:"security_advisory"`
@@ -91,9 +97,9 @@ type webhookBody struct {
 }
 
 // WebhookChange reads what a push, release, Dependabot alert, branch rule,
-// workflow run, pull request, issue or repository delivery moved. It reports
-// false for every other delivery. The kind comes from the body's own keys: the
-// signature covers the body, not the event header.
+// workflow run, pull request, issue, repository, star or fork delivery moved.
+// It reports false for every other delivery. The kind comes from the body's own
+// keys: the signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
 	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
@@ -114,12 +120,23 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		p.addPush(&c)
 	case p.addItem(&c):
-	case p.addRepositoryChange(&c, body):
+	case p.addRepositoryChange(&c, body), p.addCounts(&c):
 	default:
 		return dashboard.RepoChange{}, false
 	}
 
 	return c, true
+}
+
+// addCounts records the counts a star or fork delivery states, and reports
+// whether the delivery was one of those and stated any.
+func (p *webhookBody) addCounts(c *dashboard.RepoChange) bool {
+	if (p.StarredAt == nil && p.Forkee == nil) || (p.Repository.Stars == nil && p.Repository.Forks == nil) {
+		return false
+	}
+	c.Counts = &dashboard.RepoCounts{Stars: p.Repository.Stars, Forks: p.Repository.Forks}
+
+	return true
 }
 
 // addPush records a push to a branch, and nothing for one to a tag.

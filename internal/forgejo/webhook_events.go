@@ -12,6 +12,10 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 // still fetched: no fact is proven reliable yet. A delivery of anything not
 // listed here is fetched as an unread one and counted.
 var webhookHandlings = dashboard.EventHandlings{
+	{
+		Event: "fork", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+		Reason: "Sets the fork count the body states on the repository's row and fetches nothing.",
+	},
 	{Event: "push", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},
 	// A deleted branch or tag sends this and no push.
 	{Event: "delete", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPush}},

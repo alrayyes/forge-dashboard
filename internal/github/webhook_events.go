@@ -178,5 +178,14 @@ var webhookHandlings = dashboard.EventHandlings{
 		Event: "github_app_authorization", Actions: []string{"revoked"},
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository},
 	},
+	{
+		Event: "star", Actions: []string{"created", "deleted"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+		Reason: "Sets the counts the body states on the repository's row and fetches nothing.",
+	},
+	{
+		Event: "fork", Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+		Reason: "Sets the counts the body states on the repository's row and fetches nothing.",
+	},
 	{Event: "ping", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactRepository}},
 }

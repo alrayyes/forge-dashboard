@@ -465,14 +465,15 @@ To use it:
    `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
-   `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
+   `branch_protection_rule`, `repository_ruleset`, `workflow_run`, `star` and
+   `fork`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
 event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Issues for `milestone`, Checks for `check_run`, Commit statuses for
    `status`, Contents for
-   `push` and `release`, Metadata for `repository`,
+   `push`, `release` and `fork`, Metadata for `repository` and `star`,
    Dependabot alerts for `dependabot_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
    `workflow_run`. An installation made without one of these, Administration

@@ -626,7 +626,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
-	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches)
+	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,

@@ -14,7 +14,10 @@ export type AttrIconName =
   | 'calendar'
   // The Main branches page's "No pipeline" and release tag.
   | 'no-pipeline'
-  | 'tag';
+  | 'tag'
+  // The same page's repository counts.
+  | 'star'
+  | 'fork';
 
 export type AttrChipModel = {
   /** The class after attr-chip, if any. */
