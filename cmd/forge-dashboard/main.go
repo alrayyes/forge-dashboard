@@ -659,7 +659,7 @@ func linkedGitHubClient(shared githubShared, baseURL string, recorder requestlog
 	// memory. Only the first build after a restart makes a request for it.
 	login := shared.linked.Login(ctx)
 	client := github.NewBearerClient(bearer, login, baseURL, recorder)
-	client.SetStats(stats, apistats.AccountCredential("oauth:"+login))
+	client.SetStats(stats, apistats.LinkedAccountCredential(login))
 	shared.apply(client)
 	if c.WebhookToken != "" {
 		client.SetWebhookPath("/api/webhooks/github/" + c.WebhookToken)
