@@ -4,7 +4,7 @@ import { type RowChipsPage, wireRowChips } from './wire-row-chips';
 
 // What the page wires for a row's chips, claims and waits: that the ring between
 // them closes, and that each of the page's own functions is read when used.
-// Moved out of Dashboard.svelte's initDashboard (#6994).
+// Moved out of Dashboard.svelte's startDashboard (#6994).
 
 const item = {
   forge: 'github',

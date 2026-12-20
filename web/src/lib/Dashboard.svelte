@@ -44,6 +44,7 @@
   import { wirePageClock } from "#lib/wire-page-clock.js";
   import { stopPageInOrder } from "#lib/wire-teardown-steps.js";
   import { createBoardState } from "#lib/wire-boards.js";
+  import { createSnapshotWiring } from "#lib/wire-snapshot-adapters.js";
   import { wireSnapshotPage } from "#lib/wire-snapshot-page.js";
   import { createDialogHooks } from "#lib/wire-dialog-hooks.js";
   import { wireRowCells } from "#lib/wire-row-cells.js";
@@ -60,6 +61,7 @@
   import { wireRowChips } from "#lib/wire-row-chips.js";
   import { createRowsBoardsPage } from "#lib/wire-rows-adapters.js";
   import { wireRowsFiltersBoards } from "#lib/wire-rows-filters-boards.js";
+  import { createFilterSurfacePage } from "#lib/wire-filter-adapters.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
@@ -166,7 +168,7 @@
   let pipelineDialog = $state<PipelineDialog>();
   let bulkDialogs = $state<BulkDialogs>();
   let bulkButtons = $state<BulkButtons>();
-  // Made by initDashboard, which knows the rows.
+  // Made by startDashboard, which knows the rows.
   let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
   // The dialog's hooks into the board; connected once the board exists below.
   const { hooks: dialogHooks, connect: connectDialogHooks } =
@@ -221,19 +223,12 @@
     };
   }
 
-  onMount(initDashboard);
+  onMount(startDashboard);
 
-  // Everything below only ever runs once the page has mounted — a straight TypeScript port of
-  // app.js, kept in its original imperative, DOM-query-driven shape
-  // rather than rewritten as reactive Svelte state: this page's own
-  // state (per-row merge/update-branch/Dependabot/Renovate action locks,
-  // in-flight phases, pagination, the poll + SSE loop) is exactly the
-  // kind of thing Svelte's own guidance says to keep as a mutex-owned
-  // plain object outside the framework rather than fight a second state
-  // system over — see rules/go.md's "one owner per piece of mutable
-  // state" for the same principle applied to a goroutine instead of a
-  // browser tab.
-  function initDashboard() {
+  // Runs once the page has mounted: it makes each part, hands it what it needs
+  // and returns what stops them all. The parts hold the state and the rules
+  // (#5182).
+  function startDashboard() {
     const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
     const { destroyed, leaving, teardown } = createPageTeardown();
     // holds is made further down, and nothing draws before it is.
@@ -657,20 +652,7 @@
 
     // ---- what the lists draw, the filters both boards share and the boards,
     // in wire-rows-filters-boards.ts ----
-    const {
-      issuePart,
-      placeAllNotes,
-      sharedState,
-      sharedControls,
-      page,
-      picks,
-      applyPicks,
-      offerTitles,
-      updateSharedFilterOptions,
-      toggles,
-      bar,
-      boards,
-    } = wireRowsFiltersBoards(
+    const rowsWiring = wireRowsFiltersBoards(
       createRowsBoardsPage(
         {
           boardState,
@@ -745,41 +727,43 @@
         () => ({ chrome, syncAutoMerge, syncRefs }),
       ),
     );
+    const {
+      issuePart,
+      placeAllNotes,
+      sharedState,
+      page,
+      picks,
+      offerTitles,
+      updateSharedFilterOptions,
+      boards,
+    } = rowsWiring;
+
     const { renderBoth, prBoard, issueBoard } = boards;
     togglePause = boards.togglePause;
     reads.syncDraftsToggle();
 
     // The hold release, the filter bar, the Show row reveal and the filter
     // controls, in wire-filter-surface.ts.
-    const { filterBar, revealRow } = wireFilterSurface({
-      sharedState,
-      toggles,
-      picks,
-      applyPicks,
-      bar,
-      syncPills: sharedControls.syncPills,
-      reads,
-      dashboard,
-      prRows,
-      issueRows,
-      signal: leaving.signal,
-      boardState,
-      prBoard,
-      issueBoard,
-      renderBoth,
-      view: () => view,
-      pullsView: () => pullsView,
-      updateSharedFilterOptions,
-      drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
-      setHeld: (held) => {
-        heldList = held;
-        drawNow();
-      },
-      setChips: (chips) => {
-        shownChips = chips;
-        drawNow();
-      },
-    });
+    const { filterBar, revealRow } = wireFilterSurface(
+      createFilterSurfacePage(
+        rowsWiring,
+        {
+          reads,
+          dashboard,
+          prRows,
+          issueRows,
+          boardState,
+          leaving,
+          empty,
+          drawNow,
+        },
+        () => ({ view, pullsView }),
+        {
+          held: (held) => (heldList = held),
+          chips: (chips) => (shownChips = chips),
+        },
+      ),
+    );
     const { chrome, syncAutoMerge, syncRefs, stopSlashShortcut } = filterBar;
     pillClick = filterBar.pillClick;
     pillsDrawn = filterBar.pillsDrawn;
@@ -802,44 +786,43 @@
     // ---- main fetch/render loop ----
     // What the page does around each snapshot the store writes, in the order it
     // asks, in wire-snapshot-page.ts.
-    const snapshotPage = wireSnapshotPage({
-      kind: () => viewKind,
-      paused: () => livePaused,
-      issuesView: () => view === "issues",
-      refreshForgePills,
-      showHealth: (forges, failure) => {
-        healthForges = forges;
-        sharedFailure = failure;
-      },
-      dashboard,
-      updating,
-      reads,
-      feedback,
-      locks,
-      queuedCancel,
-      autoUpdate,
-      autoMergeChoice,
-      hiddenPulls,
-      serverRequests,
-      waits,
-      pullChecks,
-      reruns,
-      sharedControls,
-      prRows,
-      issueRows,
-      issueBoard,
-      following,
-      clearError,
-      rateLimitsRead,
-      syncQueuedActions,
-      cancelRenovateRebaseState,
-      updateSharedFilterOptions,
-      renderPRBoard,
-      keepFocusAcross,
-      followIssueDialog,
-      followReadOnlyPull,
-      renderBoth,
-    });
+    const snapshotPage = wireSnapshotPage(
+      createSnapshotWiring(
+        rowsWiring,
+        {
+          refreshForgePills,
+          showHealth: (forges, failure) => {
+            healthForges = forges;
+            sharedFailure = failure;
+          },
+          dashboard,
+          updating,
+          reads,
+          feedback,
+          locks,
+          queuedCancel,
+          autoUpdate,
+          autoMergeChoice,
+          hiddenPulls,
+          serverRequests,
+          waits,
+          pullChecks,
+          reruns,
+          prRows,
+          issueRows,
+          following,
+          clearError,
+          rateLimitsRead,
+          syncQueuedActions,
+          cancelRenovateRebaseState,
+          renderPRBoard,
+          keepFocusAcross,
+          followIssueDialog,
+          followReadOnlyPull,
+        },
+        () => ({ viewKind, paused: livePaused, view }),
+      ),
+    );
 
     // The last page's rows, before the first answer.
     keptSnapshot.show((data: DashboardSnapshot) =>

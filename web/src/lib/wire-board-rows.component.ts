@@ -6,7 +6,7 @@ import { type BoardRowsPage, wireBoardRows } from './wire-board-rows';
 // input the page makes later, or keeps as its own state, is read when it is
 // used and not when the wiring is made, that each list gets its own live-row
 // hooks, and that the shown lists are the objects the rows own. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 const hooks = vi.hoisted(() => ({
   locks: [] as unknown[][],

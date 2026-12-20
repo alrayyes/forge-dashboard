@@ -7,7 +7,7 @@ import {
 
 // What the page wires for an action queued for the rate limit's reset: the one
 // cancel state, and that the page's own functions are read when used. Moved out
-// of Dashboard.svelte's initDashboard (#6994).
+// of Dashboard.svelte's startDashboard (#6994).
 
 const realFetch = globalThis.fetch;
 afterEach(() => {

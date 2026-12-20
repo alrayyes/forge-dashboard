@@ -8,7 +8,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // objects the factories made. The feature factories are replaced by recorders;
 // the row folds' page is the real one. This wiring registers no abort listener
 // or timer of its own: those live inside the factories, so their order is the
-// order pinned here. Moved out of Dashboard.svelte's initDashboard (#6994).
+// order pinned here. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 // biome-ignore lint/suspicious/noExplicitAny: recorders take whatever the page gives
 type Fn = (...args: any[]) => any;

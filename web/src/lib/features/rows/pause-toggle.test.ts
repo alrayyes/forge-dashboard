@@ -4,7 +4,7 @@ import { createPauseToggle } from './pause-toggle';
 
 // The live control: pausing holds updates, resuming restarts the stream and
 // lets a held snapshot land on the view being shown. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 function setup(view: string, start: boolean) {
   const calls: string[] = [];

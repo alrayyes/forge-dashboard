@@ -3,7 +3,7 @@
 // own handlers read the confirm step and the board, which the page makes later,
 // so they come as functions read when used. The refusal ties the feedback and
 // the locks to the page's leave: two abort listeners, in this order. Moved out
-// of initDashboard (#6994).
+// of startDashboard (#6994).
 
 import { createActionRefusal } from '#lib/features/actions/index.js';
 import { focusBoardAfterClose } from '#lib/focus-board-after-close.js';

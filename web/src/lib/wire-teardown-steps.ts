@@ -1,7 +1,7 @@
 // The order the page stops what it started, in one place: the steps given to
 // createPageTeardown's `teardown`. Dashboard.svelte passes in what it made;
 // the order here is the page's own and is pinned by a test. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import type { PageTeardown } from '#lib/page-teardown.js';
 

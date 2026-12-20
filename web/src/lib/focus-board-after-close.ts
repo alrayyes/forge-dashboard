@@ -1,6 +1,6 @@
 // The details dialog hands focus back to its row. When that row left the board
 // while it was open, focus would fall to the page: put it on the first row, or
-// the list itself, instead. Moved out of initDashboard (#6994).
+// the list itself, instead. Moved out of startDashboard (#6994).
 //
 // Just after the "close" event the closed dialog can still be the active
 // element for a few frames, until the browser drops focus from it; that is

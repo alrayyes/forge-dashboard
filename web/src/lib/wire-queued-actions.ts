@@ -3,7 +3,7 @@
 // that says how a queued action ended. They join features/actions and
 // features/queue, so the wiring sits here. Dashboard.svelte passes in the rest as
 // functions read when used, because the locks, the claims and the reads are made
-// around it. Moved out of initDashboard (#6994).
+// around it. Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {

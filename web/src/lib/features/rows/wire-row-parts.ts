@@ -7,7 +7,7 @@ type CellPage = Parameters<typeof createRowActionCell>[0];
 // What the page wires for what the lists draw for one item: the row's action
 // cell and the pull request and issue parts built on it. The page passes
 // everything it makes further up, and the state it owns as functions read when
-// used. Moved out of initDashboard (#6994).
+// used. Moved out of startDashboard (#6994).
 export type RowPartsWiring = Omit<
   RowPartsPage,
   | 'conflictWarnsAlone'

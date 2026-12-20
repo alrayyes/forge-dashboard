@@ -3,7 +3,7 @@ import { wireFilterControls } from './filter-controls.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // The group select, the sort select and Clear filters, against real controls.
-// Moved out of Dashboard.svelte's initDashboard (#6994), behaviour unchanged.
+// Moved out of Dashboard.svelte's startDashboard (#6994), behaviour unchanged.
 
 let root: HTMLElement;
 afterEach(() => root?.remove());

@@ -4,7 +4,7 @@
 // the rows, the dialogs and the filters, so the wiring sits here. Dashboard.svelte
 // passes in what it has made; the properties of those are read once, when this is
 // called, as the inline inputs were. The page's own state comes as functions read
-// when a snapshot is applied. Moved out of initDashboard (#6994).
+// when a snapshot is applied. Moved out of startDashboard (#6994).
 
 import {
   createSnapshotPage,

@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { createRenderBoth } from './render-both';
 
-// Drawing both boards. Moved out of Dashboard.svelte's initDashboard (#6994).
+// Drawing both boards. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 test('draws the pull requests, then the issues', () => {
   const calls: string[] = [];

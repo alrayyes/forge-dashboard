@@ -6,7 +6,7 @@ import { type PageClockPage, wirePageClock } from './wire-page-clock';
 // What the page wires on its clock and outside news: that the status resource's
 // answer, each second and a changed time zone reach the page's functions, and
 // that each stop lets go of its own subscription and no other. Moved out of
-// Dashboard.svelte's initDashboard (#6994).
+// Dashboard.svelte's startDashboard (#6994).
 
 const realFetch = globalThis.fetch;
 let zone = 0;

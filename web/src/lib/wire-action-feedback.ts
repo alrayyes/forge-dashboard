@@ -3,7 +3,7 @@
 // the state maps a lock lives in. It joins features/actions with the forge
 // health lock and the open dialog, so the wiring sits here. Dashboard.svelte
 // passes in what it has made; what is made after it (the board dialog, the
-// reruns and the row reveal) is read when used. Moved out of initDashboard
+// reruns and the row reveal) is read when used. Moved out of startDashboard
 // (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';

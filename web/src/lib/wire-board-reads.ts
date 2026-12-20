@@ -3,7 +3,7 @@
 // read does. It joins board-reads, features/forge-health, check-feed and the
 // filters, so the wiring sits here. Dashboard.svelte passes in what is made around
 // it; what is made after it (the saved filters, the snapshot page) is read when
-// used. Moved out of initDashboard (#6994).
+// used. Moved out of startDashboard (#6994).
 
 import { createBoardReads } from '#lib/board-reads.js';
 import { checkFeed, type FeedSource } from '#lib/check-feed.js';

@@ -4,7 +4,7 @@ import { loadServerCopy, type ServerCopyPage } from './server-copy.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // The saved copy arriving after the page loads, against the real persistence
-// and a stubbed fetch. Moved out of Dashboard.svelte's initDashboard (#6994),
+// and a stubbed fetch. Moved out of Dashboard.svelte's startDashboard (#6994),
 // behaviour unchanged.
 
 let state: SharedFilterState;

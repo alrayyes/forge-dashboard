@@ -3,7 +3,7 @@
 // rebase, plus the record of what each has asked of the server. Dashboard.svelte
 // passes in the board's effects, so this holds each action's state map and the
 // order they are made in, and none of the page's other state. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 import { updateRequestedIn } from '#lib/behind-signals.js';
 import type { createBoardReads } from '#lib/board-reads.js';
 import type { createDashboardFeed } from '#lib/data/dashboard-feed.js';

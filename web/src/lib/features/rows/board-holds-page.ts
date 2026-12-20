@@ -16,7 +16,7 @@ type Inputs<Item> = {
 };
 
 // What the page tells the board holds, read when asked. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 export function boardHoldsPage<Item>(i: Inputs<Item>): BoardHolds<Item> {
   return {
     view: i.view,

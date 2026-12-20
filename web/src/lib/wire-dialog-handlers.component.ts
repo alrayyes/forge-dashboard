@@ -6,7 +6,7 @@ import { wireActionRefusal, wireDialogHandlers } from './wire-dialog-handlers';
 // What the page does when the details dialog is left and when an action is
 // refused: the order of the close steps, what is read when used, and the order
 // the two abort listeners end things in. Moved out of Dashboard.svelte's
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 vi.mock('#lib/focus-board-after-close.js', () => ({
   focusBoardAfterClose: vi.fn(),

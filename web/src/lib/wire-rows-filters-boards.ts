@@ -5,7 +5,7 @@
 // made second reads the other when used. Dashboard.svelte passes in what it has
 // made; its own state, and what it makes later (the filter surface, the dialog,
 // the pipeline dialog), come as functions read when used. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import { wireRowParts } from '#lib/features/rows/index.js';
 import { type BoardsWiring, wireBoards } from '#lib/wire-boards.js';

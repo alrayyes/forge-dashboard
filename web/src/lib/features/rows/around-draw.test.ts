@@ -4,7 +4,7 @@ import { createAroundDraw } from './around-draw';
 
 // Around one draw of the pull request list: the unlock watch starts before it,
 // and the chips are fitted before anything reads the new rows' places
-// (#4971). Moved out of Dashboard.svelte's initDashboard (#6994).
+// (#4971). Moved out of Dashboard.svelte's startDashboard (#6994).
 
 function setup() {
   const calls: string[] = [];

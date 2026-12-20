@@ -3,7 +3,7 @@
 // two lists, in the order the inline code made them. The lists are found by id
 // when this runs, and a page without one gets none. Dashboard.svelte passes in
 // the locks and, as a function read at each draw, the list's sort. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import type { ClosingIssue } from '#lib/closing-issues.js';
 import { detailsPrefetcher } from '#lib/details-cache.js';

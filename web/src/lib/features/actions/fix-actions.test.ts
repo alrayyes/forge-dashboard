@@ -5,7 +5,7 @@ import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import { type FixActionsPage, wireFixActions } from './fix-actions';
 
 // What the page wires for Update branch and the Dependabot and Renovate
-// rebases. Moved out of Dashboard.svelte's initDashboard (#6994).
+// rebases. Moved out of Dashboard.svelte's startDashboard (#6994).
 
 const item = { forge: 'github', repo: 'a/b', number: 4 } as PullRequestItem;
 

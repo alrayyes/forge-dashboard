@@ -3,7 +3,7 @@
 // factories are made in, and which of them arms, disarms or cancels which.
 // Dashboard.svelte passes in the rest as lambdas, read when used, because the
 // board, the waits and the update-branch action are made further down. Moved out
-// of initDashboard (#6994).
+// of startDashboard (#6994).
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import type { FeedbackStore } from '#lib/feedback.js';

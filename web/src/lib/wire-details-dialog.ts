@@ -3,7 +3,7 @@
 // button and the follower that keeps an open dialog in step with the snapshot,
 // and which of them opens, redraws or reloads which. Dashboard.svelte passes in
 // the rest as functions read when used, because the row builders, the waits and
-// the actions are made around it. Moved out of initDashboard (#6994).
+// the actions are made around it. Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { createDialogFollow } from '#lib/dialog-follow.js';

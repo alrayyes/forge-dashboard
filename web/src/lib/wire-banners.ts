@@ -3,7 +3,7 @@
 // features/forge-health with the store, the locks and the board draw, so the
 // wiring sits here. Dashboard.svelte passes in what is made around it; what is
 // made after it (the locks and the board draw) is read when used. Moved out of
-// initDashboard (#6994).
+// startDashboard (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
 import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';

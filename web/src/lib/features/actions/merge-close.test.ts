@@ -5,7 +5,7 @@ import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import { type MergeClosePage, wireMergeClose } from './merge-close';
 
 // What the page wires for Merge, Close, auto-merge and the confirm step. Moved
-// out of Dashboard.svelte's initDashboard (#6994).
+// out of Dashboard.svelte's startDashboard (#6994).
 
 const real = globalThis.document;
 const listeners: string[] = [];

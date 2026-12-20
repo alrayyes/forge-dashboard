@@ -5,7 +5,7 @@
 // row checks come last and share the rerun state. Dashboard.svelte passes in
 // what it has made; the bulk buttons and dialogs, the page's view and pause
 // flag and the boards, made later or changed by the page, are read when used.
-// Moved out of initDashboard (#6994).
+// Moved out of startDashboard (#6994).
 
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';

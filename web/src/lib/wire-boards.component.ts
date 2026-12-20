@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 // construction is the one used), that what was read once at construction stays
 // the value captured then, and that the counters the boards set are the ones
 // the page reads. The rows feature's factories are replaced by recorders, since
-// what is pinned is the wiring. Moved out of Dashboard.svelte's initDashboard
+// what is pinned is the wiring. Moved out of Dashboard.svelte's startDashboard
 // (#6994).
 
 type Fn = (...args: unknown[]) => unknown;
