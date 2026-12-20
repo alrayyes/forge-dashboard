@@ -646,7 +646,12 @@ stored. Of what a signed-in request named, the event keeps the forge, the
 repository (only a value shaped like `owner/repo`) and, on a pull request or
 issue route, the number. They are read from the query, the path or the first 64
 KiB of the body, and never from an MCP call. Successful page and static-file
-loads and the health probes are left out; a failed one is kept.
+loads and the health probes are left out; a failed one is kept. A client error
+is a `warn` event. The exception is a first read from a dialog, sent with
+`cached=true` to the pull request, issue and release routes and the pull
+request checks: it asks for what is kept and goes on to read live when nothing
+is. Its 404 is then a plain `info` event with no code. These four routes carry a
+`cached` attribute, `true` or `false`, so a probe can be told from a live read.
 
 Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
