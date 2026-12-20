@@ -124,9 +124,25 @@ check "prose" ".github/workflows/release.yml"
 # scripts/lefthook-globs.test.ts).
 check "web prose" "lefthook.yml"
 
+# The web build puts LICENSE on the Licence page, the image build copies it and
+# the docs link to it (#8088).
+check "web image e2e prose" "LICENSE"
+# The unit tests run the secret hook with this config.
+check "web" ".gitleaks.toml"
+# Biome skips what .gitignore names, in the js job and the format check.
+check "web prose" ".gitignore"
+check "prose" ".prettierignore"
+# Biome lints and formats these.
+check "web prose" "release-please-config.json"
+check "web prose" ".release-please-manifest.json"
+# Unit tests read these workflows.
+check "web prose" ".github/workflows/lighthouse.yml"
+check "web prose" ".github/workflows/screenshots.yml"
+check "web prose" ".github/workflows/pin-playwright-image.yml"
+
 # Files no job reads.
-check "" "LICENSE"
-check "" "release-please-config.json"
+check "" "openspec/changes/archive/.gitkeep"
+check "prose" ".github/dependabot.yml"
 
 # A path nobody listed runs everything rather than skipping a job.
 check "go web image e2e hadolint prose api release" "some-new-top-level-file.txt"
