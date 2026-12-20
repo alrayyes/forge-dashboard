@@ -233,7 +233,7 @@ test.describe('help', { tag: '@smoke' }, () => {
   }
 
   test.describe('a page with pictures', () => {
-    const alt = 'Behind main label and Update branch button';
+    const alt = 'Behind main label and Update button';
 
     test('shows the light picture, with alt text, and no violations', async ({
       page,
