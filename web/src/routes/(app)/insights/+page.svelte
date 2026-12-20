@@ -15,6 +15,15 @@
   import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import { chartMotion } from "#lib/chart-motion.svelte.js";
+  import CountUp from "#lib/CountUp.svelte";
+  import {
+    ageMotionInput,
+    barSize,
+    ciMotionInput,
+    rankKey,
+    rankMotionInput,
+  } from "#lib/insights-motion.js";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
   import ClosedPerDayCard from "#lib/ClosedPerDayCard.svelte";
   import { readClosedIssues } from "#lib/closed-issues.js";
@@ -497,6 +506,30 @@
     showDependencyDashboard: !hideDependencyDashboard,
   });
 
+  // What was asked for. A new answer under the same key is a live update, a
+  // changed key a change the person made (#7423).
+  const view = $derived(JSON.stringify(scope));
+  const ciMotion = chartMotion(() => ({
+    view,
+    ...ciMotionInput(ciCounts, prItems.length),
+  }));
+  const prAgeMotion = chartMotion(() => ({
+    view,
+    ...ageMotionInput(prAgeHistogram),
+  }));
+  const issueAgeMotion = chartMotion(() => ({
+    view,
+    ...ageMotionInput(issueAgeHistogram),
+  }));
+  const prRankMotion = chartMotion(() => ({
+    view,
+    ...rankMotionInput(prRepoRanking),
+  }));
+  const issueRankMotion = chartMotion(() => ({
+    view,
+    ...rankMotionInput(issueRepoRanking),
+  }));
+
   // The Issues settings (#1630). The server leaves the issues they match out
   // of the snapshot, so this page only stops drawing the checkbox the setting
   // replaces (the page's own saved value stays and comes back) and says how
@@ -583,13 +616,18 @@
   });
 </script>
 
-{#snippet countLink(page: ListPage | "issues", count: number, counted: Counted)}
+{#snippet countLink(
+  page: ListPage | "issues",
+  count: number,
+  counted: Counted,
+  step?: string,
+)}
   <a
     class="count-link"
     href={listHref(page, scope, counted)}
     aria-label={linkName(count, page, counted)}
   >
-    {count}
+    <CountUp value={count} {step} />
   </a>
 {/snippet}
 
@@ -787,6 +825,11 @@
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       color: var(--ink);
     }
+    /* A count going down is wider than its end: it grows leftwards. */
+    .ci-count,
+    .rank-count {
+      --count-left: auto;
+    }
     .ci-count {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-size: 0.78125rem;
@@ -924,6 +967,7 @@
       background: var(--accent);
     }
     .age-count {
+      --count-left: auto;
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-size: 0.78125rem;
       color: var(--ink);
@@ -1195,7 +1239,7 @@
               <div
                 class={`ci-bar-fill ${state.className}`}
                 data-chart-bar
-                style={`width: ${pct}%`}
+                style={`width: ${ciMotion.bar(state.key, pct)}%`}
               ></div>
             </div>
             <span
@@ -1203,9 +1247,14 @@
               aria-hidden={parts.length === 1 ? undefined : "true"}
             >
               {#if parts.length === 1}
-                {@render countLink(parts[0].list, count, { ci: state.key })}
+                {@render countLink(
+                  parts[0].list,
+                  count,
+                  { ci: state.key },
+                  ciMotion.text(state.key),
+                )}
               {:else}
-                {count}
+                <CountUp value={count} step={ciMotion.text(state.key)} />
               {/if}
             </span>
             {@render splitLinks(parts, { ci: state.key })}
@@ -1264,6 +1313,7 @@
         caption="Open pull request counts by age"
         counts={prAgeHistogram.counts}
         maxCount={prAgeHistogram.maxCount}
+        motion={prAgeMotion}
       />
     {/if}
   </div>
@@ -1285,6 +1335,7 @@
         caption="Open issue counts by age"
         counts={issueAgeHistogram.counts}
         maxCount={issueAgeHistogram.maxCount}
+        motion={issueAgeMotion}
       />
     {/if}
   </div>
@@ -1298,7 +1349,7 @@
     bind:period={closePeriod}
     {now}
     {showSkeleton}
-    view={JSON.stringify(scope)}
+    {view}
   />
 
   <ClosedPerDayCard
@@ -1310,7 +1361,7 @@
     bind:period={closePeriod}
     {now}
     {showSkeleton}
-    view={JSON.stringify(scope)}
+    {view}
   />
 
   <div class="card half">
@@ -1393,11 +1444,17 @@
                 </span>
                 <span class="rank-count">
                   {#if parts.length === 1}
-                    {@render countLink(parts[0].list, entry.count, {
-                      repo: entry,
-                    })}
+                    {@render countLink(
+                      parts[0].list,
+                      entry.count,
+                      { repo: entry },
+                      prRankMotion.text(rankKey(entry)),
+                    )}
                   {:else}
-                    {entry.count}
+                    <CountUp
+                      value={entry.count}
+                      step={prRankMotion.text(rankKey(entry))}
+                    />
                   {/if}
                 </span>
                 {@render splitLinks(parts, { repo: entry })}
@@ -1405,7 +1462,7 @@
                   <div
                     class="rank-fill"
                     data-chart-bar
-                    style={`width: ${prRepoRanking.maxCount > 0 ? (entry.count / prRepoRanking.maxCount) * 100 : 0}%`}
+                    style={`width: ${prRankMotion.bar(rankKey(entry), barSize(entry.count, prRepoRanking.maxCount))}%`}
                   ></div>
                 </div>
                 <span data-chart-label aria-hidden="true">{share}</span>
@@ -1450,13 +1507,18 @@
                   {entry.repo}
                 </span>
                 <span class="rank-count">
-                  {@render countLink("issues", entry.count, { repo: entry })}
+                  {@render countLink(
+                    "issues",
+                    entry.count,
+                    { repo: entry },
+                    issueRankMotion.text(rankKey(entry)),
+                  )}
                 </span>
                 <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     data-chart-bar
-                    style={`width: ${issueRepoRanking.maxCount > 0 ? (entry.count / issueRepoRanking.maxCount) * 100 : 0}%`}
+                    style={`width: ${issueRankMotion.bar(rankKey(entry), barSize(entry.count, issueRepoRanking.maxCount))}%`}
                   ></div>
                 </div>
                 <span data-chart-label aria-hidden="true">{share}</span>
