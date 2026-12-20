@@ -284,19 +284,6 @@ test.describe('the gate against the real server', () => {
     ).toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('a board with a saved username is not sent to setup', async ({
-    page,
-  }) => {
-    await realSetup(page);
-    const saveResult = await page.request.put('/api/v1/settings', {
-      data: { githubUsername: 'octo-demo' },
-    });
-    expect(saveResult.ok()).toBe(true);
-    await page.goto('/pull-requests.html');
-    await page.waitForLoadState('networkidle');
-    await expect(page).toHaveURL(/pull-requests\.html$/);
-  });
-
   // The token only posts Dependabot commands, so it reads nothing (#5069).
   test('a board with only a saved token is sent to setup', async ({ page }) => {
     await realSetup(page);

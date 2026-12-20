@@ -10,11 +10,9 @@ import { settingsBody } from './settings-body-helper';
 
 function settings(githubTokenSet: boolean) {
   return settingsBody({
-    githubUsername: '',
     githubTokenSet,
     githubAppConfigured: false,
     forgejoUrl: 'https://git.example.com',
-    forgejoUsername: '',
     renovateRebaseLabel: '',
     renovateAuthors: [],
     theme: '',

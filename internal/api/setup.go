@@ -160,7 +160,7 @@ func buildSetup(ctx context.Context, deps Deps) (SetupResponse, error) {
 		Reachable:   true,
 	}
 	if forgejoLinked {
-		fj.Linked, fj.Account, fj.InstanceURL = true, creds.ForgejoUsername, publicForgejoURL(creds.ForgejoURL)
+		fj.Linked, fj.Account, fj.InstanceURL = true, creds.ForgejoAccount, publicForgejoURL(creds.ForgejoURL)
 	}
 
 	if fj.Choices, err = setupForgejoChoices(ctx, deps.SettingsStore); err != nil {

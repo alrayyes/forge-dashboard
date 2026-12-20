@@ -119,19 +119,18 @@ func deleteConnection(t *testing.T, srv *httptest.Server, cookie *http.Cookie, f
 	return resp.StatusCode
 }
 
-func TestConnectionsDelete_WithOnlyAUsername_RemovesIt(t *testing.T) {
+func TestConnectionsDelete_WithOnlyAnAddress_RemovesIt(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
 	status, _ := putSettings(t, c.srv.URL,
-		`{"forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, c.cookie)
+		`{"forgejoUrl":"https://git.example.com"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	require.Equal(t, http.StatusNoContent, c.disconnect(t))
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.Empty(t, got.ForgejoURL)
-	assert.Empty(t, got.ForgejoUsername)
 }
 
 func TestConnectionsDelete_WithNoClientConfiguredAnyMore_RemovesTheClientIDToo(t *testing.T) {
@@ -155,14 +154,13 @@ func TestGitHubConnectionsDelete_WithOnlyAPastedToken_RemovesIt(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, false)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted","githubUsername":"octocat"}`, c.cookie)
+	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.GitHubTokenSet)
-	assert.Empty(t, got.GitHubUsername)
 }
 
 func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testing.T) {
@@ -185,7 +183,7 @@ func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEver
 
 	c := newGHConnFixture(t, true)
 	c.connect(t)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted","githubUsername":"octocat"}`, c.cookie)
+	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
 	c.gh.mu.Lock()
@@ -196,7 +194,6 @@ func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEver
 
 	got := getSettings(t, c.srv.URL, c.cookie)
 	assert.False(t, got.GitHubTokenSet)
-	assert.Empty(t, got.GitHubUsername)
 	assert.Empty(t, c.installationRows(t))
 	assert.Zero(t, c.rows(t))
 }
@@ -256,7 +253,7 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 	}, false, 5*time.Second)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	status, _ := putSettings(t, srv.URL,
-		`{"githubToken":"gh","forgejoUrl":"https://git.example.com","forgejoUsername":"alice"}`, cookie)
+		`{"githubToken":"gh","forgejoUrl":"https://git.example.com"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(boardForges(t, srv, cookie)) == 4 }, pollBudget, 10*time.Millisecond)
 

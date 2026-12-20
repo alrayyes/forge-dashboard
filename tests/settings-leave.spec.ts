@@ -11,7 +11,7 @@ test('a Connections edit marks its tab Unsaved and following a nav link asks fir
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
   const tab = page.locator('.settings-nav a[href="#connections"]');
   await expect(tab).not.toContainText('Unsaved');
-  await page.locator('#github-username').fill('typed-not-saved');
+  await page.locator('#forgejo-url').fill('typed-not-saved');
   await expect(tab).toContainText('Unsaved');
 
   // Staying: the dialog is dismissed and the page, with the edit, stays.
@@ -24,7 +24,7 @@ test('a Connections edit marks its tab Unsaved and following a nav link asks fir
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toContain('unsaved changes');
   await expect(page).toHaveURL(/\/settings\.html/);
-  await expect(page.locator('#github-username')).toHaveValue('typed-not-saved');
+  await expect(page.locator('#forgejo-url')).toHaveValue('typed-not-saved');
 
   // Leaving: accepted, the page goes.
   page.once('dialog', (dialog) => void dialog.accept());
@@ -42,7 +42,7 @@ test('switching group, or leaving a clean form, does not ask', {
   });
   await page.goto('/settings.html#connections');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-  await page.locator('#github-username').fill('typed-not-saved');
+  await page.locator('#forgejo-url').fill('typed-not-saved');
   await page.locator('.settings-nav a[href="#display"]').click();
   await expect(
     page.locator('.settings-nav a[href="#display"]'),

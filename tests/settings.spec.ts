@@ -361,9 +361,7 @@ test.describe('settings page', () => {
       '#github-token',
       'ghp_e2e-test-token-should-not-round-trip',
     );
-    await page.fill('#github-username', 'octocat');
     await page.fill('#forgejo-url', 'https://git.example.com');
-    await page.fill('#forgejo-username', 'octocat-forgejo');
     await page.click('#save-connections-button');
 
     await expect(page.locator('#connections-status')).toHaveText('Saved.');
@@ -374,12 +372,8 @@ test.describe('settings page', () => {
 
     await page.reload();
 
-    await expect(page.locator('#github-username')).toHaveValue('octocat');
     await expect(page.locator('#forgejo-url')).toHaveValue(
       'https://git.example.com',
-    );
-    await expect(page.locator('#forgejo-username')).toHaveValue(
-      'octocat-forgejo',
     );
     await expect(page.locator('#github-token-badge')).toBeVisible();
     await expect(page.locator('#github-token')).toHaveValue('');
@@ -406,12 +400,12 @@ test.describe('settings page', () => {
 
   // #810: the server decides what a valid save is and names the field it
   // refused (`field`); the page sends the save and shows the answer.
-  test('a Forgejo username with no instance URL is refused by the server, which names the field', async ({
+  test('a Forgejo address with a query string is refused by the server, which names the field', async ({
     page,
   }) => {
     await page.goto('/settings.html#connections');
 
-    await page.fill('#forgejo-username', 'octocat-forgejo');
+    await page.fill('#forgejo-url', 'https://git.example.com/?page=1');
     const [saveRequest] = await Promise.all([
       page.waitForRequest(
         (r) => r.url().endsWith('/api/v1/settings') && r.method() === 'PUT',
@@ -421,12 +415,12 @@ test.describe('settings page', () => {
     expect(saveRequest).toBeTruthy();
 
     await expect(page.locator('#connections-status')).toContainText(
-      /Instance URL is required when a Forgejo username is set/,
+      /must not contain a query string or fragment/,
     );
     await expect(page.locator('#forgejo-url')).toBeFocused();
 
     await page.reload();
-    await expect(page.locator('#forgejo-username')).toHaveValue('', {
+    await expect(page.locator('#forgejo-url')).toHaveValue('', {
       timeout: 5000,
     });
   });

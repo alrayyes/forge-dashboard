@@ -33,7 +33,7 @@
     settings: SavedConnection &
       Pick<
         Schema<"SettingsResponse">,
-        "forgejoOAuthConfigured" | "forgejoSignInEnabled"
+        "forgejoLogin" | "forgejoOAuthConfigured" | "forgejoSignInEnabled"
       >;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;

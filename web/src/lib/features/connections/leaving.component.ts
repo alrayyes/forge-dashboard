@@ -15,16 +15,15 @@ const settings = {
   githubLogin: '',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: '',
 };
 const githubSignedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
 const forgejoSignedIn = {
   forgejoOAuthConnected: true,
-  forgejoUsername: 'octo-demo',
+  forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
 };
 const forgejoSaved = {

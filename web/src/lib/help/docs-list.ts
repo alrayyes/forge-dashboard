@@ -205,13 +205,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'connect-github',
     title: 'Connect GitHub',
-    description: 'Link an account, an App installation, a token or a username.',
+    description: 'Link an account or an App installation.',
     group: 'connect',
   },
   {
     slug: 'connect-forgejo',
     title: 'Connect Forgejo',
-    description: 'Link an account, a token or a username on your instance.',
+    description: 'Link an account on your instance.',
     group: 'connect',
   },
   {

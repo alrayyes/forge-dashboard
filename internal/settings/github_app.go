@@ -159,8 +159,8 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 
 // ForgetGitHubAppGrants removes what the saved App's owner granted it: the
 // linked GitHub account's token pair, the client id it was granted to and every
-// installation. None of it works with another App. A pasted token, the
-// username and the rest of the settings stay. nextAppID is the App the board
+// installation. None of it works with another App. A pasted token and the
+// rest of the settings stay. nextAppID is the App the board
 // runs as from now on (0 for none): what is stored is recorded as belonging to
 // it, in the same transaction. One transaction, so a failure leaves it all in
 // place.

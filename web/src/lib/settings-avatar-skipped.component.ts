@@ -143,12 +143,11 @@ test('on a phone the inputs and buttons stay 44px tall', async () => {
   await open(['gravatar.example'], 390);
   await expect.poll(() => all(NOTE)).toHaveLength(1);
   // The Save button shows once a field has changed.
-  await page.elementLocator(all('#forgejo-username')[0]).fill('someone');
+  await page.elementLocator(all('#forgejo-url')[0]).fill('someone');
   await expect.poll(() => all('#save-connections-button')).toHaveLength(1);
 
   for (const selector of [
     '#forgejo-url',
-    '#forgejo-username',
     'button.token-toggle[data-target="github-token"]',
     '#save-connections-button',
   ]) {

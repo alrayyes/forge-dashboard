@@ -100,13 +100,13 @@ func (f *overlapFixture) put(t *testing.T, path, body string) int {
 
 func overlapSettings() settingspkg.Credentials {
 	return settingspkg.Credentials{
-		GitHubToken: "gh-token", GitHubUsername: "octocat",
-		ForgejoURL: "https://git.example.com", ForgejoUsername: "bob",
+		GitHubToken: "gh-token",
+		ForgejoURL:  "https://git.example.com", ForgejoAccount: "bob",
 	}
 }
 
 // unchangedForm saves overlapSettings as the form shows them, tokens blank.
-const unchangedForm = `{"githubUsername":"octocat","forgejoUrl":"https://git.example.com","forgejoUsername":"bob"}`
+const unchangedForm = `{"forgejoUrl":"https://git.example.com"}`
 
 func (f *overlapFixture) disconnectForge(forge string) func(context.Context) error {
 	return func(ctx context.Context) error { return f.store.DisconnectForge(ctx, forge) }
@@ -117,13 +117,12 @@ func assertForgeRemoved(t *testing.T, forge string, got settingspkg.Credentials)
 
 	if forge == "github" {
 		assert.Empty(t, got.GitHubToken)
-		assert.Empty(t, got.GitHubUsername)
 		assert.Empty(t, got.GitHubAppInstallationIDs)
 
 		return
 	}
 	assert.Empty(t, got.ForgejoURL)
-	assert.Empty(t, got.ForgejoUsername)
+	assert.Empty(t, got.ForgejoAccount)
 }
 
 func TestOverlap_AThemeOrTimezoneSaveBringsNothingDisconnectedBack(t *testing.T) {
@@ -165,7 +164,7 @@ func TestOverlap_ASettingsSaveBringsNoDisconnectedTokenBack(t *testing.T) {
 	require.NoError(t, f.store.Set(t.Context(), overlapSettings()))
 
 	f.during(t, sqlinterleave.BeforeSettingsWrite, f.disconnectForge("github"), func() {
-		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"forgejoUrl":"https://git.example.com","forgejoUsername":"bob"}`))
+		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"forgejoUrl":"https://git.example.com"}`))
 	})
 
 	assert.Empty(t, f.saved(t).GitHubToken)
@@ -197,7 +196,7 @@ func TestOverlap_ASettingsSaveCannotMoveAnInstanceLinkedMeanwhile(t *testing.T) 
 	t.Parallel()
 
 	f := newOverlapFixture(t)
-	require.NoError(t, f.store.Set(t.Context(), settingspkg.Credentials{GitHubUsername: "octocat"}))
+	require.NoError(t, f.store.Set(t.Context(), settingspkg.Credentials{RenovateRebaseLabel: "retry"}))
 	query := "code=good-code&state=" + url.QueryEscape(f.begin(t))
 
 	var status int
@@ -206,7 +205,7 @@ func TestOverlap_ASettingsSaveCannotMoveAnInstanceLinkedMeanwhile(t *testing.T) 
 
 		return resp.Body.Close()
 	}, func() {
-		status = f.put(t, "/api/v1/settings", `{"githubUsername":"octocat","forgejoUrl":""}`)
+		status = f.put(t, "/api/v1/settings", `{"forgejoUrl":""}`)
 	})
 
 	assert.Equal(t, http.StatusBadRequest, status)
@@ -218,7 +217,7 @@ func TestOverlap_AForgejoSignInUndoesNothingSavedMeanwhile(t *testing.T) {
 
 	f := newOverlapFixture(t)
 	require.NoError(t, f.store.Set(t.Context(), settingspkg.Credentials{
-		GitHubToken: "gh-token", GitHubUsername: "octocat",
+		GitHubToken: "gh-token",
 	}))
 	query := "code=good-code&state=" + url.QueryEscape(f.begin(t))
 
@@ -235,7 +234,7 @@ func TestOverlap_AForgejoSignInUndoesNothingSavedMeanwhile(t *testing.T) {
 	assertForgeRemoved(t, "github", got)
 	assert.Equal(t, "dark", got.Theme)
 	assert.Equal(t, f.forge.server.URL, got.ForgejoURL)
-	assert.Equal(t, "alice", got.ForgejoUsername)
+	assert.Equal(t, "alice", got.ForgejoAccount)
 	assert.Equal(t, 1, f.storedRows(t), "the link's token pair")
 }
 
@@ -248,7 +247,7 @@ func TestOverlap_ASettingsSaveRunsNoSourceFromARemovedToken(t *testing.T) {
 	require.NoError(t, f.store.Set(t.Context(), overlapSettings()))
 
 	f.during(t, sqlinterleave.AfterCommit, f.disconnectForge("github"), func() {
-		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"githubUsername":"hubot"}`))
+		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"forgejoUrl":"https://other.example.com"}`))
 	})
 
 	assert.Empty(t, f.lastBuilt(t).GitHubToken)

@@ -14,9 +14,7 @@ const settings = {
   githubLogin: 'octo-demo',
   githubTokenSet: false,
   githubAppInstalled: false,
-  githubUsername: '',
   forgejoOAuthConnected: false,
-  forgejoUsername: '',
   forgejoUrl: '',
 };
 

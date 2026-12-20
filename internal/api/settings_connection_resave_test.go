@@ -23,11 +23,11 @@ func TestSettingsPut_WithAnInstallation_RebuildsOnAnUnchangedConnectionSave(t *t
 		app      bool
 		rebuilds bool
 	}{
-		"username":    {`{"forgejoUsername":""}`, true, true},
+		"address":     {`{"forgejoUrl":""}`, true, true},
 		"token":       {`{"githubToken":""}`, true, false},
 		"preferences": {`{"hideDependencyDashboard":true}`, true, false},
 		"nothing":     {`{}`, true, false},
-		"no App":      {`{"forgejoUsername":""}`, false, false},
+		"no App":      {`{"forgejoUrl":""}`, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

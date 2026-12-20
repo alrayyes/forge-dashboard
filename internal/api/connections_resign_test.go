@@ -65,7 +65,7 @@ func (c *connFixture) linkState(t *testing.T) linkState {
 	require.NoError(t, err)
 
 	s := linkState{instance: instance, access: token.AccessToken, refresh: token.RefreshToken, clientID: clientID}
-	require.NoError(t, c.db.QueryRowContext(t.Context(), `SELECT forgejo_url, forgejo_username FROM settings`).
+	require.NoError(t, c.db.QueryRowContext(t.Context(), `SELECT forgejo_url, forgejo_account FROM settings`).
 		Scan(&s.settingsURL, &s.settingsUser))
 
 	return s
@@ -200,7 +200,7 @@ func TestConnections_AFirstSignInThatCannotReadTheSettingsStoresNothing(t *testi
 	t.Parallel()
 
 	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"githubUsername":"alice"}`, c.cookie)
+	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	state := c.begin(t)
 	exec(t, c, `UPDATE settings SET github_token = 'not-encrypted'`)

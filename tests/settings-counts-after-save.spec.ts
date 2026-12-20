@@ -20,12 +20,10 @@ async function standIn(page: Page, titles: string[]) {
   };
   const body = (counts: (number | null)[]) =>
     settingsBody({
-      githubUsername: '',
       githubTokenSet: false,
       githubAppInstalled: false,
       githubAppConfigured: false,
       forgejoUrl: '',
-      forgejoUsername: '',
       renovateRebaseLabel: '',
       renovateAuthors: [],
       theme: '',

@@ -134,7 +134,7 @@ func makeChoices(t *testing.T, store *settings.Store, forge string) {
 }
 
 func forgejoAt(instance string) settings.Credentials {
-	return settings.Credentials{ForgejoURL: instance, ForgejoUsername: "alice"}
+	return settings.Credentials{ForgejoURL: instance, ForgejoAccount: "alice"}
 }
 
 func signIn(t *testing.T, store *settings.Store, instance string) {
@@ -215,7 +215,7 @@ func TestStore_ForgejoSameInstanceAgain_KeepsItsPerRepositoryChoices(t *testing.
 		},
 		"another account": func(t *testing.T, s *settings.Store) {
 			t.Helper()
-			require.NoError(t, s.Set(t.Context(), settings.Credentials{ForgejoURL: instanceA, ForgejoUsername: "bob"}))
+			require.NoError(t, s.Set(t.Context(), settings.Credentials{ForgejoURL: instanceA, ForgejoAccount: "bob"}))
 		},
 	}
 	for name, save := range saves {

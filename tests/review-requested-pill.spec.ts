@@ -6,7 +6,7 @@ import { test } from './server-fixture';
 
 // #695: a "Review requested from me" quick filter. The server says which
 // pull requests ask the signed-in user (`reviewRequestedFromMe`, matched
-// against the username saved in Settings for the forge); the page only
+// against the account linked to the forge); the page only
 // reads it.
 
 function pr(number: number, over: Record<string, unknown>) {

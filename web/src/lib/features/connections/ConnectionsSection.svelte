@@ -34,9 +34,7 @@
 <ConnectionsCards
   bind:githubToken={form.githubToken}
   bind:githubTokenShown={form.githubTokenShown}
-  bind:githubUsername={form.githubUsername}
   bind:forgejoUrl={form.forgejoUrl}
-  bind:forgejoUsername={form.forgejoUsername}
   savedSettings={form.savedSettings}
   setupFacts={form.setupFacts}
   setupFactsFailed={form.setupFactsFailed}

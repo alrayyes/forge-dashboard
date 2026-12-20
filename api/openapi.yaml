@@ -697,13 +697,13 @@ paths:
         (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
         save changes those.
 
-        When the save changes the token, a username or `forgejoUrl`, the
+        When the save changes the token or `forgejoUrl`, the
         dashboard rebuilds its forge connections and starts refreshing from
         them. Any other save keeps the running
         connections, and open dashboard streams are told the new choices.
         Two saves rebuild without such a change. One comes after any rebuild
-        that failed, whatever asked for it. The other sends the token, a
-        username or `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
+        that failed, whatever asked for it. The other sends the token or
+        `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
         read at once.
 
         The response holds what is saved afterwards, as a following
@@ -736,9 +736,8 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "400":
           description: |
-            The request body wasn't valid JSON, or a Forgejo username was
-            set with no Forgejo URL, a combination the dashboard can't use,
-            since the URL is what a username connects to.
+            The request body wasn't valid JSON, or a property in it wasn't
+            acceptable.
           content:
             application/json:
               schema:
@@ -1257,7 +1256,7 @@ paths:
         Asks GitHub to revoke the App's grant for the linked user, if there is
         one (the access and refresh token both stop working), then removes
         everything saved for GitHub: the token pair, every GitHub App
-        installation, the GitHub token and the username. There is no
+        installation and the GitHub token. There is no
         fallback, and it works with or without a sign-in. The dashboard stops
         reading GitHub at once, and a pending sign-in can no longer finish. If
         GitHub is unreachable or refuses the revocation, everything is removed
@@ -5341,8 +5340,8 @@ paths:
         Only the signed-in user's own repositories.
 
         A repository with no default branch yet (empty) or no pipeline has
-        status `none`. Unauthenticated GitHub access (a username with no
-        token) has no rows: its budget is too small to spend on this.
+        status `none`. A forge with no linked account and no installation
+        has no rows.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       responses:
@@ -5937,7 +5936,7 @@ paths:
         `since` says when counting began. `credential` names the connected
         account or App installation by a label that carries no secret and no
         user id (`app:<installation id>`, `token:<short hash>`,
-        `public:<username>`). Only the buckets of the caller's own
+        `public:<name>`). Only the buckets of the caller's own
         credentials are returned. They are matched to the credentials
         the caller has saved, and a GitHub App installation id is a number the
         caller types in, so until the dashboard has one user, someone who saves
@@ -7026,17 +7025,16 @@ components:
         never needs them.
       required:
         [
-          githubUsername,
           githubTokenSet,
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoUsername,
           forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
           githubLogin,
+          forgejoLogin,
           renovateRebaseLabel,
           renovateAuthors,
           botRebaseLabel,
@@ -7046,9 +7044,6 @@ components:
           theme,
         ]
       properties:
-        githubUsername:
-          type: string
-          description: Used as a token-free public-repos fallback when no GitHub account or App installation is connected.
         githubTokenSet:
           type: boolean
           description: |
@@ -7071,9 +7066,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoUsername:
-          type: string
-          description: Used as a token-free public-repos fallback when no Forgejo account is linked.
         forgejoOAuthConfigured:
           type: boolean
           description: |
@@ -7125,6 +7117,11 @@ components:
           description: |
             The login of the linked GitHub account, or an empty string when none
             is linked or GitHub can't be asked right now. Never a token.
+        forgejoLogin:
+          type: string
+          description: |
+            The name of the linked Forgejo account, or an empty string when
+            none is linked. Never a token.
         renovateRebaseLabel:
           type: string
           description: |
@@ -7240,17 +7237,16 @@ components:
         SettingsResponse properties.
       required:
         [
-          githubUsername,
           githubTokenSet,
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoUsername,
           forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
           githubLogin,
+          forgejoLogin,
           webhookConfigured,
           renovateRebaseLabel,
           renovateAuthors,
@@ -7264,8 +7260,6 @@ components:
           timezone,
         ]
       properties:
-        githubUsername:
-          type: string
         githubTokenSet:
           type: boolean
         githubAppConfigured:
@@ -7273,8 +7267,6 @@ components:
         githubAppInstalled:
           type: boolean
         forgejoUrl:
-          type: string
-        forgejoUsername:
           type: string
         forgejoOAuthConfigured:
           type: boolean
@@ -7293,6 +7285,8 @@ components:
         githubSignInEnabled:
           type: boolean
         githubLogin:
+          type: string
+        forgejoLogin:
           type: string
         webhookConfigured:
           type: boolean
@@ -7357,26 +7351,15 @@ components:
         githubToken:
           type: [string, "null"]
           maxLength: 512
-        githubUsername:
-          type: [string, "null"]
-          maxLength: 64
         forgejoUrl:
           type: [string, "null"]
           maxLength: 2048
           description: |
-            Required, once the save is merged with what is already stored,
-            whenever a Forgejo username is set. That depends on
-            stored state, so a schema alone can't express it: a save that
-            breaks it is a 400 naming `forgejoUrl`.
-
             Must be a plain `http://` or `https://` base URL with a host,
             optionally with a path prefix. One that carries a username,
             password, query string or fragment, or has another scheme, is a
             400 naming `forgejoUrl`, and nothing is saved. The error never
             repeats the URL.
-        forgejoUsername:
-          type: [string, "null"]
-          maxLength: 64
         renovateRebaseLabel:
           type: [string, "null"]
           maxLength: 100
@@ -11301,8 +11284,7 @@ components:
           description: |
             True when this open, non-draft pull request asks the signed-in
             user to review it, matched without regard to case against the
-            connected GitHub account's login, else the username saved in
-            Settings for its forge. False when neither is known. Always
+            account linked on its forge. False when none is linked. Always
             present.
         empty:
           type: boolean
@@ -13287,8 +13269,6 @@ components:
             repository-images.githubusercontent.com, on Forgejo the
             instance's own host. A GitHub custom image is a wide banner,
             not a square logo.
-            Absent for a repository reached through an unauthenticated,
-            username-only listing, since that listing carries no image.
           examples: ["https://repository-images.githubusercontent.com/123/abc"]
         visibility:
           type: string
@@ -13341,8 +13321,7 @@ components:
             enough to list/create its webhooks — GitHub requires admin
             specifically (write/maintain can push but still 404 on the
             hooks endpoint, by GitHub's own design); Forgejo's equivalent
-            is its own admin permission flag. Always false for a repo
-            reached through an unauthenticated, username-only listing.
+            is its own admin permission flag.
             A point-in-time snapshot: a permission change since the last
             refresh can still make a later hook write fail despite this having
             said true. For a GitHub App connection
@@ -13362,12 +13341,10 @@ components:
           type: boolean
           description: |
             Present and true when canManageWebhooks is false because no
-            token is saved for the forge. The repos then came from a
-            username-only listing, which the forge answers as an anonymous
-            caller, so the permissions it reports say nothing about the
-            signed-in user's role. Saving a token with the webhook scope in
-            Settings is the fix. Absent when a token is saved, whatever
-            role it holds. Set today for Forgejo only.
+            credential read the forge. The repos were then listed as an
+            anonymous caller, so the permissions reported say nothing about
+            the signed-in user's role. The dashboard connects no forge without
+            a credential, so it is not set today.
         webhookReason:
           type: string
           x-extensible-enum: [no_permission, forge_unavailable, forge_refused]

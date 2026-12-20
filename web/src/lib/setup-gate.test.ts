@@ -57,12 +57,14 @@ describe('boardNeedsSetup', () => {
     ).toBe(false);
   });
 
-  test('a username-only board still works, so it stays put', async () => {
+  test('a username saved before usernames went does not connect a forge', async () => {
     expect(
-      await boardNeedsSetup(answering(unlinked, { githubUsername: 'octo' })),
-    ).toBe(false);
-    expect(
-      await boardNeedsSetup(answering(unlinked, { forgejoUsername: ' ' })),
+      await boardNeedsSetup(
+        answering(unlinked, {
+          githubUsername: 'octo',
+          forgejoUsername: 'octo',
+        }),
+      ),
     ).toBe(true);
   });
 

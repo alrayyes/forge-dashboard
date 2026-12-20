@@ -104,10 +104,10 @@ test('editing a field shows the bar, naming it, with Save and Discard', async ()
   expect(text('#connections-save-bar')).toContain('Instance URL');
   expect(saveButton()?.textContent?.trim()).toBe('Save');
   expect(el('#discard-connections-button').textContent?.trim()).toBe('Discard');
-  await userEvent.fill(el('#forgejo-username'), 'someone-else');
+  await userEvent.fill(el('#github-token'), 'someone-else');
   await expect
     .poll(() => text('#connections-save-bar'))
-    .toMatch(/Instance URL.*Forgejo username/s);
+    .toMatch(/Personal access token.*Instance URL/s);
 });
 
 test('putting the value back hides the bar', async () => {

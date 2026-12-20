@@ -99,9 +99,7 @@ func TestRequestFields_AStringOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 		signedIn                  bool
 	}{
 		"github token":     {http.MethodPut, "/api/v1/settings", `{"githubToken":"` + over("SettingsRequest", "githubToken") + `"}`, "githubToken", true},
-		"github username":  {http.MethodPut, "/api/v1/settings", `{"githubUsername":"` + over("SettingsRequest", "githubUsername") + `"}`, "githubUsername", true},
 		"forgejo url":      {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"` + over("SettingsRequest", "forgejoUrl") + `"}`, "forgejoUrl", true},
-		"forgejo username": {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoUsername":"` + over("SettingsRequest", "forgejoUsername") + `"}`, "forgejoUsername", true},
 		"rebase label":     {http.MethodPut, "/api/v1/settings", `{"renovateRebaseLabel":"` + over("SettingsRequest", "renovateRebaseLabel") + `"}`, "renovateRebaseLabel", true},
 		"bot rebase label": {http.MethodPut, "/api/v1/settings", `{"botRebaseLabel":"` + over("SettingsRequest", "botRebaseLabel") + `"}`, "botRebaseLabel", true},
 		"timezone":         {http.MethodPut, "/api/v1/settings/timezone", `{"timezone":"` + over("TimezoneRequest", "timezone") + `"}`, "timezone", true},

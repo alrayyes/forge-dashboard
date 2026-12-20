@@ -2,17 +2,16 @@
   "appCreateTitleId": "github-app-create-title",
   "answers": {
     "/api/v1/settings": {
-      "githubUsername": "somebody",
       "githubTokenSet": false,
       "githubAppInstalled": false,
       "githubAppConfigured": false,
       "forgejoUrl": "https://forge.example.test",
-      "forgejoUsername": "somebody",
       "forgejoOAuthConfigured": false,
       "forgejoOAuthConnected": false,
       "githubOAuthConfigured": false,
       "githubOAuthConnected": false,
       "githubLogin": "",
+      "forgejoLogin": "",
       "renovateRebaseLabel": "",
       "renovateAuthors": [],
       "botRebaseLabel": "",

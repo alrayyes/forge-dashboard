@@ -179,13 +179,13 @@ func TestStore_SaveInstallation_OverSavedSettings_LeavesThemAlone(t *testing.T) 
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubUsername: "octocat"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{RenovateRebaseLabel: "retry"}))
 	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 77, AccountLogin: "acme"}))
 
 	got, err := store.Get(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, "octocat", got.GitHubUsername)
+	assert.Equal(t, "retry", got.RenovateRebaseLabel)
 }
 
 func TestStore_Installations_OneSavedBeforeHidingExistedReadsAsShown(t *testing.T) {

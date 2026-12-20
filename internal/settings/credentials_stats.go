@@ -16,11 +16,8 @@ func (c Credentials) StatsCredentials() []apistats.CredentialRef {
 	if c.GitHubToken != "" {
 		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.TokenCredential(c.GitHubToken)})
 	}
-	if c.GitHubUsername != "" {
-		refs = append(refs, apistats.CredentialRef{Forge: "github", Credential: apistats.AccountCredential(c.GitHubUsername)})
-	}
-	if c.ForgejoURL != "" && c.ForgejoUsername != "" {
-		refs = append(refs, apistats.CredentialRef{Forge: "forgejo", Credential: apistats.AccountCredential(c.ForgejoUsername)})
+	if c.ForgejoURL != "" && c.ForgejoAccount != "" {
+		refs = append(refs, apistats.CredentialRef{Forge: "forgejo", Credential: apistats.AccountCredential(c.ForgejoAccount)})
 	}
 
 	return refs
