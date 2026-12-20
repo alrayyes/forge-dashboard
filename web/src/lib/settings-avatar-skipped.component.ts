@@ -43,7 +43,6 @@ async function open(
     if (method === 'GET' && path === '/api/v1/settings')
       return json({
         ...(answers[path] as object),
-        forgejoTokenSet: true,
         forgejoSkippedAvatarHosts: skipped,
       });
     if (method === 'GET' && path in answers) return json(answers[path]);
@@ -149,9 +148,8 @@ test('on a phone the inputs and buttons stay 44px tall', async () => {
 
   for (const selector of [
     '#forgejo-url',
-    '#forgejo-token',
     '#forgejo-username',
-    'button.token-toggle[data-target="forgejo-token"]',
+    'button.token-toggle[data-target="github-token"]',
     '#save-connections-button',
   ]) {
     await expect

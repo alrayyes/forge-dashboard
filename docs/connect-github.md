@@ -3,15 +3,14 @@
 Open **Settings**, then **Connections**. The GitHub card shows whether you're
 signed in. Pick the way that fits what you want the board to read.
 
-| Way              | What it reads                       | Needs                                                        |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------ |
-| Linked account   | Your repositories, through the App  | Sign-in through the App, set by operator                     |
-| App installation | The installation's repositories     | A GitHub App ([setup](create-a-github-app-from-settings.md)) |
-| Token            | Every repository the token can read | A personal access token                                      |
-| Username only    | That account's public repositories  | Nothing                                                      |
+| Way              | What it reads                      | Needs                                                        |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------ |
+| Linked account   | Your repositories, through the App | Sign-in through the App, set by operator                     |
+| App installation | The installation's repositories    | A GitHub App ([setup](create-a-github-app-from-settings.md)) |
+| Username only    | That account's public repositories | Nothing                                                      |
 
-A token wins over a username if you set both. Leave the token field blank on
-save to keep the one already saved.
+The card also has a field headed **Token for Dependabot commands**. It reads
+nothing. See [its section](#token-for-dependabot-commands).
 
 ## Link your account
 
@@ -31,16 +30,16 @@ one suspended beside a working installation, the note names it and **Manage the
 app on GitHub** is a link beside **Add or change repositories on GitHub**. Lift
 the suspension on GitHub, then press **Check again**. No new sign-in is needed.
 
-## Token
+## Token for Dependabot commands
 
-Create a personal access token with read access to the repositories you want.
-Add write access to their webhooks if the dashboard should create its own, and
-Dependabot alerts (read) for the advisories on the Branches page. The field's
-own "What does this token need?" help lists the exact scopes.
+With a GitHub App, a comment goes out as the App, and Dependabot ignores
+commands from an App. Save a personal access token here and **Rebase** and
+**Recreate** post as you instead. The field's own "What does this token need?"
+help lists the scopes. Leave it blank on save to keep the one already saved.
 
 ## Username only
 
-Leave the token blank. You see that account's public repositories, the same
+You see that account's public repositories, the same
 data anyone gets on GitHub. GitHub allows far fewer unauthenticated requests
 (see [Why a forge limits your requests](why-the-forge-limits-your-requests.md)),
 so this works only for an account small enough to fit that budget.

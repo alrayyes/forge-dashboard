@@ -64,8 +64,6 @@ func TestStore_ASaveOfOneSettingLeavesEveryOtherColumnAsStored(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			// Both installation rows are suspended, so a read answers no
-			// installation while the saved column still names one.
 			store, db := bothForgesSaved(t)
 			require.NoError(t, store.SetInstallationSuspended(t.Context(), 1, true))
 			before := settingsRow(t, db)
@@ -96,28 +94,6 @@ func TestStore_ASaveOfOneSettingMakesTheRowWhenThereIsNone(t *testing.T) {
 	assert.Equal(t, "Europe/Amsterdam", got.Timezone)
 }
 
-func TestStore_SaveForgejoLink_KeepsAPastedTokenOnlyForItsOwnInstance(t *testing.T) {
-	t.Parallel()
-
-	for instance, want := range map[string]string{
-		"https://git.example.com":   "fj-pasted",
-		"https://git.example.com/":  "fj-pasted",
-		"https://other.example.com": "",
-	} {
-		t.Run(instance, func(t *testing.T) {
-			t.Parallel()
-			store, _ := bothForgesSaved(t)
-
-			require.NoError(t, store.SaveForgejoLink(t.Context(),
-				settings.ForgejoLink{Instance: instance, Account: "alice", Token: sampleToken()}))
-
-			got, err := store.Get(t.Context())
-			require.NoError(t, err)
-			assert.Equal(t, want, got.ForgejoToken)
-		})
-	}
-}
-
 // Each update adds to what the one before it saved, so a lost write shows. The
 // store starts with no row, where the first write matches nothing.
 func TestStore_Update_ConcurrentUpdatesLoseNothing(t *testing.T) {
@@ -129,10 +105,10 @@ func TestStore_Update_ConcurrentUpdatesLoseNothing(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range updates {
 		wg.Go(func() {
-			_, errs[i] = store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, settings.InstallationChange, error) {
+			_, errs[i] = store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, error) {
 				saved.RenovateRebaseLabel += "x"
 
-				return saved, settings.InstallationChange{}, nil
+				return saved, nil
 			})
 		})
 	}
@@ -150,30 +126,13 @@ func TestStore_Update_ARefusedChangeSavesNothing(t *testing.T) {
 	before := settingsRow(t, db)
 	refused := errors.New("refused")
 
-	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, settings.InstallationChange, error) {
+	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, error) {
 		assert.True(t, linked)
 		saved.GitHubUsername = "someone-else"
 
-		return saved, settings.InstallationChange{}, refused
+		return saved, refused
 	})
 
 	require.ErrorIs(t, err, refused)
 	assert.Equal(t, before, settingsRow(t, db))
-}
-
-// A rollback and upgrade can leave the ID in the old column with no row for it.
-// Adding another installation must not lose it.
-func TestStore_Update_AddingAnInstallation_KeepsOneSavedOnlyInTheOldColumn(t *testing.T) {
-	t.Parallel()
-	store, db := newTokenStore(t)
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubAppInstallationID: 9}))
-	_, err := db.ExecContext(t.Context(), `DELETE FROM github_app_installations`)
-	require.NoError(t, err)
-
-	got, err := store.Update(t.Context(), func(saved settings.Credentials, _ bool) (settings.Credentials, settings.InstallationChange, error) {
-		return saved, settings.InstallationChange{Next: 42}, nil
-	})
-
-	require.NoError(t, err)
-	assert.Equal(t, []int64{42, 9}, got.GitHubAppInstallationIDs)
 }

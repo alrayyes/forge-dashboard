@@ -16,7 +16,7 @@ import (
 )
 
 const seededSettings = `{"githubToken":"ghp_secret_value","githubUsername":"ryan","forgejoUrl":"https://git.example.com",` +
-	`"forgejoToken":"fj_secret_value","forgejoUsername":"ryan","renovateAuthors":["renovate"],"ignoredTitles":["^Weekly"]}`
+	`"forgejoUsername":"ryan","renovateAuthors":["renovate"],"ignoredTitles":["^Weekly"]}`
 
 func callSettingsTool(t *testing.T, srvURL string, cookie *http.Cookie) *mcp.CallToolResult {
 	t.Helper()
@@ -84,12 +84,11 @@ func TestMCP_GetSettings_NeverReturnsAnySecret(t *testing.T) {
 		require.True(t, ok)
 		all.WriteString(text.Text)
 	}
-	for _, secret := range []string{"ghp_secret_value", "fj_secret_value", webhookToken, webhookSecret} {
+	for _, secret := range []string{"ghp_secret_value", webhookToken, webhookSecret} {
 		assert.NotContains(t, all.String(), secret)
 	}
 	content := settingsContent(t, result)
 	assert.Equal(t, true, content["githubTokenSet"])
-	assert.Equal(t, true, content["forgejoTokenSet"])
 	assert.Equal(t, true, content["webhookConfigured"])
 	assert.NotContains(t, content, "webhookToken")
 	assert.NotContains(t, content, "webhookSecret")

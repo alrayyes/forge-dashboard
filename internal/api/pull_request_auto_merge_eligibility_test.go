@@ -69,13 +69,13 @@ func autoMergeBoardOn(t *testing.T, forge dashboard.Forge, prs ...dashboard.Pull
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	body := `{"githubToken":"` + token + `"}`
 	if forge == dashboard.ForgeForgejo {
-		body = `{"forgejoUrl":"https://f.example","forgejoToken":"` + token + `"}`
+		body = `{"forgejoUrl":"https://f.example"}`
 	}
 	src := &autoMergeCountingSource{}
 	src.health = dashboard.ForgeHealth{Forge: forge, Reachable: true, RepoCount: 1}
 	src.prs = prs
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token && c.ForgejoToken != token {
+		if c.GitHubToken != token && c.ForgejoURL == "" {
 			return nil
 		}
 

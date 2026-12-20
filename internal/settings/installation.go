@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -22,9 +21,7 @@ type Installation struct {
 	// ID is GitHub's installation ID. It is no secret: it means nothing
 	// without the App's private key, so it is stored as a plain integer.
 	ID int64
-	// AccountLogin is the account or org the App is installed on. Empty for an
-	// installation copied from the old single setting, whose account was never
-	// recorded.
+	// AccountLogin is the account or org the App is installed on.
 	AccountLogin string
 	// Enabled says whether reads use this installation.
 	Enabled bool
@@ -155,9 +152,7 @@ func upsertInstallation(ctx context.Context, q queryer, in Installation) error {
 const InstallationSuspended = "suspended"
 
 // RemoveInstallation deletes an installation GitHub says is gone, and remembers
-// it, so a list that still holds it doesn't bring it back. The saved
-// single-ID column is cleared too when it holds the same ID, or the fallback
-// in Get would read the removed installation again.
+// it, so a list that still holds it doesn't bring it back.
 func (s *Store) RemoveInstallation(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -166,9 +161,6 @@ func (s *Store) RemoveInstallation(ctx context.Context, id int64) error {
 	defer func() { _ = tx.Rollback() }()
 
 	if err := deleteInstallation(ctx, tx, id); err != nil {
-		return fmt.Errorf("settings: remove installation: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE settings SET github_app_installation_id = 0 WHERE github_app_installation_id = ?`, id); err != nil {
 		return fmt.Errorf("settings: remove installation: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -192,134 +184,6 @@ func (s *Store) SetInstallationSuspended(ctx context.Context, id int64, suspende
 		!suspended, status, id)
 	if err != nil {
 		return fmt.Errorf("settings: suspend installation: %w", err)
-	}
-
-	return nil
-}
-
-// firstEnabledInstallation is the ID reads use, 0 when no row is enabled.
-func firstEnabledInstallation(ctx context.Context, q queryer) (int64, error) {
-	var id int64
-	err := q.QueryRowContext(ctx, `
-		SELECT installation_id FROM github_app_installations
-		WHERE enabled = 1 ORDER BY position, installation_id LIMIT 1`).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fmt.Errorf("settings: read first installation: %w", err)
-	}
-
-	return id, nil
-}
-
-// syncSavedInstallation applies the single saved installation ID to the table:
-// the first row becomes id, and any other row is left alone. It runs in Set's
-// transaction. A save from a client goes through applyInstallationChange.
-func syncSavedInstallation(ctx context.Context, q queryer, id int64) error {
-	prev, err := firstEnabledInstallation(ctx, q)
-	if err != nil {
-		return err
-	}
-	if prev == id {
-		return nil
-	}
-	if prev != 0 {
-		if err := deleteInstallation(ctx, q, prev); err != nil {
-			return fmt.Errorf("settings: replace installation: %w", err)
-		}
-	}
-	if id == 0 {
-		return nil
-	}
-
-	return promoteInstallation(ctx, q, id)
-}
-
-// InstallationChange is what one save asks of the saved installations: the ID
-// the client last saw saved, and the one it sends now. A client can be behind
-// what is saved, so only a difference between the two changes anything.
-type InstallationChange struct {
-	// Previous is the installation to remove when Next differs from it, 0 for
-	// none.
-	Previous int64
-	// Next is added as the first one when it differs from Previous and isn't
-	// saved yet, 0 for none.
-	Next int64
-	// NoNew refuses with ErrNewInstallation a change that would add one.
-	NoNew bool
-}
-
-// ErrNewInstallation says a change would have added an installation although
-// InstallationChange.NoNew was set.
-var ErrNewInstallation = errors.New("settings: a new installation can't be saved")
-
-// applyInstallationChange writes change to the table and answers the ID the old
-// column should hold: the first enabled installation, or 0. An ID only that
-// column holds, as an older release leaves it, gets a row first, so adding
-// another doesn't lose it.
-func applyInstallationChange(ctx context.Context, q queryer, change InstallationChange) (int64, error) {
-	if err := keepColumnInstallation(ctx, q); err != nil {
-		return 0, fmt.Errorf("settings: %w", err)
-	}
-
-	if change.Next != change.Previous {
-		if err := replaceInstallation(ctx, q, change); err != nil {
-			return 0, err
-		}
-	}
-
-	return firstEnabledInstallation(ctx, q)
-}
-
-// keepColumnInstallation gives an ID only the old column holds a row.
-func keepColumnInstallation(ctx context.Context, q queryer) error {
-	if _, err := q.ExecContext(ctx, `
-		INSERT INTO github_app_installations (installation_id, enabled, status, position)
-		SELECT github_app_installation_id, 1, 'connected', 1 FROM settings
-		WHERE github_app_installation_id != 0 AND NOT EXISTS (SELECT 1 FROM github_app_installations)`); err != nil {
-		return fmt.Errorf("keep the saved installation: %w", err)
-	}
-
-	return nil
-}
-
-func replaceInstallation(ctx context.Context, q queryer, change InstallationChange) error {
-	if err := deleteInstallation(ctx, q, change.Previous); err != nil {
-		return fmt.Errorf("settings: remove installation: %w", err)
-	}
-	if change.Next == 0 {
-		return nil
-	}
-
-	var saved bool
-	if err := q.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM github_app_installations WHERE installation_id = ?)`, change.Next).Scan(&saved); err != nil {
-		return fmt.Errorf("settings: read installation: %w", err)
-	}
-	switch {
-	case saved:
-		return nil
-	case change.NoNew:
-		return ErrNewInstallation
-	default:
-		return promoteInstallation(ctx, q, change.Next)
-	}
-}
-
-// promoteInstallation makes id the first row. A row that already exists keeps
-// its account and status, since the settings form knows only the ID; a new one
-// is added with neither. Either way it sorts ahead of every other row, so the
-// ID the form saved is the one reads use.
-func promoteInstallation(ctx context.Context, q queryer, id int64) error {
-	_, err := q.ExecContext(ctx, `
-		INSERT INTO github_app_installations (installation_id, account_login, enabled, status, position)
-		VALUES (?, '', 1, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM github_app_installations))
-		ON CONFLICT (installation_id) DO UPDATE SET
-			position = (SELECT COALESCE(MIN(position), 1) - 1 FROM github_app_installations)`,
-		id, InstallationConnected)
-	if err != nil {
-		return fmt.Errorf("settings: promote installation: %w", err)
 	}
 
 	return nil

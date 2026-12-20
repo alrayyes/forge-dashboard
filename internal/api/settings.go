@@ -23,14 +23,13 @@ import (
 type SettingsResponse struct {
 	GitHubUsername string `json:"githubUsername"`
 	GitHubTokenSet bool   `json:"githubTokenSet"`
-	// GitHubAppInstallationID and GitHubAppConfigured (#620) — see their
-	// SettingsResponse doc comments in api/openapi.yaml for the full
-	// precedence/validation story.
-	GitHubAppInstallationID int64  `json:"githubAppInstallationId"`
-	GitHubAppConfigured     bool   `json:"githubAppConfigured"`
-	ForgejoURL              string `json:"forgejoUrl"`
-	ForgejoUsername         string `json:"forgejoUsername"`
-	ForgejoTokenSet         bool   `json:"forgejoTokenSet"`
+	// GitHubAppConfigured (#620) says the server has a GitHub App of its own.
+	GitHubAppConfigured bool `json:"githubAppConfigured"`
+	// GitHubAppInstalled says a saved, enabled installation is shown on the
+	// board, so GitHub is read through the App.
+	GitHubAppInstalled bool   `json:"githubAppInstalled"`
+	ForgejoURL         string `json:"forgejoUrl"`
+	ForgejoUsername    string `json:"forgejoUsername"`
 	// ForgejoOAuthConfigured and ForgejoOAuthConnected (#3951) say whether this
 	// server has an OAuth client, and whether an account is linked with it.
 	// Never the tokens themselves.
@@ -93,11 +92,10 @@ func settingsResponseOf(c settings.Credentials, githubAppConfigured bool, titleC
 	return SettingsResponse{
 		GitHubUsername:            c.GitHubUsername,
 		GitHubTokenSet:            c.GitHubToken != "",
-		GitHubAppInstallationID:   c.GitHubAppInstallationID,
 		GitHubAppConfigured:       githubAppConfigured,
+		GitHubAppInstalled:        len(c.GitHubAppInstallationIDs) > 0,
 		ForgejoURL:                publicForgejoURL(c.ForgejoURL),
 		ForgejoUsername:           c.ForgejoUsername,
-		ForgejoTokenSet:           c.ForgejoToken != "",
 		RenovateRebaseLabel:       c.RenovateRebaseLabel,
 		RenovateAuthors:           append([]string{}, c.RenovateAuthors...),
 		BotRebaseLabel:            c.RenovateRebaseLabel,
@@ -219,31 +217,16 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 // empty value clears it. A blank token is the exception and keeps the saved one,
 // since the browser is never shown what's already saved.
 type settingsPutRequest struct {
-	GitHubToken    string  `json:"githubToken"`
-	GitHubUsername *string `json:"githubUsername"`
-	// GitHubAppInstallationID (#620) and PreviousGitHubAppInstallationID are
-	// the installation ID the client sends and the one it last saw saved. Only
-	// a sent ID that differs from the previous one changes anything: see
-	// settings.InstallationChange.
-	GitHubAppInstallationID         *int64   `json:"githubAppInstallationId"`
-	PreviousGitHubAppInstallationID int64    `json:"previousGithubAppInstallationId"`
-	ForgejoURL                      *string  `json:"forgejoUrl"`
-	ForgejoToken                    string   `json:"forgejoToken"`
-	ForgejoUsername                 *string  `json:"forgejoUsername"`
-	RenovateRebaseLabel             *string  `json:"renovateRebaseLabel"`
-	RenovateAuthors                 []string `json:"renovateAuthors"`
-	BotRebaseLabel                  *string  `json:"botRebaseLabel"`
-	BotAuthors                      []string `json:"botAuthors"`
-	HideDependencyDashboard         *bool    `json:"hideDependencyDashboard"`
-	IgnoredTitles                   []string `json:"ignoredTitles"`
-}
-
-// installationChange is what req asks of the saved installations. With no ID
-// sent there is nothing to change.
-func (req settingsPutRequest) installationChange() settings.InstallationChange {
-	previous := req.PreviousGitHubAppInstallationID
-
-	return settings.InstallationChange{Previous: previous, Next: valueOr(req.GitHubAppInstallationID, previous)}
+	GitHubToken             string   `json:"githubToken"`
+	GitHubUsername          *string  `json:"githubUsername"`
+	ForgejoURL              *string  `json:"forgejoUrl"`
+	ForgejoUsername         *string  `json:"forgejoUsername"`
+	RenovateRebaseLabel     *string  `json:"renovateRebaseLabel"`
+	RenovateAuthors         []string `json:"renovateAuthors"`
+	BotRebaseLabel          *string  `json:"botRebaseLabel"`
+	BotAuthors              []string `json:"botAuthors"`
+	HideDependencyDashboard *bool    `json:"hideDependencyDashboard"`
+	IgnoredTitles           []string `json:"ignoredTitles"`
 }
 
 // valueOr is *sent, or saved when nothing was sent.
@@ -404,7 +387,6 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 		bound{"githubToken", req.GitHubToken, maxForgeTokenLen},
 		bound{"githubUsername", valueOr(req.GitHubUsername, ""), maxUsernameLen},
 		bound{"forgejoUrl", valueOr(req.ForgejoURL, ""), maxForgeURLLen},
-		bound{"forgejoToken", req.ForgejoToken, maxForgeTokenLen},
 		bound{"forgejoUsername", valueOr(req.ForgejoUsername, ""), maxUsernameLen},
 		bound{"renovateRebaseLabel", valueOr(req.RenovateRebaseLabel, ""), maxLabelLen},
 		bound{"botRebaseLabel", valueOr(req.BotRebaseLabel, ""), maxLabelLen}) {
@@ -474,7 +456,6 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 		GitHubToken:             coalesce(req.GitHubToken, existing.GitHubToken),
 		GitHubUsername:          valueOr(req.GitHubUsername, existing.GitHubUsername),
 		ForgejoURL:              valueOr(req.ForgejoURL, existing.ForgejoURL),
-		ForgejoToken:            coalesce(req.ForgejoToken, existing.ForgejoToken),
 		ForgejoUsername:         valueOr(req.ForgejoUsername, existing.ForgejoUsername),
 		RenovateRebaseLabel:     valueOr(req.RenovateRebaseLabel, existing.RenovateRebaseLabel),
 		RenovateAuthors:         authors,
@@ -495,23 +476,11 @@ func mergeSettings(req settingsPutRequest, existing settings.Credentials) settin
 
 // settingsFieldError says which field of merged can never work, and why, or
 // returns an empty field when all of it can.
-func settingsFieldError(merged settings.Credentials, req settingsPutRequest) (field, message string) {
-	installations := req.installationChange()
-	switch {
-	case merged.ForgejoURL == "" && (merged.ForgejoToken != "" || merged.ForgejoUsername != ""):
-		// buildSources skips Forgejo entirely once ForgejoURL is
-		// empty, token or username notwithstanding — so a token/username
-		// saved without a URL wouldn't just be incomplete, it'd silently
-		// do nothing.
-		return "forgejoUrl", "forgejoUrl is required when a Forgejo token or username is set"
-	case req.GitHubAppInstallationID != nil && installations.Next < 0:
-		return "githubAppInstallationId", "githubAppInstallationId must be positive"
-	case req.GitHubAppInstallationID != nil && installations.Next > maxInstallationID:
-		return "githubAppInstallationId", "githubAppInstallationId is too large"
-	case req.PreviousGitHubAppInstallationID < 0:
-		return "previousGithubAppInstallationId", "previousGithubAppInstallationId must be positive"
-	case req.PreviousGitHubAppInstallationID > maxInstallationID:
-		return "previousGithubAppInstallationId", "previousGithubAppInstallationId is too large"
+func settingsFieldError(merged settings.Credentials) (field, message string) {
+	// buildSources skips Forgejo entirely once ForgejoURL is empty, so a
+	// username saved without a URL would silently do nothing.
+	if merged.ForgejoURL == "" && merged.ForgejoUsername != "" {
+		return "forgejoUrl", "forgejoUrl is required when a Forgejo username is set"
 	}
 
 	return "", ""
@@ -527,34 +496,22 @@ func (e *settingsRejection) Error() string { return e.message }
 // reconnect says whether it changed what the sources are built from.
 func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved settings.Credentials, reconnect bool, err error) {
 	var before settings.Credentials
-	saved, err = deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
+	saved, err = deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, error) {
 		before = existing
 		folded, err := req.foldBotNames(existing)
 		if err != nil {
-			return settings.Credentials{}, settings.InstallationChange{}, err
+			return settings.Credentials{}, err
 		}
 		merged := mergeSettings(folded, existing)
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
-			return settings.Credentials{}, settings.InstallationChange{}, err
+			return settings.Credentials{}, err
 		}
-		if field, message := settingsFieldError(merged, req); field != "" {
-			return settings.Credentials{}, settings.InstallationChange{}, &settingsRejection{field: field, message: message}
+		if field, message := settingsFieldError(merged); field != "" {
+			return settings.Credentials{}, &settingsRejection{field: field, message: message}
 		}
 
-		// #620: an installation this server can never use is worse than an
-		// error at save time. One already saved passes: a sign-in saves what
-		// GitHub lists (#5315), and the form sends it back with every save.
-		installations := req.installationChange()
-		installations.NoNew = !deps.githubAppInUse().Configured
-
-		return merged, installations, nil
+		return merged, nil
 	})
-	if errors.Is(err, settings.ErrNewInstallation) {
-		return settings.Credentials{}, false, &settingsRejection{
-			field:   "githubAppInstallationId",
-			message: "this server has no GitHub App configured; githubAppInstallationId cannot be set",
-		}
-	}
 	if err != nil {
 		return settings.Credentials{}, false, fmt.Errorf("api: save settings: %w", err)
 	}
@@ -568,7 +525,6 @@ func connectionChanged(before, after settings.Credentials) bool {
 	return before.GitHubToken != after.GitHubToken ||
 		before.GitHubUsername != after.GitHubUsername ||
 		before.ForgejoURL != after.ForgejoURL ||
-		before.ForgejoToken != after.ForgejoToken ||
 		before.ForgejoUsername != after.ForgejoUsername ||
 		!slices.Equal(before.GitHubAppInstallationIDs, after.GitHubAppInstallationIDs)
 }
@@ -576,8 +532,7 @@ func connectionChanged(before, after settings.Credentials) bool {
 // sendsConnection reports whether the request carries any connection field,
 // changed or not. The Settings page always does.
 func (req settingsPutRequest) sendsConnection() bool {
-	return req.GitHubToken != "" || req.ForgejoToken != "" || req.GitHubUsername != nil ||
-		req.ForgejoURL != nil || req.ForgejoUsername != nil || req.GitHubAppInstallationID != nil
+	return req.GitHubToken != "" || req.GitHubUsername != nil || req.ForgejoURL != nil || req.ForgejoUsername != nil
 }
 
 func handleSettingsPut(deps Deps) http.HandlerFunc {
@@ -790,11 +745,10 @@ func handleTimezonePut(store *settings.Store) http.HandlerFunc {
 type SettingsSummary struct {
 	GitHubUsername            string   `json:"githubUsername"`
 	GitHubTokenSet            bool     `json:"githubTokenSet"`
-	GitHubAppInstallationID   int64    `json:"githubAppInstallationId"`
 	GitHubAppConfigured       bool     `json:"githubAppConfigured"`
+	GitHubAppInstalled        bool     `json:"githubAppInstalled"`
 	ForgejoURL                string   `json:"forgejoUrl"`
 	ForgejoUsername           string   `json:"forgejoUsername"`
-	ForgejoTokenSet           bool     `json:"forgejoTokenSet"`
 	ForgejoOAuthConfigured    bool     `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected     bool     `json:"forgejoOAuthConnected"`
 	GitHubOAuthConfigured     bool     `json:"githubOAuthConfigured"`
@@ -858,11 +812,10 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 	return SettingsSummary{
 		GitHubUsername:            full.GitHubUsername,
 		GitHubTokenSet:            full.GitHubTokenSet,
-		GitHubAppInstallationID:   full.GitHubAppInstallationID,
 		GitHubAppConfigured:       full.GitHubAppConfigured,
+		GitHubAppInstalled:        full.GitHubAppInstalled,
 		ForgejoURL:                full.ForgejoURL,
 		ForgejoUsername:           full.ForgejoUsername,
-		ForgejoTokenSet:           full.ForgejoTokenSet,
 		ForgejoOAuthConfigured:    deps.ForgejoOAuth.Configured(),
 		ForgejoOAuthConnected:     connected,
 		GitHubOAuthConfigured:     deps.GitHubOAuth.Configured(),

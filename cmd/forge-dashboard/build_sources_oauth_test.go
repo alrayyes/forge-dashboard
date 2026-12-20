@@ -90,14 +90,14 @@ func authHeaders(t *testing.T) (*httptest.Server, func() []string) {
 	}
 }
 
-func TestBuildSources_ALinkedForgejoAccountSendsItsAccessTokenInPlaceOfAPastedOne(t *testing.T) {
+func TestBuildSources_ALinkedForgejoAccountSendsItsAccessToken(t *testing.T) {
 	t.Parallel()
 
 	srv, headers := authHeaders(t)
 	store := &pairStore{instance: srv.URL, token: &oauth2.Token{AccessToken: "linked", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}}
 	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
 
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoToken: "pasted"})
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL})
 	require.Len(t, sources, 1)
 	sources[0].Fetch(t.Context())
 
@@ -107,34 +107,14 @@ func TestBuildSources_ALinkedForgejoAccountSendsItsAccessTokenInPlaceOfAPastedOn
 	}
 }
 
-func TestBuildSources_ALinkedForgejoAccountNeedsNoPastedToken(t *testing.T) {
+func TestBuildSources_WithoutALinkedAccountOrUsernameForgejoGetsNoSource(t *testing.T) {
 	t.Parallel()
 
-	srv, headers := authHeaders(t)
-	store := &pairStore{instance: srv.URL, token: &oauth2.Token{AccessToken: "linked", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}}
-	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
-
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoUsername: "alice"})
-	require.Len(t, sources, 1)
-	sources[0].Fetch(t.Context())
-
-	assert.Contains(t, headers(), "Bearer linked", "a linked account is an authenticated client, not the public-repos fallback")
-}
-
-func TestBuildSources_WithoutALinkedAccountThePastedTokenIsUsed(t *testing.T) {
-	t.Parallel()
-
-	srv, headers := authHeaders(t)
 	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", &pairStore{})
 
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoToken: "pasted"})
-	require.Len(t, sources, 1)
-	sources[0].Fetch(t.Context())
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: "https://git.example.com"})
 
-	require.NotEmpty(t, headers())
-	for _, h := range headers() {
-		assert.Equal(t, "token pasted", h)
-	}
+	assert.Empty(t, sources)
 }
 
 // If the settings and the stored pair ever disagree about the instance (a save
@@ -146,7 +126,7 @@ func TestBuildSources_APairGrantedByAnotherInstanceIsNeverSentToThisOne(t *testi
 	store := &pairStore{instance: "https://granted.example.com", token: &oauth2.Token{AccessToken: "linked", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}}
 	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
 
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoToken: "pasted"})
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoUsername: "alice"})
 	require.Len(t, sources, 1)
 	sources[0].Fetch(t.Context())
 

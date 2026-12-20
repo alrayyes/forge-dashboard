@@ -9,7 +9,7 @@
 A dashboard of open pull requests, issues, and CI status across
 every repository you have write access to on **GitHub** and a **Forgejo**
 instance — one page instead of two forge UIs. It has passwordless login
-and settings-managed tokens.
+and you connect each forge by signing in.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
 on the setup page the board sends you to
 ([set up your board](docs/set-up-your-board.md)). Settings keeps the
-other credential options. On the next run, export the same key again:
+other options. On the next run, export the same key again:
 a new one can't decrypt the credentials saved in the volume. The full command
 with hardening flags, building from source and the health check are in
 [Running it](docs/running.md).

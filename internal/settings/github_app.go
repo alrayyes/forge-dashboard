@@ -199,7 +199,7 @@ func forgetGitHubAppGrants(ctx context.Context, tx *sql.Tx) error {
 	}{
 		{`DELETE FROM oauth_tokens WHERE forge = 'github'`, nil},
 		{`DELETE FROM oauth_clients WHERE forge = 'github'`, nil},
-		{`UPDATE settings SET github_app_installation_id = 0, updated_at = ?`, []any{time.Now().UTC()}},
+		{`UPDATE settings SET updated_at = ?`, []any{time.Now().UTC()}},
 		{`DELETE FROM github_app_installations`, nil},
 		{`DELETE FROM github_app_known_installations`, nil},
 		{`DELETE FROM github_app_listing`, nil},

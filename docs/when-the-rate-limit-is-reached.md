@@ -23,9 +23,9 @@ on rows that show an earlier answer. To act anyway, see
 
 - **Wait.** The reset time is in the live status details and the header. The
   page recovers by itself, with no reload.
-- **Connect a GitHub App installation** instead of a token, or give the token
-  to the dashboard alone, so nothing else spends its budget. A saved token still
-  posts every comment.
+- **Connect a GitHub App installation.** It has a budget of its own, apart
+  from your account's. A token saved for Dependabot commands still posts every
+  comment.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A delivery refreshes only the repository that
   changed, which costs far less than a full refresh, and with every webhook
