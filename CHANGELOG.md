@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.3.1](https://github.com/alrayyes/forge-dashboard/compare/v22.3.0...v22.3.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **api:** list a linked GitHub account's requests in the API stats ([#8112](https://github.com/alrayyes/forge-dashboard/issues/8112)) ([bf485e7](https://github.com/alrayyes/forge-dashboard/commit/bf485e7cf31e3db27c2970bb9b120a9a60defc98))
+
 ## [22.3.0](https://github.com/alrayyes/forge-dashboard/compare/v22.2.0...v22.3.0) (2026-12-20)
 
 
