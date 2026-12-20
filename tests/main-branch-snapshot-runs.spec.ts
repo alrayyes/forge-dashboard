@@ -4,7 +4,7 @@ import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
 // A Forgejo row carries the runs of its newest commit, and the page folds them
-// into the pill, the counts and the Failing: line. A row with no runs reads the
+// into the pill, the counts and the failed-job chips. A row with no runs reads the
 // refresh's own answer. The folds themselves are unit tested
 // (web/src/lib/main-branch-snapshot-runs.test.ts); this proves the wiring.
 

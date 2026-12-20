@@ -84,6 +84,7 @@
   import StatusPills from "#lib/StatusPills.svelte";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
+  import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -506,7 +507,7 @@
     });
   });
 
-  function openPipeline(b: MainBranch, opener: HTMLElement) {
+  function openPipeline(b: MainBranch, opener: HTMLElement, job?: string) {
     openRow = b;
     // Any other hold goes before the dialog watches; this row's own hold hands
     // over what it read and goes once the dialog has its watch.
@@ -558,6 +559,7 @@
         return wrap;
       },
       warm,
+      job,
       opener,
       onClose: () => {
         leftList(opener);
@@ -903,12 +905,6 @@
   const openPulls = $derived(
     (dashboardRead.data?.pullRequests ?? []) as UnreleasedPull[],
   );
-
-  function failingNames(b: MainBranch): string {
-    const names = b.failingJobs.slice(0, 2).join(", ");
-    const more = b.failingJobs.length - 2;
-    return more > 0 ? `${names} +${more} more` : names;
-  }
 
   // The forge redirects an issue address to the pull request that has the
   // number, so one address does for both.
@@ -2138,7 +2134,12 @@
                     </span>{" "}{@render commitLine(b, b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <p class="mb-failing">Failing: {failingNames(b)}</p>
+                  <div class="mb-failing">
+                    <FailedJobChips
+                      jobs={b.failingJobs}
+                      onopen={(button, job) => openPipeline(b, button, job)}
+                    />
+                  </div>
                 {/if}
                 {#if b.status === "none"}
                   <p class="mb-none">{noRunText(b)}{@render repoFigures(b)}</p>

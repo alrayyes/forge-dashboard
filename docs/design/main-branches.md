@@ -590,8 +590,8 @@ cheaply:
   the rows as `mainBranches` only. The snapshot grows by those job
   lists, up to 50 checks for each GitHub repo.
 
-  The page folds a row's `runs` into its pill, its counts and its `Failing:`
-  line, so a row reads the same as the dialog without watching anything. A
+  The page folds a row's `runs` into its pill, its counts and its failed-job
+  chips, so a row reads the same as the dialog without watching anything. A
   row with no `runs`, or an empty list, keeps the status the refresh sent.
   So does a row with a run marked `jobsTruncated`: the forge has more jobs
   for that run than the list holds, so the server's own status stands
