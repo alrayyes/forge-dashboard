@@ -117,6 +117,13 @@ doesn't drop them and watch the first seven again. When the rows are swapped
 for ones the last report didn't name, it watches the first seven until the new
 rows are reported. Without an observer the first seven stay watched. A row
 that isn't watched keeps the pill from the last refresh.
+
+The server sends a row's new verdict before it lists the jobs again, and Merge
+follows that verdict. So when the snapshot's CI turns to success after a
+watched row's jobs arrived, and they still fold to pending, the row and the menu
+pill read the snapshot until the jobs are listed again. A list that arrives
+afterwards stands, a queued rerun for one.
+
 When the live stream drops, a watched row reads the refresh again, so it doesn't
 show a pill the stream can no longer vouch for. The row stays watched, and it
 folds live again once the stream is back and lists it. A watch the server

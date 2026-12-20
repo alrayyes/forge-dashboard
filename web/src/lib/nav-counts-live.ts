@@ -7,7 +7,7 @@
 
 import type { Retyped } from './data/api.js';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
-import type { PullRequestFold } from './pr-fold';
+import { outrunBySnapshot, type PullRequestFold } from './pr-fold';
 import { pullRequestKey } from './pr-row-watch';
 import { isQueuedRun } from './ui/ci-pill-model';
 
@@ -114,6 +114,8 @@ export function applyLiveCi(
     const fold = live.get(pullRequestKey(pr));
     // The server counts neither a draft nor a hidden pull request.
     if (!fold || pr.draft || pr.hidden) continue;
+    // The row reads the snapshot then, so it is already counted right.
+    if (outrunBySnapshot(fold, pr)) continue;
 
     const from = stateOf(pr.ci, pr.failingCi === true, pr.queuedOnly === true);
     // A held run beside a job that failed or was cancelled is still a failure,
