@@ -35,6 +35,9 @@ type Aggregator struct {
 	// (an earlier GitHub App), so it is neither saved, published nor acted on.
 	retired atomic.Bool
 
+	// secretRevision counts the deliveries that changed a secret alert.
+	secretRevision atomic.Uint64
+
 	// comparisons is what reads said of the facts set against them.
 	comparisons *comparisonLog
 
@@ -545,6 +548,7 @@ func (a *Aggregator) notifyCurrent() {
 
 // send puts snap in every subscriber's buffer. The caller holds subsMu.
 func (a *Aggregator) send(snap Snapshot) {
+	snap.SecretAlertsRevision = a.secretRevision.Load()
 	a.scheduled.observe(snap, a.Republish)
 	for ch := range a.subs {
 		select {
@@ -568,7 +572,10 @@ func (a *Aggregator) Get() Snapshot {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 
-	return a.snap
+	snap := a.snap
+	snap.SecretAlertsRevision = a.secretRevision.Load()
+
+	return snap
 }
 
 // Refresh fetches every source concurrently and replaces the snapshot with

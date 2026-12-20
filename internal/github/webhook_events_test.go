@@ -90,6 +90,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		release      = "translated release"
 		deleted      = "translated release,releaseRemoved"
 		advisory     = "translated advisory"
+		secretAlert  = "translated secretAlert"
 		rule         = "translated branchRule"
 		repositories = "translated repository"
 		everything   = "refetched repository"
@@ -172,6 +173,13 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"workflow_run.requested":                run,
 		"workflow_run.in_progress":              ignored,
 		"dependabot_alert.assignees_changed":    ignored,
+		"secret_scanning_alert.assigned":        ignored,
+		"secret_scanning_alert.unassigned":      ignored,
+		"secret_scanning_alert.created":         secretAlert,
+		"secret_scanning_alert.publicly_leaked": secretAlert,
+		"secret_scanning_alert.reopened":        secretAlert,
+		"secret_scanning_alert.resolved":        secretAlert,
+		"secret_scanning_alert.validated":       secretAlert,
 		"installation.new_permissions_accepted": ignored,
 		"push.":                                 push,
 		"release.created":                       release,
@@ -235,6 +243,7 @@ func sampleBody(event, action string) string {
 		"push":                        `"ref":"refs/heads/main","before":"a","after":"b"`,
 		"release":                     `"release":{"tag_name":"v1"}`,
 		"dependabot_alert":            `"alert":{"security_advisory":{}}`,
+		"secret_scanning_alert":       `"alert":{"secret_type":"x"}`,
 		"branch_protection_rule":      `"rule":{"name":"main"}`,
 		"repository_ruleset":          `"repository_ruleset":{"target":"branch"}`,
 		"milestone":                   `"milestone":{"number":1}`,

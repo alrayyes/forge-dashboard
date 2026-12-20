@@ -440,6 +440,8 @@ To use it:
    **Dependabot alerts (Read-only)** for the advisories on the Branches
    page (optional, see
    [When advisories can't be read](fix-advisories-that-cant-be-read.md)),
+   plus **Secret scanning alerts (Read-only)** for the leaked secrets under
+   **Needs you** (optional),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
@@ -459,8 +461,8 @@ To use it:
    `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
-   `branch_protection_rule`, `repository_ruleset`, `workflow_run`, `star` and
-   `fork`. Don't
+   `secret_scanning_alert`, `branch_protection_rule`, `repository_ruleset`,
+   `workflow_run`, `star` and `fork`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
@@ -468,7 +470,8 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    That is Issues for `milestone`, Checks for `check_run`, Commit statuses for
    `status`, Contents for
    `push`, `release` and `fork`, Metadata for `repository` and `star`,
-   Dependabot alerts for `dependabot_alert`, Administration for
+   Dependabot alerts for `dependabot_alert`, Secret scanning alerts for
+   `secret_scanning_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
    `workflow_run`. An installation made without one of these, Administration
    say, has to add and approve it, as in step 1.

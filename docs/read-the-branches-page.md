@@ -30,6 +30,9 @@ start](when-a-run-is-held-or-doesnt-start.md).
 - A repo with open advisories shows a pill with the count and the worst
   severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
 
+See [Leaked secrets under Needs
+you](leaked-secrets-under-needs-you.md).
+
 Press the status pill for every job of the newest
 pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 

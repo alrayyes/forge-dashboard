@@ -48,6 +48,9 @@ const (
 	FactReleaseRemoved FactKind = "releaseRemoved"
 	// FactAdvisory is an advisory alert.
 	FactAdvisory FactKind = "advisory"
+	// FactSecretAlert is a secret scanning alert that changed. No row holds
+	// one, so it only drops the cached read and tells whoever is watching.
+	FactSecretAlert FactKind = "secretAlert"
 	// FactBranchRule is a change to a branch rule.
 	FactBranchRule FactKind = "branchRule"
 	// FactRepository is a change to a repository itself.

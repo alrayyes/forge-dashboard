@@ -363,6 +363,8 @@ func NewMux(deps Deps) http.Handler {
 
 	mux.Handle("GET /api/v1/dashboard", auth.RequireAuth(deps.AuthStore)(handleDashboard(deps)))
 	mux.Handle("GET /api/v1/main-branches", auth.RequireAuth(deps.AuthStore)(handleMainBranches(deps)))
+	// A session only: an API token or MCP never sees a secret alert.
+	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	mux.Handle("GET /api/v1/main-branches/advisories", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAdvisoryList(deps))))
 	mux.Handle("POST /api/v1/checks/cancel-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleCancelRun(deps))))
 	mux.Handle("GET /api/v1/checks/log", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleJobLog(deps))))

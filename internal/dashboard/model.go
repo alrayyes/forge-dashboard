@@ -1033,6 +1033,9 @@ type Snapshot struct {
 	// MainBranches is the CI status of every tracked repo's default branch
 	// (#1224), one row per repo, served by GET /api/v1/main-branches.
 	MainBranches []MainBranch `json:"mainBranches"`
+	// SecretAlertsRevision moves when a delivery says a secret alert changed,
+	// so a stream can say so. The alerts themselves are never in a Snapshot.
+	SecretAlertsRevision uint64 `json:"-"`
 }
 
 // newEmptySnapshot never has nil slices: the API contract promises arrays,

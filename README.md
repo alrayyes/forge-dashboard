@@ -178,6 +178,11 @@ pull request state, so the app needs the server to be reachable.
   [Connect Forgejo](docs/connect-forgejo.md) for exactly which permissions to
   grant. Nothing forge-related needs setting before
   the process starts.
+- **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**, the
+  Branches page lists open secret scanning alerts under **Needs you**. The
+  dashboard never asks for the secret. Without the permission, or with secret
+  scanning off, nothing is drawn. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: advisories.** Read-only access is enough. A GitHub credential
   reads Dependabot alerts with **`Dependabot alerts: Read-only`** (or the classic
   `security_events` scope), and so does a GitHub App with the same permission.

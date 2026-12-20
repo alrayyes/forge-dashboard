@@ -256,10 +256,15 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		"internal/github/job_log.go:fetchLogBlob:Do":                  true, // job log download, listed as not conditional
 		"internal/github/advisory_list.go:readAlertPage:NewRequest":   true, // alert pages read when the advisories dialog opens: a user-driven live read, never cached
 		"internal/github/advisory_list.go:readAlertPage:Do":           true, // same read
-		"internal/github/image_link.go:readRenderedBody:NewRequest":   true, // one item's rendered body, read when the details dialog loads a private repository's image: user-driven, and kept out of the ETag cache because its answer carries a short-lived signature
-		"internal/github/image_link.go:readRenderedBody:Do":           true, // same read
-		"internal/github/repo_image.go:ReadRepoImage:NewRequest":      true, // one image file from a private repository, read when the details dialog loads it and the plain link was refused: user-driven, kept out of the ETag cache, and it follows no redirect
-		"internal/github/repo_image.go:ReadRepoImage:Do":              true, // same read
+		// Open secret scanning alerts, read when the page asks what needs the
+		// user and kept for a while: never in the ETag cache, which stores
+		// bodies in the database.
+		"internal/github/secret_alerts.go:readSecretAlertPages:NewRequest": true,
+		"internal/github/secret_alerts.go:readSecretAlertPages:Do":         true,
+		"internal/github/image_link.go:readRenderedBody:NewRequest":        true, // one item's rendered body, read when the details dialog loads a private repository's image: user-driven, and kept out of the ETag cache because its answer carries a short-lived signature
+		"internal/github/image_link.go:readRenderedBody:Do":                true, // same read
+		"internal/github/repo_image.go:ReadRepoImage:NewRequest":           true, // one image file from a private repository, read when the details dialog loads it and the plain link was refused: user-driven, kept out of the ETag cache, and it follows no redirect
+		"internal/github/repo_image.go:ReadRepoImage:Do":                   true, // same read
 
 		// A branch, for its required checks without admin rights and before a merged
 		// branch is deleted. Still conditional through the ETag transport; GetBranch

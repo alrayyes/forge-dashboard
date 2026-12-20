@@ -110,6 +110,17 @@ func (m *Multi) ListAdvisories(ctx context.Context, owner, name string) (dashboa
 	return t.ListAdvisories(ctx, owner, name)
 }
 
+// ReadSecretAlerts implements dashboard.SecretAlertReader with the
+// repository's installation.
+func (m *Multi) ReadSecretAlerts(ctx context.Context, owner, name string) ([]dashboard.SecretAlert, error) {
+	t, err := routeTo[dashboard.SecretAlertReader](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ReadSecretAlerts(ctx, owner, name)
+}
+
 // SignedImageURL implements dashboard.ImageLinkResolver.
 func (m *Multi) SignedImageURL(ctx context.Context, owner, name string, item dashboard.ImageItem, link string) (string, error) {
 	t, err := routeTo[dashboard.ImageLinkResolver](m, owner, name)

@@ -155,6 +155,11 @@
     withSnapshotRuns,
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
+  import {
+    createSecretAlerts,
+    NeedsYou,
+    type SecretAlert,
+  } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
   import {
@@ -166,6 +171,11 @@
   import { createRowWatcher } from "#lib/row-watcher.js";
 
   let data = $state<MainBranches | null>(null);
+  // What can't wait, drawn above the branches whatever the filter.
+  let secretAlerts = $state.raw<SecretAlert[]>([]);
+  const readSecretAlerts = createSecretAlerts(
+    (alerts) => (secretAlerts = alerts),
+  );
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -1057,10 +1067,17 @@
       loading = false;
     }
     load(!heldRows);
+    readSecretAlerts();
+    // A gap in the stream may have held a change to either.
+    const catchUp = () => {
+      load();
+      readSecretAlerts();
+    };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
-      onDown: () => load(),
-      onUp: () => load(),
+      onDown: catchUp,
+      onUp: catchUp,
+      onNeedsYou: readSecretAlerts,
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -1624,6 +1641,7 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
+  <NeedsYou alerts={secretAlerts} ago={relativeTime} />
   {#if !barShown}
     <div class="mb-panel">{@render header()}</div>
   {/if}
@@ -1715,7 +1733,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen}
+      {#if allGreen && secretAlerts.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

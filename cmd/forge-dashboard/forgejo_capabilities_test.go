@@ -71,6 +71,8 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.PullRequestAutoMerger](true),
 	capabilityNamed[dashboard.ImageLinkResolver](true),
 	capabilityNamed[dashboard.RepoFileReader](true),
+	// Forgejo has no secret scanning.
+	capabilityNamed[dashboard.SecretAlertReader](true),
 	capabilityNamed[dashboard.PullRequestDetailer](false),
 }
 

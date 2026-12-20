@@ -110,6 +110,23 @@ high on a desktop and 44 on a phone, because this page has room and the pill is
 the main control on the row. The "No pipeline" note is plain, not a button,
 since there is no pipeline to open.
 
+## Needs you
+
+The card above the list is drawn from `GET /api/v1/secret-alerts`, which is not
+part of the main branches document. It needs a session cookie (an API token
+gets `403`), answers `Cache-Control: no-store`, and has no MCP tool or SDK
+method. The page reads it when it loads, again on a `needsYou` event on the
+dashboard stream, and again after the stream was down or the tab was hidden. The
+event carries no data, so no alert is ever on the stream.
+
+The server asks GitHub for open alerts with `hide_secret=true`, keeps only the
+number, type, validity, time and link, and holds them in memory for fifteen
+minutes. The replies are kept out of the cache of GitHub responses that the
+database stores. A `secret_scanning_alert` delivery drops that repository's
+answer and sends `needsYou`. It fetches nothing else, since no row holds an
+alert. A repository whose read is refused or not found has no alerts. Any other
+failed read keeps the last answer and is tried again after five minutes.
+
 ## Order and paging
 
 The page orders the rows itself, whatever order the server sends them in, and

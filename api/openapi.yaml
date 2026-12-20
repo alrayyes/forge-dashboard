@@ -1458,7 +1458,8 @@ paths:
         than the board asks for, with the level it has (`none` or `read`).
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
-        Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+        Optional ones (`workflows`, `vulnerability_alerts`,
+        `secret_scanning_alerts`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -1683,7 +1684,8 @@ paths:
         OAuth on install. Repository permissions: read and write for
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
-        `vulnerability_alerts` and `metadata`. The suggested `name` is
+        `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+        suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
         `hook_attributes.url` is the board's GitHub webhook address.
@@ -5199,7 +5201,10 @@ paths:
             `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
             `RunEvent` instead. A named `restarting` event carries a
             `RestartingEvent`: the server is shutting down, it is sent once,
-            and the stream ends right after it.
+            and the stream ends right after it. A named `needsYou` event
+            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts
+            again. It is sent when a secret alert changed, and when the first
+            GitHub repositories reach a connection that started without any.
           content:
             text/event-stream:
               schema:
@@ -5209,6 +5214,7 @@ paths:
                   - $ref: "#/components/schemas/BoardFacts"
                   - $ref: "#/components/schemas/RunEvent"
                   - $ref: "#/components/schemas/RestartingEvent"
+                  - $ref: "#/components/schemas/NeedsYouEvent"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -5830,6 +5836,60 @@ paths:
           headers:
             Retry-After:
               schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/secret-alerts:
+    get:
+      operationId: listSecretAlerts
+      x-mcp-excluded: "Cookie-session only: what kind of secret leaked, and where, is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The open secret scanning alerts of the followed repositories
+      description: |
+        What the "Needs you" card on the Main branches page lists: each open
+        secret scanning alert of a GitHub repository the board follows. A
+        repository ignored for pull requests is left out, as on that page. A
+        Forgejo repository has no such alerts.
+
+        The server always asks GitHub to hide the secret itself and keeps no
+        field of it. An answer is kept in memory for 15 minutes, and a
+        `secret_scanning_alert` delivery or a manual refresh ends that early.
+        A repository where the app has no `secret_scanning_alerts` permission,
+        or where secret scanning is off or unavailable, has no alerts. One
+        whose read fails keeps its last ones.
+
+        The list is never in the dashboard snapshot, the stream or the
+        database. A `needsYou` event on the stream says to ask again. A signed-in
+        browser session only: a personal API token is refused with 403, and the
+        answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The open alerts, newest first. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecretAlerts"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings or snapshot could not be read.
           content:
             application/json:
               schema:
@@ -10107,6 +10167,14 @@ components:
             List every subject again, including the ones already watched.
             A client sends it after an action that changes the jobs.
 
+    NeedsYouEvent:
+      description: |
+        The `data` of a `needsYou` event on the dashboard stream: the secret
+        scanning alerts are worth reading again. It is empty, so the stream
+        holds nothing about any alert.
+      type: object
+      additionalProperties: false
+
     RestartingEvent:
       description: |
         The `data` of a `restarting` event on the dashboard stream. The
@@ -13240,6 +13308,47 @@ components:
             It is when the forge was read. Absent when no list is kept, and
             the dashboard then reads one when the dialog opens. The advisory
             text itself is never part of the stream.
+
+    SecretAlerts:
+      type: object
+      required: [alerts]
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecretAlert"
+
+    SecretAlert:
+      type: object
+      description: One open secret scanning alert. It never holds the secret.
+      required: [forge, fullName, number, secretType, validity, createdAt, url]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        number:
+          type: integer
+          minimum: 1
+          description: The alert's number in that repository.
+        secretType:
+          type: string
+          description: The kind of secret, in the forge's own words.
+        validity:
+          type: string
+          enum: [active, inactive, unknown]
+          description: |
+            What the forge found when it checked the secret. "active" still
+            works, "inactive" no longer does, and "unknown" is no answer: a
+            client must show it as neither.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the alert was opened.
+        url:
+          type: string
+          description: The alert's page on the forge.
 
     ApprovalWait:
       type: string
