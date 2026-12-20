@@ -33,7 +33,9 @@ export function loadBaseline(): Record<string, string[]> {
   return baseline as Record<string, string[]>;
 }
 
-// Tests in one worker run one at a time, so one list is enough.
+// Tests in one worker run one at a time, but a mock can be fulfilled after its
+// test ended. So each request keeps the list of the test that was running when
+// it arrived, and a late answer can't land on the next one.
 interface Observed {
   problems: Problem[];
   checked: number;
@@ -81,6 +83,7 @@ export interface RouteLike {
 export async function checkFulfill(
   route: RouteLike,
   opts: Record<string, unknown>,
+  into: Observed = observed,
 ) {
   const request = route.request();
   const response = opts.response as
@@ -103,11 +106,11 @@ export async function checkFulfill(
   );
   // A 5xx is a fault a spec injects; any proxy may send any body for one.
   if (!mock || mock.status >= 500) return;
-  observed.checked++;
+  into.checked++;
   const verdict = specValidator().validate(mock);
   if (verdict.kind === 'violation') {
     for (const p of verdict.problems) {
-      observed.problems.push({ ...p, url: request.url() });
+      into.problems.push({ ...p, url: request.url() });
     }
   }
 }
@@ -115,14 +118,15 @@ export async function checkFulfill(
 function instrument(route: Route) {
   if (patched.has(route)) return;
   patched.add(route);
+  const owner = observed;
   const fulfill = route.fulfill.bind(route);
   route.fulfill = async (opts = {}) => {
     try {
-      await checkFulfill(route, opts as Record<string, unknown>);
+      await checkFulfill(route, opts as Record<string, unknown>, owner);
     } catch (e) {
       // Never let the check break the mock it is watching; the test carries
       // a mock-spec-error annotation instead (tests/validated-playwright.ts).
-      observed.errors++;
+      owner.errors++;
       console.error('mock-spec check failed:', e);
     }
     return fulfill(opts);
