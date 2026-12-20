@@ -39,7 +39,7 @@ func TestFetchRepo_NeverAnswersFromTheETagCache(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)

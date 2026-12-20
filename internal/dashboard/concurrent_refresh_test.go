@@ -66,7 +66,7 @@ func TestService_ConcurrentRefreshTriggersForSameUser_DoNotEachHitTheRealAPI(t *
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	// An hour-long ticker means the only refreshes in this test are the
 	// one Ensure triggers immediately and the ones the test fires itself
 	// — nothing from the background schedule racing in unpredictably.

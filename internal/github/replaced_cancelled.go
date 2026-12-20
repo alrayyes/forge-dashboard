@@ -64,7 +64,7 @@ func (r *statusCheckRollup) dropCancelled(n int) {
 }
 
 // withoutReplacedRuns is runs without the cancelled ones a later run replaced,
-// for the tokenless REST fallback. A check run doesn't name its workflow, so
+// for the REST reads of one commit. A check run doesn't name its workflow, so
 // the head's workflow runs are read, and only when a cancelled run sits beside
 // another.
 func (c *Client) withoutReplacedRuns(ctx context.Context, owner, name, sha string, runs []*ghsdk.CheckRun) []*ghsdk.CheckRun {

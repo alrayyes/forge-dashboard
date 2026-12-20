@@ -27,7 +27,7 @@ func TestGetPullRequestDetails_AMissingPullRequestIsANotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", srv.URL).GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

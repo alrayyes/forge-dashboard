@@ -61,7 +61,7 @@ func (s *cancelServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestListChecks_NamesTheRunOfEachActiveJob(t *testing.T) {
@@ -143,7 +143,7 @@ func TestListChecks_NamesTheRunsFromForgejosOwnFields(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 2)
@@ -186,7 +186,7 @@ func TestListChecks_QueuedRunWithNoJobs_IsCancellable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := forgejo.NewClient(srv.URL, "test-token", "").ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := forgejo.NewClient(srv.URL, "test-token").ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	var cancellable []int64
@@ -224,7 +224,7 @@ func queuedRunServer(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestListChecks_QueuedRunWithNoJobs_StandsInAsOneQueuedCheckNamedForTheWorkflow(t *testing.T) {

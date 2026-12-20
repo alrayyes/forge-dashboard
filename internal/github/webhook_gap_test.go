@@ -14,7 +14,7 @@ func TestWebhookGap_NotedWhenTheHookIsSeenSwitchedOff(t *testing.T) {
 
 	before := time.Now()
 	srv := hookEventsServerWith(t, []string{"*"}, false)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	client.Fetch(t.Context())
 
@@ -27,7 +27,7 @@ func TestWebhookGap_NotedWhenTheHookIsRepaired(t *testing.T) {
 
 	before := time.Now()
 	hooks := newFakeHooks(t, false, allHookEvents)
-	client := github.NewClient("test-token", "", hooks.srv.URL)
+	client := github.NewClient("test-token", hooks.srv.URL)
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", repairTarget, "secret")
 	require.NoError(t, err)
 	require.True(t, updated)
@@ -39,7 +39,7 @@ func TestWebhookGap_NoneForAWorkingHook(t *testing.T) {
 	t.Parallel()
 
 	srv := hookEventsServer(t, []string{"*"})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	client.Fetch(t.Context())
 

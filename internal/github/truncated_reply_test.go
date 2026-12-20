@@ -61,37 +61,6 @@ func brokenServers(t *testing.T) map[string]string {
 	return urls
 }
 
-func TestFetch_AWholeRESTBodyWithTruncatedJSONIsUnknown(t *testing.T) {
-	t.Parallel()
-
-	for name, url := range truncatedServers(t) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			res := github.NewClient("", "someone", url).Fetch(t.Context())
-
-			require.False(t, res.Health.Reachable)
-			assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
-		})
-	}
-}
-
-func TestFetch_ARESTBodyDroppedMidwayStaysAReset(t *testing.T) {
-	t.Parallel()
-
-	for name, url := range brokenServers(t) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			res := github.NewClient("", "someone", url).Fetch(t.Context())
-
-			assert.Equal(t, dashboard.ForgeErrorUnreachable, res.Health.ErrorKind)
-			require.NotNil(t, res.Failed)
-			assert.Equal(t, dashboard.FaultReset, res.Failed.Fault)
-		})
-	}
-}
-
 func TestReopenPullRequest_AWholeReplyWithTruncatedJSONIsNoRefusal(t *testing.T) {
 	t.Parallel()
 
@@ -99,7 +68,7 @@ func TestReopenPullRequest_AWholeReplyWithTruncatedJSONIsNoRefusal(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := github.NewClient("token", "", url).ReopenPullRequest(t.Context(), "o", "r", 1)
+			err := github.NewClient("token", url).ReopenPullRequest(t.Context(), "o", "r", 1)
 			require.Error(t, err)
 
 			got := dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionReopen, err, nil)
@@ -114,7 +83,7 @@ func TestUnreadableReply_AWholeReplyWithTruncatedJSONIsWarnedAboutOnce(t *testin
 	url := truncatedServers(t)["chunked"]
 	logs := swapLogger(t)
 
-	require.Error(t, github.NewClient("token", "", url).ClosePullRequest(t.Context(), "o", "r", 1))
+	require.Error(t, github.NewClient("token", url).ClosePullRequest(t.Context(), "o", "r", 1))
 
 	lines := undecodedLines(logs)
 	require.Len(t, lines, 1)
@@ -129,7 +98,7 @@ func TestFetch_AWholeGraphQLBodyWithTruncatedJSONIsUnknown(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			res := github.NewClient("token", "", url).Fetch(t.Context())
+			res := github.NewClient("token", url).Fetch(t.Context())
 
 			require.False(t, res.Health.Reachable)
 			assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
@@ -144,7 +113,7 @@ func TestFetch_AGraphQLBodyDroppedMidwayStaysAReset(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			res := github.NewClient("token", "", url).Fetch(t.Context())
+			res := github.NewClient("token", url).Fetch(t.Context())
 
 			assert.Equal(t, dashboard.ForgeErrorUnreachable, res.Health.ErrorKind)
 			require.NotNil(t, res.Failed)
@@ -157,7 +126,7 @@ func TestUnreadableReply_AWholeGraphQLReplyWithTruncatedJSONIsWarnedAboutOnce(t 
 	url := truncatedServers(t)["chunked"]
 	logs := swapLogger(t)
 
-	github.NewClient("token", "", url).Fetch(t.Context())
+	github.NewClient("token", url).Fetch(t.Context())
 
 	lines := undecodedLines(logs)
 	require.Len(t, lines, 1)

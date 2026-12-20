@@ -254,7 +254,7 @@ func TestGitHubState_DashboardAgreesWithGitHub(t *testing.T) {
 		require.NotEqual(t, "UNKNOWN", g.MergeStateStatus, "#%d is still being computed by GitHub; rerun in a minute", g.Number)
 	}
 
-	client := github.NewClient(token, "", "")
+	client := github.NewClient(token, "")
 	prs, _, err := client.FetchRepo(t.Context(), fixtureOwner, fixtureRepo, fixtureOwner+"/"+fixtureRepo)
 	require.NoError(t, err)
 	dashboard.AnnotateStacks(prs)
@@ -315,7 +315,7 @@ func TestGitHubState_ClosedAndMergedPullRequestsAreNotListed(t *testing.T) {
 	}
 	require.True(t, states["CLOSED"] && states["MERGED"], "the fixture needs one closed and one merged pull request, has %v", states)
 
-	prs, _, err := github.NewClient(token, "", "").FetchRepo(t.Context(), fixtureOwner, fixtureRepo, fixtureOwner+"/"+fixtureRepo)
+	prs, _, err := github.NewClient(token, "").FetchRepo(t.Context(), fixtureOwner, fixtureRepo, fixtureOwner+"/"+fixtureRepo)
 	require.NoError(t, err)
 	listed := map[int]bool{}
 	for _, pr := range prs {

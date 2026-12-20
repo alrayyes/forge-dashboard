@@ -457,9 +457,7 @@ space before its number, as Forgejo reads it; a no-break or other Unicode space
 there closes nothing and the number is listed as a mention. A ticket the pull
 request does close is never repeated, and neither is the pull request itself.
 The list holds at most 20, counted after the closed ones are taken off.
-Comments, reviews, and commit messages are not read. Without a GitHub token the
-server reads the same text from GitHub's public listing, so the lists are the
-same.
+Comments, reviews, and commit messages are not read.
 
 Each entry says whether the dashboard `tracked` it as an open issue it shows.
 Where it does, `pageUrl` opens that issue's pop-up; where it doesn't (a closed

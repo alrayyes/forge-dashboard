@@ -53,7 +53,7 @@ func TestGetIssueDetails_ANumberThatIsAPullRequestSaysSo(t *testing.T) {
 		"comments":       map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4177)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4177)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "one request")
@@ -78,7 +78,7 @@ func TestGetIssueDetails_AClosedPullRequestIsNotMerged(t *testing.T) {
 		"comments":       map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4177)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4177)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.PullRequest)
@@ -94,7 +94,7 @@ func TestGetIssueDetails_AnIssueSaysItIsAnIssue(t *testing.T) {
 		"comments": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.ItemKindIssue, got.Kind)
@@ -133,7 +133,7 @@ func TestGetIssueDetails_ReadsTheThreadInOneQuery(t *testing.T) {
 		},
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "one request")
@@ -167,7 +167,7 @@ func TestGetIssueDetails_AsksForTheDatabaseIDOnComments(t *testing.T) {
 		"comments": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, &queries)
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1)
@@ -185,7 +185,7 @@ func TestGetIssueDetails_AnIssueWithNoCommentsHasAnEmptyList(t *testing.T) {
 		"comments": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, []dashboard.DetailsComment{}, got.Comments, "never null")
@@ -202,7 +202,7 @@ func TestGetIssueDetails_ACommentThreadLongerThanTheCapIsTruncated(t *testing.T)
 		}},
 	}, nil)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.True(t, got.CommentsTruncated)
@@ -222,7 +222,7 @@ func TestGetIssueDetails_AMissingIssueIsANotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -243,7 +243,7 @@ func TestGetIssueDetails_ANullIssueWithNoErrorIsANotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -279,7 +279,7 @@ func TestGetIssueDetails_ReadsWhatReferToTheIssue(t *testing.T) {
 		}},
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "the references ride in the one request")
@@ -322,7 +322,7 @@ func TestGetIssueDetails_AMergedPullRequestThatSaysRefsReferencesTheIssue(t *tes
 		}},
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "the referring text rides in the one request")
@@ -396,7 +396,7 @@ func TestGetIssueDetails_ReadsWhatTheIssueRefersTo(t *testing.T) {
 		"alrayyes/a#9":    referencingItem("Issue", "alrayyes/a", 9, "Nine", "OPEN"),
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4305)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 4305)
 
 	require.NoError(t, err)
 	require.Len(t, queries, 2, "the details, then one lookup for every target")
@@ -430,7 +430,7 @@ func TestGetIssueDetails_IncomingComeBeforeOutgoing(t *testing.T) {
 		"alrayyes/a#9": referencingItem("Issue", "alrayyes/a", 9, "Nine", "OPEN"),
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 2)
@@ -444,7 +444,7 @@ func TestGetIssueDetails_NamingNothingAsksNothing(t *testing.T) {
 	var queries []graphqlRequestBody
 	srv := outgoingServer(t, quietIssue("Nothing to see."), nil, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	assert.Len(t, queries, 1, "no lookup request")
@@ -471,7 +471,7 @@ func TestGetIssueDetails_AFailedLookupLeavesTheThread(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	assert.Equal(t, "See #9", got.Description.Text)
@@ -492,7 +492,7 @@ func TestGetIssueDetails_ACancelDuringTheReferenceLookupIsAnError(t *testing.T) 
 	}, &queries)
 	recorder := &cancelOnNthRecord{n: 2, cancel: cancel}
 
-	got, err := github.NewClient("test-token", "", srv.URL, recorder).GetIssueDetails(ctx, "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL, recorder).GetIssueDetails(ctx, "alrayyes", "a", 7)
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Len(t, queries, 2, "the lookup ran, so the cancel landed during it")
@@ -527,7 +527,7 @@ func TestGetIssueDetails_APullRequestListsWhatItCloses(t *testing.T) {
 		"alrayyes/a#3": referencingItem("Issue", "alrayyes/a", 3, "Three", "CLOSED"),
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -545,7 +545,7 @@ func TestGetIssueDetails_TheTitleCountsForWhatItRefersTo(t *testing.T) {
 		"alrayyes/a#9": referencingItem("Issue", "alrayyes/a", 9, "Nine", "OPEN"),
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -571,7 +571,7 @@ func TestGetIssueDetails_ALinkToAnItemOnTheForgeIsNamed(t *testing.T) {
 				"alrayyes/b#4297": referencingItem("PullRequest", "alrayyes/b", 4297, "Fix", "MERGED"),
 			}, &queries)
 
-			got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+			got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 			require.NoError(t, err)
 			require.Len(t, got.References, 1)
@@ -589,7 +589,7 @@ func TestGetIssueDetails_TheTargetsRepoIsTheForgesSpelling(t *testing.T) {
 		"alrayyes/b#5": referencingItem("Issue", "AlRayyes/B", 5, "Five", "OPEN"),
 	}, &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
+	got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 7)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -622,7 +622,7 @@ func TestGetIssueDetails_CountsAPullRequestsReviewCommentsOnLinesOfCode(t *testi
 				"reviewThreads":  map[string]any{"totalCount": tc.threads, "nodes": []map[string]any{thread(2), thread(3)}},
 			}, &queries)
 
-			got, err := github.NewClient("test-token", "", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+			got, err := github.NewClient("test-token", srv.URL).GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			require.Len(t, queries, 1, "one request")

@@ -38,7 +38,7 @@ func TestFetch_DeltaMilestone_ReachesTheUnchangedSiblings(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
 	result := client.Fetch(t.Context())
@@ -71,7 +71,7 @@ func TestFetch_PullRequestOnlyMilestoneChange_UpdatesTheIssueCounts(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
 	result := client.Fetch(t.Context())
@@ -98,7 +98,7 @@ func TestFetch_RepoQueryAsksForTheMilestoneCounts(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Regexp(t, `milestones\(first: \d+\)`, body.Load())
 }

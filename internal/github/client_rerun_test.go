@@ -73,7 +73,7 @@ func (s *rerunServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestRerunFailedChecks(t *testing.T) {

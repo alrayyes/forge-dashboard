@@ -60,7 +60,7 @@ func TestFetch_StrictRuleOnTheThirdPageOfRules_ReadsThePagesInOrder(t *testing.T
 		}
 	})
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	require.NotNil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -78,7 +78,7 @@ func TestFetch_RulesLinkThatDoesNotAdvance_EndsTheReadAsUnknown(t *testing.T) {
 		writeJSON(t, w, []map[string]any{ruleBody(false)})
 	})
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Nil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -96,7 +96,7 @@ func TestFetch_RulesWithoutAnEnd_AreReadUpToThePageLimitAsUnknown(t *testing.T) 
 		writeJSON(t, w, []map[string]any{ruleBody(false)})
 	})
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Nil(t, result.PullRequests[0].BaseRequiresUpToDate)
@@ -172,7 +172,7 @@ func linearHistoryMerge(t *testing.T, rules http.HandlerFunc) string {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	require.NoError(t, github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, ""))
+	require.NoError(t, github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, ""))
 	method, _ := mergeBody["merge_method"].(string)
 
 	return method

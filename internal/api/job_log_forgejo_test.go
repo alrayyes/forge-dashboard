@@ -62,7 +62,7 @@ func TestJobLog_AFinishedForgejoJob_SecondOpenComesFromMemory(t *testing.T) {
 	forge := httptest.NewServer(mux)
 	t.Cleanup(forge.Close)
 
-	client := forgejoBehindAPI{&fakeForgeClientWithChecker{}, forgejo.NewClient(forge.URL, "test-token", "")}
+	client := forgejoBehindAPI{&fakeForgeClientWithChecker{}, forgejo.NewClient(forge.URL, "test-token")}
 	srvURL, c := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 4))
 	checks, err := client.ListChecks(t.Context(), "a", "b", 5)
 	require.NoError(t, err)

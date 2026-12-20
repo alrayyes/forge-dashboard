@@ -103,7 +103,7 @@ func (s *headServer) start(t *testing.T) *github.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func fetchHead(t *testing.T, client *github.Client) dashboard.PullRequest {
@@ -231,8 +231,8 @@ func TestPullRequestRow_ReadsTheHeadsChecksOnlyWhenItMust(t *testing.T) {
 	})
 }
 
-// The tokenless REST fallback has no counts, only the row's overall state.
-func TestFetchREST_ACancelledRunALaterRunReplaced(t *testing.T) {
+// A stack member's checks have no counts, only the overall state.
+func TestReadStackMemberChecks_ACancelledRunALaterRunReplaced(t *testing.T) {
 	t.Parallel()
 
 	for name, tc := range map[string]struct {
@@ -258,30 +258,13 @@ func TestFetchREST_ACancelledRunALaterRunReplaced(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			commit := replacedServer(t, tc.later).Config.Handler
-			mux := http.NewServeMux()
-			mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-				if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-					writeJSON(t, w, []map[string]any{})
+			client := github.NewClient("test-token", replacedServer(t, tc.later).URL)
 
-					return
-				}
-				writeJSON(t, w, []map[string]any{{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}}})
-			})
-			mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
-				writeJSON(t, w, []map[string]any{{"number": 5, "head": map[string]string{"sha": "cafef00d"}}})
-			})
-			mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-				writeJSON(t, w, []map[string]any{})
-			})
-			mux.Handle("/", commit)
-			srv := httptest.NewServer(mux)
-			t.Cleanup(srv.Close)
+			ci, err := client.ReadStackMemberChecks(t.Context(), "alrayyes", "a", 5,
+				dashboard.StackMemberState{HeadSHA: "cafef00d"})
 
-			result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-			require.Len(t, result.PullRequests, 1)
-			assert.Equal(t, tc.ci, result.PullRequests[0].CI)
+			require.NoError(t, err)
+			assert.Equal(t, tc.ci, ci)
 		})
 	}
 }
@@ -349,7 +332,7 @@ func TestListChecks_ACancelledRunALaterRunReplaced(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			client := github.NewClient("test-token", "", replacedServer(t, tc.later).URL)
+			client := github.NewClient("test-token", replacedServer(t, tc.later).URL)
 
 			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 			require.NoError(t, err)

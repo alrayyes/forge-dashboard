@@ -238,7 +238,7 @@ func TestForgejoClient_AgainstARealInstance(t *testing.T) {
 	fixture.createRepo(t, "mothballed")
 	fixture.archiveRepo(t, "testadmin", "mothballed")
 
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 
 	repos, err := client.ListRepos(ctx)
 	require.NoError(t, err)
@@ -262,16 +262,6 @@ func TestForgejoClient_AgainstARealInstance(t *testing.T) {
 	require.True(t, result.Health.Reachable)
 	require.Len(t, result.PullRequests, 1)
 	require.Len(t, result.Issues, 1)
-
-	// The public fallback, unauthenticated, against the same real instance
-	// — "widgets" is public by default (createRepo never set private), so
-	// it should show up the same way it would to anyone browsing without
-	// an account.
-	anonClient := forgejo.NewClient(baseURL, "", "testadmin")
-	publicRepos, err := anonClient.ListRepos(ctx)
-	require.NoError(t, err)
-	require.Len(t, publicRepos, 1)
-	require.Equal(t, "testadmin/widgets", publicRepos[0].FullName)
 }
 
 // TestForgejoClient_PullRequestBehindBase_AgainstARealInstance is what
@@ -301,7 +291,7 @@ func TestForgejoClient_PullRequestBehindBase_AgainstARealInstance(t *testing.T) 
 		"head": "feature", "base": "main", "title": "Add feature.txt",
 	})
 
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 
 	before, err := client.ListOpenPullRequests(ctx, "testadmin", "gadgets", "testadmin/gadgets")
 	require.NoError(t, err)
@@ -343,7 +333,7 @@ func TestForgejoClient_ReviewState_AgainstARealInstance(t *testing.T) {
 	fixture.request(t, http.MethodPut, "/repos/testadmin/gizmos/collaborators/reviewer", map[string]any{"permission": "write"})
 
 	// One client throughout, so every assertion also exercises its cache.
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 	review := func() (*dashboard.ReviewState, time.Time) {
 		t.Helper()
 		prs, err := client.ListOpenPullRequests(ctx, "testadmin", "gizmos", "testadmin/gizmos")
@@ -413,7 +403,7 @@ func TestForgejoClient_ActionsOnFinishedPullRequests_AgainstARealInstance(t *tes
 	baseURL, container := startForgejo(t)
 	token := createAdminToken(t, container)
 	fixture := &forgejoFixture{baseURL: baseURL, token: token}
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 
 	// Two pull requests with their own head branches, so each can finish
 	// differently without the other's merge making it conflict.
@@ -484,7 +474,7 @@ func TestForgejoClient_MergeWithAnExpectedHead_AgainstARealInstance(t *testing.T
 	baseURL, container := startForgejo(t)
 	token := createAdminToken(t, container)
 	fixture := &forgejoFixture{baseURL: baseURL, token: token}
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 
 	fixture.createRepo(t, "gizmos")
 	fixture.createPullRequestWithStatus(t, "testadmin", "gizmos", "Add widget.txt", "success")
@@ -518,7 +508,7 @@ func TestForgejoClient_ScheduledMerge_AgainstARealInstance(t *testing.T) {
 	baseURL, container := startForgejo(t)
 	token := createAdminToken(t, container)
 	fixture := &forgejoFixture{baseURL: baseURL, token: token}
-	client := forgejo.NewClient(baseURL, token, "")
+	client := forgejo.NewClient(baseURL, token)
 
 	fixture.createRepo(t, "sprockets")
 	fixture.createPullRequestWithStatus(t, "testadmin", "sprockets", "Add widget.txt", "pending")

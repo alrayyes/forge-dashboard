@@ -62,7 +62,7 @@ func TestFetch_CarriesTheSubIssueCounts(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assertSubIssues(t, result.Issues)
 	assertAsksForSubIssues(t, query)
@@ -126,37 +126,13 @@ func TestFetchRepo_CarriesTheSubIssueCountsOnEveryPage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, issues, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	_, issues, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	assertSubIssues(t, issues)
 	require.Len(t, queries, 2)
 	assertAsksForSubIssues(t, queries[0])
 	assertAsksForSubIssues(t, queries[1])
-}
-
-func TestFetch_RESTFallback_CarriesTheSubIssueCounts(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{
-			{"number": 1, "title": "has sub-issues", "sub_issues_summary": map[string]any{"total": 7, "completed": 3}},
-			{"number": 2, "title": "has none"},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	assertSubIssues(t, result.Issues)
 }
 
 func TestGetMilestoneIssues_CarriesTheSubIssueCounts(t *testing.T) {
@@ -167,7 +143,7 @@ func TestGetMilestoneIssues_CarriesTheSubIssueCounts(t *testing.T) {
 	var queries []graphqlRequestBody
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{parent}, false), &queries)
 
-	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+	got, err := github.NewClient("test-token", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
 
 	require.NoError(t, err)
 	require.Len(t, got.Items, 1)

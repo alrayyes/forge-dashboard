@@ -62,7 +62,7 @@ func TestFetchRepo_PagesThroughEveryOpenPullRequest(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	prs, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -96,7 +96,7 @@ func TestFetchRepo_AStuckPullRequestCursor_FailsInsteadOfLooping(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.Error(t, err)
@@ -138,7 +138,7 @@ func TestFetch_MoreOpenPullRequestsThanOnePage_ReadsTheRest(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -164,7 +164,7 @@ func TestFetch_AFailedFullPullRequestRead_NamesTheRepoFailed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)

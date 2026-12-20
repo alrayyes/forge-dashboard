@@ -62,7 +62,7 @@ func TestClient_DependabotAck(t *testing.T) {
 			[]ackComment{{42, command, later}},
 			map[string][]map[string]any{"42": {reaction("+1", "dependabot[bot]")}})
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.True(t, got.Acknowledged)
@@ -75,7 +75,7 @@ func TestClient_DependabotAck(t *testing.T) {
 			[]ackComment{{42, command, later}},
 			map[string][]map[string]any{"42": {}})
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.False(t, got.Acknowledged)
@@ -88,7 +88,7 @@ func TestClient_DependabotAck(t *testing.T) {
 			[]ackComment{{42, command, later}},
 			map[string][]map[string]any{"42": {reaction("+1", "alrayyes"), reaction("eyes", "dependabot[bot]")}})
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.False(t, got.Acknowledged)
@@ -100,7 +100,7 @@ func TestClient_DependabotAck(t *testing.T) {
 			[]ackComment{{41, command, since.Add(-time.Hour)}},
 			map[string][]map[string]any{"41": {reaction("+1", "dependabot[bot]")}})
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.Equal(t, dashboard.CommandAck{}, got)
@@ -110,7 +110,7 @@ func TestClient_DependabotAck(t *testing.T) {
 		t.Parallel()
 		srv := ackServer(t, []ackComment{{42, "@dependabot recreate", later}}, nil)
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.Equal(t, dashboard.CommandAck{}, got)
@@ -122,7 +122,7 @@ func TestClient_DependabotAck(t *testing.T) {
 			[]ackComment{{42, command, later}, {43, command, later.Add(time.Minute)}},
 			map[string][]map[string]any{"42": {reaction("+1", "dependabot[bot]")}, "43": {}})
 
-		got, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		got, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.NoError(t, err)
 		assert.False(t, got.Acknowledged)
@@ -136,7 +136,7 @@ func TestClient_DependabotAck(t *testing.T) {
 		}))
 		t.Cleanup(srv.Close)
 
-		_, err := github.NewClient("t", "", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
+		_, err := github.NewClient("t", srv.URL).DependabotAck(t.Context(), "o", "r", 7, command, since)
 
 		require.Error(t, err)
 	})

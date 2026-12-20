@@ -73,7 +73,7 @@ type Credentials struct {
 	// fills it; Set ignores it, since the installations table is the source.
 	// Reads use one token per ID.
 	GitHubAppInstallationIDs []int64
-	// Instances holds the own-instance address and token of self-hosted forges
+	// Instances holds the own-instance address of self-hosted forges
 	// other than Forgejo, keyed by forge name. Read it through InstanceFor.
 	// Nothing saves it yet: a forge that needs it adds its own storage (#4574).
 	Instances map[string]Instance

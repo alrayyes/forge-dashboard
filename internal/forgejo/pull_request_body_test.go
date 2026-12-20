@@ -29,7 +29,7 @@ func TestPullRequestBody_ReadsAndWritesTheBodyViaTheEditEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	body, err := client.PullRequestBody(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)

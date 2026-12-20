@@ -48,7 +48,7 @@ func TestListOpenPullRequests_ListsARepeatedPullRequestOnce(t *testing.T) {
 
 	srv := pagedNumbers(t, "/api/v1/repos/alrayyes/a/pulls", []int{4, 3, 2}, []int{2, 1})
 
-	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, err := forgejo.NewClient(srv.URL, "test-token").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	got := make([]int, 0, len(prs))
@@ -63,7 +63,7 @@ func TestListOpenIssues_ListsARepeatedIssueOnce(t *testing.T) {
 
 	srv := pagedNumbers(t, "/api/v1/repos/alrayyes/a/issues", []int{4, 3, 2}, []int{2, 1})
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	got := make([]int, 0, len(issues))

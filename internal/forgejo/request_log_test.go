@@ -50,7 +50,7 @@ func TestListRepos_Success_RecordsOneEntry(t *testing.T) {
 	defer srv.Close()
 
 	rec := &fakeRecorder{}
-	client := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	client := forgejo.NewClient(srv.URL, "test-token", rec)
 	_, err := client.ListRepos(t.Context())
 	require.NoError(t, err)
 
@@ -76,7 +76,7 @@ func TestListRepos_RateLimited_RecordsOneEntryClassifiedRateLimited(t *testing.T
 	defer srv.Close()
 
 	rec := &fakeRecorder{}
-	client := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	client := forgejo.NewClient(srv.URL, "test-token", rec)
 	_, err := client.ListRepos(t.Context())
 	require.Error(t, err)
 
@@ -97,7 +97,7 @@ func TestListRepos_RecorderError_DoesNotChangeResult(t *testing.T) {
 	defer srv.Close()
 
 	rec := &fakeRecorder{err: assert.AnError}
-	client := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	client := forgejo.NewClient(srv.URL, "test-token", rec)
 	repos, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)
@@ -116,7 +116,7 @@ func TestNewClient_NoRecorderGiven_StillWorks(t *testing.T) {
 	defer srv.Close()
 
 	// No recorder argument at all — every pre-#482 call site's own shape.
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	_, err := client.ListRepos(t.Context())
 
 	require.NoError(t, err)

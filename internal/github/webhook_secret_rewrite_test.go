@@ -63,7 +63,7 @@ func TestRewriteWebhookSecret_UpToDateHook_IsStillPatchedWithTheNewSecret(t *tes
 		}},
 	})
 
-	rewritten, err := github.NewClient("test-token", "", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	rewritten, err := github.NewClient("test-token", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	require.NoError(t, err)
 	assert.True(t, rewritten)
@@ -77,7 +77,7 @@ func TestRewriteWebhookSecret_NoHookOfOurs_CreatesNothing(t *testing.T) {
 
 	srv := newHookServer(t, []map[string]any{})
 
-	rewritten, err := github.NewClient("test-token", "", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	rewritten, err := github.NewClient("test-token", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	require.NoError(t, err)
 	assert.False(t, rewritten)
@@ -93,7 +93,7 @@ func TestRewriteWebhookSecret_RateLimited_ReturnsTheClassifiedError(t *testing.T
 	}))
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
+	_, err := github.NewClient("test-token", srv.URL).RewriteWebhookSecret(t.Context(), "alrayyes", "a", rewriteTarget, "new-secret")
 
 	require.Error(t, err)
 }

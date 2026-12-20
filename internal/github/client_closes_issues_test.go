@@ -40,7 +40,7 @@ func TestFetchRepo_CarriesTheClosingIssueReferences(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
@@ -73,7 +73,7 @@ func TestFetchRepo_ClosingIssueWithoutAReadableStateIsUnknown(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)

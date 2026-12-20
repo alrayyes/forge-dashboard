@@ -39,7 +39,7 @@ type justPushed struct {
 func (j *justPushed) fetch(t *testing.T) dashboard.PullRequest {
 	t.Helper()
 
-	result := github.NewClient("test-token", "", j.start(t).URL).Fetch(t.Context())
+	result := github.NewClient("test-token", j.start(t).URL).Fetch(t.Context())
 	require.Len(t, result.PullRequests, 1)
 
 	return result.PullRequests[0]
@@ -240,7 +240,7 @@ func TestListChecks_WithoutAdminRights_ListsTheRequiredCheckAsNotReported(t *tes
 	t.Parallel()
 
 	j := &justPushed{required: []string{"ci"}, passed: []string{"title"}, adminRefused: true}
-	checks, err := github.NewClient("test-token", "", j.start(t).URL).ListChecks(t.Context(), "alrayyes", "a", 25)
+	checks, err := github.NewClient("test-token", j.start(t).URL).ListChecks(t.Context(), "alrayyes", "a", 25)
 	require.NoError(t, err)
 
 	var notReported []string
@@ -271,7 +271,7 @@ func TestFetch_RefusedBranchRead_IsRecordedWithItsStatus(t *testing.T) {
 			t.Parallel()
 			j := &justPushed{required: []string{"ci"}, adminRefused: true, branchRefusal: tc.status, branchRemaining: tc.remaining}
 			rec := &fakeRecorder{}
-			github.NewClient("test-token", "", j.start(t).URL, rec).Fetch(t.Context())
+			github.NewClient("test-token", j.start(t).URL, rec).Fetch(t.Context())
 
 			var branch []requestlog.Entry
 			for _, e := range rec.all() {
@@ -332,7 +332,7 @@ func noRunServer(t *testing.T, required []string) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestListChecks_NoCheckRunYet_ListsEachRequiredCheckAsNotReported(t *testing.T) {

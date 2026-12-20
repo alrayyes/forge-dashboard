@@ -85,7 +85,7 @@ func tokenFetchRepo(t *testing.T, ref any, extra map[string]any) (dashboard.Main
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 	require.True(t, result.Health.Reachable)
 	require.Len(t, result.MainBranches, 1, "one row per tracked repo")
 
@@ -363,7 +363,7 @@ func TestFetch_MainBranch_SkipsCommitsNoCheckRanOn(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	row := result.MainBranches[0]
@@ -423,7 +423,7 @@ func TestFetch_MainBranch_ANewestCommitWithHeldRunsAwaitsApproval(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	row := result.MainBranches[0]
@@ -483,7 +483,7 @@ func TestFetch_MainBranch_ANewestCommitWhoseWorkflowFailedToStartIsFailed(t *tes
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	row := result.MainBranches[0]
@@ -543,7 +543,7 @@ func TestFetch_MainBranch_AHeldRunBesideAFailedToStartRunAwaitsApproval(t *testi
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, dashboard.MainBranchAwaitingApproval, result.MainBranches[0].Status)

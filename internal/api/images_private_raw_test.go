@@ -112,7 +112,7 @@ func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []
 	u, err := url.Parse(raw.URL)
 	require.NoError(t, err)
 	proxy := imageproxy.New(imageproxy.Config{Hosts: []string{u.Host}, Scheme: "http", AllowLocal: true})
-	source := &fileSource{client: githubpkg.NewClient(githubToken, "", apiSrv.URL)}
+	source := &fileSource{client: githubpkg.NewClient(githubToken, apiSrv.URL)}
 	testSrv, _, _, _ := newTestServerWithSettingsStore(t,
 		func(settingspkg.Credentials) []dashboard.Source { return []dashboard.Source{source} }, false, 0,
 		func(d *api.Deps) {

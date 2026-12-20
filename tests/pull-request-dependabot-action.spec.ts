@@ -126,7 +126,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     ).toBeVisible();
   });
 
-  test('the dependabot[bot] REST-fallback author form also shows both buttons', async ({
+  test('the dependabot[bot] author form also shows both buttons', async ({
     page,
   }) => {
     await mockDashboard(page, 'github', makePR({ author: 'dependabot[bot]' }));

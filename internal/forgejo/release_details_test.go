@@ -28,7 +28,7 @@ func releaseByTag(t *testing.T, release map[string]any) (dashboard.ReleaseDetail
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "").GetReleaseDetails(t.Context(), "alrayyes", "a", "v1.0.0") //nolint:wrapcheck // the test reads the client's own error
+	return forgejo.NewClient(srv.URL, "test-token").GetReleaseDetails(t.Context(), "alrayyes", "a", "v1.0.0") //nolint:wrapcheck // the test reads the client's own error
 }
 
 func publishedReleaseBody(extra map[string]any) map[string]any {

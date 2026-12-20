@@ -112,7 +112,7 @@ func (s *versionServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func TestRerunChecksBlockedReason_ByForgejoVersion(t *testing.T) {

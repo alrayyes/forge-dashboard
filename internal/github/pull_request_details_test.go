@@ -69,7 +69,7 @@ func TestGetPullRequestDetails_ReadsTheThreadInOneQuery(t *testing.T) {
 			},
 		},
 	}, &queries)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -113,7 +113,7 @@ func TestGetPullRequestDetails_AsksOnlyForTheCappedAmount(t *testing.T) {
 	srv := detailsServer(t, map[string]any{
 		"body": "x", "reactionGroups": []map[string]any{}, "comments": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, &queries)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -136,7 +136,7 @@ func TestGetPullRequestDetails_MoreCommentsThanTheCapAreFlagged(t *testing.T) {
 		"body": "x", "reactionGroups": []map[string]any{},
 		"comments": map[string]any{"totalCount": 73, "nodes": nodes},
 	}, nil)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -157,7 +157,7 @@ func TestGetPullRequestDetails_CutsALongBodyAndSaysSo(t *testing.T) {
 			"author": nil, "reactionGroups": []map[string]any{},
 		}}},
 	}, nil)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -181,7 +181,7 @@ func TestGetPullRequestDetails_NamesAtMostTenLoginsButCountsAll(t *testing.T) {
 		"reactionGroups": []map[string]any{reactionGroup("THUMBS_UP", 40, logins...)},
 		"comments":       map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
 	}, nil)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -200,7 +200,7 @@ func TestGetPullRequestDetails_GraphQLError_IsReturned(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 
@@ -232,7 +232,7 @@ func TestGetPullRequestDetails_CountsTheReviewCommentsOnLinesOfCode(t *testing.T
 				"body": "x", "reactionGroups": []any{}, "comments": map[string]any{"totalCount": 0, "nodes": []any{}},
 				"reviewThreads": tc.threads,
 			}, &queries)
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 
 			got, err := client.GetPullRequestDetails(t.Context(), "alrayyes", "a", 5)
 

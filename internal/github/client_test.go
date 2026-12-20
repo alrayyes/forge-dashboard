@@ -81,7 +81,7 @@ func TestFetch_QueriesNewestPullRequestsAndIssuesFirst(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -121,7 +121,7 @@ func TestFetch_TransientGatewayError_IsRetriedAndStaysReachable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -139,7 +139,7 @@ func TestFetch_EveryAttemptFails_GivesUpAfterThree(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -158,7 +158,7 @@ func TestFetch_BadCredentials_IsNotRetried(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -184,7 +184,7 @@ func TestFetchRepo_QueriesNewestPullRequestsAndIssuesFirst(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -219,7 +219,7 @@ func TestFetch_TokenConfigured_UsesGraphQL(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -246,7 +246,7 @@ func TestFetch_ReportsRateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.NotNil(t, result.Health.RateLimitGraphQL)
@@ -290,7 +290,7 @@ func TestFetch_ExcludesArchivedForkedAndReadOnlyRepos(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -342,7 +342,7 @@ func TestFetch_MapsPullRequestFieldsAndCIFromStatusCheckRollup(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -409,7 +409,7 @@ func TestFetch_PullRequestWithNoStatusCheckRollup_ReportsCINone(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -451,7 +451,7 @@ func TestFetch_NullAuthor_ReportsGhost(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.Issues, 1)
@@ -506,7 +506,7 @@ func TestFetch_FollowsPagination(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -526,7 +526,7 @@ func TestFetch_GraphQLErrorsArray_ReportsUnreachable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -553,7 +553,7 @@ func TestFetch_GraphQLErrorsArray_RateLimitReportedAsHTTP200_StillGetsShortMessa
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -589,7 +589,7 @@ func TestFetch_GraphQL_ClassifiesErrorKindFromStatus(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.False(t, result.Health.Reachable)
@@ -612,7 +612,7 @@ func TestFetch_GraphQL_RateLimitHeadersOverrideStatusClassification(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -651,7 +651,7 @@ func TestFetch_GraphQL_ClassifiesErrorKindFromExtensionsType(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.False(t, result.Health.Reachable)
@@ -666,60 +666,12 @@ func TestFetch_GraphQL_TransportFailure_ClassifiesAsUnreachable(t *testing.T) {
 	// Port 1 requires root to bind on Linux — reliably unreachable,
 	// unlike a closed httptest server whose port another parallel test
 	// can reuse (#1897).
-	client := github.NewClient("test-token", "", "http://127.0.0.1:1")
+	client := github.NewClient("test-token", "http://127.0.0.1:1")
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
 	assert.Equal(t, dashboard.ForgeErrorUnreachable, result.Health.ErrorKind)
 	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorUnreachable), result.Health.Error)
-}
-
-func TestFetch_NoToken_ClassifiesErrorKindFromStatus(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name       string
-		statusCode int
-		wantKind   dashboard.ForgeErrorKind
-	}{
-		{"unauthorized", http.StatusUnauthorized, dashboard.ForgeErrorUnauthorized},
-		{"not found", http.StatusNotFound, dashboard.ForgeErrorNotFound},
-		{"too many requests", http.StatusTooManyRequests, dashboard.ForgeErrorRateLimited},
-		{"server error", http.StatusInternalServerError, dashboard.ForgeErrorUnknown},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			mux := http.NewServeMux()
-			mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(tt.statusCode)
-				writeJSON(t, w, map[string]string{"message": "boom"})
-			})
-			srv := httptest.NewServer(mux)
-			defer srv.Close()
-
-			client := github.NewClient("", "alrayyes", srv.URL)
-			result := client.Fetch(t.Context())
-
-			require.False(t, result.Health.Reachable)
-			assert.Equal(t, tt.wantKind, result.Health.ErrorKind)
-		})
-	}
-}
-
-func TestFetch_NoToken_TransportFailure_ClassifiesAsUnreachable(t *testing.T) {
-	t.Parallel()
-
-	// Port 1 requires root to bind on Linux — reliably unreachable,
-	// unlike a closed httptest server whose port another parallel test
-	// can reuse (#1897).
-	client := github.NewClient("", "alrayyes", "http://127.0.0.1:1")
-	result := client.Fetch(t.Context())
-
-	require.False(t, result.Health.Reachable)
-	assert.Equal(t, dashboard.ForgeErrorUnreachable, result.Health.ErrorKind)
 }
 
 func TestFetch_ErrorOmitsAPIMessage(t *testing.T) {
@@ -733,7 +685,7 @@ func TestFetch_ErrorOmitsAPIMessage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -759,7 +711,7 @@ func TestFetch_RateLimitMessageSanitizedEvenWithoutHeaders(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -784,7 +736,7 @@ func TestFetch_RateLimitExceeded_ShortMessage_NotGitHubsBoilerplate(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -812,7 +764,7 @@ func TestFetch_RateLimitExceeded_StillPopulatesRateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -833,7 +785,7 @@ func TestFetch_FailureWithNoRateLimitHeaders_LeavesRateLimitNil(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -856,7 +808,7 @@ func TestFetch_RetryAfterStillClassifiesAsRateLimited(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
@@ -869,216 +821,21 @@ func TestFetch_RetryAfterStillClassifiesAsRateLimited(t *testing.T) {
 func TestFetch_NoTokenNoUsername_ReportsUnreachable(t *testing.T) {
 	t.Parallel()
 
-	client := github.NewClient("", "", "http://unused.invalid")
+	client := github.NewClient("", "http://unused.invalid")
 	result := client.Fetch(t.Context())
 
 	require.False(t, result.Health.Reachable)
 	assert.NotEmpty(t, result.Health.Error)
 }
 
-// ---- REST fallback: username configured, no token ----
-
-func TestFetch_NoToken_FallsBackToUsernamesPublicRepos(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		assert.Empty(t, r.Header.Get("Authorization"), "the public fallback should never send a credential")
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/tempus-fugit", "name": "tempus-fugit", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/tempus-fugit/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/tempus-fugit/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.True(t, result.Health.Reachable)
-	assert.Equal(t, 1, result.Health.RepoCount)
-	assert.Nil(t, result.Health.RateLimitREST, "this fake server sets no X-RateLimit-* headers, so there's nothing to have recorded")
-	assert.Equal(t, []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/tempus-fugit"}}, result.Repos)
-}
-
-func TestFetch_NoToken_ExcludesArchivedAndForkedRepos(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/active", "name": "active", "owner": map[string]string{"login": "alrayyes"}, "archived": false, "fork": false},
-			{"full_name": "alrayyes/archived", "name": "archived", "owner": map[string]string{"login": "alrayyes"}, "archived": true, "fork": false},
-			{"full_name": "alrayyes/forked", "name": "forked", "owner": map[string]string{"login": "alrayyes"}, "archived": false, "fork": true},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/active/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/active/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.True(t, result.Health.Reachable)
-	assert.Equal(t, 1, result.Health.RepoCount)
-}
-
-func TestFetch_NoToken_MapsPullRequestFieldsAndResolvesCIFromCheckRuns(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{
-				"number": 12, "title": "Add NTP alarm", "html_url": "https://github.com/alrayyes/a/pull/12",
-				"draft": false, "user": map[string]string{"login": "ryankes", "avatar_url": "https://avatars.example.com/u/1"},
-				"labels":     []map[string]string{{"name": "topic/monitoring", "color": "1d76db"}},
-				"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-02T00:00:00Z",
-				"head": map[string]string{"sha": "cafef00d"},
-			},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"check_runs": []map[string]string{{"status": "completed", "conclusion": "success"}}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", noStatuses(t))
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.Len(t, result.PullRequests, 1)
-	pr := result.PullRequests[0]
-	assert.Equal(t, 12, pr.Number)
-	assert.Equal(t, "ryankes", pr.Author)
-	assert.Equal(t, "https://avatars.example.com/u/1", pr.AuthorAvatarURL)
-	assert.Equal(t, dashboard.CISuccess, pr.CI)
-}
-
-func TestFetch_NoToken_ExcludesPullRequestsFromIssues(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{
-				"number": 1, "title": "a real issue", "html_url": "https://x",
-				"user": map[string]string{"login": "u"}, "labels": []map[string]string{},
-				"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-01T00:00:00Z",
-			},
-			{
-				"number": 2, "title": "actually a PR", "html_url": "https://x",
-				"user": map[string]string{"login": "u"}, "labels": []map[string]string{},
-				"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-01T00:00:00Z",
-				"pull_request": map[string]string{"url": "https://x"},
-			},
-		})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.Len(t, result.Issues, 1)
-	assert.Equal(t, 1, result.Issues[0].Number)
-}
-
 func TestFetch_Source(t *testing.T) {
 	t.Parallel()
-	var _ dashboard.Source = github.NewClient("token", "", "")
+	var _ dashboard.Source = github.NewClient("token", "")
 }
 
 func TestClient_ImplementsRepoRefresher(t *testing.T) {
 	t.Parallel()
-	var _ dashboard.RepoRefresher = github.NewClient("token", "", "")
+	var _ dashboard.RepoRefresher = github.NewClient("token", "")
 }
 
 func TestFetchRepo_QueriesOnlyTheNamedRepo(t *testing.T) {
@@ -1131,7 +888,7 @@ func TestFetchRepo_QueriesOnlyTheNamedRepo(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	prs, issues, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -1154,7 +911,7 @@ func TestFetchRepo_RepositoryNotFound_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "gone", "alrayyes/gone")
 
 	require.Error(t, err)
@@ -1170,7 +927,7 @@ func TestFetchRepo_GraphQLError_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.Error(t, err)
@@ -1240,7 +997,7 @@ func TestFetch_MapsMergeStatusFromMergeStateStatus(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -1311,7 +1068,7 @@ func TestFetch_MapsBehindFromMergeStateStatus(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -1380,7 +1137,7 @@ func TestFetch_MapsEmptyFromDiffstat(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -1465,7 +1222,7 @@ func TestFetch_MergeStateStatusBlockedButActuallyBehind_ReportsBehindTrue(t *tes
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -1502,7 +1259,7 @@ func TestFetch_MergeStateStatusBlockedAndNotBehind_StaysFalse(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -1526,7 +1283,7 @@ func TestFetch_BehindMergeStateStatus_IssuesNoCompareQuery(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -1577,7 +1334,7 @@ func TestFetch_CleanMergeStateStatus_BehindFollowsCompare(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -1607,7 +1364,7 @@ func TestFetch_CompareQueryFails_DegradesToMergeStateStatusOnly(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
@@ -1666,7 +1423,7 @@ func TestFetch_MapsAutoMergeFromAutoMergeRequest(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -1742,7 +1499,7 @@ func TestFetch_FlagsAutoMergeArmedByAutomation(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			client.SetOwnBot(tc.own, tc.appInUse)
 			result := client.Fetch(t.Context())
 
@@ -1817,7 +1574,7 @@ func TestFetch_MapsAutoMergeAllowedFromViewerCanEnableAutoMerge(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			assert.Contains(t, query, "viewerCanEnableAutoMerge")
@@ -1825,99 +1582,6 @@ func TestFetch_MapsAutoMergeAllowedFromViewerCanEnableAutoMerge(t *testing.T) {
 			assert.Equal(t, tc.want, result.PullRequests[0].AutoMergeAllowed)
 		})
 	}
-}
-
-// restFallbackPullServer serves one open pull request over the REST endpoints
-// the no-token path reads. autoMerge is the pull request's auto_merge value:
-// an object when on, nil (JSON null) when off.
-func restFallbackPullServer(t *testing.T, autoMerge any) *httptest.Server {
-	t.Helper()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{
-				"number": 12, "title": "Add NTP alarm", "html_url": "https://github.com/alrayyes/a/pull/12",
-				"draft": false, "user": map[string]string{"login": "ryankes"},
-				"labels":     []map[string]string{},
-				"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-02T00:00:00Z",
-				"head":       map[string]string{"sha": "cafef00d"},
-				"auto_merge": autoMerge,
-			},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"check_runs": []map[string]string{}})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/status", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"state": "success"})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	return srv
-}
-
-// TestFetch_NoToken_AutoMergeFreeButMergeStatusUnknown documents the
-// REST-fallback path's asymmetry: AutoMerge is already on the List
-// response go-github decodes, but Mergeable/MergeableState aren't (per
-// go-github's own doc comment), and this path deliberately doesn't pay a
-// per-PR Get call to resolve them — see design.md's Open Questions in
-// openspec/changes/archive/*/show-pr-merge-status.
-func TestFetch_NoToken_AutoMergeFreeButMergeStatusUnknown(t *testing.T) {
-	t.Parallel()
-
-	srv := restFallbackPullServer(t, map[string]string{"merge_method": "squash"})
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.Len(t, result.PullRequests, 1)
-	pr := result.PullRequests[0]
-	assert.Equal(t, dashboard.MergeUnknown, pr.MergeStatus)
-	require.NotNil(t, pr.AutoMergeEnabled)
-	assert.True(t, *pr.AutoMergeEnabled)
-	assert.Equal(t, dashboard.AutoMergeHeldByForge, pr.AutoMergeHeldBy)
-}
-
-// With auto-merge off the REST fallback reports it disabled and names no
-// holder, the same as the GraphQL path (#1608).
-func TestFetch_NoToken_AutoMergeOffOmitsHolder(t *testing.T) {
-	t.Parallel()
-
-	srv := restFallbackPullServer(t, nil)
-
-	client := github.NewClient("", "alrayyes", srv.URL)
-	result := client.Fetch(t.Context())
-
-	require.Len(t, result.PullRequests, 1)
-	pr := result.PullRequests[0]
-	require.NotNil(t, pr.AutoMergeEnabled)
-	assert.False(t, *pr.AutoMergeEnabled)
-	assert.Empty(t, pr.AutoMergeHeldBy)
 }
 
 func repoNodeWithOwnerName() map[string]any {
@@ -1954,7 +1618,7 @@ func TestFetch_SetWebhookPath_MarksRepoWithMatchingHookAsHasWebhook(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	result := client.Fetch(t.Context())
 
@@ -1995,7 +1659,7 @@ func TestFetch_CheckWebhooksSuccess_ReportsRESTRateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	result := client.Fetch(t.Context())
 
@@ -2038,7 +1702,7 @@ func TestFetch_CheckWebhooksRateLimited_StillReportsRESTRateLimit(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	result := client.Fetch(t.Context())
 
@@ -2077,7 +1741,7 @@ func TestFetch_SetWebhookPath_NoMatchingHook(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	result := client.Fetch(t.Context())
 
@@ -2108,7 +1772,7 @@ func TestFetch_NoWebhookPathConfigured_SkipsHookCheckEntirely(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -2138,7 +1802,7 @@ func TestFetch_HooksAPIFails_DegradesToFalseWithoutFailingFetch(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	result := client.Fetch(t.Context())
 
@@ -2168,7 +1832,7 @@ func TestEnsureWebhook_CreatesWhenMissing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -2204,7 +1868,7 @@ func TestEnsureWebhook_EditsExistingHookInPlace(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -2248,7 +1912,7 @@ func TestEnsureWebhook_SendsAuthorizationHeader(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -2270,7 +1934,7 @@ func TestEnsureWebhook_ForgeErrorPropagates(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -2302,7 +1966,7 @@ func TestEnsureWebhook_RateLimited_ClassifiesAsDashboardClientError(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnsureWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -2334,7 +1998,7 @@ func TestMergePullRequest_RepoAllowsMergeCommit_UsesMerge(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -2362,7 +2026,7 @@ func TestMergePullRequest_RepoDisallowsMergeCommit_FallsBackToSquash(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -2388,7 +2052,7 @@ func TestMergePullRequest_Squash_TitlesTheCommitWithThePullRequestTitle(t *testi
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "docs(openspec): archive a change (#5)", mergeBody["commit_title"])
@@ -2412,7 +2076,7 @@ func TestMergePullRequest_Squash_BodiesTheCommitWithThePullRequestDescription(t 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	// Sending only a title makes GitHub write the body itself, as the title
@@ -2442,7 +2106,7 @@ func TestMergePullRequest_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T)
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+			err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 			require.NoError(t, err)
 			// Left out, the body is GitHub's own: the title again plus a closing line.
@@ -2470,7 +2134,7 @@ func TestMergePullRequest_Squash_PullRequestLookupFails_StillMerges(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.True(t, merged, "a title lookup that fails must not stop the merge")
@@ -2491,7 +2155,7 @@ func TestMergePullRequest_MergeCommit_SendsNoCommitTitle(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.NotContains(t, mergeBody, "commit_title")
@@ -2516,7 +2180,7 @@ func TestMergePullRequest_RepoAllowsOnlyRebase_UsesRebase(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -2549,7 +2213,7 @@ func TestMergePullRequest_ProtectionRequiresLinearHistory_SkipsMerge(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2571,7 +2235,7 @@ func TestMergePullRequest_RulesetRequiresLinearHistory_SkipsMerge(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2595,7 +2259,7 @@ func TestMergePullRequest_LinearHistoryAndOnlyMergeAllowed_KeepsMerge(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "merge", mergeBody["merge_method"])
@@ -2622,7 +2286,7 @@ func TestMergePullRequest_BaseBranchRequiresLinearHistory_SkipsMerge(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "squash", mergeBody["merge_method"])
@@ -2647,7 +2311,7 @@ func TestMergePullRequest_OnlyDefaultBranchRequiresLinearHistory_KeepsMerge(t *t
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "merge", mergeBody["merge_method"])
@@ -2680,7 +2344,7 @@ func TestEnableAutoMerge_BaseBranchRequiresLinearHistory_SkipsMerge(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "SQUASH", mutationVars["method"])
@@ -2713,7 +2377,7 @@ func TestEnableAutoMerge_ProtectionRequiresLinearHistory_SkipsMerge(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "SQUASH", mutationVars["method"])
@@ -2730,7 +2394,7 @@ func TestMergePullRequest_RepoLookupFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -2754,7 +2418,7 @@ func TestMergePullRequest_NotMergeable_ClassifiesAsForgeErrorConflict(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
@@ -2777,7 +2441,7 @@ func TestClosePullRequest_ClosesViaEditEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.ClosePullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -2797,7 +2461,7 @@ func TestClosePullRequest_ForgeRejects_ClassifiesTheError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.ClosePullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -2820,7 +2484,7 @@ func TestUpdateBranch_CallsTheUpdateEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	accepted, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -2839,7 +2503,7 @@ func TestUpdateBranch_ScheduledAsBackgroundJob_ReportsAcceptedNotAnError(t *test
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	accepted, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -2858,7 +2522,7 @@ func TestUpdateBranch_CannotMergeCleanly_ClassifiesAsForgeErrorConflict(t *testi
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -2881,7 +2545,7 @@ func TestUpdateBranch_UnprocessableEntity_ClassifiesAsForgeErrorConflict(t *test
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -2911,7 +2575,7 @@ func TestUpdateBranch_ServerError_IsTriedOnceMoreAndCanSucceed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetServerErrorRetryWait(time.Millisecond)
 
 	accepted, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -2935,7 +2599,7 @@ func TestUpdateBranch_ServerErrorTwice_CarriesTheUpstreamStatusAndRequestID(t *t
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetServerErrorRetryWait(time.Millisecond)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -2963,7 +2627,7 @@ func TestUpdateBranch_UnprocessableEntity_IsNotTriedAgain(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetServerErrorRetryWait(time.Millisecond)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -2991,7 +2655,7 @@ func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	// The request ends the moment the client starts its retry wait, and the
 	// wait itself never fires, so only the request ending can release it.
 	github.SetWaitForTest(client, func(time.Duration) <-chan time.Time {
@@ -3040,7 +2704,7 @@ func TestUpdateBranch_NoNewCommitsAfterARetry_IsSuccess(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetServerErrorRetryWait(time.Millisecond)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -3062,7 +2726,7 @@ func TestUpdateBranch_NoNewCommitsOnTheFirstTry_StaysARefusal(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
 
@@ -3087,7 +2751,7 @@ func TestUpdateBranch_RealConflictAfterARetry_StaysAConflict(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetServerErrorRetryWait(time.Millisecond)
 
 	_, err := client.UpdateBranch(t.Context(), "alrayyes", "a", 5)
@@ -3112,7 +2776,7 @@ func TestEnableAutoMerge_GitHubServerError_CarriesTheUpstreamStatusAndRequestID(
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3136,7 +2800,7 @@ func TestEnableAutoMerge_QueryLevelError_CarriesTheRequestIDButNoUpstreamStatus(
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3163,7 +2827,7 @@ func TestListChecks_ReturnsEveryCheckRunForThePullRequestsHeadSHA(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -3208,7 +2872,7 @@ func TestListChecks_MapsEveryStatusAndConclusionToACheckState(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 
 			checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -3237,7 +2901,7 @@ func TestListChecks_NoCheckRuns_FallsBackToCombinedStatus(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -3262,7 +2926,7 @@ func TestListChecks_NoChecksAtAll_ReturnsEmptySlice(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -3286,7 +2950,7 @@ func TestListDefaultBranchChecks_ReturnsTheCheckRunsOfTheNewestCommit(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3312,7 +2976,7 @@ func TestListDefaultBranchChecks_GatewayErrorWithoutMessage_NamesTheStatus(t *te
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3343,7 +3007,7 @@ func TestListDefaultBranchChecks_NewestCommitHasNoChecks_UsesTheNewestThatDoes(t
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3367,7 +3031,7 @@ func TestListDefaultBranchChecks_NoCommitHasChecks_ReturnsNone(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3388,7 +3052,7 @@ func TestListDefaultBranchChecks_EmptyRepo_ReturnsNone(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3407,7 +3071,7 @@ func TestListDefaultBranchChecks_CommitListFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
@@ -3425,7 +3089,7 @@ func TestListChecks_PullRequestLookupFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -3462,7 +3126,7 @@ func TestEnableAutoMerge_RepoAllowsMergeCommit_UsesMerge(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3499,7 +3163,7 @@ func TestEnableAutoMerge_RepoDisallowsMergeCommit_FallsBackToSquash(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3529,7 +3193,7 @@ func TestEnableAutoMerge_Squash_TitlesTheCommitWithThePullRequestTitle(t *testin
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "docs(openspec): archive a change (#5)", mutationVars["headline"])
@@ -3557,7 +3221,7 @@ func TestEnableAutoMerge_Squash_BodiesTheCommitWithThePullRequestDescription(t *
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+	err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "Why it matters.\n\nRefs #9", mutationVars["body"])
@@ -3589,7 +3253,7 @@ func TestEnableAutoMerge_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T) 
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+			err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			// An empty string, not null: null leaves GitHub to write its own body.
@@ -3626,7 +3290,7 @@ func TestEnableAutoMerge_RepoAllowsOnlyRebase_UsesRebase(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3644,7 +3308,7 @@ func TestEnableAutoMerge_LookupFails_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3685,7 +3349,7 @@ func TestEnableAutoMerge_RepoDoesNotAllowAutoMerge_ReturnsError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -3773,7 +3437,7 @@ func TestFetch_MapsReviewState(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
@@ -3820,7 +3484,7 @@ func TestFetch_ReviewFieldsAbsentMeansUnknown(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Nil(t, result.PullRequests[0].Review)
@@ -3846,7 +3510,7 @@ func requiredChecksServer(t *testing.T, extra func(mux *http.ServeMux)) *github.
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func requiredOf(checks []dashboard.Check) map[string]string {
@@ -3976,7 +3640,7 @@ func TestMergePullRequest_RefusalsKeepTheForgesOwnMessage(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+			err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 			require.Error(t, err)
 			var clientErr *dashboard.ClientError
@@ -4004,7 +3668,7 @@ func TestMergePullRequest_RateLimited_CarriesWhenTheBudgetResets(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+	err := github.NewClient("test-token", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -4047,7 +3711,7 @@ func TestReadPullRequestState_MapsGetPullRequestFields(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			got, err := github.NewClient("test-token", "", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
+			got, err := github.NewClient("test-token", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
@@ -4066,7 +3730,7 @@ func TestReadPullRequestState_ForgeFails_ReturnsClassifiedError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
+	_, err := github.NewClient("test-token", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -4103,7 +3767,7 @@ func TestEnableAutoMerge_RefusalKeepsGitHubsOwnMessage(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+			err := github.NewClient("test-token", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
 			require.Error(t, err)
 			assert.Contains(t, dashboard.ForgeMessage(err), message)
@@ -4140,7 +3804,7 @@ func TestFetch_MapsTheRequestedReviewerLogins(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, []string{"bob", "amy"}, result.PullRequests[0].RequestedReviewerLogins)
@@ -4174,7 +3838,7 @@ func TestFetch_MapsReviewCommentsAndUnresolvedThreads(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	got := result.PullRequests[0]
@@ -4200,7 +3864,7 @@ func TestFetch_MapsConversationComments(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, 2, result.PullRequests[0].ConversationComments)
@@ -4267,7 +3931,7 @@ func TestFetch_MapsLastCommentAtFromTheNewestComment(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
 			got := result.PullRequests[0].LastCommentAt
@@ -4294,7 +3958,7 @@ func TestFetch_NoReviewThreadsIsZeroNotUnknown(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, 0, result.PullRequests[0].ReviewComments)
@@ -4319,7 +3983,7 @@ func TestFetch_MapsTheBranchesAndForkFlag(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	got := result.PullRequests[0]
@@ -4340,7 +4004,7 @@ func TestFetch_MapsTheHeadCommitSHA(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, "deadbeef", result.PullRequests[0].HeadSHA)
@@ -4414,7 +4078,7 @@ func TestFetch_WebhookChecks_DenialIsRemembered(t *testing.T) {
 
 	denied := [2]string{"403", "Resource not accessible by integration"}
 	newClient := func(srv *httptest.Server) *github.Client {
-		c := github.NewClient("test-token", "", srv.URL)
+		c := github.NewClient("test-token", srv.URL)
 		c.SetWebhookPath("/api/webhooks/github/tok123")
 
 		return c
@@ -4553,7 +4217,7 @@ func TestListChecks_FailureDetail(t *testing.T) {
 		srv := httptest.NewServer(f.handler(t))
 		t.Cleanup(srv.Close)
 
-		checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+		checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 		require.NoError(t, err)
 
 		return checks
@@ -4654,7 +4318,7 @@ func TestReadPullRequestState_ChangesWorkflowFiles(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			got, err := github.NewClient("test-token", "", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
+			got, err := github.NewClient("test-token", srv.URL).ReadPullRequestState(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got.ChangesWorkflows)
@@ -4687,7 +4351,7 @@ func TestDisableAutoMerge_SendsTheMutationWithTheNodeID(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	err := client.DisableAutoMerge(t.Context(), "alrayyes", "a", 5)
 
@@ -4706,7 +4370,7 @@ func TestDisableAutoMerge_GraphQLError_IsReturned(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	require.Error(t, client.DisableAutoMerge(t.Context(), "alrayyes", "a", 5))
 }
@@ -4736,7 +4400,7 @@ func TestFetch_ReadsWhetherRenovatesRebaseBoxIsTicked(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+			result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
 			assert.Equal(t, tc.want, result.PullRequests[0].RenovateRebaseRequested)
@@ -4759,7 +4423,7 @@ func TestFetch_TheQueryAsksForThePullRequestBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	assert.Regexp(t, `(?m)^\s+body\s*$`, query)
 }
@@ -4790,58 +4454,12 @@ func TestFetchRepo_ReadsWhetherRenovatesRebaseBoxIsTicked(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
 	assert.True(t, prs[0].RenovateRebaseRequested)
 	assert.Regexp(t, `(?m)^\s+body\s*$`, query, "the single-repo query has to ask for the description")
-}
-
-// The unauthenticated REST list reads the description's box too (#1349).
-func TestFetch_NoToken_ReadsWhetherRenovatesRebaseBoxIsTicked(t *testing.T) {
-	t.Parallel()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/users/alrayyes/repos", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{"full_name": "alrayyes/a", "name": "a", "owner": map[string]string{"login": "alrayyes"}},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
-		if page := r.URL.Query().Get("page"); page != "" && page != "1" {
-			writeJSON(t, w, []map[string]any{})
-
-			return
-		}
-		writeJSON(t, w, []map[string]any{
-			{
-				"number": 12, "title": "Update dependency foo", "html_url": "https://github.com/alrayyes/a/pull/12",
-				"user":       map[string]string{"login": "renovate[bot]"},
-				"body":       "- [x] <!-- rebase-check -->If you want to rebase/retry this PR, check this box",
-				"created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-02T00:00:00Z",
-				"head": map[string]string{"sha": "cafef00d"},
-			},
-		})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, []map[string]any{})
-	})
-	mux.HandleFunc("/repos/alrayyes/a/commits/cafef00d/check-runs", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"check_runs": []map[string]string{}})
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
-
-	require.Len(t, result.PullRequests, 1)
-	assert.True(t, result.PullRequests[0].RenovateRebaseRequested)
 }
 
 func TestUpgradeWebhook_HookLacksAnEvent_PatchesOnceAndNeverPosts(t *testing.T) {
@@ -4864,7 +4482,7 @@ func TestUpgradeWebhook_HookLacksAnEvent_PatchesOnceAndNeverPosts(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -4892,7 +4510,7 @@ func TestUpgradeWebhook_HookPredatesReviewThreadEvents_PatchesIt(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -4917,7 +4535,7 @@ func TestUpgradeWebhook_HookAlreadyHasEveryEvent_WritesNothing(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -4940,7 +4558,7 @@ func TestUpgradeWebhook_NoHookOfOurs_DoesNotCreateOne(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -4960,7 +4578,7 @@ func TestUpgradeWebhook_RateLimited_ClassifiesAsDashboardClientError(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	_, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 
@@ -4992,7 +4610,7 @@ func TestListChecks_ListsWorkflowRunsHeldForApprovalNextToTheCheckRuns(t *testin
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -5024,7 +4642,7 @@ func TestListChecks_RemembersThatNothingIsHeldForTheHeadCommit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	for range 3 {
 		_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
@@ -5062,7 +4680,7 @@ func TestListChecks_ATransientHeldLookupErrorIsNotRememberedAsNothingHeld(t *tes
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	first, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)
@@ -5102,7 +4720,7 @@ func TestListChecks_HeldWorkflowIsNotMarkedAdvisory(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -5143,7 +4761,7 @@ func TestListChecks_HeldWorkflowIsRequiredWhenARequiredCheckNeverReported(t *tes
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 3) // lint, the held workflow, and the required "test" that never reported
@@ -5182,7 +4800,7 @@ func TestListChecks_HeldWorkflowIsRequiredWhenNothingElseReported(t *testing.T) 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 2) // the held workflow, and the required check it stands in for
@@ -5217,7 +4835,7 @@ func TestListChecks_HeldRunsOfOneWorkflowAreListedOnce(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, checks, 2)
@@ -5246,7 +4864,7 @@ func TestListChecks_HeldRunLookupFailureKeepsTheCheckRuns(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	checks, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
 
@@ -5279,7 +4897,7 @@ func TestFetch_MapsTheClosingIssueReferences(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, []dashboard.IssueRef{
@@ -5299,7 +4917,7 @@ func TestFetch_ClosingIssuesAreAnEmptyListWhenThePullRequestClosesNothing(t *tes
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, []dashboard.IssueRef{}, result.PullRequests[0].ClosesIssues, "never null")
@@ -5335,7 +4953,7 @@ func TestListDefaultBranchChecks_NewestCommitHeldForApproval_ListsTheHeldWorkflo
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
+	checks, err := github.NewClient("test-token", srv.URL).ListDefaultBranchChecks(t.Context(), "alrayyes", "a")
 
 	require.NoError(t, err)
 	assert.Equal(t, []dashboard.Check{
@@ -5441,10 +5059,10 @@ func (b *branchDeletionServer) start(t *testing.T) *github.Client {
 	t.Cleanup(srv.Close)
 
 	if b.recorder != nil {
-		return github.NewClient("test-token", "", srv.URL, b.recorder)
+		return github.NewClient("test-token", srv.URL, b.recorder)
 	}
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestDeletePullRequestBranch_DeletesTheHeadBranchOfASameRepoPullRequest(t *testing.T) {
@@ -5641,7 +5259,7 @@ func TestListChecks_UnfinishedCheckHasNoEnd(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	checks, err := github.NewClient("test-token", "", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
+	checks, err := github.NewClient("test-token", srv.URL).ListChecks(t.Context(), "alrayyes", "a", 5)
 	require.NoError(t, err)
 
 	t.Run("a running check has a start and no end", func(t *testing.T) {
@@ -5680,7 +5298,7 @@ func TestUpgradeWebhook_HookSwitchedOff_PatchesItActive(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", "https://dashboard.example/api/webhooks/github/tok123", "sekret")
 

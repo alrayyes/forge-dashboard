@@ -49,7 +49,7 @@ func mergeHeadForge(t *testing.T, mergeStatus int, head string, sent *map[string
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestMergePullRequest_ExpectedHead_IsSentAsSha(t *testing.T) {

@@ -164,7 +164,7 @@ func TestRerunChecksBlockedReason_AVersionReadWithNoAnswerIsNotLogged(t *testing
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	rec := &fakeRecorder{}
-	c := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	c := forgejo.NewClient(srv.URL, "test-token", rec)
 
 	_ = settled(c)
 
@@ -199,7 +199,7 @@ func TestRerunFailedChecks_AClickDuringTheBackgroundVersionRead_SharesItsRequest
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	c := forgejo.NewClient(srv.URL, "test-token", "")
+	c := forgejo.NewClient(srv.URL, "test-token")
 	parked := make(chan struct{}, 1)
 	forgejo.SetVersionParkHook(c, func() { parked <- struct{}{} })
 	_ = c.RerunChecksBlockedReason()
@@ -235,7 +235,7 @@ func versionOnlyServer(t *testing.T, version string) (*forgejo.Client, func() in
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", ""), func() int {
+	return forgejo.NewClient(srv.URL, "test-token"), func() int {
 		mu.Lock()
 		defer mu.Unlock()
 
@@ -277,7 +277,7 @@ func TestRerunChecksBlockedReason_ARateLimitedVersionProbeIsLoggedAsRateLimited(
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	rec := &fakeRecorder{}
-	c := forgejo.NewClient(srv.URL, "test-token", "", rec)
+	c := forgejo.NewClient(srv.URL, "test-token", rec)
 
 	_ = settled(c)
 

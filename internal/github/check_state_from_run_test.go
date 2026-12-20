@@ -80,7 +80,7 @@ func TestCheckStateFromCombinedState(t *testing.T) {
 	}
 }
 
-// The REST fallback reads the same runs the page does: a conclusion nobody can
+// The runs read over REST are the same ones the page shows: a conclusion nobody can
 // grade is unknown, so it leaves the pull request pending, not red (#4055).
 func TestStatusFromCheckRuns_AnUnknownConclusionIsPending(t *testing.T) {
 	t.Parallel()

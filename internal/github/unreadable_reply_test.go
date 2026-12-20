@@ -24,21 +24,11 @@ func htmlServer(t *testing.T) string {
 	return srv.URL
 }
 
-// The forge answered, so it is not unreachable, as on the GraphQL path.
-func TestFetch_AWholeRESTBodyThatIsNotJSONIsUnknown(t *testing.T) {
-	t.Parallel()
-
-	res := github.NewClient("", "someone", htmlServer(t)).Fetch(t.Context())
-
-	require.False(t, res.Health.Reachable)
-	assert.Equal(t, dashboard.ForgeErrorUnknown, res.Health.ErrorKind)
-}
-
-func TestFetch_AWholeRESTBodyThatIsNotJSONIsRecordedWithItsStatus(t *testing.T) {
+func TestClosePullRequest_AReplyThatIsNotJSONIsRecordedWithItsStatus(t *testing.T) {
 	t.Parallel()
 
 	rec := &fakeRecorder{}
-	github.NewClient("", "someone", htmlServer(t), rec).Fetch(t.Context())
+	require.Error(t, github.NewClient("token", htmlServer(t), rec).ClosePullRequest(t.Context(), "o", "r", 1))
 
 	entries := rec.all()
 	require.NotEmpty(t, entries)
@@ -50,7 +40,7 @@ func TestFetch_AWholeRESTBodyThatIsNotJSONIsRecordedWithItsStatus(t *testing.T) 
 func TestClosePullRequest_AReplyThatIsNotJSONDoesNotShowTheDecodersText(t *testing.T) {
 	t.Parallel()
 
-	err := github.NewClient("token", "", htmlServer(t)).ClosePullRequest(t.Context(), "o", "r", 1)
+	err := github.NewClient("token", htmlServer(t)).ClosePullRequest(t.Context(), "o", "r", 1)
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok, "%v", err)

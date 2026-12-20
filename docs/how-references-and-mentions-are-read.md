@@ -35,8 +35,7 @@ address of an issue or pull request page on the forge, and on GitHub `GH-12`.
   off.
 - A ticket the pull request closes is never repeated, and neither is the pull
   request itself.
-- Comments, reviews and commit messages aren't read. Without a GitHub token the
-  server reads the same text from GitHub's public listing.
+- Comments, reviews and commit messages aren't read.
 
 ## Showing mentions
 

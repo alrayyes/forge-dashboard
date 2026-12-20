@@ -25,7 +25,7 @@ func TestReopenPullRequest_ReopensViaEditEndpoint(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.ReopenPullRequest(t.Context(), "alrayyes", "a", 5)
 
@@ -44,7 +44,7 @@ func TestReopenPullRequest_ForgeRefuses_ClassifiesTheError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	err := client.ReopenPullRequest(t.Context(), "alrayyes", "a", 5)
 

@@ -50,7 +50,7 @@ func TestFetch_WebhookCheck_RemembersTheOwnHooksEvents(t *testing.T) {
 	t.Parallel()
 
 	srv := hookEventsServer(t, []string{"pull_request", "check_run"})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	client.Fetch(t.Context())
 
@@ -64,7 +64,7 @@ func TestFetch_WebhookCheck_ASwitchedOffHookDeliversNoEvents(t *testing.T) {
 	t.Parallel()
 
 	srv := hookEventsServerWith(t, []string{"pull_request", "issues"}, false)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 	client.Fetch(t.Context())
 
@@ -76,7 +76,7 @@ func TestFetch_WebhookCheck_ASwitchedOffHookDeliversNoEvents(t *testing.T) {
 func TestWebhookEvents_BeforeAnyCheck_IsNotConfirmed(t *testing.T) {
 	t.Parallel()
 
-	client := github.NewClient("test-token", "", "http://127.0.0.1:1")
+	client := github.NewClient("test-token", "http://127.0.0.1:1")
 	client.SetWebhookPath("/api/webhooks/github/tok123")
 
 	_, confirmed := client.WebhookEvents("alrayyes/a")
@@ -88,7 +88,7 @@ func TestFetch_WebhookCheck_RepoWithoutOwnHookIsNotConfirmed(t *testing.T) {
 	t.Parallel()
 
 	srv := hookEventsServer(t, nil)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath("/api/webhooks/github/other")
 	client.Fetch(t.Context())
 
@@ -100,7 +100,7 @@ func TestFetch_WebhookCheck_RepoWithoutOwnHookIsNotConfirmed(t *testing.T) {
 func TestClient_CredentialLabel_IsTheStatsLabelAndNeverTheToken(t *testing.T) {
 	t.Parallel()
 
-	client := github.NewClient("secret-token", "", "http://127.0.0.1:1")
+	client := github.NewClient("secret-token", "http://127.0.0.1:1")
 	client.SetStats(apistats.New(), apistats.TokenCredential("secret-token"))
 
 	label := client.CredentialLabel()

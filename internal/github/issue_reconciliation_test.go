@@ -67,7 +67,7 @@ func TestFetch_FirstPoll_OmitsSince(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)
@@ -97,7 +97,7 @@ func TestFetch_SecondPoll_PassesSinceFromFirstPoll(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	client.Fetch(t.Context())
 
@@ -137,7 +137,7 @@ func TestFetch_ReconcileMerge_TotalCountMatches_KeepsUntouchedIssues(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	result := client.Fetch(t.Context())
 
@@ -195,7 +195,7 @@ func TestFetch_ReconcileMismatch_FallsBackToFetchRepo(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	result := client.Fetch(t.Context())
 
@@ -248,7 +248,7 @@ func TestFetch_NewRepoOnASinceFilteredPoll_FullyFetchedViaFallback(t *testing.T)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 	result := client.Fetch(t.Context())
 
@@ -295,7 +295,7 @@ func TestFetchRepo_PagesThroughEveryOpenIssue(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, issues, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -329,7 +329,7 @@ func TestFetchRepo_AStuckCursor_FailsInsteadOfLooping(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.Error(t, err)
@@ -358,7 +358,7 @@ func TestFetch_FirstPoll_MoreOpenIssuesThanOnePage_ReadsTheRest(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	result := client.Fetch(t.Context())
 
 	require.True(t, result.Health.Reachable)

@@ -98,7 +98,7 @@ func TestFetch_RollupOfAnEarlierCommit_HasNoCheckCounts(t *testing.T) {
 
 	srv := staleRollupServerWith(t, rollupFixture("SUCCESS", map[string]int{"SUCCESS": 5}, nil), "BLOCKED", "head", "earlier", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CheckCounts{}, result.PullRequests[0].Checks)
@@ -110,7 +110,7 @@ func TestFetch_RollupOfTheHeadCommit_KeepsItsCheckCounts(t *testing.T) {
 
 	srv := staleRollupServerWith(t, rollupFixture("SUCCESS", map[string]int{"SUCCESS": 5}, nil), "CLEAN", "head", "head", nil)
 
-	result := github.NewClient("test-token", "", srv.URL).Fetch(t.Context())
+	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
 
 	require.Len(t, result.PullRequests, 1)
 	assert.Equal(t, dashboard.CheckCounts{Passed: 5}, result.PullRequests[0].Checks)
@@ -140,7 +140,7 @@ func TestFetchRepo_CarriesTheCheckCounts(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	prs, _, err := github.NewClient("test-token", "", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+	prs, _, err := github.NewClient("test-token", srv.URL).FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	require.Len(t, prs, 1)

@@ -110,7 +110,7 @@ func newStickyHookServer(t *testing.T, o hookServerOpts) (*stickyHookServer, *fo
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return s, forgejo.NewClient(srv.URL, "test-token", "")
+	return s, forgejo.NewClient(srv.URL, "test-token")
 }
 
 func (s *stickyHookServer) list(t *testing.T, w http.ResponseWriter, r *http.Request) {

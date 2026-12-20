@@ -105,7 +105,7 @@ func TestGraphQLCost_EveryReadAKindMakesIsRecorded(t *testing.T) {
 
 			srv := costAwareGitHub(t)
 			counters := apistats.New()
-			client := github.NewClient("test-token", "", srv.URL)
+			client := github.NewClient("test-token", srv.URL)
 			client.SetStats(counters, "token:abcd")
 
 			ctx := apistats.WithRepo(apistats.WithKind(context.Background(), tc.kind), "alrayyes/a")

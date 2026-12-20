@@ -12,7 +12,7 @@ func TestRefreshPending_TheBehindLookupIsOneRequestForTheWholeChunk(t *testing.T
 	t.Parallel()
 
 	srv, requests := pendingServerWithState(t, "CLEAN", nil, nil)
-	c := github.NewClient("test-token", "", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
 
 	_, err := c.RefreshPending(t.Context(), pendingRefs(12))
 

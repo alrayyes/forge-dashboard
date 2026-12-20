@@ -31,7 +31,7 @@ func TestSetBearerSource_EveryRequestCarriesTheCurrentAccessToken(t *testing.T) 
 
 	tokens := []string{"access-1", "access-2"}
 	calls := 0
-	client := forgejo.NewClient(srv.URL, "", "")
+	client := forgejo.NewClient(srv.URL, "")
 	client.SetBearerSource(func() (string, error) {
 		tok := tokens[calls]
 		calls++
@@ -62,7 +62,7 @@ func TestSetBearerSource_ATokenThatCannotBeHadSendsNothing(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "", "")
+	client := forgejo.NewClient(srv.URL, "")
 	client.SetBearerSource(func() (string, error) { return "", errors.New("refresh failed") })
 
 	_, err := client.ListRepos(t.Context())

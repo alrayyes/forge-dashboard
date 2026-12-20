@@ -48,7 +48,7 @@ func TestUpgradeWebhook_ManyCoveredRepos_ReadsNoHooksBeyondTheProbes(t *testing.
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	client.SetWebhookPath(repairPath)
 	client.Fetch(t.Context())
 	require.EqualValues(t, repos, lists.Load(), "one probe read per repo")

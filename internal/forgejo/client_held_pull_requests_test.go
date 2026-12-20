@@ -65,7 +65,7 @@ func listsOnePullRequest(t *testing.T) (*forgejo.Client, *requestLog) {
 	}))
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", ""), log
+	return forgejo.NewClient(srv.URL, "test-token"), log
 }
 
 func held12(prev *dashboard.PullRequest) map[dashboard.PullRequestKey]*dashboard.PullRequest {

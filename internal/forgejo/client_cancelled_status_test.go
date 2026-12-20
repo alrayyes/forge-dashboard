@@ -164,7 +164,7 @@ func (f forge) serve(t *testing.T) served {
 	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	s.client = forgejo.NewClient(srv.URL, "test-token", "")
+	s.client = forgejo.NewClient(srv.URL, "test-token")
 
 	return s
 }

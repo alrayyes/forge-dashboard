@@ -38,8 +38,6 @@ var (
 	errForgeRefused = errors.New("refused")
 	// errLabelMissing is a rebase label the repo doesn't have.
 	errLabelMissing = errors.New("label missing")
-	// errNoForgejoAuth is a client with neither a token nor a username to list with.
-	errNoForgejoAuth = errors.New("forgejo: neither a token nor a username is configured")
 )
 
 // pageLimit is the page size used for every paginated list call. Forgejo's
@@ -47,9 +45,7 @@ var (
 // this stays conservative rather than assuming a larger limit was set.
 const pageLimit = 50
 
-// Client talks to a Forgejo instance's API, either as an authenticated
-// user (a token) or anonymously against one user's public repositories on
-// that instance (a username, no token at all).
+// Client talks to a Forgejo instance's API as an authenticated user.
 type Client struct {
 	*clientState
 	// sdk is bound to one call's context by withContext, so concurrent calls
@@ -60,7 +56,6 @@ type Client struct {
 // clientState is everything a Client shares between its per-call copies.
 type clientState struct {
 	token       string
-	username    string
 	webhookPath string
 	// instanceURL and httpClient exist only for listActionRunJobs' own
 	// raw-HTTP fallback — see its doc comment for why the SDK's typed
@@ -154,17 +149,14 @@ type cachedReview struct {
 }
 
 // NewClient returns a Client against instanceURL (e.g.
-// "https://git.higherlearning.eu"). With token set, it authenticates as
-// that user and ListRepos returns every repo the token can push to,
-// private included. With token empty and username set, every request
-// goes out unauthenticated and ListRepos returns only username's public
-// repos on that instance.
+// "https://git.higherlearning.eu"). It authenticates with token, or with
+// SetBearerSource's when token is empty.
 // recorder is variadic, not a plain trailing parameter, purely so every
 // existing call site (tests included) keeps compiling unchanged (#482)
 // — pass one to have every outbound request persisted, or omit it (or
 // pass nil) to get requestlog.NoopRecorder{}, the same as before this
 // parameter existed.
-func NewClient(instanceURL, token, username string, recorder ...requestlog.Recorder) *Client {
+func NewClient(instanceURL, token string, recorder ...requestlog.Recorder) *Client {
 	// A dedicated Transport, not the zero value's shared
 	// http.DefaultTransport: httptest.Server.Close() calls
 	// http.DefaultTransport.CloseIdleConnections() as a documented side
@@ -203,7 +195,6 @@ func NewClient(instanceURL, token, username string, recorder ...requestlog.Recor
 
 	return &Client{sdk: sdk, clientState: &clientState{
 		token:          token,
-		username:       username,
 		instanceURL:    strings.TrimSuffix(instanceURL, "/"),
 		httpClient:     httpClient,
 		recorder:       rec,
@@ -1073,19 +1064,6 @@ func (c *Client) AddLabel(ctx context.Context, owner, name string, number int, l
 	return nil
 }
 
-// ListRepos returns the repositories this Client is configured to track —
-// see NewClient for the two modes.
-func (c *Client) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
-	switch {
-	case c.token != "":
-		return c.listWriteRepos(ctx)
-	case c.username != "":
-		return c.listPublicRepos(ctx)
-	default:
-		return nil, errNoForgejoAuth
-	}
-}
-
 // mergeMethod names the merge style MergePullRequest will send for a repo, and
 // nothing for a style this build doesn't know or a repo that reports none.
 func mergeMethod(style gitea.MergeStyle) dashboard.MergeMethod {
@@ -1117,12 +1095,8 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 		Stars:             r.Stars,
 		Forks:             r.Forks,
 		CanManageWebhooks: r.Permissions != nil && r.Permissions.Admin,
-		// Forgejo and Gitea set the permissions object on every repo they
-		// convert, anonymous callers included (all flags false), so a missing
-		// one says nothing about the user's role: don't blame it.
-		WebhookLockedByConnection: r.Permissions == nil,
-		DefaultBranch:             r.DefaultBranch,
-		MergeMethod:               mergeMethod(r.DefaultMergeStyle),
+		DefaultBranch:     r.DefaultBranch,
+		MergeMethod:       mergeMethod(r.DefaultMergeStyle),
 		// MergePullRequest doesn't send delete_branch_after_merge, and
 		// Forgejo's API merge deletes the branch only when that is sent. The
 		// repo's default_delete_branch_after_merge only prefills its web form.
@@ -1171,9 +1145,9 @@ func partialList(repos []dashboard.RepoRef, page int, err error) ([]dashboard.Re
 	return repos, &dashboard.PartialListError{Err: err}
 }
 
-// listWriteRepos returns every repository the token can push to, across
+// ListRepos returns every repository the token can push to, across
 // every page.
-func (c *Client) listWriteRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
+func (c *Client) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
 	c = c.withContext(ctx)
 	var repos []dashboard.RepoRef
 	opt := gitea.ListReposOptions{PageSize: pageLimit}
@@ -1190,40 +1164,6 @@ func (c *Client) listWriteRepos(ctx context.Context) ([]dashboard.RepoRef, error
 				continue
 			}
 			repos = append(repos, repoRef(r))
-		}
-		if resp.NextPage == 0 {
-			break
-		}
-		opt.Page = resp.NextPage
-	}
-
-	return repos, nil
-}
-
-// listPublicRepos returns every public repository username owns on this
-// instance, with no authentication at all.
-func (c *Client) listPublicRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
-	c = c.withContext(ctx)
-	var repos []dashboard.RepoRef
-	opt := gitea.ListReposOptions{PageSize: pageLimit}
-	path := fmt.Sprintf("/users/%s/repos", c.username)
-
-	for {
-		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.sdk.ListUserRepos(c.username, opt)
-		if err != nil {
-			return partialList(repos, opt.Page, c.forgejoError(ctx, http.MethodGet, path, resp, err))
-		}
-		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
-		for _, r := range batch {
-			if r.Archived || r.Fork || r.Mirror {
-				continue
-			}
-			ref := repoRef(r)
-			// No credential was sent, so the permissions Forgejo reports are
-			// the anonymous caller's (every flag false), not the user's role.
-			ref.WebhookNeedsToken = true
-			repos = append(repos, ref)
 		}
 		if resp.NextPage == 0 {
 			break

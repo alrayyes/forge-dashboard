@@ -41,7 +41,7 @@ func TestFetchMainBranch_ReadsTheDefaultBranchOfOneRepo(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	row, err := github.NewClient("test-token", "", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
+	row, err := github.NewClient("test-token", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	assert.Equal(t, "alrayyes", asked["owner"])
@@ -63,7 +63,7 @@ func TestFetchMainBranch_AnUnknownRepositoryIsAnError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := github.NewClient("test-token", "", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "gone", "alrayyes/gone")
+	_, err := github.NewClient("test-token", srv.URL).FetchMainBranch(t.Context(), "alrayyes", "gone", "alrayyes/gone")
 
 	require.Error(t, err)
 }

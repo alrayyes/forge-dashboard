@@ -75,7 +75,7 @@ func TestFetch_DependabotBranchWithAnotherAuthorsCommit_IsEditedByOthers(t *test
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			result := github.NewClient("test-token", "", editedBranchServer(t, tc.author, tc.total, tc.commits...).URL).Fetch(t.Context())
+			result := github.NewClient("test-token", editedBranchServer(t, tc.author, tc.total, tc.commits...).URL).Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
 			assert.Equal(t, tc.want, result.PullRequests[0].EditedByOthers)

@@ -33,7 +33,7 @@ func TestRefreshRepo_ADeletedRepoLeavesTheForgeHealthAlone(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	agg := dashboard.NewAggregator([]dashboard.Source{github.NewClient("test-token", "", srv.URL)})
+	agg := dashboard.NewAggregator([]dashboard.Source{github.NewClient("test-token", srv.URL)})
 	agg.Refresh(t.Context())
 
 	agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "alrayyes", "a", "alrayyes/a")

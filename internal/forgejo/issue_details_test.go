@@ -71,7 +71,7 @@ func TestGetIssueDetails_ReadsDescriptionCommentsAndReactions(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "The page loses its place.", got.Description.Text)
@@ -104,7 +104,7 @@ func TestGetIssueDetails_ReportsAClosedIssueAsClosed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.IssueStateClosed, got.State)
@@ -122,7 +122,7 @@ func TestGetIssueDetails_AMissingIssueIsANotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -155,7 +155,7 @@ func TestGetIssueDetails_SaysWhetherTheNumberIsAPullRequest(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+			got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got.Kind)
@@ -195,7 +195,7 @@ func TestGetIssueDetails_APullRequestCarriesTheFactsItsHeaderNeeds(t *testing.T)
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
-			got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+			got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			require.NotNil(t, got.PullRequest)
@@ -224,7 +224,7 @@ func TestGetIssueDetails_APullRequestWithNoPosterHasNoAuthor(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.PullRequest)
@@ -276,7 +276,7 @@ func TestGetIssueDetails_ReadsWhatReferToTheIssue(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 3, "comments and commits are not references")
@@ -322,7 +322,7 @@ func TestGetIssueDetails_AMergedPullRequestThatSaysRefsReferencesTheIssue(t *tes
 		})
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	relations := map[int]dashboard.ReferenceRelation{}
@@ -365,7 +365,7 @@ func TestGetIssueDetails_ATimelineErrorLeavesTheIssueWithoutReferences(t *testin
 			t.Parallel()
 			srv := issueWithTimeline(t, handler)
 
-			got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+			got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			assert.Equal(t, "Body.", got.Description.Text)
@@ -394,7 +394,7 @@ func TestGetIssueDetails_KeepsTheReferencesOfPagesReadBeforeAFailure(t *testing.
 				later(w, r)
 			})
 
-			got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+			got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 			require.NoError(t, err)
 			require.Len(t, got.References, 1)
@@ -415,7 +415,7 @@ func TestGetIssueDetails_ACancelledContextIsAnError(t *testing.T) {
 		writeJSON(t, w, []any{})
 	})
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(ctx, "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(ctx, "alrayyes", "a", 5)
 
 	require.ErrorIs(t, err, context.Canceled)
 }
@@ -432,7 +432,7 @@ func TestGetIssueDetails_ACancelAfterTheLastReadIsStillAnError(t *testing.T) {
 	srv := issueWithTimeline(t, func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
 	recorder := cancelOnRecord{endpointContains: "/timeline", cancel: cancel}
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "", recorder).GetIssueDetails(ctx, "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token", recorder).GetIssueDetails(ctx, "alrayyes", "a", 5)
 
 	require.ErrorIs(t, err, context.Canceled)
 }
@@ -467,7 +467,7 @@ func TestGetIssueDetails_KeepsTheReferencesOfEveryPageReadBeforeAFailure(t *test
 		}
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 2)
@@ -492,7 +492,7 @@ func TestGetIssueDetails_ACancelDuringALaterPageIsAnError(t *testing.T) {
 		writeJSON(t, w, []any{refEvent("pull_ref", "neutered", "alrayyes/a", 13, "open", false)})
 	})
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(ctx, "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(ctx, "alrayyes", "a", 5)
 
 	require.ErrorIs(t, err, context.Canceled)
 }
@@ -513,7 +513,7 @@ func TestGetIssueDetails_ReadsPastAShortTimelinePage(t *testing.T) {
 		}
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -539,7 +539,7 @@ func TestGetIssueDetails_IgnoresTimelineEventsThatAreNotReferences(t *testing.T)
 		writeJSON(t, w, append(events, refEvent("comment_ref", "neutered", "alrayyes/b", 30, "open", false)))
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -566,7 +566,7 @@ func TestGetIssueDetails_StopsReadingTheTimelineAtAnEmptyPage(t *testing.T) {
 		writeJSON(t, w, []any{})
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -592,7 +592,7 @@ func TestGetIssueDetails_StopsReadingTheTimelineAtTenPages(t *testing.T) {
 		writeJSON(t, w, events)
 	})
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.EqualValues(t, 10, pages.Load())
@@ -654,7 +654,7 @@ func TestGetIssueDetails_ReadsWhatTheIssueRefersTo(t *testing.T) {
 	}, &asked))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 3, "#404 is not there and is left out")
@@ -683,7 +683,7 @@ func TestGetIssueDetails_AnOpenPullRequestItNamesIsOpen(t *testing.T) {
 	}, &asked))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -698,7 +698,7 @@ func TestGetIssueDetails_NamingNothingAsksNothing(t *testing.T) {
 	srv := httptest.NewServer(outgoingMux(t, "Nothing to see.", nil, nil, &asked))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Empty(t, got.References)
@@ -718,7 +718,7 @@ func TestGetIssueDetails_AFailedLookupLeavesTheThread(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	assert.Equal(t, "See #9", got.Description.Text)
@@ -736,7 +736,7 @@ func TestGetIssueDetails_APullRequestListsWhatItCloses(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -753,7 +753,7 @@ func TestGetIssueDetails_AMissingItemDoesNotStopTheRest(t *testing.T) {
 	}, &asked))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -775,7 +775,7 @@ func TestGetIssueDetails_AForgeFailureKeepsWhatWasFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -802,7 +802,7 @@ func TestGetIssueDetails_TheTitleCountsForWhatItRefersTo(t *testing.T) {
 	titledSrv := httptest.NewServer(titled)
 	defer titledSrv.Close()
 
-	got, err := forgejo.NewClient(titledSrv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(titledSrv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -827,7 +827,7 @@ func TestGetIssueDetails_ALinkToAnItemOnTheInstanceIsNamed(t *testing.T) {
 	defer srv.Close()
 	base = srv.URL
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -844,7 +844,7 @@ func TestGetIssueDetails_TheTargetsRepoIsTheForgesSpelling(t *testing.T) {
 	}, &asked))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
@@ -881,7 +881,7 @@ func TestGetIssueDetails_CountsAPullRequestsReviewCommentsOnLinesOfCode(t *testi
 	}))
 	defer srv.Close()
 
-	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	require.NoError(t, err)
 	require.NotNil(t, got.PullRequest)
@@ -899,7 +899,7 @@ func TestGetIssueDetails_FailsWhenAPullRequestsReviewsCannotBeRead(t *testing.T)
 	}))
 	defer srv.Close()
 
-	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+	_, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

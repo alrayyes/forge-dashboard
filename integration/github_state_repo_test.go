@@ -153,7 +153,7 @@ func TestGitHubState_MergeUsesAMethodTheRepoAllows(t *testing.T) {
 	if token == "" {
 		t.Skip("GITHUB_TOKEN not set")
 	}
-	client := github.NewClient(token, "", "")
+	client := github.NewClient(token, "")
 
 	cases := []struct {
 		name      string
@@ -229,7 +229,7 @@ func TestGitHubState_AutoMergeFollowsTheRepoSetting(t *testing.T) {
 	if token == "" {
 		t.Skip("GITHUB_TOKEN not set")
 	}
-	client := github.NewClient(token, "", "")
+	client := github.NewClient(token, "")
 	title := fmt.Sprintf("automerge-%d", time.Now().UnixNano())
 
 	settings := fixtureSettings{AllowMergeCommit: true, AllowSquashMerge: true, AllowRebaseMerge: true, AllowAutoMerge: true}

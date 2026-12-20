@@ -45,7 +45,7 @@ func TestListOpenIssues_CarriesTheMilestone(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 	issues, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
@@ -95,7 +95,7 @@ func TestListOpenIssues_AFailedClosedCountKeepsThePreviousOne(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := forgejo.NewClient(srv.URL, "test-token", "")
+	client := forgejo.NewClient(srv.URL, "test-token")
 
 	_, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
@@ -126,7 +126,7 @@ func TestListOpenIssues_AClosedCountNeverReadFallsBackToTheForgesOwn(t *testing.
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
 
 	require.NoError(t, err)
 	assert.Equal(t, 5, issues[0].Milestone.ClosedCount)

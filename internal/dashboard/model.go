@@ -472,9 +472,8 @@ type PullRequest struct {
 	// had already been merged into master through another route, leaving
 	// Merge silently a no-op with nothing in the UI explaining why).
 	// Deliberately conservative rather than
-	// nilable like AutoMergeEnabled: a source that can't tell (the
-	// unauthenticated GitHub REST fallback, or a Forgejo pull request
-	// whose Additions/Deletions/ChangedFiles came back nil) just leaves
+	// nilable like AutoMergeEnabled: a source that can't tell (a Forgejo
+	// pull request whose Additions/Deletions/ChangedFiles came back nil) just leaves
 	// this false, the same as a real non-empty diff — never a false
 	// positive that would hide Merge on a pull request that still has
 	// something to merge.
@@ -509,7 +508,7 @@ type PullRequest struct {
 	// AutoMergeAllowed is GitHub's per-viewer viewerCanEnableAutoMerge
 	// answer (#738): false when GitHub would refuse "Enable auto-merge",
 	// e.g. a stacked PR whose base branch has no protection rule. Nil when
-	// unknown (the REST fallback, Forgejo), so clients keep today's
+	// unknown (Forgejo), so clients keep today's
 	// behaviour rather than treating unknown as refused.
 	AutoMergeAllowed *bool `json:"autoMergeAllowed,omitempty"`
 	// MergeMethod is how this app's merge of this pull request will merge it.
@@ -679,7 +678,7 @@ var forgeErrorDetails = map[ForgeErrorKind]string{
 // generic fallback for ForgeErrorUnknown and any kind this map hasn't
 // been taught yet — never the underlying error's own text. The real
 // error is still logged server-side by each source (GenericSource.Fetch,
-// and the GitHub client's unreachableResult and fetchPublicViaREST) for
+// and the GitHub client's unreachableResult) for
 // whoever operates this instance; it just never reaches a client.
 func HumanizeForgeError(kind ForgeErrorKind) string {
 	if msg, ok := forgeErrorDetails[kind]; ok {
@@ -985,9 +984,7 @@ type Repo struct {
 	// GitHub requires ADMIN specifically (WRITE/MAINTAIN can push but
 	// still 404 on GET .../hooks, indistinguishable from the repo not
 	// existing, by GitHub's own design); Forgejo's equivalent is
-	// Permissions.Admin. False for every repo reached through an
-	// unauthenticated, username-only listing, since there's no
-	// credential to manage anything with. This is a point-in-time
+	// Permissions.Admin. This is a point-in-time
 	// snapshot from the same listing call HasWebhook comes from — a
 	// permission change since the last refresh can still make a
 	// following EnsureWebhook call fail despite this having said true.
@@ -997,16 +994,8 @@ type Repo struct {
 	// role: a GitHub App installation has no role of its own, so a repo it
 	// can't list hooks on is missing the App's Webhooks permission (or the
 	// repo isn't in the installation). The page uses it to say what to
-	// grant instead of telling the user to ask an owner. On Forgejo it means
-	// the server sent no permissions object for the repo, so the role is
-	// unknown rather than non-admin.
+	// grant instead of telling the user to ask an owner. Only GitHub sets it.
 	WebhookLockedByConnection bool `json:"webhookLockedByConnection,omitempty"`
-	// WebhookNeedsToken is set alongside a false CanManageWebhooks when no
-	// credential is saved for the forge: the repos came from a username-only
-	// listing, so the forge answered as an anonymous caller and the role it
-	// reports isn't the user's. The fix is saving a token, not asking an
-	// owner. Unset when a token is saved, whatever role it holds.
-	WebhookNeedsToken bool `json:"webhookNeedsToken,omitempty"`
 	// StaleSince is set when this refresh could not fetch some of the repo's
 	// pull requests or issues, and the ones shown are the last good ones,
 	// fetched at this time (#1194). Absent when the repo's data is current.

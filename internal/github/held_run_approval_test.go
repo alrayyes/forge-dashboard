@@ -58,7 +58,7 @@ func (a *approvableRun) client(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", "", srv.URL)
+	return github.NewClient("test-token", srv.URL)
 }
 
 func assertNotWaiting(t *testing.T, client *github.Client) {
@@ -167,7 +167,7 @@ func TestApproval_OnADefaultBranch_TheQueuedCheckRunDeliveryStopsTheWait(t *test
 		}
 		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
 	})
-	client := github.NewClient("test-token", "", srv.URL)
+	client := github.NewClient("test-token", srv.URL)
 	agg := dashboard.NewAggregator([]dashboard.Source{client})
 	before := client.Fetch(t.Context())
 	require.Len(t, before.MainBranches, 1)

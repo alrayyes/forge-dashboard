@@ -9,9 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Without a token a row counts the commit statuses beside the check runs, as
-// its checks list does.
-func TestFetch_NoToken_StatusesBesideCheckRuns(t *testing.T) {
+// The commit statuses count beside the check runs, as the checks list does.
+func TestReadStackMemberChecks_StatusesBesideCheckRuns(t *testing.T) {
 	t.Parallel()
 
 	passed := map[string]string{"status": "completed", "conclusion": "success"}
@@ -39,33 +38,33 @@ func TestFetch_NoToken_StatusesBesideCheckRuns(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			pr := restPullRequestWith(t, []map[string]string{tc.run}, "alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+			ci := restCommitCI(t, []map[string]string{tc.run}, func(w http.ResponseWriter, _ *http.Request) {
 				writeJSON(t, w, map[string]any{"state": tc.state, "total_count": tc.count})
 			})
 
-			assert.Equal(t, tc.expected, pr.CI)
+			assert.Equal(t, tc.expected, ci)
 		})
 	}
 }
 
 // A failed check run settles the row, so no request is spent on the statuses.
-func TestFetch_NoToken_FailedCheckRunSkipsTheStatusRead(t *testing.T) {
+func TestReadStackMemberChecks_FailedCheckRunSkipsTheStatusRead(t *testing.T) {
 	t.Parallel()
 
 	var reads atomic.Int32
-	pr := restPullRequestWith(t, []map[string]string{{"status": "completed", "conclusion": "failure"}}, "alrayyes/a",
+	ci := restCommitCI(t, []map[string]string{{"status": "completed", "conclusion": "failure"}},
 		func(w http.ResponseWriter, _ *http.Request) {
 			reads.Add(1)
 			writeJSON(t, w, map[string]any{"state": "success", "total_count": 1})
 		})
 
-	assert.Equal(t, dashboard.CIFailure, pr.CI)
+	assert.Equal(t, dashboard.CIFailure, ci)
 	assert.Zero(t, reads.Load())
 }
 
 // A status read GitHub refuses leaves what the check runs say. Passing runs
 // alone don't prove a commit passed, so those leave the row with no CI state.
-func TestFetch_NoToken_RefusedStatusRead(t *testing.T) {
+func TestReadStackMemberChecks_RefusedStatusRead(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -81,11 +80,11 @@ func TestFetch_NoToken_RefusedStatusRead(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			pr := restPullRequestWith(t, []map[string]string{tc.run}, "alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+			ci := restCommitCI(t, []map[string]string{tc.run}, func(w http.ResponseWriter, _ *http.Request) {
 				http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
 			})
 
-			assert.Equal(t, tc.expected, pr.CI)
+			assert.Equal(t, tc.expected, ci)
 		})
 	}
 }

@@ -58,7 +58,7 @@ func upToDateForgeWith(t *testing.T, behind bool, status int, rules []map[string
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return forgejo.NewClient(srv.URL, "test-token", "")
+	return forgejo.NewClient(srv.URL, "test-token")
 }
 
 func listOnly(t *testing.T, c *forgejo.Client) dashboard.PullRequest {
