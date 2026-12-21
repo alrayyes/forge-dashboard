@@ -170,6 +170,9 @@ test('entering an app by hand has copy buttons and a .pem chooser, and passes ax
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/settings.html#connections');
     const section = page.locator('.github-app');
+    await section
+      .getByRole('button', { name: 'Enter an existing app instead' })
+      .click();
     await expect(section.getByText('Permissions to set')).toBeVisible();
     await expectNoViolations(page);
 

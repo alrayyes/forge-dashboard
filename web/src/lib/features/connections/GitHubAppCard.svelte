@@ -450,7 +450,7 @@
 {/snippet}
 
 {#snippet guideLink()}
-  <p>
+  <p class="guide-link">
     <a href={GUIDE} target="_blank" rel="noopener">
       Setup guide (opens in a new tab)
     </a>
@@ -966,6 +966,11 @@
   }
   .app-form {
     margin-top: 12px;
+  }
+  /* A link on a line of its own is a target of its own: at least 24px. */
+  .guide-link a {
+    display: inline-block;
+    padding-block: 3px;
   }
   textarea {
     width: 100%;
