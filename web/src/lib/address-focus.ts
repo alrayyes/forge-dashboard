@@ -8,7 +8,10 @@
 // names the first drawn and enabled of: the Filters button, which only a phone
 // draws (the title box opens its suggestion list there when it takes focus,
 // #4360), the title box, the sort and group boxes (disabled over one row,
-// #3886), the age filters, then Clear filters.
+// #3886), the age filters, then Clear filters. Callers pass drawnFallback,
+// which skips a disabled control, so Clear filters (always drawn, disabled
+// with nothing picked) is the answer only when nothing before it can take
+// focus.
 export const ADDRESS_CANDIDATES = [
   'filters-button',
   'title-filter',

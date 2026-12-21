@@ -167,7 +167,10 @@ test('on a phone Sort and Group share a row and are 44px targets', async () => {
   expect(group.height).toBeGreaterThanOrEqual(44);
 });
 
-test('on a desktop an unfiltered bar leaves no empty result row', async () => {
+test('on a desktop an unfiltered bar draws its row, holding a disabled Clear filters (#6171)', async () => {
   await mount('pulls', 1280);
-  expect(find('#result-bar').getClientRects()).toHaveLength(0);
+  expect(find('#result-bar').getClientRects()).toHaveLength(1);
+  const clear = find('#clear-filters-button') as HTMLButtonElement;
+  expect(clear.disabled).toBe(true);
+  expect(clear.getClientRects()).toHaveLength(1);
 });
