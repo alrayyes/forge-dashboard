@@ -81,6 +81,15 @@ while IFS= read -r path; do
     docs/api/*)
       api=true prose=true
       ;;
+    # e2e-audit-csv.test.ts regenerates the CSV from the script and compares.
+    docs/e2e-audit/*)
+      web_checks=true prose=true
+      ;;
+    # The image build copies the pictures and the Help docs check reads them
+    # (scripts/check-help-docs.ts).
+    docs/pictures/*)
+      web=true prose=true
+      ;;
     docs/*/*)
       prose=true
       ;;
@@ -89,7 +98,20 @@ while IFS= read -r path; do
     docs/*.md)
       web=true prose=true
       ;;
-    docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .github/ltex/Dockerfile | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
+    # The image build copies the changelog (scripts/changelog-json.ts reads it
+    # for the web build), and the notices go into the image and the archives.
+    CHANGELOG.md)
+      web=true prose=true
+      ;;
+    THIRD-PARTY-NOTICES.md)
+      web=true release=true prose=true
+      ;;
+    # Unit tests read these: formatters.test.ts, lint-mechanics.test.ts and
+    # markdownlint-ignores.test.ts.
+    CONTRIBUTING.md | .prettierrc.json | .markdownlint-cli2.yaml | .github/ltex/Dockerfile)
+      web_checks=true prose=true
+      ;;
+    docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .ltex.json | .markdownlint* | *.md)
       prose=true
       ;;
     package.json | bun.lock | bunfig.toml)
