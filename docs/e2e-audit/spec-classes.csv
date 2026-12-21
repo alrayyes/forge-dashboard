@@ -129,7 +129,7 @@ forge-odd-ids.spec.ts,2.394,6,0,C,,2.4
 forgejo-auto-merge.spec.ts,9.431,16,5,C,,6.5
 github-token-saved-hint.spec.ts,7.077,6,2,C,,4.7
 header-widths.spec.ts,9.434,15,3,C,,7.5
-help.spec.ts,19.651,11,9,A,,3.6
+help.spec.ts,19.651,15,11,A,,5.2
 hidden-attribute-phone.spec.ts,4.97,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.151,5,3,A,,6.5
 hide-pull-request.spec.ts,17.663,24,7,C,,12.5
@@ -331,8 +331,8 @@ row-rerun-primary.spec.ts,1.242,5,1,C,,1.0
 row-slot-table.spec.ts,,3,2,A,,0.0
 row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
-search-box-clear.spec.ts,19.427,6,5,A,,3.2
-search-single-row.spec.ts,18.43,8,4,A,,9.2
+search-box-clear.spec.ts,19.427,6,5,A,web/src/lib/help/search.test.ts,3.2
+search-single-row.spec.ts,18.43,8,4,A,web/src/lib/help/search.test.ts,9.2
 section-header.spec.ts,26.08,4,3,A,,6.5
 segment-single-choice.spec.ts,34.567,16,12,A,,8.6
 service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
