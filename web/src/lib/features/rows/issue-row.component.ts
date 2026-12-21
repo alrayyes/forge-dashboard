@@ -450,3 +450,59 @@ test('a long cross-repository blocker wraps inside the row on a phone', async ()
   expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
   expect(box?.right).toBeLessThanOrEqual(390);
 });
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 3600_000 - 60_000).toISOString();
+
+test("an outside contributor's issue nobody answered says how long it has waited", () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(3),
+    },
+  });
+
+  expect(
+    row
+      .querySelector('.attr-chip.outside')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim(),
+  ).toBe('Outside contributor · no reply for 3 days');
+});
+
+test('one day is said in the singular', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(1),
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.outside')?.textContent).toContain(
+    'no reply for 1 day',
+  );
+  expect(row.querySelector('.attr-chip.outside')?.textContent).not.toContain(
+    '1 days',
+  );
+});
+
+test('an issue I replied to last says nothing of waiting', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 4,
+      createdAt: daysAgo(30),
+      lastCommentAt: daysAgo(5),
+      lastCommentIsMe: true,
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.outside')?.textContent?.trim()).toBe(
+    'Outside contributor',
+  );
+});
