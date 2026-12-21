@@ -5983,11 +5983,11 @@ paths:
         Package versions a repository published, as its forge's webhook said:
         the type (npm, container, ...), the package's name, the version and a
         link to its page. A branch row shows a pill for each type whose version
-        matches the row's latest release tag. Only GitHub sends them so far, and
+        matches the row's latest release tag. GitHub and Forgejo send them, and
         only by webhook: the dashboard never reads a forge's package list, so a
         package published before the webhook was set up shows after the
-        repository's next release. A container image is listed by its tag, never
-        its digest. Newest first, and the newest 20 versions of each package are
+        repository's next release. A version a forge says was deleted is
+        dropped. A container image is listed by its tag, never its digest. Newest first, and the newest 20 versions of each package are
         kept.
 
         A signed-in browser session only: a personal API token is refused with

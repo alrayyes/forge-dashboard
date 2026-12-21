@@ -140,6 +140,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"release.deleted":                                    ignored,
 		"release.published":                                  ignored,
 		"release.updated":                                    ignored,
+		"package.created":                                    "translated package",
+		"package.deleted":                                    "translated package",
 	}
 
 	assert.Equal(t, want, declared())
@@ -238,6 +240,8 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 func translatedSubject(h dashboard.EventHandling) string {
 	has := func(kind dashboard.FactKind) bool { return slices.Contains(h.Reaches, kind) }
 	switch {
+	case h.Event == "package":
+		return `"package":{"type":"npm","name":"p","version":"1"}`
 	case h.Event == "fork":
 		return `"forkee":{"name":"r","full_name":"o/r","owner":{"login":"o"},"forks_count":1}`
 	case has(dashboard.FactPush):
@@ -251,4 +255,50 @@ func translatedSubject(h dashboard.EventHandling) string {
 	}
 
 	return `"pull_request":{"number":1,"merged":false}`
+}
+
+// A package delivery has no repository key: it names the repository inside the
+// package, and a delivery is routed by that.
+func TestReadDelivery_APackageNamesItsRepositoryInsideThePackage(t *testing.T) {
+	t.Parallel()
+
+	d := read("package", "package", `{"action":"created","package":{"type":"npm","name":"portal","version":"1","repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"},"html_url":"https://forge.example/o/r"}}}`)
+
+	assert.Equal(t, []string{"o", "r", "o/r"}, []string{d.Owner, d.Name, d.FullName})
+	assert.Equal(t, "https://forge.example", d.Instance)
+	assert.Nil(t, d.Unknown)
+	assert.NotNil(t, d.Change)
+}
+
+// A body with a repository key of its own is never narrowed to the one inside
+// its package.
+func TestReadDelivery_APackageBodyWithARepositoryKeyKeepsIt(t *testing.T) {
+	t.Parallel()
+
+	d := read("package", "package", `{"action":"created",`+repoKey+`,"package":{"type":"npm","name":"p","version":"1","repository":{"name":"x","full_name":"o/x","owner":{"login":"o"}}}}`)
+
+	assert.Equal(t, "o/r", d.FullName)
+}
+
+// Forgejo's PackagePayload writes the repository key with no omitempty and
+// notifyPackage never sets it, so a real delivery carries "repository": null
+// (and "organization": null), with the repository inside the package.
+func TestReadDelivery_APackageWithANullRepositoryKeyIsRoutedByItsPackage(t *testing.T) {
+	t.Parallel()
+
+	d := read("package", "package", `{"action":"created","repository":null,"organization":null,"sender":{"login":"u"},`+
+		`"package":{"type":"npm","name":"portal","version":"1","repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"},"html_url":"https://forge.example/o/r"}}}`)
+
+	assert.Equal(t, []string{"o", "r", "o/r"}, []string{d.Owner, d.Name, d.FullName})
+	assert.Equal(t, "https://forge.example", d.Instance)
+	require.NotNil(t, d.Change)
+	assert.NotNil(t, d.Change.Package)
+}
+
+func TestReadDelivery_ANullRepositoryKeyWithNoPackageNamesNothing(t *testing.T) {
+	t.Parallel()
+
+	d := read("push", "push", `{"repository":null}`)
+
+	assert.Empty(t, d.FullName)
 }

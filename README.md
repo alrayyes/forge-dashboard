@@ -209,11 +209,12 @@ pull request state, so the app needs the server to be reachable.
   **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
   permissions for the first two. Nothing of a key is stored. See
   [Review new access](docs/review-new-access.md).
-- **Optional: package pills.** A GitHub repo's row shows a small pill beside its
+- **Optional: package pills.** A repo's row shows a small pill beside its
   release tag for each kind of package (npm, container, …) published for that
-  version, linked to the package. These come from GitHub's webhook and need the
-  **`Packages`** event ticked; there is no extra permission. A package
-  published before the webhook was set up shows after the next release. See
+  version, linked to the package. These come from the webhook, on GitHub and on
+  Forgejo, and need the **`Packages`** event ticked on GitHub; there is no
+  extra permission. A package published before the webhook was set up shows
+  after the next release. See
   [Read the package pill](docs/read-the-package-pill.md).
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and

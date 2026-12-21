@@ -10,9 +10,11 @@ that version: npm, container and so on. Press it to open the package.
 
 ## What it needs
 
-The pills come from GitHub's webhook, so tick the **Packages** event. There is
-no extra permission. A package published before the webhook was set up shows
-after the next release. Forgejo repos show no pill yet.
+The pills come from the webhook of either forge. On GitHub, tick **Packages** in
+the event list. On Forgejo the dashboard adds **Package** for you. There is no
+extra permission. A package published before the webhook was set up shows after
+the next release. On Forgejo a package that no repository holds has no pill, and
+a deleted one loses it.
 
 See [Which events the webhook listens
 for](which-events-the-webhook-listens-for.md).

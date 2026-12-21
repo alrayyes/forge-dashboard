@@ -54,11 +54,13 @@ type webhookBody struct {
 	Ref    string `json:"ref"`
 	// RefType and PusherType are set on the delivery of a deleted branch or
 	// tag, which has no Before or After (modules/structs/hook.go DeletePayload).
-	RefType     string          `json:"ref_type"`
-	PusherType  string          `json:"pusher_type"`
-	Before      string          `json:"before"`
-	After       string          `json:"after"`
-	Release     *webhookRelease `json:"release"`
+	RefType    string          `json:"ref_type"`
+	PusherType string          `json:"pusher_type"`
+	Before     string          `json:"before"`
+	After      string          `json:"after"`
+	Release    *webhookRelease `json:"release"`
+	// Package is a package delivery's package.
+	Package     *webhookPackage `json:"package"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
@@ -105,6 +107,17 @@ func (p *webhookBody) movesRef() bool {
 	return p.Ref != "" && (pushed || deleted)
 }
 
+// adoptPackageRepository takes the repository a package delivery names inside
+// its package, which has no repository key of its own. A body that has one is
+// never narrowed to another repository.
+func (p *webhookBody) adoptPackageRepository() {
+	if p.Repository.FullName != "" || p.Package == nil || p.Package.Repository == nil {
+		return
+	}
+	p.Repository.FullName = p.Package.Repository.FullName
+	p.Repository.DefaultBranch = p.Package.Repository.DefaultBranch
+}
+
 func (p *webhookBody) pullRequestNumber() int {
 	if p.PullRequest == nil {
 		return 0
@@ -129,7 +142,11 @@ func (p *webhookBody) issueNumber() int {
 // signature covers the body, not the event header.
 func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	var p webhookBody
-	if err := json.Unmarshal(body, &p); err != nil || p.Repository.FullName == "" {
+	if err := json.Unmarshal(body, &p); err != nil {
+		return dashboard.RepoChange{}, false
+	}
+	p.adoptPackageRepository()
+	if p.Repository.FullName == "" {
 		return dashboard.RepoChange{}, false
 	}
 	if p.Forkee != nil {
@@ -142,6 +159,8 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Release != nil:
 		c.Release = p.Release.delivery(p.Action)
 
+		return c, true
+	case p.addPackage(&c):
 		return c, true
 	case p.movesRef():
 		if branch, ok := strings.CutPrefix(p.Ref, "refs/heads/"); ok {

@@ -57,6 +57,9 @@ type payloadRepository struct {
 // readRepository is the repository the body names, all empty unless it names it
 // in full. A ping may name none.
 //
+// A package delivery has none either and names the repository at
+// package.repository (modules/structs/package.go).
+//
 // An Actions run delivery has no repository key of its own: it names the
 // repository at run.repository, beside prior_status (Forgejo's ActionPayload,
 // modules/structs/hook.go). The run's is read only from a body shaped like
@@ -94,6 +97,9 @@ func readPayloadRepository(body []byte) (payloadRepository, bool) {
 		Forkee      json.RawMessage `json:"forkee"`
 		PriorStatus string          `json:"prior_status"`
 		Run         json.RawMessage `json:"run"`
+		Package     *struct {
+			Repository json.RawMessage `json:"repository"`
+		} `json:"package"`
 	}
 	if err := json.Unmarshal(body, &p); err != nil {
 		return payloadRepository{}, false
@@ -112,6 +118,12 @@ func readPayloadRepository(body []byte) (payloadRepository, bool) {
 			return payloadRepository{}, false
 		}
 		raw = run.Repository
+	}
+	// A package delivery has no repository key either: its package names the
+	// repository that holds it.
+	// Forgejo writes the missing repository as null, which is as absent.
+	if (raw == nil || string(raw) == "null") && p.Package != nil {
+		raw = p.Package.Repository
 	}
 	var r payloadRepository
 	if err := json.Unmarshal(raw, &r); err != nil {

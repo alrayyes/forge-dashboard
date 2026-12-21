@@ -41,6 +41,9 @@ type RepoChange struct {
 	// Package is a package version a delivery says was published. Nil for any
 	// other delivery.
 	Package *PublishedPackage
+	// PackageGone is true when Package was deleted rather than published, so
+	// the store drops that version.
+	PackageGone bool
 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
