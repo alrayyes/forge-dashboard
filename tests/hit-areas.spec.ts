@@ -95,6 +95,10 @@ function sweepInPage([target, overlap, within]: readonly [
 
   for (const el of scope.querySelectorAll(CONTROLS)) {
     if (inProse(el)) continue;
+    // A day column in a chart is as wide as its share of the card: thirty or
+    // ninety of them cannot each be a target. Previous day and Next day are the
+    // touch-sized way to pick a day.
+    if (el.matches('.bl-col')) continue;
     // A disabled checkbox or radio shows a state (a Markdown task list), it
     // is not something to hit.
     if (

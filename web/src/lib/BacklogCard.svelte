@@ -459,6 +459,13 @@
     line-height: 1;
     cursor: pointer;
   }
+  /* A thumb needs more than a pointer does. */
+  @media (max-width: 760px) {
+    .bl-step {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .bl-step:disabled {
     opacity: 0.4;
     cursor: default;
