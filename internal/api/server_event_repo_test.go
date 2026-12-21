@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -145,7 +146,13 @@ func TestServerEvents_ARequestNamesTheRepositoryItIsAbout(t *testing.T) {
 
 				return err == nil && len(got) == 1
 			}, pollBudget, 10*time.Millisecond)
-			assert.Equal(t, tc.want, got[0].Attrs)
+			// The reason a refusal gave is covered in server_event_response_test.go.
+			attrs := maps.Clone(got[0].Attrs)
+			maps.DeleteFunc(attrs, func(k, _ string) bool { return strings.HasPrefix(k, "response_") })
+			if len(attrs) == 0 {
+				attrs = nil
+			}
+			assert.Equal(t, tc.want, attrs)
 		})
 	}
 }

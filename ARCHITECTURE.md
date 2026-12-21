@@ -641,8 +641,13 @@ One Go binary serves all of it. `web/` builds to static files that
 owner can read what happened around a slow or refused moment. The access log
 middleware records each request as one event: the route pattern (never the path
 or query), the method (anything unusual folds into `OTHER`), status, duration
-and the signed-in account or `anonymous`. No header, address, token or body is
-stored. Of what a signed-in request named, the event keeps the forge, the
+and the signed-in account or `anonymous`. No header, address, token or request
+body is stored. A request that ended 4xx or 5xx with a JSON error body keeps
+that body's `error` and `code` as the `response_message` and
+`response_code` attributes. Only the first 4 KiB of the body is read, the text
+is masked as a log line is, control characters become a space and each value is
+cut to 200 bytes. A body that isn't a JSON object, or is longer, keeps nothing.
+Of what a signed-in request named, the event keeps the forge, the
 repository (only a value shaped like `owner/repo`) and, on a pull request or
 issue route, the number. They are read from the query, the path or the first 64
 KiB of the body, and never from an MCP call. Successful page and static-file

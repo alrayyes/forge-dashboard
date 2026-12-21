@@ -7308,6 +7308,12 @@ components:
             forge, repo, number, head, mergeStatus and ci.
             An `auth` event is about the step of signing in or setup, such as
             `sign_in`.
+            A `request` event that ended 4xx or 5xx with a JSON error body
+            keeps the body's `error` and `code` in `attrs` as
+            `response_message` and `response_code`, masked like a log line,
+            with control characters replaced by a space and each cut to 200
+            bytes. An event with no such body, as a 2xx or an older event,
+            has neither.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }
