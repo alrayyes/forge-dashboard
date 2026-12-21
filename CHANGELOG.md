@@ -1,5 +1,25 @@
 # Changelog
 
+## [23.2.0](https://github.com/alrayyes/forge-dashboard/compare/v23.1.0...v23.2.0) (2026-12-21)
+
+
+### Features
+
+* alert on new deploy keys, collaborators and public repositories ([#8164](https://github.com/alrayyes/forge-dashboard/issues/8164)) ([06d6fb3](https://github.com/alrayyes/forge-dashboard/commit/06d6fb312c3095fcbf83b5f582465a50f4cbd7db))
+* show held check facts at once on a cold main-branch open ([#8161](https://github.com/alrayyes/forge-dashboard/issues/8161)) ([b596080](https://github.com/alrayyes/forge-dashboard/commit/b5960807a3bef9dbaf9dfeac49bf5e5b9c2ebe7b))
+* show held check facts at once on a cold pull request open ([#8171](https://github.com/alrayyes/forge-dashboard/issues/8171)) ([3d271ff](https://github.com/alrayyes/forge-dashboard/commit/3d271ffdfb15437f443442601e9a2ae7410994e6))
+* show where a repository is deployed on the Branches page ([#8163](https://github.com/alrayyes/forge-dashboard/issues/8163)) ([af721ef](https://github.com/alrayyes/forge-dashboard/commit/af721efe09ed56670a390e2ed0b6fd11d8287d9a))
+* **web:** copy buttons, settings list and .pem chooser for entering an app ([#8165](https://github.com/alrayyes/forge-dashboard/issues/8165)) ([5b87613](https://github.com/alrayyes/forge-dashboard/commit/5b8761315bd0de4fac24ed600a6ee0c1cc5649b2))
+* **web:** hide the Forgejo instance URL once Forgejo is connected ([#8158](https://github.com/alrayyes/forge-dashboard/issues/8158)) ([1d4f867](https://github.com/alrayyes/forge-dashboard/commit/1d4f8679b1d4fd0559e5696d02aad9c0f1d6f6f1))
+* **web:** show the outside contributor chip in the pull request and issue dialogs ([#8137](https://github.com/alrayyes/forge-dashboard/issues/8137)) ([015a6e1](https://github.com/alrayyes/forge-dashboard/commit/015a6e156daac416c95fe4b9bb9bdbb24ef95678))
+
+
+### Bug Fixes
+
+* stop pointing error copy at a token in Settings ([#8157](https://github.com/alrayyes/forge-dashboard/issues/8157)) ([bf31ddd](https://github.com/alrayyes/forge-dashboard/commit/bf31ddd629e1a87101148cad5d5bb01c95007669))
+* **web:** space the Open pill from the CI pills and label its menu as a state change ([#8162](https://github.com/alrayyes/forge-dashboard/issues/8162)) ([7469f8e](https://github.com/alrayyes/forge-dashboard/commit/7469f8eea9f2d621c6504fa30c1c93bf3fe1e062))
+* **web:** stop the GitHub App card saying Save saves token fields ([#8152](https://github.com/alrayyes/forge-dashboard/issues/8152)) ([0437389](https://github.com/alrayyes/forge-dashboard/commit/043738975d72952a33a64154070b2bef150bcfd4))
+
 ## [23.1.0](https://github.com/alrayyes/forge-dashboard/compare/v23.0.0...v23.1.0) (2026-12-21)
 
 
