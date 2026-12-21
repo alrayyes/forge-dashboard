@@ -66,11 +66,30 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+const failing = () =>
+  check('test', {
+    conclusion: 'failure',
+    jobId: 21,
+    excerptUrl: '/api/v1/excerpt/21',
+  });
+
+// The excerpt reads the page made, so a test can say none was made yet.
+let excerptReads = 0;
+
 async function openPartial() {
-  const feed = mockFeed(() => ({
-    checks: [check('test', { conclusion: 'failure' }), check('lint')],
-    partial: true,
-  }));
+  excerptReads = 0;
+  const feed = mockFeed(
+    () => ({ checks: [failing(), check('lint')], partial: true }),
+    [
+      {
+        match: /\/api\/v1\/excerpt\//,
+        body: { text: 'log line' },
+        onCall: () => {
+          excerptReads += 1;
+        },
+      },
+    ],
+  );
   restore = feed;
   const screen = await render(PipelineDialog);
   screen.component.open(target);
@@ -97,6 +116,18 @@ test('the announcer says the list is a start, and again when it is whole', async
   await expect.poll(live).toContain('Updates live');
   expect(live()).not.toContain('Still loading');
   await expect.poll(announced).toContain('Full list loaded');
+});
+
+test('no excerpt is asked for while the list is partial, and one is once it is whole', async () => {
+  const feed = await openPartial();
+  // The reads start from the list's arrival, so a beat is time enough for a
+  // wrongly asked one to land.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(excerptReads).toBe(0);
+
+  feed.send(subject, { checks: [failing(), check('lint')] });
+
+  await expect.poll(() => excerptReads).toBe(1);
 });
 
 test('the complete list takes the marker away without moving the header', async () => {
