@@ -60,7 +60,8 @@ after the words, as text for a screen reader.
   /* A label name has no length limit. A label chip in a details dialog wraps
      its text inside its container at every width rather than running out of
      it (#3403). */
-  :global(.attr-chip.label) {
+  :global(.attr-chip.label),
+  :global(.attr-chip.blocked-by) {
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;

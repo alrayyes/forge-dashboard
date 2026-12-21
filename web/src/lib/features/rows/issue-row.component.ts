@@ -1,5 +1,6 @@
 import { flushSync, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { domSafeId } from '#lib/data/pull-key.js';
 import {
   type LinkedPullRequest,
@@ -425,4 +426,27 @@ test('an issue nothing blocks draws no blocked chip', () => {
   const { row } = draw();
 
   expect(row.querySelector('.attr-chip.blocked-by')).toBeNull();
+});
+
+test('a long cross-repository blocker wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      blockedBy: {
+        open: 3,
+        blockers: [
+          { repo: 'demo-owner/a-very-long-repository-name', number: 9 },
+        ],
+      },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.blocked-by');
+  const box = chip?.getBoundingClientRect();
+
+  expect(chip?.textContent?.trim()).toBe(
+    'Blocked by demo-owner/a-very-long-repository-name#9 and 2 more',
+  );
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(box?.right).toBeLessThanOrEqual(390);
 });
