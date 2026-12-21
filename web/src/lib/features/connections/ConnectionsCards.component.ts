@@ -96,17 +96,54 @@ test('flags a field the server refused and shows the refusal', async () => {
   await expect.element(page.getByText('Not a URL')).toBeVisible();
 });
 
-test('locks the instance URL while Forgejo sign-in is connected', async () => {
-  await render(ConnectionsCards, {
+async function expectNoAxeViolations(node: Element) {
+  const result = await axe.run(node, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations).toEqual([]);
+}
+
+test('hides the instance URL once Forgejo is connected', async () => {
+  const { container } = await render(ConnectionsCards, {
     ...base,
     savedSettings: { ...settings, forgejoOAuthConnected: true },
+    forgejoUrl: 'https://git.example.com',
   });
   await expect
     .element(page.getByLabelText('Instance URL'))
-    .toHaveAttribute('readonly');
+    .not.toBeInTheDocument();
   await expect
     .element(page.getByText('Disconnect to use a different instance.'))
+    .not.toBeInTheDocument();
+  await expectNoAxeViolations(container);
+});
+
+test('keeps the instance URL editable while Forgejo is not connected', async () => {
+  const { container } = await render(ConnectionsCards, {
+    ...base,
+    savedSettings: settings,
+  });
+  const url = page.getByLabelText('Instance URL');
+  await expect.element(url).toBeVisible();
+  await expect.element(url).not.toHaveAttribute('readonly');
+  await expect
+    .element(page.getByText('The address of your Forgejo instance.'))
     .toBeVisible();
+  await expectNoAxeViolations(container);
+});
+
+test('brings the instance URL back, filled in, after a disconnect', async () => {
+  const { props, values } = bound({ forgejoUrl: 'https://git.example.com' });
+  props.savedSettings = { ...settings, forgejoOAuthConnected: true };
+  const screen = await render(ConnectionsCards, props);
+  await expect
+    .element(page.getByLabelText('Instance URL'))
+    .not.toBeInTheDocument();
+  await screen.rerender({ savedSettings: settings });
+  await expect
+    .element(page.getByLabelText('Instance URL'))
+    .toHaveValue('https://git.example.com');
+  expect(values.forgejoUrl).toBe('https://git.example.com');
 });
 
 test('names the hosts whose avatars are skipped', async () => {

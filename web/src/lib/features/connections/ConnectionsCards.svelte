@@ -113,36 +113,35 @@
       />
     </div>
   {/if}
-  <div class="field">
-    <label for="forgejo-url">Instance URL</label>
-    <input
-      id="forgejo-url"
-      name="forgejoUrl"
-      type="text"
-      autocomplete="off"
-      placeholder="https://git.example.com"
-      aria-invalid={fieldErrors.forgejoUrl ? "true" : undefined}
-      aria-describedby={skippedAvatarHostList.length
-        ? `${describedBy("forgejoUrl", "forgejo-url")} forgejo-avatar-skipped`
-        : describedBy("forgejoUrl", "forgejo-url")}
-      bind:value={forgejoUrl}
-      readonly={savedSettings?.forgejoOAuthConnected}
-    />
-    <p
-      class="pattern-error"
-      id="forgejo-url-error"
-      hidden={!fieldErrors.forgejoUrl}
-    >
-      {fieldErrors.forgejoUrl}
-    </p>
-    <p class="field-hint" id="forgejo-url-hint">
-      {#if savedSettings?.forgejoOAuthConnected}
-        Disconnect to use a different instance.
-      {:else}
+  <!-- The address lives in the "Connected as" line while connected; the value
+       stays in the form state, so Save sends it unchanged. -->
+  {#if !savedSettings?.forgejoOAuthConnected}
+    <div class="field">
+      <label for="forgejo-url">Instance URL</label>
+      <input
+        id="forgejo-url"
+        name="forgejoUrl"
+        type="text"
+        autocomplete="off"
+        placeholder="https://git.example.com"
+        aria-invalid={fieldErrors.forgejoUrl ? "true" : undefined}
+        aria-describedby={skippedAvatarHostList.length
+          ? `${describedBy("forgejoUrl", "forgejo-url")} forgejo-avatar-skipped`
+          : describedBy("forgejoUrl", "forgejo-url")}
+        bind:value={forgejoUrl}
+      />
+      <p
+        class="pattern-error"
+        id="forgejo-url-error"
+        hidden={!fieldErrors.forgejoUrl}
+      >
+        {fieldErrors.forgejoUrl}
+      </p>
+      <p class="field-hint" id="forgejo-url-hint">
         The address of your Forgejo instance.
-      {/if}
-    </p>
-  </div>
+      </p>
+    </div>
+  {/if}
   {#if skippedAvatarHostList.length}
     <p class="avatar-skipped" id="forgejo-avatar-skipped">
       <svg

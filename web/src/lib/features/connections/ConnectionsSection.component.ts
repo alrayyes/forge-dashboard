@@ -33,14 +33,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open(routes: MockRoute[], opts: { loaded?: boolean } = {}) {
+function open(
+  routes: MockRoute[],
+  opts: { loaded?: boolean; saved?: Schema<'SettingsResponse'> } = {},
+) {
   restore = mockFetch([{ match: /^\/api\/v1\/setup/, status: 503 }, ...routes]);
   const reveal = vi.fn(async () => {});
   const form = new ConnectionsForm({
     loaded: () => opts.loaded ?? true,
     reveal,
   });
-  form.load(settings);
+  form.load(opts.saved ?? settings);
   return { form, reveal };
 }
 
@@ -107,6 +110,33 @@ test('Save sends the trimmed fields, then counts them as saved and says so', asy
   await expect
     .element(page.getByRole('button', { name: 'Save' }))
     .not.toBeInTheDocument();
+});
+
+test('Save with Forgejo connected and the field hidden sends the saved address unchanged', async () => {
+  const sent: string[] = [];
+  const { form } = open(
+    [
+      {
+        match: /^\/api\/v1\/settings/,
+        body: { ...settings, forgejoOAuthConnected: true },
+        onCall: (b) => sent.push(b),
+      },
+    ],
+    {
+      saved: {
+        ...settings,
+        forgejoOAuthConnected: true,
+      } as Schema<'SettingsResponse'>,
+    },
+  );
+  await show(form);
+  await expect
+    .element(page.getByLabelText('Instance URL'))
+    .not.toBeInTheDocument();
+  document.querySelector('form')?.requestSubmit();
+  await expect.element(page.getByText('Saved.')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(JSON.parse(sent[0]).forgejoUrl).toBe('https://forge.example');
 });
 
 test('a refused field is worded with its label, flagged, and its group opened', async () => {
@@ -184,4 +214,29 @@ test('a read that failed turns saving off and says why', async () => {
     .element(page.getByText('Settings could not be loaded.'))
     .toBeVisible();
   expect(form.statusKind).toBe('error');
+});
+
+test('a refusal held for the hidden address is gone when a disconnect brings the field back', async () => {
+  const { form } = open([], {
+    saved: {
+      ...settings,
+      forgejoOAuthConnected: true,
+    } as Schema<'SettingsResponse'>,
+  });
+  // The server refused the address, and the field was hidden when it did.
+  form.fieldErrors = { forgejoUrl: 'Instance URL must be a URL' };
+  await show(form);
+  await expect
+    .element(page.getByLabelText('Instance URL'))
+    .not.toBeInTheDocument();
+  await form.afterDisconnect('forgejo', {
+    kind: 'removed',
+    settings: settings as never,
+    revokeUnconfirmed: false,
+  });
+  await expect.element(byId('forgejo-url')).toBeVisible();
+  expect(form.fieldErrors.forgejoUrl).toBeUndefined();
+  await expect
+    .element(page.getByText('Instance URL must be a URL'))
+    .not.toBeInTheDocument();
 });

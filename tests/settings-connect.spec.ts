@@ -223,7 +223,7 @@ test('an app install started on Settings comes back to Settings from /setup', as
   ).toBeVisible();
 });
 
-test('signing in again to a connected Forgejo goes there and back, its address fixed', async ({
+test('signing in again to a connected Forgejo goes there and back, with no address to change', async ({
   page,
 }) => {
   let sent: unknown;
@@ -248,10 +248,10 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expect(
     page.getByText('Connected as octo-demo on git.example.com'),
   ).toBeVisible();
-  const address = page.getByRole('textbox', { name: 'Instance URL' });
-  await expect(address).toHaveValue('https://git.example.com');
-  await expect(address).not.toBeEditable();
-  await expect(address).toBeEnabled();
+  // The address is named by the card above, and there is nothing to edit.
+  await expect(page.getByRole('textbox', { name: 'Instance URL' })).toHaveCount(
+    0,
+  );
   await expectNoViolations(page);
 
   // Cancelled at the forge: the connection that was there is still shown.
@@ -629,14 +629,14 @@ test('a GitHub sign-in asks before it drops what is typed for Forgejo, 390px', a
   expect(sent).toEqual([]);
 });
 
-// The address is the one Connections field left, and it is read-only while an
-// account is linked, so a spec that needs an edit with a link in place sets it
-// through the DOM, as the form would see a value it was handed.
-async function typeAddress(page: Page, value: string) {
-  await page.locator('#forgejo-url').evaluate((input: HTMLInputElement, v) => {
-    input.value = v;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, value);
+// The address is the one Connections field left, and it is hidden while an
+// account is linked, so there is no edit to make and no Save button to press.
+// A Save can still start, as it does from the Enter key or a script, and the
+// form sends what it holds.
+async function submitSave(page: Page) {
+  await page
+    .locator('#settings-form')
+    .evaluate((form: HTMLFormElement) => form.requestSubmit());
 }
 
 async function seedForgejo(page: Page) {
@@ -780,7 +780,7 @@ test('disconnecting keeps the address, and the last forge opens /setup with the 
 
   await page.goto('/settings.html#connections');
   const address = page.getByRole('textbox', { name: 'Instance URL' });
-  await expect(address).toHaveValue('https://git.example.com');
+  await expect(address).toHaveCount(0);
   await disconnect('Forgejo');
 
   await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
@@ -962,17 +962,15 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   );
   await page.goto('/settings.html#connections');
   const typed = page.locator('#forgejo-url');
-  await typeAddress(page, 'https://typed.example.com');
+  await expect(typed).toHaveCount(0);
   await disconnect(page, 'Forgejo');
 
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
-  await expect(typed).toHaveValue('https://typed.example.com');
   await expect(page).toHaveURL(/\/settings\.html/);
 
-  const save = page.locator('#save-connections-button');
   const status = page.locator('#connections-status');
   offline = true;
-  await save.click();
+  await submitSave(page);
   await expect(status).toHaveText(
     'Could not check what is still saved, so nothing was saved. Try again.',
   );
@@ -982,13 +980,12 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   expect(removed.ok()).toBe(true);
   forgejo.linked = false;
   offline = false;
-  await save.click();
+  await submitSave(page);
   await expect(status).toHaveText(
     'What is saved for Forgejo changed on the server, so nothing was saved. Check the fields, then save.',
   );
-  // The address is the field the server removed, so the typed edit leaves the
-  // form and nothing is saved back.
-  await expect(typed).not.toHaveValue('https://typed.example.com');
+  // The address comes back as the server holds it, and nothing is saved back.
+  await expect(typed).toHaveValue('https://git.example.com');
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeHidden();
   await expectNoViolations(page);
   expect(
@@ -1026,7 +1023,7 @@ test('what one disconnect reads also reaches the other forge, so Save restores n
   );
   await page.goto('/settings.html#connections');
   const address = page.locator('#forgejo-url');
-  await expect(address).toHaveValue('https://git.example.com');
+  await expect(address).toHaveCount(0);
   await disconnect(page, 'Forgejo');
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
 
@@ -1091,11 +1088,8 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   // The reads after the disconnect are over, so the Save finds the change.
   await page.waitForLoadState('networkidle');
 
-  const save = page.locator('#save-connections-button');
   github = false;
-  // The Save button shows once a field has changed.
-  await typeAddress(page, 'https://typed.example.com');
-  await save.click();
+  await submitSave(page);
   await expect(page.locator('#connections-status')).toHaveText(
     'What is saved for GitHub changed on the server, so nothing was saved. Check the fields, then save.',
   );
@@ -1107,8 +1101,7 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   await disconnect(page, 'Forgejo');
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeVisible();
   ended = true;
-  await typeAddress(page, 'https://typed-again.example.com');
-  await save.click();
+  await submitSave(page);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -1145,8 +1138,7 @@ test('a revocation found by a Save goes to /setup with the last forge', async ({
   await page.waitForLoadState('networkidle');
 
   github = false;
-  await typeAddress(page, 'https://typed.example.com');
-  await page.locator('#save-connections-button').click();
+  await submitSave(page);
   await expect(page.locator('#connections-status')).toContainText(
     'What is saved for GitHub changed on the server',
   );
@@ -1157,8 +1149,9 @@ test('a revocation found by a Save goes to /setup with the last forge', async ({
 });
 
 // What the page holds beside the cards goes with the connection too: only the
-// real page has the form, its field errors and its two groups.
-test('after a disconnect the page forgets what it held about the forge', async ({
+// real page has the setup details it read. A refused address clearing on a
+// disconnect is pinned in ConnectionsSection.component.ts.
+test('after a disconnect the page reads the setup details again', async ({
   page,
 }) => {
   await page.clock.install();
@@ -1174,32 +1167,11 @@ test('after a disconnect the page forgets what it held about the forge', async (
         },
       }),
   );
-  // One Save is refused, naming a field, as the server would.
-  let refuse = true;
-  await page.route(
-    (url) => url.pathname === '/api/v1/settings',
-    (route) => {
-      if (route.request().method() !== 'PUT' || !refuse)
-        return route.fallback();
-      refuse = false;
-      return route.fulfill({
-        status: 400,
-        json: { error: 'forgejoUrl is refused', field: 'forgejoUrl' },
-      });
-    },
-  );
   await page.goto('/settings.html#connections');
-  // The address of a linked account is read-only, so the edit goes in through the DOM.
-  await typeAddress(page, 'https://typed.example.com');
-  await page.locator('#save-connections-button').click();
-  const refused = page.locator('#forgejo-url-error');
-  await expect(refused).toBeVisible();
-  await typeAddress(page, 'https://git.example.com');
 
   clientId = 'kept-client';
   await disconnect(page, 'Forgejo');
 
-  await expect(refused).toBeHidden();
   // The setup details were read again, or the old Client ID would be offered.
   await expect(card(page, 'Forgejo').getByLabel('Client ID')).toHaveValue(
     'kept-client',
@@ -1270,8 +1242,7 @@ test('a Save or a disconnect holds off the other disconnects', async ({
   });
   await expect(forgejo).toBeEnabled();
 
-  await typeAddress(page, 'https://typed.example.com');
-  await page.locator('#save-connections-button').click();
+  await submitSave(page);
   await expect(github).toBeDisabled();
   await expect(forgejo).toBeDisabled();
   // A second submit, however it comes, sends nothing while one is under way.
