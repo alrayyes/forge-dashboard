@@ -40,7 +40,7 @@ func handleInstallationShowPut(deps Deps) http.HandlerFunc {
 
 		found, err := deps.SettingsStore.SetInstallationHidden(r.Context(), id, !*req.ShowOnBoard)
 		if err != nil {
-			slog.Error("could not save an installation's board choice")
+			slog.Error("could not save an installation's board choice", "error", errorChain(err))
 			serverError(w, r, err, "could not save the installation")
 
 			return

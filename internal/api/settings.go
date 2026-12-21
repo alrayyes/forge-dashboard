@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -199,7 +200,12 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		summary, err := resolveSettingsSummary(r.Context(), deps)
 		if err != nil {
-			serverError(w, r, err, err.Error())
+			var failed settingsLoadError
+			if errors.As(err, &failed) {
+				err = failed.cause
+			}
+
+			serverError(w, r, err, errCouldNotLoadSettings.Error())
 
 			return
 		}
@@ -753,6 +759,21 @@ func linkedHosts(linked bool, hosts []string) []string {
 
 var errCouldNotLoadSettings = errors.New("could not load settings")
 
+// settingsLoadError answers with the fixed sentence, which is safe to show a
+// visitor or an MCP client, and keeps the store's error for the log.
+type settingsLoadError struct{ cause error }
+
+func (settingsLoadError) Error() string { return errCouldNotLoadSettings.Error() }
+
+func (e settingsLoadError) Unwrap() []error { return []error{errCouldNotLoadSettings, e.cause} }
+
+// couldNotLoadSettings logs cause, which the sentence it returns leaves out.
+func couldNotLoadSettings(cause error) error {
+	slog.Error("settings: could not load the saved settings", "error", errorChain(cause))
+
+	return settingsLoadError{cause: cause}
+}
+
 // resolveSettingsSummary reads u's saved settings without writing anything: no
 // webhook credentials are created, and the ones that exist are reduced to a
 // flag. A user with no saved row gets the zero settings. It is the one builder
@@ -760,33 +781,33 @@ var errCouldNotLoadSettings = errors.New("could not load settings")
 func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, error) {
 	creds, err := deps.SettingsStore.Get(ctx)
 	if err != nil && !errors.Is(err, settings.ErrNotFound) {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 	full := settingsResponseOf(creds, deps.githubAppInUse().Configured, ignoredTitleCounts(ctx, deps, creds.IgnoredTitles, deps.Service.Get()))
 	full.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, creds.ForgejoURL)
 	connected, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
 	if err != nil {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	githubConnected, err := deps.SettingsStore.HasOAuthToken(ctx, githubForge)
 	if err != nil {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	forgejoNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
 	if err != nil {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	githubNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
 	if err != nil {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	forgejoSignIn, githubSignIn, err := signInOptIns(ctx, deps)
 	if err != nil {
-		return SettingsSummary{}, errCouldNotLoadSettings
+		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	return SettingsSummary{

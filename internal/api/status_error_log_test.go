@@ -123,3 +123,54 @@ func TestAccessLog_AFailedInstallationWebhook_CarriesTheStoreError(t *testing.T)
 
 	assert.Contains(t, accessLineOf(t, logs.String()), "no such table: github_app_installations")
 }
+
+// A line the handlers write themselves has to say why too: the error is the
+// one thing a "could not ..." line exists to carry (#8174).
+func TestLog_TheGitHubAppReadFailure_SaysWhy(t *testing.T) {
+	for _, method := range []string{http.MethodGet} {
+		t.Run(method, func(t *testing.T) {
+			logs := withCapturedLogs(t, slog.LevelDebug)
+			srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0)
+			cookie, _, _ := registerViaRealCeremony(t, srv)
+			_, err := db.ExecContext(t.Context(), `DROP TABLE github_app`)
+			require.NoError(t, err)
+
+			resp := doJSON(t, method, srv.URL+appURL, "", cookie)
+			_ = resp.Body.Close()
+
+			require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+			assert.Contains(t, lineWith(t, logs.String(), "github app: could not read the saved app"), "no such table: github_app")
+		})
+	}
+}
+
+func TestLog_AnInstallationBoardChoiceThatCannotBeSaved_SaysWhy(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelDebug)
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	_, err := db.ExecContext(t.Context(), `DROP TABLE github_app_installations`)
+	require.NoError(t, err)
+
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings/installations/7", `{"showOnBoard":true}`, cookie)
+	_ = resp.Body.Close()
+
+	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+	assert.Contains(t, lineWith(t, logs.String(), "could not save an installation's board choice"), "no such table")
+}
+
+func TestSettingsSummary_WhenTheStoreFails_AnswersTheFixedSentenceAndLogsTheCause(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelDebug)
+	srv, _, _, _, db := newTestServerWithDatabase(t, noSources, false, 0)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	_, err := db.ExecContext(t.Context(), `DROP TABLE settings`)
+	require.NoError(t, err)
+
+	resp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/settings/summary", "", cookie)
+	body := readAll(t, resp)
+	_ = resp.Body.Close()
+
+	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+	assert.JSONEq(t, `{"error":"could not load settings"}`, body)
+	assert.Contains(t, lineWith(t, logs.String(), "settings: could not load the saved settings"), "no such table: settings")
+	assert.Contains(t, accessLineOf(t, logs.String()), "no such table: settings")
+}

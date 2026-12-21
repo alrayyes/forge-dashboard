@@ -212,7 +212,7 @@ func handleGitHubAppGet(deps Deps) http.HandlerFunc {
 
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
-			slog.Error("github app: could not read the saved app")
+			slog.Error("github app: could not read the saved app", "error", errorChain(err))
 			serverError(w, r, err, "could not read the saved GitHub App")
 
 			return
@@ -237,7 +237,7 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
-			slog.Error("github app: could not read the saved app")
+			slog.Error("github app: could not read the saved app", "error", errorChain(err))
 			serverError(w, r, err, "could not read the saved GitHub App")
 
 			return

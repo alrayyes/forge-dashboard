@@ -132,7 +132,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
-			slog.Error("github app: could not read the saved app")
+			slog.Error("github app: could not read the saved app", "error", errorChain(err))
 			serverError(w, r, err, messageApplyApp)
 
 			return
@@ -215,7 +215,7 @@ func setAppWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) bool
 	}
 
 	if err := deps.GitHubAppCreator.SetHookConfig(ctx, app.ID, app.PrivateKeyPEM, origin+githubWebhookPathStart+token, secret); err != nil {
-		slog.Warn("github app: could not set the webhook address on the app")
+		slog.Warn("github app: could not set the webhook address on the app", "error", errorChain(err))
 
 		return false
 	}
