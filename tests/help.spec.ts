@@ -232,6 +232,87 @@ test.describe('help', { tag: '@smoke' }, () => {
     });
   }
 
+  // Search (#6855). The records ship in the app, so the index is searched
+  // in the browser with the network gone.
+  test.describe('search', () => {
+    const box = (page: Page) =>
+      page.getByRole('textbox', { name: 'Search help' });
+    const results = (page: Page) => page.locator('#help-results');
+
+    async function open(page: Page) {
+      await page.goto('/help');
+      await page.waitForLoadState('networkidle');
+    }
+
+    test('takes "/", lists matching sections and opens the heading', async ({
+      page,
+    }) => {
+      await open(page);
+      // The key only works once the page has hydrated, so press until it does.
+      await expect(async () => {
+        await page.locator('body').press('/');
+        await expect(box(page)).toBeFocused({ timeout: 300 });
+      }).toPass();
+
+      await box(page).fill('rebase');
+      await expect(page.getByRole('status')).toHaveText(/\d+ pages? match/);
+      const link = results(page).locator('ul.sections a[href*="#"]').first();
+      await expect(link.locator('xpath=following::mark[1]')).toBeAttached();
+      const href = (await link.getAttribute('href')) ?? '';
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(href.replace('#', '#')));
+      await expect(page.locator(`#${href.split('#')[1]}`)).toBeInViewport();
+    });
+
+    test('works with the network gone', async ({ page, context }) => {
+      await open(page);
+      await context.setOffline(true);
+      await box(page).fill('passkey');
+      await expect(results(page).getByRole('link').first()).toBeVisible();
+      await expect(page.getByRole('status')).toHaveText(/\d+ pages? match/);
+    });
+
+    test('says nothing matched, and Browse all pages brings the index back', async ({
+      page,
+    }) => {
+      await open(page);
+      await box(page).fill('zebra');
+      await expect(page.getByRole('status')).toHaveText(
+        'Nothing matched “zebra”.',
+      );
+      await results(page)
+        .getByRole('link', { name: 'Browse all pages' })
+        .click();
+      await expect(box(page)).toHaveValue('');
+      await expect(
+        page.getByRole('link', { name: 'Sign in with a passkey' }),
+      ).toBeVisible();
+    });
+
+    for (const width of [1280, 768, 390]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        test(`is axe clean in each state, full width on a phone, at ${width}px, ${scheme}`, async ({
+          page,
+        }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.setViewportSize({ width, height: 844 });
+          await open(page);
+          for (const query of ['', 'rebase', 'zebra']) {
+            await box(page).fill(query);
+            if (query) await expect(page.getByRole('status')).not.toBeEmpty();
+            expect(await violations(page)).toEqual([]);
+            expect(await pageScrollsSideways(page)).toBe(false);
+          }
+          if (width === 390) {
+            const field = await box(page).boundingBox();
+            const card = await page.locator('.legal-body').boundingBox();
+            expect(field?.width).toBeGreaterThan((card?.width ?? 0) - 50);
+          }
+        });
+      }
+    }
+  });
+
   test.describe('a page with pictures', () => {
     const alt = 'Behind main label and Update button';
 
