@@ -50,7 +50,7 @@ says where a merge goes. The Audit log follows it too.
 - **Author:** left off when the author filter has exactly one author ticked.
 
 When a row has no repository name and no forge mark, the title takes their space
-on a screen wider than a phone. The other columns stay where they are.
+on a screen wider than a phone. Activity narrows when no row has an author.
 
 A field left off isn't lost. The filter that settled it still shows the pick, and
 a screen reader finds it there.

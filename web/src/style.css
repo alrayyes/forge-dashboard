@@ -1559,6 +1559,25 @@ html:has(section.board) {
   }
 }
 
+/* #5882: with the author left off (#5857) the Activity cell holds only the
+   dated line, so its track narrows to 112px, which holds the longest the board
+   words ("updated 999d ago" is 98px at a 16px root), and the title takes the
+   26px. In the shared grid the track belongs to
+   the list, so it narrows only when no row has an author; every row of a list
+   leaves the author out together, as the filter that decides it is the
+   list's. Its rem floor follows the root font size like --act's own. The
+   phone layout has no tracks and is left alone. */
+@media (width > 760px) {
+  .row:has(.activity > .author:empty) {
+    --act: max(112px, 7rem);
+  }
+  :is(#pr-rows, .hidden-rows):has(.row):not(
+    :has(.activity > .author:not(:empty))
+  ) {
+    --act: max(112px, 7rem);
+  }
+}
+
 /* #4502: from 1191px of list width (a 1280px window) a pull request row is
    one centred line. The status area holds three slots: the CI pill, the
    merge-state and comment pills (a Conflicting pill takes the same slot as the

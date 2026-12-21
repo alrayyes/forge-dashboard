@@ -183,7 +183,7 @@ const dialogEl = () => document.querySelector('dialog') as HTMLDialogElement;
 
 // A failed action is a note at the top of the body, in the notice's place
 // beside the status, not a line above the footer (#7283).
-for (const width of [390, 1280]) {
+for (const width of [390, 800]) {
   test(`a failure line sits above the description, not above the footer, at ${width}px`, async () => {
     await openWith(width, 701);
     const line = dialogEl().querySelector('.row-feedback') as HTMLElement;
@@ -198,6 +198,19 @@ for (const width of [390, 1280]) {
     );
   });
 }
+
+// On two columns (#6179) the note leads the right column, beside the
+// description and above the footer's buttons.
+test('a failure line leads the right column above the footer at 1280px', async () => {
+  await openWith(1280, 701);
+  const line = dialogEl().querySelector('.row-feedback') as HTMLElement;
+  await expect.element(line).toBeVisible();
+  const side = dialogEl().querySelector('.details-side-top') as HTMLElement;
+  const footer = dialogEl().querySelector('.details-footer') as HTMLElement;
+  const box = line.getBoundingClientRect();
+  expect(box.left).toBeGreaterThanOrEqual(side.getBoundingClientRect().left);
+  expect(box.bottom).toBeLessThan(footer.getBoundingClientRect().top);
+});
 
 test('a long description still grows the dialog on a desktop', async () => {
   await openWith(1280, 1000, 4000, null);

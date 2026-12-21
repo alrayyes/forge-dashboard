@@ -9,6 +9,7 @@ export { createBoardFooterCells } from './board-footer-cells.js';
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
 export { default as DetailsHeader } from './DetailsHeader.svelte';
+export { default as DetailsStatusPill } from './DetailsStatusPill.svelte';
 export { CLOSED_STATUS } from './dialog-values.js';
 export { createFollowing } from './following.js';
 export { STATE_WORDS } from './header.js';

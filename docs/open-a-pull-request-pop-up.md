@@ -3,9 +3,10 @@
 The pop-up shows the pull request's description, its comments and the thumbs up
 and thumbs down reactions on each. The repository and number at the top are one
 link to the item on GitHub (or Forgejo).
+From 900 pixels wide, status and footer sit in a right column.
 On the Releases page it shows the release notes in place of the description. A
-Dependabot or Renovate pull request opens the same pop-up, with its long
-generated description folded under **Generated description** until you press it.
+Dependabot or Renovate pull request folds its long generated description under
+**Generated description**.
 
 ## Actions in the footer
 
@@ -20,11 +21,11 @@ Closing is in the menu on the state pill, not the footer.
 - The **More actions** menu next to the X holds the rest: the other actions,
   **Hide this pull request** and **Hide for 7 days**. A Dependabot pull request
   keeps its Rebase and Recreate in the footer.
-- Escape first ends an armed confirm, and a second press closes the pop-up.
+- Escape ends an armed confirm. A second press closes the pop-up.
 
 The footer follows the pull request while it's open. If it has left the board,
-the footer says so and keeps only the link to the forge. Merging closes the
-pop-up. On a phone it's a full sheet.
+it says so and keeps only the link to the forge. Merging closes the pop-up. On a
+phone it's a full sheet.
 
 ## Open one from a link
 

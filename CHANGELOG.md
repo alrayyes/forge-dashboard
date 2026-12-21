@@ -1,5 +1,24 @@
 # Changelog
 
+## [22.6.0](https://github.com/alrayyes/forge-dashboard/compare/v22.5.0...v22.6.0) (2026-12-21)
+
+
+### Features
+
+* **web:** give the title the room of an emptied author column ([#8133](https://github.com/alrayyes/forge-dashboard/issues/8133)) ([b6eb5d0](https://github.com/alrayyes/forge-dashboard/commit/b6eb5d0d69155ce958bd36420feb91cc9c0492a6))
+
+## [22.5.0](https://github.com/alrayyes/forge-dashboard/compare/v22.4.1...v22.5.0) (2026-12-21)
+
+
+### Features
+
+* **web:** resolve a pull request effective CI in one module ([#8128](https://github.com/alrayyes/forge-dashboard/issues/8128)) ([52b16e5](https://github.com/alrayyes/forge-dashboard/commit/52b16e58e690d58699277d397f141d5d08734e52))
+
+
+### Bug Fixes
+
+* **api:** log a cached-probe miss on the details endpoints as info ([#8129](https://github.com/alrayyes/forge-dashboard/issues/8129)) ([ace7969](https://github.com/alrayyes/forge-dashboard/commit/ace7969f459a49e507e8f2f45cc665a2e551751f))
+
 ## [22.4.1](https://github.com/alrayyes/forge-dashboard/compare/v22.4.0...v22.4.1) (2026-12-21)
 
 
