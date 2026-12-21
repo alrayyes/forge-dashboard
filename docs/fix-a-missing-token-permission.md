@@ -8,8 +8,8 @@ rest are granted.
 ## What you see
 
 The row's failure line gives the forge's own sentence when it sent one. The
-fallback is `Missing permission — check your token in Settings.` An action
-locked this way has no Retry.
+fallback is `Missing permission — reconnect the account or check the App
+permissions in Settings.` An action locked this way has no Retry.
 
 The lock lasts as long as the failure line. Dismiss the line, or act on the row
 again, and the action is free again with no reload.

@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -291,4 +292,49 @@ test('the ⋯ button sits beside Close only when there are actions for it', () =
       'details-close',
     ),
   ).toBe(true);
+});
+
+const outsider = {
+  forge: 'github',
+  repo: 'acme/widgets',
+  url: 'https://github.com/acme/widgets/pull/7',
+};
+
+test("someone else's item is marked in the header, by the row's own rule", () => {
+  const { el } = draw({ target: { ...outsider, authorIsMe: false } });
+
+  expect(
+    el.querySelector('.details-meta .attr-chip.outside')?.textContent?.trim(),
+  ).toBe('Outside contributor');
+});
+
+test('a first contribution says so', () => {
+  const { el } = draw({
+    target: { ...outsider, authorIsMe: false, firstContribution: true },
+  });
+
+  expect(el.querySelector('.attr-chip.outside')?.textContent?.trim()).toBe(
+    'First-time contributor',
+  );
+});
+
+test('my own item and a bot carry no mark', () => {
+  const mine = draw({ target: { ...outsider, authorIsMe: true } });
+  const bot = draw({
+    target: { ...outsider, authorIsMe: false, authorIsBot: true },
+  });
+  const unknown = draw({ target: outsider });
+
+  expect(mine.el.querySelector('.attr-chip.outside')).toBeNull();
+  expect(bot.el.querySelector('.attr-chip.outside')).toBeNull();
+  expect(unknown.el.querySelector('.attr-chip.outside')).toBeNull();
+});
+
+test('the mark passes axe', async () => {
+  const { el } = draw({ target: { ...outsider, authorIsMe: false } });
+  const result = await axe.run(el.querySelector('.details-meta') as Element, {
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+  });
+
+  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });

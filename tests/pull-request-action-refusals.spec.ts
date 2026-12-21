@@ -455,14 +455,15 @@ for (const d of drivers) {
         await refuse(page, d, 403, {
           error: 'github: Forbidden',
           code: 'permission',
-          message: 'Missing permission — check your token in Settings.',
+          message:
+            'Missing permission — reconnect the account or check the App permissions in Settings.',
         });
         await page.goto(landing);
         const row = page.locator('#pr-rows .row').first();
 
         await d.act(row);
 
-        await expectLocked(d, row, [/token in Settings/]);
+        await expectLocked(d, row, [/App permissions in Settings/]);
         await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       });
     }

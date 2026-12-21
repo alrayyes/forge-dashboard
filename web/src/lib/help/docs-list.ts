@@ -352,6 +352,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-deployed-line',
+    title: 'Read the Deployed line',
+    description: 'Where a repo is deployed, and what a failed deploy shows.',
+    group: 'understand',
+  },
+  {
     slug: 'filter-the-branches-page',
     title: 'Filter the Branches page',
     description:
@@ -692,6 +698,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
     title: 'Main branches',
     replacedBy: [
       'read-the-branches-page',
+      'read-the-deployed-line',
       'filter-the-branches-page',
       'read-the-advisory-dialog',
       'check-advisories-on-forgejo',

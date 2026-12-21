@@ -546,7 +546,8 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
           body: JSON.stringify({
             error: 'Forbidden',
             code: 'permission',
-            message: 'Missing permission — check your token in Settings.',
+            message:
+              'Missing permission — reconnect the account or check the App permissions in Settings.',
           }),
         });
       }

@@ -751,6 +751,7 @@ func (g githubShared) apply(client *github.Client) {
 		client.ShareHeadChecksCache(g.heads)
 	}
 	client.SetOwnBot(g.ownBot, g.appInUse)
+	client.ReadDeployments()
 	if g.status != nil {
 		client.SetStatusChecker(g.status)
 	}

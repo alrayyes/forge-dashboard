@@ -74,10 +74,11 @@ func (f *Flow) IsLogin(state string) bool {
 
 // CheckIssuer says whether iss, the `iss` parameter on a callback (RFC 9207),
 // agrees with the authorization server the pending attempt for state was begun
-// with, and leaves the attempt pending. A callback with no `iss` passes: neither
-// GitHub nor Forgejo sends one today (docs/design/accounts.md), so only a value that is
-// there can be wrong. An attempt that names no instance passes too, because
-// GitHub's issuer isn't confirmed. An unknown state passes: the exchange refuses
+// with, and leaves the attempt pending. A callback with no `iss` passes: Forgejo
+// sends none, so only a value that is there can be wrong. An attempt that names
+// no instance, which is every GitHub attempt, passes too: GitHub sends the fixed
+// https://github.com/login/oauth, which has no instance to be compared to
+// (docs/design/accounts.md). An unknown state passes: the exchange refuses
 // it.
 func (f *Flow) CheckIssuer(state, iss string) bool {
 	if iss == "" {

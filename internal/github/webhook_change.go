@@ -138,6 +138,8 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.Ruleset.addTo(&c)
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		p.addPush(&c)
+	// Access events are told apart by their body keys: the signature covers
+	// the body, not the X-GitHub-Event header, so the header can't be trusted.
 	case p.addAccess(&c):
 	case p.addItem(&c):
 	case p.addRepositoryChange(&c, body), p.addCounts(&c):

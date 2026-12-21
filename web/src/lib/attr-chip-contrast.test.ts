@@ -31,9 +31,7 @@ const componentCss = (path: string) =>
     '$1',
   );
 
-const outsideCss = componentCss(
-  './features/rows/OutsideContributorChip.svelte',
-);
+const outsideCss = componentCss('./OutsideContributorChip.svelte');
 const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${outsideCss}\n${css}`;
 
 function block(source: string, selector: string): string {

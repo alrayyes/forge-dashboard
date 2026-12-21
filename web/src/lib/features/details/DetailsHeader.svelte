@@ -4,6 +4,8 @@
   // drew, who opened it, and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
+  import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
+  import type { Authorship } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
@@ -30,7 +32,7 @@
     statusInHeader = true,
     onClose,
   }: {
-    target: {
+    target: Authorship & {
       forge: string;
       repo: string;
       url: string;
@@ -145,6 +147,7 @@
           {/if}
         </p>
       {/if}
+      <OutsideContributorChip item={target} />
     </div>
     {#if target.status?.attributes.hasChildNodes()}
       <div

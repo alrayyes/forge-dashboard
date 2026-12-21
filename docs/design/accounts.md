@@ -613,30 +613,30 @@ and lands on the login page as `not_linked`, the same sentence as any other
 mismatch, and no session starts. A callback with no `iss` signs in as before:
 only a value that is there is checked.
 
-What is confirmed about each forge, and what isn't. **No real callback has
-been captured from either forge.** Everything below comes from documentation
-and source code, so treat it as likely, not proven:
+What each forge sends, read from real `forge_sign_in` events with the code
+`done` on 2026-12-21 (`attrs.issuer` holds the `iss` the callback carried):
 
-- **Forgejo: no `iss` on the authorization response, from the source.** Its
-  redirect is built from `state` and `code` only (`GenerateRedirectURI` in
-  `models/auth/oauth2.go`), its discovery document at
-  `/.well-known/openid-configuration` doesn't set
-  `authorization_response_iss_parameter_supported`, and its docs show a callback
-  of `?code=...&state=...`. If a version starts sending one, it would most likely
-  match the `issuer` in that document, the instance's address. Whether that has
-  a trailing slash is **unconfirmed**: Gitea and Forgejo build the issuer from
-  the instance's `AppURL` setting, which normally ends in a slash, and the
-  public instance read here showed none. The check accepts both forms.
-- **GitHub: no `iss`, from its documentation.** Its OAuth docs describe a
-  callback of `code` and `state` only. GitHub's issuer value is **unconfirmed**,
-  so the check does nothing for a GitHub sign-in: it won't refuse a value it
-  can't compare to anything known. The attempt's state still binds a GitHub
-  callback to the browser and forge that started it.
+- **Forgejo: no `iss`.** The event recorded `none`. The redirect is built from
+  `state` and `code` only (`GenerateRedirectURI` in `models/auth/oauth2.go`),
+  and its discovery document doesn't set
+  `authorization_response_iss_parameter_supported`, so a Forgejo sign-in is
+  never compared. If a later version starts sending one, it would most likely
+  match the `issuer` in that document, the instance's address. Whether that
+  has a trailing slash is unknown, because no Forgejo has sent one, so the
+  check accepts both forms.
+- **GitHub: `https://github.com/login/oauth`, with no trailing slash.** The
+  event recorded that value, so GitHub does send `iss`, whatever its OAuth
+  docs say. The check still does nothing for a GitHub sign-in: an attempt
+  begun with GitHub names no instance, and the received value is not the
+  address of any instance to compare it to. It is a fixed value for all of
+  GitHub. The attempt's state still binds a GitHub callback to the browser and
+  forge that started it.
 
-To confirm either, sign in with that forge and then read the `forge_sign_in`
-event with the code `done` in the audit log. Its `attrs.issuer` is the `iss`
-the callback carried, `none` when it carried none, or `other` when it wasn't a
-plain web address. Only trust a `done` event: it takes the owner's own sign-in.
+To read the value again, sign in with that forge and open the `forge_sign_in`
+event with the code `done` in the audit log. Its `attrs.issuer` is `none` when
+the callback carried no `iss`, `other` when it wasn't a plain web address, and
+the `iss` itself otherwise. Only trust a `done` event: it takes the owner's own
+sign-in.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each
