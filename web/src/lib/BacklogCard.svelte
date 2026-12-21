@@ -1,0 +1,615 @@
+<script lang="ts">
+  import { chartHover } from "#lib/chart-hover.js";
+  import { chartMotion } from "#lib/chart-motion.svelte.js";
+  import CountUp from "#lib/CountUp.svelte";
+  import FilterPill from "#lib/FilterPill.svelte";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import { effectiveZone } from "#lib/time.svelte.js";
+  import {
+    ageText,
+    axisTop,
+    backlog,
+    backlogHint,
+    dayLabel,
+    deltaText,
+  } from "#lib/backlog.js";
+  import {
+    CLOSE_PERIODS,
+    type ClosedIssue,
+    type ClosePeriod,
+  } from "#lib/time-to-close.js";
+
+  // The Backlog card on Insights (#7665): how many issues were open at the end
+  // of each of the last 7, 30 or 90 days, with what opened (up) and closed
+  // (down) from one zero line below it. The page reads the issues, applies its
+  // filters and owns the period, which Time to close shares; this works out
+  // (backlog.ts) and draws the answer. Its look comes from the page's card rules.
+  let {
+    read,
+    closed,
+    open,
+    filling,
+    windowDays,
+    unfilteredClosed,
+    unfilteredOpen,
+    period = $bindable(),
+    now,
+    showSkeleton,
+    view,
+  }: {
+    read: "loading" | "ready" | "failed";
+    // The closed and the open issues, after the page's filters.
+    closed: ClosedIssue[];
+    open: { createdAt: string }[];
+    filling: boolean;
+    windowDays: number;
+    // The same before the filters, to tell a quiet period from a narrowed one.
+    unfilteredClosed: ClosedIssue[];
+    unfilteredOpen: { createdAt: string }[];
+    period: ClosePeriod;
+    now: number;
+    showSkeleton: boolean;
+    // The page's filters, so a change of them is told from a live update.
+    view: string;
+  } = $props();
+
+  const result = $derived(backlog(closed, open, period, now, effectiveZone()));
+  const quiet = $derived(result.opened + result.closed === 0);
+  const narrowed = $derived(
+    quiet &&
+      (() => {
+        const all = backlog(
+          unfilteredClosed,
+          unfilteredOpen,
+          period,
+          now,
+          effectiveZone(),
+        );
+        return all.opened + all.closed > 0;
+      })(),
+  );
+  const delta = $derived(deltaText(result.openNow, result.openBefore, period));
+
+  // The day the figures are about: today until the buttons pick one, and
+  // again when the period changes. Pointing at a day, tapping it or moving to
+  // it with the arrow keys shows that day for as long as it is there, then the
+  // figures go back to the picked day.
+  let picked = $state<number | null>(null);
+  let shown = $state<string | null>(null);
+  $effect(() => {
+    void period;
+    picked = null;
+  });
+  const last = $derived(result.days.length - 1);
+  // The chart's rows, which change with the period and at midnight.
+  const slots = $derived(result.days.map((d) => d.key).join());
+  const chosen = $derived(Math.min(picked ?? last, last));
+  const shownAt = $derived(result.days.findIndex((d) => d.key === shown));
+  const selected = $derived(shownAt >= 0 ? shownAt : chosen);
+  const day = $derived(result.days[selected]);
+
+  const lineTop = $derived(axisTop(result.maxOpen));
+  const flowTop = $derived(axisTop(result.maxFlow));
+  const size = (count: number) => (count / flowTop) * 100;
+  // A point sits in the middle of its day's slot.
+  const xOf = (i: number) => ((i + 0.5) / result.days.length) * 100;
+  const yOf = (count: number) => 100 - (count / lineTop) * 100;
+  const stroke = $derived(
+    result.days
+      .map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)} ${yOf(d.open)}`)
+      .join(" "),
+  );
+  const area = $derived(`${stroke} L${xOf(last)} 100 L${xOf(0)} 100 Z`);
+
+  const motion = chartMotion(() => ({
+    view: `${period} ${view}`,
+    bars: Object.fromEntries(
+      result.days.flatMap((d) => [
+        [`${d.key}:opened`, size(d.opened)],
+        [`${d.key}:closed`, size(d.closed)],
+      ]),
+    ),
+    texts: Object.fromEntries(
+      quiet
+        ? []
+        : [
+            ["now", String(result.openNow)],
+            ["age", ageText(result.typicalAge)],
+            ["open", `${day.open} open`],
+            ["opened", `${day.opened} opened`],
+            ["closed", `${day.closed} closed`],
+          ],
+    ),
+  }));
+  // A date under the bar of each week back from today; four weeks apart at 90
+  // days, where each week would not fit on a phone.
+  const labelEvery = $derived(period > 30 ? 28 : 7);
+  const labelled = $derived(
+    result.days
+      .map((d, i) => ({ d, i }))
+      .filter(({ i }) => (last - i) % labelEvery === 0),
+  );
+  const shortDate = (key: string) => dayLabel(key).replace(/^\w+ /, "");
+</script>
+
+<div
+  class="card half bl"
+  id="backlog"
+  aria-busy={read === "loading" ? "true" : undefined}
+>
+  <div class="bl-head">
+    <h2>Backlog</h2>
+    {#if read === "ready"}
+      <div class="filter-pills" role="group" aria-label="Period for backlog">
+        {#each CLOSE_PERIODS as days (days)}
+          <FilterPill pressed={period === days} onclick={() => (period = days)}>
+            {days} days
+          </FilterPill>
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  {#if read === "loading"}
+    <p class="hint">
+      How many issues are open, and what opened and closed each day.
+    </p>
+    {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+  {:else if read === "failed"}
+    <p class="hint">
+      How many issues are open, and what opened and closed each day.
+    </p>
+    <p class="empty-state">Data unavailable</p>
+  {:else}
+    <p class="hint">{backlogHint(period)}</p>
+    <p class="bl-filling" role="status">
+      {filling
+        ? `Still filling: the server is reading the last ${windowDays} days of closed issues, so these counts may grow.`
+        : ""}
+    </p>
+
+    {#if quiet}
+      {#if !filling}
+        <p class="empty-state">
+          {narrowed
+            ? `No issues opened or closed in the last ${period} days match your filters.`
+            : `No issues opened or closed in the last ${period} days.`}
+        </p>
+      {/if}
+    {:else}
+      <dl class="bl-figures">
+        <div>
+          <dt>Open now</dt>
+          <dd><CountUp value={result.openNow} step={motion.text("now")} /></dd>
+          <dd class="bl-delta">
+            {#if delta.arrow}<span aria-hidden="true">{delta.arrow}</span>{/if}
+            {delta.text}
+          </dd>
+        </div>
+        <div>
+          <dt>Typical age</dt>
+          <dd>
+            <CountUp
+              value={ageText(result.typicalAge)}
+              step={motion.text("age")}
+            />
+          </dd>
+          {#if result.typicalAge !== null}
+            <dd class="bl-delta">half are older</dd>
+          {/if}
+        </div>
+      </dl>
+
+      <div class="bl-top">
+        <p class="bl-day" aria-live="polite">
+          <b>{dayLabel(day.key)}</b>
+          <span>
+            <CountUp value={`${day.open} open`} step={motion.text("open")} />
+          </span>
+          <span>
+            <CountUp
+              value={`${day.opened} opened`}
+              step={motion.text("opened")}
+            />
+          </span>
+          <span>
+            <CountUp
+              value={`${day.closed} closed`}
+              step={motion.text("closed")}
+            />
+          </span>
+        </p>
+        <div class="bl-steps">
+          <button
+            type="button"
+            class="bl-step"
+            aria-label="Previous day"
+            disabled={chosen === 0}
+            onclick={() => (picked = chosen - 1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="bl-step"
+            aria-label="Next day"
+            disabled={chosen === last}
+            onclick={() => (picked = chosen + 1)}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <!-- The line only repeats what the columns below name and the table
+           says as a table, so it is drawn for the eye alone. -->
+      <p class="bl-title">Open issues</p>
+      <div class="bl-chart" id="backlog-line" aria-hidden="true">
+        <div class="bl-axis">
+          {#each [lineTop, 0] as tick (tick)}
+            <span style={`bottom: ${(tick / lineTop) * 100}%`}>{tick}</span>
+          {/each}
+        </div>
+        <div class="bl-plot">
+          {#each [lineTop, 0] as tick (tick)}
+            <div
+              class="bl-grid"
+              style={`bottom: ${(tick / lineTop) * 100}%`}
+            ></div>
+          {/each}
+          <div
+            class="bl-band"
+            style={`left: ${(selected / result.days.length) * 100}%; width: ${100 / result.days.length}%`}
+          ></div>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path class="bl-area" d={area} />
+            <path
+              class="bl-stroke"
+              d={stroke}
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+          <span
+            class="bl-dot"
+            style={`left: ${xOf(selected)}%; top: ${yOf(day.open)}%`}
+          ></span>
+        </div>
+      </div>
+
+      <p class="bl-legend" aria-hidden="true">
+        <span><i class="bl-key opened"></i>Opened <b>{result.opened}</b></span>
+        <span><i class="bl-key closed"></i>Closed <b>{result.closed}</b></span>
+      </p>
+
+      <!-- Each day names itself, and the table below says the same as a table
+           (#6203). The axis and dates only repeat what those say. -->
+      <div class="bl-chart" id="backlog-chart">
+        <div class="bl-axis" aria-hidden="true">
+          {#each [flowTop, 0, flowTop] as tick, i (i)}
+            <span style={`bottom: ${(2 - i) * 50}%`}>{tick}</span>
+          {/each}
+        </div>
+        <div class="bl-plot">
+          {#each [0, 50, 100] as at (at)}
+            <div
+              class="bl-grid"
+              aria-hidden="true"
+              style={`bottom: ${at}%`}
+            ></div>
+          {/each}
+          <div
+            class="bl-bars"
+            role="group"
+            aria-label="Opened and closed per day"
+            data-chart
+            {@attach (bars) => {
+              void slots;
+              // Later, since a focused column that goes with the card reports
+              // its focus lost while Svelte is tearing the card down.
+              return chartHover(bars, (row) => {
+                const day = row?.dataset.day ?? null;
+                queueMicrotask(() => (shown = day));
+              });
+            }}
+          >
+            {#each result.days as d, i (d.key)}
+              <div
+                class="bl-col"
+                class:selected={i === selected}
+                data-chart-row
+                role="group"
+                aria-label={`${dayLabel(d.key)}: ${d.open} open, ${d.opened} opened, ${d.closed} closed`}
+                data-day={d.key}
+                data-opened={d.opened}
+                data-closed={d.closed}
+              >
+                <div class="bl-half up">
+                  {#if d.opened > 0}
+                    <div
+                      class="bl-bar opened"
+                      data-chart-bar
+                      style={`height: ${motion.bar(`${d.key}:opened`, size(d.opened))}%`}
+                    ></div>
+                  {/if}
+                </div>
+                <div class="bl-half down">
+                  {#if d.closed > 0}
+                    <div
+                      class="bl-bar closed"
+                      data-chart-bar
+                      style={`height: ${motion.bar(`${d.key}:closed`, size(d.closed))}%`}
+                    ></div>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+          <div class="bl-dates" aria-hidden="true">
+            {#each labelled as { d, i } (d.key)}
+              <span style={`left: ${xOf(i)}%`}>{shortDate(d.key)}</span>
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      <div class="sr-only">
+        <table id="backlog-table">
+          <caption class="sr-only">
+            Issues open, opened and closed per day
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Open</th>
+              <th scope="col">Opened</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each result.days as d (d.key)}
+              <tr>
+                <td>{dayLabel(d.key)}</td>
+                <td class="num">{d.open}</td>
+                <td class="num">{d.opened}</td>
+                <td class="num">{d.closed}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .bl-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 4px;
+  }
+  .bl-head h2 {
+    margin: 0;
+  }
+  .bl-filling {
+    margin: -8px 0 12px;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+  }
+  .bl-filling:empty {
+    display: none;
+  }
+  .bl-figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 40px;
+    margin: 0 0 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bl-figures div {
+    min-width: 0;
+  }
+  .bl-figures dt {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  .bl-figures dd {
+    margin: 2px 0 0;
+    font-size: 1.625rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .bl-figures dd.bl-delta {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .bl-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .bl-day {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    margin: 0;
+    padding-top: 4px;
+    color: var(--ink);
+  }
+  .bl-steps {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .bl-step {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .bl-step:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .bl-title {
+    margin: 0 0 6px;
+    color: var(--ink-2);
+  }
+  .bl-chart {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    box-sizing: border-box;
+  }
+  #backlog-line {
+    height: 110px;
+    margin-bottom: 12px;
+  }
+  #backlog-chart {
+    height: 150px;
+    padding-bottom: 20px;
+  }
+  .bl-axis {
+    position: relative;
+  }
+  .bl-axis span {
+    position: absolute;
+    right: 6px;
+    transform: translateY(50%);
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.6875rem;
+    color: var(--ink-2);
+  }
+  .bl-plot {
+    position: relative;
+  }
+  .bl-grid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--border);
+  }
+  .bl-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--surface-sunken);
+  }
+  .bl-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .bl-area {
+    fill: color-mix(in srgb, var(--ink) 8%, transparent);
+    stroke: none;
+  }
+  .bl-stroke {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .bl-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .bl-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 0 0 6px;
+    color: var(--ink-2);
+  }
+  .bl-legend b {
+    color: var(--ink);
+  }
+  .bl-key {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 2px;
+  }
+  .bl-key.opened,
+  .bl-bar.opened {
+    background: var(--ink-2);
+  }
+  .bl-key.closed,
+  .bl-bar.closed {
+    background: var(--accent);
+  }
+  /* The chart rules (#7422) pad a row and pull the chart out by 10px, which
+     suits a list; a column is one slot of the plot. */
+  .bl-bars[data-chart] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    margin-inline: 0;
+    touch-action: pan-y;
+  }
+  .bl-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 1px;
+    box-sizing: border-box;
+    border-radius: 3px;
+  }
+  .bl-col.selected {
+    background: var(--surface-sunken);
+  }
+  .bl-half {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+  }
+  .bl-half.up {
+    align-items: flex-end;
+  }
+  .bl-half.down {
+    align-items: flex-start;
+  }
+  .bl-bar {
+    width: 100%;
+    min-height: 2px;
+  }
+  .bl-half.up .bl-bar {
+    border-radius: 2px 2px 0 0;
+  }
+  .bl-half.down .bl-bar {
+    border-radius: 0 0 2px 2px;
+  }
+  .bl-dates {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    margin-top: 4px;
+  }
+  .bl-dates span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.6875rem;
+    color: var(--ink-2);
+  }
+</style>

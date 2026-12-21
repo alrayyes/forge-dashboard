@@ -25,7 +25,7 @@
     rankMotionInput,
   } from "#lib/insights-motion.js";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
-  import ClosedPerDayCard from "#lib/ClosedPerDayCard.svelte";
+  import BacklogCard from "#lib/BacklogCard.svelte";
   import { readClosedIssues } from "#lib/closed-issues.js";
   import { insightsIssueFilters } from "#lib/insights-filters.js";
   import {
@@ -1352,12 +1352,14 @@
     {view}
   />
 
-  <ClosedPerDayCard
+  <BacklogCard
     read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
-    issues={closedItems}
+    closed={closedItems}
+    open={issueItems}
     filling={closedRead.filling}
     windowDays={closedRead.windowDays}
-    unfiltered={closedRead.items}
+    unfilteredClosed={closedRead.items}
+    unfilteredOpen={lastSnapshot.issues}
     bind:period={closePeriod}
     {now}
     {showSkeleton}
