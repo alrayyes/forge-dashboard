@@ -17,6 +17,7 @@
     "lint:dashboard-size": "bun scripts/check-dashboard-size.ts",
     "lint:dead": "knip --workspace web",
     "lint:dupes": "jscpd",
+    "lint:effective-ci": "bun scripts/check-effective-ci.ts",
     "lint:forges": "bun scripts/check-forge-names.ts",
     "lint:help": "bun scripts/check-help-docs.ts",
     "lint:js": "biome check",
