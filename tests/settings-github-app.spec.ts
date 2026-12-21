@@ -378,6 +378,45 @@ for (const [width, scheme] of [
     await expectNoViolations(page);
   });
 
+  test(`a saved app can be left for another one, after a confirmation, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/github/app',
+      (route) => route.fulfill({ json: status({ app: saved }) }),
+    );
+    await page.goto('/settings.html#connections');
+
+    const section = page.locator('.github-app');
+    await section.getByRole('button', { name: 'Use a different app' }).click();
+    const box = section.locator('.confirmation');
+    await expect(
+      box.getByRole('heading', {
+        name: 'Use a different app instead of demo-forge-board?',
+      }),
+    ).toBeVisible();
+    await expect(
+      box.getByText(/forgets this app and its secrets/),
+    ).toBeVisible();
+    await expect(box.getByRole('button', { name: 'Continue' })).toBeFocused();
+    await expectNoViolations(page);
+
+    // Past the guard against a double click on the button that opened it.
+    await page.waitForTimeout(600);
+    await box.getByRole('button', { name: 'Continue' }).click();
+    await expect(
+      section.getByRole('heading', { name: 'A different app' }),
+    ).toBeFocused();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await expectNoViolations(page);
+  });
+
   test(`the webhook box on the by-hand form is off by default and disabled for a private address, ${width}px ${scheme}`, async ({
     page,
   }) => {
