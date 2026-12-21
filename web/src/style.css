@@ -4827,6 +4827,12 @@ button.bottom-nav-link {
   border-radius: var(--radius);
   background: var(--surface-sunken);
 }
+/* A chip on the Main branches page opens the panel at a job: the row it lands
+   on shows where the keyboard is. Only a script focuses a row. */
+.pipeline-check:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 /* Same colored-dot-plus-label shape .ci-pill/.merge-pill already use for
    a status that isn't itself a button — one dot vocabulary for every
    status this app shows, rather than a second one just for this panel. */
