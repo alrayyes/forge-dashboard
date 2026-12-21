@@ -21,7 +21,8 @@ You need:
 
 1. Open **Settings**, then **Connections**, and find the **GitHub App** part of
    the GitHub card. If it already names an App, you have one. To replace it, see
-   [Use a GitHub App you already have](use-a-github-app-you-already-have.md).
+   [Use a GitHub App you already have](use-a-github-app-you-already-have.md)
+   (**Enter an existing app instead** on the same card).
 2. In the **Create a GitHub App** form, pick **My account** or **An
    organization** and type its name. Leave **Instant updates** on only if GitHub
    can reach the board over the internet. It is greyed out, with the reason,

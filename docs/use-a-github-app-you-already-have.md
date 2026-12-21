@@ -4,23 +4,21 @@ Save an App you made earlier in the board, or swap the server's App for another.
 
 ## Save your App
 
-With no App in effect, the GitHub card shows **Use a GitHub App you already
-have**. Set what the list says on GitHub, copying the three addresses with the
-buttons. Enter the **App ID**, the **Client ID** (not the App ID), the
-**Client secret** and the **Private key**: paste the `.pem` file's text or
-use **Choose `.pem` file**. Then choose **Save GitHub App**. The App is in
-effect at once. The card names it and links to it. The secrets are write-only:
-the form clears, and nothing shows them again.
+With no App in effect, the card shows the create form. Choose **Enter an
+existing app instead** for the form to enter one, and **Cancel** to go back. Set
+what the list says on GitHub, copying the three addresses with the buttons.
+Enter the **App ID**, the **Client ID** (not the App ID), the **Client secret**
+and the **Private key**: paste the `.pem` file's text or use **Choose `.pem`
+file**. Then choose **Save GitHub App**. The App is in effect at once. The
+secrets are write-only: the form clears, and nothing shows them again.
 
 - Without `ENCRYPTION_KEY` the card says so and shows no form.
 - A key that isn't this App ID's, or a Client ID that isn't the App's, is marked
   beside its field. Nothing is saved.
-- A file that isn't a private key, or is over 16 KB, is refused. It is read in
-  your browser, into the field only.
+- A file that isn't a private key, or is over 16 KB, is refused.
 - GitHub can't check the client secret, so a wrong one shows when you sign in.
-- If GitHub can't be reached, nothing is saved.
-- If the board answers with an error, the App may already be saved. Check the
-  card, and save again if it isn't there. A repeat is safe.
+- If GitHub can't be reached, nothing is saved. If the board answers with an
+  error, check the card, and save again if the App isn't there. A repeat is safe.
 
 ## Instant updates
 
@@ -42,8 +40,9 @@ own App is checked about once an hour, so it can take that long to clear.
 
 The card offers **Use a different app** next to a saved App and next to the
 server's. The board asks first and says what you lose and keep.
-**Continue** opens the forms to create an App or save one you have. **Cancel**
-or Escape keeps the current App. Once another is saved, it takes over:
+**Continue** opens the create form, with **Enter an existing app instead**.
+**Cancel** or Escape keeps the current App. Once another is saved, it takes
+over:
 
 - A different App ID removes the GitHub sign-in and installations, so you
   connect and install again.
