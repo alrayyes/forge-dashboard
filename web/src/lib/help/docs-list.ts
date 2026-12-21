@@ -378,6 +378,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-package-pill',
+    title: 'Read the package pill',
+    description: 'The package kinds beside a release tag, and what they need.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-advisory-dialog',
     title: 'Read the advisory dialog',
     description: 'The advisories behind a count, and how fresh they are.',

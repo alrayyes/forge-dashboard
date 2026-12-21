@@ -163,6 +163,12 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    createPackages,
+    packagePills,
+    type PublishedPackage,
+  } from "#lib/main-branch-packages.js";
+  import PackagePill from "#lib/ui/PackagePill.svelte";
+  import {
     answerAccessChange,
     createAccessChanges,
     createOfflineRunners,
@@ -202,11 +208,15 @@
   const readAccessChanges = createAccessChanges(
     (changes) => (accessChanges = changes),
   );
+  // The package versions webhooks reported; a row keeps those of its release.
+  let packages = $state.raw<PublishedPackage[]>([]);
+  const readPackages = createPackages((list) => (packages = list));
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
     readOfflineRunners();
     readAccessChanges();
+    readPackages();
   };
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
@@ -2136,6 +2146,7 @@
                         {release.tag}
                       </span>
                     </button>
+                    <PackagePill packages={packagePills(b, packages)} />
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
                     <span
