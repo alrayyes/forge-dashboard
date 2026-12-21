@@ -1,5 +1,13 @@
 # Changelog
 
+## [22.9.0](https://github.com/alrayyes/forge-dashboard/compare/v22.8.0...v22.9.0) (2026-12-21)
+
+
+### Features
+
+* **web:** give the phone sheet one scroll area in reading order ([#8148](https://github.com/alrayyes/forge-dashboard/issues/8148)) ([5df136b](https://github.com/alrayyes/forge-dashboard/commit/5df136b3c79c466cf56495c9bfacee6eb3fae514))
+* **web:** leave a saved GitHub App from Settings and warn under its name ([#8147](https://github.com/alrayyes/forge-dashboard/issues/8147)) ([2ad4eea](https://github.com/alrayyes/forge-dashboard/commit/2ad4eea23a7bce560ceaaf8bfa9641636bf45569))
+
 ## [22.8.0](https://github.com/alrayyes/forge-dashboard/compare/v22.7.0...v22.8.0) (2026-12-21)
 
 
