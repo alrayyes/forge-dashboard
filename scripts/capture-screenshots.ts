@@ -525,7 +525,7 @@ const DETAILS: Record<number, unknown> = {
   }),
 };
 
-// Closed issues for the Closed per day and Time to close cards: some every
+// Closed issues for the Backlog and Time to close cards: some every
 // day for ninety days, closing in anything from an hour to a fortnight.
 const CLOSED_ISSUES = Array.from({ length: 140 }, (_, i) => {
   const closedAgo = (i % 60) * 1.2 + (i % 7) * 0.05;
@@ -794,7 +794,7 @@ const PAGES: {
     full: true,
     url: '/insights.html',
     ready: async (page) => {
-      await heading('Closed per day')(page);
+      await heading('Backlog')(page);
       await heading('Time to close')(page);
       await heading('Busiest repos')(page);
     },
