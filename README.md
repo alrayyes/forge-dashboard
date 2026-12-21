@@ -245,6 +245,10 @@ line at startup when it is on, and a warning when the value is neither `on` nor
 checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
 See [Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
 
+Images in descriptions and comments, and avatars, come from the forge's own
+hosts through the server. The app's Privacy page lists what it stores, seals,
+logs and sends.
+
 ## Documentation
 
 The app shows the pages for people who use it at `/help`, signed in or not: an
