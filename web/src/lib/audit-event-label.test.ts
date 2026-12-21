@@ -19,6 +19,7 @@ const every: Record<Subject, true> = {
   cancel_renovate_rebase: true,
   rerun_checks: true,
   cancel_run: true,
+  sync_push_mirrors: true,
   rerun_branch_checks: true,
   retarget: true,
   image: true,

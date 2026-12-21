@@ -62,17 +62,21 @@ const offlineRunner = {
 let runners: (typeof offlineRunner)[] = [];
 let alerts: (typeof alert)[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
+let mirrors: unknown[] = [];
 
 beforeEach(async () => {
   teachShippedForges();
   await page.viewport(1280, 844);
   alerts = [alert];
   reports = [];
+  mirrors = [];
   runners = [];
   window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/secret-alerts'))
       return Promise.resolve(Response.json({ alerts }));
+    if (url.includes('/api/v1/push-mirrors'))
+      return Promise.resolve(Response.json({ mirrors }));
     if (url.includes('/api/v1/offline-runners'))
       return Promise.resolve(Response.json({ runners }));
     if (url.includes('/api/v1/vulnerability-reports'))
@@ -179,4 +183,31 @@ test('an offline runner shows up on a page left open, and goes when it returns',
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('a failing push mirror alone is above the branches, and nothing says all is well', async () => {
+  alerts = [];
+  mirrors = [
+    {
+      forge: 'forgejo',
+      fullName: 'demo-lab/infra',
+      host: 'mirror.example.net',
+      error: 'Authentication failed.',
+      failingSince: new Date().toISOString(),
+      mirrors: 1,
+    },
+  ];
+  await render(Branches);
+
+  await expect
+    .element(
+      page.getByText(
+        'Push mirror of demo-lab/infra to mirror.example.net is failing.',
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
+  expect(page.getByTestId('all-green').query()).toBeNull();
 });

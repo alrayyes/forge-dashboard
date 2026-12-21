@@ -137,6 +137,22 @@ reported or published, so a report that is accepted or closed leaves the list
 when the answer expires, within 15 minutes, or on a refresh. It is no longer in
 `triage`, so its new state is never shown.
 
+Push mirrors follow the same shape for Forgejo through `GET /api/v1/push-mirrors`:
+session only, `no-store`, no MCP tool or SDK method. Forgejo sends no
+webhook for a failing mirror, so no `needsYou` event is sent for it: the page
+reads it when it loads and again after the stream was down or the tab was
+hidden. The server keeps a good listing for three minutes and a refusal for an
+hour, shares overlapping reads of one repository, and lets a requested sync
+read past both. The server keeps the mirror's host and a cleaned reason,
+never the address or the raw error. A table holds only the repository, the
+mirror's name and when it was first seen failing, so the page can say how long.
+A recovered mirror's row is deleted at the next read. A refused or missing read
+draws nothing for that repository and leaves its row alone.
+`POST /api/v1/push-mirrors/sync` syncs every mirror of one repository, then
+polls each mirror's last update for ten seconds to say `worksAgain`,
+`stillFailing`, `pending` or `notAllowed`. It is session only too, and a
+read that failed or a ledger that couldn't be written says `pending`.
+
 ## Order and paging
 
 The page orders the rows itself, whatever order the server sends them in, and
