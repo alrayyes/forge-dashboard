@@ -93,3 +93,46 @@ test('an email-shaped piece of the path is replaced, a page name is not', () => 
   expect(page('/foo@bar.com')).toContain('Page: /[address]');
   expect(page('/releases.html')).toContain('Page: /releases.html');
 });
+
+test('the error page copies the exception message and its first frame', () => {
+  const text = loadFailureText(
+    errorPageFailure({
+      status: 500,
+      path: '/',
+      time,
+      cause: {
+        message: "TypeError: Cannot read properties of null (reading 'length')",
+        frame: 'get pending (/_app/immutable/nodes/2.AbC1.js:10:21)',
+      },
+    }),
+  );
+  expect(text).toContain(
+    "Error: TypeError: Cannot read properties of null (reading 'length')",
+  );
+  expect(text).toContain(
+    'First frame: get pending (/_app/immutable/nodes/2.AbC1.js:10:21)',
+  );
+});
+
+test('the error page adds no cause lines when none was recorded', () => {
+  const text = loadFailureText(
+    errorPageFailure({ status: 500, path: '/', time }),
+  );
+  expect(text).not.toContain('First frame');
+  expect(text).not.toContain('Exception');
+});
+
+test('an address quoted by the exception message is scrubbed', () => {
+  const text = loadFailureText(
+    errorPageFailure({
+      status: 500,
+      path: '/',
+      time,
+      cause: {
+        message: 'TypeError: Failed to fetch https://forge.example.org/api?x=1',
+      },
+    }),
+  );
+  expect(text).toContain('TypeError: Failed to fetch [address]');
+  expect(text).not.toContain('forge.example.org');
+});

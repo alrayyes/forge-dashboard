@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { onMount } from "svelte";
+  import { lastClientError } from "#lib/client-error.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { errorPageFailure } from "#lib/failure-facts.js";
   import Footer from "#lib/Footer.svelte";
@@ -24,9 +25,17 @@
   });
   // The facts are named one by one, never the page's whole state: its path
   // without the query, and the failed read only if one failed.
+  // The exception handleError caught for this page, when it is this status.
+  const cause = $derived.by(() => {
+    const last = lastClientError();
+    return last && last.status === status
+      ? { message: last.message, frame: last.frame }
+      : undefined;
+  });
   const failure = $derived(
     shownAt &&
       errorPageFailure({
+        cause,
         status,
         path: page.url.pathname,
         time: shownAt,

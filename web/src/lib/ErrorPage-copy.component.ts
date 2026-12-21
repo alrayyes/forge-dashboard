@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { recordClientError, resetClientError } from './client-error';
 import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte.js';
 import ErrorPage from './ErrorPage.svelte';
 
@@ -17,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetDashboardRead();
+  resetClientError();
   vi.unstubAllGlobals();
 });
 
@@ -47,4 +49,30 @@ test('Copy holds the request id of the failed read', async () => {
 test('Copy has no request id line when the read had none', async () => {
   await render(ErrorPage, { status: 500 });
   expect(await copied()).not.toContain('Request ID');
+});
+
+test('Copy holds the exception message and its first frame (#8173)', async () => {
+  const error = new TypeError(
+    "Cannot read properties of null (reading 'length')",
+  );
+  error.stack = [
+    'TypeError: x',
+    '    at get pending (https://board.example/_app/immutable/nodes/2.js:10:21)',
+  ].join('\n');
+  recordClientError(error, 500);
+  await render(ErrorPage, { status: 500 });
+  const text = await copied();
+  expect(text).toContain(
+    "Error: TypeError: Cannot read properties of null (reading 'length')",
+  );
+  expect(text).toContain(
+    'First frame: get pending (/_app/immutable/nodes/2.js:10:21)',
+  );
+  expect(text).not.toContain('board.example');
+});
+
+test('Copy holds no exception recorded for another status', async () => {
+  recordClientError(new Error('old trouble'), 500);
+  await render(ErrorPage, { status: 404 });
+  expect(await copied()).not.toContain('old trouble');
 });
