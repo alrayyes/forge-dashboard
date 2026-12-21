@@ -159,6 +159,8 @@ describe('what a row reads from a pull request', () => {
     expect(beside({ running: false })).toBe(false);
     // Auto-merge in the left slot keeps it, and the three do not fit.
     expect(beside({ autoMerge: {} })).toBe(false);
+    // Open threads widen the comments pill past the 768px cell.
+    expect(beside({ openThreads: true })).toBe(false);
     // Needs a live, solid Merge: a locked one has Auto-merge's place.
     expect(beside({ merge: null })).toBe(false);
     expect(beside({ conflictAlone: true })).toBe(false);

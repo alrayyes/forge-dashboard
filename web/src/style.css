@@ -3765,16 +3765,32 @@ select.col-filter {
       min-width: 93px;
       justify-content: center;
     }
-    /* With a comments pill the switch, pill and Merge don't fit the 232px
-       cell, so Merge wraps under them. The switch's usual negative margin
-       would put its target over Merge's, so it has none here. */
+    /* Merge is 47px in the 93px slot, so 23px of the slot is empty on each
+       side. The switch sits against the button and takes that space, which
+       keeps a comments count, the switch and Merge on one line in the 232px
+       cell (the mockup of #7714). The slot lets clicks through to it. */
     .row:not(.issue-row)
-      .status-cell:has(> .status-flags)
+      .status-cell
       > .row-action-bar
       > .row-action-auto-update:has(
         + :is(.row-action-group, .row-action-locked):last-child
       ) {
-      margin-block: 0;
+      margin-inline-end: -23px;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(.row-action-group, .row-action-locked):last-child {
+      pointer-events: none;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(.row-action-group, .row-action-locked):last-child
+      .row-action {
+      pointer-events: auto;
     }
     /* Update branch is 95px, so the slot's side padding is the one-line
        list's, and the label stays inside the 93px slot. */

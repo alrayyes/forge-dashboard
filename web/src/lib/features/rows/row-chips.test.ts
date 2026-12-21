@@ -73,6 +73,43 @@ describe('the CI pill', () => {
   });
 });
 
+describe('the state a row reads as running (#7714)', () => {
+  const fold = (ci: string) => ({ ci, awaiting: false, counts: {} }) as never;
+  const live = (ci: string) =>
+    chips({
+      pipelineLive: () => ({ key: prKey(pr()), fold: fold(ci) }),
+    });
+
+  test('is the snapshot, with no jobs read', () => {
+    expect(chips().ciPillProps(pr({ ci: 'pending' })).status).toBe('pending');
+    expect(chips().ciPillProps(pr({ ci: 'success' })).status).toBe('success');
+  });
+
+  test('is what the jobs say where they overrule a pending snapshot', () => {
+    expect(live('success').ciPillProps(pr({ ci: 'pending' })).status).toBe(
+      'success',
+    );
+  });
+
+  test('is running where the jobs say so over a passed snapshot', () => {
+    expect(live('pending').ciPillProps(pr({ ci: 'success' })).status).toBe(
+      'pending',
+    );
+  });
+
+  test('is pending after a branch update, as the pill is', () => {
+    const c = chips({ updateRequested: () => true });
+    expect(c.ciPillProps(pr({ ci: 'success' })).status).toBe('pending');
+    expect(c.ciPillProps(pr({ ci: 'none' })).status).toBe('none');
+  });
+
+  test("is the pill's own state, whatever the rows read", () => {
+    const c = live('success');
+    const item = pr({ ci: 'pending' });
+    expect(c.ciPillProps(item).status).toBe(c.ciModel(item).status);
+  });
+});
+
 describe('the CI pill of a pipeline that is only queued', () => {
   const counts = { passed: 0, running: 0, waiting: 2, failed: 0, queued: 2 };
   const queued = { ci: 'pending', checks: counts, queuedOnly: true };

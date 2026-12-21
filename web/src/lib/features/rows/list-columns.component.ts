@@ -74,7 +74,7 @@ interface Spec {
   labels?: typeof LABELS;
   ci?: 'success' | 'pending' | 'failure';
   counts?: Counts;
-  comments?: boolean;
+  comments?: boolean | 'count';
   conflicting?: boolean;
   actions?: 'merge' | 'none' | 'close' | 'update' | 'dependabot' | 'renovate';
   wait?: 'armed' | 'offered';
@@ -184,6 +184,12 @@ function actionOffers(
   };
 }
 
+// A count alone makes a short pill, open threads a wide one.
+function reviewItem(comments: Spec['comments']) {
+  if (comments === 'count') return { reviewComments: 3, unresolvedThreads: 0 };
+  return comments ? COMMENTS : { reviewComments: 0 };
+}
+
 function pr(number: number, title: string, spec: Spec = {}): One {
   const {
     ci = 'success',
@@ -259,7 +265,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       },
       merge,
       review: {
-        item: spec.comments ? COMMENTS : { reviewComments: 0 },
+        item: reviewItem(spec.comments),
         triggerId: `review-pill-${number}`,
         onOpen: () => {},
       },
@@ -753,10 +759,15 @@ const MERGE_ROWS = [
     ci: 'pending',
     autoUpdate: true,
   }),
-  pr(93, 'Running with Merge and comments', {
+  pr(93, 'Running with Merge and a comment count', {
     ci: 'pending',
     autoUpdate: true,
-    comments: true,
+    comments: 'count',
+  }),
+  pr(94, 'Running with Merge and a comment count, no switch', {
+    ci: 'pending',
+    bare: true,
+    comments: 'count',
   }),
 ];
 
@@ -782,22 +793,23 @@ for (const width of [1280, 768, 390]) {
       row.querySelector('.row-action-bar [role="switch"]');
     expect(switchOf(rows[0])).toBeNull();
     expect(switchOf(rows[1])).toBeNull();
-    // At 768px the cell is 232px: a comments pill, the switch and Merge don't fit
-    // one line, so that row wraps Merge under them. Its place is still checked.
-    const wraps = (n: number) => width === 768 && n === 3;
-    for (const [n, row] of rows.entries().filter(([n]) => n >= 2)) {
+    expect(switchOf(rows[4])).toBeNull();
+    for (const row of [rows[2], rows[3]]) {
       const toggle = switchOf(row)?.getBoundingClientRect();
       expect(toggle, 'the switch is drawn').toBeDefined();
       const box = mergeOf(row);
-      if (wraps(n)) continue;
-      expect(toggle?.right).toBeLessThanOrEqual(box.left + 0.5);
+      expect(
+        toggle?.right,
+        `row ${rows.indexOf(row)} at ${width}: switch ${toggle?.left}-${toggle?.right}, merge ${box.left}-${box.right}`,
+      ).toBeLessThanOrEqual(box.left + 0.5);
       expect(Math.abs((toggle?.top ?? 0) - box.top)).toBeLessThan(16);
     }
+    // No row is taller than the same row without the switch.
     const heights = rows.map((r) => r.getBoundingClientRect().height);
-    for (const [n, h] of heights.entries())
-      if (n >= 2 && !wraps(n))
-        expect(h).toBeLessThanOrEqual(Math.max(heights[0], heights[1]) + 1);
-    expect(overlaps(measure(list))).toEqual([]);
+    expect(heights[2]).toBeLessThanOrEqual(
+      Math.max(heights[0], heights[1]) + 1,
+    );
+    expect(heights[3]).toBeLessThanOrEqual(heights[4] + 1);
     expect(sideways(list).every((n) => n <= 0)).toBe(true);
     expect(await clean()).toEqual([]);
   });

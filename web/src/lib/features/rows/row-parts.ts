@@ -12,7 +12,6 @@ import type {
   PullRequestItem,
 } from '#lib/data/wire.js';
 import { isEarlierData } from '#lib/earlier-data.js';
-import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
 import {
   type LinkedPullRequest,
@@ -389,6 +388,7 @@ export function createRowParts(page: RowPartsPage) {
   // live Merge on a running row (#7714).
   function autoUpdateOf(
     pr: Item,
+    ci: { status: string },
     autoMerge: unknown,
     following: readonly unknown[],
     merge: MergeOffer | null,
@@ -404,7 +404,8 @@ export function createRowParts(page: RowPartsPage) {
       autoUpdateBesideMerge({
         autoMerge,
         merge: mergeIsSolid(merge) ? merge : null,
-        running: effectiveCi(pr, null).status === 'pending',
+        running: ci.status === 'pending',
+        openThreads: (pr.unresolvedThreads ?? 0) > 0,
         conflictAlone,
         following,
       });
@@ -440,6 +441,8 @@ export function createRowParts(page: RowPartsPage) {
     const closeLock = settledRow
       ? null
       : rowCloseLock(pr, closeState[prKey(pr)]);
+    // The pill's own read, which Auto-update beside Merge asks too (#7714).
+    const ci = ciPillProps(pr, true, true);
     const cure = cureOf(pr, armed);
     const { close, update } = lastOffers(pr, settledRow, found, fix);
     const { renovate, dependabot, leading, actions } = barOf(found, cure);
@@ -449,6 +452,7 @@ export function createRowParts(page: RowPartsPage) {
     // Beside Auto-merge, where nothing is behind to update by hand.
     const autoUpdate = autoUpdateOf(
       pr,
+      ci,
       autoMerge,
       [
         close,
@@ -494,7 +498,7 @@ export function createRowParts(page: RowPartsPage) {
         rerun: found.rerun,
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
-        ci: ciPillProps(pr, true, true),
+        ci,
         merge: mergeFacts(pr, true),
         milestoneOpens,
       },
