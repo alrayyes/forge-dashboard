@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
@@ -151,4 +151,32 @@ test('an offline runner alone is above the branches, and nothing says all is wel
     .poll(() => page.getByTestId('main-branch-row').query())
     .not.toBeNull();
   expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+test('an offline runner shows up on a page left open, and goes when it returns', async () => {
+  alerts = [];
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  try {
+    await render(Branches);
+    await expect
+      .poll(() => page.getByTestId('main-branch-row').query())
+      .not.toBeNull();
+    expect(
+      page.getByText('Runner “demo-runner-1” is offline.').query(),
+    ).toBeNull();
+
+    runners = [offlineRunner];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect
+      .element(page.getByText('Runner “demo-runner-1” is offline.'))
+      .toBeVisible();
+
+    runners = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect
+      .poll(() => page.getByText('Runner “demo-runner-1” is offline.').query())
+      .toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

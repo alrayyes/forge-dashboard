@@ -20,7 +20,11 @@ has been offline on two checks in a row adds a line after the reports, on GitHub
 and on Forgejo. It names the runner and the repository and says how long the
 dashboard has seen it offline, which is not when it stopped. **Open** goes to
 the repository's runners page on the forge. A runner that comes back leaves the
-card on the next check. Runners that remove themselves after one job never
+card on the next check. Runner status has no webhook, so the page asks again
+about once a minute while it is open and visible, and not at all while it is
+hidden. A repository where the forge refuses the read is not asked again for
+about an hour. A Forgejo runner that an administrator disabled counts as
+offline. Runners that remove themselves after one job never
 appear, nor do runners of an organization or the whole instance. On
 Forgejo only the repository's owner may list runners, so for other repositories
 nothing is drawn. The dashboard never asks for a runner registration token.
