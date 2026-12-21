@@ -12,12 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A hook made before the counts lacks star or fork, and either one alone is
-// enough for the next upgrade pass to add it.
+// A hook made before the counts lacks star or fork, and one made before the
+// package pills lacks package. Any one alone is enough for the next upgrade
+// pass to add it.
 func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 	t.Parallel()
 
-	for _, lacking := range []string{"star", "fork"} {
+	for _, lacking := range []string{"star", "fork", "package"} {
 		t.Run(lacking, func(t *testing.T) {
 			t.Parallel()
 			have := slices.DeleteFunc([]string{
@@ -26,7 +27,7 @@ func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 				"pull_request_review_thread",
 				"status", "check_run",
 				"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
-				"star", "fork", "sub_issues", "deploy_key", "member",
+				"star", "fork", "sub_issues", "deploy_key", "member", "package",
 			}, func(e string) bool { return e == lacking })
 			var patched []string
 			mux := http.NewServeMux()
