@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
+import { hitAreaAround, PILL_HIT_AREA } from './pill-hit-area-helper';
 import { test } from './server-fixture';
 
 // #3693: on a phone the Filters sheet lays the Refs segment out as one
@@ -283,14 +284,15 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
   }
 });
 
-// The Auto-merge segment shares the sheet's 44px choices with Refs but not its
-// one-row flex sizing, and a pressed choice keeps its size when forced colours
-// swap the accent fill for a border (#3388, #3693).
+// The Auto-merge pills are the shared 32px filter pill with its 44px target
+// around it (#1753), not the sheet's one-row Refs sizing, and a pressed choice
+// keeps its size when forced colours swap the accent fill for a border (#3388,
+// #3693, #5870).
 test('the Auto-merge choices in the sheet are 44px targets that keep their size when pressed', async ({
   page,
 }) => {
   await open(page, '/pull-requests.html', sizes[0]);
-  const choices = page.locator('dialog#filter-sheet .am-group button');
+  const choices = page.locator('dialog#filter-sheet .am-group .filter-pill');
   await expect(choices).toHaveCount(3);
   const measure = async () => {
     const out: { w: number; h: number }[] = [];
@@ -302,16 +304,19 @@ test('the Auto-merge choices in the sheet are 44px targets that keep their size 
   };
   const before = await measure();
   for (const b of before) {
-    expect(b.h).toBeGreaterThanOrEqual(44);
+    expect(b.h).toBe(32);
     expect(b.w).toBeGreaterThanOrEqual(44);
   }
-  // Content-sized with the segment's own padding, not stretched to share the
-  // row like the Refs choices.
+  // Content-sized with the pill's own padding, not stretched to share the row
+  // like the Refs choices, and 44px high around the drawn pill.
   for (let i = 0; i < 3; i++) {
     await expect(choices.nth(i), `choice ${i}`).toHaveCSS('flex-grow', '0');
     await expect(choices.nth(i), `choice ${i}`).toHaveCSS(
       'padding-left',
-      '11px',
+      '12px',
+    );
+    expect(await hitAreaAround(choices.nth(i)), `choice ${i}`).toEqual(
+      PILL_HIT_AREA,
     );
   }
   const sheet = (await page.locator('dialog#filter-sheet').boundingBox())!;
