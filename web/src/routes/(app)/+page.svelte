@@ -163,6 +163,12 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    createPackages,
+    packagePills,
+    type PublishedPackage,
+  } from "#lib/main-branch-packages.js";
+  import PackagePill from "#lib/ui/PackagePill.svelte";
+  import {
     answerAccessChange,
     createAccessChanges,
     createOfflineRunners,
@@ -205,6 +211,9 @@
   const readAccessChanges = createAccessChanges(
     (changes) => (accessChanges = changes),
   );
+  // The package versions webhooks reported; a row keeps those of its release.
+  let packages = $state.raw<PublishedPackage[]>([]);
+  const readPackages = createPackages((list) => (packages = list));
   let pushMirrors = $state.raw<PushMirror[]>([]);
   const readPushMirrors = createPushMirrors(
     (mirrors) => (pushMirrors = mirrors),
@@ -215,6 +224,7 @@
     readPushMirrors();
     readOfflineRunners();
     readAccessChanges();
+    readPackages();
   };
   // A repository that syncs again is asked for afresh, so its line goes.
   async function syncMirrors(fullName: string) {
@@ -2154,6 +2164,7 @@
                         {release.tag}
                       </span>
                     </button>
+                    <PackagePill packages={packagePills(b, packages)} />
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
                     <span
