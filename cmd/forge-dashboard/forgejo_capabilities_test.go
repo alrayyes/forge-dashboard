@@ -74,6 +74,9 @@ var optionalCapabilities = []optionalCapability{
 	// Forgejo has no secret scanning.
 	capabilityNamed[dashboard.SecretAlertReader](true),
 	capabilityNamed[dashboard.PullRequestDetailer](false),
+	// Forgejo-only: GitHub has no push mirrors.
+	capabilityNamed[dashboard.PushMirrorReader](false),
+	capabilityNamed[dashboard.PushMirrorSyncer](false),
 }
 
 // capabilitiesTheAPIAsksFor is every dashboard.<Name> the non-test code in
