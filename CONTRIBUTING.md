@@ -441,7 +441,7 @@ don't state `allowedActions`, `status` or `kind` get them filled in from a table
 the Go rules generate (`tests/allowed-actions-stand-in.ts` looks a mocked pull
 request up in `tests/generated/allowed-actions.json`). A spec that wants to say
 exactly what the server answered sets `allowedActions` itself, as
-`tests/allowed-actions.spec.ts` does. When
+`web/src/lib/allowed-actions-row.component.ts` does. When
 `internal/dashboard/allowed_actions.go`, `pull_request_status.go` or `bot_pr.go`
 changes, `go test ./internal/dashboard` fails until the table is regenerated
 with `UPDATE_FIXTURES=1 go test ./internal/dashboard -run
