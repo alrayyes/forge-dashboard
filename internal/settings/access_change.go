@@ -2,7 +2,9 @@ package settings
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -49,6 +51,83 @@ func (s *Store) RemoveAccessChange(ctx context.Context, id string) error {
 	}
 
 	return nil
+}
+
+// PruneAccessChanges deletes, dismissed or not, the changes older than cutoff
+// and those of a repository the forge no longer lists. tracked is every
+// repository the board follows, carried-over ones included. A forge with none
+// in it is left alone for the gone check, so a failed read can't empty its
+// rows. Names compare without regard to case.
+func (s *Store) PruneAccessChanges(ctx context.Context, tracked []dashboard.Repo, cutoff time.Time) (dashboard.AccessChangesPruned, error) {
+	var out dashboard.AccessChangesPruned
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return out, fmt.Errorf("settings: begin prune access changes: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM access_changes WHERE at < ?`, cutoff.UTC())
+	if err != nil {
+		return out, fmt.Errorf("settings: prune aged access changes: %w", err)
+	}
+	aged, _ := res.RowsAffected()
+	out.Aged = int(aged)
+
+	gone, err := goneAccessChanges(ctx, tx, tracked)
+	if err != nil {
+		return out, err
+	}
+	for _, id := range gone {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM access_changes WHERE id = ?`, id); err != nil {
+			return out, fmt.Errorf("settings: prune gone access changes: %w", err)
+		}
+	}
+	out.Gone = len(gone)
+
+	if err := tx.Commit(); err != nil {
+		return out, fmt.Errorf("settings: commit prune access changes: %w", err)
+	}
+
+	return out, nil
+}
+
+// goneAccessChanges is the IDs of the stored changes whose forge lists
+// repositories in tracked but not the change's own.
+func goneAccessChanges(ctx context.Context, tx *sql.Tx, tracked []dashboard.Repo) ([]string, error) {
+	have := make(map[string]struct{}, len(tracked))
+	forges := make(map[string]struct{})
+	for _, r := range tracked {
+		have[string(r.Forge)+"\x00"+strings.ToLower(r.FullName)] = struct{}{}
+		forges[string(r.Forge)] = struct{}{}
+	}
+	if len(forges) == 0 {
+		return nil, nil
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT id, forge, repo_full_name FROM access_changes`)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list access changes to prune: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var gone []string
+	for rows.Next() {
+		var id, forge, repo string
+		if err := rows.Scan(&id, &forge, &repo); err != nil {
+			return nil, fmt.Errorf("settings: scan access change to prune: %w", err)
+		}
+		if _, listed := forges[forge]; !listed {
+			continue
+		}
+		if _, ok := have[forge+"\x00"+strings.ToLower(repo)]; !ok {
+			gone = append(gone, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("settings: list access changes to prune: %w", err)
+	}
+
+	return gone, nil
 }
 
 // AccessChanges lists the changes not dismissed, in board order. It is empty,
