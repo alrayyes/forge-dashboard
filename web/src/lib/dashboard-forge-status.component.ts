@@ -154,7 +154,7 @@ test('an unreachable forge shows a friendly reason, not the raw technical string
   const dialog = await openForgeStatus();
   await expect
     .poll(() => textIn(dialog))
-    .toContain('Check the token in Settings.');
+    .toContain('Reconnect the account in Settings.');
   await find('#forge-health');
   expect(textOf('#forge-health')).not.toContain('401 Bad credentials');
   expect(document.querySelectorAll('details.forge-health-detail')).toHaveLength(

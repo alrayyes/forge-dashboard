@@ -140,8 +140,8 @@ describe('the old pull request pages address', () => {
 });
 
 describe('the old main branches address', () => {
-  test('moves to the six Branches pages', () => {
-    expect(replacementsFor('main-branches')).toHaveLength(6);
+  test('moves to the seven Branches pages', () => {
+    expect(replacementsFor('main-branches')).toHaveLength(7);
   });
 
   test('opens the list of its replacements, not a page', () => {

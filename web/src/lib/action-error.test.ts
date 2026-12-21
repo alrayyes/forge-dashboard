@@ -173,7 +173,8 @@ describe('every ActionError.code the spec lists', () => {
     expect(outcome).toEqual({
       kind: 'locked',
       code: 'permission',
-      reason: 'Missing permission — check your token in Settings.',
+      reason:
+        'Missing permission — reconnect the account or check the App permissions in Settings.',
     });
   });
 

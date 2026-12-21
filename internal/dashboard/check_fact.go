@@ -262,12 +262,15 @@ func (l *checkLedger) facts() []CheckFact {
 	for _, v := range l.held {
 		out = append(out, v.CheckFact)
 	}
-	slices.SortFunc(out, func(a, b CheckFact) int {
-		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.RunID, b.RunID), cmp.Compare(a.Source, b.Source),
-			cmp.Compare(a.Event, b.Event), cmp.Compare(a.Commit, b.Commit))
-	})
+	slices.SortFunc(out, compareFacts)
 
 	return out
+}
+
+// compareFacts is the fixed order facts are listed in.
+func compareFacts(a, b CheckFact) int {
+	return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.RunID, b.RunID), cmp.Compare(a.Source, b.Source),
+		cmp.Compare(a.Event, b.Event), cmp.Compare(a.Commit, b.Commit))
 }
 
 // compare sets the checks a read listed for commit against the facts held. The

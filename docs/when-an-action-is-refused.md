@@ -19,8 +19,8 @@ Most refusals lock that action on that pull request, and no Retry is
 offered. Clicking again would get the same answer.
 
 - **A missing permission.** The sentence names what is missing, such as a
-  permission on the token. If the server gave no usable sentence, it points
-  you at the token in Settings.
+  permission on the App. If the server gave no usable sentence, it tells you
+  to reconnect the account or check the App permissions in Settings.
 - **A spent rate limit.** The sentence says the limit was reached and when
   actions resume, such as `Actions resume at 14:32 (in 12 min).`
 - **Anything else the forge refuses.** A conflict, a branch that's behind,

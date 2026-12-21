@@ -424,7 +424,7 @@ func refusalFromKind(actionErr error) (ActionRefusal, bool) {
 			return ActionRefusal{Code: ActionPermission, Message: clientErr.PermissionMessage}, true
 		}
 
-		return ActionRefusal{Code: ActionPermission, Message: "Missing permission — check your token in Settings."}, true
+		return ActionRefusal{Code: ActionPermission, Message: "Missing permission — reconnect the account or check the App permissions in Settings."}, true
 	}
 	if clientErr.ForgeFailed() {
 		return ActionRefusal{Code: ActionForgeError, Message: forgeFailedMessage}, true

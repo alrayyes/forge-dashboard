@@ -16,7 +16,7 @@
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import StateIcon from "./StateIcon.svelte";
   import SubIssuesChip from "./SubIssuesChip.svelte";
-  import OutsideContributorChip from "./OutsideContributorChip.svelte";
+  import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";

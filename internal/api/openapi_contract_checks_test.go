@@ -167,6 +167,39 @@ func TestContract_MainBranchUnreleased(t *testing.T) {
 	})
 }
 
+// A row says where it is deployed, or leaves the key out.
+func TestContract_MainBranchDeployments(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	row := doc.Components.Schemas["MainBranch"].Value
+
+	t.Run("the property is optional", func(t *testing.T) {
+		t.Parallel()
+
+		require.Contains(t, row.Properties, "deployments")
+		assert.NotContains(t, row.Required, "deployments")
+	})
+
+	t.Run("the server's own encoding satisfies the schema", func(t *testing.T) {
+		t.Parallel()
+
+		at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+		for _, value := range []dashboard.MainBranchDeployment{
+			{Environment: "production", State: dashboard.DeploymentSucceeded, Tag: "v1.0.0", SHA: "d98f3c2", At: &at, URL: "https://example.com/run/1"},
+			{Environment: "staging", State: dashboard.DeploymentFailed, SHA: "d98f3c2", Live: &dashboard.MainBranchDeploymentLive{Tag: "v0.9.0", SHA: "1234567"}},
+		} {
+			raw, err := json.Marshal(value)
+			require.NoError(t, err)
+			var decoded any
+			require.NoError(t, json.Unmarshal(raw, &decoded))
+
+			require.NoError(t, doc.Components.Schemas["MainBranchDeployment"].Value.VisitJSON(decoded))
+		}
+	})
+}
+
 // Every pull request says whether a run waits for approval, as one of three
 // words, so a client never works it out from the forge's name.
 func TestContract_PullRequestsCarryRunAwaitingApproval(t *testing.T) {

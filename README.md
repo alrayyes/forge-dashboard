@@ -44,7 +44,8 @@ The pages:
   the GitHub ones with merged work that isn't released yet.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is
-  marked "Outside contributor" or "First-time contributor".
+  marked "Outside contributor" or "First-time contributor", and so is its
+  details pop-up.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
@@ -192,6 +193,12 @@ pull request state, so the app needs the server to be reachable.
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
+  repo's row gets a **Deployed** line with each environment, what it runs and
+  how long ago, and a failed deploy shows what is still live. Without the
+  permission nothing is drawn. See [Read the Branches
+page](docs/read-the-branches-page.md) and [Read the Deployed
+line](docs/read-the-deployed-line.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows

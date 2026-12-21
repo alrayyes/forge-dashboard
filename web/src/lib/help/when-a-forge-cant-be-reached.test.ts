@@ -83,8 +83,8 @@ const QUOTES: [string, string, string, string][] = [
   [
     'the token sentence',
     DETAILS,
-    "unauthorized: 'Check the token in Settings.'",
-    '"Check the token in Settings."',
+    "unauthorized: 'Reconnect the account in Settings.'",
+    '"Reconnect the account in Settings."',
   ],
   [
     'the address sentence',

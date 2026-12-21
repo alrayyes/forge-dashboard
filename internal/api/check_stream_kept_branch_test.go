@@ -29,6 +29,8 @@ const unwatchKeptBranch = `{"streamId":"` + keptBranchSID + `","subjects":[]}`
 // was spared when the count stays put.
 type keptBranchSource struct {
 	listed atomic.Int64
+	// gate, when set, holds each read until the test closes it.
+	gate chan struct{}
 }
 
 func (s *keptBranchSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
@@ -46,6 +48,9 @@ func (s *keptBranchSource) Fetch(_ context.Context) dashboard.Result {
 
 func (s *keptBranchSource) ListDefaultBranchChecks(_ context.Context, _, _ string) ([]dashboard.Check, error) {
 	s.listed.Add(1)
+	if s.gate != nil {
+		<-s.gate
+	}
 	required := true
 
 	return []dashboard.Check{{
@@ -65,7 +70,12 @@ type keptBranchStream struct {
 
 func openKeptBranchStream(t *testing.T) *keptBranchStream {
 	t.Helper()
-	source := &keptBranchSource{}
+
+	return openKeptBranchStreamOver(t, &keptBranchSource{})
+}
+
+func openKeptBranchStreamOver(t *testing.T, source *keptBranchSource) *keptBranchStream {
+	t.Helper()
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})

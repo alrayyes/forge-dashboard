@@ -60,6 +60,11 @@ export const REPOSITORY_PERMISSIONS: readonly Permission[] = [
     use: 'optional: vulnerability reports under Needs you',
   },
   {
+    name: 'Deployments',
+    level: 'Read-only',
+    use: 'optional: the Deployed line on the Branches page',
+  },
+  {
     name: 'Metadata',
     level: 'Read-only',
     use: 'GitHub adds it: the repository list',

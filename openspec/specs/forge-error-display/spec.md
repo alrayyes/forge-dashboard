@@ -26,8 +26,8 @@ instead of the raw error string.
 #### Scenario: A bad or revoked token
 
 - **WHEN** a forge rejects a request as unauthorized or forbidden
-- **THEN** the dashboard shows a headline directing the user to check
-  their token in Settings
+- **THEN** the dashboard shows a headline directing the user to
+  reconnect the account in Settings
 
 #### Scenario: A wrong instance URL
 

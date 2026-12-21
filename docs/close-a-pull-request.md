@@ -3,8 +3,8 @@
 Close a pull request without merging it, from the pop-up's state pill.
 
 1. Open the pull request's pop-up. The pill beside its title reads **Open**.
-2. Choose the pill. A menu opens with **Close pull request** and **Close with a
-   comment**.
+2. Choose the pill. A menu headed **Change state** opens, with **Close pull
+   request** and **Close with a comment**.
 3. **Close pull request** closes it at once. There is no confirm step, so the
    notice that follows carries **Undo**.
 4. **Close with a comment** swaps the pop-up for a comment box. Write the
