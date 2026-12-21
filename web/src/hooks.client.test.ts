@@ -51,3 +51,38 @@ test('an unexpected error is reported to the server with its route', async () =>
     }),
   ]);
 });
+
+test('a failed chunk load reloads once, then shows the error page (#8174)', () => {
+  const store = new Map<string, string>();
+  let reloads = 0;
+  const saved = ['window', 'sessionStorage', 'location'].map(
+    (k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const,
+  );
+  Object.assign(globalThis, {
+    window: globalThis,
+    sessionStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
+    location: { reload: () => void reloads++ },
+  });
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const stale = new TypeError(
+      'Failed to fetch dynamically imported module: x',
+    );
+    handleError({ error: stale, status: 500 } as never);
+    expect(reloads).toBe(1);
+    expect(lastClientError()).toBeUndefined();
+    handleError({ error: stale, status: 500 } as never);
+    expect(reloads).toBe(1);
+    expect(lastClientError()?.message).toContain('dynamically imported');
+  } finally {
+    spy.mockRestore();
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else Reflect.deleteProperty(globalThis, k);
+    }
+  }
+});

@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { lastClientError } from "#lib/client-error.js";
   import { lastFailedRequestId } from "#lib/failed-response.js";
+  import { cleanRequestId } from "#lib/request-id.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { errorPageFailure } from "#lib/failure-facts.js";
   import Footer from "#lib/Footer.svelte";
@@ -33,6 +34,18 @@
       ? { message: last.message, frame: last.frame }
       : undefined;
   });
+  // The failed dashboard read's id, else the last 5xx answer the page got from
+  // the API (#8174), so a screenshot can be matched to a log line. A page for a
+  // 404 names neither.
+  const requestId = $derived(
+    cleanRequestId(
+      dashboardRead.lastError !== null && dashboardRead.lastErrorRequestId
+        ? dashboardRead.lastErrorRequestId
+        : status >= 500
+          ? lastFailedRequestId()
+          : undefined,
+    ),
+  );
   const failure = $derived(
     shownAt &&
       errorPageFailure({
@@ -44,14 +57,7 @@
           dashboardRead.lastError !== null
             ? { status: dashboardRead.lastErrorStatus }
             : undefined,
-        // The failed dashboard read's id, else the last 5xx answer the page
-        // got from the API (#8174). A page for a 404 names neither.
-        requestId:
-          dashboardRead.lastError !== null && dashboardRead.lastErrorRequestId
-            ? dashboardRead.lastErrorRequestId
-            : status >= 500
-              ? lastFailedRequestId()
-              : undefined,
+        requestId,
       }),
   );
 
@@ -119,6 +125,15 @@
       font-size: 0.90625rem;
       color: var(--ink-2);
       line-height: 1.5;
+    }
+    .error-card .error-request-id {
+      margin: -12px 0 22px;
+      font-size: 0.8125rem;
+      color: var(--ink-2);
+    }
+    .error-request-id code {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      overflow-wrap: anywhere;
     }
     .error-actions {
       display: flex;
@@ -203,6 +218,9 @@
     <p class="error-status">Error {status}</p>
     <h1>{headline}</h1>
     <p class="error-sentence">{sentence}</p>
+    {#if requestId}
+      <p class="error-request-id">Request ID: <code>{requestId}</code></p>
+    {/if}
     <div class="error-actions">
       <a class="error-primary" href="/">Back to Main branches</a>
       {#if !notFound}
