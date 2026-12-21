@@ -757,14 +757,15 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // rules. workflow_run is there for a run held for approval, which has no check
 // run to report it. milestone reports a rename, a new due date or a close,
 // which no issue delivery does. star and fork move only the row's counts.
-// sub_issues moves a parent's progress.
+// sub_issues moves a parent's progress and issue_dependencies an issue's
+// blockers.
 var githubWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
 	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run",
-	"star", "fork", "sub_issues", "deploy_key", "member", "package",
+	"star", "fork", "sub_issues", "issue_dependencies", "deploy_key", "member", "package",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
@@ -2416,6 +2417,35 @@ type graphqlIssue struct {
 	UpdatedAt time.Time         `json:"updatedAt"`
 	Milestone *graphqlMilestone `json:"milestone"`
 	SubIssues subIssuesSummary  `json:"subIssuesSummary"`
+
+	Dependencies struct {
+		BlockedBy int `json:"blockedBy"`
+	} `json:"issueDependenciesSummary"`
+	Blockers struct {
+		Nodes []struct {
+			Number     int    `json:"number"`
+			State      string `json:"state"`
+			Repository struct {
+				NameWithOwner string `json:"nameWithOwner"`
+			} `json:"repository"`
+		} `json:"nodes"`
+	} `json:"blockedBy"`
+}
+
+// blockedBy is nil for an issue with no open blocker. GitHub's blockedBy list
+// can't be filtered by state, so the closed ones it returns are dropped.
+func (i graphqlIssue) blockedBy() *dashboard.BlockedBy {
+	if i.Dependencies.BlockedBy == 0 {
+		return nil
+	}
+	out := &dashboard.BlockedBy{Open: i.Dependencies.BlockedBy}
+	for _, b := range i.Blockers.Nodes {
+		if b.State == "OPEN" {
+			out.Blockers = append(out.Blockers, dashboard.Blocker{Repo: b.Repository.NameWithOwner, Number: b.Number})
+		}
+	}
+
+	return out
 }
 
 // subIssuesSummary is the same two counts in GraphQL and in REST.
@@ -2720,6 +2750,8 @@ query($cursor: String, $since: DateTime) {
             createdAt
             updatedAt
             subIssuesSummary { total completed }
+            issueDependenciesSummary { blockedBy }
+            blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
             milestone {
               number
               title
@@ -2898,6 +2930,8 @@ const appRepoFieldsTemplate = `
         createdAt
         updatedAt
         subIssuesSummary { total completed }
+        issueDependenciesSummary { blockedBy }
+        blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
         milestone {
           number
           title
@@ -4534,6 +4568,7 @@ func mapIssue(fullName string, i graphqlIssue) dashboard.Issue {
 		UpdatedAt:         i.UpdatedAt,
 		Milestone:         mapMilestone(i.Milestone),
 		SubIssues:         i.SubIssues.progress(),
+		BlockedBy:         i.blockedBy(),
 	}
 }
 
@@ -4654,6 +4689,8 @@ query($owner: String!, $name: String!) {
         createdAt
         updatedAt
         subIssuesSummary { total completed }
+        issueDependenciesSummary { blockedBy }
+        blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
         milestone {
           number
           title
@@ -4712,6 +4749,8 @@ query($owner: String!, $name: String!, $after: String!) {
         createdAt
         updatedAt
         subIssuesSummary { total completed }
+        issueDependenciesSummary { blockedBy }
+        blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
         milestone {
           number
           title

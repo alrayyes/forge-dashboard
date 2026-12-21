@@ -90,6 +90,11 @@ var webhookHandlings = dashboard.EventHandlings{
 		Event: "sub_issues", Actions: []string{"parent_issue_added", "parent_issue_removed", "sub_issue_added", "sub_issue_removed"},
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
 	},
+	// The count is only in a read of the repository's issues.
+	{
+		Event: "issue_dependencies", Actions: []string{"blocked_by_added", "blocked_by_removed", "blocking_added", "blocking_removed"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
 	{Event: "status", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck}},
 	{
 		Event: "check_run", Actions: []string{"completed", "created", "requested_action", "rerequested"},

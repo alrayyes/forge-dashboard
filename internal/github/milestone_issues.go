@@ -44,6 +44,8 @@ query($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: Stri
           createdAt
           updatedAt
           subIssuesSummary { total completed }
+          issueDependenciesSummary { blockedBy }
+          blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
           closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
             nodes { number url merged repository { nameWithOwner } }
           }

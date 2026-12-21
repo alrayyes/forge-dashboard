@@ -96,9 +96,9 @@ func (q *targetQueue) take(key string) repoTargets {
 // that row alone. A pull request's change reaches the issues it links, but an
 // issue row holds nothing of the pull request, so those need no fetch.
 //
-// A closed issue under a repository with a parent that has sub-issues open also
-// reports false: it may have been one of them, and only a read of the
-// repository moves the parent's counts.
+// A closed issue in a repository with a parent that has sub-issues open, or an
+// issue with a blocker open, also reports false: it may have been one of them,
+// and only a read of the repository moves the counts.
 //
 // A targeted fetch that fails changes nothing, and has the repository fetched
 // in full in its place, through the same debounce, minimum interval and budget
@@ -139,11 +139,16 @@ func (a *Aggregator) rowsMoved(f Fact) []Item {
 	return a.toFetch(f)
 }
 
-// holdsOpenSubIssues reports whether an issue the board holds in repo has
-// sub-issues still open.
-func (a *Aggregator) holdsOpenSubIssues(forge Forge, repo string) bool {
+// holdsIssueClosingMoves reports whether an issue the board holds in repo has
+// sub-issues still open or a blocker still open: a close elsewhere may be one
+// of those, and only a read of the repository moves the counts.
+func (a *Aggregator) holdsIssueClosingMoves(forge Forge, repo string) bool {
 	return slices.ContainsFunc(a.Get().Issues, func(i Issue) bool {
-		return i.Forge == forge && i.Repo == repo && i.SubIssues != nil && i.SubIssues.Done < i.SubIssues.Total
+		if i.Forge != forge || i.Repo != repo {
+			return false
+		}
+
+		return i.BlockedBy != nil || (i.SubIssues != nil && i.SubIssues.Done < i.SubIssues.Total)
 	})
 }
 
@@ -274,7 +279,7 @@ func (a *Aggregator) wanted(c RepoChange, refresher RepoRefresher) ([]PullReques
 	var refs []PullRequestRef
 	var branch bool
 	for _, f := range c.Facts {
-		if f.Kind == FactIssueClosed && a.holdsOpenSubIssues(f.Forge, f.Repo) {
+		if f.Kind == FactIssueClosed && a.holdsIssueClosingMoves(f.Forge, f.Repo) {
 			return nil, false, false
 		}
 		items, ok := a.targetsOf(f)
