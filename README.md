@@ -203,9 +203,6 @@ pull request state, so the app needs the server to be reachable.
 ## Privacy
 
 The dashboard talks to your forges and to nothing else, with three exceptions.
-Images in descriptions and comments, and avatars, come from the forge's own hosts
-through the server. The app's Privacy page lists what it stores, seals, logs and
-sends.
 The first isn't optional but sends nothing about you: when GitHub can't be
 reached, it reads GitHub's public status page (`www.githubstatus.com`) to say
 whether GitHub reports an incident, at most once a minute and never while GitHub
@@ -242,6 +239,10 @@ line at startup when it is on, and a warning when the value is neither `on` nor
 `off`, which leaves it off. While it is off, Forgejo rows say the repo was not
 checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
 See [Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
+
+Images in descriptions and comments, and avatars, come from the forge's own
+hosts through the server. The app's Privacy page lists what it stores, seals,
+logs and sends.
 
 ## Documentation
 

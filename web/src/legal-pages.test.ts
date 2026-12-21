@@ -118,6 +118,12 @@ describe('the privacy page matches what the app does', () => {
     expect(text).toMatch(/GitHub or Forgejo account/);
   });
 
+  test('gives the session and theme cookies their lifetimes', () => {
+    expect(text).toContain('It lasts 30 days');
+    expect(text).toMatch(/forge-board-filters\s*\) for a year/);
+    expect(text).toMatch(/forge-board-theme-pending\s+for 60 seconds/);
+  });
+
   test('names the sign-in attempt cookie and the other cookies', () => {
     for (const name of [
       '__Host-fd_login',
@@ -129,27 +135,33 @@ describe('the privacy page matches what the app does', () => {
   });
 
   test('says what is sealed and by what', () => {
-    expect(text).toContain('ENCRYPTION_KEY');
-    expect(text).toMatch(/private key/);
-    expect(text).toMatch(/client secret/);
+    expect(text).toMatch(
+      /Sealing uses AES-256-GCM with the operator's\s+ENCRYPTION_KEY/,
+    );
+    expect(text).toContain(
+      'The client secret, private key and webhook secret of a GitHub App',
+    );
   });
 
   test('says API tokens and MCP use one token and what is recorded', () => {
-    expect(text).toContain('MCP');
-    expect(text).toMatch(/hash/);
+    expect(text).toContain('An API token you create is kept only as a hash');
+    expect(text).toContain('The same token signs an MCP client in');
+    expect(text).toContain('never the arguments');
   });
 
   test('describes the audit log and the request log with their limits', () => {
     expect(text).toContain('Audit log');
     expect(text).toContain('10,000');
-    expect(text).toMatch(/7 days/);
+    expect(text).toContain('By default it holds 7 days and 100,000 rows');
     expect(text).toContain('SERVER_EVENTS_RETENTION');
   });
 
   test('says what the database keeps and what stays in memory', () => {
-    expect(text).toMatch(/saved .*restart/i);
-    expect(text).toMatch(/memory/);
-    expect(text).toMatch(/advisor/i);
+    expect(text).toContain('the database holds a saved copy of each');
+    expect(text).toContain(
+      'and advisory lists with their titles, stay in memory and go with a restart',
+    );
+    expect(text).toContain("The body of a delivery isn't stored");
   });
 
   test('names the operator settings for the outside requests', () => {
@@ -164,7 +176,9 @@ describe('the privacy page matches what the app does', () => {
   });
 
   test('says what an operator can see', () => {
-    expect(text).toMatch(/operator can/i);
+    expect(text).toContain(
+      "An operator can read the database, including the two logs above and the cached data, and the server's own log",
+    );
   });
 
   test('every link on the page opens something', () => {

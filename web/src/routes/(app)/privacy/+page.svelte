@@ -62,11 +62,12 @@
       forge-board-theme
     </span>) and your filter and sort choices (<span class="mono">
       forge-board-filters
-    </span>) for a year, and briefly while a theme change saves. The server
-    keeps a copy of those too. Local storage remembers which auto-merges you've
-    already been told about and whether the related panel is open. Session
-    storage holds the results of your actions, the last navigation counts and
-    where to return after connecting a forge, until the tab closes.
+    </span>) for a year, and
+    <span class="mono">forge-board-theme-pending</span> for 60 seconds while a theme
+    change saves. The server keeps a copy of those too. Local storage remembers which
+    auto-merges you've already been told about and whether the related panel is open.
+    Session storage holds the results of your actions, the last navigation counts
+    and where to return after connecting a forge, until the tab closes.
   </p>
 
   <h2>Forge credentials</h2>
@@ -131,9 +132,9 @@
     <span class="mono">SERVER_EVENTS_MAX_ROWS</span>.
   </p>
   <p>
-    An operator can read the database, the server's own log (which records a
-    browser's <span class="mono">User-Agent</span> when you save a filter), these
-    two logs and the cached data above.
+    An operator can read the database, including the two logs above and the
+    cached data, and the server's own log (which records a browser's
+    <span class="mono">User-Agent</span> when you save a filter).
   </p>
 
   <h2>Third-party services</h2>
