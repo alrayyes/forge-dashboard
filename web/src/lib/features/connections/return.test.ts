@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import {
   forgetInstall,
   parseSignInReturn,
+  rememberAppCreation,
   rememberInstall,
   rememberRevokeUnconfirmed,
+  takeAppCreation,
   takeInstallReturn,
   takeRevokeUnconfirmed,
 } from './return';
@@ -152,5 +154,30 @@ describe('the way back from a GitHub App install started in Settings', () => {
     expect(() => rememberInstall(broken, 0)).not.toThrow();
     expect(() => forgetInstall(broken)).not.toThrow();
     expect(takeInstallReturn(broken, '', 1)).toBeNull();
+  });
+});
+
+describe('an app creation started from the setup page', () => {
+  test('is noted once and read once', () => {
+    const store = memory();
+    expect(takeAppCreation(store, 1)).toBe(false);
+    rememberAppCreation(store, 0);
+    expect(takeAppCreation(store, 1)).toBe(true);
+    expect(takeAppCreation(store, 1)).toBe(false);
+  });
+
+  test('is forgotten after the hour GitHub allows, and a bit more', () => {
+    const store = memory();
+    rememberAppCreation(store, 0);
+    expect(takeAppCreation(store, 2 * 60 * 60_000 + 1)).toBe(false);
+    expect(takeAppCreation(store, 1)).toBe(false);
+  });
+
+  test('storage that throws is the same as none', () => {
+    const broken = () => {
+      throw new Error('blocked');
+    };
+    expect(() => rememberAppCreation(broken, 0)).not.toThrow();
+    expect(takeAppCreation(broken, 1)).toBe(false);
   });
 });

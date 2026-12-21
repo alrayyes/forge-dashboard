@@ -9,9 +9,12 @@ export { default as ForgejoSignIn } from './ForgejoSignIn.svelte';
 export { default as GitHubAppCard } from './GitHubAppCard.svelte';
 export { default as GitHubConnection } from './GitHubConnection.svelte';
 export { default as GitHubSignIn } from './GitHubSignIn.svelte';
+export type { CardView } from './github-app.js';
 export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
+  APP_CREATION_ERRORS,
   forgetInstall,
+  takeAppCreation,
   takeInstallReturn,
   takeRevokeUnconfirmed,
 } from './return.js';

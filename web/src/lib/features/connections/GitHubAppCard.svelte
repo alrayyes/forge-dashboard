@@ -41,6 +41,9 @@
     blocked = false,
     onbusy,
     onapp,
+    embedded = false,
+    onheading,
+    onchange,
   }: {
     // The page is writing, so nothing may be removed meanwhile.
     blocked?: boolean;
@@ -48,9 +51,31 @@
     // The app in effect, whenever the card learns it: on the read and after a
     // save or removal, so the page's wording about it stays true.
     onapp?: (view: CardView) => void;
+    // Set up as a step of the setup page (#5343): the step's own heading names
+    // the card and takes the focus a heading would, the app is created for
+    // that page to come back to, and the settings page's save note and
+    // installation list, which it has its own place for, are left out.
+    embedded?: boolean;
+    // Where focus goes in place of this card's heading, when embedded.
+    onheading?: () => void;
+    // The app was saved, replaced or removed here, so the page around it can
+    // read its own facts again. Not called for the first read.
+    onchange?: () => void;
   } = $props();
 
+  // Focus the heading that names this card, wherever it is. False when there
+  // is none to focus.
+  function focusTitle(): boolean {
+    if (embedded) {
+      onheading?.();
+      return onheading !== undefined;
+    }
+    heading?.focus();
+    return heading !== undefined;
+  }
+
   const GUIDE = "/help/create-a-github-app-from-settings";
+  const returnTo = $derived(embedded ? "setup" : "settings");
 
   let view = $state.raw<CardView | null>(null);
   let readFailed = $state(false);
@@ -189,7 +214,7 @@
     if (missing.length === 0) {
       // The button is gone with the warning.
       await tick();
-      heading?.focus();
+      focusTitle();
     }
   }
 
@@ -290,9 +315,10 @@
       onapp?.(result.view);
       error = "";
       done = savedNotice(result.view.app?.name ?? "the app", result);
+      onchange?.();
       // The form is gone with the need for it.
       await tick();
-      heading?.focus();
+      focusTitle();
       return;
     }
     done = "";
@@ -396,9 +422,10 @@
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result, was.startsWith("Reset"));
+    onchange?.();
     // The button that asked is gone with the saved app.
     await tick();
-    (heading ?? doneLine)?.focus();
+    if (!focusTitle()) doneLine?.focus();
   }
 </script>
 
@@ -624,8 +651,10 @@
 />
 
 {#if view && (view.app || view.unreadable)}
-  <div class="github-app" bind:this={scope}>
-    <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+  <div class="github-app" class:embedded bind:this={scope}>
+    {#if !embedded}
+      <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+    {/if}
 
     {#if back.message}
       <p class="problem" role="alert">
@@ -726,7 +755,9 @@
           </WarningNote>
         </div>
       {/if}
-      <GitHubAppInstallations installations={view.app.installations} />
+      {#if !embedded}
+        <GitHubAppInstallations installations={view.app.installations} />
+      {/if}
       {#if hookNotice}
         {#if view.app.webhook === "not_set"}
           <div id="github-app-webhook">
@@ -771,6 +802,7 @@
             {@render form()}
           {:else}
             <GitHubAppCreate
+              {returnTo}
               publicAddress={view.publicAddress}
               onbusy={(value) => {
                 creating = value;
@@ -869,14 +901,18 @@
       </p>
     {/if}
     <p class="done" aria-live="polite">{done}</p>
-    <p class="save-note">
-      The GitHub App saves on its own. The Save button below is for the Forgejo
-      card.
-    </p>
+    {#if !embedded}
+      <p class="save-note">
+        The GitHub App saves on its own. The Save button below is for the
+        Forgejo card.
+      </p>
+    {/if}
   </div>
 {:else if view}
-  <div class="github-app" bind:this={scope}>
-    <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+  <div class="github-app" class:embedded bind:this={scope}>
+    {#if !embedded}
+      <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
+    {/if}
     {#if back.message}
       <p class="problem" role="alert">{back.message}</p>
     {/if}
@@ -890,6 +926,7 @@
         {@render form()}
       {:else}
         <GitHubAppCreate
+          {returnTo}
           publicAddress={view.publicAddress}
           onbusy={(value) => {
             creating = value;
@@ -963,6 +1000,13 @@
     border-bottom: 1px solid var(--border);
     padding-bottom: 16px;
     margin-bottom: 16px;
+  }
+  /* On the setup page the step is the card, so nothing divides it from what
+     follows. */
+  .github-app.embedded {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
   }
   .app-form {
     margin-top: 12px;

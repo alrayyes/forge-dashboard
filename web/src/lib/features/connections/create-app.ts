@@ -85,14 +85,19 @@ const isGitHubPost = (v: unknown): v is string => {
 };
 
 export async function startManifest(
-  choice: { owner: string; webhook: boolean },
+  choice: {
+    owner: string;
+    webhook: boolean;
+    // The page the owner comes back to. Settings unless told otherwise.
+    returnTo?: 'settings' | 'setup';
+  },
   fetcher: Fetcher = fetch,
 ): Promise<StartResult> {
   const owner = choice.owner.trim();
   const body = {
     ...(owner ? { owner } : {}),
     webhook: choice.webhook,
-    returnTo: 'settings',
+    returnTo: choice.returnTo ?? 'settings',
   };
   let res: Response;
   try {
