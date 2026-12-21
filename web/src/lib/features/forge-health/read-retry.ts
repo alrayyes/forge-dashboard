@@ -62,8 +62,7 @@ function stopped(): Error {
 }
 
 type Attempt =
-  | { done: Response }
-  | { res?: Response; err?: unknown; floor: number };
+  { done: Response } | { res?: Response; err?: unknown; floor: number };
 
 // One read: an answer to hand back, or a restart-like failure to wait out.
 // Any other failure is thrown.

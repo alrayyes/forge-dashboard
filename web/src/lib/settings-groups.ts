@@ -6,11 +6,7 @@
 import { connectionsCaption } from './forge-copy';
 
 export type SettingsGroupId =
-  | 'display'
-  | 'connections'
-  | 'behaviour'
-  | 'integrations'
-  | 'repositories';
+  'display' | 'connections' | 'behaviour' | 'integrations' | 'repositories';
 
 export const SETTINGS_GROUPS: {
   id: SettingsGroupId;

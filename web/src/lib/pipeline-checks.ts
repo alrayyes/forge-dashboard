@@ -283,12 +283,7 @@ export function rerunnableCounts(checks: Check[]): {
 }
 
 export type CheckGroupId =
-  | 'attention'
-  | 'running'
-  | 'queued'
-  | 'passed'
-  | 'cancelled'
-  | 'skipped';
+  'attention' | 'running' | 'queued' | 'passed' | 'cancelled' | 'skipped';
 
 export type CheckGroup = {
   id: CheckGroupId;
