@@ -832,6 +832,17 @@ repository, forge and pull request number the request named. A recovered panic
 is logged with its stack and the same route and repository. Secrets are masked
 in all of it: query strings, URL credentials, bearer values and token shapes.
 
+An exception the page catches (SvelteKit's `handleError`, a `window` `error`
+or `unhandledrejection`) is sent to `POST /api/v1/client-errors`, which logs one
+`warn` line, `client exception`: the message, first frame, route, release and
+the `failed_request_id` of the last 5xx answer the page saw, next to the report's
+own `request_id`. It takes a signed-in browser session only, a 4 KiB body, and
+5 reports at once then one every 30 seconds per client address, counted apart
+from the sign-in limit. The page scrubs the text, the server masks it again,
+joins it onto one line and cuts it to the spec's lengths, and the call does not
+count as use of the dashboard. The page sends at most 5 a session and never the
+same exception twice.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work

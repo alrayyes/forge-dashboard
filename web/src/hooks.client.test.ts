@@ -18,3 +18,34 @@ test('an unexpected error shows the generic text and is kept for the Copy', () =
     frame: 'f (/_app/a.js:1:2)',
   });
 });
+
+test('an unexpected error is reported to the server with its route', async () => {
+  const sent: unknown[] = [];
+  const realFetch = globalThis.fetch;
+  const hadWindow = 'window' in globalThis;
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The report is for a browser: give bun one, and a fetch to watch.
+  Object.assign(globalThis, { window: globalThis });
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response(null, { status: 204 });
+  }) as never;
+  try {
+    handleError({
+      error: new RangeError('report me'),
+      status: 500,
+      event: { route: { id: '/(app)/releases' } },
+    } as never);
+    handleError({ error: new Error('not found'), status: 404 } as never);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (!hadWindow) Reflect.deleteProperty(globalThis, 'window');
+    spy.mockRestore();
+  }
+  expect(sent).toEqual([
+    expect.objectContaining({
+      message: 'RangeError: report me',
+      route: '/(app)/releases',
+    }),
+  ]);
+});
