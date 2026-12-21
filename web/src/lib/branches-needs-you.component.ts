@@ -41,16 +41,30 @@ const alert = {
   url: 'https://example.test/acme/target/alerts/7',
 };
 
+const vulnerabilityReport = {
+  forge: 'github',
+  fullName: 'acme/target',
+  id: 'GHSA-aaaa-bbbb-cccc',
+  title: 'A title only the dialog may show',
+  severity: 'high',
+  createdAt: new Date().toISOString(),
+  url: 'https://example.test/acme/target/security/advisories/1',
+};
+
 let alerts: (typeof alert)[] = [];
+let reports: (typeof vulnerabilityReport)[] = [];
 
 beforeEach(async () => {
   teachShippedForges();
   await page.viewport(1280, 844);
   alerts = [alert];
+  reports = [];
   window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/secret-alerts'))
       return Promise.resolve(Response.json({ alerts }));
+    if (url.includes('/api/v1/vulnerability-reports'))
+      return Promise.resolve(Response.json({ reports }));
     if (url.includes('/api/v1/main-branches'))
       return Promise.resolve(
         Response.json({
@@ -96,4 +110,19 @@ test('an alert closed while the tab was away is gone when it is shown again', as
 
   await expect.element(page.getByTestId('all-green')).toBeVisible();
   expect(page.getByRole('heading', { name: /Needs you/ }).query()).toBeNull();
+});
+
+test('a report alone is above the branches, and nothing says all is well', async () => {
+  alerts = [];
+  reports = [vulnerabilityReport];
+  await render(Branches);
+
+  await expect
+    .element(page.getByText('New vulnerability report for acme/target.'))
+    .toBeVisible();
+  expect(page.getByText('only the dialog').query()).toBeNull();
+  await expect
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
+  expect(page.getByTestId('all-green').query()).toBeNull();
 });

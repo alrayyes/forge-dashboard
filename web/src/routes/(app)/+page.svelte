@@ -162,8 +162,10 @@
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
     createSecretAlerts,
+    createVulnerabilityReports,
     NeedsYou,
     type SecretAlert,
+    type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
@@ -181,6 +183,14 @@
   const readSecretAlerts = createSecretAlerts(
     (alerts) => (secretAlerts = alerts),
   );
+  let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
+  const readVulnerabilityReports = createVulnerabilityReports(
+    (reports) => (vulnerabilityReports = reports),
+  );
+  const readNeedsYou = () => {
+    readSecretAlerts();
+    readVulnerabilityReports();
+  };
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -1094,17 +1104,17 @@
       loading = false;
     }
     load(!heldRows);
-    readSecretAlerts();
+    readNeedsYou();
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
-      readSecretAlerts();
+      readNeedsYou();
     };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: catchUp,
       onUp: catchUp,
-      onNeedsYou: readSecretAlerts,
+      onNeedsYou: readNeedsYou,
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -1676,7 +1686,11 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
-  <NeedsYou alerts={secretAlerts} ago={relativeTime} />
+  <NeedsYou
+    alerts={secretAlerts}
+    reports={vulnerabilityReports}
+    ago={relativeTime}
+  />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
   {/if}
@@ -1768,7 +1782,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

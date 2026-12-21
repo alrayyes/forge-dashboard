@@ -127,6 +127,14 @@ answer and sends `needsYou`. It fetches nothing else, since no row holds an
 alert. A repository whose read is refused or not found has no alerts. Any other
 failed read keeps the last answer and is tried again after five minutes.
 
+Vulnerability reports follow the same shape through
+`GET /api/v1/vulnerability-reports`: session only, `no-store`, no MCP tool or SDK
+method, and the same `needsYou` event. The server lists each repository's
+advisories in the `triage` state and keeps the id, title, severity, time and
+link. It never reads the description. A `repository_advisory` delivery drops
+that repository's answer. A report that is accepted, published or closed is no
+longer in `triage`, so it leaves the list without its new state being shown.
+
 ## Order and paging
 
 The page orders the rows itself, whatever order the server sends them in, and

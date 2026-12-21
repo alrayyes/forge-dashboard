@@ -187,6 +187,11 @@ pull request state, so the app needs the server to be reachable.
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: vulnerability reports.** With **`Repository security advisories:
+  Read-only`**, a vulnerability someone reported to you privately and that
+  awaits your answer shows under **Needs you** with its repository, severity
+  and age, never its title or description. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows

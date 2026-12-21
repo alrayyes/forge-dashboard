@@ -7,16 +7,26 @@ the kind of secret, says whether GitHub found it still works, no longer works or
 couldn't be checked, and how old the alert is. **Show** opens the alert on
 GitHub. Revoke the secret where it was issued, then close the alert.
 
+A vulnerability someone reported to you privately, and that is still waiting for
+your answer, adds a line after the secrets. It names the repository, the
+severity if the reporter set one, and how old the report is. With no severity it
+reads "Reported to you". **Show** opens the report on GitHub. The title and
+description stay on GitHub: this line never draws them. A report you accept,
+publish or close leaves the card.
+
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is
 open.
 
 ## What it needs
 
-The GitHub App needs the **Secret scanning alerts** permission, or your token
-must be able to read them. See
+The GitHub App needs the **Secret scanning alerts** permission for secrets and
+**Repository security advisories** for reports, or your token must be able to
+read them. See
 [Set the GitHub App's permissions](set-the-github-app-permissions.md). Without
-it, or with secret scanning off, there is no card and nothing else changes.
+a permission, or where a feature is off, that kind of line isn't drawn and
+nothing else changes.
 
-The dashboard only reads alerts and never asks GitHub for the secret itself. The
-list is for a signed-in browser only: API tokens and AI clients can't read it.
+The dashboard only reads alerts and never asks GitHub for the secret itself.
+Both lists are for a signed-in browser only: API tokens and AI clients can't
+read them.
