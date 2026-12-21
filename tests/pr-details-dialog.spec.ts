@@ -1123,6 +1123,8 @@ test.describe('pull request details dialog', () => {
     test(`the CI slot follows the title and reads like the row (${ci})`, async ({
       page,
     }) => {
+      // One column: from 900px the pill sits in the right column (#6179).
+      await page.setViewportSize({ width: 800, height: 800 });
       await mockDashboard(page, [makePR({ ci, draft: true })]);
       await mockDetails(page, details());
       await page.goto('/pull-requests.html');
@@ -1384,14 +1386,27 @@ test.describe('pull request details dialog', () => {
           await expect(d.locator('.details-status').first()).toBeVisible();
           // The filer shows once the details name one; a pull request row
           // has none before that, so only what is on screen is compared.
-          const order = await d.evaluate((el) => {
-            const present = [
-              '.details-ref',
-              '.details-title',
-              '.details-status [role="group"]',
-              '.details-author',
-              '.details-attributes',
-            ]
+          // From 900px the status leaves the header for the right column, so
+          // it follows the labels in the DOM (#6179).
+          const wide = width >= 900;
+          const order = await d.evaluate((el, wide) => {
+            const present = (
+              wide
+                ? [
+                    '.details-ref',
+                    '.details-title',
+                    '.details-author',
+                    '.details-attributes',
+                    '.details-status [role="group"]',
+                  ]
+                : [
+                    '.details-ref',
+                    '.details-title',
+                    '.details-status [role="group"]',
+                    '.details-author',
+                    '.details-attributes',
+                  ]
+            )
               .map((sel) => ({ sel, node: el.querySelector(sel) }))
               .filter((p) => p.node !== null);
             return present.map(({ sel }, i) =>
@@ -1404,20 +1419,40 @@ test.describe('pull request details dialog', () => {
                 ? sel
                 : `${sel} is out of order`,
             );
-          });
-          expect(order).toEqual([
-            '.details-ref',
-            '.details-title',
-            '.details-status [role="group"]',
-            '.details-attributes',
-          ]);
+          }, wide);
+          expect(order).toEqual(
+            wide
+              ? [
+                  '.details-ref',
+                  '.details-title',
+                  '.details-attributes',
+                  '.details-status [role="group"]',
+                ]
+              : [
+                  '.details-ref',
+                  '.details-title',
+                  '.details-status [role="group"]',
+                  '.details-attributes',
+                ],
+          );
           const title = await d.locator('.details-title').boundingBox();
           const status = await d
             .locator('.details-status:has([role="group"])')
             .boundingBox();
-          expect(status?.y ?? 0).toBeGreaterThanOrEqual(
-            (title?.y ?? 0) + (title?.height ?? 0) - 1,
-          );
+          if (wide) {
+            // Under a "Status" heading in the right column, beside the body.
+            await expect(
+              d.getByRole('heading', { name: 'Status', level: 3 }),
+            ).toBeVisible();
+            const body = await d.locator('.details-body').boundingBox();
+            expect(status?.x ?? 0).toBeGreaterThanOrEqual(
+              (body?.x ?? 0) + (body?.width ?? 0) - 1,
+            );
+          } else {
+            expect(status?.y ?? 0).toBeGreaterThanOrEqual(
+              (title?.y ?? 0) + (title?.height ?? 0) - 1,
+            );
+          }
           expect(
             await d.evaluate((el) => el.scrollWidth - el.clientWidth),
           ).toBe(0);
