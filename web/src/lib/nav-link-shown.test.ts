@@ -2,11 +2,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { NavCounts, ServerCounts } from './nav-counts.svelte';
 import { nextNavCounts } from './nav-counts-next';
-import { navLinkShown } from './nav-link-shown';
+import { navLinkShown, releasesLinkShown } from './nav-link-shown';
 
 // A page with nothing to show leaves the navigation (#1228), a page whose count
 // is not known yet is not drawn either (#4276), and the page you are on keeps
-// its own link (#1415).
+// its own link (#1415). Releases is the exception: once its count is known the
+// link stays, at zero too (#8066).
 
 // One part of the server's counts, as the contract has it.
 const count = (total: number, failed = 0) => ({
@@ -42,6 +43,21 @@ describe('navLinkShown', () => {
   });
 });
 
+describe('releasesLinkShown', () => {
+  test('a count that is not known yet is not drawn', () => {
+    expect(releasesLinkShown(null, false)).toBe(false);
+  });
+
+  test('a known count is drawn at zero and above', () => {
+    expect(releasesLinkShown({ total: 0, failed: 0 }, false)).toBe(true);
+    expect(releasesLinkShown({ total: 2, failed: 1 }, false)).toBe(true);
+  });
+
+  test('the page you are on keeps its link while its count is unknown', () => {
+    expect(releasesLinkShown(null, true)).toBe(true);
+  });
+});
+
 // The two rules together: what is drawn after a snapshot that says nothing
 // about the counts (#4276, #4318).
 describe('a snapshot with no countsByKind', () => {
@@ -54,7 +70,7 @@ describe('a snapshot with no countsByKind', () => {
   const drawn = (counts: NavCounts | null) => ({
     pulls: navLinkShown(counts?.pullRequests ?? null, false),
     issues: navLinkShown(counts?.issues ?? null, false),
-    releases: navLinkShown(counts?.releases ?? null, false),
+    releases: releasesLinkShown(counts?.releases ?? null, false),
     bots: navLinkShown(counts?.bots ?? null, false),
   });
 
@@ -74,7 +90,7 @@ describe('a snapshot with no countsByKind', () => {
     expect(drawn(after)).toEqual({
       pulls: true,
       issues: false,
-      releases: false,
+      releases: true,
       bots: true,
     });
   });

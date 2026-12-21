@@ -36,17 +36,18 @@ A screen reader hears the same in words: "15 2 10 3, Pull requests, 15 total,
 
 ## Which links show
 
-A page with nothing to show leaves the navigation. Pull requests, Releases,
-Bots and Issues aren't in the header or the phone's tab bar while their total
-is 0. Branches always shows. The page you're on keeps its link until you
-leave it, and a typed address still opens an empty page and says so.
+A page with nothing to show leaves the navigation. Pull requests, Bots and
+Issues aren't in the header or the phone's tab bar while their total is 0.
+Branches always shows. Releases joins it once its count is known, with no
+number at zero. The page you're on keeps its link until you leave it, and a
+typed address still opens an empty page.
 
 Until the first snapshot answers, the header holds only Branches, Insights,
-Settings and the current page. The other links come in as counts arrive.
+Settings and the current page. The rest come in as counts arrive.
 
-On a phone (760px and below) the bar is Branches, PRs, Bots, Releases (Issues
-when there are none) and **More**. **More** opens a sheet with Issues, Insights,
-Help, Settings and Sign out.
+On a phone (760px and below) the bar is Branches, PRs, Bots, Releases and
+**More**. With nothing waiting, Issues takes the Releases slot (unless you're on
+Releases) and Releases is the first row of **More**.
 
 ## How they stay current
 

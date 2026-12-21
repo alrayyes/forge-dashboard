@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createSecretAlerts, type SecretAlert } from './secret-alerts.js';
+import {
+  createSecretAlerts,
+  type SecretAlert,
+  secretPillText,
+  secretsOf,
+} from './secret-alerts.js';
 
 const alert = (number: number): SecretAlert => ({
   forge: 'github',
@@ -67,4 +72,23 @@ test.each([
   await done;
 
   expect(held).toEqual([]);
+});
+
+test('secretsOf keeps the alerts of one repository on one forge', () => {
+  const other = { ...alert(3), fullName: 'o/other' };
+  const elsewhere = { ...alert(4), forge: 'forgejo' as const };
+
+  expect(
+    secretsOf([alert(1), other, elsewhere, alert(2)], 'github', 'o/r').map(
+      (a) => a.number,
+    ),
+  ).toEqual([1, 2]);
+});
+
+test.each([
+  [1, undefined, '1 leaked secret'],
+  [3, undefined, '3 leaked secrets'],
+  [1, '6 advisories, critical', '1 leaked secret, 6 advisories, critical'],
+])('the pill for %i secrets over %s reads %s', (n, rest, text) => {
+  expect(secretPillText(n, rest)).toBe(text);
 });

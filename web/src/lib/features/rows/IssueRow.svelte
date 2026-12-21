@@ -6,7 +6,9 @@
   import type { ComponentProps } from "svelte";
   import type { Authorship } from "#lib/data/outside-contributor.js";
   import { domSafeId } from "#lib/data/pull-key.js";
+  import type { Schema } from "#lib/data/api.js";
   import AttrChip from "#lib/ui/AttrChip.svelte";
+  import { blockedByLabel } from "./blocked-by.js";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
@@ -52,6 +54,7 @@
         /** The issue's due date, a calendar date. */
         dueOn?: string;
         subIssues?: { done: number; total: number };
+        blockedBy?: Schema<"BlockedBy">;
         milestone?:
           ({ number: number; title: string } & MilestoneCounts) | null;
       };
@@ -117,6 +120,9 @@
         {...milestoneOpens}
       />{/if}{#if item.subIssues}<SubIssuesChip
         {...item.subIssues}
+      />{/if}{#if item.blockedBy}<AttrChip
+        name="blocked-by"
+        label={blockedByLabel(item.blockedBy, item.repo)}
       />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}<ItemPills
         rows={pills}
         onopen={onOpenLinked}

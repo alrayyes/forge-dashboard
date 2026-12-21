@@ -6,7 +6,7 @@ nothing where there is nothing to say.
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
   import type { AccessChange } from "./access-changes.js";
-  import type { SecretAlert } from "./secret-alerts.js";
+  import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
@@ -201,12 +201,6 @@ nothing where there is nothing to say.
   let all = $state(false);
   const shown = $derived(all ? visible : visible.slice(0, kept));
   const more = $derived(visible.length - kept);
-
-  const WORKS = {
-    active: "It still works.",
-    inactive: "It no longer works.",
-    unknown: "We couldn't check if it still works.",
-  };
 </script>
 
 {#each notes as note (note.fullName)}
@@ -266,8 +260,8 @@ nothing where there is nothing to say.
           {#if line.kind === "secret"}
             <p>
               <strong>Leaked secret in {line.alert.fullName}.</strong>
-              {line.alert.secretType}. {WORKS[line.alert.validity]} Revoke it where
-              it was issued, then close the alert.
+              {line.alert.secretType}. {SECRET_WORKS[line.alert.validity]} Revoke
+              it where it was issued, then close the alert.
               <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
             </p>
             <a href={line.alert.url} target="_blank" rel="noopener noreferrer">

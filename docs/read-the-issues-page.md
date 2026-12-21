@@ -20,7 +20,6 @@ layout drops that cell, avatar included.
   neutral circle. Your browser never contacts the forge for avatars: the
   server fetches them.
 - On Forgejo, avatars load only from your instance, Gravatar and Libravatar.
-  Any other host shows the initial.
 - [Someone else's issue](who-is-marked-as-an-outside-contributor.md) is
   marked after the labels.
 - A due date shows as a chip with a calendar, such as "Due 24 Dec", with the
@@ -33,8 +32,8 @@ layout drops that cell, avatar included.
 - A milestone shows as a dashed chip with a flag, after the labels. Press it
   to [read the milestone](read-a-milestone-dialog.md). It doesn't open the
   issue.
-- An issue with sub-issues shows "3 of 7 done" and a bar after the labels.
-  Forgejo has no sub-issues.
+- An issue with sub-issues shows "3 of 7 done" and a bar after the labels. An
+  open blocker shows "Blocked by" and its number. Both are GitHub only.
 
 Press the title to open the [issue's pop-up](read-an-issue-pop-up.md).
 

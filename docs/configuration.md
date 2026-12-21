@@ -463,13 +463,13 @@ To use it:
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
    `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
    `secret_scanning_alert`, `repository_advisory`, `branch_protection_rule`, `repository_ruleset`,
-   `workflow_run`, `star`, `fork` and `sub_issues`. Don't
+   `workflow_run`, `star`, `fork`, `sub_issues` and `issue_dependencies`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
 event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
-   That is Issues for `milestone` and `sub_issues`, Checks for `check_run`,
-   Commit statuses for `status`, Contents for
+   That is Issues for `milestone`, `sub_issues` and `issue_dependencies`,
+   Checks for `check_run`, Commit statuses for `status`, Contents for
    `push`, `release` and `fork`, Metadata for `repository` and `star`,
    Dependabot alerts for `dependabot_alert`, Secret scanning alerts for
    `secret_scanning_alert`, Repository security advisories for

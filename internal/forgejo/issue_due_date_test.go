@@ -37,6 +37,24 @@ func TestListOpenIssues_CarriesTheDueDate(t *testing.T) {
 	assert.Nil(t, issues[2].DueOn)
 }
 
+// Forgejo's dependencies are not read yet, so its rows show no blocked-by chip.
+func TestListOpenIssues_CarriesNoBlockers(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{{"number": 1}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	issues, err := forgejo.NewClient(srv.URL, "test-token").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.NoError(t, err)
+	require.Len(t, issues, 1)
+	assert.Nil(t, issues[0].BlockedBy)
+}
+
 func TestGetMilestoneIssues_CarriesTheDueDate(t *testing.T) {
 	t.Parallel()
 

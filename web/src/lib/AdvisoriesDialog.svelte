@@ -11,6 +11,8 @@
     // The row's own count and severity, shown in the header before any list
     // arrives, and whether the server keeps the list (listReadAt).
     advisories?: Advisories;
+    // The repository's open leaked secrets, listed above the advisories.
+    secrets?: SecretAlert[];
     // A read of the list already out, started when the pill was hovered: the
     // dialog waits on it rather than make a second.
     warm?: Promise<AdvisoryRead>;
@@ -31,10 +33,20 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
+  import {
+    type SecretAlert,
+    SECRET_WORKS,
+    secretsOf,
+  } from "#lib/features/needs-you/secret-alerts.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
-  import { type Advisories, ago, httpHref } from "#lib/main-branches.js";
+  import {
+    type Advisories,
+    advisoryPill,
+    ago,
+    httpHref,
+  } from "#lib/main-branches.js";
   import { formatDateTime } from "#lib/time.svelte.js";
   import {
     type AdvisoryItem,
@@ -89,6 +101,12 @@
   // alert's number.
   const keyOf = (i: AdvisoryItem) => i.id ?? String(i.number);
 
+  const secrets = $derived(target?.secrets ?? []);
+  // A repository with a leaked secret and no advisories to show: the dialog
+  // holds only the secrets the page already has, so it reads nothing.
+  const onlySecrets = (row: AdvisoriesTarget | null) =>
+    (row?.secrets?.length ?? 0) > 0 && advisoryPill(row?.advisories) === null;
+  const secretsOnly = $derived(onlySecrets(target));
   const items = $derived(list?.advisories ?? []);
   const counts = $derived(severityCounts(items));
   const shown = $derived(filterBySeverity(items, filter));
@@ -136,8 +154,12 @@
   async function load(row: AdvisoriesTarget, useWarm = false) {
     const mine = ++request;
     moved = false;
-    phase = "loading";
     updating = false;
+    if (onlySecrets(row)) {
+      phase = "ready";
+      return;
+    }
+    phase = "loading";
     // The hover's warm read serves the first load as it is; the dialog's own
     // read waits out a restart (#7471).
     const result = await ((useWarm ? row.warm : undefined) ??
@@ -176,20 +198,37 @@
 
   // The board moved on. Its row says when the server's list did, so a changed
   // row is read again, from what the server keeps: the forge isn't asked (#6992).
+  // The page's leaked secrets come with the rows, so one closed or found while
+  // the dialog is open shows at once.
   export function follow(
     rows: {
       forge: string;
       fullName: string;
       advisories?: Advisories;
     }[],
+    alerts?: readonly SecretAlert[],
   ) {
     const open = target;
     if (!open) return;
+    let next = open;
+    if (alerts) {
+      const now = secretsOf(alerts, open.forge, open.fullName);
+      if (JSON.stringify(now) !== JSON.stringify(open.secrets ?? []))
+        next = { ...next, secrets: now };
+    }
     const now = rows.find(
       (r) => r.forge === open.forge && r.fullName === open.fullName,
     )?.advisories;
-    if (!now || stampOf(now) === stampOf(open.advisories)) return;
-    target = { ...open, advisories: now, warm: undefined };
+    const moved_ = !!now && stampOf(now) !== stampOf(open.advisories);
+    if (moved_) next = { ...next, advisories: now, warm: undefined };
+    if (next !== open) target = next;
+    if (!moved_ || onlySecrets(next)) return;
+    // Advisories that were never read start now.
+    if (onlySecrets(open)) {
+      cold = true;
+      void load(next);
+      return;
+    }
     // Replacing the first load or a refresh would throw away what the user
     // asked for: read again once it has landed.
     if (phase === "loading" || liveOut) moved = true;
@@ -317,7 +356,7 @@
           type="button"
           class="adv-back"
           data-testid="advisory-back"
-          aria-label="Back to advisories"
+          aria-label="Back to alerts"
           onclick={back}
         >
           <svg
@@ -333,11 +372,11 @@
             focusable="false"
           >
             <path d="M15 18l-6-6 6-6" />
-          </svg>Back to advisories
+          </svg>Back to alerts
         </button>
       {/if}
       {#if !current}
-        <h2 class="adv-title" id="adv-title">Dependency advisories</h2>
+        <h2 class="adv-title" id="adv-title">Security alerts</h2>
         <p class="adv-subtitle">
           {target?.fullName ?? ""}{target?.branch ? ` · ${target.branch}` : ""}
           <span class="adv-source">{forgeName}</span>
@@ -376,12 +415,17 @@
   <!-- Outside the scrolling body, so Refresh and the older line stay in view
        however far the list is scrolled, and their room is held while the list
        loads so nothing below them moves when it arrives. -->
-  {#if !current}
+  {#if !current && !secretsOnly}
     {@render meta()}
   {/if}
 
   <div class="adv-body" bind:this={body} aria-busy={phase === "loading"}>
-    {#if phase === "loading"}
+    {#if !current && secrets.length > 0}
+      {@render leaked(secrets)}
+    {/if}
+    {#if secretsOnly}
+      <!-- Only the secrets above: there is no advisory list to wait on. -->
+    {:else if phase === "loading"}
       {#if cold}
         <p class="adv-status" data-testid="advisories-loading" role="status">
           {updating ? UPDATING_MESSAGE : "Loading advisories\u2026"}
@@ -513,6 +557,55 @@
       Refresh
     </button>
   </div>
+{/snippet}
+
+<!-- A leaked secret is urgent in words and a key, not by colour alone. The
+     secret itself never reaches the page: the alert has no field for it. -->
+{#snippet leaked(alerts: SecretAlert[])}
+  <ul class="adv-secrets" aria-label="Leaked secrets">
+    {#each alerts as alert (alert.number)}
+      <li class="adv-secret" data-testid="secret-alert-row">
+        <span class="adv-secret-badge">
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="5" cy="8" r="3" />
+            <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+          </svg>
+          Leaked secret
+        </span>
+        <span class="adv-row-main">
+          <span class="adv-row-title">{alert.secretType}</span>
+          <span class="adv-row-meta">
+            {SECRET_WORKS[alert.validity]} Revoke it where it was issued, then close
+            the alert. Found {ago(alert.createdAt)}.
+          </span>
+        </span>
+        {#if httpHref(alert.url)}
+          <a
+            class="adv-ghost"
+            href={alert.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open<span class="sr-only">
+              {" "}the leaked secret {alert.secretType} on {forgeName} (opens in a
+              new tab)
+            </span>
+          </a>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 {/snippet}
 
 {#snippet sev(severity: string | undefined)}
@@ -742,6 +835,46 @@
   @media (max-width: 480px) {
     .adv-older {
       min-height: 2.8em;
+    }
+  }
+  .adv-secrets {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .adv-secret {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .adv-secret .adv-row-main {
+    flex: 1 1 auto;
+  }
+  .adv-secret-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--ink);
+    color: var(--surface);
+  }
+  @media (width <= 760px) {
+    .adv-secret {
+      flex-wrap: wrap;
+    }
+    .adv-secret .adv-ghost {
+      min-height: 44px;
     }
   }
   .adv-detail-head {

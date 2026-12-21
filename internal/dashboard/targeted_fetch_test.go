@@ -432,3 +432,32 @@ func TestTargetedFetch_AClosedIssueUnderAnUnfinishedParentKeepsTheRepositoryRefe
 		})
 	}
 }
+
+// A closed blocker frees the issues it blocked, and the delivery only names the
+// blocker, so the repository is read again while it holds a blocked issue.
+func TestTargetedFetch_AClosedIssueInARepositoryWithABlockedIssueKeepsTheRepositoryRefetch(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		blocked *dashboard.BlockedBy
+		refetch bool
+	}{
+		"an issue blocked":     {&dashboard.BlockedBy{Open: 1}, true},
+		"nothing blocked here": {nil, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newTargetFixture(t)
+			f.src.issues[tfRepo][0].BlockedBy = tc.blocked
+			f.agg.Refresh(t.Context())
+			closed := tf(dashboard.FactIssueClosed)
+			closed.Number = 8
+			f.agg.Report(closed)
+
+			ok := f.agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: tfRepo, Facts: []dashboard.Fact{closed}}, "o", "a")
+
+			assert.Equal(t, !tc.refetch, ok)
+		})
+	}
+}
