@@ -55,7 +55,7 @@ ci-status-pulldown-gone.spec.ts,1.391,3,0,C,,1.4
 client-side-navigation.spec.ts,12.245,12,7,A,,5.1
 close-neutral.spec.ts,5.42,6,5,A,,0.9
 closing-issues.spec.ts,8.499,12,6,A,web/src/lib/closing-issues.test.ts,4.2
-comment-pill-newest.spec.ts,37.234,23,20,A,,4.9
+comment-pill-newest.spec.ts,37.234,24,21,A,,4.7
 comments-column-reserved.spec.ts,7.502,2,1,A,web/src/lib/features/details/comments.test.ts,3.8
 conflict-not-confirmed-reason.spec.ts,3.221,4,1,C,,2.4
 conflict-not-confirmed.spec.ts,10.651,4,1,C,,8.0

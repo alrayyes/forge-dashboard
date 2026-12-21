@@ -68,6 +68,7 @@ async function mockDashboard(
     polls = false,
     crowded = false,
     forge = 'github' as 'github' | 'forgejo',
+    bot = false,
   } = {},
 ) {
   let updatedAt = ago(5);
@@ -85,7 +86,7 @@ async function mockDashboard(
             number: 42,
             title: crowded ? LONG_TITLE : 'Add structured logging',
             url: 'https://example.com/42',
-            author: 'ryankes',
+            author: bot ? 'renovate' : 'ryankes',
             draft: false,
             ci: 'success',
             labels: crowded ? FIVE_LABELS : [],
@@ -93,7 +94,7 @@ async function mockDashboard(
             updatedAt,
             mergeStatus: crowded ? 'conflicting' : 'mergeable',
             behind: crowded,
-            kind: 'regular',
+            kind: bot ? 'dependency' : 'regular',
             conversationComments,
           },
         ],
@@ -189,6 +190,38 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
           await expect(pill(page)).toBeFocused();
         });
       }
+    }
+  });
+
+  // A bot's description is folded above the thread (#7284). The fold must not
+  // take the landing off the newest comment, or cost the dialog an axe finding.
+  test('lands on the newest comment under a folded bot description at 390, 768 and 1280px', async ({
+    page,
+  }) => {
+    await mockDashboard(page, 12, { bot: true });
+    await mockDetails(page, () => ({ json: details(12) }));
+    for (const width of [390, 768, 1280]) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/bots.html');
+
+        await pill(page).click();
+
+        await expect(
+          dialog(page).getByText('Generated description'),
+        ).toBeVisible();
+        await expect(
+          dialog(page).locator('details.details-collapsed'),
+        ).not.toHaveAttribute('open');
+        await expectLandedOn(page, 'Comment number 12.');
+        const body = dialog(page).locator('.details-body');
+        expect(
+          await body.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await scan(page);
+        await page.keyboard.press('Escape');
+        await expect(pill(page)).toBeFocused();
+      });
     }
   });
 
