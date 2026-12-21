@@ -147,7 +147,7 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await expect(header(page, '/')).toHaveAccessibleName('Branches');
   });
 
-  test('a page with nothing to show leaves the nav, as before (#1228)', async ({
+  test('a page with nothing to show leaves the nav, except Releases (#1228, #8066)', async ({
     page,
   }) => {
     await serve(page, {
@@ -161,8 +161,10 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await page.goto('/settings.html');
     await expect(header(page, '/')).toBeVisible();
 
-    for (const href of ['/issues.html', '/releases.html', '/bots.html'])
+    for (const href of ['/issues.html', '/bots.html'])
       await expect(header(page, href)).toHaveCount(0);
+    // Releases stays once its count is known (#8066).
+    await expect(header(page, '/releases.html')).toBeVisible();
   });
 
   test('red is never alone: every failed pill carries a warning glyph', async ({
