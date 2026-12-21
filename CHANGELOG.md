@@ -1,5 +1,14 @@
 # Changelog
 
+## [23.11.0](https://github.com/alrayyes/forge-dashboard/compare/v23.10.0...v23.11.0) (2026-12-21)
+
+
+### Features
+
+* show how long an outside contributor's issue has waited ([#8217](https://github.com/alrayyes/forge-dashboard/issues/8217)) ([c5dc6ae](https://github.com/alrayyes/forge-dashboard/commit/c5dc6ae611c3d1d2abe50a863ac5eaa93b76f76e))
+* **web:** show "N hidden" in the Issues header, always ([#8218](https://github.com/alrayyes/forge-dashboard/issues/8218)) ([b6131fb](https://github.com/alrayyes/forge-dashboard/commit/b6131fb856c0e90cff02c7635896dffc4e93f893))
+* **web:** show opened per day beside closed per day in a Backlog card ([#8213](https://github.com/alrayyes/forge-dashboard/issues/8213)) ([b08ef78](https://github.com/alrayyes/forge-dashboard/commit/b08ef788283c8616b0619cce0cd97817151572a7))
+
 ## [23.10.0](https://github.com/alrayyes/forge-dashboard/compare/v23.9.0...v23.10.0) (2026-12-21)
 
 
