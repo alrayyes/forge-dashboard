@@ -132,8 +132,10 @@ Vulnerability reports follow the same shape through
 method, and the same `needsYou` event. The server lists each repository's
 advisories in the `triage` state and keeps the id, title, severity, time and
 link. It never reads the description. A `repository_advisory` delivery drops
-that repository's answer. A report that is accepted, published or closed is no
-longer in `triage`, so it leaves the list without its new state being shown.
+that repository's answer. GitHub sends that event only when a report is
+reported or published, so a report that is accepted or closed leaves the list
+when the answer expires, within 15 minutes, or on a refresh. It is no longer in
+`triage`, so its new state is never shown.
 
 ## Order and paging
 

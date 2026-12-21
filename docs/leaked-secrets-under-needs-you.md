@@ -12,7 +12,8 @@ your answer, adds a line after the secrets. It names the repository, the
 severity if the reporter set one, and how old the report is. With no severity it
 reads "Reported to you". **Show** opens the report on GitHub. The title and
 description stay on GitHub: this line never draws them. A report you accept,
-publish or close leaves the card.
+publish or close leaves the card within 15 minutes, because GitHub only tells
+the dashboard when a report arrives or is published.
 
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is

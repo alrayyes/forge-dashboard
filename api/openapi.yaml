@@ -5207,8 +5207,9 @@ paths:
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
             carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts and GET /api/v1/vulnerability-reports
-            again. It is sent when a secret alert changed, and when the first
-            GitHub repositories reach a connection that started without any.
+            again. It is sent when a secret alert changed, when a vulnerability report
+            arrived or was published, and when the first GitHub repositories
+            reach a connection that started without any.
           content:
             text/event-stream:
               schema:
@@ -10259,8 +10260,8 @@ components:
     NeedsYouEvent:
       description: |
         The `data` of a `needsYou` event on the dashboard stream: the secret
-        scanning alerts are worth reading again. It is empty, so the stream
-        holds nothing about any alert.
+        scanning alerts and the vulnerability reports are worth reading again.
+        It is empty, so the stream holds nothing about any of them.
       type: object
       additionalProperties: false
 

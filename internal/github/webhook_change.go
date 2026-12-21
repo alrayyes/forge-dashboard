@@ -71,10 +71,10 @@ type webhookBody struct {
 		Strict      *bool  `json:"strict_required_status_checks_policy"`
 	} `json:"rule"`
 	Ruleset *webhookRuleset `json:"repository_ruleset"`
-	// Advisory marks a repository security advisory delivery. Nothing of the
-	// report is read from it.
-	Advisory    json.RawMessage `json:"repository_advisory"`
-	WorkflowRun *webhookRun     `json:"workflow_run"`
+	// Advisory marks a repository security advisory delivery. It has no fields,
+	// so the decoder drops the report and nothing of it is kept.
+	Advisory    *struct{}   `json:"repository_advisory"`
+	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
