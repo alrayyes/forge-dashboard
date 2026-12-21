@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
+  import type { AccessChange } from "./access-changes.js";
   import NeedsYou from "./NeedsYou.svelte";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
@@ -39,6 +40,27 @@
     url: `https://example.com/acme/widgets/security/advisories/${id}`,
   });
 
+  const access = (
+    kind: AccessChange["kind"],
+    over: Partial<AccessChange>,
+  ): AccessChange => ({
+    id: `${kind}-1`,
+    forge: "github",
+    fullName: "demo-lab/portal",
+    kind,
+    at: new Date(Date.now() - 3_600_000).toISOString(),
+    url: `https://example.com/demo-lab/portal/settings/${kind}`,
+    ...over,
+  });
+  const ACCESS = [
+    access("public", { fullName: "octo-demo/gadgets" }),
+    access("deployKey", { subject: "build-server", canWrite: true }),
+    access("collaborator", {
+      subject: "demo-friend",
+      fullName: "octo-demo/widgets",
+    }),
+  ];
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -68,6 +90,21 @@
   args={{
     alerts: ONE,
     reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
+  }}
+/>
+
+<Story name="Access changes" args={{ alerts: [], access: ACCESS }} />
+
+<Story
+  name="Access change dismissed"
+  args={{ alerts: [], access: ACCESS }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Dismiss.*deploy key/ }),
+    );
+    await expect(canvas.getByText(/^Dismissed: new deploy key/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Undo/ })).toBeVisible();
   }}
 />
 

@@ -163,9 +163,12 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    answerAccessChange,
+    createAccessChanges,
     createSecretAlerts,
     createVulnerabilityReports,
     NeedsYou,
+    type AccessChange,
     type SecretAlert,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
@@ -189,9 +192,14 @@
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
   );
+  let accessChanges = $state.raw<AccessChange[]>([]);
+  const readAccessChanges = createAccessChanges(
+    (changes) => (accessChanges = changes),
+  );
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
+    readAccessChanges();
   };
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
@@ -1723,7 +1731,10 @@
   <NeedsYou
     alerts={secretAlerts}
     reports={vulnerabilityReports}
+    access={accessChanges}
     ago={relativeTime}
+    ondismiss={(id) => answerAccessChange(id, "dismiss")}
+    onundo={(id) => answerAccessChange(id, "restore")}
   />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
@@ -1816,7 +1827,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && accessChanges.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

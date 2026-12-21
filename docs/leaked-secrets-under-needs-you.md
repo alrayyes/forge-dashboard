@@ -15,6 +15,9 @@ description stay on GitHub: this line never draws them. A report you accept,
 publish or close leaves the card within 15 minutes, because GitHub only tells
 the dashboard when a report arrives or is published.
 
+A new deploy key, a new collaborator or a repository made public adds a line
+after the reports. See [Review new access](review-new-access.md).
+
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is
 open.

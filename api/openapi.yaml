@@ -5203,9 +5203,10 @@ paths:
             `RunEvent` instead. A named `restarting` event carries a
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
-            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts and GET /api/v1/vulnerability-reports
-            again. It is sent when a secret alert changed, when a vulnerability report
-            arrived or was published, and when the first GitHub repositories
+            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts, GET /api/v1/vulnerability-reports
+            and GET /api/v1/access-changes again. It is sent when a secret alert changed, when a vulnerability report
+            arrived or was published, when a deploy key, collaborator or public repository
+            was added or undone, and when the first GitHub repositories
             reach a connection that started without any.
           content:
             text/event-stream:
@@ -5894,6 +5895,143 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The board's own settings or snapshot could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/access-changes:
+    get:
+      operationId: listAccessChanges
+      x-mcp-excluded: "Cookie-session only: which keys and accounts were added to a repository is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The deploy keys, collaborators and public repositories not yet answered
+      description: |
+        What the "Needs you" card lists after secrets and vulnerability reports:
+        a private repository made public, a deploy key added, a collaborator
+        added. Each arrives as a webhook delivery and is kept in the database
+        until the person dismisses it. A deploy key shows its title and whether
+        it can write, never its key material or fingerprint, and none of that is
+        in the dashboard snapshot, the stream or the logs.
+
+        Ordered public repository first, then deploy keys, then collaborators,
+        newest first within a kind. A key deleted, a collaborator removed or a
+        repository made private again drops its line. A signed-in browser
+        session only: a personal API token is refused with 403, and the answer
+        is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The changes not dismissed. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessChanges"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/access-changes/{id}/dismiss:
+    post:
+      operationId: dismissAccessChange
+      x-mcp-excluded: "Cookie-session only, like the list it changes."
+      x-sdk-excluded: "Cookie-session only, like the list it changes."
+      summary: Dismiss an access change
+      description: |
+        Hides the change from the list, and keeps it hidden when the board is
+        read again or the same delivery arrives twice. Restore undoes it. A
+        signed-in browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: The change is dismissed.
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No access change has that id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The dismissal could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/access-changes/{id}/restore:
+    post:
+      operationId: restoreAccessChange
+      x-mcp-excluded: "Cookie-session only, like the list it changes."
+      x-sdk-excluded: "Cookie-session only, like the list it changes."
+      summary: Undo dismissing an access change
+      description: A signed-in browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: The change is listed again.
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No access change has that id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The restore could not be saved.
           content:
             application/json:
               schema:
@@ -13487,6 +13625,47 @@ components:
         url:
           type: string
           description: The alert's page on the forge.
+
+    AccessChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessChange"
+
+    AccessChange:
+      type: object
+      description: |
+        A deploy key or collaborator added to a repository, or a repository made
+        public, that the person hasn't answered. It never holds key material or
+        a fingerprint.
+      required: [id, forge, fullName, kind, at, url]
+      properties:
+        id:
+          type: string
+          description: Opaque and stable for one key, account or repository.
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        kind:
+          type: string
+          enum: [public, deployKey, collaborator]
+        subject:
+          type: string
+          description: A deploy key's title or a collaborator's account. Absent for a repository made public.
+        canWrite:
+          type: boolean
+          description: Whether a deploy key can write. Absent otherwise.
+        at:
+          type: string
+          format: date-time
+        url:
+          type: string
+          description: The forge's page for the repository's keys, collaborators or visibility.
 
     VulnerabilityReports:
       type: object
