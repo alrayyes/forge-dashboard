@@ -49,7 +49,7 @@ func handleAdvisoryList(deps Deps) http.HandlerFunc {
 		if s := r.URL.Query().Get("refresh"); s != "" {
 			fresh, err := strconv.ParseBool(s)
 			if err != nil {
-				(&statusError{status: http.StatusBadRequest, message: "refresh must be true or false"}).write(w)
+				(&statusError{status: http.StatusBadRequest, message: "refresh must be true or false"}).write(w, r)
 
 				return
 			}
@@ -59,7 +59,7 @@ func handleAdvisoryList(deps Deps) http.HandlerFunc {
 		}
 		list, serr := resolveAdvisoryListFor(ctx, deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"))
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}

@@ -284,7 +284,7 @@ func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps,
 		return
 	}
 	if err != nil {
-		slog.Warn("github app: could not save the installation")
+		slog.Warn("github app: could not save the installation", "error", errorChain(err))
 		landing.fail(w, r, setupErrSaveFailed)
 
 		return
@@ -312,6 +312,6 @@ func redirectGitHubInstalledError(w http.ResponseWriter, r *http.Request, landin
 		return
 	}
 
-	slog.Warn("github app: could not list the user's installations")
+	slog.Warn("github app: could not list the user's installations", "error", errorChain(err))
 	landing.fail(w, r, setupErrInstallationsUnavailable)
 }

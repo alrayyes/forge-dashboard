@@ -24,11 +24,11 @@ func handleAccessChanges(deps Deps) http.HandlerFunc {
 		changes, err := deps.SettingsStore.AccessChanges(r.Context())
 		if err != nil {
 			slog.Error("listing access changes failed", "error", err)
-			(&statusError{status: http.StatusInternalServerError, message: "could not read access changes"}).write(w)
+			(&statusError{status: http.StatusInternalServerError, message: "could not read access changes", cause: err}).write(w, r)
 
 			return
 		}
-		serveSessionList(w, nil, AccessChanges{Changes: changes})
+		serveSessionList(w, r, nil, AccessChanges{Changes: changes})
 	}
 }
 
@@ -45,10 +45,10 @@ func handleAccessChangeDismissal(deps Deps, restore bool) http.HandlerFunc {
 		}
 		switch {
 		case errors.Is(err, settings.ErrNotFound):
-			(&statusError{status: http.StatusNotFound, message: "no such access change"}).write(w)
+			(&statusError{status: http.StatusNotFound, message: "no such access change"}).write(w, r)
 		case err != nil:
 			slog.Error("changing an access change failed", "error", err)
-			(&statusError{status: http.StatusInternalServerError, message: "could not save the change"}).write(w)
+			(&statusError{status: http.StatusInternalServerError, message: "could not save the change", cause: err}).write(w, r)
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}

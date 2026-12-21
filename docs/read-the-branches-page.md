@@ -2,8 +2,8 @@
 
 **Branches** is the first item in the navigation and the page you land on. It
 shows the CI status of the default branch of every repository you track, so a
-broken main shows. A repo you ignore for pull
-requests is left out, navigation count included.
+broken main shows. A repo you ignore for pull requests is left out, navigation
+count included.
 
 ## What a row shows
 

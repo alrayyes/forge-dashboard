@@ -18,7 +18,7 @@ type SecretAlerts struct {
 func handleSecretAlerts(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		alerts, serr := readFollowedSecretAlerts(r.Context(), deps)
-		serveSessionList(w, serr, SecretAlerts{Alerts: alerts})
+		serveSessionList(w, r, serr, SecretAlerts{Alerts: alerts})
 	}
 }
 

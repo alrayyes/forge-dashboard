@@ -44,3 +44,31 @@ func TestRequireAuth_ASessionLookupThatFails_LogsTheErrorWithTheRequestID(t *tes
 	assert.Contains(t, logs.String(), "path=/api/v1/settings")
 	assert.NotContains(t, logs.String(), "a-session-token")
 }
+
+// The store's error can carry text a driver echoes back, and the access log
+// masks that text, so the auth layer's own line has to as well.
+func TestRequireAuth_ASecretInTheStoresError_NeverReachesTheLog(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "odd.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	// A sessions view that names a table the driver then reports back.
+	_, err = db.ExecContext(t.Context(), `CREATE VIEW sessions AS SELECT 1 AS token, 1 AS expires_at FROM "access_token=LEAKEDSECRET"`)
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil)
+	// #nosec G124 -- a request Cookie header being simulated, not a response Set-Cookie.
+	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: "a-session-token"})
+	rec := httptest.NewRecorder()
+
+	auth.RequireAuth(auth.NewStore(db))(handlerEchoingUsername()).ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.Contains(t, logs.String(), "session or token lookup failed")
+	assert.Contains(t, logs.String(), "no such table", "the cause is still said")
+	assert.NotContains(t, logs.String(), "LEAKEDSECRET")
+}
