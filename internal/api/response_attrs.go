@@ -60,18 +60,20 @@ func responseAttrs(status int, header http.Header, body []byte, tooBig bool) map
 	return out
 }
 
-// eventText is s as an event attribute may hold it: masked, with each control
-// character replaced by a space, trimmed and cut to the field bound on a
+// eventText is s as an event attribute may hold it: each control character
+// replaced by a space, then masked, then cut to the field bound on a
 // character boundary.
 func eventText(s string) string {
+	// Strip first: a control character inside a credential would otherwise
+	// split it from its key and hide it from the mask.
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
 		}
 
 		return r
-	}, maskLogText(s))
-	s = strings.Join(strings.Fields(s), " ")
+	}, s)
+	s = maskLogText(strings.Join(strings.Fields(s), " "))
 	if len(s) > serverevent.MaxFieldLength {
 		cut := serverevent.MaxFieldLength
 		for cut > 0 && !utf8.RuneStart(s[cut]) {

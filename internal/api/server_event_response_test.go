@@ -64,6 +64,9 @@ func TestServerEvents_AnAnswerThatIsNotAJSONFailure_KeepsNoResponse(t *testing.T
 	for name, h := range map[string]http.HandlerFunc{
 		"a 2xx":            respondWith(http.StatusOK, "application/json", `{"error":"not an error"}`),
 		"an html page":     respondWith(http.StatusBadGateway, "text/html", `<p>{"error":"x"}</p>`),
+		"html with json":   respondWith(http.StatusBadGateway, "text/html", `{"error":"x"}`),
+		"plain with json":  respondWith(http.StatusBadGateway, "text/plain; charset=utf-8", `{"error":"x"}`),
+		"no content type":  respondWith(http.StatusBadGateway, "", `{"error":"x"}`),
 		"a json array":     respondWith(http.StatusBadRequest, "application/json", `["x"]`),
 		"broken json":      respondWith(http.StatusBadRequest, "application/json", `{"error":`),
 		"a non-text error": respondWith(http.StatusBadRequest, "application/json", `{"error":{"a":1},"code":7}`),
@@ -93,6 +96,25 @@ func TestServerEvents_TheResponseIsCutStrippedAndMasked(t *testing.T) {
 		assert.False(t, r < 0x20 || r == 0x7f, "no control character survives: %q", r)
 	}
 	assert.True(t, strings.HasPrefix(msg, "line one"), msg)
+}
+
+func TestServerEvents_ASecretSplitByAControlCharacterIsStillMasked(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{ //nolint:gosec // made-up secrets, the point of the test
+		"a bearer value": `{"error":"bad Bearer\u0000abcdef1234567890xyz"}`,
+		"a password":     `{"error":"password\u0000=hunter22222"}`,
+		"a tab":          `{"error":"bad Bearer\u0009abcdef1234567890xyz password\u001b=hunter22222"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			e := responseEventFor(t, respondWith(http.StatusBadRequest, "application/json", body))
+			msg := e.Attrs["response_message"]
+			assert.NotContains(t, msg, "abcdef1234567890xyz")
+			assert.NotContains(t, msg, "hunter22222")
+		})
+	}
 }
 
 func TestServerEvents_AHugeBodyIsNotKept(t *testing.T) {
