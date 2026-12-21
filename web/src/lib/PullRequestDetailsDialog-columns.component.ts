@@ -181,9 +181,24 @@ for (const [width, height] of [
     expect(
       part('.details-header').querySelector('.details-state'),
     ).not.toBeNull();
-    // Stacked: the automation card sits above the description.
-    expect(box('.details-automation').bottom).toBeLessThanOrEqual(body.top + 1);
-    expect(box('.details-footer').top).toBeGreaterThanOrEqual(body.bottom - 1);
+    if (width <= 760 || height <= 500) {
+      // The phone sheet (#6180): Related and the automation card follow the
+      // description inside the one scroll area, above the bottom bar.
+      expect(box('.details-automation').top).toBeGreaterThanOrEqual(
+        body.bottom - 1,
+      );
+      expect(box('.details-footer').top).toBeGreaterThanOrEqual(
+        box('.details-scroll').bottom - 1,
+      );
+    } else {
+      // Stacked: the automation card sits above the description.
+      expect(box('.details-automation').bottom).toBeLessThanOrEqual(
+        body.top + 1,
+      );
+      expect(box('.details-footer').top).toBeGreaterThanOrEqual(
+        body.bottom - 1,
+      );
+    }
     expect(getComputedStyle(part('.markdown')).fontSize).toBe('13.5px');
   });
 }

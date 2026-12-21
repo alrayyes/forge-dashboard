@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
+import { scrollerOf } from './details-scroller-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -93,7 +94,8 @@ const trigger = (page: Page, n = 42) =>
   page.getByRole('button', { name: new RegExp(`^#${n} `) });
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
-const bodyOf = (page: Page) => dialog(page).locator('.details-body');
+// The one scroll area: the sheet's on phones, else the body's own.
+const bodyOf = (page: Page) => scrollerOf(page, dialog(page));
 
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -180,7 +182,11 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(body).not.toHaveAttribute('tabindex', /.*/);
         await expect(body).not.toHaveAttribute('aria-label', /.*/);
         const order = await tabOrder(page);
-        expect(order.some((s) => s.includes('details-body'))).toBe(false);
+        expect(
+          order.some(
+            (s) => s.includes('details-body') || s.includes('details-scroll'),
+          ),
+        ).toBe(false);
         await axe(page);
       });
     }

@@ -196,6 +196,14 @@
     padding: 8px 0;
     background: var(--surface);
   }
+  /* The phone sheet's one scroll area has no bottom padding of its own (the
+     body's lies inside it), so the note pins at its edge, not past it (#6180).
+     Keep the query in step with the dialog's. */
+  @media (width <= 760px), (max-height: 500px) {
+    .details-cut-pinned {
+      bottom: 0;
+    }
+  }
   /* Back in the flow while focus is on something inside a comment, so the
      note never covers it. scroll-padding would move the body when the note's
      own link takes focus. */
