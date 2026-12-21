@@ -60,6 +60,10 @@ beforeEach(() => {
       <button data-ref="any" type="button">Any</button>
       <button data-ref="on" type="button">On</button>
     </div>
+    <div class="from-group">
+      <button data-from="any" type="button">Anyone</button>
+      <button data-from="outside" type="button">Outside</button>
+    </div>
     <div class="am-group">
       <button data-am="any" type="button">Any</button>
       <button data-am="on" type="button">On</button>
@@ -95,6 +99,28 @@ test('the auto-merge segment is the pull request board only', () => {
   click('.am-group [data-am="on"]');
   expect(state.pr.autoMerge).toBe('on');
   expect(calls).toEqual(['reset pulls', 'options', 'render']);
+});
+
+test('the From segment is the shared pick, the same on both pages', () => {
+  wire();
+  click('.from-group [data-from="outside"]');
+  expect(state.shared.from).toBe('outside');
+  expect(calls).toEqual(['reset pulls', 'reset issues', 'options', 'render']);
+
+  onPulls = false;
+  click('.from-group [data-from="any"]');
+  expect(state.shared.from).toBeUndefined();
+});
+
+test('syncRefs also redraws the From segment', () => {
+  const bar = wire();
+  state.shared.from = 'outside';
+  bar.syncRefs();
+  expect(
+    document
+      .querySelector('.from-group [data-from="outside"]')
+      ?.getAttribute('aria-pressed'),
+  ).toBe('true');
 });
 
 test('syncRefs redraws the segment from the state', () => {

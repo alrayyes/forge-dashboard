@@ -78,6 +78,7 @@
     EmptyResults,
     FilterSheet,
     AutoMergeSegment,
+    FromSegment,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -931,8 +932,7 @@
   {/each}
 {/snippet}
 
-<!-- The refs segment, once in the filter bar and once in the phone Filters
-     sheet, so the two cannot drift apart. -->
+<!-- Refs and From, in the bar and the phone sheet, so they cannot drift. -->
 {#snippet refsSegment(sheet: boolean)}
   <div
     class="segment refs-group"
@@ -971,6 +971,7 @@
       {Filters.refsChoiceShort(pullsView, "no")}
     </button>
   </div>
+  <FromSegment {sheet} />
 {/snippet}
 
 <svelte:head>
@@ -1045,8 +1046,7 @@
       {/each}
       <DateFilters />
     </div>
-    <!-- Last in the bar, so the pills above it appearing or going moves
-         nothing but this segment and the bar keeps its height. -->
+    <!-- Last in the bar: pills appearing above it move only this segment. -->
     {@render refsSegment(false)}
     <!-- The result bar (#4288): Clear filters, and on a phone the Filters
          button, where the rest of the bar folds into the Filters sheet. The

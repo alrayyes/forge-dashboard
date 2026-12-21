@@ -3,7 +3,11 @@
 
 import type { FilterableItem } from '../../data/filterable-item.js';
 import { repoKey } from '../../data/repo-ref.js';
-import { matchesQuickFilter, matchesRefs } from '../../data/row-matching.js';
+import {
+  matchesFrom,
+  matchesQuickFilter,
+  matchesRefs,
+} from '../../data/row-matching.js';
 import { forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
 import { minutesAgo, optionPool } from './matching.js';
@@ -26,6 +30,7 @@ export const FILTER_NAMES: Record<string, string> = {
   autoMerge: 'Auto-merge',
   refs: 'Referencing issue',
   refBy: 'Referencing pull request',
+  from: 'From',
   hideTitleRegex: 'Hide titles matching',
 };
 
@@ -472,6 +477,20 @@ export function offerRefs(
       yes: pool.filter((i) => matchesRefs(i, isPR, 'yes')).length,
       no: pool.filter((i) => matchesRefs(i, isPR, 'no')).length,
     },
+    picked,
+  );
+}
+
+// The From segment's Outside contributors (#8048).
+export function offerFrom(
+  groups: Iterable<HTMLElement>,
+  pool: FilterableItem[],
+  picked: string,
+): void {
+  offerSegment(
+    groups,
+    'from',
+    { outside: pool.filter((i) => matchesFrom(i, 'outside')).length },
     picked,
   );
 }

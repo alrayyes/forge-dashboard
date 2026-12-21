@@ -18,6 +18,14 @@ replaces it when GitHub says this is the author's first contribution.
 - Everyone else counts, including people who belong to the repository's
   organisation.
 
+## Show only these
+
+Pull requests and Issues have a choice named **From**: **Anyone** or **Outside
+contributors**. The second keeps the rows that carry either mark. It is saved
+with your other filters, applies on both pages, shows in the Filters sheet on a
+phone, and **Clear filters** resets it. A choice no row has is dimmed with a
+reason.
+
 ## On Forgejo
 
 Forgejo doesn't say whether this is someone's first contribution, or whether an

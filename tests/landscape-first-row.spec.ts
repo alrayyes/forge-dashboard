@@ -322,6 +322,9 @@ const EXPECTED: Record<
     // And two pixels for the result bar (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
     // Shorter by the count and sort row, now in the list header (#5896).
-    filterBar: 140,
+    // A row taller for the From segment (#8048): the last row already holds
+    // Auto-merge, the title search, two dropdowns and Refs issue, which leave
+    // no room for it at this width, so it wraps to a row of its own.
+    filterBar: 180,
   },
 };

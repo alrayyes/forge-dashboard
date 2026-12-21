@@ -7,6 +7,7 @@ import {
   ageChoices,
   distinctValues,
   offerAutoMerge,
+  offerFrom,
   offerPills,
   offerRefs,
   pickGroup,
@@ -112,6 +113,11 @@ export function createSharedOptions(page: OptionsPage) {
       sharedPoolExcluding('', 'applyExceptRefs'),
       pulls,
       pickGroup(sharedState, pulls)[refsKey(pulls)] ?? '',
+    );
+    offerFrom(
+      document.querySelectorAll<HTMLElement>('.from-group'),
+      sharedPoolExcluding('from'),
+      sharedState.shared.from ?? '',
     );
     offerPills(
       document.querySelectorAll<HTMLElement>('.quick-pill'),

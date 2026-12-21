@@ -88,7 +88,7 @@ export function setQuickPill(
 // An Any/On/Off style choice: "any" removes the key, so the filter is off.
 export function setSegment(
   state: SharedFilterState,
-  group: 'pr' | 'issue',
+  group: 'shared' | 'pr' | 'issue',
   key: string,
   value: string,
 ): void {

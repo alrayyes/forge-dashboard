@@ -39,6 +39,7 @@ export {
   pillCause,
 } from './empty-results.js';
 export { default as FilterSheet } from './FilterSheet.svelte';
+export { default as FromSegment } from './FromSegment.svelte';
 export { createFilterBar } from './filter-bar.js';
 export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
@@ -73,6 +74,7 @@ export {
   offerDrafts,
   offerFilterBar,
   offerForges,
+  offerFrom,
   offerPills,
   offerRefs,
   pickGroup,

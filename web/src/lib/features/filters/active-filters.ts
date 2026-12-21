@@ -126,6 +126,11 @@ export function activeFilterChips({
       label: refsChoiceLabel(pullsView, refs === 'yes' ? 'yes' : 'no'),
       clear: () => clear.segment('refs-group', 'ref'),
     });
+  if (shared.from === 'outside')
+    chips.push({
+      label: 'From outside contributors',
+      clear: () => clear.segment('from-group', 'from'),
+    });
   if (pullsView && drafts)
     chips.push({ label: 'Drafts shown', narrows: false, clear: clear.drafts });
   return chips;

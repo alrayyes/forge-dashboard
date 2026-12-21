@@ -35,9 +35,13 @@ armed, Off only those without. **Refs issue** has Any, **Has issue** and **No
 issue**. **Has issue** keeps the pull requests with a "Closes" or "Refs" pill,
 since a close is the strong form of a ref.
 
-Both are saved with your other filters, come back after a reload and are emptied
-by **Clear filters**. Every choice is drawn, and one no row has is disabled with
-a reason. The active one stays enabled so you can clear it.
+The choice named **From** has Anyone and **Outside contributors**, which keeps
+the rows marked as
+[outside contributors](who-is-marked-as-an-outside-contributor.md).
+
+All three are saved with your other filters, come back after a reload and are
+emptied by **Clear filters**. Every choice is drawn, and one no row has is
+disabled with a reason. The active one stays enabled so you can clear it.
 
 ## On a phone
 
