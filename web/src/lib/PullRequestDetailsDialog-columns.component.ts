@@ -170,6 +170,7 @@ test('the description reads at 14.5px with prose within 75ch', async () => {
 for (const [width, height] of [
   [899, 900],
   [768, 900],
+  [390, 800],
   [1280, 500],
 ] as const) {
   test(`it is one column at ${width}x${height}`, async () => {
@@ -208,8 +209,10 @@ test('the dialog follows a window resized across 900px', async () => {
 for (const [width, height] of [
   [900, 800],
   [1280, 900],
+  [768, 900],
+  [390, 800],
 ] as const) {
-  test(`two columns pass axe at ${width}x${height}`, async () => {
+  test(`the dialog passes axe at ${width}x${height}`, async () => {
     await openAt(width, height);
     const axeFor = dialogAxe(() => dialogEl());
     expect(await axeFor.clean(dialogEl(), AXE_TAGS)).toEqual([]);
