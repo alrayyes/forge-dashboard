@@ -121,6 +121,7 @@ for (const [name, width, height] of [
       await clear.focus();
       await expect(clear).toBeFocused();
       await page.keyboard.press('Enter');
+      await expect(clear).toBeVisible();
       await expect(clear).toBeDisabled();
       const where = await page.evaluate(() => ({
         tag: document.activeElement?.tagName,

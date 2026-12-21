@@ -49,7 +49,7 @@ export function wireFilterControls(page: FilterControlsPage) {
     page.renderBoth();
   });
 
-  const clear = byId('clear-filters-button');
+  const clear = byId<HTMLButtonElement>('clear-filters-button');
   clear?.addEventListener('click', () => {
     // The button is disabled once the filters are default, and a disabled
     // button can't hold focus, so a keyboard user who pressed it would lose
@@ -81,6 +81,6 @@ export function wireFilterControls(page: FilterControlsPage) {
     page.resetPages();
     page.save();
     page.renderBoth();
-    if (hadFocus && (clear as HTMLButtonElement).disabled) focusFilterBar();
+    if (hadFocus && clear.disabled) focusFilterBar();
   });
 }
