@@ -24,14 +24,19 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('is a labelled group of three buttons, Any pressed', () => {
+test('is a pill group of three buttons, Any pressed, named by its visible label', () => {
   const { group, buttons } = draw();
 
   expect(group.getAttribute('role')).toBe('group');
-  expect(group.getAttribute('aria-label')).toBe('Auto-merge');
-  expect(group.classList.contains('segment')).toBe(true);
-  expect(group.querySelector('.am-label')?.getAttribute('aria-hidden')).toBe(
-    'true',
+  // The same group the Forge, CI, Merge and Review choices are (#5870).
+  expect(group.classList.contains('filter-group')).toBe(true);
+  expect(group.classList.contains('segment')).toBe(false);
+  const label = group.querySelector('.filter-group-label') as HTMLElement;
+  expect(label.textContent?.trim()).toBe('Auto-merge');
+  expect(group.getAttribute('aria-labelledby')).toBe(label.id);
+  expect(group.getAttribute('aria-label')).toBeNull();
+  expect(buttons().every((b) => b.classList.contains('filter-pill'))).toBe(
+    true,
   );
   expect(buttons().map((b) => b.dataset.am)).toEqual(['any', 'on', 'off']);
   expect(buttons().map((b) => b.textContent?.trim())).toEqual([
@@ -55,6 +60,14 @@ test('On and Off say what they set, Any is named by its text', () => {
     'Auto-merge on',
     'Auto-merge off',
   ]);
+});
+
+test('the bar copy and the sheet copy name their labels apart', () => {
+  const ids = [draw(), draw({ sheet: true })].map(({ group }) =>
+    group.getAttribute('aria-labelledby'),
+  );
+
+  expect(new Set(ids).size).toBe(2);
 });
 
 test('the copy for the phone sheet is marked sheet-only, the bar copy is not', () => {

@@ -5510,6 +5510,7 @@ button.pipeline-check-link:disabled {
   /* Every pill group is in the Filters sheet on a phone; the bar keeps the
      search, the Filters button with its count, and the chips (#3734). */
   .filter-bar > .quick-pills,
+  .filter-bar > .am-group,
   .filter-bar > .segment {
     display: none;
   }
