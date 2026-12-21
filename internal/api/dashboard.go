@@ -1185,12 +1185,12 @@ func (b boardSettings) issueViews(issues []dashboard.Issue, prs []dashboard.Pull
 		}
 		issue.AuthorIsBot = dashboard.IsBotAuthor(issue.Author, issue.AuthorIsBot, b.renovateAuthors)
 		out = append(out, issueView{
-			Issue:        issue,
-			AuthorIsMe:   authorIsMe(issue.Author, b.logins[issue.Forge]),
-			Housekeeping: housekeeping,
-
+			Issue:           issue,
+			AuthorIsMe:      authorIsMe(issue.Author, b.logins[issue.Forge]),
 			LastCommentIsMe: authorIsMe(issue.LastCommentBy, b.logins[issue.Forge]),
-			AuthorURL:       dashboard.ProfileURL(issue.Forge, dashboard.WebBase(issue.URL, issue.Repo), issue.Author),
+			Housekeeping:    housekeeping,
+
+			AuthorURL: dashboard.ProfileURL(issue.Forge, dashboard.WebBase(issue.URL, issue.Repo), issue.Author),
 
 			LinkedPullRequests:      b.linkedPullRequests(index, issue),
 			MentionedByPullRequests: b.pullRequestPills(mentions.For(issue)),
