@@ -95,11 +95,13 @@
     DetailsComments,
     DetailsDescription,
     DetailsHeader,
+    DetailsStatusPill,
     ImageViewer,
     imageOpener,
     STATE_WORDS,
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { forgeLabelOf } from "#lib/forges.js";
@@ -228,6 +230,11 @@
     trackedRepo?: (forge: string, repo: string) => boolean;
   } = $props();
 
+  // Two columns on a wide, tall window (#6179). The state pill moves into the
+  // right column, so it is drawn in one place only. Keep the query in step
+  // with the one in the style block.
+  const wide = new MediaQuery("(width >= 900px) and (min-height: 501px)");
+
   let dialogEl = $state<HTMLDialogElement>();
   let bodyEl = $state<HTMLElement>();
   // These three hosts exist from the start so the page can fill them in the
@@ -263,6 +270,8 @@
   // Bumped on every open and every close: a slow answer for a closed dialog,
   // or for another pull request, never lands.
   let token = 0;
+
+  const statusHeadingId = $props.id();
 
   const forgeId = $derived(target?.forge ?? "");
   const forgeLabel = $derived(target ? forgeLabelOf(target.forge) : "");
@@ -1205,6 +1214,7 @@
       {mergedGlyph}
       {stateMenu}
       {actionsMenu}
+      statusInHeader={!wide.current}
       onClose={() => dialogEl?.close()}
     />
   {/if}
@@ -1218,29 +1228,44 @@
     bind:this={liveHost}
   ></div>
 
-  {#if target?.status?.related}
-    <RelatedBand band={target.status.related} />
-  {:else if foundRelated}
-    <RelatedBand band={foundRelated} />
-  {/if}
+  <!-- The right column on two columns, and above the description on one. -->
+  <div class="details-side-top">
+    {#if wide.current && target && (stateMenu || target.status?.state || stateWord !== null)}
+      <section class="details-status-section" aria-labelledby={statusHeadingId}>
+        <h3 id={statusHeadingId}>Status</h3>
+        <DetailsStatusPill
+          chip={target.status?.state}
+          {stateWord}
+          {stateMenu}
+          {mergedGlyph}
+        />
+      </section>
+    {/if}
 
-  {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
-    <AutoMergeButton {offer} />
-  {/snippet}
+    {#if target?.status?.related}
+      <RelatedBand band={target.status.related} />
+    {:else if foundRelated}
+      <RelatedBand band={foundRelated} />
+    {/if}
 
-  <AutomationCard
-    bind:this={automationCard}
-    {autoMerge}
-    {autoMergeSwitch}
-    hasUpdate={hasAutoUpdate}
-  />
+    {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
+      <AutoMergeButton {offer} />
+    {/snippet}
 
-  <!-- What the pull request is waiting on or blocked by, in words. -->
-  <div class="details-status-block" bind:this={statusHost} hidden></div>
+    <AutomationCard
+      bind:this={automationCard}
+      {autoMerge}
+      {autoMergeSwitch}
+      hasUpdate={hasAutoUpdate}
+    />
 
-  <!-- A failed action, a note at the top with the status, so the footer holds
+    <!-- What the pull request is waiting on or blocked by, in words. -->
+    <div class="details-status-block" bind:this={statusHost} hidden></div>
+
+    <!-- A failed action, a note at the top with the status, so the footer holds
        only its one button (#7283). -->
-  <div class="details-feedback" bind:this={feedbackHost} hidden></div>
+    <div class="details-feedback" bind:this={feedbackHost} hidden></div>
+  </div>
 
   {#if target}
     <div class="details-body" bind:this={bodyEl}>
@@ -1335,10 +1360,12 @@
     </div>
   {/if}
 
-  <div class="details-option" bind:this={optionHost} hidden></div>
+  <div class="details-side-bottom">
+    <div class="details-option" bind:this={optionHost} hidden></div>
 
-  <div class="details-footer">
-    <div class="details-actions" bind:this={actionsHost}></div>
+    <div class="details-footer">
+      <div class="details-actions" bind:this={actionsHost}></div>
+    </div>
   </div>
 </dialog>
 
@@ -1550,6 +1577,75 @@
     .details-footer {
       padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
+  }
+
+  /* Two columns on a wide, tall window (#6179): the description and comments
+     on the left, a 340px column on the right that scrolls on its own and ends
+     in the footer, so the primary action stays in reach. Below 900px, or on a
+     window under 501px tall, nothing changes. The same query is in the script;
+     the wrappers cost nothing on one column. */
+  .details-side-top,
+  .details-side-bottom {
+    display: contents;
+  }
+  @media (width >= 900px) and (min-height: 501px) {
+    .details-dialog {
+      width: min(1060px, 94vw);
+    }
+    .details-dialog[open] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "header header"
+        "body top"
+        "body bottom";
+    }
+    .details-dialog > :global(.details-header) {
+      grid-area: header;
+    }
+    .details-body {
+      grid-area: body;
+    }
+    .details-side-top,
+    .details-side-bottom {
+      display: block;
+      min-width: 0;
+      background: var(--surface-sunken);
+      border-left: 1px solid var(--border);
+    }
+    .details-side-top {
+      grid-area: top;
+      min-height: 0;
+      overflow-y: auto;
+      padding-bottom: 14px;
+    }
+    .details-side-bottom {
+      grid-area: bottom;
+    }
+    .details-footer {
+      background: transparent;
+    }
+    /* The band is the column's own, not a strip of its own. */
+    .details-side-top > :global(.related-band) {
+      background: transparent;
+    }
+    /* Prose keeps the markdown's own cap of 65ch, which is under the 75ch
+       the ticket allows and holds a line to 80 characters or fewer. */
+    .details-body :global(.markdown) {
+      font-size: 0.90625rem;
+    }
+  }
+  .details-status-section {
+    padding: 14px 18px 4px;
+  }
+  .details-status-section h3 {
+    margin: 0 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
   }
   @media (width <= 480px) {
     .details-footer {
