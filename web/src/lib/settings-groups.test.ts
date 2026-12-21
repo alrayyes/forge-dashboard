@@ -67,12 +67,12 @@ describe('settings groups', () => {
         anchor: id,
       });
     }
-    for (const id of ['github-token', 'forgejo-url']) {
-      expect(groupFromHash(`#${id}`)).toEqual({
-        group: 'connections',
-        anchor: id,
-      });
-    }
+    expect(groupFromHash('#forgejo-url')).toEqual({
+      group: 'connections',
+      anchor: 'forgejo-url',
+    });
+    // The token field is gone; its old link still opens Connections.
+    expect(groupFromHash('#github-token')).toEqual({ group: 'connections' });
     expect(groupFromHash('#timezone-select')).toEqual({
       group: 'display',
       anchor: 'timezone-select',

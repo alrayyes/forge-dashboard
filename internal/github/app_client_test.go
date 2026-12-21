@@ -308,23 +308,26 @@ type dependabotBlocker interface {
 	DependabotCommandsBlockedReason() string
 }
 
-func TestAppClient_DependabotCommandsBlockedReason_WithoutPersonalToken_ExplainsWhy(t *testing.T) {
+func TestAppClient_DependabotCommandsBlockedReason_WithoutALinkedAccount_NamesLinkingAsTheWayOut(t *testing.T) {
 	t.Parallel()
 
 	srv, _, _ := appInstallationTestServer(t)
 	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
 	require.NoError(t, err)
 
-	assert.Contains(t, client.DependabotCommandsBlockedReason(), "personal access token")
+	reason := client.DependabotCommandsBlockedReason()
+
+	assert.Contains(t, reason, "Connect your GitHub account")
+	assert.NotContains(t, reason, "token")
 }
 
-func TestAppClient_DependabotCommandsBlockedReason_WithPersonalToken_IsEmpty(t *testing.T) {
+func TestAppClient_DependabotCommandsBlockedReason_WithALinkedAccount_IsEmpty(t *testing.T) {
 	t.Parallel()
 
 	srv, _, _ := appInstallationTestServer(t)
 	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
 	require.NoError(t, err)
-	client.SetCommentToken("pat-value")
+	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
 
 	assert.Empty(t, client.DependabotCommandsBlockedReason())
 }
@@ -337,7 +340,7 @@ func TestPATClient_DependabotCommandsBlockedReason_IsEmpty(t *testing.T) {
 	assert.Empty(t, blocker.DependabotCommandsBlockedReason())
 }
 
-func TestAppClient_CommentPullRequest_WithPersonalToken_PostsAsThePersonalToken(t *testing.T) {
+func TestAppClient_CommentPullRequest_WithALinkedAccount_PostsAsTheLinkedUser(t *testing.T) {
 	t.Parallel()
 
 	var commentAuth string
@@ -358,68 +361,41 @@ func TestAppClient_CommentPullRequest_WithPersonalToken_PostsAsThePersonalToken(
 
 	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
 	require.NoError(t, err)
-	client.SetCommentToken("pat-value")
+	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
 
 	err = client.CommentPullRequest(t.Context(), "alrayyes", "repo-one", 7, "@dependabot rebase")
 
 	require.NoError(t, err)
-	assert.Equal(t, "Bearer pat-value", commentAuth, "Dependabot only honours a user, so the comment must carry the personal token, not the App's")
+	assert.Equal(t, "Bearer user-token", commentAuth, "Dependabot only honours a user, so the command must carry the linked account's token, not the App's")
 }
 
-// With an App set up and a personal token saved, every comment goes out as the
-// token's user, not only "@dependabot" ones: the owner decided that identity
-// stays (#5346). Without a token, the App posts.
-func TestAppClient_Comments_WithPersonalToken_AllPostAsTheTokenUser(t *testing.T) {
+// Only "@dependabot" commands go out as the linked user. Every other comment
+// is the App's own.
+func TestAppClient_OrdinaryComments_PostAsTheApp(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name     string
-		post     func(ctx context.Context, c *github.Client) error
-		wantAuth string
-	}{
-		{"ordinary pull request comment", func(ctx context.Context, c *github.Client) error {
-			return c.CommentPullRequest(ctx, "alrayyes", "repo-one", 7, "looks good")
-		}, "Bearer pat-value"},
-		{"ordinary issue comment", func(ctx context.Context, c *github.Client) error {
-			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
-		}, "Bearer pat-value"},
-		{"dependabot issue-path comment", func(ctx context.Context, c *github.Client) error {
-			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "@dependabot rebase")
-		}, "Bearer pat-value"},
-		{"ordinary comment without a saved token", func(ctx context.Context, c *github.Client) error {
-			return c.CommentIssue(ctx, "alrayyes", "repo-one", 7, "thanks")
-		}, "token installation-token-value"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var commentAuth string
-			mux := http.NewServeMux()
-			mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
-				writeJSON(t, w, map[string]any{
-					"token":      "installation-token-value",
-					"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
-				})
-			})
-			mux.HandleFunc("/repos/alrayyes/repo-one/issues/7/comments", func(w http.ResponseWriter, r *http.Request) {
-				commentAuth = r.Header.Get("Authorization")
-				w.WriteHeader(http.StatusCreated)
-				writeJSON(t, w, map[string]any{"id": 1})
-			})
-			srv := httptest.NewServer(mux)
-			t.Cleanup(srv.Close)
-
-			client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
-			require.NoError(t, err)
-			if tt.wantAuth == "Bearer pat-value" {
-				client.SetCommentToken("pat-value")
-			}
-
-			require.NoError(t, tt.post(t.Context(), client))
-			assert.Equal(t, tt.wantAuth, commentAuth)
+	var commentAuth string
+	mux := http.NewServeMux()
+	mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"token":      "installation-token-value",
+			"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 		})
-	}
+	})
+	mux.HandleFunc("/repos/alrayyes/repo-one/issues/7/comments", func(w http.ResponseWriter, r *http.Request) {
+		commentAuth = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusCreated)
+		writeJSON(t, w, map[string]any{"id": 1})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
+
+	require.NoError(t, client.CommentIssue(t.Context(), "alrayyes", "repo-one", 7, "thanks"))
+	assert.Equal(t, "token installation-token-value", commentAuth)
 }
 
 // A GitHub App account sees the box too (#1349): its batched per-repo query is

@@ -72,46 +72,10 @@ const el = <T extends HTMLElement>(selector: string) => {
 };
 const text = (selector: string) => el(selector).textContent ?? '';
 
-test('the show/hide toggle reveals and re-masks a token field', async () => {
+test('the token field is gone, and the card says the linked account posts Dependabot commands', async () => {
   await open();
-  await userEvent.fill(el('#github-token'), 'ghp_e2e-visibility-check');
-  expect(el('#github-token').getAttribute('type')).toBe('password');
-
-  const toggle = el('.token-toggle[data-target="github-token"]');
-  await userEvent.click(toggle);
-  expect(el('#github-token').getAttribute('type')).toBe('text');
-  expect(toggle.getAttribute('aria-pressed')).toBe('true');
-  expect(toggle.textContent?.trim()).toBe('Hide');
-
-  await userEvent.click(toggle);
-  expect(el('#github-token').getAttribute('type')).toBe('password');
-  expect(toggle.getAttribute('aria-pressed')).toBe('false');
-  expect(toggle.textContent?.trim()).toBe('Show');
-});
-
-test('a save the dashboard could not apply says so, keeps the typed token and can be retried', async () => {
-  const sentence =
-    'settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had';
-  await open();
-  refuse = { status: 500, body: { error: sentence } };
-  await userEvent.fill(el('#github-token'), 'ghp_e2e-test-token');
-  await userEvent.click(el('#save-connections-button'));
-
-  await expect.poll(() => text('#connections-status').trim()).toBe(sentence);
-  expect(text('#connections-status')).not.toContain('Saved.');
-  expect(el<HTMLInputElement>('#github-token').value).toBe(
-    'ghp_e2e-test-token',
-  );
-  expect(el<HTMLButtonElement>('#save-connections-button').disabled).toBe(
-    false,
-  );
-});
-
-test('the token hint asks only for what posting a comment needs', async () => {
-  await open();
-  expect(text('#github-token-hint')).toContain('Pull');
-  expect(text('#github-token-hint')).toContain('Read and write');
-  expect(text('#github-token-hint')).not.toContain('Webhooks');
+  expect(document.querySelector('#github-token')).toBeNull();
+  expect(text('#connections')).toMatch(/signed-in\s+GitHub account/);
 });
 
 test('there is no Webhooks card, and the old anchors open Integrations (#4801)', async () => {

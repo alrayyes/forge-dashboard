@@ -27,7 +27,7 @@ func TestLogin_WithTheDashboardAlreadyRunning_DoesNotRebuildIt(t *testing.T) {
 	})
 	cookie, cred, authenticator := registerViaRealCeremony(t, srv)
 
-	put, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"ghp_x"}`))
+	put, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://ghp_x.test"}`))
 	require.NoError(t, err)
 	put.AddCookie(cookie)
 	put.Header.Set("Content-Type", "application/json")

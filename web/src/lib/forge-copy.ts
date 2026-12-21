@@ -94,7 +94,7 @@ export function pageDescription(view: PageView): string {
 export function appConnectionCopy(forge: string) {
   const n = name(forge);
   return {
-    dependabotNeedsToken: `Dependabot ignores commands from a ${n} App. Connect your ${n} account or save a personal access token.`,
+    dependabotNeedsAccount: `Dependabot ignores commands from a ${n} App. Connect your ${n} account in Settings to send them as you.`,
   };
 }
 

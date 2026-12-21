@@ -13,7 +13,6 @@ const settings = {
   githubOAuthConfigured: true,
   githubOAuthConnected: false,
   githubLogin: '',
-  githubTokenSet: false,
   githubAppInstalled: false,
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,

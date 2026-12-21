@@ -136,7 +136,7 @@ func TestOpenUpgradedDatabase_FromV20_StartsAndKeepsWhatWasSaved(t *testing.T) {
 	t.Setenv("DB_PATH", path)
 	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
 	seedDatabase(t, path, v20Version)
-	tables := []string{"users", "credential_metadata", "api_tokens", "settings", "ignored_repos"}
+	tables := []string{"users", "credential_metadata", "api_tokens", "ignored_repos"}
 	seeded, err := sql.Open("sqlite", dbdsn.For(path))
 	require.NoError(t, err)
 	before := map[string][]string{}
@@ -153,7 +153,24 @@ func TestOpenUpgradedDatabase_FromV20_StartsAndKeepsWhatWasSaved(t *testing.T) {
 	}
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "ghp_owner", got.GitHubToken, "the sealed token still opens")
+	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
+	assert.Equal(t, "hook-token", got.WebhookToken)
+	assert.Equal(t, "dark", got.Theme)
+}
+
+// The saved GitHub token is retired: an upgrade erases it and drops its column.
+func TestOpenUpgradedDatabase_FromV20_ErasesTheSavedGitHubToken(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "forge-dashboard.db")
+	t.Setenv("DB_PATH", path)
+	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
+	seedDatabase(t, path, v20Version)
+
+	db, _ := startDatabase(t)
+
+	assert.NotContains(t, columns(t, db), "settings.github_token")
+	var version int
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT version FROM schema_version`).Scan(&version))
+	assert.Equal(t, v20Version+1, version)
 }
 
 // columns lists every table.column of db.
@@ -189,8 +206,14 @@ func TestOpenUpgradedDatabase_FreshDatabase_HasEveryColumnV20Had(t *testing.T) {
 
 	db, _ := startDatabase(t)
 
-	assert.Subset(t, columns(t, db), columns(t, seeded))
+	var kept []string
+	for _, column := range columns(t, seeded) {
+		if column != "settings.github_token" {
+			kept = append(kept, column)
+		}
+	}
+	assert.Subset(t, columns(t, db), kept)
 	var version int
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT version FROM schema_version`).Scan(&version))
-	assert.Equal(t, v20Version, version)
+	assert.Equal(t, v20Version+1, version)
 }

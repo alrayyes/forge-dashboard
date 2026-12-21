@@ -30,17 +30,16 @@ the owner accepts it on the installation's page. Granting it doesn't retry an
 update at once: press **Update branch**, or wait for the retry time.
 
 A refused permission to cancel a run also removes the button from every run in
-that repository for five minutes, so a fixed token works without a reload.
+that repository for five minutes, so a fixed permission works without a reload.
 
 ## Dependabot buttons
 
 Dependabot only listens to a user with push access, and it ignores GitHub App
 accounts whatever permissions the App holds. So with an App connected, the
-Dependabot commands go out as you, with the token saved for
-Dependabot commands in Settings, or your linked GitHub account.
+Dependabot commands go out as you, through your linked GitHub account.
 
-With an App, no saved token and no usable linked account, the Dependabot
-buttons are locked. The reason names both ways to unlock them.
+With an App and no usable linked account, the Dependabot buttons are locked.
+The reason names linking your account as the way to unlock them.
 
 ## Actions waiting for a reset
 

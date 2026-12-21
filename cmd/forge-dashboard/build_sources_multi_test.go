@@ -146,12 +146,12 @@ func TestBuildSources_EveryInstallationKeepsItsAdvisoryAndBodyCacheAcrossRequest
 func TestBuildSources_EveryInstallationGetsItsOwnWiring(t *testing.T) {
 	m := newMultiServer(t)
 	counters := apistats.New()
-	members := m.members(t, counters, settings.Credentials{GitHubToken: "pat-value", WebhookToken: "hook"})
+	members := m.members(t, counters, settings.Credentials{ForgejoURL: "https://forge.test", WebhookToken: "hook"})
 
 	for _, member := range members {
 		blocker, ok := member.Source.(dashboard.DependabotCommandBlocker)
 		require.True(t, ok)
-		assert.Empty(t, blocker.DependabotCommandsBlockedReason(), "installation %d posts Dependabot commands with the saved token", member.ID)
+		assert.Contains(t, blocker.DependabotCommandsBlockedReason(), "Connect your GitHub account", "installation %d needs a linked account to post Dependabot commands", member.ID)
 
 		checker, ok := member.Source.(dashboard.WebhookChecker)
 		require.True(t, ok)

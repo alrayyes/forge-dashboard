@@ -10,9 +10,8 @@ import (
 var errUnknownForge = errors.New("settings: unknown forge")
 
 // DisconnectForge removes what signing in to forge, "github" or "forgejo",
-// saved: the OAuth token pair, the account name, for GitHub the client id, the
-// token that posts Dependabot commands and every App installation, plus the
-// webhook fact counts, the dialog reads kept for it and its releases. Forgejo's
+// saved: the OAuth token pair, the account name, for GitHub the client id and every
+// App installation, plus the webhook fact counts, the dialog reads kept for it and its releases. Forgejo's
 // instance address and client id stay, since the owner typed both and signing
 // in again needs them. It is one transaction, so a failure leaves it all in
 // place. The other forge, the webhook token and secret and the rest of the
@@ -22,7 +21,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	switch forge {
 	case "github":
 		statements = []string{
-			`UPDATE settings SET github_token = '', updated_at = ?`,
+			`UPDATE settings SET updated_at = ?`,
 			`DELETE FROM github_app_installations`,
 			// With the account gone, the next sign-in starts over.
 			`DELETE FROM github_app_known_installations`,

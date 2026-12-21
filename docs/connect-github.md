@@ -8,8 +8,8 @@ signed in. Pick the way that fits what you want the board to read.
 | Linked account   | Your repositories, through the App | Sign-in through the App, set by operator                     |
 | App installation | The installation's repositories    | A GitHub App ([setup](create-a-github-app-from-settings.md)) |
 
-The card also has a field headed **Token for Dependabot commands**. It reads
-nothing. See [its section](#token-for-dependabot-commands).
+The card has no token field. See [Dependabot commands](#dependabot-commands)
+for how **Rebase** and **Recreate** post.
 
 ## Link your account
 
@@ -29,12 +29,12 @@ one suspended beside a working installation, the note names it and **Manage the
 app on GitHub** is a link beside **Add or change repositories on GitHub**. Lift
 the suspension on GitHub, then press **Check again**. No new sign-in is needed.
 
-## Token for Dependabot commands
+## Dependabot commands
 
 With a GitHub App, a comment goes out as the App, and Dependabot ignores
-commands from an App. Save a personal access token here and **Rebase** and
-**Recreate** post as you instead. The field's own "What does this token need?"
-help lists the scopes. Leave it blank on save to keep the one already saved.
+commands from an App. **Rebase** and **Recreate** on a Dependabot pull request
+post as your linked account instead. Without a linked account they stay locked,
+and the reason says to connect your GitHub account in Settings.
 
 ## Sign in again
 

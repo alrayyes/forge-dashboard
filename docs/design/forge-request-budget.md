@@ -127,11 +127,9 @@ A GitHub App installation has its own budget separate from your tokens and from
 other tools. The dashboard asks GitHub for an installation token for the
 installation you connect and uses it for reading and for most actions. With
 more than one installation each has its own budget; the health response shows
-the one with the least left. The exception is comments: with a Dependabot token
-saved, every issue and pull request comment goes out with it and spends that
-token's budget. With none saved, `@dependabot` commands go out as your linked
-GitHub account and spend its budget, because Dependabot ignores commands from
-an App. An installation is still the
+the one with the least left. The exception is comments: `@dependabot` commands
+go out as your linked GitHub account and spend its budget, because Dependabot
+ignores commands from an App. An installation is still the
 better choice when other tools use your account, because the polling, the
 largest cost, no longer draws on the shared budget.
 Setup is in [Create a GitHub App from Settings](../create-a-github-app-from-settings.md).
@@ -908,8 +906,7 @@ second case costs no request. Forgejo has no such case, so it always reads.
 ## What you can do
 
 - **Install the GitHub App** rather than rely on your linked account alone. An
-  installation has its own budget. A token saved for Dependabot commands still
-  posts every comment, and with none saved your linked account posts the
+  installation has its own budget. Your linked account still posts the
   `@dependabot` commands.
 - **Track fewer repositories.** Each one adds to every refresh.
 - **Keep the webhooks working.** A webhook delivery refreshes only the repo that

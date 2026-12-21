@@ -141,7 +141,7 @@ func TestInstallationShowOnBoard_WhenTheBoardCannotBeRebuilt_SaysSoAndKeepsTheCh
 	// After the choice is written, the saved settings stop reading.
 	_, err := c.db.ExecContext(t.Context(), `
 		CREATE TRIGGER spoil_settings AFTER UPDATE ON github_app_installations
-		BEGIN UPDATE settings SET github_token = 'not-sealed' WHERE id = 1; END`)
+		BEGIN UPDATE settings SET hide_dependency_dashboard = 'not-sealed' WHERE id = 1; END`)
 	require.NoError(t, err)
 
 	resp := c.showOnBoard(t, "200", `{"showOnBoard":false}`)

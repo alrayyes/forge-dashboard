@@ -35,7 +35,7 @@ func newTestServerWithForgeSource(t *testing.T, forge dashboard.Forge, source da
 func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboard.Source, merges *dashboard.MergesInFlight, mods ...func(*api.Deps)) (srv string, sessionCookie *http.Cookie) {
 	t.Helper()
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
-		if forge == dashboard.ForgeGitHub && c.GitHubToken == "" {
+		if forge == dashboard.ForgeGitHub && c.ForgejoURL == "" {
 			return nil
 		}
 		if forge == dashboard.ForgeForgejo && c.ForgejoURL == "" {
@@ -94,7 +94,7 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 
 	sessionCookie, _, _ = registerViaRealCeremony(t, testSrv)
 
-	body := `{"githubToken":"placeholder-token","forgejoUrl":"https://git.example"}`
+	body := `{"forgejoUrl":"https://git.example"}`
 	putReq, err := http.NewRequest(http.MethodPut, testSrv.URL+"/api/v1/settings", strings.NewReader(body))
 	require.NoError(t, err)
 	putReq.AddCookie(sessionCookie)

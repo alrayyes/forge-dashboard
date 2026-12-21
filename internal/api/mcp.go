@@ -447,7 +447,7 @@ func addSettingsTool(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_settings",
 		Description: "Fetch the signed-in user's own forge configuration: the linked accounts' names, the Forgejo " +
-			"URL, whether a GitHub token for Dependabot commands is saved (never the token), the dependency bot " +
+			"URL, the dependency bot " +
 			"and issue-hiding settings, theme and timezone, and webhookConfigured. " +
 			"Read-only: it writes nothing, and never creates webhook credentials. The " +
 			"webhook token and secret are never returned.",

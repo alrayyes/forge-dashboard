@@ -12,20 +12,19 @@ import (
 )
 
 // A forge is connected by signing in, so a client that still sends a pasted
-// Forgejo token or installation ID saves neither, and neither is reported.
+// Forgejo or GitHub token or an installation ID saves none, and none is reported.
 func TestSettingsPut_PastedForgeCredentials_AreNeitherSavedNorReported(t *testing.T) {
 	t.Parallel()
 	srv, _, _, store := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
 	status, body := putSettings(t, srv.URL,
-		`{"githubToken":"ghp_commands","forgejoUrl":"https://git.example.com","forgejoToken":"pasted","githubAppInstallationId":42}`, cookie)
+		`{"forgejoUrl":"https://git.example.com","forgejoToken":"pasted","githubToken":"pasted","githubAppInstallationId":42}`, cookie)
 
 	require.Equal(t, http.StatusOK, status)
-	for _, gone := range []string{"forgejoTokenSet", "githubAppInstallationId"} {
+	for _, gone := range []string{"forgejoTokenSet", "githubTokenSet", "githubAppInstallationId"} {
 		assert.NotContains(t, body, gone)
 	}
-	assert.Equal(t, true, body["githubTokenSet"])
 	assert.Equal(t, false, body["githubAppInstalled"])
 	saved, err := store.Get(t.Context())
 	require.NoError(t, err)

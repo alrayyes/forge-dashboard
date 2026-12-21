@@ -184,14 +184,14 @@ func TestAutomationEvents_AnActionThatCantBeQueued(t *testing.T) {
 	}}}
 	sink := &eventSink{}
 	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken == "" {
+		if c.ForgejoURL == "" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"sekrit"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://sekrit.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Eventually(t, func() bool {
 		got, _ := fetchDashboard(t, srv.URL, cookie)["pullRequests"].([]any)

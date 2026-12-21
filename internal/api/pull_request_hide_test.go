@@ -137,7 +137,7 @@ func newHideServerWith(t *testing.T, dependency map[int]bool) (srvURL string, co
 	src = &hideSource{dependency: dependency}
 	src.set(true, 1, 2)
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -145,7 +145,7 @@ func newHideServerWith(t *testing.T, dependency map[int]bool) (srvURL string, co
 	})
 	cookie, _, _ = registerViaRealCeremony(t, srv)
 
-	req, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"`+secretToken+`"}`))
+	req, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://`+secretToken+`.test"}`))
 	require.NoError(t, err)
 	req.AddCookie(cookie)
 	req.Header.Set("Content-Type", "application/json")
@@ -461,7 +461,7 @@ func TestPullRequestHide_RefusesARenovatePullRequestFromTheConfiguredAuthors(t *
 	t.Parallel()
 	srvURL, cookie, src := newHideServer(t)
 	src.setAuthor(1, "mend-bot")
-	status, pbody := putSettings(t, srvURL, `{"githubToken":"sekrit-token","renovateAuthors":["mend-bot"]}`, cookie)
+	status, pbody := putSettings(t, srvURL, `{"forgejoUrl":"https://sekrit-token.test","renovateAuthors":["mend-bot"]}`, cookie)
 	require.Equal(t, http.StatusOK, status, "%v", pbody)
 	require.Eventually(t, func() bool { return hideStatus(t, srvURL, cookie, 1) == http.StatusConflict },
 		pollBudget, 10*time.Millisecond, "a pull request by a configured Renovate author is refused")

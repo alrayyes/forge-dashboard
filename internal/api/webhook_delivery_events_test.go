@@ -26,13 +26,13 @@ func deliveryServer(t *testing.T, sink *eventSink) (srvURL, token, secret string
 		return []dashboard.Source{&staticHasWebhookSource{}}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"placeholder-token"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://placeholder-token.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	token, secret = webhookCredentials(t, srv.URL, cookie)
 
 	return srv.URL, token, secret, func() {
 		service.Stop()
-		_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_token = 'not-a-ciphertext'`)
+		_, err := db.ExecContext(t.Context(), `UPDATE settings SET hide_dependency_dashboard = 'not-a-bool'`)
 		require.NoError(t, err)
 	}, store
 }
@@ -259,7 +259,7 @@ func TestServerEvents_ADeliveryFromAnotherInstanceSaysSoAndNamesNoRepository(t *
 		return []dashboard.Source{rootURLSource{pageURL: "https://new.example.com/alrayyes/tempus-fugit"}}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"placeholder-token"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://placeholder-token.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(service.Get().Repos) == 1 }, pollBudget, 10*time.Millisecond)
 	token, secret := webhookCredentials(t, srv.URL, cookie)

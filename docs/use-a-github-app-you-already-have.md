@@ -44,7 +44,7 @@ server's. The board asks first and says what you lose and keep.
 or Escape keeps the current App. Once another is saved, it takes over:
 
 - A different App ID removes the GitHub sign-in and installations, so you
-  connect and install again. A saved token stays.
+  connect and install again.
 - The same App ID moves the server's App into the board. The sign-in and
   installations stay.
 

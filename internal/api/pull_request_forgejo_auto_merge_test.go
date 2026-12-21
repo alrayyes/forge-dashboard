@@ -218,7 +218,7 @@ func TestForgejoAutoMerge_Arm_WithNoForgejoCredentials_Returns400(t *testing.T) 
 	t.Parallel()
 	srv := newTestServerWithSources(t, func(settingspkg.Credentials) []dashboard.Source { return nil })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	saved := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"ghp_x"}`, cookie)
+	saved := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://ghp_x.test"}`, cookie)
 	_ = saved.Body.Close()
 
 	resp := postForgejoAction(t, srv, cookie, "/api/v1/pull-requests/auto-merge", "forgejo")

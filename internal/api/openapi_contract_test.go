@@ -190,7 +190,7 @@ func populatedBoard(t *testing.T) (*httptest.Server, *http.Cookie) {
 		branches: contractBranches(now),
 	}
 	srv, service, _ := newTestServerWithSourcesAndService(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
@@ -203,7 +203,7 @@ func populatedBoard(t *testing.T) (*httptest.Server, *http.Cookie) {
 	// real window.
 	service.SetForceRefreshCooldown(time.Hour)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -350,7 +350,7 @@ func TestContract_IssueSettings(t *testing.T) {
 	}
 
 	t.Run("PUT /api/v1/settings with both settings", func(t *testing.T) {
-		req, got := send(http.MethodPut, "/api/v1/settings", `{"githubToken":"sekrit-token","hideDependencyDashboard":true,"ignoredTitles":["^Weekly report"]}`)
+		req, got := send(http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://sekrit-token.test","hideDependencyDashboard":true,"ignoredTitles":["^Weekly report"]}`)
 		require.Equal(t, http.StatusOK, got.status, string(got.body))
 		validateAgainstSpec(t, req, got)
 		require.Contains(t, string(got.body), `"ignoredTitleCounts":[`, "one entry per pattern, null while unknown")

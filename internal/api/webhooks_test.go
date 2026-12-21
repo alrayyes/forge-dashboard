@@ -202,7 +202,7 @@ func newTestServerWithDrain(t *testing.T, source dashboard.Source, after dashboa
 func newTestServerWrapped(t *testing.T, source dashboard.Source, after dashboard.AfterFunc, drain *api.Drain, wrap func(http.Handler) http.Handler, configure ...func(*dashboard.Service)) (srv string, sessionCookie *http.Cookie, service *dashboard.Service) {
 	t.Helper()
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken == "" {
+		if c.ForgejoURL == "" {
 			return nil
 		}
 
@@ -256,7 +256,7 @@ func newTestServerWrapped(t *testing.T, source dashboard.Source, after dashboard
 
 	sessionCookie, _, _ = registerViaRealCeremony(t, testSrv)
 
-	putReq, err := http.NewRequest(http.MethodPut, testSrv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"placeholder-token"}`))
+	putReq, err := http.NewRequest(http.MethodPut, testSrv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://placeholder-token.test"}`))
 	require.NoError(t, err)
 	putReq.AddCookie(sessionCookie)
 	putReq.Header.Set("Content-Type", "application/json")

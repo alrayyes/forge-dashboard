@@ -59,10 +59,9 @@
     belongs to.
   </p>
   <p>
-    A GitHub personal access token you save in Settings is encrypted at rest and
-    used only to post comments on GitHub, such as Dependabot commands. The
-    client secret, private key and webhook secret of a GitHub App saved in the
-    board are encrypted at rest too.
+    Dependabot commands go out with your linked GitHub account's token, which is
+    encrypted at rest. The client secret, private key and webhook secret of a
+    GitHub App saved in the board are encrypted at rest too.
   </p>
 
   <h2>Request log</h2>

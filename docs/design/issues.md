@@ -160,9 +160,7 @@ live.
 
 Closing and commenting need write access to issues, which listing them does
 not. On GitHub that is the App's Issues permission set to read and write,
-accepted on the installation. With an App installation, a token saved for
-Dependabot commands also posts the comments, so it needs **`Issues: Read and
-write`** (or the `repo` scope). On Forgejo it is the `write:issue` scope, which
+accepted on the installation. On Forgejo it is the `write:issue` scope, which
 linking the account asks for. For a GitHub App, the Connections page in
 Settings lists the missing permissions.
 

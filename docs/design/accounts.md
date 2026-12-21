@@ -408,9 +408,8 @@ Behaviour, Integrations and security, Repositories), one shown at a time; the
 group is in the URL hash, so `/settings.html#connections` opens Connections.
 
 Each forge is read through a linked account, or on GitHub an App
-installation. Settings saves just one token, a GitHub one for Dependabot
-commands, and nothing is read with it. Leaving its field blank on save keeps
-what was saved.
+installation. Settings saves no token: Dependabot commands go out as the linked
+account.
 
 Connections shows **Save** and **Discard** only while a field differs from what
 is saved, and the bar names those fields. **Discard** puts the saved values back
@@ -428,10 +427,9 @@ and puts focus on that input. The page holds no copy of those rules.
 
 ### GitHub
 
-- **Token for Dependabot commands**: a personal access token that only posts
-  comments, so Dependabot's commands go out as you. The scope lives in Settings'
-  own "What does this token need?" help under the field, one place kept current
-  with what the app requests.
+- **Dependabot commands**: posted as your linked account, since Dependabot
+  ignores a GitHub App. Without a linked account the buttons stay locked, with a
+  reason that says to connect your account.
 - **GitHub App installation** (operator opt-in): if this deployment has a GitHub
   App configured, you can install it, and each installation brings its own
   independent rate-limit budget rather than your account's shared one. Setup is
@@ -505,7 +503,7 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 Disconnect (`DELETE /api/v1/connections/github` or `DELETE
 /api/v1/connections/forgejo`) removes everything saved for that forge, however
 it was set up: the linked account, for GitHub every App
-installation and the Dependabot token, and for Forgejo the instance address and
+installation, and for Forgejo the instance address and
 the Client ID you gave. There is no fallback to an earlier credential. The
 dashboard stops reading that forge at once, and a sign-in you started before
 can't be finished. The other forge isn't touched.

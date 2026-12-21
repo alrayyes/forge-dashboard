@@ -146,11 +146,7 @@ test('on a phone the inputs and buttons stay 44px tall', async () => {
   await page.elementLocator(all('#forgejo-url')[0]).fill('someone');
   await expect.poll(() => all('#save-connections-button')).toHaveLength(1);
 
-  for (const selector of [
-    '#forgejo-url',
-    'button.token-toggle[data-target="github-token"]',
-    '#save-connections-button',
-  ]) {
+  for (const selector of ['#forgejo-url', '#save-connections-button']) {
     await expect
       .poll(() => all(selector)[0]?.getBoundingClientRect().height, {
         message: selector,

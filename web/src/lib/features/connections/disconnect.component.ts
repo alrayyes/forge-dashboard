@@ -15,7 +15,6 @@ const nothing = {
   githubOAuthConfigured: true,
   githubOAuthConnected: false,
   githubLogin: '',
-  githubTokenSet: false,
   githubAppInstalled: false,
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
@@ -131,7 +130,7 @@ async function arm(screen: Screen, forge: Forge) {
 for (const forge of ['GitHub', 'Forgejo'] as const) {
   const kept =
     forge === 'GitHub'
-      ? { githubTokenSet: true }
+      ? { githubAppInstalled: true }
       : { forgejoOAuthConnected: true };
   const beside =
     forge === 'GitHub' ? `Connect ${forge}` : `Sign in again to ${forge}`;

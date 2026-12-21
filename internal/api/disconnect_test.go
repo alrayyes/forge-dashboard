@@ -150,19 +150,6 @@ func TestConnectionsDelete_WithNoClientConfiguredAnyMore_KeepsTheClientIDAndNoTo
 	assert.Zero(t, c.storedRows(t))
 }
 
-func TestGitHubConnectionsDelete_WithOnlyAPastedToken_RemovesIt(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, false)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
-
-	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
-
-	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.False(t, got.GitHubTokenSet)
-}
-
 func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testing.T) {
 	t.Parallel()
 
@@ -183,8 +170,6 @@ func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEver
 
 	c := newGHConnFixture(t, true)
 	c.connect(t)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
-	require.Equal(t, http.StatusOK, status)
 	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
 	c.gh.mu.Lock()
 	c.gh.grantCode = http.StatusInternalServerError
@@ -192,8 +177,6 @@ func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEver
 
 	require.Equal(t, http.StatusOK, ghDisconnect(t, c))
 
-	got := getSettings(t, c.srv.URL, c.cookie)
-	assert.False(t, got.GitHubTokenSet)
 	assert.Empty(t, c.installationRows(t))
 	assert.Zero(t, c.rows(t))
 }
@@ -243,7 +226,7 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 	var store *settingspkg.Store
 	srv, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		var sources []dashboard.Source
-		if c.GitHubToken != "" {
+		if len(c.GitHubAppInstallationIDs) > 0 {
 			sources = append(sources, forgeSource{dashboard.ForgeGitHub})
 		}
 		// The kept address alone builds nothing: the real builder needs a link.
@@ -257,7 +240,8 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 	require.NoError(t, store.SaveForgejoLink(t.Context(), settingspkg.ForgejoLink{
 		Instance: "https://git.example.com", Account: "alice", Token: &oauth2.Token{AccessToken: "a"},
 	}))
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"gh"}`, cookie)
+	require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://git.example.com"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(boardForges(t, srv, cookie)) == 4 }, pollBudget, 10*time.Millisecond)
 

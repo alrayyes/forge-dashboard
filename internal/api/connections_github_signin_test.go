@@ -444,7 +444,7 @@ func TestSettingsPut_RebuildsTheSourcesWithEveryEnabledInstallation(t *testing.T
 			}
 			c.built.Store(nil) // so only the save's build is looked at
 
-			resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, c.cookie)
+			resp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 			defer func() { _ = resp.Body.Close() }()
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 

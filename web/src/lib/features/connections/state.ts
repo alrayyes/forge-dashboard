@@ -85,7 +85,6 @@ export const FORGE_NAMES = { github: 'GitHub', forgejo: 'Forgejo' } as const;
 export type SavedConnection = Pick<
   Settings,
   | 'githubOAuthConnected'
-  | 'githubTokenSet'
   | 'githubAppInstalled'
   | 'forgejoOAuthConnected'
   | 'forgejoUrl'
@@ -94,9 +93,7 @@ export type SavedConnection = Pick<
 // Whether disconnecting this forge would remove anything.
 export function hasSaved(forge: Forge, s: SavedConnection): boolean {
   if (forge === 'github')
-    return Boolean(
-      s.githubOAuthConnected || s.githubTokenSet || s.githubAppInstalled,
-    );
+    return Boolean(s.githubOAuthConnected || s.githubAppInstalled);
   // The address and Client ID stay after a disconnect, so they alone are
   // nothing to remove.
   return s.forgejoOAuthConnected;
@@ -113,7 +110,7 @@ export function disconnectConfirmation(
   const account = s.githubOAuthConnected ? 'the linked account, ' : '';
   if (forge === 'github')
     return [
-      `This removes from Forge Board: ${account}the saved installation and any saved token. The App stays installed on GitHub. ${LAST_FORGE}`,
+      `This removes from Forge Board: ${account}the saved installation. The App stays installed on GitHub. ${LAST_FORGE}`,
     ];
   const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
   return [
