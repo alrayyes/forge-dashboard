@@ -65,6 +65,9 @@ export function loadFailureText(f: LoadFailure): string {
   if (f.pullRequest !== undefined)
     lines.push(`Pull request: #${f.pullRequest}`);
   if (f.version) lines.push(`App version: ${f.version}`);
-  if (f.at) lines.push(`Time: ${f.at.toISOString()}`);
+  // A caller that names its own Time line has said when; a second one would
+  // only differ by the few milliseconds between the two clocks (#8173).
+  if (f.at && !f.exact?.some((l) => l.startsWith('Time: ')))
+    lines.push(`Time: ${f.at.toISOString()}`);
   return lines.join('\n');
 }

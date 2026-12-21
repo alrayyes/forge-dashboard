@@ -76,3 +76,9 @@ test('Copy holds no exception recorded for another status', async () => {
   await render(ErrorPage, { status: 404 });
   expect(await copied()).not.toContain('old trouble');
 });
+
+test('Copy has one Time line (#8173)', async () => {
+  await render(ErrorPage, { status: 500 });
+  const text = await copied();
+  expect(text.split('\n').filter((l) => l.startsWith('Time:'))).toHaveLength(1);
+});

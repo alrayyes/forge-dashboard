@@ -108,3 +108,15 @@ describe('loadFailureText', () => {
     ).toBe('x\nMail [address] about [address]\nPlain\nForge: GitHub');
   });
 });
+
+test('a Time line a caller wrote itself is not repeated by the shown time (#8173)', () => {
+  const text = loadFailureText({
+    error: 'Error 500',
+    exact: ['Time: 2026-12-15T10:11:12.000Z'],
+    version: '1.2.3',
+    at: new Date('2026-12-15T10:11:12.004Z'),
+  });
+  expect(text.split('\n').filter((l) => l.startsWith('Time:'))).toEqual([
+    'Time: 2026-12-15T10:11:12.000Z',
+  ]);
+});
