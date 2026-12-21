@@ -867,3 +867,154 @@ test('a failed creation with a server app says where to start again', async () =
     .toMatchTextContent(/It is under Use a different app\./);
   history.replaceState(null, '', location.pathname);
 });
+
+// A saved app can be left for another one too (#5341, settings-05/09).
+const savedHeading = 'Use a different app instead of demo-forge-board?';
+
+test('a saved app offers Use a different app, confirmed with what it loses', async () => {
+  const methods = server(status());
+  const screen = await render(GitHubAppCard, {});
+
+  await different(screen).click();
+  await expect
+    .element(screen.getByRole('heading', { name: savedHeading }))
+    .toBeVisible();
+  await expect.element(button(screen, 'Continue')).toHaveFocus();
+  await expect
+    .element(button(screen, 'Continue'))
+    .toHaveAccessibleDescription(/forgets this app and its secrets/);
+  await expect
+    .element(screen.getByText(/Cancelling on the next screen keeps this one/))
+    .toBeVisible();
+  await expectNoViolations();
+
+  await button(screen, `Cancel: ${savedHeading}`).click();
+  await expect.element(different(screen)).toHaveFocus();
+  await different(screen).click();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(different(screen)).toHaveFocus();
+  expect(methods).toEqual(['GET']);
+});
+
+test('continuing from a saved app opens the choice and saving replaces it', async () => {
+  server(status(), { body: change(status()) });
+  const screen = await render(GitHubAppCard, {});
+  await different(screen).click();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 1000);
+  await button(screen, 'Continue').click();
+
+  await expect
+    .element(screen.getByRole('heading', { name: 'A different app' }))
+    .toHaveFocus();
+  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+  await fill(screen, { 'App ID': '43' });
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ appId: 43 });
+});
+
+test('a saved app unreadable here still offers only removing it', async () => {
+  server(status({ savedUnreadable: true }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
+  await expect.element(different(screen)).not.toBeInTheDocument();
+});
+
+test('the confirmation buttons sit inside its box', async () => {
+  server(status());
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Reset to default').click();
+  const box = document.querySelector('.confirmation');
+  expect(box?.contains(button(screen, 'Confirm reset').element())).toBe(true);
+  expect(
+    box?.contains(
+      button(screen, 'Cancel: Reset to demo-server-app?').element(),
+    ),
+  ).toBe(true);
+});
+
+test('the setup guide opens in a new tab', async () => {
+  server(status());
+  const screen = await render(GitHubAppCard, {});
+  const guide = screen.getByRole('link', { name: /Setup guide/ });
+  await expect.element(guide).toHaveAttribute('target', '_blank');
+  await expect.element(guide).toMatchTextContent(/opens in a new tab/);
+});
+
+const pullRequests = {
+  name: 'pull_requests',
+  required: 'write',
+  granted: 'read',
+  optional: false,
+};
+
+test('missing permissions are a warning under the name, with Check again', async () => {
+  const lacking = status({
+    app: { ...app, missingPermissions: [pullRequests] },
+  });
+  const fine = status({ app: { ...app, missingPermissions: [] } });
+  let reads = 0;
+  const original = window.fetch;
+  server(lacking);
+  const inner = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') === 'GET' && ++reads > 1)
+      return Promise.resolve(new Response(JSON.stringify(fine)));
+    return inner(input, init);
+  }) as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  const screen = await render(GitHubAppCard, {});
+
+  const warning = screen.getByRole('group', { name: /Permissions missing/ });
+  await expect.element(warning).toBeVisible();
+  await expect
+    .element(warning)
+    .toMatchTextContent(/Pull requests: needs write access, has read access/);
+  await expect
+    .element(warning.getByRole('link', { name: /Open the app on GitHub/ }))
+    .toHaveAttribute('target', '_blank');
+  await expectNoViolations();
+
+  await button(screen, 'Check again').click();
+  await expect
+    .element(screen.getByText(/Checked again. The app has every permission/))
+    .toBeInTheDocument();
+  await expect.element(warning).not.toBeInTheDocument();
+  await expect.element(button(screen, 'Check again')).not.toBeInTheDocument();
+});
+
+test('a failed check again says so and keeps the warning', async () => {
+  server(status({ app: { ...app, missingPermissions: [pullRequests] } }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(button(screen, 'Check again')).toBeVisible();
+  const original = window.fetch;
+  window.fetch = (() =>
+    Promise.resolve(
+      new Response('{}', { status: 500 }),
+    )) as unknown as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  await button(screen, 'Check again').click();
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/could not be checked just now/);
+  await expect.element(button(screen, 'Check again')).toBeVisible();
+  await expect
+    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .toBeVisible();
+});
+
+test('the webhook warning holds its own action and does not retry itself', async () => {
+  const methods = server(status({ app: { ...app, webhook: 'not_set' } }));
+  const screen = await render(GitHubAppCard, {});
+  const warning = screen.getByRole('group', { name: /Webhook not set/ });
+  await expect.element(warning).toBeVisible();
+  await expect
+    .element(warning.getByRole('button', { name: 'Try the webhook again' }))
+    .toBeVisible();
+  expect(methods).toEqual(['GET']);
+});
