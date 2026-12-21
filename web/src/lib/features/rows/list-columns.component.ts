@@ -11,6 +11,7 @@ import {
   mergeWaitChip,
 } from '#lib/wait-chip.js';
 import { createRowCells, type PullPart } from './index.js';
+import type { RowFields } from './row-fields.js';
 
 // The pull request list is one grid and every row a subgrid of it, so a column
 // is sized once for all rows: author, dates, check pill, comment pill and
@@ -78,6 +79,7 @@ interface Spec {
   actions?: 'merge' | 'none' | 'close' | 'update' | 'dependabot' | 'renovate';
   wait?: 'armed' | 'offered';
   release?: boolean;
+  fields?: RowFields;
 }
 
 type Offered = { offers: Partial<Props>; built: Partial<Built> };
@@ -224,6 +226,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       detailsRef: { forge, repo, subject: 'pull-request', number },
       pills: [],
       release: spec.release ?? false,
+      fields: spec.fields,
       armed: false,
       closeLock: null,
       queue: null,
@@ -653,5 +656,80 @@ for (const width of [1280, 1920]) {
     expect(overlaps(rows)).toEqual([]);
     for (const r of rows)
       expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
+  });
+}
+
+// With the author left off every row, the Activity track holds only the dates,
+// so it narrows and the title takes the rest (#5882). The list is drawn as the
+// board draws it, with the rows' fields from the filters.
+const NO_AUTHOR: RowFields = {
+  forge: false,
+  repo: true,
+  author: false,
+  milestone: true,
+};
+const AUTHOR_ROWS = (fields?: RowFields) => [
+  pr(70, 'Plain row', { fields }),
+  pr(71, 'Long check pill', {
+    fields,
+    ci: 'failure',
+    counts: LONG_PILL,
+    comments: true,
+  }),
+  pr(72, 'No action', { fields, actions: 'none' }),
+];
+
+async function titleWidths(width: number, fields?: RowFields) {
+  const list = await open(width, AUTHOR_ROWS(fields));
+  const rows = measure(list);
+  const out = {
+    rows,
+    list,
+    title: rows[0].titleWidth,
+    activity:
+      list.querySelector<HTMLElement>('.activity')?.getBoundingClientRect()
+        .width ?? 0,
+  };
+  return out;
+}
+
+for (const width of [1200, 1280, 1920]) {
+  test(`author left off, ${width}px: the Activity track narrows and the title takes it`, async () => {
+    const before = await titleWidths(width);
+    cells.destroy();
+    document.body.replaceChildren();
+    const after = await titleWidths(width, NO_AUTHOR);
+    // The author's space is the whole of the gain, about the 26px in the mockup.
+    expect(before.activity).toBeCloseTo(138, 0);
+    expect(after.activity).toBeCloseTo(112, 0);
+    expect(after.title - before.title).toBeCloseTo(26, 0);
+    // The dates stay put on the right, so only the title and the Activity
+    // cell changed width, and the rows still share their columns.
+    expect(misaligned(after.rows)).toEqual([]);
+    expect(overlaps(after.rows)).toEqual([]);
+    expect(sideways(after.list).every((n) => n <= 0)).toBe(true);
+  });
+
+  test(`author left off, ${width}px: the longest date still fits its track, axe is clean`, async () => {
+    const { list } = await titleWidths(width, NO_AUTHOR);
+    const when = list.querySelector<HTMLElement>(
+      '.activity-when',
+    ) as HTMLElement;
+    // The widest the board's own age gives: three digits of days.
+    const age = when.querySelector('time') as HTMLElement;
+    age.textContent = '999d ago';
+    expect(when.scrollWidth).toBeLessThanOrEqual(when.clientWidth);
+    expect(await clean()).toEqual([]);
+  });
+
+  test(`several authors, ${width}px: the Activity track keeps its width`, async () => {
+    const list = await open(width, [
+      pr(80, 'Ann', { author: 'ann' }),
+      pr(81, 'Bob', { author: 'bob' }),
+    ]);
+    expect(
+      list.querySelector<HTMLElement>('.activity')?.getBoundingClientRect()
+        .width,
+    ).toBeCloseTo(138, 0);
   });
 }
