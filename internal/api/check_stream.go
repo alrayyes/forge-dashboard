@@ -64,8 +64,13 @@ type runEvent struct {
 	Checks      []dashboard.Check         `json:"checks,omitempty"`
 	Gone        bool                      `json:"gone,omitempty"`
 	Final       bool                      `json:"final,omitempty"`
-	Error       string                    `json:"error,omitempty"`
-	Code        string                    `json:"code,omitempty"`
+	// Partial marks a listing built from the check facts deliveries gave
+	// (#7891), which no read of the forge has confirmed: it lacks the required
+	// flag and failure excerpts and may lack checks no delivery named. The
+	// listing that replaces it comes from a read and leaves Partial out.
+	Partial bool   `json:"partial,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Code    string `json:"code,omitempty"`
 }
 
 // checkWatches tracks which subjects each open stream follows. It is created
@@ -162,6 +167,7 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 		return resolveMainBranchChecksFor(ctx, deps, s.Forge, s.FullName)
 	}
 	live := c.fetcher(w, read)
+	w.cold = func(s checkSubject) ([]dashboard.Check, bool) { return partialChecksFor(deps, s) }
 	w.fetch = func(ctx context.Context, s checkSubject, sig string, fresh bool) ([]dashboard.Check, *statusError) {
 		// A good kept copy is the list: no forge read until a delivery or a
 		// change of the row makes it a miss (#7886). A refresh asked for a
@@ -191,6 +197,29 @@ func keptChecksFor(deps Deps, s checkSubject) (dashboard.KeptChecks, bool) {
 	}
 
 	return keptMainBranchChecks(deps, s.Forge, s.FullName)
+}
+
+// partialChecksFor is the list the held check facts make for a subject that has
+// no good kept copy, and false when there is none to show. Only a default
+// branch has one so far; the pull request dialog takes the same path in #7886.
+func partialChecksFor(deps Deps, s checkSubject) ([]dashboard.Check, bool) {
+	if deps.Service == nil || s.Kind != subjectMainBranch {
+		return nil, false
+	}
+	if _, kept := keptChecksFor(deps, s); kept {
+		return nil, false
+	}
+	basis, ok := mainBranchChecksBasis(deps, dashboard.Forge(s.Forge), s.FullName)
+	if !ok {
+		return nil, false
+	}
+	facts := deps.Service.PartialChecks(dashboard.Forge(s.Forge), s.FullName, basis.Head)
+	if len(facts) == 0 {
+		return nil, false
+	}
+	src := dashboard.LogSource{Forge: dashboard.Forge(s.Forge), FullName: s.FullName}
+
+	return dashboard.WithLog(src, dashboard.WithFacts(dashboard.NewestRuns(facts))), true
 }
 
 // fetcher is the fetch of a watch over read. The read that reaches the forge
@@ -238,6 +267,10 @@ func (c *checkWatches) find(id string) *checkWatch {
 type watchedSubject struct {
 	sig string
 	gen int
+	// listed is set once a listing was started for the subject, so only the
+	// first can be a partial one from facts: a page already drawing the whole
+	// list is never put back on part of it.
+	listed bool
 	// sent holds the keys of the runs the last listing sent, so the next one
 	// can say which are gone.
 	sent []string
@@ -263,6 +296,11 @@ type checkWatch struct {
 	// a read of its own, which no earlier one may stand in for.
 	fetch    func(context.Context, checkSubject, string, bool) ([]dashboard.Check, *statusError)
 	snapshot func() dashboard.Snapshot
+	// cold lists a subject from the facts held for it, with false when none are
+	// or the subject has a good kept copy. The first listing of a subject is
+	// sent from it, marked partial, before the read that completes it. Nil sends
+	// no partial listing.
+	cold func(checkSubject) ([]dashboard.Check, bool)
 
 	// events and now time each forge read. A nil events records nothing.
 	events EventRecorder
@@ -332,13 +370,28 @@ func (w *checkWatch) listLocked(s checkSubject, held *watchedSubject, fresh bool
 	gen := held.gen
 	held.sig, _ = rowSignature(w.snapshot(), s)
 	sig := held.sig
+	first := !held.listed && !fresh
+	held.listed = true
 
-	go w.list(s, held, gen, sig, fresh)
+	go w.list(s, held, gen, sig, fresh, first)
 }
 
-func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig string, fresh bool) {
+func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig string, fresh, first bool) {
+	if first && w.cold != nil {
+		// The facts are in memory, so this costs no read. The listing that
+		// follows replaces it.
+		if partial, ok := w.cold(s); ok && !w.send(s, held, gen, partial, nil, true) {
+			return
+		}
+	}
 	checks, serr := w.fetch(w.ctx, s, sig, fresh)
+	w.send(s, held, gen, checks, serr, false)
+}
 
+// send hands the page one listing of s, or its failure, unless a newer listing
+// overtook it. It says whether the caller should carry on: false once the
+// listing was dropped, could not be encoded or the stream closed.
+func (w *checkWatch) send(s checkSubject, held *watchedSubject, gen int, checks []dashboard.Check, serr *statusError, partial bool) bool {
 	held.send.Lock()
 	defer held.send.Unlock()
 
@@ -351,6 +404,9 @@ func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig str
 			events = []runEvent{{checkSubject: s, Error: serr.message, Code: serr.code}}
 		} else {
 			events = held.events(s, checks)
+			for i := range events {
+				events[i].Partial = partial
+			}
 		}
 	}
 	w.mu.Unlock()
@@ -366,12 +422,14 @@ func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int, sig str
 			w.mu.Unlock()
 			w.emit(runEvent{checkSubject: s, Error: "could not encode the checks"})
 
-			return
+			return false
 		}
 		if !w.deliver(data) {
-			return
+			return false
 		}
 	}
+
+	return current
 }
 
 func (w *checkWatch) clock() time.Time {

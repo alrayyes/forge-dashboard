@@ -10334,6 +10334,19 @@ components:
               description: |
                 Set on the last event of a listing, so a client can draw
                 once the whole listing has arrived.
+            partial:
+              type: boolean
+              description: |
+                Set on every event of a listing the server built from the
+                check facts that deliveries gave, before a read of the forge
+                has finished. The listing is a start, never the answer: it
+                has no `required` flag or failure `excerpt`, and may lack
+                checks no delivery named. The read's own listing follows and
+                replaces it, with `partial` left out. Sent only for a
+                subject's first listing, on a forge that sends check events,
+                and only when facts are held for the commit and no good kept
+                copy is. A client that doesn't know the field draws the
+                listing as a whole one, which the next listing corrects.
             error:
               type: string
             code:
