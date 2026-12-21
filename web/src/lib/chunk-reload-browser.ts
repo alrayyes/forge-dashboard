@@ -29,16 +29,11 @@ export function reloadForStaleDeploy(error: unknown): boolean {
 export function startChunkReloadGuard(): void {
   clearChunkReloadFlag(deps());
   window.setTimeout(() => clearChunkReloadFlag(deps()), CHUNK_RELOAD_WINDOW_MS);
-  // A rejected import nobody awaited never reaches handleError.
+  // A rejected import nobody awaited never reaches handleError. One a component
+  // catches itself (a details dialog's lazy chunk) never gets here either, so
+  // it keeps its own error and Try again; vite:preloadError is not used for the
+  // same reason, as it fires for caught imports too.
   window.addEventListener('unhandledrejection', (event) => {
     if (reloadForStaleDeploy(event.reason)) event.preventDefault();
-  });
-  window.addEventListener('vite:preloadError', (event) => {
-    if (
-      reloadForStaleDeploy(
-        (event as CustomEvent & { payload?: unknown }).payload,
-      )
-    )
-      event.preventDefault();
   });
 }
