@@ -5,6 +5,8 @@
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
+  import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
+  import type { Authorship } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
@@ -30,7 +32,7 @@
     controls,
     onClose,
   }: {
-    target: {
+    target: Authorship & {
       forge: string;
       repo: string;
       url: string;
@@ -166,6 +168,7 @@
           {/if}
         </p>
       {/if}
+      <OutsideContributorChip item={target} />
     </div>
     {#if target.status?.attributes.hasChildNodes()}
       <div

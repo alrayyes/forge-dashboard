@@ -2,6 +2,7 @@
   import type { ItemReference } from "./issue-references";
   import type { RelatedBandData } from "./related-band";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import type { Authorship } from "#lib/data/outside-contributor.js";
 
   // The header's status, drawn by the row's own builders in Dashboard.svelte
   // so the two cannot drift (#1563): the CI slot and merge state, and the
@@ -30,17 +31,18 @@
   };
 
   // A pull request or an issue: found by its number.
-  export type ItemTarget = TargetBase & {
-    subject?: "pull-request" | "issue";
-    number: number;
-    kind?: "release" | "dependency" | "regular";
-    // Who filed an issue and the forge's avatar for them, from its row. Only
-    // the issue dialog shows them.
-    author?: string;
-    authorAvatarUrl?: string;
-    // The filer's page on the forge, built by the server; empty when none.
-    authorUrl?: string;
-  };
+  export type ItemTarget = TargetBase &
+    Authorship & {
+      subject?: "pull-request" | "issue";
+      number: number;
+      kind?: "release" | "dependency" | "regular";
+      // Who filed an issue and the forge's avatar for them, from its row. Only
+      // the issue dialog shows them.
+      author?: string;
+      authorAvatarUrl?: string;
+      // The filer's page on the forge, built by the server; empty when none.
+      authorUrl?: string;
+    };
 
   // A release has a tag and no number, so there is nothing to fake.
   export type ReleaseTarget = TargetBase & {
