@@ -103,7 +103,20 @@
     <span aria-hidden="true">&#9662;</span>
   </button>
   {#if open}
-    <div class="state-menu-list" id={listId} role="menu" aria-label="State">
+    <div
+      class="state-menu-list"
+      id={listId}
+      role="menu"
+      aria-labelledby="{listId}-caption"
+    >
+      <!-- Names the menu for what it does: moves the item to another state. -->
+      <span
+        class="state-menu-caption"
+        id="{listId}-caption"
+        role="presentation"
+      >
+        Change state
+      </span>
       {#each menu.items as item (item.id)}
         <button
           type="button"
@@ -159,6 +172,14 @@
     border-radius: 8px;
     background: var(--surface);
     box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  }
+  .state-menu-caption {
+    padding: 4px 10px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
   }
   .state-menu-list button {
     min-height: 32px;
