@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { lastClientError } from "#lib/client-error.js";
+  import { lastFailedRequestId } from "#lib/failed-response.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { errorPageFailure } from "#lib/failure-facts.js";
   import Footer from "#lib/Footer.svelte";
@@ -43,10 +44,14 @@
           dashboardRead.lastError !== null
             ? { status: dashboardRead.lastErrorStatus }
             : undefined,
+        // The failed dashboard read's id, else the last 5xx answer the page
+        // got from the API (#8174). A page for a 404 names neither.
         requestId:
-          dashboardRead.lastError !== null
+          dashboardRead.lastError !== null && dashboardRead.lastErrorRequestId
             ? dashboardRead.lastErrorRequestId
-            : undefined,
+            : status >= 500
+              ? lastFailedRequestId()
+              : undefined,
       }),
   );
 
