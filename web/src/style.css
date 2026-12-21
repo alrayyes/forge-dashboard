@@ -1156,6 +1156,17 @@ html:has(section.board) {
   text-decoration: underline;
 }
 
+/* "N hidden" in a list header: plain text at 0, a link above it (#5896). */
+.hidden-count {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.hidden-count a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .group-select {
   font-family: inherit;
   border-radius: 6px;

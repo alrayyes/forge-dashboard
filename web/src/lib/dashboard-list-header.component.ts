@@ -122,12 +122,17 @@ const inHeader = () =>
   ].map((el) => el.id || 'live');
 const ORDER = ['result-count', 'pr-sort-select', 'shared-group-select', 'live'];
 
-async function mount(view: 'pulls' | 'issues', width: number) {
+async function mount(
+  view: 'pulls' | 'issues',
+  width: number,
+  settingsHiddenIssueCount = 0,
+) {
   answerWith(
     ['github'],
     PULLS,
     PULLS.map((p) => ({ ...p, author: 'sam' })),
   );
+  answer = { ...(answer as object), settingsHiddenIssueCount };
   await page.viewport(width, 900);
   await render(Dashboard, { view });
   await expect
@@ -171,3 +176,38 @@ test('on a desktop an unfiltered bar leaves no empty result row', async () => {
   await mount('pulls', 1280);
   expect(find('#result-bar').getClientRects()).toHaveLength(0);
 });
+
+// "N hidden" is always in the header, after Group: plain text at 0, a link to
+// Settings above it, since the settings are what hide an issue (#5896).
+for (const [count, link] of [
+  [0, false],
+  [2, true],
+] as const) {
+  test(`issues: ${count} hidden by settings reads "${count} hidden" in the header`, async () => {
+    await mount('issues', 1280, count);
+    await expect
+      .poll(() => find('#issue-hidden-count')?.textContent?.trim(), {
+        timeout: 5000,
+      })
+      .toBe(`${count} hidden`);
+    const el = find('#issue-hidden-count');
+    expect(el.closest('.board-head')).not.toBeNull();
+    const anchor = el.matches('a') ? el : el.querySelector('a');
+    expect(anchor !== null).toBe(link);
+    if (anchor)
+      expect(anchor.getAttribute('href')).toBe('/settings.html#issue-settings');
+    // After Group, before Live.
+    const order = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.board-head :is(#shared-group-select, #issue-hidden-count, .live-control)',
+      ),
+    ].map((e) => e.id || 'live');
+    expect(order).toEqual([
+      'shared-group-select',
+      'issue-hidden-count',
+      'live',
+    ]);
+    // The old note under the header is gone.
+    expect(document.querySelector('#issue-settings-note')).toBeNull();
+  });
+}
