@@ -365,6 +365,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'failing-push-mirrors-under-needs-you',
+    title: 'Failing push mirrors under Needs you',
+    description: 'Spot a Forgejo push mirror that fails, and sync it now.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-advisory-dialog',
     title: 'Read the advisory dialog',
     description: 'The advisories behind a count, and how fresh they are.',

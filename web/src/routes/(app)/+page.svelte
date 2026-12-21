@@ -162,10 +162,13 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    createPushMirrors,
     createSecretAlerts,
     createVulnerabilityReports,
     NeedsYou,
+    type PushMirror,
     type SecretAlert,
+    syncPushMirrors,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
@@ -188,10 +191,23 @@
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
   );
+  let pushMirrors = $state.raw<PushMirror[]>([]);
+  const readPushMirrors = createPushMirrors(
+    (mirrors) => (pushMirrors = mirrors),
+  );
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
+    readPushMirrors();
   };
+  // A repository that syncs again is asked for afresh, so its line goes.
+  async function syncMirrors(fullName: string) {
+    const mirror = pushMirrors.find((m) => m.fullName === fullName);
+    if (!mirror) return { result: "failed" as const };
+    const result = await syncPushMirrors(mirror.forge, fullName);
+    if (result.result !== "failed") readPushMirrors();
+    return result;
+  }
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -1685,6 +1701,8 @@
   <NeedsYou
     alerts={secretAlerts}
     reports={vulnerabilityReports}
+    mirrors={pushMirrors}
+    onSync={syncMirrors}
     ago={relativeTime}
   />
   {#if !barShown}
@@ -1778,7 +1796,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

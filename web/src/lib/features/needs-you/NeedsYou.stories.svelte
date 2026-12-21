@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
   import NeedsYou from "./NeedsYou.svelte";
+  import type { PushMirror } from "./push-mirrors.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
@@ -39,6 +40,15 @@
     url: `https://example.com/acme/widgets/security/advisories/${id}`,
   });
 
+  const mirror = (fullName: string, mirrors: number): PushMirror => ({
+    forge: "forgejo",
+    fullName,
+    host: "mirror.example.net",
+    error: "Authentication failed.",
+    failingSince: new Date(Date.now() - 6 * 3_600_000).toISOString(),
+    mirrors,
+  });
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -68,6 +78,18 @@
   args={{
     alerts: ONE,
     reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
+  }}
+/>
+
+<Story
+  name="Failing push mirrors"
+  args={{
+    alerts: [],
+    mirrors: [mirror("demo-lab/infra", 1), mirror("demo-lab/web", 3)],
+    onSync: async () => ({
+      result: "stillFailing",
+      error: "Authentication failed.",
+    }),
   }}
 />
 
