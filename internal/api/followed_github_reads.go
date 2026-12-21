@@ -26,7 +26,12 @@ func serveSessionList(w http.ResponseWriter, serr *statusError, body any) {
 // GitHub connection, or a source that can't read what R reads. Forgejo has no
 // counterpart for these reads.
 func followedGitHubReader[R any](ctx context.Context, deps Deps) (reader R, repos []string, ok bool, serr *statusError) {
-	src, _, serr := lookupForgeSource(ctx, deps, string(dashboard.ForgeGitHub))
+	return followedReader[R](ctx, deps, dashboard.ForgeGitHub)
+}
+
+// followedReader is followedGitHubReader for any one forge.
+func followedReader[R any](ctx context.Context, deps Deps, forge dashboard.Forge) (reader R, repos []string, ok bool, serr *statusError) {
+	src, _, serr := lookupForgeSource(ctx, deps, string(forge))
 	if serr != nil {
 		if serr.status >= http.StatusInternalServerError {
 			return reader, nil, false, serr
@@ -42,7 +47,7 @@ func followedGitHubReader[R any](ctx context.Context, deps Deps) (reader R, repo
 	snap, _ := followedSnapshot(ctx, deps)
 	ignored := loadBoardSettings(ctx, deps).ignored
 	for _, repo := range snap.Repos {
-		if repo.Forge == dashboard.ForgeGitHub && !ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)].PRs {
+		if repo.Forge == forge && !ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)].PRs {
 			repos = append(repos, repo.FullName)
 		}
 	}
