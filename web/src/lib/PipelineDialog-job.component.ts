@@ -32,8 +32,13 @@ const ROWS: Check[] = [
   { name: 'e2e-playwright', ...factsOf('failure'), url: run, jobId: 99 },
 ];
 
-async function open(job?: string, width = 390) {
-  restore = mockFeed(() => ({ checks: ROWS }));
+async function open(
+  job?: string,
+  width = 390,
+  rows: Check[] = ROWS,
+  extra: Parameters<typeof mockFeed>[1] = [],
+) {
+  restore = mockFeed(() => ({ checks: rows }), extra);
   await page.viewport(width, 700);
   const screen = await render(PipelineDialog);
   screen.component.open({
@@ -47,7 +52,7 @@ async function open(job?: string, width = 390) {
   });
   await expect
     .poll(() => dialog().querySelectorAll('.pipeline-check').length)
-    .toBe(ROWS.length);
+    .toBe(rows.length);
 }
 
 afterEach(() => {
@@ -79,6 +84,41 @@ test('opened at a job, focus lands on that job and it is in view', async () => {
     .toBe(true);
   expect(await axeFor.clean()).toEqual([]);
   expect(await axeFor.contrastClean()).toEqual([]);
+});
+
+test('a log excerpt landing above the job leaves it in view', async () => {
+  // Only the shards above the job have a log to read, so they grow and the job
+  // is pushed down.
+  const rows = ROWS.map((row) => ({
+    ...row,
+    ...(row.jobId === 99 ? {} : { excerptUrl: `/api/v1/excerpt/${row.jobId}` }),
+  }));
+  await open('e2e-playwright', 390, rows, [
+    {
+      match: /\/api\/v1\/excerpt\//,
+      body: {
+        text: Array.from({ length: 8 }, (_, i) => `log line ${i}`).join('\n'),
+      },
+      delayMs: 300,
+    },
+  ]);
+  const row = [
+    ...dialog().querySelectorAll<HTMLElement>('.pipeline-check'),
+  ].find(
+    (li) =>
+      li.querySelector('.pipeline-check-name')?.textContent ===
+      'e2e-playwright',
+  ) as HTMLElement;
+  await expect.poll(() => document.activeElement).toBe(row);
+  await expect.poll(() => dialog().textContent).toContain('log line 7');
+  const body = dialog().querySelector('.pipeline-dialog-body') as HTMLElement;
+  await expect
+    .poll(() => {
+      const box = row.getBoundingClientRect();
+      const view = body.getBoundingClientRect();
+      return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+    })
+    .toBe(true);
 });
 
 test('opened with no job, or one the list lacks, focus stays where the panel put it', async () => {

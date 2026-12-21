@@ -412,6 +412,9 @@
     return `${labels.slice(0, -1).join(", ")} ${word} ${labels[labels.length - 1]}`;
   }
 
+  // The row a chip opened the panel at, while it holds the focus.
+  let revealed: HTMLElement | null = null;
+
   function askForExcerpts(list: Check[]) {
     const picks = pickExcerptJobs(list, reads);
     if (!picks.length) return;
@@ -421,6 +424,7 @@
       (check, text) => {
         excerpts[excerptKey(check)] = text;
         speak(`Log excerpt loaded for ${check.name}.`);
+        void keepJobInView();
       },
       fetch,
       () => mine !== excerptRun,
@@ -609,6 +613,15 @@
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: "nearest" });
+    revealed = row;
+  }
+
+  // An excerpt that lands above the revealed row pushes it down. While the
+  // focus is still on it, bring it back into view.
+  async function keepJobInView() {
+    if (!revealed || document.activeElement !== revealed) return;
+    await tick();
+    revealed.scrollIntoView({ block: "nearest" });
   }
 
   // Each check's group, by the check's key.
