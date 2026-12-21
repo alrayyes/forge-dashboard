@@ -343,7 +343,6 @@
   "settings-repositories-ignore.spec.ts": 26.351,
   "settings-repositories-offered-filters.spec.ts": 3.165,
   "settings-repositories-one-line.spec.ts": 17.692,
-  "settings-repositories-rebase-bots.spec.ts": 5.499,
   "settings-repositories-status-line.spec.ts": 1.636,
   "settings-repositories-toggle-filters.spec.ts": 13.904,
   "settings-repositories.spec.ts": 9.541,

@@ -116,7 +116,6 @@ const singleUserSpecs = [
   '**/settings-repositories.spec.ts',
   '**/settings-repositories-status-line.spec.ts',
   '**/settings-repositories-failing.spec.ts',
-  '**/settings-repositories-rebase-bots.spec.ts',
   '**/settings-repositories-one-line.spec.ts',
   '**/settings-repositories-ignore.spec.ts',
   '**/settings-repositories-toggle-filters.spec.ts',
