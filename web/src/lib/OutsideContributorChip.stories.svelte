@@ -34,3 +34,20 @@
     <OutsideContributorChip item={{ authorIsMe: true }} />
   </div>
 </Story>
+
+<Story
+  asChild
+  name="Waiting for a reply"
+  play={async ({ canvasElement }) => {
+    const chip = canvasElement.querySelector(".attr-chip.outside");
+    await expect(chip?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Outside contributor · no reply for 12 days",
+    );
+    const { violations } = await axe.run(canvasElement);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  }}
+>
+  <div style="display: flex; gap: 12px; flex-wrap: wrap; padding: 24px 12px">
+    <OutsideContributorChip item={{ authorIsMe: false }} waiting={12} />
+  </div>
+</Story>

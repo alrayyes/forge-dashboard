@@ -506,3 +506,23 @@ test('an issue I replied to last says nothing of waiting', () => {
     'Outside contributor',
   );
 });
+
+test('the wait wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(12),
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.outside');
+  const box = chip?.getBoundingClientRect();
+
+  expect(chip?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Outside contributor · no reply for 12 days',
+  );
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(box?.right).toBeLessThanOrEqual(390);
+});

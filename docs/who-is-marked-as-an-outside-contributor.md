@@ -24,7 +24,8 @@ On a GitHub issue, the mark adds **no reply for N days** once more than a day
 has passed since its author last spoke, counting from the issue's opening when
 nobody has commented. It says nothing when you wrote the latest comment, when
 the issue is newer than a day, or when the forge doesn't report comments.
-Pull requests don't show a wait yet.
+Without a configured account for the forge, it can't tell whether you
+answered, so the wait still shows. Pull requests don't show a wait yet.
 
 ## Show only these
 
