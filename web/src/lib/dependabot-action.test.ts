@@ -76,8 +76,8 @@ describe('dependabotButtonDecision', () => {
     ).toEqual({ kind: 'button', queued: false });
   });
 
-  test('a GitHub App with no personal token locks both buttons with the reason', () => {
-    const reason = 'Save a personal access token in Settings.';
+  test('a GitHub App with no linked account locks both buttons with the reason', () => {
+    const reason = 'Connect your GitHub account in Settings.';
     for (const action of ['rebase', 'recreate'] as const) {
       expect(
         dependabotButtonDecision(input({ action, blockedReason: reason })),

@@ -313,7 +313,7 @@
   }}
 />
 
-<!-- The saved token cannot read the job's output. -->
+<!-- The signed-in account cannot read the job's output. -->
 <Story
   name="Forbidden"
   beforeEach={() =>

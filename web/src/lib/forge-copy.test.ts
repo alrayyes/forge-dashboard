@@ -101,8 +101,8 @@ describe('forge copy comes from the label', () => {
 describe('appConnectionCopy', () => {
   test('keeps the GitHub wording for GitHub', () => {
     expect(appConnectionCopy('github')).toEqual({
-      dependabotNeedsToken:
-        'Dependabot ignores commands from a GitHub App. Connect your GitHub account or save a personal access token.',
+      dependabotNeedsAccount:
+        'Dependabot ignores commands from a GitHub App. Connect your GitHub account in Settings to send them as you.',
     });
   });
 
@@ -111,8 +111,8 @@ describe('appConnectionCopy', () => {
       { forge: 'gitea', capabilities: { label: 'Gitea' } },
     ]);
     const copy = appConnectionCopy('gitea');
-    expect(copy.dependabotNeedsToken).toContain(
-      'Connect your Gitea account or save a personal access token',
+    expect(copy.dependabotNeedsAccount).toContain(
+      'Connect your Gitea account in Settings',
     );
     expect(JSON.stringify(copy)).not.toContain('GitHub');
   });

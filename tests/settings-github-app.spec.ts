@@ -146,8 +146,8 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
 });
 
 // Settings-01 (#5341): with no app the card explains the choices, and the
-// GitHub token sits under its own heading, which says what it is for.
-test('with no app the token sits under "Token for Dependabot commands"', async ({
+// GitHub card has no token field.
+test('with no app the card has no Token for Dependabot commands heading', async ({
   page,
 }) => {
   await answerApp(page, status({ app: null }));
@@ -155,7 +155,7 @@ test('with no app the token sits under "Token for Dependabot commands"', async (
 
   await expect(
     page.getByRole('heading', { name: 'Token for Dependabot commands' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByText(/no GitHub App configured/)).toHaveCount(0);
   await expectNoViolations(page);
 });

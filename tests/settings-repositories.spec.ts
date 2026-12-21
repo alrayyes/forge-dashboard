@@ -386,7 +386,7 @@ test.describe('settings, repositories', () => {
     });
     await expect(toggle).toBeDisabled();
     await expect(toggle).toHaveAccessibleDescription(
-      /Connect your GitHub account or save a personal access token/,
+      /Connect your GitHub account in Settings/,
     );
     await expectNoAxeViolations(page);
   });
