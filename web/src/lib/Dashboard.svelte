@@ -1160,10 +1160,11 @@
     <section class="board" aria-label="Open issues">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          <ListHeaderControls noun="issues" />
-          {#if dashboard.issueSettingsKnown}
-            <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
-          {/if}
+          <ListHeaderControls noun="issues">
+            {#if dashboard.issueSettingsKnown}
+              <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
+            {/if}
+          </ListHeaderControls>
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||

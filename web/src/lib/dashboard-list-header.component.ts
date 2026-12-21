@@ -17,6 +17,8 @@ const table = generated as { forges: Record<string, object> };
 const realFetch = window.fetch;
 let unstubbed: string[] = [];
 let answer: unknown = {};
+// While set, the dashboard read never answers: the page is still waiting.
+let holdRead = false;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -49,7 +51,10 @@ beforeEach(() => {
   );
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname;
-    if (path === '/api/v1/dashboard') return Promise.resolve(json(answer));
+    if (path === '/api/v1/dashboard')
+      return holdRead
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(json(answer));
     if (path === '/api/v1/status')
       return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
     if (path === '/api/v1/settings/filter-state')
@@ -64,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   forgetState();
   window.fetch = realFetch;
+  holdRead = false;
   vi.unstubAllGlobals();
   resetForgeCapabilities();
   expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
@@ -177,7 +183,7 @@ test('on a desktop an unfiltered bar leaves no empty result row', async () => {
   expect(find('#result-bar').getClientRects()).toHaveLength(0);
 });
 
-// "N hidden" is always in the header, after Group: plain text at 0, a link to
+// "N hidden" is always in the header, before Sort and Group: plain text at 0, a link to
 // Settings above it, since the settings are what hide an issue (#5896).
 for (const [count, link] of [
   [0, false],
@@ -196,18 +202,35 @@ for (const [count, link] of [
     expect(anchor !== null).toBe(link);
     if (anchor)
       expect(anchor.getAttribute('href')).toBe('/settings.html#issue-settings');
-    // After Group, before Live.
+    // The link names what it opens and keeps the visible words in its name
+    // (WCAG 2.5.3).
+    if (anchor) {
+      const name = anchor.getAttribute('aria-label') ?? '';
+      expect(name).toBe(`${count} hidden by your settings, open Settings`);
+      expect(name).toContain(anchor.textContent?.trim());
+    }
+    // After the count, before Sort and Group.
     const order = [
       ...document.querySelectorAll<HTMLElement>(
-        '.board-head :is(#shared-group-select, #issue-hidden-count, .live-control)',
+        '.board-head :is(#result-count, #issue-hidden-count, #pr-sort-select, #shared-group-select, .live-control)',
       ),
     ].map((e) => e.id || 'live');
     expect(order).toEqual([
-      'shared-group-select',
+      'result-count',
       'issue-hidden-count',
+      'pr-sort-select',
+      'shared-group-select',
       'live',
     ]);
     // The old note under the header is gone.
     expect(document.querySelector('#issue-settings-note')).toBeNull();
   });
 }
+
+test('issues: nothing is drawn for hidden issues until the settings are known', async () => {
+  holdRead = true;
+  await page.viewport(1280, 900);
+  await render(Dashboard, { view: 'issues' });
+  await expect.element(find('.board-head h1')).toBeVisible();
+  expect(document.querySelector('#issue-hidden-count')).toBeNull();
+});
