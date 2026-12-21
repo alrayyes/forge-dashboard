@@ -79,6 +79,18 @@ describe('startManifest', () => {
     expect(result).toEqual({ kind: 'started', start: started });
   });
 
+  test('started from the setup page, it asks to come back there', async () => {
+    let body: Record<string, unknown> = {};
+    await startManifest(
+      { owner: '', webhook: true, returnTo: 'setup' },
+      async (_u, init) => {
+        body = JSON.parse(String(init?.body));
+        return json(started);
+      },
+    );
+    expect(body).toEqual({ webhook: true, returnTo: 'setup' });
+  });
+
   test('my account sends no owner', async () => {
     let body: Record<string, unknown> = {};
     await startManifest({ owner: '', webhook: false }, async (_u, init) => {

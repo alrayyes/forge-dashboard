@@ -7,13 +7,21 @@ always there.
 
 ## GitHub
 
-GitHub needs a GitHub App on the server first: [create one from
-Settings](create-a-github-app-from-settings.md) or [by
-hand](create-a-github-app-by-hand.md). Both need the dashboard on HTTPS.
+GitHub needs a GitHub App, so the block starts there. Step 1 shows the App
+card from Settings: [create the App](create-a-github-app-from-settings.md) or
+[enter one you already have](use-a-github-app-you-already-have.md). Both need
+the dashboard on HTTPS. You land back on this page with step 1 done, and the
+page says the App is saved. If the server already has an App, step 1 is done
+and offers **Use a different app**.
 
-1. Authorize with GitHub.
-2. Install the App on your account, or on an organization you belong to.
-3. See the repositories it can reach.
+1. Set up the GitHub App.
+2. Authorize with GitHub.
+3. Install the App on your account, or on an organization you belong to.
+4. See the repositories it can reach.
+
+Until step 1 is done, the later steps say to do it first. Forgejo isn't
+affected. If creating the App fails, step 1 says why, in the same words as
+Settings.
 
 If you already have installations, signing in saves them, so there is nothing to
 install again. With an App made by hand, the installation link needs
@@ -25,7 +33,7 @@ once they approve. Use **Check again** after any step you did on GitHub, since
 it saves an installation approved since.
 
 A suspended installation is marked **Suspended**, with a warning note, and
-doesn't count, so step 2 stays open. If all of them are suspended, press
+doesn't count, so step 3 stays open. If all of them are suspended, press
 **Manage the app on GitHub**. Lift the suspension there, then press **Check
 again**.
 

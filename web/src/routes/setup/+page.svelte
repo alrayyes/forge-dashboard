@@ -3,10 +3,14 @@
   import {
     ForgejoAppGuide,
     ForgejoSignIn,
+    GitHubAppCard,
     GitHubSignIn,
     RevokeWarning,
     SignInCheck,
     warnForgejoChoices,
+    APP_CREATION_ERRORS,
+    type CardView,
+    takeAppCreation,
     takeInstallReturn,
     takeRevokeUnconfirmed,
   } from "#lib/features/connections/index.js";
@@ -77,6 +81,17 @@
   const next = $derived(facts ? continueState(facts) : null);
 
   let installHeading = $state<HTMLElement>();
+  let appHeading = $state<HTMLElement>();
+  // The app card's own read of which app is in use, and whether the owner has
+  // just come back from GitHub having created one.
+  let appView = $state.raw<CardView | null>(null);
+  let created = $state(false);
+  const appSaved = $derived(
+    gh !== null &&
+      appView?.app?.source === "saved" &&
+      gh.steps[0] === "done" &&
+      gh.steps[1] === "current",
+  );
 
   // A disconnect keeps both, so connecting again needs no typing. What is
   // already typed stays.
@@ -112,6 +127,11 @@
     } finally {
       checking = false;
     }
+    if (created && facts) {
+      created = false;
+      await tick();
+      appHeading?.focus();
+    }
     // The notice and its button are gone once the install is found. Leave
     // focus where the news is, not on the body.
     if (waited && !awaiting) {
@@ -130,7 +150,11 @@
       return;
     }
     const query = parseSetupQuery(window.location.search);
-    if (query.error) failure = setupErrorMessage(query.error);
+    // A failed creation is worded by the app card, in step 1, the way Settings
+    // words it. The page's banner says every other code.
+    if (query.error && !APP_CREATION_ERRORS.includes(query.error))
+      failure = setupErrorMessage(query.error);
+    created = takeAppCreation();
     installRequested = query.installRequested;
     // Read once, then dropped: the notice is not kept anywhere.
     if (installRequested)
@@ -315,11 +339,68 @@
       box-sizing: border-box;
       font-size: 0.875rem;
       padding: 8px 10px;
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--control-border);
       border-radius: 8px;
       background: var(--surface);
       color: var(--ink);
       min-height: 36px;
+    }
+    /* Step 1 holds the GitHub App card. Its number and heading share a row,
+       and the body sits under the heading, or under the whole row on a phone,
+       where the form needs the width (#5343). */
+    .step.wide h3 {
+      grid-column: 2;
+      align-self: center;
+      margin: 0;
+    }
+    .step-body {
+      grid-column: 2;
+      min-width: 0;
+    }
+    @media (width <= 760px) {
+      .step.wide .step-body {
+        grid-column: 1 / -1;
+      }
+    }
+    .step h3:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .saved-line {
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .saved-line:empty {
+      margin: 0;
+    }
+    /* What the app card draws, which Settings styles on its own page. */
+    .app-card .field-hint,
+    .app-card .note,
+    .app-card .choice-row .hint {
+      margin: 4px 0 0;
+      font-size: 0.75rem;
+      color: var(--ink-2);
+    }
+    .app-card .pattern-error {
+      color: var(--critical);
+      font-size: 0.78125rem;
+      margin: 6px 0 0;
+    }
+    .app-card .choice-row {
+      margin-bottom: 12px;
+    }
+    .app-card ul {
+      list-style: disc;
+      padding-left: 20px;
+    }
+    /* A link alone on its line is a touch target of its own (24px). */
+    .app-card p > a:only-child {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+    }
+    .app-card .done:empty {
+      margin: 0;
     }
     .btn {
       font-family: inherit;
@@ -417,16 +498,35 @@
         <h2 id="github-heading">GitHub</h2>
         <ol class="steps">
           <li
-            class="step"
+            class="step wide"
             data-state={gh.steps[0]}
             aria-current={gh.steps[0] === "current" ? "step" : undefined}
           >
             <span class="step-num" aria-hidden="true">1</span>
+            <h3 tabindex="-1" bind:this={appHeading}>Set up the GitHub App</h3>
+            <div class="step-body app-card">
+              <p class="saved-line" aria-live="polite">
+                {appSaved ? "App saved. Now authorize with GitHub." : ""}
+              </p>
+              <GitHubAppCard
+                embedded
+                onheading={() => appHeading?.focus()}
+                onapp={(view) => (appView = view)}
+                onchange={load}
+              />
+            </div>
+          </li>
+          <li
+            class="step"
+            data-state={gh.steps[1]}
+            aria-current={gh.steps[1] === "current" ? "step" : undefined}
+          >
+            <span class="step-num" aria-hidden="true">2</span>
             <div>
               <h3>Authorize with GitHub</h3>
-              {#if gh.steps[0] === "done"}
+              {#if gh.steps[1] === "done"}
                 <p>Authorized.</p>
-              {:else if facts.github.configured}
+              {:else if gh.steps[0] === "done"}
                 <p>
                   Sign in on GitHub so the board can see your installations.
                 </p>
@@ -437,23 +537,16 @@
                   onfail={(message) => (failure = message)}
                 />
               {:else}
-                <p>
-                  Sign-in with GitHub is not set up on this server. It needs
-                  <code>GITHUB_APP_CLIENT_ID</code> and
-                  <code>GITHUB_APP_CLIENT_SECRET</code>. Use Forgejo,
-                  <a href="/settings.html#connections">
-                    Create a GitHub App in Settings
-                  </a>, or see the configuration guide.
-                </p>
+                <p>Do this after step 1.</p>
               {/if}
             </div>
           </li>
           <li
             class="step"
-            data-state={gh.steps[1]}
-            aria-current={gh.steps[1] === "current" ? "step" : undefined}
+            data-state={gh.steps[2]}
+            aria-current={gh.steps[2] === "current" ? "step" : undefined}
           >
-            <span class="step-num" aria-hidden="true">2</span>
+            <span class="step-num" aria-hidden="true">3</span>
             <div>
               <h3 tabindex="-1" bind:this={installHeading}>Install the app</h3>
               {#if rows.length > 0}
@@ -501,7 +594,7 @@
                   Your installations could not be read from GitHub just now.
                 </p>
               {/if}
-              {#if gh.steps[1] !== "done" && gh.steps[0] === "done"}
+              {#if gh.steps[2] !== "done" && gh.steps[1] === "done"}
                 <div class="actions">
                   <a
                     class="btn btn-primary"
@@ -520,17 +613,17 @@
                     Check again
                   </button>
                 </div>
-              {:else if gh.steps[1] !== "done"}
-                <p>Do this after step 1.</p>
+              {:else if gh.steps[2] !== "done"}
+                <p>Do this after step 2.</p>
               {/if}
             </div>
           </li>
           <li
             class="step"
-            data-state={gh.steps[2]}
-            aria-current={gh.steps[2] === "current" ? "step" : undefined}
+            data-state={gh.steps[3]}
+            aria-current={gh.steps[3] === "current" ? "step" : undefined}
           >
-            <span class="step-num" aria-hidden="true">3</span>
+            <span class="step-num" aria-hidden="true">4</span>
             <div>
               <h3>Repositories</h3>
               <p>{repoLine(facts.github.repositoryCount, gh.repos)}</p>

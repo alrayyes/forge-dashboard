@@ -266,18 +266,18 @@ test.describe('Settings on a board with no GitHub App (#5988)', () => {
     await expectNoViolations(page);
   });
 
-  test('the setup page links to Settings when no App is set up', async ({
+  test('the setup page offers to create the App in its first step', async ({
     page,
   }) => {
     await answerWith(page, noApp);
     await page.goto('/setup');
-    await page
-      .getByRole('link', { name: 'Create a GitHub App in Settings' })
-      .click();
-    await expect(page).toHaveURL(/settings\.html#connections$/);
+    await expect(
+      page.getByRole('heading', { name: 'Set up the GitHub App' }),
+    ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Create a GitHub App' }),
     ).toBeVisible();
+    await expectNoViolations(page);
   });
 });
 

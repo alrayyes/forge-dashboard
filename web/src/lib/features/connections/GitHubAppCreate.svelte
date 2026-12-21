@@ -10,6 +10,7 @@
     startManifest,
     webhookChoice,
   } from "./create-app.js";
+  import { rememberAppCreation } from "./return.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // Create the GitHub App with GitHub's manifest flow (#5342). It sits inside
@@ -17,8 +18,11 @@
   // form, and Enter in its field creates the app instead of saving the page.
   let {
     publicAddress,
+    returnTo = "settings",
     onbusy,
   }: {
+    // Where the owner comes back to from GitHub.
+    returnTo?: "settings" | "setup";
     // GitHub can reach the board, so instant updates can be on.
     publicAddress: boolean;
     onbusy?: (busy: boolean) => void;
@@ -55,6 +59,7 @@
     const result = await startManifest({
       owner: kind === "organization" ? owner : "",
       webhook,
+      returnTo,
     });
     if (result.kind === "signed-out") {
       goToSignIn();
@@ -71,6 +76,8 @@
     }
     // Stays busy: the browser is leaving, and the page announces where to.
     leaving = true;
+    // The way back to /setup carries nothing to say the app was made.
+    if (returnTo === "setup") rememberAppCreation();
     postManifest(result.start);
   }
 

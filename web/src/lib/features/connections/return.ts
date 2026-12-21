@@ -20,7 +20,7 @@ export type SignInReturn = {
 // would be wrong for apply_failed.
 // A Forgejo return is not the app's, and the app card ignores it, so the
 // sign-in keeps its own line there and a return never shows nothing.
-const APP_CREATION_ERRORS = [
+export const APP_CREATION_ERRORS = [
   'app_creation_failed',
   'apply_failed',
   'app_save_failed',
@@ -72,6 +72,40 @@ export function forgetInstall(open: OpenStore = session) {
     open().removeItem(KEY);
   } catch {
     // Nothing was stored either.
+  }
+}
+
+// Creating the app from /setup leaves for GitHub and comes back to /setup with
+// no sign of what happened beyond the app being there, so the browser notes
+// that it started and the page can say the app was saved. GitHub gives an hour
+// to confirm, so a note older than twice that is not about this return.
+const CREATION_KEY = 'setup-github-app-creation';
+const CREATION_FRESH_MS = 2 * 60 * 60_000;
+
+export function rememberAppCreation(
+  open: OpenStore = session,
+  now = Date.now(),
+) {
+  try {
+    open().setItem(CREATION_KEY, String(now));
+  } catch {
+    // Without storage the page still shows the app, only without the line.
+  }
+}
+
+// Read once, then dropped. True when a creation started here a short while ago.
+export function takeAppCreation(
+  open: OpenStore = session,
+  now = Date.now(),
+): boolean {
+  try {
+    const started = open().getItem(CREATION_KEY);
+    if (started === null) return false;
+    open().removeItem(CREATION_KEY);
+    const age = now - Number(started);
+    return age >= 0 && age <= CREATION_FRESH_MS;
+  } catch {
+    return false;
   }
 }
 

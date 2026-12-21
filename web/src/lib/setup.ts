@@ -90,9 +90,12 @@ type RepoState =
   'counting' | 'none' | 'ready' | 'blocked';
 
 export type ForgeView = {
-  steps: [StepState, StepState, StepState];
-  // 1 to 3: the step the person acts on next, or 3 when everything is done.
-  current: 1 | 2 | 3;
+  // GitHub has four steps (the app, authorizing, installing, repositories),
+  // Forgejo three.
+  steps: StepState[];
+  // The step the person acts on next, counting from 1, or the last one when
+  // everything is done.
+  current: number;
   repos: RepoState;
   ready: boolean;
   // The steps still open, for the hint beside a disabled Continue.
@@ -109,11 +112,22 @@ function repoState(
   return refreshed ? 'none' : 'counting';
 }
 
-function toSteps(done: [boolean, boolean, boolean]): ForgeView['steps'] {
+function toSteps(done: boolean[]): ForgeView['steps'] {
   const firstOpen = done.indexOf(false);
   return done.map((d, i) =>
     d ? 'done' : i === firstOpen ? 'current' : 'todo',
-  ) as ForgeView['steps'];
+  );
+}
+
+function viewOf(done: boolean[], repos: RepoState): ForgeView {
+  const steps = toSteps(done);
+  return {
+    steps,
+    current: steps.indexOf('current') + 1 || steps.length,
+    repos,
+    ready: done.at(-1) === true,
+    open: done.flatMap((d, i) => (d ? [] : [i + 1])),
+  };
 }
 
 // Saved here and not suspended on GitHub, so the board can read it.
@@ -215,38 +229,26 @@ export function githubView(facts: SetupFacts): ForgeView {
   const installed =
     !gh.installationsUnavailable && gh.installations.some(isReadable);
   const repos = repoState(installed, gh.repositoryCount, facts.refreshed);
-  const done: [boolean, boolean, boolean] = [
-    authorized,
-    installed,
-    installed && (repos === 'ready' || repos === 'counting'),
-  ];
-  const steps = toSteps(done);
-  return {
-    steps,
-    current: (steps.indexOf('current') + 1 || 3) as ForgeView['current'],
+  return viewOf(
+    [
+      // An authorized account came through an app, whoever holds it.
+      gh.configured || authorized,
+      authorized,
+      installed,
+      installed && (repos === 'ready' || repos === 'counting'),
+    ],
     repos,
-    ready: done[2],
-    open: [1, 2, 3].filter((n) => !done[n - 1]),
-  };
+  );
 }
 
 export function forgejoView(facts: SetupFacts): ForgeView {
   const fj = facts.forgejo;
   const linked = fj.linked;
   const repos = repoState(linked, fj.repositoryCount, facts.refreshed);
-  const done: [boolean, boolean, boolean] = [
-    linked,
-    linked,
-    linked && (repos === 'ready' || repos === 'counting'),
-  ];
-  const steps = toSteps(done);
-  return {
-    steps,
-    current: (steps.indexOf('current') + 1 || 3) as ForgeView['current'],
+  return viewOf(
+    [linked, linked, linked && (repos === 'ready' || repos === 'counting')],
     repos,
-    ready: done[2],
-    open: [1, 2, 3].filter((n) => !done[n - 1]),
-  };
+  );
 }
 
 export type Continue = { enabled: boolean; hint: string };
