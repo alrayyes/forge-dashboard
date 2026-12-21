@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { closeFromPill } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
+import { scrollerOf } from './details-scroller-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -224,7 +225,7 @@ for (const viewport of [
 
       await trigger(page).click();
       await expect(dialog(page)).toContainText('Old paragraph 39');
-      const bodyEl = dialog(page).locator('.details-body');
+      const bodyEl = scrollerOf(page, dialog(page));
       await bodyEl.evaluate((el) => {
         el.scrollTop = el.scrollHeight / 2;
       });

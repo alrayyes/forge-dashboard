@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
+import { scrollerOf } from './details-scroller-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -136,9 +137,7 @@ const dialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
 const items = (page: Page) => dialog(page).locator('.details-comment');
 const scrollTop = (page: Page) =>
-  dialog(page)
-    .locator('.details-body')
-    .evaluate((el) => el.scrollTop);
+  scrollerOf(page, dialog(page)).evaluate((el) => el.scrollTop);
 
 async function expectLandedOn(page: Page, text: string) {
   const newest = items(page).last();
@@ -214,7 +213,7 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
           dialog(page).locator('details.details-collapsed'),
         ).not.toHaveAttribute('open');
         await expectLandedOn(page, 'Comment number 12.');
-        const body = dialog(page).locator('.details-body');
+        const body = scrollerOf(page, dialog(page));
         expect(
           await body.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
@@ -262,7 +261,11 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
         'scroll',
         (event) => {
           const el = event.target as Element;
-          if (el.classList?.contains('details-body')) seen.push(el.scrollTop);
+          if (
+            el.classList?.contains('details-body') ||
+            el.classList?.contains('details-scroll')
+          )
+            seen.push(el.scrollTop);
         },
         true,
       );
@@ -507,11 +510,9 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
 
     await pill(page).click();
     await expectLandedOn(page, 'Comment number 11.');
-    await dialog(page)
-      .locator('.details-body')
-      .evaluate((el) => {
-        el.scrollTop = 0;
-      });
+    await scrollerOf(page, dialog(page)).evaluate((el) => {
+      el.scrollTop = 0;
+    });
     release();
 
     await expect(items(page)).toHaveCount(12);
@@ -541,7 +542,7 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     // On top of the comment, not under it.
     await note.getByRole('link').click({ trial: true });
     // The comment still starts at the top of the body.
-    const body = await dialog(page).locator('.details-body').boundingBox();
+    const body = await scrollerOf(page, dialog(page)).boundingBox();
     const box = await newest.boundingBox();
     const offset = (box?.y ?? Number.NaN) - (body?.y ?? Number.NaN);
     expect(offset).toBeGreaterThanOrEqual(0);
@@ -552,7 +553,9 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     const covered = await newest
       .getByRole('link', { name: 'the last link' })
       .evaluate((link) => {
-        const scroller = link.closest('.details-body') as HTMLElement;
+        let scroller = link.parentElement as HTMLElement;
+        while (scroller.scrollHeight <= scroller.clientHeight)
+          scroller = scroller.parentElement as HTMLElement;
         scroller.scrollTop +=
           link.getBoundingClientRect().bottom -
           scroller.getBoundingClientRect().bottom +

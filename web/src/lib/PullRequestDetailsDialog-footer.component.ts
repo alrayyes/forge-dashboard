@@ -160,10 +160,10 @@ for (const [width, height] of [
     expect(dialog.scrollHeight, 'dialog overflow').toBeLessThanOrEqual(
       dialog.clientHeight,
     );
-    const body = dialog.querySelector('.details-body') as HTMLElement;
+    const scroll = dialog.querySelector('.details-scroll') as HTMLElement;
     if (width <= 480) {
-      expect(body.scrollHeight, 'body scrolls').toBeGreaterThan(
-        body.clientHeight,
+      expect(scroll.scrollHeight, 'the scroll area scrolls').toBeGreaterThan(
+        scroll.clientHeight,
       );
     }
   });
