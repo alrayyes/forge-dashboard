@@ -2419,6 +2419,8 @@ type graphqlIssue struct {
 	SubIssues subIssuesSummary  `json:"subIssuesSummary"`
 
 	Dependencies struct {
+		// The open blockers only, checked against live GitHub GraphQL: a closed
+		// blocker isn't counted.
 		BlockedBy int `json:"blockedBy"`
 	} `json:"issueDependenciesSummary"`
 	Blockers struct {
