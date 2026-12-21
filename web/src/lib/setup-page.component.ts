@@ -1,8 +1,11 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { rememberAppCreation } from '#lib/features/connections/index.js';
+import {
+  rememberAppCreation,
+  takeAppCreation,
+} from '#lib/features/connections/index.js';
 import Setup from '../routes/setup/+page.svelte';
 
 // The first-login "Set up your board" page (#4026) over stand-in answers from
@@ -111,6 +114,7 @@ const appStatus = (app: object | null, over = {}) => ({
   },
   ...over,
 });
+let manifestAnswer: () => Response = () => json({ error: 'not stubbed' }, 500);
 let appBody: unknown = null;
 let appWrites: { method: string; body: unknown }[] = [];
 let appPut: () => Response = () =>
@@ -148,7 +152,7 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
       method: 'POST',
       body: JSON.parse(String(init?.body ?? 'null')),
     });
-    return Promise.resolve(json({ error: 'not stubbed' }, 500));
+    return Promise.resolve(manifestAnswer());
   }
   if (path === '/api/v1/connections/forgejo' && init?.method === 'POST')
     return Promise.resolve(forgejoAnswer());
@@ -196,6 +200,7 @@ afterEach(async () => {
   unstubbed = [];
   reads = 0;
   appWrites = [];
+  manifestAnswer = () => json({ error: 'not stubbed' }, 500);
   appPut = () =>
     json({ status: appStatus(savedApp), signInRemoved: false, revoked: null });
   sessionStorage.clear();
@@ -685,13 +690,28 @@ test('an app saved here and already authorized stops saying so', async () => {
 });
 
 test('starting the creation from here asks to come back here and notes it', async () => {
-  await open(noApp);
-  await userEvent.click(button('Create a GitHub App'));
-  await expect.poll(() => appWrites.length).toBe(1);
-  expect(appWrites[0]).toEqual({
-    method: 'POST',
-    body: { webhook: true, returnTo: 'setup' },
-  });
+  manifestAnswer = () =>
+    json({
+      postUrl: 'https://github.com/settings/apps/new',
+      manifest: { name: 'Forge Dashboard' },
+      expiresAt: '',
+    });
+  // The browser would leave for GitHub here.
+  const submit = vi
+    .spyOn(HTMLFormElement.prototype, 'submit')
+    .mockImplementation(() => {});
+  try {
+    await open(noApp);
+    await userEvent.click(button('Create a GitHub App'));
+    await expect.poll(() => submit.mock.calls.length).toBe(1);
+    expect(appWrites).toEqual([
+      { method: 'POST', body: { webhook: true, returnTo: 'setup' } },
+    ]);
+    // Back from GitHub, the page reads this note to confirm the app.
+    expect(takeAppCreation()).toBe(true);
+  } finally {
+    submit.mockRestore();
+  }
 });
 
 test('back from creating the app: the confirmation is announced and step 1 has focus', async () => {
