@@ -63,11 +63,13 @@ func TestCheckWatch_ARefreshIsNeverPartial(t *testing.T) {
 
 	l := newLists()
 	w := l.watch(t)
+	// Facts are held, so only the refresh itself keeps the first listing whole.
+	w.SetCold(factsCold)
 	w.Set([]api.CheckSubject{watchedMB}, true)
 
 	ev := next(t, w)
 
-	assert.False(t, ev.Partial)
+	assert.False(t, ev.Partial, "a refresh asked for a read of its own, never a start from facts")
 	assert.True(t, ev.answered(1))
 }
 

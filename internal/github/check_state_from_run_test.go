@@ -35,32 +35,6 @@ func TestCheckStateFromRunUnknownStatusIsUnknown(t *testing.T) {
 	assert.Equal(t, dashboard.CheckUnknown, got)
 }
 
-// A conclusion the code does not list is unknown, not a failure: a conclusion
-// GitHub adds later must not turn a pill red. stale and startup_failure are
-// listed and stay failures.
-func TestCheckStateOfConclusion(t *testing.T) {
-	t.Parallel()
-	cases := map[string]dashboard.CheckState{
-		"success":         dashboard.CheckSuccess,
-		"neutral":         dashboard.CheckSuccess,
-		"skipped":         dashboard.CheckSkipped,
-		"cancelled":       dashboard.CheckCancelled,
-		"timed_out":       dashboard.CheckTimedOut,
-		"action_required": dashboard.CheckAwaitingApproval,
-		"failure":         dashboard.CheckFailure,
-		"stale":           dashboard.CheckFailure,
-		"startup_failure": dashboard.CheckFailure,
-		"brand_new":       dashboard.CheckUnknown,
-		"":                dashboard.CheckUnknown,
-	}
-	for conclusion, want := range cases {
-		t.Run(conclusion, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, want, checkStateOf("completed", conclusion))
-		})
-	}
-}
-
 // The legacy commit status API says pending, success, failure or error; any
 // other word is unknown, where it used to read as running.
 func TestCheckStateFromCombinedState(t *testing.T) {

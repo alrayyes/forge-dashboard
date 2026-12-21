@@ -66,11 +66,30 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+const failing = () =>
+  check('test', {
+    conclusion: 'failure',
+    jobId: 21,
+    excerptUrl: '/api/v1/excerpt/21',
+  });
+
+// The excerpt reads the page made, so a test can say none was made yet.
+let excerptReads = 0;
+
 async function openPartial() {
-  const feed = mockFeed(() => ({
-    checks: [check('test', { conclusion: 'failure' }), check('lint')],
-    partial: true,
-  }));
+  excerptReads = 0;
+  const feed = mockFeed(
+    () => ({ checks: [failing(), check('lint')], partial: true }),
+    [
+      {
+        match: /\/api\/v1\/excerpt\//,
+        body: { text: 'log line' },
+        onCall: () => {
+          excerptReads += 1;
+        },
+      },
+    ],
+  );
   restore = feed;
   const screen = await render(PipelineDialog);
   screen.component.open(target);
@@ -86,6 +105,45 @@ test('a partial list says it is still loading, in place of Updates live', async 
   expect(rows().length).toBeGreaterThan(0);
 });
 
+test('a pull request opens on a partial list the same way, and the whole list replaces it', async () => {
+  const pr = { ...subject, kind: 'pull_request', number: 42 } as const;
+  const feed = mockFeed(() => ({
+    checks: [failing(), check('lint')],
+    partial: true,
+  }));
+  restore = feed;
+  const screen = await render(PipelineDialog);
+  screen.component.open({ ...target, subject: pr, subtitle: 'example/app#42' });
+  await expect.poll(live).toContain('Still loading the full list');
+  expect(rows().length).toBeGreaterThan(0);
+
+  feed.send(pr, { checks: [failing(), check('lint')] });
+
+  await expect.poll(live).toContain('Updates live');
+  expect(live()).not.toContain('Still loading');
+});
+
+for (const width of [390, 768, 1280]) {
+  test(`a partial pull request list passes axe at ${width}px`, async () => {
+    await page.viewport(width, 780);
+    const feed = mockFeed(() => ({
+      checks: [failing(), check('lint')],
+      partial: true,
+    }));
+    restore = feed;
+    const screen = await render(PipelineDialog);
+    screen.component.open({
+      ...target,
+      subject: { ...subject, kind: 'pull_request', number: 42 },
+      subtitle: 'example/app#42',
+    });
+    await expect.poll(live).toContain('Still loading the full list');
+
+    expect(await axeFor.clean()).toEqual([]);
+    expect(await axeFor.contrastClean()).toEqual([]);
+  });
+}
+
 test('the announcer says the list is a start, and again when it is whole', async () => {
   const feed = await openPartial();
   await expect.poll(announced).toContain('Still loading the full list');
@@ -97,6 +155,18 @@ test('the announcer says the list is a start, and again when it is whole', async
   await expect.poll(live).toContain('Updates live');
   expect(live()).not.toContain('Still loading');
   await expect.poll(announced).toContain('Full list loaded');
+});
+
+test('no excerpt is asked for while the list is partial, and one is once it is whole', async () => {
+  const feed = await openPartial();
+  // The reads start from the list's arrival, so a beat is time enough for a
+  // wrongly asked one to land.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(excerptReads).toBe(0);
+
+  feed.send(subject, { checks: [failing(), check('lint')] });
+
+  await expect.poll(() => excerptReads).toBe(1);
 });
 
 test('the complete list takes the marker away without moving the header', async () => {
