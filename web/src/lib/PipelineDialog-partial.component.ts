@@ -123,6 +123,27 @@ test('a pull request opens on a partial list the same way, and the whole list re
   expect(live()).not.toContain('Still loading');
 });
 
+for (const width of [390, 768, 1280]) {
+  test(`a partial pull request list passes axe at ${width}px`, async () => {
+    await page.viewport(width, 780);
+    const feed = mockFeed(() => ({
+      checks: [failing(), check('lint')],
+      partial: true,
+    }));
+    restore = feed;
+    const screen = await render(PipelineDialog);
+    screen.component.open({
+      ...target,
+      subject: { ...subject, kind: 'pull_request', number: 42 },
+      subtitle: 'example/app#42',
+    });
+    await expect.poll(live).toContain('Still loading the full list');
+
+    expect(await axeFor.clean()).toEqual([]);
+    expect(await axeFor.contrastClean()).toEqual([]);
+  });
+}
+
 test('the announcer says the list is a start, and again when it is whole', async () => {
   const feed = await openPartial();
   await expect.poll(announced).toContain('Still loading the full list');
