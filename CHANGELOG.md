@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.8.0](https://github.com/alrayyes/forge-dashboard/compare/v22.7.0...v22.8.0) (2026-12-21)
+
+
+### Features
+
+* **web:** show a branch's failed jobs as chips that open the pipeline ([#8120](https://github.com/alrayyes/forge-dashboard/issues/8120)) ([3238715](https://github.com/alrayyes/forge-dashboard/commit/3238715d7afad92d6da02d2c8872c5b8c6b9cb82))
+
 ## [22.7.0](https://github.com/alrayyes/forge-dashboard/compare/v22.6.0...v22.7.0) (2026-12-21)
 
 
