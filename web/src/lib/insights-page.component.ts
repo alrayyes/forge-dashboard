@@ -222,15 +222,11 @@ test('a wide screen pairs the charts and spans Filters and Busiest repos', async
     expect(card(left).top, left).toBe(card(right).top);
     expect(card(left).right, left).toBeLessThan(card(right).left);
   }
-  // Closed per day (#7421) takes the left half of the row below, with API
+  // Backlog (#7421, #7665) takes the left half of the row below, with API
   // rate limits beside it.
-  expect(card('Closed per day').top).toBeGreaterThan(
-    card('Time to close').bottom,
-  );
-  expect(card('Closed per day').top).toBe(card('API rate limits').top);
-  expect(card('Closed per day').right).toBeLessThan(
-    card('API rate limits').left,
-  );
+  expect(card('Backlog').top).toBeGreaterThan(card('Time to close').bottom);
+  expect(card('Backlog').top).toBe(card('API rate limits').top);
+  expect(card('Backlog').right).toBeLessThan(card('API rate limits').left);
   expect(card('Busiest repos').top).toBeGreaterThan(
     card('API rate limits').bottom,
   );
@@ -659,78 +655,111 @@ test('Time to close follows the author filter', async () => {
   await expect.poll(() => figures().Closed).toBe('1');
 });
 
-// ---- Closed per day (#7421) ----
+// ---- Backlog (#7665) ----
 
-const dayCard = () => document.getElementById('closed-per-day') as HTMLElement;
-const dayFigures = () =>
+const backlogCard = () => document.getElementById('backlog') as HTMLElement;
+const text = (el: Element | null | undefined) =>
+  (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const dayLine = () => text(backlogCard().querySelector('.bl-day'));
+const topFigures = () =>
   Object.fromEntries(
-    [...dayCard().querySelectorAll('.cpd-figures > div')].map((f) => [
-      f.querySelector('dt')?.textContent?.trim(),
-      f.querySelector('dd')?.textContent?.trim(),
+    all('#backlog .bl-figures > div').map((f) => [
+      text(f.querySelector('dt')),
+      text(f)
+        .slice(text(f.querySelector('dt')).length)
+        .trim(),
     ]),
   );
-const cols = () => all('#closed-per-day-chart .cpd-col');
+const cols = () => all('#backlog-chart .bl-col');
 const stepButton = (name: string) =>
   page.getByRole('button', { name, exact: true });
 const periodPill = (days: number) =>
   page
-    .getByRole('group', { name: 'Period for closed per day' })
+    .getByRole('group', { name: 'Period for backlog' })
     .getByRole('button', { name: `${days} days`, exact: true });
+// An open issue that opened some hours ago.
+const openIssue = (number: number, agoHours = 1) =>
+  pull('foundry', number, {
+    createdAt: new Date(Date.now() - agoHours * 3_600_000).toISOString(),
+  });
 
-test('Closed per day draws a slot for every day, with no bar on a quiet one', async () => {
+test('Backlog draws a slot for every day, opened up and closed down from one zero line', async () => {
   await open({
+    issues: [openIssue(1, 1), openIssue(2, 24 * 10)],
     closed: {
       items: [closedIssue(3, 1), closedIssue(3, 1), closedIssue(3, 24 * 3)],
     },
   });
 
   await expect.poll(() => cols().length).toBe(30);
+  const withBar = (selector: string) =>
+    cols().filter((c) => c.querySelector(selector)).length;
+  expect(withBar('.bl-half.down .bl-bar')).toBeGreaterThanOrEqual(2);
+  expect(withBar('.bl-half.down .bl-bar')).toBeLessThanOrEqual(3);
+  expect(withBar('.bl-half.up .bl-bar')).toBeGreaterThanOrEqual(2);
+  // Opened bars grow up from the zero line and closed ones down from it.
+  const box = (selector: string) =>
+    (cols()[29].querySelector(selector) as HTMLElement).getBoundingClientRect();
+  const zero = box('.bl-half.up').bottom;
+  expect(box('.bl-half.up .bl-bar').bottom).toBeCloseTo(zero, 0);
+  expect(box('.bl-half.down .bl-bar').top).toBeCloseTo(zero, 0);
+  // The flow's axis runs the same way above and below zero.
+  expect(all('#backlog-chart .bl-axis span').map((s) => s.textContent)).toEqual(
+    ['3', '0', '3'],
+  );
   expect(
-    cols().filter((c) => c.querySelector('.cpd-bar')).length,
-  ).toBeLessThanOrEqual(3);
-  expect(
-    cols().filter((c) => c.querySelector('.cpd-bar')).length,
-  ).toBeGreaterThanOrEqual(2);
-  expect(
-    cols().filter((c) => c.dataset.count === '0').length,
-  ).toBeGreaterThanOrEqual(27);
-  // The axis starts at zero.
-  expect(
-    all('#closed-per-day-chart .cpd-axis span').map((s) => s.textContent),
-  ).toEqual(['2', '1', '0']);
+    document.querySelector('#backlog-line .bl-stroke')?.getAttribute('d'),
+  ).toMatch(/^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+){29}$/);
 });
 
-test('Closed per day opens on today and the buttons step, disabling at both ends', async () => {
+test('Backlog gives Open now against the start of the period, and the typical age', async () => {
+  // 2 open now, opened 1 and 10 days ago. Two more opened and closed within
+  // the 30 days: 4 opened and 2 closed, so none were open before them.
   await open({
+    issues: [openIssue(1, 24), openIssue(2, 24 * 10)],
+    closed: {
+      items: [closedIssue(24 * 3, 1), closedIssue(3, 24 * 2)],
+    },
+  });
+
+  await expect.poll(() => cols().length).toBe(30);
+  expect(topFigures()['Open now']).toBe('2 ↑ 2 more than 30 days ago');
+  expect(topFigures()['Typical age']).toBe('5 days half are older');
+  expect(dayLine()).toContain('2 open');
+});
+
+test('Backlog opens on today and the buttons step, disabling at both ends', async () => {
+  await open({
+    issues: [openIssue(1, 0.01)],
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
   });
 
   await expect.poll(() => cols().length).toBe(30);
-  expect(dayFigures()['Typical day']).toBe('0');
-  expect(Object.values(dayFigures())).toContain('2 closed');
+  expect(dayLine()).toContain('2 closed');
   await expect.element(stepButton('Next day')).toBeDisabled();
   await expect.element(stepButton('Previous day')).toBeEnabled();
 
   await stepButton('Previous day').click();
-  expect(Object.values(dayFigures())).toContain('0 closed');
+  expect(dayLine()).toContain('0 closed');
   await expect.element(stepButton('Next day')).toBeEnabled();
 
   for (let i = 0; i < 28; i++) await stepButton('Previous day').click();
   await expect.element(stepButton('Previous day')).toBeDisabled();
-  expect(all('#closed-per-day-chart .cpd-col.selected')[0].dataset.day).toBe(
+  expect(all('#backlog-chart .bl-col.selected')[0].dataset.day).toBe(
     cols()[0].dataset.day,
   );
 });
 
 const dayCol = (index: number) => cols()[index];
-const dayBarOpacity = (index: number) =>
-  getComputedStyle(dayCol(index).querySelector('.cpd-bar') as HTMLElement)
+const closedBarOpacity = (index: number) =>
+  getComputedStyle(dayCol(index).querySelector('.bl-bar.closed') as HTMLElement)
     .opacity;
 const shownDay = () =>
-  all('#closed-per-day-chart .cpd-col.selected').map((c) => c.dataset.day);
+  all('#backlog-chart .bl-col.selected').map((c) => c.dataset.day);
 
 async function openDays(width = 1280) {
   await open({
+    issues: [openIssue(1, 0.01)],
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
     width,
   });
@@ -739,44 +768,44 @@ async function openDays(width = 1280) {
   await userEvent.hover(document.querySelector('h1') as Element);
 }
 
-test('pointing at a day shows its count, fades the other bars and goes back to the selected day on leave', async () => {
+test('pointing at a day shows its figures, fades the other bars and goes back to the selected day on leave', async () => {
   await openDays();
-  expect(Object.values(dayFigures())).toContain('2 closed');
+  expect(dayLine()).toContain('2 closed');
 
   await userEvent.hover(dayCol(3));
 
-  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
+  await expect.poll(dayLine).toContain('0 closed');
   expect(shownDay()).toEqual([dayCol(3).dataset.day]);
-  await expect.poll(() => dayBarOpacity(29)).toBe('0.4');
-  for (const text of dayCard().querySelectorAll('dt, dd, .cpd-axis span'))
-    expect(getComputedStyle(text).opacity).toBe('1');
+  await expect.poll(() => closedBarOpacity(29)).toBe('0.4');
+  for (const el of backlogCard().querySelectorAll('dt, dd, .bl-axis span'))
+    expect(getComputedStyle(el).opacity).toBe('1');
 
   await userEvent.unhover(dayCol(3));
-  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
+  await expect.poll(dayLine).toContain('2 closed');
   expect(shownDay()).toEqual([dayCol(29).dataset.day]);
-  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+  await expect.poll(() => closedBarOpacity(29)).toBe('1');
 });
 
 test('a day the buttons selected comes back after the pointer leaves', async () => {
   await openDays();
   await stepButton('Previous day').click();
-  expect(Object.values(dayFigures())).toContain('0 closed');
+  expect(dayLine()).toContain('0 closed');
 
   await userEvent.hover(dayCol(29));
-  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
+  await expect.poll(dayLine).toContain('2 closed');
   await userEvent.unhover(dayCol(29));
 
-  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
+  await expect.poll(dayLine).toContain('0 closed');
   expect(shownDay()).toEqual([dayCol(28).dataset.day]);
 });
 
-test('Closed per day is one named tab stop with arrows and Escape', async () => {
+test('Backlog is one named tab stop with arrows and Escape', async () => {
   await openDays();
   const chart = document.querySelector(
-    '#closed-per-day-chart [data-chart]',
+    '#backlog-chart [data-chart]',
   ) as HTMLElement;
   expect(chart.getAttribute('role')).toBe('group');
-  expect(chart.getAttribute('aria-label')).toBe('Closed per day');
+  expect(chart.getAttribute('aria-label')).toBe('Opened and closed per day');
   const stops = () => cols().filter((col) => col.tabIndex === 0);
   await expect.poll(() => stops().length).toBe(1);
 
@@ -785,18 +814,18 @@ test('Closed per day is one named tab stop with arrows and Escape', async () => 
   await userEvent.keyboard('{ArrowLeft}');
   expect(document.activeElement).toBe(dayCol(28));
   await expect.poll(() => shownDay()).toEqual([dayCol(28).dataset.day]);
-  expect(Object.values(dayFigures())).toContain('0 closed');
+  expect(dayLine()).toContain('0 closed');
   expect(stops()).toEqual([dayCol(28)]);
   await userEvent.keyboard('{Home}');
   expect(document.activeElement).toBe(dayCol(0));
   await userEvent.keyboard('{End}');
   expect(document.activeElement).toBe(dayCol(29));
-  expect(Object.values(dayFigures())).toContain('2 closed');
+  expect(dayLine()).toContain('2 closed');
 
   await userEvent.keyboard('{ArrowLeft}{Escape}');
   // The figures go back to the selected day, today.
-  await expect.poll(() => Object.values(dayFigures())).toContain('2 closed');
-  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+  await expect.poll(dayLine).toContain('2 closed');
+  await expect.poll(() => closedBarOpacity(29)).toBe('1');
   expect(getComputedStyle(chart).outlineStyle).toBe('solid');
 });
 
@@ -813,23 +842,23 @@ test('a tap shows a day and a tap elsewhere goes back to the selected day', asyn
   };
   tap(dayCol(5));
   await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
-  await expect.poll(() => Object.values(dayFigures())).toContain('0 closed');
-  await expect.poll(() => dayBarOpacity(29)).toBe('0.4');
+  await expect.poll(dayLine).toContain('0 closed');
+  await expect.poll(() => closedBarOpacity(29)).toBe('0.4');
 
   tap(document.querySelector('h1') as Element);
   await expect.poll(() => shownDay()).toEqual([dayCol(29).dataset.day]);
-  await expect.poll(() => dayBarOpacity(29)).toBe('1');
+  await expect.poll(() => closedBarOpacity(29)).toBe('1');
 });
 
 test('each day names itself for a screen reader, with no focusable element hidden', async () => {
   await openDays();
-  const plot = document.getElementById('closed-per-day-chart') as HTMLElement;
+  const plot = document.getElementById('backlog-chart') as HTMLElement;
   expect(plot.closest('[aria-hidden]')).toBeNull();
   expect(dayCol(29).getAttribute('role')).toBe('group');
   expect(dayCol(29).getAttribute('aria-label')).toBe(
-    `${dayCard().querySelector('.cpd-figures dt')?.textContent?.trim()}: 2 closed`,
+    `${text(backlogCard().querySelector('.bl-day b'))}: 1 open, 3 opened, 2 closed`,
   );
-  for (const hidden of plot.querySelectorAll('[aria-hidden]'))
+  for (const hidden of backlogCard().querySelectorAll('[aria-hidden]'))
     expect(
       hidden.querySelector('a, button, [tabindex]'),
       hidden.className,
@@ -839,7 +868,7 @@ test('each day names itself for a screen reader, with no focusable element hidde
     plot.querySelector('[data-chart]') as HTMLElement
   ).getBoundingClientRect();
   const area = (
-    plot.querySelector('.cpd-plot') as HTMLElement
+    plot.querySelector('.bl-plot') as HTMLElement
   ).getBoundingClientRect();
   expect(bars.left).toBe(area.left);
   expect(bars.right).toBe(area.right);
@@ -860,81 +889,167 @@ test('after a change of period the new days are reached by keyboard', async () =
   await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
 });
 
-test('one period drives Closed per day and Time to close, and the days add up to Closed', async () => {
+test('one period drives Backlog and Time to close, and a close is counted whatever its reason', async () => {
   await open({
-    closed: { items: [closedIssue(3, 24 * 20), closedIssue(3, 24 * 2)] },
+    closed: {
+      items: [
+        closedIssue(3, 24 * 20),
+        closedIssue(3, 24 * 2),
+        closedIssue(3, 24 * 2, { closeReason: 'not_planned' }),
+      ],
+    },
   });
   await expect.poll(() => cols().length).toBe(30);
-  const sum = () => cols().reduce((n, c) => n + Number(c.dataset.count), 0);
-  expect(sum()).toBe(Number(figures().Closed));
-  expect(sum()).toBe(2);
+  const sum = (key: string) =>
+    cols().reduce((n, c) => n + Number(c.dataset[key]), 0);
+  expect(sum('closed')).toBe(3);
+  expect(sum('opened')).toBe(3);
+  expect(text(backlogCard().querySelector('.bl-legend'))).toBe(
+    'Opened 3 Closed 3',
+  );
+  // Time to close leaves a not-planned close out, as it always did.
+  expect(figures().Closed).toBe('2');
 
   await periodPill(7).click();
   await expect.poll(() => cols().length).toBe(7);
+  expect(sum('closed')).toBe(2);
   expect(figures().Closed).toBe('1');
-  expect(sum()).toBe(1);
   await expect.element(timePill(7)).toHaveAttribute('aria-pressed', 'true');
-  expect(dayCard().textContent).toContain('closed on each of the last 7 days');
+  expect(backlogCard().textContent).toContain('over the last 7 days');
   // Back on today after the change.
   await expect.element(stepButton('Next day')).toBeDisabled();
 });
 
-test('Closed per day follows the page filters and leaves out not planned', async () => {
+test('Backlog follows the page filters, for the open issues and the closed ones alike', async () => {
   await open({
+    issues: [
+      pull('foundry', 1, { title: 'Fix the parser' }),
+      pull('foundry', 2, { title: 'Write the docs' }),
+    ],
     closed: {
       items: [
         closedIssue(3, 1, { title: 'Fix the parser' }),
         closedIssue(3, 1, { title: 'Write the docs' }),
-        closedIssue(3, 1, { closeReason: 'not_planned' }),
       ],
     },
   });
-  await expect.poll(() => figures().Closed).toBe('2');
   await expect.poll(() => cols().length).toBe(30);
+  expect(topFigures()['Open now']).toContain('2');
+  expect(text(backlogCard().querySelector('.bl-legend'))).toBe(
+    'Opened 4 Closed 2',
+  );
+
+  await page.getByLabelText('Filter by title').fill('parser');
+  await expect
+    .poll(() => text(backlogCard().querySelector('.bl-legend')))
+    .toBe('Opened 2 Closed 1');
+  expect(topFigures()['Open now']).toContain('1');
 
   await page.getByLabelText('Filter by title').fill('nothing like it');
   await expect
-    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
-    .toBe('No issues closed in the last 30 days match your filters.');
+    .poll(() =>
+      backlogCard().querySelector('.empty-state')?.textContent?.trim(),
+    )
+    .toBe('No issues opened or closed in the last 30 days match your filters.');
   await page.getByLabelText('Filter by title').fill('');
 });
 
-test('Closed per day has empty, still filling and failed states like its neighbours', async () => {
+test('Backlog has empty, still filling and failed states like its neighbours', async () => {
   await open({ closed: { items: [] } });
   await expect
-    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
-    .toBe('No issues closed in the last 30 days.');
+    .poll(() =>
+      backlogCard().querySelector('.empty-state')?.textContent?.trim(),
+    )
+    .toBe('No issues opened or closed in the last 30 days.');
 });
 
-test('Closed per day says it is still filling', async () => {
+test('Backlog says it is still filling', async () => {
   await open({ closed: { filling: true, items: [] } });
   await expect
-    .poll(() => dayCard().querySelector('[role="status"]')?.textContent)
+    .poll(() => backlogCard().querySelector('[role="status"]')?.textContent)
     .toContain('Still filling');
-  expect(dayCard().querySelector('.empty-state')).toBeNull();
+  expect(backlogCard().querySelector('.empty-state')).toBeNull();
 });
 
-test('Closed per day says Data unavailable when the read fails', async () => {
+test('Backlog stays inside the page at 400% text on a phone', async () => {
+  const style = document.createElement('style');
+  style.textContent = 'html { font-size: 400% !important; }';
+  document.head.append(style);
+  try {
+    await open({
+      width: 320,
+      issues: [
+        pull('foundry', 1, {
+          createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+        }),
+      ],
+      closed: { items: [closedIssue(5, 30), closedIssue(5, 60)] },
+    });
+    await expect.poll(() => cols().length).toBeGreaterThan(0);
+    const width = document.documentElement.clientWidth;
+    const past = all('#backlog *:not(.sr-only *)').filter(
+      (e) => e.getBoundingClientRect().right > width + 0.5,
+    );
+    expect(past.map((e) => e.className)).toEqual([]);
+  } finally {
+    style.remove();
+  }
+});
+
+test('Backlog stays inside the page at 400% text with one issue just opened', async () => {
+  const style = document.createElement('style');
+  style.textContent = 'html { font-size: 400% !important; }';
+  document.head.append(style);
+  try {
+    await open({
+      width: 320,
+      issues: [pull('foundry', 1, { createdAt: new Date().toISOString() })],
+      closed: { items: [] },
+    });
+    await expect.poll(() => cols().length).toBeGreaterThan(0);
+    const width = document.documentElement.clientWidth;
+    const past = all('#backlog *:not(.sr-only *)').filter(
+      (e) => e.getBoundingClientRect().right > width + 0.5,
+    );
+    expect(past.map((e) => e.className)).toEqual([]);
+  } finally {
+    style.remove();
+  }
+});
+
+test('Backlog says Data unavailable when the read fails', async () => {
   await open({ closed: 'fails' });
   await expect
-    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
+    .poll(() =>
+      backlogCard().querySelector('.empty-state')?.textContent?.trim(),
+    )
     .toBe('Data unavailable');
 });
 
-test('a screen reader gets Closed per day as a table too', async () => {
+test('a screen reader gets Backlog as a table too', async () => {
   await open({
+    issues: [openIssue(1, 0.01)],
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
   });
   await expect.poll(() => cols().length).toBe(30);
 
-  const table = document.getElementById('closed-per-day-table');
+  const table = document.getElementById('backlog-table');
   expect(table?.closest('[aria-hidden]')).toBeNull();
   expect(table?.querySelector('caption')?.textContent).toBe(
-    'Issues closed per day',
+    'Issues open, opened and closed per day',
   );
+  expect(
+    [...(table?.querySelectorAll('thead th') ?? [])].map(
+      (th) => th.textContent,
+    ),
+  ).toEqual(['Day', 'Open', 'Opened', 'Closed']);
   const body = [...(table?.querySelectorAll('tbody tr') ?? [])];
   expect(body.length).toBe(30);
-  expect(body[29].children[1].textContent?.trim()).toBe('2');
+  expect([...body[29].children].slice(1).map((td) => text(td))).toEqual([
+    '1',
+    '3',
+    '2',
+  ]);
 });
 
 test.each([
@@ -946,7 +1061,7 @@ test.each([
   [1280, 'light', 90],
   [1280, 'dark', 30],
 ])(
-  'Closed per day fits and is clean in axe at %ipx in %s with %i days',
+  'Backlog fits and is clean in axe at %ipx in %s with %i days',
   async (width, theme, days) => {
     document.documentElement.dataset.theme = theme;
     try {
@@ -960,11 +1075,9 @@ test.each([
       await expect.poll(() => cols().length).toBe(days);
 
       expect(noOverflow()).toBe(true);
-      const beside = card('Closed per day').top === card('API rate limits').top;
+      const beside = card('Backlog').top === card('API rate limits').top;
       expect(beside).toBe(width >= 1100);
-      expect(card('Closed per day').right).toBeLessThanOrEqual(
-        window.innerWidth,
-      );
+      expect(card('Backlog').right).toBeLessThanOrEqual(window.innerWidth);
       expect(await axeViolations()).toEqual([]);
     } finally {
       delete document.documentElement.dataset.theme;

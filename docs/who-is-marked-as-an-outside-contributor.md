@@ -18,6 +18,15 @@ replaces it when GitHub says this is the author's first contribution.
 - Everyone else counts, including people who belong to the repository's
   organisation.
 
+## How long it has waited
+
+On a GitHub issue, the mark adds **no reply for N days** once more than a day
+has passed since its author last spoke, counting from the issue's opening when
+nobody has commented. It says nothing when you wrote the latest comment, when
+the issue is newer than a day, or when the forge doesn't report comments.
+Without a configured account for the forge, it can't tell whether you
+answered, so the wait still shows. Pull requests don't show a wait yet.
+
 ## Show only these
 
 Pull requests and Issues have a choice named **From**: **Anyone** or **Outside
@@ -30,4 +39,4 @@ reason.
 
 Forgejo doesn't say whether this is someone's first contribution, or whether an
 account is a bot. Its rows say **Outside contributor** only, so add your bots'
-account names in Settings to keep them unmarked.
+account names in Settings to keep them unmarked. It shows no wait either.

@@ -147,7 +147,7 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await expect(header(page, '/')).toHaveAccessibleName('Branches');
   });
 
-  test('a page with nothing to show leaves the nav, as before (#1228)', async ({
+  test('a page with nothing to show leaves the nav, but Releases stays (#1228, #8066)', async ({
     page,
   }) => {
     await serve(page, {
@@ -161,7 +161,14 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await page.goto('/settings.html');
     await expect(header(page, '/')).toBeVisible();
 
-    for (const href of ['/issues.html', '/releases.html', '/bots.html'])
+    // Releases joins Branches once its count is known, with no number at zero.
+    // Waiting for it first means the absent links below are asserted after the
+    // counts arrived, not before.
+    await expect(header(page, '/releases.html')).toBeVisible();
+    await expect(
+      header(page, '/releases.html').locator('.nav-pills'),
+    ).toHaveCount(0);
+    for (const href of ['/issues.html', '/bots.html'])
       await expect(header(page, href)).toHaveCount(0);
   });
 
@@ -381,12 +388,13 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
     });
   });
 
-  test('a user with nothing tracked sees only the Branches link and no pills', async ({
+  test('a user with nothing tracked sees Branches and Releases, and no pills', async ({
     page,
   }) => {
     await page.goto('/settings.html');
 
     await expect(header(page, '/')).toBeVisible();
+    await expect(header(page, '/releases.html')).toBeVisible();
     await expect(header(page, '/pull-requests.html')).toHaveCount(0);
     await expect(page.locator('.app-nav .nav-pills')).toHaveCount(0);
   });

@@ -67,7 +67,7 @@ const PAGES = [
     zeroText: '0 repositories tracked',
     real: { selector: '#insights-tracked', text: '2 repositories tracked' },
     // Time to close (#7420) adds a card of three rows beside Issue age, and
-    // Closed per day (#7421) one more below it.
+    // Backlog (#7421, #7665) one more below it.
     skeletons: 7,
     busyRegions: 6,
   },

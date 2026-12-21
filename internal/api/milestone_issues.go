@@ -44,10 +44,12 @@ type milestoneIssuesResponse struct {
 // overview draws it, with its pull requests as one list of links.
 type milestoneIssueView struct {
 	dashboard.MilestoneIssue
-	AuthorIsMe   *bool                `json:"authorIsMe,omitempty"`
-	Housekeeping bool                 `json:"housekeeping"`
-	AuthorURL    string               `json:"authorUrl"`
-	Linked       []milestoneIssueLink `json:"linked"`
+	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
+	// LastCommentIsMe is the board issue's own fact (see issueView).
+	LastCommentIsMe *bool                `json:"lastCommentIsMe,omitempty"`
+	Housekeeping    bool                 `json:"housekeeping"`
+	AuthorURL       string               `json:"authorUrl"`
+	Linked          []milestoneIssueLink `json:"linked"`
 }
 
 // milestoneIssueLink is components.schemas.MilestoneIssueLink.
@@ -218,11 +220,12 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 		links := linksFor(item.Issue, closing, referencing, mentioning, cited)
 		item.AuthorIsBot = dashboard.IsBotAuthor(item.Author, item.AuthorIsBot, board.renovateAuthors)
 		items = append(items, milestoneIssueView{
-			MilestoneIssue: item,
-			AuthorIsMe:     authorIsMe(item.Author, board.logins[item.Forge]),
-			Housekeeping:   dashboard.IsHousekeepingIssue(item.Issue),
-			AuthorURL:      dashboard.ProfileURL(item.Forge, dashboard.WebBase(item.URL, item.Repo), item.Author),
-			Linked:         links,
+			MilestoneIssue:  item,
+			AuthorIsMe:      authorIsMe(item.Author, board.logins[item.Forge]),
+			LastCommentIsMe: authorIsMe(item.LastCommentBy, board.logins[item.Forge]),
+			Housekeeping:    dashboard.IsHousekeepingIssue(item.Issue),
+			AuthorURL:       dashboard.ProfileURL(item.Forge, dashboard.WebBase(item.URL, item.Repo), item.Author),
+			Linked:          links,
 		})
 	}
 

@@ -2,6 +2,7 @@
 // kept apart from Dashboard.svelte (#5182): whether each list is empty, what
 // is set, and the props EmptyResults draws from them.
 
+import { ISSUE_SETTINGS_HREF } from '../../settings-links.js';
 import type { FilterChip } from './active-filters.js';
 import {
   causesFromChips,
@@ -67,7 +68,7 @@ function issueCauses(r: IssueRules): EmptyCause[] {
     label: `${label} (your settings)`,
     reset: 'Open Settings',
     clear: () => {
-      location.href = '/settings.html#issue-settings';
+      location.href = ISSUE_SETTINGS_HREF;
     },
   });
   if (hides('hideDependencyDashboard'))
