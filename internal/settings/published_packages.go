@@ -55,6 +55,20 @@ func (s *Store) RecordPublishedPackage(ctx context.Context, p dashboard.Publishe
 	return nil
 }
 
+// RemovePublishedPackage drops the version p names, as a forge says it was
+// deleted. A version never stored is not an error.
+func (s *Store) RemovePublishedPackage(ctx context.Context, p dashboard.PublishedPackage) error {
+	_, err := s.db.ExecContext(ctx, `
+		DELETE FROM published_packages
+		WHERE forge = ? AND repo_full_name = ? AND type = ? AND name = ? AND version = ?`,
+		string(p.Forge), p.Repo, p.Type, p.Name, p.Version)
+	if err != nil {
+		return fmt.Errorf("settings: remove published package: %w", err)
+	}
+
+	return nil
+}
+
 // PublishedPackages lists every stored version, newest first. It is empty,
 // never nil, when there are none.
 func (s *Store) PublishedPackages(ctx context.Context) ([]dashboard.PublishedPackage, error) {

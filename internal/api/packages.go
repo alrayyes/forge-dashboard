@@ -31,13 +31,21 @@ func handlePackages(deps Deps) http.HandlerFunc {
 	}
 }
 
-// applyPackageDelivery stores the package version a delivery carries. It logs
-// no payload detail beyond the repository.
+// applyPackageDelivery stores the package version a delivery carries, or drops
+// it when the forge says it was deleted. It logs no payload detail beyond the
+// repository.
 func applyPackageDelivery(ctx context.Context, store *settings.Store, c *dashboard.RepoChange) {
 	if c == nil || c.Package == nil {
 		return
 	}
 	pkg := *c.Package
+	if c.PackageGone {
+		if err := store.RemovePublishedPackage(ctx, pkg); err != nil {
+			slog.Warn("removing a package failed", "forge", c.Forge, "repo", c.Repo, "error", err)
+		}
+
+		return
+	}
 	if pkg.At.IsZero() {
 		pkg.At = time.Now().UTC()
 	}
