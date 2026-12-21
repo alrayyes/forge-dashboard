@@ -84,9 +84,9 @@ export function createFilterChrome(page: FilterChromePage) {
       'clear-filters-button',
     ) as HTMLButtonElement | null;
     if (button) {
-      // Drawn only while a filter is on (#4288).
+      // Always drawn, so the bar doesn't move (#6171); disabled while
+      // nothing this page offers is picked.
       button.disabled = page.filtersAreDefault();
-      button.hidden = button.disabled;
     }
     page.syncBar();
     renderFilterChrome();

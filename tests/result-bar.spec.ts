@@ -73,12 +73,14 @@ for (const [name, width, height] of [
       await open(page);
     });
 
-    test('no filter: "4 pull requests", no Filtered tag, no Clear filters', async ({
+    test('no filter: "4 pull requests", no Filtered tag, Clear filters disabled', async ({
       page,
     }) => {
       await expect(page.locator('#result-count')).toHaveText('4 pull requests');
       await expect(page.locator('#result-tag')).toBeHidden();
-      await expect(bar(page).locator('#clear-filters-button')).toBeHidden();
+      const clear = bar(page).locator('#clear-filters-button');
+      await expect(clear).toBeVisible();
+      await expect(clear).toBeDisabled();
     });
 
     test('the header draws the one count on the page (#4788, #5896)', async ({
@@ -119,7 +121,8 @@ for (const [name, width, height] of [
       await clear.focus();
       await expect(clear).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(clear).toBeHidden();
+      await expect(clear).toBeVisible();
+      await expect(clear).toBeDisabled();
       const where = await page.evaluate(() => ({
         tag: document.activeElement?.tagName,
         inBar: !!document.activeElement?.closest('.filter-bar'),

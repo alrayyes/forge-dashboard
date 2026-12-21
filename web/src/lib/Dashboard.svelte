@@ -1068,7 +1068,6 @@
         type="button"
         class="clear-filters"
         id="clear-filters-button"
-        hidden
         disabled
       >
         Clear filters
