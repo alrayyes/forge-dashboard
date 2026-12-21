@@ -3,9 +3,11 @@ import {
   appBody,
   appFormProblems,
   differentAppConfirmation,
+  differentSavedAppConfirmation,
   missingPermissionLines,
   viewOf as parse,
   readGitHubApp,
+  recheckNotice,
   removeConfirmation,
   removedNotice,
   removeGitHubApp,
@@ -155,12 +157,85 @@ describe('differentAppConfirmation', () => {
 
   test('says what another app removes and what stays', () => {
     expect(text).toContain('sign-in and installations');
-    expect(text).toContain('A saved token stays.');
     expect(text).toContain("server's configuration is not changed");
   });
 
   test('says the same App ID keeps the sign-in', () => {
     expect(text).toMatch(/same App ID.*keeps your sign-in and installations/);
+  });
+});
+
+describe('differentSavedAppConfirmation', () => {
+  const c = differentSavedAppConfirmation('demo-forge-board');
+  const text = c.paragraphs.join(' ');
+
+  test('names the app and says nothing changes yet', () => {
+    expect(c.heading).toBe('Use a different app instead of demo-forge-board?');
+    expect(c.confirm).toBe('Continue');
+    expect(text).toContain('Nothing changes until');
+    expect(text).toContain('keeps this one');
+  });
+
+  test('says what a saved app loses and that it stays on GitHub', () => {
+    expect(text).toContain('forgets this app and its secrets');
+    expect(text).toContain('sign-in and installations');
+    expect(text).toContain('demo-forge-board stays on GitHub');
+  });
+
+  test('has nothing to say about a server configuration to go back to', () => {
+    expect(text).not.toMatch(/server/i);
+  });
+});
+
+describe('recheckNotice', () => {
+  const read = (over: Record<string, unknown>) =>
+    parse({
+      app: { ...savedApp, ...over },
+      savedUnreadable: false,
+      canSave: true,
+      publicAddress: true,
+    })?.app;
+  const lacking = {
+    name: 'webhooks',
+    required: 'write',
+    granted: 'read',
+    optional: false,
+  };
+
+  test('says the app has everything once nothing is missing', () => {
+    const app = read({ missingPermissions: [], installations: [] });
+    expect(app && recheckNotice(app)).toBe(
+      'Checked again. The app has every permission the board needs.',
+    );
+  });
+
+  test('counts what the app still lacks', () => {
+    const one = read({ missingPermissions: [lacking] });
+    expect(one && recheckNotice(one)).toBe(
+      'Checked again. The app still lacks 1 permission the board needs.',
+    );
+    const two = read({
+      missingPermissions: [lacking, { ...lacking, name: 'checks' }],
+    });
+    expect(two && recheckNotice(two)).toBe(
+      'Checked again. The app still lacks 2 permissions the board needs.',
+    );
+  });
+
+  test('says an installation still lacks one, and when it could not be checked', () => {
+    const inst = read({
+      missingPermissions: [],
+      installations: [
+        { id: 1, accountLogin: 'acme-demo', missingPermissions: [lacking] },
+      ],
+    });
+    expect(inst && recheckNotice(inst)).toBe(
+      'Checked again. An installation still lacks a permission the board needs.',
+    );
+    const unknown = read({ missingPermissions: null });
+    expect(unknown && recheckNotice(unknown)).toBe(
+      "Checked again. GitHub could not be asked, so the app's permissions are unknown.",
+    );
   });
 });
 

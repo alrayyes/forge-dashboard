@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const everySetting = `{"githubToken":"ghp_one",` +
+const everySetting = `{"forgejoUrl":"https://ghp_one.test",` +
 	`"forgejoUrl":"https://git.example.com",` +
 	`"renovateRebaseLabel":"again","renovateAuthors":["mend-bot"],` +
 	`"hideDependencyDashboard":true,"ignoredTitles":["^Weekly"]}`
@@ -104,7 +104,7 @@ func TestSettingsPut_RebuildsTheSourcesOnlyWhenAConnectionChanges(t *testing.T) 
 		"renovate authors": {`{"renovateAuthors":["other"]}`, 0},
 		"hide dashboard":   {`{"hideDependencyDashboard":false}`, 0},
 		"ignored titles":   {`{"ignoredTitles":["other"]}`, 0},
-		"github token":     {`{"githubToken":"ghp_two"}`, 1},
+		"github token":     {`{"forgejoUrl":"https://ghp_two.test"}`, 1},
 		"forgejo url":      {`{"forgejoUrl":"https://other.example.com"}`, 1},
 	} {
 		t.Run(name, func(t *testing.T) {

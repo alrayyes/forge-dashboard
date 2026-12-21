@@ -1,11 +1,21 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  // A warning the card gives beside a button: the icon, then the words.
-  let { children }: { children: Snippet } = $props();
+  // A warning the card gives beside a button: the icon, then the words. With a
+  // title it is a named group, and its own action goes inside it.
+  let {
+    children,
+    title,
+    actions,
+  }: { children: Snippet; title?: string; actions?: Snippet } = $props();
+  const id = $props.id();
 </script>
 
-<div class="warning-note" role="note">
+<div
+  class="warning-note"
+  role={title ? "group" : "note"}
+  aria-labelledby={title ? `${id}-title` : undefined}
+>
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
     <path
       d="M8 2l6.5 11.5h-13zM8 6.5v3M8 11.2v1"
@@ -15,7 +25,11 @@
       stroke-linejoin="round"
     />
   </svg>
-  <span>{@render children()}</span>
+  <div class="body">
+    {#if title}<strong id={`${id}-title`}>{title}</strong>{/if}
+    {@render children()}
+    {@render actions?.()}
+  </div>
 </div>
 
 <style>
@@ -33,5 +47,16 @@
     flex: none;
     margin-top: 2px;
     color: var(--warning);
+  }
+  .body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .body :global(p),
+  .body :global(ul) {
+    margin: 4px 0 0;
+  }
+  .body :global(ul) {
+    padding-left: 20px;
   }
 </style>

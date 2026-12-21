@@ -15,8 +15,7 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 
 	store, db := newTokenStore(t)
 	creds := settings.Credentials{
-		GitHubToken: "gh-pasted",
-		ForgejoURL:  "https://git.example.com", ForgejoAccount: "alice",
+		ForgejoURL: "https://git.example.com", ForgejoAccount: "alice",
 		RenovateRebaseLabel: "kept",
 	}
 	require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
@@ -42,7 +41,6 @@ func TestStore_DisconnectForge_GitHub_RemovesEverythingSavedForIt(t *testing.T) 
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, got.GitHubToken, "the pasted token")
 	assert.Empty(t, got.GitHubAppInstallationIDs, "the installations reads would use")
 
 	rows, err := store.Installations(t.Context())
@@ -115,7 +113,6 @@ func TestStore_DisconnectForge_Forgejo_LeavesGitHubAlone(t *testing.T) {
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "gh-pasted", got.GitHubToken)
 	assert.Equal(t, []int64{1}, got.GitHubAppInstallationIDs)
 	assert.Equal(t, "hook-token", got.WebhookToken)
 

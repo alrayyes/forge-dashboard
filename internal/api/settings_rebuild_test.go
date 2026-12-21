@@ -32,7 +32,7 @@ func TestSettingsPut_TheRebuildFails_IsLoggedAndIsNotReportedAsInEffect(t *testi
 	service.Ensure(t.Context(), nil)
 	require.True(t, service.Running())
 
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"ghp_secret","githubUsername":"ryan"}`, sessionCookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://ghp_secret.test","githubUsername":"ryan"}`, sessionCookie)
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusInternalServerError, resp.StatusCode)
@@ -49,5 +49,5 @@ func TestSettingsPut_TheRebuildFails_IsLoggedAndIsNotReportedAsInEffect(t *testi
 	defer func() { _ = get.Body.Close() }()
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(get, &got))
-	assert.True(t, got.GitHubTokenSet)
+	assert.Equal(t, "https://ghp_secret.test", got.ForgejoURL)
 }

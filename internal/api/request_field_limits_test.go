@@ -98,7 +98,6 @@ func TestRequestFields_AStringOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 		method, path, body, field string
 		signedIn                  bool
 	}{
-		"github token":     {http.MethodPut, "/api/v1/settings", `{"githubToken":"` + over("SettingsRequest", "githubToken") + `"}`, "githubToken", true},
 		"forgejo url":      {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"` + over("SettingsRequest", "forgejoUrl") + `"}`, "forgejoUrl", true},
 		"rebase label":     {http.MethodPut, "/api/v1/settings", `{"renovateRebaseLabel":"` + over("SettingsRequest", "renovateRebaseLabel") + `"}`, "renovateRebaseLabel", true},
 		"bot rebase label": {http.MethodPut, "/api/v1/settings", `{"botRebaseLabel":"` + over("SettingsRequest", "botRebaseLabel") + `"}`, "botRebaseLabel", true},

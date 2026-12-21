@@ -207,8 +207,9 @@ nothing, so the database stays as it was. A new install needs none of this.
 
 Coming from an older release, you can lose some saved connections on the
 way. v19.0.0 deletes the stored Forgejo token and any installation that came
-from a pasted GitHub installation ID. v20.0.0 deletes saved usernames. A saved
-GitHub token is kept, but it only posts Dependabot commands. Sign in again under
+from a pasted GitHub installation ID. v20.0.0 deletes saved usernames. The
+first start of the release that retires the saved GitHub token erases it, and
+Dependabot commands then go out as your linked account. Sign in again under
 Settings, Connections.
 
 An instance has one owner. Whoever finishes the first passkey registration on an

@@ -104,7 +104,7 @@ func handlePullRequestChecks(deps Deps) http.HandlerFunc {
 			return
 		}
 		if cachedOnly(r) {
-			writeKeptChecks(w, deps, q.Get("forge"), q.Get("fullName"), number)
+			writeKeptChecks(w, r, deps, q.Get("forge"), q.Get("fullName"), number)
 
 			return
 		}
@@ -132,11 +132,12 @@ func keptPullRequestChecks(deps Deps, forge, fullName string, number int) (dashb
 	return deps.Service.KeptChecks(dashboard.Forge(forge), fullName, number, basis)
 }
 
-func writeKeptChecks(w http.ResponseWriter, deps Deps, forge, fullName string, number int) {
+func writeKeptChecks(w http.ResponseWriter, r *http.Request, deps Deps, forge, fullName string, number int) {
 	if kept, ok := keptPullRequestChecks(deps, forge, fullName, number); ok {
 		writeJSON(w, http.StatusOK, pullRequestChecksResponse{Checks: kept.Checks, ReadAt: kept.ReadAt.UTC().Format(time.RFC3339Nano)})
 
 		return
 	}
+	markProbeMiss(r.Context())
 	writeJSON(w, http.StatusNotFound, errorBody("no read of these checks is good to answer with"))
 }

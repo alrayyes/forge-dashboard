@@ -14,8 +14,9 @@
     $props();
 </script>
 
-<!-- The Bots view holds only pull requests that can't be hidden (#7345). -->
-{#if view !== "bots"}
+<!-- Only the Pull requests view lists pull requests that can be hidden: the Bots
+     view holds ones that can't (#7345), and Releases offers no hiding (#8131). -->
+{#if view === "pulls"}
   <button
     type="button"
     class="hidden-prs-toggle"

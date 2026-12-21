@@ -46,14 +46,14 @@ func issueSettingsServer(t *testing.T) (*httptest.Server, *http.Cookie) {
 		issues: settingsIssues(),
 	}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+token+`"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		issues, _ := fetchDashboard(t, srv.URL, cookie)["issues"].([]any)
@@ -227,14 +227,14 @@ func TestDashboard_IssuesOfAnIgnoredRepo_AreNotCountedAsHiddenBySettings(t *test
 		},
 	}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+token+`","hideDependencyDashboard":true,"ignoredTitles":["^Weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+token+`.test","hideDependencyDashboard":true,"ignoredTitles":["^Weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		repos, _ := fetchDashboard(t, srv.URL, cookie)["repos"].([]any)

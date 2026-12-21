@@ -6,6 +6,7 @@
   import { type AppReturn, appReturn } from "./create-app.js";
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
+  import WarningNote from "./WarningNote.svelte";
   import { returnSearch } from "./return.js";
   import {
     type AppField,
@@ -13,7 +14,9 @@
     appFormProblems,
     type CardView,
     differentAppConfirmation,
+    differentSavedAppConfirmation,
     missingPermissionLines,
+    recheckNotice,
     readGitHubApp,
     removeConfirmation,
     removedNotice,
@@ -99,14 +102,16 @@
   const label = $derived(
     view?.unreadable ? "Remove saved app" : (view?.app?.remove?.label ?? ""),
   );
-  // The server's app can't be removed here, only left for another one. An
-  // unreadable saved app is removed first.
+  // Either app can be left for another one, once the board can keep secrets.
+  // An unreadable saved app is removed first.
   const movable = $derived(
-    view?.app?.source === "server" && view.canSave && !view.unreadable,
+    view?.app != null && view.canSave && !view.unreadable,
   );
   const confirmation = $derived(
     confirming === "different"
-      ? differentAppConfirmation(view?.app?.name ?? "")
+      ? view?.app?.source === "saved"
+        ? differentSavedAppConfirmation(view.app.name)
+        : differentAppConfirmation(view?.app?.name ?? "")
       : removeConfirmation(target),
   );
 
@@ -145,6 +150,37 @@
     view?.app ? webhookNotice(view.app, view.publicAddress) : null,
   );
   const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
+
+  // Ask again what the app has on GitHub, after it was changed there. The
+  // answer is announced; the warning goes by itself once nothing is missing.
+  let rechecking = $state(false);
+  let checkError = $state("");
+  let recheckButton = $state<HTMLButtonElement>();
+  async function recheck() {
+    if (rechecking) return;
+    rechecking = true;
+    checkError = "";
+    done = "";
+    const read = await readGitHubApp();
+    rechecking = false;
+    if (read.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    if (read.kind !== "read" || !read.view.app) {
+      checkError =
+        "The app's permissions could not be checked just now. Try again.";
+      return;
+    }
+    view = read.view;
+    onapp?.(read.view);
+    done = recheckNotice(read.view.app);
+    if (missing.length === 0) {
+      // The button is gone with the warning.
+      await tick();
+      heading?.focus();
+    }
+  }
 
   async function retryHook() {
     fields = { ...empty(), webhook: true };
@@ -536,38 +572,79 @@
         </p>
       {/if}
       <p>
-        <a href={GUIDE}>Setup guide</a>
+        <a href={GUIDE} target="_blank" rel="noopener">
+          Setup guide (opens in a new tab)
+        </a>
       </p>
       {#if missing.length > 0}
-        <div class="note" id="github-app-missing">
-          <p>
-            This app has less access on GitHub than the board needs, so some
-            things won't work yet:
-          </p>
-          <ul>
-            {#each missing as line (line)}
-              <li>{line}</li>
-            {/each}
-          </ul>
-          <p>
-            Change this in the app's settings on GitHub, then accept the new
-            permissions where the app is installed.
-          </p>
+        <div id="github-app-missing">
+          <WarningNote title="Permissions missing">
+            <p>
+              This app has less access on GitHub than the board needs, so some
+              things won't work yet:
+            </p>
+            <ul>
+              {#each missing as line (line)}
+                <li>{line}</li>
+              {/each}
+            </ul>
+            <p>
+              Change this in the app's settings on GitHub, then accept the new
+              permissions where the app is installed. The server's own app is
+              checked about once an hour.
+            </p>
+            {#snippet actions()}
+              {#if checkError}
+                <p class="problem" role="alert">{checkError}</p>
+              {/if}
+              <ConnectionActions stacked>
+                {#if view?.app?.settingsUrl}
+                  <a
+                    class="btn btn-secondary"
+                    href={view.app.settingsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open the app on GitHub (opens in a new tab)
+                  </a>
+                {/if}
+                <ConnectionButton
+                  label="Check again"
+                  busyLabel="Checking…"
+                  busy={rechecking}
+                  keepFocus
+                  disabled={blocked}
+                  bind:element={recheckButton}
+                  onclick={recheck}
+                />
+              </ConnectionActions>
+            {/snippet}
+          </WarningNote>
         </div>
       {/if}
       <GitHubAppInstallations installations={view.app.installations} />
       {#if hookNotice}
-        <p class="note" id="github-app-webhook">{hookNotice.text}</p>
-        {#if hookNotice.retry && !retrying}
-          <ConnectionActions>
-            <ConnectionButton
-              label="Try the webhook again"
-              busyLabel="Try the webhook again"
-              disabled={blocked}
-              bind:element={retryButton}
-              onclick={retryHook}
-            />
-          </ConnectionActions>
+        {#if view.app.webhook === "not_set"}
+          <div id="github-app-webhook">
+            <WarningNote title="Webhook not set">
+              <p>{hookNotice.text}</p>
+              {#snippet actions()}
+                {#if hookNotice?.retry && !retrying}
+                  <ConnectionActions>
+                    <ConnectionButton
+                      label="Try the webhook again"
+                      busyLabel="Try the webhook again"
+                      disabled={blocked}
+                      bind:element={retryButton}
+                      onclick={retryHook}
+                    />
+                  </ConnectionActions>
+                {/if}
+              {/snippet}
+            </WarningNote>
+          </div>
+        {:else}
+          <p class="note" id="github-app-webhook">{hookNotice.text}</p>
         {/if}
       {/if}
       {#if moving}
@@ -606,12 +683,7 @@
         {#each confirmation.paragraphs as paragraph (paragraph)}
           <p>{paragraph}</p>
         {/each}
-      </div>
-    {/if}
-
-    {#if removable || (movable && !moving)}
-      <ConnectionActions stacked={confirming !== ""}>
-        {#if confirming}
+        <ConnectionActions>
           <ConnectionButton
             variant="warning"
             label={confirmation.confirm}
@@ -630,7 +702,11 @@
             disabled={busy}
             onclick={cancel}
           />
-        {:else if movable}
+        </ConnectionActions>
+      </div>
+    {:else if removable || (movable && !moving)}
+      <ConnectionActions>
+        {#if movable && !moving}
           <ConnectionButton
             label="Use a different app"
             busyLabel="Use a different app"
@@ -638,16 +714,17 @@
             bind:element={differentButton}
             onclick={() => open("different")}
           />
-        {:else}
-          {#if view.app?.source === "saved" && view.canSave && !formFor}
-            <ConnectionButton
-              label="Replace secret or key"
-              busyLabel="Replace secret or key"
-              disabled={blocked}
-              bind:element={replaceButton}
-              onclick={replaceSecret}
-            />
-          {/if}
+        {/if}
+        {#if view.app?.source === "saved" && view.canSave && !formFor}
+          <ConnectionButton
+            label="Replace secret or key"
+            busyLabel="Replace secret or key"
+            disabled={blocked}
+            bind:element={replaceButton}
+            onclick={replaceSecret}
+          />
+        {/if}
+        {#if removable}
           <ConnectionButton
             {label}
             busyLabel={label}
@@ -657,7 +734,7 @@
           />
         {/if}
       </ConnectionActions>
-      {#if !confirming && view.app?.remove?.fallback}
+      {#if view.app?.remove?.fallback}
         <p class="default-note">
           Default: {view.app.remove.fallback}, from the server's configuration.
         </p>
@@ -784,10 +861,6 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-  }
-  .note ul {
-    margin: 0;
-    padding-left: 20px;
   }
   .done:empty {
     margin: 0;

@@ -78,14 +78,14 @@ func TestDashboard_ReadInterval_HeldReadEndsOnCompletionNotTimeout(t *testing.T)
 	const wait = 30 * time.Second
 	src := &holdSource{release: make(chan struct{}), reachable: true}
 	srv, _, _ := newTestServerWithFirstLoadWait(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != firstRefreshToken {
+		if c.ForgejoURL != "https://"+firstRefreshToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, wait)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+firstRefreshToken+`"}`, cookie)
+	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+firstRefreshToken+`.test"}`, cookie)
 	_ = put.Body.Close()
 	require.Equal(t, http.StatusOK, put.StatusCode)
 

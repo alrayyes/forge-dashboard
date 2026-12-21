@@ -106,18 +106,20 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                                                                                                                                                 | Jobs                                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                                                                                                                              | `lint`, `test`, `race`, `build`, `container-integration`, `govulncheck`, `gomod`                                               |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml`, `LICENSE`, `.gitignore`, `.gitleaks.toml`, the release-please JSON files, workflows a unit test reads | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                                                                                                                                                          | `docker`, `e2e`                                                                                                                |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                                                                                                                                      | `dockerfile`                                                                                                                   |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`, `LICENSE`, `.gitignore`, `.prettierignore`, the release-please JSON files                                                 | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                                                                                                                            | `api`, `api-security`                                                                                                          |
-| `release`  | `.goreleaser.yml`                                                                                                                                                                                                                   | `goreleaser`                                                                                                                   |
+| Area       | Changes that set it                                                                                                                                                                                                                                                                             | Jobs                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                                                                                                                                                                                          | `lint`, `test`, `race`, `build`, `container-integration`, `govulncheck`, `gomod`                                               |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml`, `LICENSE`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `docs/pictures/`, `.gitignore`, `.gitleaks.toml`, the release-please JSON files, workflows a unit test reads | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
+| `image`    | Go, web, or Docker changes                                                                                                                                                                                                                                                                      | `docker`, `e2e`                                                                                                                |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                                                                                                                                                                                                  | `dockerfile`                                                                                                                   |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`, `LICENSE`, `.gitignore`, `.prettierignore`, the release-please JSON files                                                                                                             | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                                                                                                                                                                                        | `api`, `api-security`                                                                                                          |
+| `release`  | `.goreleaser.yml`, `THIRD-PARTY-NOTICES.md`                                                                                                                                                                                                                                                     | `goreleaser`                                                                                                                   |
 
 A web unit test (`*.test.ts`) or a story (`*.stories.svelte`) sets `web` only,
-so the image and the browser run skip it.
+so the image and the browser run skip it. So does a file only a unit test
+reads: `CONTRIBUTING.md`, `.prettierrc.json`, `.markdownlint-cli2.yaml`,
+`.github/ltex/Dockerfile` and `docs/e2e-audit/` (all of them also set `prose`).
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -142,6 +144,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # web/src names no forge outside the listed exceptions
+bun run lint:effective-ci  # a pull request's CI is read through effective-ci.ts only
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run lint:dead          # Knip: unused files, exports and dependencies in web/
 bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
@@ -808,6 +811,13 @@ left it, over the next one's page. The shared setup of the plain component tests
   fails on `github`, `forgejo`, `gitea`, `GH` or `FJ` anywhere in `web/src`:
   code, strings, markup and CSS. Comments aren't read. Each exception is a path
   or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
+- A pull request's CI has one home: `web/src/lib/effective-ci.ts` combines the
+  snapshot with the live fold of its jobs, and the row's pill and the menu
+  counts read that. Code elsewhere doesn't read `ci`, `checks`, `failingCi` or
+  `queuedOnly` off a pull request item. `bun run lint:effective-ci` fails on
+  it, and the files not yet moved are listed in
+  `scripts/effective-ci-allowlist.ts`, a list that only shrinks. The rule is
+  in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
   count at the merge base with the base branch. It is a ratchet, not a cap: the

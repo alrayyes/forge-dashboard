@@ -42,7 +42,7 @@ func TestDashboard_ReadBeforeTheFirstRefreshFinishes_WaitsForItInsteadOfAnswerin
 
 	const secretToken = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -52,7 +52,7 @@ func TestDashboard_ReadBeforeTheFirstRefreshFinishes_WaitsForItInsteadOfAnswerin
 		}}
 	})
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+secretToken+`"}`, sessionCookie)
+	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+secretToken+`.test"}`, sessionCookie)
 	_ = putResp.Body.Close()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 

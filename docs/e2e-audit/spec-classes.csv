@@ -72,7 +72,7 @@ dependabot-ack.spec.ts,4.39,6,1,C,web/src/lib/features/actions/dependabot.test.t
 dependabot-recreate-menu.spec.ts,8.051,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.4
 dependabot-stale-actions-layout.spec.ts,4.812,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
 details-kept-current.spec.ts,5.982,2,2,A,,0.0
-details-phone-sheet.spec.ts,3,1,1,A,,0.0
+details-phone-sheet.spec.ts,3,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,33.871,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.328,4,1,C,,11.5
 dialog-scroll-lock.spec.ts,3.089,3,3,A,,0.0
@@ -109,7 +109,7 @@ filter-sheet-forced-colors.spec.ts,4.104,1,1,A,,0.0
 filter-sheet-layout.spec.ts,9.168,3,3,A,,0.0
 filter-single-option.spec.ts,3.513,5,3,A,,1.4
 filter-stale-forge-pick.spec.ts,2.203,6,0,C,,2.2
-first-login-setup.spec.ts,35.751,13,3,C,,27.5
+first-login-setup.spec.ts,35.751,12,3,C,,26.8
 first-refresh-first-paint.spec.ts,12.641,15,2,C,web/src/lib/first-refresh.test.ts,11.0
 first-refresh-loading.spec.ts,24.069,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.0
 fixed-action-slots.spec.ts,10.268,10,10,A,,0.0
@@ -127,9 +127,8 @@ forge-health-budgets.spec.ts,5.515,7,4,A,ForgeHealth.stories.svelte (proven),2.4
 forge-mark-rows.spec.ts,4,4,0,C,,4.0
 forge-odd-ids.spec.ts,2.394,6,0,C,,2.4
 forgejo-auto-merge.spec.ts,9.431,16,5,C,,6.5
-github-token-saved-hint.spec.ts,7.077,6,2,C,,4.7
 header-widths.spec.ts,9.434,15,3,C,,7.5
-help.spec.ts,19.651,11,9,A,,3.6
+help.spec.ts,19.651,15,11,A,,5.2
 hidden-attribute-phone.spec.ts,4.97,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.151,5,3,A,,6.5
 hide-pull-request.spec.ts,17.663,24,7,C,,12.5
@@ -291,7 +290,7 @@ rate-limit-actions.spec.ts,2.804,1,0,C,web/src/lib/rate-limit.test.ts,2.8
 rate-limit-readonly.spec.ts,9.127,12,5,C,web/src/lib/rate-limit.test.ts,5.3
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1
-redundant-row-fields.spec.ts,6.963,10,6,A,,2.8
+redundant-row-fields.spec.ts,6.963,12,8,A,,2.3
 reference-links-open-dialog.spec.ts,10.289,12,10,A,web/src/lib/reference-links.test.ts,1.7
 reference-to-pull-request.spec.ts,16.719,19,8,C,,9.7
 refresh-interval.spec.ts,1.288,3,1,C,,0.9
@@ -331,17 +330,17 @@ row-rerun-primary.spec.ts,1.242,5,1,C,,1.0
 row-slot-table.spec.ts,,3,2,A,,0.0
 row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
-search-box-clear.spec.ts,19.427,6,5,A,,3.2
-search-single-row.spec.ts,18.43,8,4,A,,9.2
+search-box-clear.spec.ts,19.427,6,5,A,web/src/lib/help/search.test.ts,3.2
+search-single-row.spec.ts,18.43,8,4,A,web/src/lib/help/search.test.ts,9.2
 section-header.spec.ts,26.08,4,3,A,,6.5
 segment-single-choice.spec.ts,34.567,16,12,A,,8.6
 service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
 settings-connect.spec.ts,35.984,25,11,C,,20.2
 settings-control-border.spec.ts,1.937,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.21,6,2,C,,8.8
-settings-field-errors.spec.ts,1.759,4,2,B,,0.9
+settings-field-errors.spec.ts,1.759,3,2,B,,0.6
 settings-github-app-create.spec.ts,3.179,2,2,A,,0.0
-settings-github-app.spec.ts,19.473,8,6,A,,4.9
+settings-github-app.spec.ts,19.473,9,7,A,,4.3
 settings-groups.spec.ts,55.247,9,7,A,web/src/lib/settings-groups.test.ts,12.3
 settings-ignore-counts.spec.ts,5.901,8,2,C,,4.4
 settings-ignore-issues.spec.ts,16.008,19,5,C,,11.8

@@ -261,6 +261,10 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		// bodies in the database.
 		"internal/github/secret_alerts.go:readSecretAlertPages:NewRequest": true,
 		"internal/github/secret_alerts.go:readSecretAlertPages:Do":         true,
+		// Reports awaiting triage: titles are the reporter's words, so they
+		// stay out of the ETag cache too.
+		"internal/github/vulnerability_reports.go:readReportPages:NewRequest": true,
+		"internal/github/vulnerability_reports.go:readReportPages:Do":         true,
 		// The open-issues listing, built by hand to decode the sub-issue counts
 		// go-github's Issue lacks. Still conditional through the ETag transport.
 		"internal/github/client.go:listIssuesPageREST:NewRequest":   true,

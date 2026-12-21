@@ -71,7 +71,7 @@ func TestSettingsSummary_NeverCarriesAnySecret(t *testing.T) {
 	assert.NotContains(t, body, "webhookToken")
 	assert.NotContains(t, body, "webhookSecret")
 	assert.Equal(t, true, body["webhookConfigured"])
-	assert.Equal(t, true, body["githubTokenSet"])
+	assert.NotContains(t, body, "githubTokenSet")
 }
 
 func TestSettingsSummary_EqualsTheMCPGetSettingsOutput(t *testing.T) {

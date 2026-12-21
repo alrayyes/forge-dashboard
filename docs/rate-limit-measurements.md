@@ -107,7 +107,7 @@ How to read the table:
 1. Build the binary and start it with a throwaway database and a port of its
    own.
 2. Register the owner with a passkey (the browser's virtual authenticator),
-   save a GitHub token in Settings, and wait for the first refresh. That is
+   link a GitHub account in Settings, and wait for the first refresh. That is
    the first-refresh row.
 3. Press Refresh now once. That is the forced-refresh row.
 4. Open one pull request and its checks, post one signed

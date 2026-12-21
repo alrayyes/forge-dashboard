@@ -85,19 +85,35 @@ func requestSubject(r *http.Request, body *copiedBody) map[string]string {
 		named.Forge, named.FullName = q.Get("forge"), q.Get("fullName")
 		named.Number, _ = strconv.Atoi(q.Get("number"))
 	}
-	if !eventRepoName(named.FullName) {
+	attrs := map[string]string{}
+	if eventRepoName(named.FullName) {
+		attrs["repo"] = named.FullName
+		if _, known := dashboard.CapabilitiesOf(dashboard.Forge(named.Forge)); known {
+			attrs["forge"] = named.Forge
+		}
+		if named.Number > 0 && numbersAPullRequest(r.Pattern) {
+			attrs["number"] = strconv.Itoa(named.Number)
+		}
+	}
+	// A dialog's first read asks for what is kept: say so, so a 404 that
+	// was only that can be told from one that wasn't (#8117).
+	if keptCopyRoutes[r.Pattern] {
+		attrs["cached"] = strconv.FormatBool(cachedOnly(r))
+	}
+	if len(attrs) == 0 {
 		return nil
 	}
 
-	attrs := map[string]string{"repo": named.FullName}
-	if _, known := dashboard.CapabilitiesOf(dashboard.Forge(named.Forge)); known {
-		attrs["forge"] = named.Forge
-	}
-	if named.Number > 0 && numbersAPullRequest(r.Pattern) {
-		attrs["number"] = strconv.Itoa(named.Number)
-	}
-
 	return attrs
+}
+
+// keptCopyRoutes are the routes that answer from what is kept when asked
+// with cached=true.
+var keptCopyRoutes = map[string]bool{
+	"GET /api/v1/pull-requests/details": true,
+	"GET /api/v1/issues/details":        true,
+	"GET /api/v1/releases/details":      true,
+	"GET /api/v1/pull-requests/checks":  true,
 }
 
 // numbersAPullRequest reports whether a route's number is a pull request's or

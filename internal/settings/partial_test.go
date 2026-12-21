@@ -128,7 +128,7 @@ func TestStore_Update_ARefusedChangeSavesNothing(t *testing.T) {
 
 	_, err := store.Update(t.Context(), func(saved settings.Credentials, linked bool) (settings.Credentials, error) {
 		assert.True(t, linked)
-		saved.GitHubToken = "someone-else"
+		saved.ForgejoAccount = "someone-else"
 
 		return saved, refused
 	})

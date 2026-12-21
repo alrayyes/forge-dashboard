@@ -40,7 +40,7 @@ func openRecordedStream(t *testing.T, sink *eventSink, drain *api.Drain) (leave 
 		d.Drain = drain
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"placeholder-token"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://placeholder-token.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/v1/dashboard/stream", nil)

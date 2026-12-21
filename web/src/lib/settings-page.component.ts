@@ -227,14 +227,12 @@ async function makeToken() {
     .toEqual([expect.stringContaining(FIXTURE.newToken.label)]);
 }
 
-// Each button and its focus ring sit inside the field. Returns how many of
-// them are Show toggles.
+// Each button and its focus ring sit inside the field.
 function expectButtonsInside(
   field: HTMLInputElement,
   buttons: HTMLElement[],
   where: string,
 ) {
-  let toggles = 0;
   for (const [j, button] of buttons.entries()) {
     expect(
       inside(box(button), box(field), { border: 1 }),
@@ -245,9 +243,7 @@ function expectButtonsInside(
       inside(box(button), box(field), { border: 1, pad: RING }),
       `${where} button ${j} focus ring`,
     ).toBe(true);
-    if (button.classList.contains('token-toggle')) toggles++;
   }
-  return toggles;
 }
 
 // Text in the field ends before the first button starts, so a long value can't
@@ -277,19 +273,18 @@ async function expectFieldClear(
 // Measures every visible field with buttons in the open group.
 async function checkFields(group: string) {
   let checked = 0;
-  let toggles = 0;
   let sawReveal = false;
   for (const [i, wrap] of all('.token-input').filter(visible).entries()) {
     const field = wrap.querySelector('input') as HTMLInputElement;
     const buttons = all('button', wrap);
     if (buttons.length === 0) continue;
     const where = `#${group} field ${i}`;
-    toggles += expectButtonsInside(field, buttons, where);
+    expectButtonsInside(field, buttons, where);
     await expectFieldClear(field, buttons[0], where);
     if (wrap.querySelector('#token-reveal-value')) sawReveal = true;
     checked++;
   }
-  return { checked, toggles, sawReveal };
+  return { checked, sawReveal };
 }
 
 for (const scheme of SCHEMES) {
@@ -300,7 +295,6 @@ for (const scheme of SCHEMES) {
         const groups = all('.group[id]').map((el) => el.id);
         expect(groups.length).toBeGreaterThan(1);
         let checked = 0;
-        let toggles = 0;
         let sawReveal = false;
 
         for (const group of groups) {
@@ -308,16 +302,13 @@ for (const scheme of SCHEMES) {
           if (group === 'integrations') await makeToken();
           const found = await checkFields(group);
           checked += found.checked;
-          toggles += found.toggles;
           sawReveal ||= found.sawReveal;
           expect(await violations(document.body, WCAG), `#${group}`).toEqual(
             [],
           );
         }
-        // Show on the GitHub token field, Copy on the MCP address
-        // and on the new-token field.
-        expect(checked).toBeGreaterThanOrEqual(3);
-        expect(toggles).toBeGreaterThanOrEqual(1);
+        // Copy on the MCP address and on the new-token field.
+        expect(checked).toBeGreaterThanOrEqual(2);
         expect(sawReveal).toBe(true);
       });
     }
@@ -496,70 +487,21 @@ for (const scheme of SCHEMES) {
   }
 }
 
-// --- The token field's saved hint ----------------------------------------
+// --- The Connections card without a token field ---------------------------
 
-// The token input carried "Leave blank to keep the saved token" only as its
-// placeholder: clipped at 320px, gone on focus, and shown with no token saved.
-// A saved token gets a permanent helper line tied to the input and a short
-// placeholder; none gets neither claim (#3372). Moved from
-// the forge-token saved-hint spec (#5931). The ids are in the fixture.
-const HINT = FIXTURE.tokenHint;
-for (const saved of [true, false]) {
-  for (const width of [320, 390, 1280]) {
-    for (const scheme of SCHEMES) {
-      test(`${saved ? 'a saved' : 'no saved'} GitHub token at ${width}px, ${scheme}`, async () => {
-        await open({
-          width,
-          scheme,
-          group: 'connections',
-          answers: { '/api/v1/settings': { [HINT.setKey]: saved } },
-        });
-        const input = byId(HINT.input) as HTMLInputElement;
-        const helper = document.getElementById(HINT.saved);
-        expect(visible(input)).toBe(true);
-        const describedBy = new RegExp(`(^|\\s)${HINT.saved}(\\s|$)`);
-
-        if (saved) {
-          await expect.poll(() => visible(byId(HINT.badge))).toBe(true);
-          expect(helper && visible(helper)).toBe(true);
-          expect(helper?.textContent).toContain('Token saved');
-          expect(helper?.textContent).toContain('Leave blank to keep');
-          expect(input.getAttribute('aria-describedby') ?? '').toMatch(
-            describedBy,
-          );
-          expect(input.placeholder).toBe('Unchanged');
-
-          // The helper sits right under the input, not behind a placeholder.
-          expect(box(helper!).top).toBeGreaterThanOrEqual(box(input).bottom);
-          // It uses the card's width and is not clipped.
-          expect(helper!.scrollWidth).toBeLessThanOrEqual(helper!.clientWidth);
-        } else {
-          expect(visible(byId(HINT.badge))).toBe(false);
-          expect(helper).toBeNull();
-          expect(input.getAttribute('aria-describedby') ?? '').not.toMatch(
-            describedBy,
-          );
-          expect(input.placeholder).not.toMatch(/saved|keep|blank|unchanged/i);
-        }
-
-        // The placeholder shows whole: it needs no more room than the input
-        // has once its padding is taken off.
-        await expect
-          .poll(() => {
-            const style = getComputedStyle(input);
-            const ctx = document.createElement('canvas').getContext('2d')!;
-            ctx.font = style.font;
-            const room =
-              input.clientWidth -
-              Number.parseFloat(style.paddingLeft) -
-              Number.parseFloat(style.paddingRight);
-            return ctx.measureText(input.placeholder).width <= room;
-          })
-          .toBe(true);
-
-        expect(await violations(document.body, WCAG)).toEqual([]);
-      });
-    }
+// Dependabot commands go out as the signed-in account, so the card has no
+// token input and no saved hint, and says so in one line (#8125).
+for (const width of [320, 390, 1280]) {
+  for (const scheme of SCHEMES) {
+    test(`the Connections card has no token field at ${width}px, ${scheme}`, async () => {
+      await open({ width, scheme, group: 'connections' });
+      expect(document.getElementById('github-token')).toBeNull();
+      expect(document.getElementById('github-token-saved')).toBeNull();
+      expect(document.getElementById('connections')?.textContent).toMatch(
+        /signed-in\s+GitHub account/,
+      );
+      expect(await violations(document.body, WCAG)).toEqual([]);
+    });
   }
 }
 

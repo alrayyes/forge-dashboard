@@ -203,15 +203,9 @@ type Client struct {
 	// everything outside search, refusing calls once it reads as spent (#7839).
 	hooksRestClient *ghsdk.Client
 
-	// commentRestClient, when set, posts every comment (CommentPullRequest and
-	// CommentIssue) as a real user (#666, #5346): Dependabot ignores "@dependabot" commands from GitHub App
-	// accounts whatever permissions the App holds, so an App-mode Client
-	// can only send them with a personal token the user saved too. Nil
-	// otherwise — a PAT Client's own restClient already is a user.
-	commentRestClient *ghsdk.Client
-
 	// commandBearer and commandRestClient, when set, are the linked GitHub
-	// user, who posts "@dependabot" commands when no personal token does.
+	// user, who posts "@dependabot" commands: Dependabot ignores them from a
+	// GitHub App whatever permissions the App holds (#666, #5346).
 	commandBearer     func() (string, error)
 	commandRestClient *ghsdk.Client
 
@@ -506,26 +500,10 @@ func NewUnreachableClient(reason string) *Client {
 
 // dependabotAppBlockedReason is shown on the Dependabot buttons when the
 // credential is a GitHub App with no user to send commands as.
-const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account or save a personal access token in Settings to send them as you."
-
-// SetCommentToken makes every comment (CommentPullRequest and CommentIssue) post with token (a user's
-// personal access token) instead of this Client's own credential, so
-// Dependabot accepts the command (#666). Only meaningful on an App-mode
-// Client; every other request still uses the App.
-func (c *Client) SetCommentToken(token string) {
-	if token == "" {
-		return
-	}
-	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(http.DefaultTransport)}).WithAuthToken(token)
-	if u, err := url.Parse(c.baseURL + "/"); err == nil {
-		restClient.BaseURL = u
-	}
-	c.commentRestClient = restClient
-}
+const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account in Settings to send them as you."
 
 // SetCommandBearer makes "@dependabot" comments post as the linked GitHub
-// user, whose current token bearer yields. A comment token wins over it, and
-// every other comment still uses this Client's own credential.
+// user, whose current token bearer yields. Every other comment still uses this Client's own credential.
 func (c *Client) SetCommandBearer(bearer func() (string, error)) {
 	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(bearerTransport{base: http.DefaultTransport, bearer: bearer})})
 	if u, err := url.Parse(c.baseURL + "/"); err == nil {
@@ -536,11 +514,11 @@ func (c *Client) SetCommandBearer(bearer func() (string, error)) {
 
 // DependabotCommandsBlockedReason implements
 // dashboard.DependabotCommandBlocker: an App-authenticated Client with no
-// comment token and no usable linked user can't make Dependabot listen. Asking
+// usable linked user can't make Dependabot listen. Asking
 // for the user's token renews an expired one, so a link that can no longer be
 // renewed counts as none.
 func (c *Client) DependabotCommandsBlockedReason() string {
-	if !c.appAuthenticated || c.commentRestClient != nil {
+	if !c.appAuthenticated {
 		return ""
 	}
 	if c.commandBearer != nil {
@@ -556,8 +534,6 @@ func (c *Client) DependabotCommandsBlockedReason() string {
 // rather than this Client's own.
 func (c *Client) commentClient(body string) (*ghsdk.Client, bool) {
 	switch {
-	case c.commentRestClient != nil:
-		return c.commentRestClient, true
 	case c.commandRestClient != nil && strings.HasPrefix(body, "@dependabot "):
 		return c.commandRestClient, true
 	default:
@@ -776,7 +752,7 @@ var githubWebhookEvents = []string{
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
-	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
+	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run",
 	"star", "fork", "sub_issues",
 }
 

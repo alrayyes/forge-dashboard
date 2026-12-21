@@ -313,7 +313,7 @@
   }}
 />
 
-<!-- The saved token cannot read the job's output. -->
+<!-- The signed-in account cannot read the job's output. -->
 <Story
   name="Forbidden"
   beforeEach={() =>
@@ -327,7 +327,7 @@
   play={async ({ canvasElement }) => {
     const error = await errorOf(canvasElement);
     await expect(error).toHaveTextContent(
-      "The saved GitHub token can't read this output.",
+      "The GitHub credential can't read this output.",
     );
     await expectJobLink(error, "Open job on GitHub");
     // A plain sentence, never the forge's own words.

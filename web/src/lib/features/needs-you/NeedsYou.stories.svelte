@@ -3,6 +3,7 @@
   import { expect, userEvent, within } from "storybook/test";
   import NeedsYou from "./NeedsYou.svelte";
   import type { SecretAlert } from "./secret-alerts.js";
+  import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // The card above the default branches. Dummy data only.
   const { Story } = defineMeta({
@@ -23,6 +24,19 @@
     validity,
     createdAt: new Date(Date.now() - number * 3_600_000).toISOString(),
     url: `https://example.com/${fullName}/alerts/${number}`,
+  });
+
+  const report = (
+    id: string,
+    severity: VulnerabilityReport["severity"],
+  ): VulnerabilityReport => ({
+    forge: "github",
+    fullName: "acme/widgets",
+    id,
+    title: "Example report title",
+    severity,
+    createdAt: new Date(Date.now() - 72 * 3_600_000).toISOString(),
+    url: `https://example.com/acme/widgets/security/advisories/${id}`,
   });
 
   const ONE = [alert(2, "acme/auth-service", "active")];
@@ -46,6 +60,14 @@
       canvas.getByRole("button", { name: /Show \d+ more/ }),
     );
     await expect(canvas.getAllByRole("listitem")).toHaveLength(5);
+  }}
+/>
+
+<Story
+  name="Secret and vulnerability reports"
+  args={{
+    alerts: ONE,
+    reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
   }}
 />
 

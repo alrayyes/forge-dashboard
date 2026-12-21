@@ -5,7 +5,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 const LOCK_TEXT =
-  'Dependabot ignores commands from a GitHub App. Connect your GitHub account or save a personal access token.';
+  'Dependabot ignores commands from a GitHub App. Connect your GitHub account in Settings to send them as you.';
 
 function repo(name: string, extra: Record<string, unknown> = {}) {
   return {

@@ -688,16 +688,13 @@ paths:
       description: |
         Changes only the fields the request sends. An omitted field, or one
         sent as `null`, keeps what is saved; an empty string, an empty list
-        or `false` clears it. A blank token is the exception: it keeps the
-        saved one too, since the browser is never shown the current value.
-        `githubToken` is the only token a save takes. A GitHub App
-        connection posts its comments with it, so Dependabot accepts its
-        commands, and nothing is read with it. The dashboard reads a
+        or `false` clears it. No save takes a token. The dashboard reads a
         forge through the account linked with OAuth
         (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-        save changes those.
+        save changes those. A GitHub App connection posts Dependabot
+        commands as the linked GitHub account.
 
-        When the save changes the token or `forgejoUrl`, the
+        When the save changes `forgejoUrl`, the
         dashboard rebuilds its forge connections and starts refreshing from
         them. Any other save keeps the running
         connections, and open dashboard streams are told the new choices.
@@ -1460,7 +1457,7 @@ paths:
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
         Optional ones (`workflows`, `vulnerability_alerts`,
-        `secret_scanning_alerts`) are listed with
+        `secret_scanning_alerts`, `repository_advisories`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -1685,7 +1682,8 @@ paths:
         OAuth on install. Repository permissions: read and write for
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
-        `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+        `vulnerability_alerts`, `secret_scanning_alerts`,
+        `repository_advisories` and `metadata`. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -3340,7 +3338,7 @@ paths:
             board yet), `already_requested`
             (a Renovate rebase is already asked for), or
             `dependabot_unavailable` (the GitHub credential is an App with
-            no personal token saved, which Dependabot ignores).
+            no linked account, which Dependabot ignores).
           content:
             application/json:
               schema:
@@ -4124,10 +4122,10 @@ paths:
         Posts `body` as a comment on the named issue. The dialog's "Close with
         a comment" calls this first and Close second, so when the second call
         fails the page knows the comment is already there and offers only the
-        close again. On GitHub, with the App as the credential and a personal
-        token saved beside it, the comment is posted as that person. With no
-        token saved, a `body` starting with `@dependabot ` is posted as the
-        linked GitHub account, and any other comment as the App.
+        close again. On GitHub, with the App as the credential, a `body`
+        starting with `@dependabot ` is posted as the linked GitHub account, and
+        any other comment as the App. With no linked account the Dependabot
+        actions are locked.
 
         Once the forge accepts, the dashboard reads the issue's repository
         again. That read runs after this answers.
@@ -5205,9 +5203,10 @@ paths:
             `RunEvent` instead. A named `restarting` event carries a
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
-            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts
-            again. It is sent when a secret alert changed, and when the first
-            GitHub repositories reach a connection that started without any.
+            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts and GET /api/v1/vulnerability-reports
+            again. It is sent when a secret alert changed, when a vulnerability report
+            arrived or was published, and when the first GitHub repositories
+            reach a connection that started without any.
           content:
             text/event-stream:
               schema:
@@ -5900,6 +5899,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/vulnerability-reports:
+    get:
+      operationId: listVulnerabilityReports
+      x-mcp-excluded: "Cookie-session only: a report's title is the reporter's own words and is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The vulnerabilities privately reported against the followed repositories
+      description: |
+        What the "Needs you" card on the Main branches page lists: each
+        vulnerability someone reported privately against a GitHub repository
+        the board follows, still waiting for its owner's answer. A repository
+        ignored for pull requests is left out, as on that page. A Forgejo
+        repository has no such reports.
+
+        The server keeps no description and stores nothing. An answer is kept in
+        memory for 15 minutes, and a `repository_advisory` delivery or a manual
+        refresh ends that early. A report that is accepted, published or closed
+        on GitHub leaves the list. A repository where the app has no
+        `repository_advisories` permission, or where private reporting isn't
+        available, has no reports. One whose read fails keeps its last ones.
+
+        The list is never in the dashboard snapshot, the stream or the
+        database. A `needsYou` event on the stream says to ask again. A
+        signed-in browser session only: a personal API token is refused with
+        403, and the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: |
+            The reports, most severe first, one without a severity last, the
+            oldest first within a level. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VulnerabilityReports"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings or snapshot could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/main-branches/advisories:
     get:
       operationId: listAdvisories
@@ -6123,7 +6179,7 @@ paths:
         user id (`app:<installation id>`, `token:<short hash>`,
         `public:<name>`). Only the buckets of the caller's own
         credentials are returned. They are matched to the
-        caller's App installations, saved token and Forgejo account. An
+        caller's App installations and Forgejo account. An
         installation is saved only when GitHub lists it for the caller's
         linked account. `budgets` are the rate limits each forge last
         reported, the same figures as `forges` on GET /api/v1/dashboard.
@@ -7204,14 +7260,11 @@ components:
       type: object
       description: |
         The signed-in user's own GitHub/Forgejo configuration. Never
-        includes a forge token's value — only whether one is currently
-        saved, so the UI can show a "Configured" badge without the secret
-        ever reaching the browser. The webhook token and secret stay on the
-        server too: the receivers read them from the store, and the browser
+        includes a forge token's value. The webhook token and secret stay on the
+        server: the receivers read them from the store, and the browser
         never needs them.
       required:
         [
-          githubTokenSet,
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
@@ -7230,11 +7283,6 @@ components:
           theme,
         ]
       properties:
-        githubTokenSet:
-          type: boolean
-          description: |
-            Whether a GitHub token is currently saved. It only posts
-            comments for a GitHub App connection.
         githubAppInstalled:
           type: boolean
           description: |
@@ -7419,12 +7467,11 @@ components:
       description: |
         The signed-in user's settings as `GET /api/v1/settings/summary` and the
         `get_settings` MCP tool return them: every field of
-        SettingsResponse, plus `webhookConfigured`. No forge token appears,
-        only whether one is set. Field meanings are those of the same-named
+        SettingsResponse, plus `webhookConfigured`. No forge token appears.
+        Field meanings are those of the same-named
         SettingsResponse properties.
       required:
         [
-          githubTokenSet,
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
@@ -7447,8 +7494,6 @@ components:
           timezone,
         ]
       properties:
-        githubTokenSet:
-          type: boolean
         githubAppConfigured:
           type: boolean
         githubAppInstalled:
@@ -7529,16 +7574,11 @@ components:
       type: object
       description: |
         Changes the signed-in user's saved GitHub/Forgejo configuration. A
-        property left out keeps what is saved, and an empty value clears it,
-        except a blank `githubToken`, which keeps the saved token.
-        `githubToken` only posts comments for a GitHub App connection.
+        property left out keeps what is saved, and an empty value clears it.
         The forges are connected with OAuth and the GitHub App, not through
         this request.
         Theme isn't settable here at all — see PUT /api/v1/settings/theme.
       properties:
-        githubToken:
-          type: [string, "null"]
-          maxLength: 512
         forgejoUrl:
           type: [string, "null"]
           maxLength: 2048
@@ -10201,8 +10241,8 @@ components:
     NeedsYouEvent:
       description: |
         The `data` of a `needsYou` event on the dashboard stream: the secret
-        scanning alerts are worth reading again. It is empty, so the stream
-        holds nothing about any alert.
+        scanning alerts and the vulnerability reports are worth reading again.
+        It is empty, so the stream holds nothing about any of them.
       type: object
       additionalProperties: false
 
@@ -10673,7 +10713,7 @@ components:
             What this forge's credential can't do, whether or not a pull
             request is on the board. `dependabot_unavailable` is listed when a
             "@dependabot" comment sent through the credential would be refused
-            (a GitHub App with no saved token and no usable linked account), with the same
+            (a GitHub App with no usable linked account), with the same
             `message` as the block on a Dependabot pull request's `bot_rebase`
             and `bot_recreate`. Each host carries its own, and it reflects
             the credential, not whether the forge answered. Omitted when
@@ -12379,7 +12419,7 @@ components:
                 the pull request's state. `dependabot_unavailable` is on
                 a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
                 credential can't send Dependabot commands (a GitHub App with no
-                saved token and no usable linked account), and `rerun_unsupported` is on
+                usable linked account), and `rerun_unsupported` is on
                 `rerun_checks` when the forge has no rerun route (a Forgejo
                 older than version 17). `message` is the reason to show. A row
                 names its forge kind, not its host, so either is set only when
@@ -13425,6 +13465,43 @@ components:
         url:
           type: string
           description: The alert's page on the forge.
+
+    VulnerabilityReports:
+      type: object
+      required: [reports]
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/VulnerabilityReport"
+
+    VulnerabilityReport:
+      type: object
+      description: |
+        One vulnerability reported privately and not yet answered. It never
+        holds the description.
+      required: [forge, fullName, id, title, createdAt, url]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        id:
+          type: string
+          description: The report's identifier on the forge.
+        title:
+          type: string
+          description: The reporter's own summary. For the signed-in person only.
+        severity:
+          $ref: "#/components/schemas/AdvisorySeverity"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the report was made.
+        url:
+          type: string
+          description: The report's page on the forge.
 
     ApprovalWait:
       type: string

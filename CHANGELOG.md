@@ -1,5 +1,58 @@
 # Changelog
 
+## [23.0.0](https://github.com/alrayyes/forge-dashboard/compare/v22.9.0...v23.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* `githubToken` and `githubTokenSet` are removed from `PUT /api/v1/settings` and the settings response, and the token inputs from the MCP settings tools. A saved GitHub token is erased on first start. Dependabot commands are posted with the linked GitHub account, and stay locked without one.
+
+### Features
+
+* remove the saved GitHub token, the linked account posts Dependabot commands ([#8142](https://github.com/alrayyes/forge-dashboard/issues/8142)) ([6491ad4](https://github.com/alrayyes/forge-dashboard/commit/6491ad43fd0654a1ffca5a4e03fd878a29a621e2))
+
+## [22.9.0](https://github.com/alrayyes/forge-dashboard/compare/v22.8.0...v22.9.0) (2026-12-21)
+
+
+### Features
+
+* **web:** give the phone sheet one scroll area in reading order ([#8148](https://github.com/alrayyes/forge-dashboard/issues/8148)) ([5df136b](https://github.com/alrayyes/forge-dashboard/commit/5df136b3c79c466cf56495c9bfacee6eb3fae514))
+* **web:** leave a saved GitHub App from Settings and warn under its name ([#8147](https://github.com/alrayyes/forge-dashboard/issues/8147)) ([2ad4eea](https://github.com/alrayyes/forge-dashboard/commit/2ad4eea23a7bce560ceaaf8bfa9641636bf45569))
+
+## [22.8.0](https://github.com/alrayyes/forge-dashboard/compare/v22.7.0...v22.8.0) (2026-12-21)
+
+
+### Features
+
+* **web:** show a branch's failed jobs as chips that open the pipeline ([#8120](https://github.com/alrayyes/forge-dashboard/issues/8120)) ([3238715](https://github.com/alrayyes/forge-dashboard/commit/3238715d7afad92d6da02d2c8872c5b8c6b9cb82))
+
+## [22.7.0](https://github.com/alrayyes/forge-dashboard/compare/v22.6.0...v22.7.0) (2026-12-21)
+
+
+### Features
+
+* **web:** lay out the pull request dialog in two columns on wide screens ([#8130](https://github.com/alrayyes/forge-dashboard/issues/8130)) ([1fc6e46](https://github.com/alrayyes/forge-dashboard/commit/1fc6e464ba86ee050df0a2b4a6b873e1ee048af9))
+* **web:** search the Help docs from the Help index ([#8134](https://github.com/alrayyes/forge-dashboard/issues/8134)) ([54d9061](https://github.com/alrayyes/forge-dashboard/commit/54d906144f0e8e939ae6847750df4609538cee46))
+
+## [22.6.0](https://github.com/alrayyes/forge-dashboard/compare/v22.5.0...v22.6.0) (2026-12-21)
+
+
+### Features
+
+* **web:** give the title the room of an emptied author column ([#8133](https://github.com/alrayyes/forge-dashboard/issues/8133)) ([b6eb5d0](https://github.com/alrayyes/forge-dashboard/commit/b6eb5d0d69155ce958bd36420feb91cc9c0492a6))
+
+## [22.5.0](https://github.com/alrayyes/forge-dashboard/compare/v22.4.1...v22.5.0) (2026-12-21)
+
+
+### Features
+
+* **web:** resolve a pull request effective CI in one module ([#8128](https://github.com/alrayyes/forge-dashboard/issues/8128)) ([52b16e5](https://github.com/alrayyes/forge-dashboard/commit/52b16e58e690d58699277d397f141d5d08734e52))
+
+
+### Bug Fixes
+
+* **api:** log a cached-probe miss on the details endpoints as info ([#8129](https://github.com/alrayyes/forge-dashboard/issues/8129)) ([ace7969](https://github.com/alrayyes/forge-dashboard/commit/ace7969f459a49e507e8f2f45cc665a2e551751f))
+
 ## [22.4.1](https://github.com/alrayyes/forge-dashboard/compare/v22.4.0...v22.4.1) (2026-12-21)
 
 

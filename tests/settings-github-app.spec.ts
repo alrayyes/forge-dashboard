@@ -146,8 +146,8 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
 });
 
 // Settings-01 (#5341): with no app the card explains the choices, and the
-// GitHub token sits under its own heading, which says what it is for.
-test('with no app the token sits under "Token for Dependabot commands"', async ({
+// GitHub card has no token field.
+test('with no app the card has no Token for Dependabot commands heading', async ({
   page,
 }) => {
   await answerApp(page, status({ app: null }));
@@ -155,7 +155,7 @@ test('with no app the token sits under "Token for Dependabot commands"', async (
 
   await expect(
     page.getByRole('heading', { name: 'Token for Dependabot commands' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByText(/no GitHub App configured/)).toHaveCount(0);
   await expectNoViolations(page);
 });
@@ -370,6 +370,45 @@ for (const [width, scheme] of [
       appId: 42,
       webhook: true,
     });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await expectNoViolations(page);
+  });
+
+  test(`a saved app can be left for another one, after a confirmation, ${width}px ${scheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/github/app',
+      (route) => route.fulfill({ json: status({ app: saved }) }),
+    );
+    await page.goto('/settings.html#connections');
+
+    const section = page.locator('.github-app');
+    await section.getByRole('button', { name: 'Use a different app' }).click();
+    const box = section.locator('.confirmation');
+    await expect(
+      box.getByRole('heading', {
+        name: 'Use a different app instead of demo-forge-board?',
+      }),
+    ).toBeVisible();
+    await expect(
+      box.getByText(/forgets this app and its secrets/),
+    ).toBeVisible();
+    await expect(box.getByRole('button', { name: 'Continue' })).toBeFocused();
+    await expectNoViolations(page);
+
+    // Past the guard against a double click on the button that opened it.
+    await page.waitForTimeout(600);
+    await box.getByRole('button', { name: 'Continue' }).click();
+    await expect(
+      section.getByRole('heading', { name: 'A different app' }),
+    ).toBeFocused();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -12,7 +12,6 @@ const settings = {
   githubOAuthConfigured: true,
   githubOAuthConnected: true,
   githubLogin: 'octo-demo',
-  githubTokenSet: false,
   githubAppInstalled: false,
   forgejoOAuthConnected: false,
   forgejoUrl: '',
@@ -174,14 +173,6 @@ for (const [name, over] of noListSignedOut) {
       .not.toBeInTheDocument();
   });
 }
-
-test('a saved token does not hide the steps: nothing reads with it', async () => {
-  const screen = await card({ ...signedOut, githubTokenSet: true });
-
-  await expect
-    .element(screen.getByRole('list', { name: 'Setup, step 2 of 3' }))
-    .toBeVisible();
-});
 
 test('a saved installation keeps the plain install link', async () => {
   const screen = await card({ githubAppInstalled: true });

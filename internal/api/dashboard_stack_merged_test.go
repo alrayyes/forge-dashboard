@@ -63,14 +63,14 @@ func TestDashboard_AMergeThroughTheAppCountsInItsStack(t *testing.T) {
 	source := &stackMergeSource{}
 	source.set(stackedRow(1, "main", "a"), stackedRow(2, "a", "b"), stackedRow(3, "b", "c"))
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{source}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	_ = put.Body.Close()
 	require.Equal(t, http.StatusOK, put.StatusCode)
 	require.Eventually(t, func() bool {

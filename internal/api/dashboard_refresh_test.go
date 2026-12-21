@@ -56,7 +56,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth := dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 3}
 
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -66,7 +66,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	srv, service, _ := newTestServerWithSourcesAndService(t, buildSources)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
-	putReq, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"`+secretToken+`"}`))
+	putReq, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://`+secretToken+`.test"}`))
 	require.NoError(t, err)
 	putReq.AddCookie(sessionCookie)
 	putReq.Header.Set("Content-Type", "application/json")
@@ -115,7 +115,7 @@ func TestDashboardRefresh_InsideTheCooldown_AnswersWithRetryAfter(t *testing.T) 
 
 	const secretToken = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	srv, service, _ := newTestServerWithSourcesAndService(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -125,7 +125,7 @@ func TestDashboardRefresh_InsideTheCooldown_AnswersWithRetryAfter(t *testing.T) 
 	const cooldown = time.Minute
 	service.SetForceRefreshCooldown(cooldown)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+secretToken+`"}`, sessionCookie)
+	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+secretToken+`.test"}`, sessionCookie)
 	_ = putResp.Body.Close()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 	waitForFirstRefresh(t, service)

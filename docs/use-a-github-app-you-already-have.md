@@ -28,15 +28,23 @@ board's address. The card says whether the webhook was set. If it couldn't be,
 it offers **Try the webhook again**. Enter the App's details again with the same
 App ID: the sign-in and installations stay.
 
+## Check the App's permissions
+
+When the App has less access on GitHub than the board needs, the card shows a
+warning under its name with the missing permissions. Change them in the App's
+settings on GitHub, accept them where the App is installed, then choose **Check
+again**. The card says what it found. A saved App is asked live. The server's
+own App is checked about once an hour, so it can take that long to clear.
+
 ## Use a different App
 
-When the App comes from the server's variables, the card offers **Use a
-different app**. The board asks first and says what you lose and keep.
+The card offers **Use a different app** next to a saved App and next to the
+server's. The board asks first and says what you lose and keep.
 **Continue** opens the forms to create an App or save one you have. **Cancel**
 or Escape keeps the current App. Once another is saved, it takes over:
 
 - A different App ID removes the GitHub sign-in and installations, so you
-  connect and install again. A saved token stays.
+  connect and install again.
 - The same App ID moves the server's App into the board. The sign-in and
   installations stay.
 

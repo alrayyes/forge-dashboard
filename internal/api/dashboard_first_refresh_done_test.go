@@ -42,7 +42,7 @@ func firstRefreshServer(t *testing.T, src dashboard.Source) (url string, cookie 
 	t.Helper()
 
 	srv, _, _ := newTestServerWithFirstLoadWait(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != firstRefreshToken {
+		if c.ForgejoURL != "https://"+firstRefreshToken+".test" {
 			return nil
 		}
 
@@ -50,7 +50,7 @@ func firstRefreshServer(t *testing.T, src dashboard.Source) (url string, cookie 
 	}, false, 50*time.Millisecond)
 	cookie, _, _ = registerViaRealCeremony(t, srv)
 	apiToken = createAPIToken(t, srv.URL, cookie)
-	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+firstRefreshToken+`"}`, cookie)
+	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+firstRefreshToken+`.test"}`, cookie)
 	_ = put.Body.Close()
 	require.Equal(t, http.StatusOK, put.StatusCode)
 
@@ -191,10 +191,10 @@ func TestDashboard_FirstRefreshDone_StaysTrueAcrossASettingsSaveRebuild(t *testi
 	held := &holdSource{release: make(chan struct{})}
 	t.Cleanup(func() { close(held.release) })
 	srv, _, _ := newTestServerWithFirstLoadWait(t, func(c settingspkg.Credentials) []dashboard.Source {
-		switch c.GitHubToken {
-		case firstRefreshToken:
+		switch c.ForgejoURL {
+		case "https://" + firstRefreshToken + ".test":
 			return []dashboard.Source{&holdSource{release: closedChan(), reachable: true}}
-		case heldToken:
+		case "https://" + heldToken + ".test":
 			return []dashboard.Source{held}
 		}
 
@@ -202,7 +202,7 @@ func TestDashboard_FirstRefreshDone_StaysTrueAcrossASettingsSaveRebuild(t *testi
 	}, false, 50*time.Millisecond)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	save := func(token string) {
-		put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+		put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 		_ = put.Body.Close()
 		require.Equal(t, http.StatusOK, put.StatusCode)
 	}
@@ -230,7 +230,7 @@ func TestDashboard_FirstRefreshDone_AfterARestart_FalseUntilTheWarmedUpRefreshEn
 
 	src := &holdSource{release: make(chan struct{}), reachable: true}
 	srv, service, _ := newTestServerWithFirstLoadWait(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != firstRefreshToken {
+		if c.ForgejoURL != "https://"+firstRefreshToken+".test" {
 			return nil
 		}
 
@@ -238,7 +238,7 @@ func TestDashboard_FirstRefreshDone_AfterARestart_FalseUntilTheWarmedUpRefreshEn
 	}, false, 50*time.Millisecond)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	apiToken := createAPIToken(t, srv.URL, cookie)
-	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+firstRefreshToken+`"}`, cookie)
+	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+firstRefreshToken+`.test"}`, cookie)
 	_ = put.Body.Close()
 	require.Equal(t, http.StatusOK, put.StatusCode)
 

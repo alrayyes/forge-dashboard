@@ -188,6 +188,11 @@ pull request state, so the app needs the server to be reachable.
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: vulnerability reports.** With **`Repository security advisories:
+  Read-only`**, a vulnerability someone reported to you privately and that
+  awaits your answer shows under **Needs you** with its repository, severity
+  and age, never its title or description. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows
@@ -240,6 +245,10 @@ line at startup when it is on, and a warning when the value is neither `on` nor
 `off`, which leaves it off. While it is off, Forgejo rows say the repo was not
 checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
 See [Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
+
+Images in descriptions and comments, and avatars, come from the forge's own
+hosts through the server. The app's Privacy page lists what it stores, seals,
+logs and sends.
 
 ## Documentation
 

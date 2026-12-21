@@ -62,7 +62,7 @@ The sign-in and installations belong to one App ID, which the board records
 every time it applies a change, in the same step. At start-up it compares that
 ID with the App now in effect. When `GITHUB_APP_ID` changed while a sign-in for
 another App is stored, the board forgets what the old App granted, the same as
-a live change, and keeps your Dependabot token, the per-repository
+a live change, and keeps the per-repository
 choices, the webhook token and secret, and your passkeys. Nothing is deleted or
 uninstalled on GitHub.
 
@@ -121,8 +121,7 @@ routes.
 
 In Settings, **Connections**, with no app in effect, the GitHub App section
 explains the two ways to get one, and offers **Create a GitHub App**. The
-Dependabot token sits below it, and the page's own button covers
-that field only, not the App.
+GitHub card says Dependabot commands go out as your linked account.
 
 Choose **My account** or **An organization** (then give its name), decide on
 instant updates (on only when GitHub can reach the board, and the page says why
@@ -214,7 +213,6 @@ same path (**Remove saved app** in the GitHub card) and save it again.
 - If the installation's client can't be built, for example because the private
   key is unreadable, the dashboard falls back to the linked account.
 - With no installation, the linked GitHub account's user token is what reads.
-- Comments are the one exception. With a Dependabot token saved, every comment
-  goes out as the token's user, because Dependabot refuses commands from an App.
-  With no token saved, `@dependabot` commands go out as the linked GitHub
-  account and every other comment goes out as the App.
+- Comments are the one exception. `@dependabot` commands go out as the linked
+  GitHub account, because Dependabot refuses commands from an App, and every
+  other comment goes out as the App.

@@ -29,8 +29,7 @@ func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
 			t.Parallel()
 			store := savedSettings(t)
 			require.NoError(t, store.Set(t.Context(), settings.Credentials{
-				GitHubToken: "gh",
-				ForgejoURL:  "https://git.example.com", ForgejoAccount: "alice",
+				ForgejoURL: "https://git.example.com", ForgejoAccount: "alice",
 			}))
 			require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 42, AccountLogin: "octocat"}))
 			// Signed in through the same store, so only the disconnect can stop

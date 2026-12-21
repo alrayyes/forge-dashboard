@@ -25,7 +25,7 @@ func TestMilestoneIssues_SaysWhoseItemsAreMine(t *testing.T) {
 	}, false, 0)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.Set(t.Context(), settingspkg.Credentials{ForgejoURL: "https://git.example.com", ForgejoAccount: "octocat"}))
-	saved := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, cookie)
+	saved := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, cookie)
 	require.NoError(t, saved.Body.Close())
 	require.Equal(t, http.StatusOK, saved.StatusCode)
 
@@ -68,7 +68,7 @@ func TestDashboard_SaysWhoseItemsAreMine(t *testing.T) {
 		}, false, 0)
 		cookie, _, _ := registerViaRealCeremony(t, srv)
 		require.NoError(t, store.Set(t.Context(), settingspkg.Credentials{ForgejoURL: "https://git.example.com", ForgejoAccount: account}))
-		resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, cookie)
+		resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, cookie)
 		require.NoError(t, resp.Body.Close())
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		require.Eventually(t, func() bool {

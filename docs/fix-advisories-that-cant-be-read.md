@@ -10,8 +10,8 @@ never as zero.
 The dashboard reads alerts with your GitHub App, through an installation or
 your linked account. Set **Dependabot alerts** to **Read-only** in the App's
 permissions. See [Set the GitHub App
-permissions](set-the-github-app-permissions.md). A token saved for Dependabot
-commands reads nothing, so changing its permissions won't help.
+permissions](set-the-github-app-permissions.md). Your linked account's
+Dependabot commands read nothing, so changing them won't help.
 
 On an App that's already installed, GitHub holds a new permission until the
 owner accepts it. Open the installation's page and accept the request, or the

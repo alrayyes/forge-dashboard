@@ -32,15 +32,12 @@
 </script>
 
 <ConnectionsCards
-  bind:githubToken={form.githubToken}
-  bind:githubTokenShown={form.githubTokenShown}
   bind:forgejoUrl={form.forgejoUrl}
   savedSettings={form.savedSettings}
   setupFacts={form.setupFacts}
   setupFactsFailed={form.setupFactsFailed}
   signInReturn={form.signInReturn}
   listedBefore={form.listedBefore}
-  githubTokenSet={form.githubTokenSet}
   skippedAvatarHostList={form.skippedAvatarHostList}
   fieldErrors={form.fieldErrors}
   saving={form.saving}

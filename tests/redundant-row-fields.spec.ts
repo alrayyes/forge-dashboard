@@ -227,6 +227,70 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
   });
 }
 
+// The Activity track narrows to its dates once no row has an author, and the
+// title takes the room (#5882). Several authors, or none picked: as ever.
+const widths = (page: Page) =>
+  page
+    .locator('.row')
+    .first()
+    .evaluate((row) => ({
+      title: (
+        row.querySelector('.title-cell') as HTMLElement
+      ).getBoundingClientRect().width,
+      activity: (
+        row.querySelector('.activity') as HTMLElement
+      ).getBoundingClientRect().width,
+    }));
+
+for (const path of ['/pull-requests.html', '/issues.html']) {
+  for (const width of [800, 1200, 1280]) {
+    test(`${path} at ${width}px: an emptied author column gives its room to the title`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, path, ['github', 'forgejo']);
+      const before = await widths(page);
+
+      await pickOnly(page, 'author', 'github:bob');
+      await expect(authors(page)).toHaveCount(0);
+      const picked = await widths(page);
+      // Under about 1004px of list the Activity cell is not drawn at all.
+      if (width >= 1200) {
+        expect(before.activity).toBeCloseTo(138, 0);
+        expect(picked.activity).toBeCloseTo(112, 0);
+        expect(picked.title - before.title).toBeCloseTo(26, 0);
+      }
+
+      await pickOnly(page, 'author', '');
+      await expect(authors(page)).toHaveCount(3);
+      expect(await widths(page)).toEqual(before);
+    });
+  }
+}
+
+test('an emptied author column causes no sideways scroll at 768px or on a phone, and axe is clean at 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, '/pull-requests.html', ['github', 'forgejo']);
+  await pickOnly(page, 'author', 'github:bob');
+  await expect(authors(page)).toHaveCount(0);
+  const wide = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(wide.violations).toEqual([]);
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
 test('an emptied repo column causes no sideways scroll on a phone', async ({
   page,
 }) => {

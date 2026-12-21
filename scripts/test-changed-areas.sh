@@ -33,7 +33,7 @@ check "prose" "docs/design/README.md"
 check "web image e2e prose" "docs/why-a-repo-has-no-webhook.md"
 check "prose" "styles/Vale/style.yml"
 check "prose" ".github/vale/Dockerfile"
-check "prose" ".github/ltex/Dockerfile"
+check "web prose" ".github/ltex/Dockerfile"
 check "api prose" "docs/api/index.html"
 
 # Go only.
@@ -139,6 +139,20 @@ check "web prose" ".release-please-manifest.json"
 check "web prose" ".github/workflows/lighthouse.yml"
 check "web prose" ".github/workflows/screenshots.yml"
 check "web prose" ".github/workflows/pin-playwright-image.yml"
+
+# Files a job reads that look like prose (#8092). The image build copies the
+# changelog and the notices, the notices are also shipped in the release
+# archives, and unit tests read the rest.
+check "web image e2e prose" "CHANGELOG.md"
+check "web image e2e prose release" "THIRD-PARTY-NOTICES.md"
+check "web prose" "CONTRIBUTING.md"
+check "web prose" ".prettierrc.json"
+check "web prose" ".markdownlint-cli2.yaml"
+check "web prose" "docs/e2e-audit/spec-classes.csv"
+check "web prose" "docs/e2e-audit/classify.py"
+# The image build copies the pictures and the Help docs check reads them.
+check "web image e2e prose" "docs/pictures/row.webp"
+check "web image e2e prose" "docs/pictures/row-dark.webp"
 
 # Files no job reads.
 check "" "openspec/changes/archive/.gitkeep"

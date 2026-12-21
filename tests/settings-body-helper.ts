@@ -3,7 +3,6 @@
 // requires (SettingsResponse, SettingsSummary) filled in one place. The
 // defaults are a user with nothing connected. What a spec states wins.
 export const settingsBody = <T extends object>(over: T) => ({
-  githubTokenSet: false,
   githubAppInstalled: false,
   githubAppConfigured: false,
   forgejoUrl: '',

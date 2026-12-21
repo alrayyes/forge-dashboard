@@ -71,15 +71,6 @@ func (f *overlapFixture) during(t *testing.T, point sqlinterleave.Point, second 
 	require.NoError(t, secondErr)
 }
 
-func (f *overlapFixture) lastBuilt(t *testing.T) settingspkg.Credentials {
-	t.Helper()
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	require.NotEmpty(t, f.built)
-
-	return f.built[len(f.built)-1]
-}
-
 func (f *overlapFixture) saved(t *testing.T) settingspkg.Credentials {
 	t.Helper()
 
@@ -100,8 +91,7 @@ func (f *overlapFixture) put(t *testing.T, path, body string) int {
 
 func overlapSettings() settingspkg.Credentials {
 	return settingspkg.Credentials{
-		GitHubToken: "gh-token",
-		ForgejoURL:  "https://git.example.com", ForgejoAccount: "bob",
+		ForgejoURL: "https://git.example.com", ForgejoAccount: "bob",
 	}
 }
 
@@ -116,7 +106,6 @@ func assertForgeRemoved(t *testing.T, forge string, got settingspkg.Credentials)
 	t.Helper()
 
 	if forge == "github" {
-		assert.Empty(t, got.GitHubToken)
 		assert.Empty(t, got.GitHubAppInstallationIDs)
 
 		return
@@ -154,21 +143,6 @@ func TestOverlap_AThemeOrTimezoneSaveBringsNothingDisconnectedBack(t *testing.T)
 			})
 		}
 	}
-}
-
-// A blank token in the form means "keep the saved one", so the saved one is
-// what stands when the write happens, not what stood when the request came in.
-func TestOverlap_ASettingsSaveBringsNoDisconnectedTokenBack(t *testing.T) {
-	t.Parallel()
-
-	f := newOverlapFixture(t)
-	require.NoError(t, f.store.Set(t.Context(), overlapSettings()))
-
-	f.during(t, sqlinterleave.BeforeSettingsWrite, f.disconnectForge("github"), func() {
-		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"forgejoUrl":"https://git.example.com"}`))
-	})
-
-	assert.Empty(t, f.saved(t).GitHubToken)
 }
 
 func TestOverlap_ASettingsSaveLeavesTheThemeAndTimezoneAlone(t *testing.T) {
@@ -217,9 +191,7 @@ func TestOverlap_AForgejoSignInUndoesNothingSavedMeanwhile(t *testing.T) {
 	t.Parallel()
 
 	f := newOverlapFixture(t)
-	require.NoError(t, f.store.Set(t.Context(), settingspkg.Credentials{
-		GitHubToken: "gh-token",
-	}))
+	require.NoError(t, f.store.Set(t.Context(), settingspkg.Credentials{ForgejoURL: "https://git.example.com"}))
 	query := "code=good-code&state=" + url.QueryEscape(f.begin(t))
 
 	f.during(t, sqlinterleave.BeforeSettingsWrite, func(ctx context.Context) error {
@@ -237,19 +209,4 @@ func TestOverlap_AForgejoSignInUndoesNothingSavedMeanwhile(t *testing.T) {
 	assert.Equal(t, f.forge.server.URL, got.ForgejoURL)
 	assert.Equal(t, "alice", got.ForgejoAccount)
 	assert.Equal(t, 1, f.storedRows(t), "the link's token pair")
-}
-
-// A disconnect that lands once the save is written, but before the save has
-// rebuilt the sources, must not be undone in what is being read.
-func TestOverlap_ASettingsSaveRunsNoSourceFromARemovedToken(t *testing.T) {
-	t.Parallel()
-
-	f := newOverlapFixture(t)
-	require.NoError(t, f.store.Set(t.Context(), overlapSettings()))
-
-	f.during(t, sqlinterleave.AfterCommit, f.disconnectForge("github"), func() {
-		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"forgejoUrl":"https://other.example.com"}`))
-	})
-
-	assert.Empty(t, f.lastBuilt(t).GitHubToken)
 }

@@ -243,7 +243,7 @@ describe('loadRunLog', () => {
       respond(403, { error: 'raw 403 body' }),
     )) as Extract<LogResult, { ok: false }>;
     expect(got.ok).toBe(false);
-    expect(got.message).toBe("The saved GitHub token can't read this output.");
+    expect(got.message).toBe("The GitHub credential can't read this output.");
     expect(got.kind).toBe('forbidden');
     expect(got.message).not.toContain('raw 403 body');
   });
@@ -413,7 +413,7 @@ describe('logToCopy', () => {
 
     expect(got.text).toBe('tail');
     expect(got.kind).toBe('excerpt');
-    expect(got.why).toBe("The saved GitHub token can't read this output.");
+    expect(got.why).toBe("The GitHub credential can't read this output.");
   });
 
   test('asks for a new sign-in on a 401, with nothing to copy', async () => {

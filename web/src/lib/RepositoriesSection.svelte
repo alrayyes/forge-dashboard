@@ -432,12 +432,12 @@
   });
 
   // Dependabot ignores a GitHub App, so the switch can't work on a repo whose
-  // forge has neither a linked account nor a personal access token. The server
+  // forge has no linked account. The server
   // lists it under `blocks` on that forge's entry, so it holds with no
   // Dependabot pull request on the board.
   function rebaseBotsLock(repo: Repo): string | null {
     return dependabotBlockedForForge(forges, repo.forge) !== undefined
-      ? appConnectionCopy(repo.forge).dependabotNeedsToken
+      ? appConnectionCopy(repo.forge).dependabotNeedsAccount
       : null;
   }
 

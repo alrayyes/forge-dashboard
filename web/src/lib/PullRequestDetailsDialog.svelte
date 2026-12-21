@@ -97,11 +97,13 @@
     DetailsComments,
     DetailsDescription,
     DetailsHeader,
+    DetailsStatusPill,
     ImageViewer,
     imageOpener,
     STATE_WORDS,
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { forgeLabelOf } from "#lib/forges.js";
@@ -230,8 +232,21 @@
     trackedRepo?: (forge: string, repo: string) => boolean;
   } = $props();
 
+  // Two columns on a wide, tall window (#6179). The state pill moves into the
+  // right column, so it is drawn in one place only. Keep the query in step
+  // with the one in the style block.
+  const wide = new MediaQuery("(width >= 900px) and (min-height: 501px)");
+
+  // The phone sheet (#6180): one scroll area holds the note, the description,
+  // Related and the Automation card. Keep the query in step with the sheet's
+  // in the style block.
+  const sheet = new MediaQuery("(width <= 760px), (max-height: 500px)");
+
   let dialogEl = $state<HTMLDialogElement>();
   let bodyEl = $state<HTMLElement>();
+  let scrollEl = $state<HTMLElement>();
+  // What scrolls the description: the sheet's one scroll area, else the body.
+  const scroller = () => (sheet.current ? scrollEl : bodyEl);
   // These three hosts exist from the start so the page can fill them in the
   // same tick it opens the dialog, and move focus into them at once.
   let statusHost = $state<HTMLElement>();
@@ -265,6 +280,8 @@
   // Bumped on every open and every close: a slow answer for a closed dialog,
   // or for another pull request, never lands.
   let token = 0;
+
+  const statusHeadingId = $props.id();
 
   const forgeId = $derived(target?.forge ?? "");
   const forgeLabel = $derived(target ? forgeLabelOf(target.forge) : "");
@@ -566,11 +583,12 @@
     const aim = landing;
     if (!aim) return;
     await tick();
-    if (landing !== aim || !bodyEl) return;
+    const scrolls = scroller();
+    if (landing !== aim || !bodyEl || !scrolls) return;
     const at = document.activeElement;
     const moved =
       (at !== aim.held && at !== dialogEl && at !== document.body) ||
-      bodyEl.scrollTop !== aim.top ||
+      scrolls.scrollTop !== aim.top ||
       dialogEl?.scrollTop !== aim.dialogTop;
     const id = details?.comments.at(-1)?.id;
     if (!moved && id !== undefined && id !== landedId) {
@@ -583,9 +601,9 @@
       // The body scrolls to the comment: scrollIntoView on the comment would
       // move the dialog further than needed. No motion to reduce.
       if (newest) {
-        bodyEl.scrollTop +=
+        scrolls.scrollTop +=
           newest.getBoundingClientRect().top -
-          bodyEl.getBoundingClientRect().top -
+          scrolls.getBoundingClientRect().top -
           8;
         // A tall header can leave the body past the edge of a short dialog
         // (#5018). Then the dialog scrolls too, only as far as shows the
@@ -593,7 +611,7 @@
         bodyEl.scrollIntoView({ block: "nearest" });
       }
       aim.held = newest;
-      aim.top = bodyEl.scrollTop;
+      aim.top = scrolls.scrollTop;
       aim.dialogTop = dialogEl?.scrollTop ?? 0;
     }
     if (moved || settled) landing = null;
@@ -666,6 +684,7 @@
     if (fromTop) {
       if (dialogEl) dialogEl.scrollTop = 0;
       if (bodyEl) bodyEl.scrollTop = 0;
+      if (scrollEl) scrollEl.scrollTop = 0;
     }
     if (atNewestComment) {
       // Where showModal put focus: the reader hasn't moved from there yet.
@@ -1063,7 +1082,7 @@
   // on the content that arrived, not the skeleton before it.
   $effect(() => {
     void [target, phase, details, html];
-    const el = bodyEl;
+    const el = scroller();
     if (!el) return;
     return syncScrollRegion(el, {
       label: "Description",
@@ -1207,6 +1226,7 @@
       {mergedGlyph}
       {stateMenu}
       {actionsMenu}
+      statusInHeader={!wide.current}
       onClose={() => dialogEl?.close()}
     />
   {/if}
@@ -1220,127 +1240,150 @@
     bind:this={liveHost}
   ></div>
 
-  {#if target?.status?.related}
-    <RelatedBand band={target.status.related} />
-  {:else if foundRelated}
-    <RelatedBand band={foundRelated} />
-  {/if}
+  <!-- The right column on two columns, and above the description on one. -->
+  <!-- Plain on one or two columns; the sheet's one scroll area on a phone. -->
+  <div class="details-scroll" bind:this={scrollEl}>
+    <div class="details-side-top">
+      {#if wide.current && target && (stateMenu || target.status?.state || stateWord !== null)}
+        <section
+          class="details-status-section"
+          aria-labelledby={statusHeadingId}
+        >
+          <h3 id={statusHeadingId}>Status</h3>
+          <DetailsStatusPill
+            chip={target.status?.state}
+            {stateWord}
+            {stateMenu}
+            {mergedGlyph}
+          />
+        </section>
+      {/if}
 
-  {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
-    <AutoMergeButton {offer} />
-  {/snippet}
+      {#if target?.status?.related}
+        <RelatedBand band={target.status.related} />
+      {:else if foundRelated}
+        <RelatedBand band={foundRelated} />
+      {/if}
 
-  <AutomationCard
-    bind:this={automationCard}
-    {autoMerge}
-    {autoMergeSwitch}
-    hasUpdate={hasAutoUpdate}
-  />
+      {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
+        <AutoMergeButton {offer} />
+      {/snippet}
 
-  <!-- What the pull request is waiting on or blocked by, in words. -->
-  <div class="details-status-block" bind:this={statusHost} hidden></div>
+      <AutomationCard
+        bind:this={automationCard}
+        {autoMerge}
+        {autoMergeSwitch}
+        hasUpdate={hasAutoUpdate}
+      />
 
-  <!-- A failed action, a note at the top with the status, so the footer holds
+      <!-- What the pull request is waiting on or blocked by, in words. -->
+      <div class="details-status-block" bind:this={statusHost} hidden></div>
+
+      <!-- A failed action, a note at the top with the status, so the footer holds
        only its one button (#7283). -->
-  <div class="details-feedback" bind:this={feedbackHost} hidden></div>
-
-  {#if target}
-    <div class="details-body" bind:this={bodyEl}>
-      <div class="details-body-fill">
-        {#if phase === "loading"}
-          <div class="details-skeleton" role="status">
-            {#if updating}
-              <span class="details-updating">{UPDATING_MESSAGE}</span>
-            {:else}
-              <span class="visually-hidden">Loading details</span>
-            {/if}
-            <span class="skeleton-line"></span>
-            <span class="skeleton-line short"></span>
-            <span class="skeleton-line"></span>
-          </div>
-        {:else if phase === "error"}
-          <div class="details-error" role="alert">
-            <p>{errorMessage}</p>
-            {#snippet retryButton()}
-              <button type="button" class="details-retry" onclick={retry}>
-                Try again
-              </button>
-            {/snippet}
-            <LoadFailureActions
-              failure={{
-                error: errorMessage,
-                forge: forgeLabel,
-                repository: target.repo,
-                pullRequest:
-                  target.subject === "release" || target.subject === "issue"
-                    ? undefined
-                    : target.number,
-              }}
-              retry={retryButton}
-            />
-          </div>
-        {:else if details}
-          {#if releaseNotes}
-            <DetailsDescription
-              heading="Release notes"
-              emptyNote="No release notes."
-              scope="notes"
-              body={releaseNotes}
-              html={html.notes}
-              collapsed={false}
-              {forgeLabel}
-              bind:shown={shownReaction}
-            />
-          {:else}
-            <DetailsDescription
-              heading="Description"
-              emptyNote="No description."
-              scope="description"
-              body={details.description}
-              html={html.description}
-              collapsed={isBot}
-              {forgeLabel}
-              bind:shown={shownReaction}
-            />
-          {/if}
-
-          {#if !releaseTarget}
-            <DetailsComments
-              comments={details.comments}
-              commentCount={details.commentCount}
-              commentsTruncated={details.commentsTruncated}
-              {html}
-              {forgeId}
-              {forgeLabel}
-              url={target.url}
-              {landedId}
-              {lineNote}
-              read={commentsRead}
-              bind:brokenAvatars
-              bind:shown={shownReaction}
-            />
-          {/if}
-          <!-- After the content, so a failed refresh moves nothing the reader sees. -->
-          {#if older}
-            <p class="details-note details-older" role="status">{older}</p>
-          {:else if keptCopy}
-            <p
-              class="details-note details-kept"
-              role="status"
-              data-testid="details-kept"
-            >
-              Showing the copy kept earlier. Reading the latest.
-            </p>
-          {/if}
-        {/if}
-      </div>
+      <div class="details-feedback" bind:this={feedbackHost} hidden></div>
     </div>
-  {/if}
 
-  <div class="details-option" bind:this={optionHost} hidden></div>
+    {#if target}
+      <div class="details-body" bind:this={bodyEl}>
+        <div class="details-body-fill">
+          {#if phase === "loading"}
+            <div class="details-skeleton" role="status">
+              {#if updating}
+                <span class="details-updating">{UPDATING_MESSAGE}</span>
+              {:else}
+                <span class="visually-hidden">Loading details</span>
+              {/if}
+              <span class="skeleton-line"></span>
+              <span class="skeleton-line short"></span>
+              <span class="skeleton-line"></span>
+            </div>
+          {:else if phase === "error"}
+            <div class="details-error" role="alert">
+              <p>{errorMessage}</p>
+              {#snippet retryButton()}
+                <button type="button" class="details-retry" onclick={retry}>
+                  Try again
+                </button>
+              {/snippet}
+              <LoadFailureActions
+                failure={{
+                  error: errorMessage,
+                  forge: forgeLabel,
+                  repository: target.repo,
+                  pullRequest:
+                    target.subject === "release" || target.subject === "issue"
+                      ? undefined
+                      : target.number,
+                }}
+                retry={retryButton}
+              />
+            </div>
+          {:else if details}
+            {#if releaseNotes}
+              <DetailsDescription
+                heading="Release notes"
+                emptyNote="No release notes."
+                scope="notes"
+                body={releaseNotes}
+                html={html.notes}
+                collapsed={false}
+                {forgeLabel}
+                bind:shown={shownReaction}
+              />
+            {:else}
+              <DetailsDescription
+                heading="Description"
+                emptyNote="No description."
+                scope="description"
+                body={details.description}
+                html={html.description}
+                collapsed={isBot}
+                {forgeLabel}
+                bind:shown={shownReaction}
+              />
+            {/if}
 
-  <div class="details-footer">
-    <div class="details-actions" bind:this={actionsHost}></div>
+            {#if !releaseTarget}
+              <DetailsComments
+                comments={details.comments}
+                commentCount={details.commentCount}
+                commentsTruncated={details.commentsTruncated}
+                {html}
+                {forgeId}
+                {forgeLabel}
+                url={target.url}
+                {landedId}
+                {lineNote}
+                read={commentsRead}
+                bind:brokenAvatars
+                bind:shown={shownReaction}
+              />
+            {/if}
+            <!-- After the content, so a failed refresh moves nothing the reader sees. -->
+            {#if older}
+              <p class="details-note details-older" role="status">{older}</p>
+            {:else if keptCopy}
+              <p
+                class="details-note details-kept"
+                role="status"
+                data-testid="details-kept"
+              >
+                Showing the copy kept earlier. Reading the latest.
+              </p>
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/if}
+  </div>
+
+  <div class="details-side-bottom">
+    <div class="details-option" bind:this={optionHost} hidden></div>
+
+    <div class="details-footer">
+      <div class="details-actions" bind:this={actionsHost}></div>
+    </div>
   </div>
 </dialog>
 
@@ -1405,6 +1448,11 @@
   .details-body-fill {
     min-height: min(360px, 40vh);
     min-height: min(360px, 40dvh);
+  }
+  /* Nothing of its own off the phone: the parts take their places in the
+     dialog. The sheet below makes it the one scroll area. */
+  .details-scroll {
+    display: contents;
   }
   .details-body:focus-visible {
     outline-offset: -2px;
@@ -1474,7 +1522,8 @@
   .details-footer:has(.details-actions:empty) {
     display: none;
   }
-  /* The status block sits under the header, outside the scrolling body. */
+  /* The status block sits under the header; on the phone sheet it is the
+     first thing in the one scroll area. */
   .details-status-block {
     flex: none;
     padding: 10px 18px 0;
@@ -1519,7 +1568,8 @@
      readable height and the dialog, which scrolls, takes the rest, so the
      footer actions stay reachable by scrolling (#3271). */
   @media (max-height: 500px) {
-    .details-body {
+    .details-body,
+    .details-scroll {
       min-height: 150px;
     }
     .details-footer {
@@ -1548,10 +1598,113 @@
     .details-body-fill {
       min-height: 0;
     }
+    /* One scroll area between the header and the bottom bar (#6180). Its
+       order: the note or failure first, then the description and comments,
+       then Related, then the Automation card. The parts keep their own place
+       in the markup, which the two columns above 900px need. */
+    .details-scroll {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overflow-anchor: auto;
+    }
+    .details-scroll > .details-body {
+      order: 2;
+      flex: none;
+      overflow: visible;
+    }
+    .details-side-top > .details-status-block,
+    .details-side-top > .details-feedback {
+      order: 1;
+    }
+    /* A long failure grows the one scroll area; it gets no scroll of its own. */
+    .details-feedback {
+      max-height: none;
+      overflow: visible;
+    }
+    .details-side-top > :global(.related-band) {
+      order: 3;
+    }
+    .details-side-top > :global(.details-automation) {
+      order: 4;
+    }
     /* A sticky footer: the actions at the bottom where a thumb reaches. */
     .details-footer {
       padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
+  }
+
+  /* Two columns on a wide, tall window (#6179): the description and comments
+     on the left, a 340px column on the right that scrolls on its own and ends
+     in the footer, so the primary action stays in reach. Below 900px, or on a
+     window under 501px tall, nothing changes. The same query is in the script;
+     the wrappers cost nothing on one column. */
+  .details-side-top,
+  .details-side-bottom {
+    display: contents;
+  }
+  @media (width >= 900px) and (min-height: 501px) {
+    .details-dialog {
+      width: min(1060px, 94vw);
+    }
+    .details-dialog[open] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "header header"
+        "body top"
+        "body bottom";
+    }
+    .details-dialog > :global(.details-header) {
+      grid-area: header;
+    }
+    .details-body {
+      grid-area: body;
+    }
+    .details-side-top,
+    .details-side-bottom {
+      display: block;
+      min-width: 0;
+      background: var(--surface-sunken);
+      border-left: 1px solid var(--border);
+    }
+    .details-side-top {
+      grid-area: top;
+      min-height: 0;
+      overflow-y: auto;
+      padding-bottom: 14px;
+    }
+    .details-side-bottom {
+      grid-area: bottom;
+    }
+    .details-footer {
+      background: transparent;
+    }
+    /* The band is the column's own, not a strip of its own. */
+    .details-side-top > :global(.related-band) {
+      background: transparent;
+    }
+    /* Prose keeps the markdown's own cap of 65ch, which is under the 75ch
+       the ticket allows and holds a line to 80 characters or fewer. */
+    .details-body :global(.markdown) {
+      font-size: 0.90625rem;
+    }
+  }
+  .details-status-section {
+    padding: 14px 18px 4px;
+  }
+  .details-status-section h3 {
+    margin: 0 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
   }
   @media (width <= 480px) {
     .details-footer {

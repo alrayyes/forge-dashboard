@@ -81,7 +81,7 @@
     />
     <span id="story-lock" class="sr-only">
       Dependabot ignores commands from a GitHub App. Connect your GitHub account
-      or save a personal access token.
+      in Settings to send them as you.
     </span>
   </div>
 {/snippet}

@@ -84,6 +84,7 @@
   import StatusPills from "#lib/StatusPills.svelte";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
+  import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -162,8 +163,10 @@
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
     createSecretAlerts,
+    createVulnerabilityReports,
     NeedsYou,
     type SecretAlert,
+    type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
@@ -181,6 +184,14 @@
   const readSecretAlerts = createSecretAlerts(
     (alerts) => (secretAlerts = alerts),
   );
+  let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
+  const readVulnerabilityReports = createVulnerabilityReports(
+    (reports) => (vulnerabilityReports = reports),
+  );
+  const readNeedsYou = () => {
+    readSecretAlerts();
+    readVulnerabilityReports();
+  };
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -506,7 +517,7 @@
     });
   });
 
-  function openPipeline(b: MainBranch, opener: HTMLElement) {
+  function openPipeline(b: MainBranch, opener: HTMLElement, job?: string) {
     openRow = b;
     // Any other hold goes before the dialog watches; this row's own hold hands
     // over what it read and goes once the dialog has its watch.
@@ -558,6 +569,7 @@
         return wrap;
       },
       warm,
+      job,
       opener,
       onClose: () => {
         leftList(opener);
@@ -904,12 +916,6 @@
     (dashboardRead.data?.pullRequests ?? []) as UnreleasedPull[],
   );
 
-  function failingNames(b: MainBranch): string {
-    const names = b.failingJobs.slice(0, 2).join(", ");
-    const more = b.failingJobs.length - 2;
-    return more > 0 ? `${names} +${more} more` : names;
-  }
-
   // The forge redirects an issue address to the pull request that has the
   // number, so one address does for both.
   function itemUrl(b: MainBranch, number: number): string | null {
@@ -1094,17 +1100,17 @@
       loading = false;
     }
     load(!heldRows);
-    readSecretAlerts();
+    readNeedsYou();
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
-      readSecretAlerts();
+      readNeedsYou();
     };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: catchUp,
       onUp: catchUp,
-      onNeedsYou: readSecretAlerts,
+      onNeedsYou: readNeedsYou,
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -1676,7 +1682,11 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
-  <NeedsYou alerts={secretAlerts} ago={relativeTime} />
+  <NeedsYou
+    alerts={secretAlerts}
+    reports={vulnerabilityReports}
+    ago={relativeTime}
+  />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
   {/if}
@@ -1768,7 +1778,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
@@ -2138,7 +2148,12 @@
                     </span>{" "}{@render commitLine(b, b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <p class="mb-failing">Failing: {failingNames(b)}</p>
+                  <div class="mb-failing">
+                    <FailedJobChips
+                      jobs={b.failingJobs}
+                      onopen={(button, job) => openPipeline(b, button, job)}
+                    />
+                  </div>
                 {/if}
                 {#if b.status === "none"}
                   <p class="mb-none">{noRunText(b)}{@render repoFigures(b)}</p>

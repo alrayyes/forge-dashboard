@@ -3,7 +3,9 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { transform } from 'lightningcss';
 import { defineConfig, type Plugin } from 'vite';
+import { docsIndex } from './src/lib/help/docs.ts';
 import { SHIPPED_DOCS } from './src/lib/help/docs-list.ts';
+import { searchRecords } from './src/lib/help/search.ts';
 
 // style.css is the app's one global stylesheet, linked from app.html at a
 // fixed URL ahead of every page's own <style> (ten pages inject theirs from
@@ -38,10 +40,25 @@ function minifiedStyleCss(): Plugin {
 function helpDocs(): Plugin {
   const all = 'virtual:help-docs';
   const one = 'virtual:help-doc/';
+  // The search records of every listed doc, made here from the same docs list,
+  // so a doc added to it is searchable with nothing else changed (#6855).
+  const search = 'virtual:help-search';
   return {
     name: 'help-docs',
-    resolveId: (id) => (id === all || id.startsWith(one) ? `\0${id}` : null),
-    load(resolved) {
+    resolveId: (id) =>
+      id === all || id === search || id.startsWith(one) ? `\0${id}` : null,
+    async load(resolved) {
+      if (resolved === `\0${search}`) {
+        const sources = Object.fromEntries(
+          SHIPPED_DOCS.map(({ slug }) => {
+            const file = new URL(`../docs/${slug}.md`, import.meta.url);
+            this.addWatchFile(file.pathname);
+            return [slug, readFileSync(file, 'utf8')];
+          }),
+        );
+        const records = searchRecords(await docsIndex(sources));
+        return `export default ${JSON.stringify(records)};`;
+      }
       if (resolved === `\0${all}`) {
         const entries = SHIPPED_DOCS.map(
           ({ slug }) =>

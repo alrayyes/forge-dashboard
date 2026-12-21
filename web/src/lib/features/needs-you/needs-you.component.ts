@@ -2,7 +2,11 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { NeedsYou, type SecretAlert } from './index.js';
+import {
+  NeedsYou,
+  type SecretAlert,
+  type VulnerabilityReport,
+} from './index.js';
 
 // The card above the default branches that lists what needs the person.
 
@@ -22,10 +26,27 @@ const alert = (
   ...over,
 });
 
-function draw(alerts: SecretAlert[]) {
+const report = (
+  id: string,
+  over: Partial<VulnerabilityReport> = {},
+): VulnerabilityReport => ({
+  forge: 'github',
+  fullName: 'acme/widgets',
+  id,
+  title: 'A title only the dialog may show',
+  severity: 'high',
+  createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  url: `https://forge.example/acme/widgets/advisories/${id}`,
+  ...over,
+});
+
+function draw(alerts: SecretAlert[], reports: VulnerabilityReport[] = []) {
   const el = document.body.appendChild(document.createElement('main'));
   mounted.push(
-    mount(NeedsYou, { target: el, props: { alerts, ago: () => '2h ago' } }),
+    mount(NeedsYou, {
+      target: el,
+      props: { alerts, reports, ago: () => '2h ago' },
+    }),
   );
   flushSync();
   return el;
@@ -101,10 +122,61 @@ test('keeps two lines on a phone, with a target a finger can hit', async () => {
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
 });
 
+test('a report line names the repository and severity, never the title', () => {
+  const el = draw([], [report('GHSA-1')]);
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(titles(el)).toEqual(['New vulnerability report for acme/widgets.']);
+  expect(line).toContain('High, waiting for your answer.');
+  expect(line).toContain('2h ago');
+  expect(el.textContent).not.toContain('only the dialog');
+  const show = el.querySelector('a');
+  expect(show?.getAttribute('href')).toBe(
+    'https://forge.example/acme/widgets/advisories/GHSA-1',
+  );
+  expect(show?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Show the vulnerability report in acme/widgets',
+  );
+});
+
+test('a report without a severity says it was reported to you', () => {
+  const el = draw([], [report('GHSA-1', { severity: undefined })]);
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(line).toContain('Reported to you, waiting for your answer.');
+  expect(line).not.toMatch(/critical|high|medium|low/i);
+});
+
+test('a leaked secret comes before a report, and both are counted', () => {
+  const el = draw([alert(1)], [report('GHSA-1')]);
+
+  expect(titles(el)).toEqual([
+    'Leaked secret in acme/repo-1.',
+    'New vulnerability report for acme/widgets.',
+  ]);
+  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Needs you 2',
+  );
+});
+
+test('reports alone draw the card, and fold past three lines', async () => {
+  const el = draw(
+    [],
+    [1, 2, 3, 4].map((n) => report(`GHSA-${n}`)),
+  );
+  expect(titles(el)).toHaveLength(3);
+
+  await page.getByRole('button', { name: 'Show 1 more' }).click();
+  expect(titles(el)).toHaveLength(4);
+});
+
 for (const theme of ['light', 'dark'])
   test(`passes axe in the ${theme} theme`, async () => {
     document.documentElement.setAttribute('data-theme', theme);
-    draw([1, 2, 3, 4].map((n) => alert(n)));
+    draw(
+      [1, 2].map((n) => alert(n)),
+      [report('a'), report('b', { severity: undefined })],
+    );
 
     const found = await axe.run(document.body, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],

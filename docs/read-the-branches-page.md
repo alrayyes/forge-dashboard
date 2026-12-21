@@ -2,7 +2,7 @@
 
 **Branches** is the first item in the navigation and the page you land on. It
 shows the CI status of the default branch of every repository you track, so a
-broken main shows up without opening each repo. A repo you ignore for pull
+broken main shows up at once. A repo you ignore for pull
 requests is left out, navigation count included.
 
 ## What a row shows
@@ -14,7 +14,7 @@ pipeline** note instead, which isn't a button.
 
 Beside the status you get the repo, the branch, the short SHA, the subject and
 author of the newest commit, how long ago the run finished and how long it ran.
-A failed row names its first failing jobs.
+Failing jobs show as chips that open the pipeline.
 
 - A branch whose only trouble is a cancelled run reads **Cancelled**, not
   **Failed**. A real failure beside a cancelled run is **Failed**.

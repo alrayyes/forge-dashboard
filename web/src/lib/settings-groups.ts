@@ -44,7 +44,6 @@ const ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
   'issue-settings': 'behaviour',
   passkeys: 'integrations',
   'api-tokens': 'integrations',
-  'github-token': 'connections',
   'forgejo-url': 'connections',
   'timezone-select': 'display',
 };
@@ -54,6 +53,7 @@ const ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
 const REMOVED_ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
   webhooks: 'integrations',
   'webhook-howto': 'integrations',
+  'github-token': 'connections',
 };
 
 export function groupFromHash(hash: string): {

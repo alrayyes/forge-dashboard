@@ -32,7 +32,9 @@ type advisoryCache struct {
 	// too, so opening the advisories dialog costs no second read.
 	lists advisorycache.Lists
 	// secrets keeps each repo's open secret scanning alerts, in memory only.
-	secrets advisorycache.Cache[secretEntry]
+	secrets advisorycache.Cache[liveEntry[dashboard.SecretAlert]]
+	// reports keeps each repo's reports awaiting triage, in memory only.
+	reports advisorycache.Cache[liveEntry[dashboard.VulnerabilityReport]]
 }
 
 // AdvisoryCache remembers each repo's advisory answer and list. Share one

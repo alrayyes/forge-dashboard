@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveSlug } from '#lib/help/docs-list.js';
 
@@ -101,5 +101,104 @@ describe('the privacy page', () => {
     'request log',
   ])('covers %s', (subject) => {
     expect(page('privacy').toLowerCase()).toContain(subject.toLowerCase());
+  });
+});
+
+// The page is the app's own technical description, so each claim is pinned to
+// what the code does (#8138). The audit lists the code path for every line.
+describe('the privacy page matches what the app does', () => {
+  const text = page('privacy');
+  const source = readFileSync(
+    join(import.meta.dir, 'routes/(app)/privacy/+page.svelte'),
+    'utf8',
+  );
+
+  test('does not say accounts use passkeys only', () => {
+    expect(text).not.toMatch(/Accounts use passkeys/);
+    expect(text).toMatch(/GitHub or Forgejo account/);
+  });
+
+  test('gives the session and theme cookies their lifetimes', () => {
+    expect(text).toContain('It lasts 30 days');
+    expect(text).toMatch(/forge-board-filters\s*\) for a year/);
+    expect(text).toMatch(/forge-board-theme-pending\s+for 60 seconds/);
+  });
+
+  test('names the sign-in attempt cookie and the other cookies', () => {
+    for (const name of [
+      '__Host-fd_login',
+      'forge_dashboard_session',
+      'forge-board-theme',
+      'forge-board-filters',
+    ])
+      expect(text).toContain(name);
+  });
+
+  test('says what is sealed and by what', () => {
+    expect(text).toMatch(
+      /Sealing uses AES-256-GCM with the operator's\s+ENCRYPTION_KEY/,
+    );
+    expect(text).toContain(
+      'The client secret, private key and webhook secret of a GitHub App',
+    );
+  });
+
+  test('says API tokens and MCP use one token and what is recorded', () => {
+    expect(text).toContain('An API token you create is kept only as a hash');
+    expect(text).toContain('The same token signs an MCP client in');
+    expect(text).toContain('never the arguments');
+  });
+
+  test('describes the audit log and the request log with their limits', () => {
+    expect(text).toContain('Audit log');
+    expect(text).toContain('10,000');
+    expect(text).toContain('By default it holds 7 days and 100,000 rows');
+    expect(text).toContain('SERVER_EVENTS_RETENTION');
+  });
+
+  test('says what the database keeps and what stays in memory', () => {
+    expect(text).toContain('the database holds a saved copy of each');
+    expect(text).toContain(
+      'and advisory lists with their titles, stay in memory and go with a restart',
+    );
+    expect(text).toContain("The body of a delivery isn't stored");
+  });
+
+  test('names the operator settings for the outside requests', () => {
+    expect(text).toContain('FEDERATED_AVATARS');
+    expect(text).toContain('OSV_ADVISORIES');
+    expect(text).toContain('api.osv.dev');
+    expect(text).toContain('githubstatus.com');
+  });
+
+  test('says the server also fetches images from the forge', () => {
+    expect(text).toMatch(/embedded in .*descriptions/);
+  });
+
+  test('says what an operator can see', () => {
+    expect(text).toContain(
+      "An operator can read the database, including the two logs above and the cached data, and the server's own log",
+    );
+  });
+
+  test('every link on the page opens something', () => {
+    const hrefs = [...source.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(3);
+    for (const href of hrefs) {
+      expect(href).toStartWith('/');
+      const slug = href.match(/^\/help\/([a-z0-9-]+)$/)?.[1];
+      if (slug) expect(resolveSlug(slug)?.kind).toBe('doc');
+      else
+        expect(
+          existsSync(
+            join(
+              import.meta.dir,
+              'routes/(app)',
+              href.slice(1),
+              '+page.svelte',
+            ),
+          ),
+        ).toBe(true);
+    }
   });
 });

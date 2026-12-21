@@ -51,6 +51,9 @@ const (
 	// FactSecretAlert is a secret scanning alert that changed. No row holds
 	// one, so it only drops the cached read and tells whoever is watching.
 	FactSecretAlert FactKind = "secretAlert"
+	// FactVulnerabilityReport is a privately reported vulnerability that was
+	// reported or published. Like FactSecretAlert, no row holds one.
+	FactVulnerabilityReport FactKind = "vulnerabilityReport"
 	// FactBranchRule is a change to a branch rule.
 	FactBranchRule FactKind = "branchRule"
 	// FactRepository is a change to a repository itself.

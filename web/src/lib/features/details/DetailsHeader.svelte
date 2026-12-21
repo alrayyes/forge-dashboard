@@ -4,7 +4,6 @@
   // drew, who opened it, and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
-  import AttrChip from "#lib/ui/AttrChip.svelte";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import type { Authorship } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -13,8 +12,8 @@
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
   import { titleSegments } from "#lib/title-code.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import { adopt, STATE_WORDS, type Byline } from "./header.js";
-  import StateMenuPill from "./StateMenu.svelte";
+  import { adopt, type Byline } from "./header.js";
+  import DetailsStatusPill from "./DetailsStatusPill.svelte";
   import ActionsMenuButton from "./ActionsMenu.svelte";
   import type { ActionsMenu } from "./actions-menu.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
@@ -30,6 +29,7 @@
     stateMenu,
     actionsMenu = [],
     controls,
+    statusInHeader = true,
     onClose,
   }: {
     target: Authorship & {
@@ -52,6 +52,8 @@
     actionsMenu?: ActionsMenu;
     // The pull request's own settings, beside its status (#6183).
     controls?: Snippet;
+    // False on two columns (#6179): the state pill sits in the right column.
+    statusInHeader?: boolean;
     onClose: () => void;
   } = $props();
 
@@ -97,36 +99,13 @@
     <!-- The status describes the title, so it follows it in the DOM and not
       only on screen (#4405). The filer shares its line when there is room. -->
     <div class="details-meta">
-      {#if stateMenu}
-        <div class="details-status"><StateMenuPill menu={stateMenu} /></div>
-      {/if}
-      {#if target.status?.state}
-        <!-- Hidden under the menu, never removed: its chips are pruned once
-          they leave the page. -->
-        <div
-          class="details-status"
-          hidden={!!stateMenu && !stateMenu.alongside}
-          {@attach adopt(target.status.state)}
-        ></div>
-      {:else if !stateMenu && stateWord !== null}
-        <div class="details-status">
-          <div
-            class="details-state"
-            role={stateWord ? "group" : undefined}
-            aria-label={stateWord ? "Status" : undefined}
-            aria-hidden={stateWord ? undefined : true}
-          >
-            <AttrChip
-              name={stateWord === STATE_WORDS.merged
-                ? "merged-pill"
-                : !stateWord
-                  ? "held"
-                  : undefined}
-              label={stateWord || "Open"}
-              glyph={stateWord === STATE_WORDS.merged ? mergedGlyph : undefined}
-            />
-          </div>
-        </div>
+      {#if statusInHeader}
+        <DetailsStatusPill
+          chip={target.status?.state}
+          {stateWord}
+          {stateMenu}
+          {mergedGlyph}
+        />
       {/if}
       {@render controls?.()}
       {#if byline}
@@ -331,15 +310,6 @@
   .details-close:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
-  }
-  .details-status {
-    margin: 0;
-  }
-  .details-status :global(.details-state) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
   }
   .details-attributes {
     margin-top: 8px;

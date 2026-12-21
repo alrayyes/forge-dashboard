@@ -37,6 +37,9 @@ export type AppView = {
   // The permissions the app has less of than the board needs, optional ones
   // left out. Empty when none, or when they could not be checked.
   missing: MissingPermission[];
+  // The server could check the app's permissions: false for `null`, which is
+  // not the same as none missing.
+  checked: boolean;
   // The installations there is something to say about: each one lacking a
   // permission, or that could not be checked.
   installations: InstallationView[];
@@ -131,6 +134,7 @@ function appOf(raw: unknown): AppView | null {
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
     missing: missingOf(raw.missingPermissions),
+    checked: Array.isArray(raw.missingPermissions),
     installations: installationsOf(raw.installations),
     remove: source === 'saved' ? removeOf(raw.fallback) : null,
   };
@@ -153,6 +157,28 @@ export function missingPermissionLines(app: {
         p.have === 'none' ? 'no' : p.have
       } access`,
   );
+}
+
+// What to announce after Check again: whether the app, and each installation
+// of it, now has what the board needs. Said as a fact, never as a verdict on
+// the app.
+export function recheckNotice(app: {
+  missing: MissingPermission[];
+  checked: boolean;
+  installations: InstallationView[];
+}): string {
+  const checked = 'Checked again.';
+  if (!app.checked) {
+    return `${checked} GitHub could not be asked, so the app's permissions are unknown.`;
+  }
+  if (app.missing.length > 0) {
+    const n = app.missing.length;
+    return `${checked} The app still lacks ${n} permission${n === 1 ? '' : 's'} the board needs.`;
+  }
+  if (app.installations.length > 0) {
+    return `${checked} An installation still lacks a permission the board needs.`;
+  }
+  return `${checked} The app has every permission the board needs.`;
 }
 
 // What to say about the app's webhook, or null when there is nothing to say
@@ -328,7 +354,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
     return {
       heading: `Reset to ${fallback}?`,
       paragraphs: [
-        `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets. A saved token stays.`,
+        `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets.`,
         applies,
         stays,
       ],
@@ -339,7 +365,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
   return {
     heading: app.name ? `Remove ${app.name}?` : 'Remove the saved app?',
     paragraphs: [
-      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to. A saved token stays.`,
+      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to.`,
       applies,
       stays,
     ],
@@ -356,9 +382,26 @@ export function differentAppConfirmation(name: string): Confirmation {
     heading: `Use a different app instead of ${name}?`,
     paragraphs: [
       'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
-      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again. A saved token stays.`,
+      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again.`,
       `To move ${name} itself into Settings, enter it on the next screen. The same App ID keeps your sign-in and installations.`,
       `The server's configuration is not changed, so you can reset to ${name} later. ${name} stays on GitHub.`,
+    ],
+    confirm: 'Continue',
+    busy: 'Continue',
+  };
+}
+
+// What moving off a saved app loses and keeps (#5341). The same App ID, entered
+// on the next screen, is Replace secret or key and keeps the sign-in; a
+// different one ends it (ApplyGitHubApp). There is no server app to go back to
+// in what it says: the saved app is simply forgotten.
+export function differentSavedAppConfirmation(name: string): Confirmation {
+  return {
+    heading: `Use a different app instead of ${name}?`,
+    paragraphs: [
+      'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
+      `When the new app is saved, the board forgets this app and its secrets, and your sign-in and installations for it. You connect and install again.`,
+      `${name} stays on GitHub, installed. Delete it there if you no longer want it.`,
     ],
     confirm: 'Continue',
     busy: 'Continue',

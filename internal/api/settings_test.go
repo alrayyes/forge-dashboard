@@ -59,7 +59,7 @@ func TestSettingsGet_NothingSavedYet_ReturnsAllUnset(t *testing.T) {
 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(resp, &got))
-	assert.False(t, got.GitHubTokenSet)
+	assert.Empty(t, got.ForgejoURL)
 }
 
 func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t *testing.T) {
@@ -69,7 +69,7 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
 	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings",
-		`{"githubToken":"ghp_secret","forgejoUrl":"https://git.example.com"}`,
+		`{"forgejoUrl":"https://git.example.com"}`,
 		sessionCookie)
 	defer func() { _ = putResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
@@ -83,7 +83,6 @@ func TestSettingsPut_ThenGet_RoundTripsNonSecretFieldsAndNeverReturnsTheToken(t 
 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(getResp, &got))
-	assert.True(t, got.GitHubTokenSet)
 	assert.Equal(t, "https://git.example.com", got.ForgejoURL)
 }
 
@@ -472,7 +471,7 @@ func TestSettingsPut_BlankTokenField_KeepsThePreviouslySavedToken(t *testing.T) 
 	srv := newTestServer(t)
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 
-	first := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"ghp_original","renovateRebaseLabel":"ryan"}`, sessionCookie)
+	first := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://ghp_original.test","renovateRebaseLabel":"ryan"}`, sessionCookie)
 	_ = first.Body.Close()
 	require.Equal(t, http.StatusOK, first.StatusCode)
 
@@ -485,7 +484,7 @@ func TestSettingsPut_BlankTokenField_KeepsThePreviouslySavedToken(t *testing.T) 
 
 	var got api.SettingsResponse
 	require.NoError(t, readJSON(second, &got))
-	assert.True(t, got.GitHubTokenSet, "the token saved in the first request should survive a second request that didn't resend it")
+	assert.Equal(t, "https://ghp_original.test", got.ForgejoURL, "the address saved in the first request should survive a second request that didn't resend it")
 	assert.Equal(t, "ryan-renamed", got.RenovateRebaseLabel)
 }
 
