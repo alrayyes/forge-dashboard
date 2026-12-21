@@ -96,8 +96,8 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 // token: whoever holds it can post deliveries as that connection.
 var webhookPathPrefixes = []string{"/api/webhooks/github/", "/api/webhooks/forgejo/"}
 
-// webhookTokenPlaceholder stands in for the token segment in a log line.
-const webhookTokenPlaceholder = "{webhookToken}"
+// maskedWebhookSegment stands in for the token segment in a log line.
+const maskedWebhookSegment = "{webhookToken}"
 
 // isWebhookPath reports whether path is under a webhook route.
 func isWebhookPath(path string) bool {
@@ -117,7 +117,7 @@ func isWebhookPath(path string) bool {
 func loggedPath(path string) string {
 	for _, prefix := range webhookPathPrefixes {
 		if strings.HasPrefix(path, prefix) {
-			return prefix + webhookTokenPlaceholder
+			return prefix + maskedWebhookSegment
 		}
 	}
 

@@ -8,10 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/alrayyes/forge-dashboard/internal/api"
 )
 
 // A webhook's URL carries its per-connection token, so no log line may carry
