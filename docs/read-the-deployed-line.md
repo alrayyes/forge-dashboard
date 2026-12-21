@@ -1,0 +1,24 @@
+# Read the Deployed line
+
+A GitHub repo on the Branches page shows where it is deployed. The **Deployed**
+line lists each environment, the tag or commit it runs and how long ago it went
+out, for example "production v2.4.1 2 d ago".
+
+## A failed deploy
+
+A failed deploy shows in the failure colour: "production v1.12.1 failed 20 min
+ago, still on v1.12.0". The version after "still on" is what's live. **Open
+run** goes to the deployment's log. The row keeps its status colour, since the
+branch itself didn't fail.
+
+## Many environments
+
+The line names two environments and counts the rest, as "and 2 more". A failed
+one always shows.
+
+## When nothing shows
+
+A repo with no deployments has no line. So does one the dashboard can't read.
+Reading deployments needs the optional **Deployments** permission on the GitHub
+App (see [Set the GitHub App's permissions](set-the-github-app-permissions.md)).
+Answers are kept for five minutes, so a new deploy can take that long to appear.

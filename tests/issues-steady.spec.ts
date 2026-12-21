@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { settleAnimations } from './settle-animations-helper';
 import { settle } from './settle-helper';
 
 // The issues page holds its list steady during a refresh. A snapshot that
@@ -11,6 +12,9 @@ import { settle } from './settle-helper';
 // modal is open or updates are paused, then lands by itself; a row whose own
 // content changed updates in place; a snapshot with no change renders
 // nothing.
+
+// The row cue lasts 2s (DURATION.rowCue), so the default 2s cap is too tight.
+const CUE_SETTLE_CAP_MS = 5_000;
 
 interface MockIssue {
   forge: string;
@@ -245,6 +249,9 @@ test.describe('steady issues refresh', () => {
     await expect(page.locator('#issue-rows')).toContainText('Issue 1 again');
     await expect(bar(page)).toHaveText('List updated: 1 added');
     await expect(bar(page)).toHaveAttribute('role', 'status');
+    // The landed row carries a 2s cue, held at its tinted start under reduced
+    // motion (steps(1)); a scan inside it reads the blended colour (#8169).
+    expect(await settleAnimations(page, CUE_SETTLE_CAP_MS)).toEqual([]);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

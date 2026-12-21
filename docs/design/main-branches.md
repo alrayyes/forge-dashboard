@@ -272,6 +272,24 @@ The **Release** group (**Any** and **Unreleased work**) works like the
 Advisories group. It's always drawn, and **Unreleased work** is disabled while
 no row would show under it.
 
+### Deployed
+
+`deployments` on a branch holds the newest finished deployment of each
+environment: its state (`success` or `failed`), the tag when a tag was
+deployed, the short commit, when it finished and a link to the log. A failed one
+also carries `live`, the earlier successful deployment, so the row can say what
+is still running. Environments are ordered failed first, then by name, and
+capped at ten. Pending, queued and in-progress deployments are skipped.
+
+GitHub only. It is read with one batched GraphQL query per refresh, kept for
+five minutes per repo, so a refresh with nothing stale makes no request. It is
+a query of its own, not part of the repos query, because a repo without the
+permission to read deployments would otherwise fail the whole read. A refusal is
+remembered for an hour and the row shows nothing meanwhile. The cache is in
+memory. A log link that isn't a web address is dropped.
+
+The page shows two environments and "and N more"; a failed one is always shown.
+
 ### Advisories filter
 
 An advisories group (**Any**, **Has advisories**, **No advisories** and

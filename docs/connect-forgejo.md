@@ -13,8 +13,9 @@ your instance and a linked account.
 Where the deployment has its own Forgejo client, leave the Client ID empty. The
 access token renews itself and is stored encrypted.
 
-While an account is connected, **Instance URL** is read-only. Disconnect to use
-another instance, or sign in to another instance to move the link there, as
+While an account is connected, the **Instance URL** field is hidden and the card
+names the host in "Connected as". Disconnect to bring it back and use another
+instance, or sign in to another instance to move the link there, as
 described in [Move to another Forgejo instance](move-to-another-forgejo-instance.md).
 
 ## Sign in again

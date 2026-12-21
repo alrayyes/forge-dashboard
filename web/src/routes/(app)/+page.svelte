@@ -86,6 +86,7 @@
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
+  import { deployedLine } from "#lib/main-branches-deployed.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -1460,6 +1461,7 @@
     .mb-meta,
     .mb-when,
     .mb-unreleased,
+    .mb-deployed,
     .mb-failing,
     .mb-none {
       margin: 0;
@@ -1487,6 +1489,42 @@
       display: inline-block;
       padding-block: 4px;
       margin-block: -4px;
+      color: inherit;
+      text-decoration: underline;
+    }
+    .mb-deployed {
+      display: flex;
+      gap: 8px;
+    }
+    .mb-deployed-label {
+      flex: none;
+      font-weight: 600;
+    }
+    .mb-deployed-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 16px;
+    }
+    .mb-deployed-version {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.75rem;
+    }
+    /* A failure is told by its icon and its word, not by the colour alone. */
+    .mb-deployed-entry.failed {
+      color: var(--critical);
+    }
+    .mb-deployed-icon {
+      vertical-align: -1px;
+      margin-inline-end: 4px;
+    }
+    /* A target of 24px without making the line taller (WCAG 2.5.8). */
+    .mb-deployed-run {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      padding-block: 4px;
+      margin-block: -4px;
+      margin-inline-start: 6px;
       color: inherit;
       text-decoration: underline;
     }
@@ -2187,6 +2225,7 @@
                   </p>
                 {/if}
                 {@render unreleasedNote(b)}
+                {@render deployedNote(b)}
               </div>
             </li>
           {/each}
@@ -2260,6 +2299,54 @@
           >
             release #{unreleased.release.number}
           </a>{/if}
+      </span>
+    </p>
+  {/if}
+{/snippet}
+
+<!-- Where the repository is deployed, one entry per environment (#8052). -->
+{#snippet deployedNote(b: MainBranch)}
+  {@const deployed = deployedLine(b)}
+  {#if deployed}
+    <p class="mb-deployed">
+      <span class="mb-deployed-label">Deployed</span>
+      <span class="mb-deployed-list">
+        {#each deployed.entries as entry (entry.environment)}
+          <span class="mb-deployed-entry" class:failed={entry.failed}>
+            {#if entry.failed}<svg
+                class="mb-deployed-icon"
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="8" cy="8" r="6.5" /><path
+                  d="M5.5 5.5l5 5m0-5l-5 5"
+                />
+              </svg>{/if}
+            {entry.environment}
+            <span class="mb-deployed-version">{entry.version}</span>
+            {#if entry.failed}failed{/if}
+            {#if entry.iso && entry.age}<time datetime={entry.iso}>
+                {entry.age}
+              </time>{/if}{#if entry.failed && entry.stillOn}, still on
+              <span class="mb-deployed-version">{entry.stillOn}</span>{/if}
+            {#if entry.url}<a
+                class="mb-deployed-run"
+                href={entry.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open run
+              </a>{/if}
+          </span>
+        {/each}
+        {#if deployed.more > 0}<span class="mb-deployed-more">
+            and {deployed.more} more
+          </span>{/if}
       </span>
     </p>
   {/if}

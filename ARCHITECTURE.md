@@ -854,6 +854,14 @@ and only until a check, workflow run or status delivery names the head commit
 or the board row changes. Otherwise the stream reads the forge, as it does on
 a refresh.
 
+A default branch with no good kept copy opens on a partial list first
+(`internal/dashboard/partial_checks.go`): the checks the held check facts
+name for the head, sent as the stream's first listing with `partial: true`.
+Facts carry no required flag and no failure excerpt, so the page marks the list
+as still loading and the read's listing replaces it in place. Only a listener
+that asked for it sees the partial list, so a pill never draws it as the answer.
+A forge that sends no check events has no facts and behaves as before.
+
 This departs from the preceding rule on purpose. The pill is a display of what
 the jobs did and decides nothing. A second client that wants its own pill
 folds the same facts. The cost is one fold kept in step with the server's

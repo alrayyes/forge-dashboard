@@ -347,7 +347,8 @@ and signs you in from there. You don't need the setup page for it.
   register there, as on the setup page, then **Connect Forgejo**. Where the
   deployment has its own Forgejo client, the
   Client ID can stay empty. While an account is connected the **Instance URL**
-  field is read-only: disconnect to use a different instance.
+  field is hidden, and the card's "Connected as" line names the host: disconnect
+  to bring it back and use a different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
   first. The old link stays until the new one is saved. On GitHub, it needs the
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
