@@ -46,7 +46,7 @@ const (
 func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		mirrors, serr := readFollowedPushMirrors(r.Context(), deps, reads)
-		serveSessionList(w, serr, PushMirrors{Mirrors: mirrors})
+		serveSessionList(w, r, serr, PushMirrors{Mirrors: mirrors})
 	}
 }
 
