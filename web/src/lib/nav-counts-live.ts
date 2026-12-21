@@ -6,10 +6,10 @@
 // is let go of, can't count a pull request twice. No DOM here.
 
 import type { Retyped } from './data/api.js';
+import { type EffectiveCi, effectiveCi, standingFold } from './effective-ci';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
-import { outrunBySnapshot, type PullRequestFold } from './pr-fold';
+import type { PullRequestFold } from './pr-fold';
 import { pullRequestKey } from './pr-row-watch';
-import { isQueuedRun } from './ui/ci-pill-model';
 
 // The facts the snapshot sends about a pull request that say where it was
 // counted.
@@ -21,6 +21,8 @@ export type CountedPullRequest = Retyped<
     number: number;
     kind?: string;
     ci: string;
+    // What the snapshot's jobs said, which a fold kept over it is compared with.
+    checks?: unknown;
     draft: boolean;
     hidden?: boolean;
     // Failing, and not only because a run waits for approval.
@@ -45,12 +47,12 @@ type State =
   | null;
 
 // A run held for approval has not failed: it is a part of its own (#4656).
-function stateOf(ci: string, failing: boolean, queued: boolean): State {
-  switch (ci) {
+function stateOf(read: EffectiveCi): State {
+  switch (read.status) {
     case 'pending':
-      return queued ? 'queued' : 'running';
+      return read.queuedOnly ? 'queued' : 'running';
     case 'failure':
-      return failing ? 'failed' : 'awaitingApproval';
+      return read.failing ? 'failed' : 'awaitingApproval';
     case 'success':
       return 'passed';
     case 'cancelled':
@@ -60,21 +62,6 @@ function stateOf(ci: string, failing: boolean, queued: boolean): State {
     default:
       return null;
   }
-}
-
-// The server's queuedOnly, which the Running and Queued filters read. It is
-// stricter than the row's CI pill: a check held, ungradable or never reported
-// beside a queued one keeps the run running (#7306).
-function isLiveQueuedOnly(fold: PullRequestFold): boolean {
-  const { held, unknown, unreported } = fold.counts;
-
-  return (
-    !fold.awaiting &&
-    !held &&
-    !unknown &&
-    !unreported &&
-    isQueuedRun(fold.reportsQueued, fold.counts)
-  );
 }
 
 function pageOf(kind: string | undefined): Page {
@@ -111,20 +98,15 @@ export function applyLiveCi(
 
   const moved: Partial<Record<Page, NavCount>> = {};
   for (const pr of pullRequests) {
-    const fold = live.get(pullRequestKey(pr));
     // The server counts neither a draft nor a hidden pull request.
-    if (!fold || pr.draft || pr.hidden) continue;
-    // The row reads the snapshot then, so it is already counted right.
-    if (outrunBySnapshot(fold, pr)) continue;
+    if (pr.draft || pr.hidden) continue;
+    // The fold the row stands on, so a count never moves for jobs the row
+    // has already given up for a newer snapshot.
+    const fold = standingFold(pr, null, live.get(pullRequestKey(pr)));
+    if (!fold) continue;
 
-    const from = stateOf(pr.ci, pr.failingCi === true, pr.queuedOnly === true);
-    // A held run beside a job that failed or was cancelled is still a failure,
-    // as the server reads it.
-    const to = stateOf(
-      fold.ci,
-      !fold.awaiting || fold.counts.failed > 0 || fold.counts.cancelled > 0,
-      isLiveQueuedOnly(fold),
-    );
+    const from = stateOf(effectiveCi(pr, null));
+    const to = stateOf(effectiveCi(pr, fold));
     if (from === to) continue;
 
     const page = pageOf(pr.kind);
