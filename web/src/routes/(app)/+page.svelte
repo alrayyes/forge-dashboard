@@ -162,9 +162,11 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    createOfflineRunners,
     createSecretAlerts,
     createVulnerabilityReports,
     NeedsYou,
+    type OfflineRunner,
     type SecretAlert,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
@@ -188,9 +190,14 @@
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
   );
+  let offlineRunners = $state.raw<OfflineRunner[]>([]);
+  const readOfflineRunners = createOfflineRunners(
+    (runners) => (offlineRunners = runners),
+  );
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
+    readOfflineRunners();
   };
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
@@ -1685,6 +1692,7 @@
   <NeedsYou
     alerts={secretAlerts}
     reports={vulnerabilityReports}
+    runners={offlineRunners}
     ago={relativeTime}
   />
   {#if !barShown}
@@ -1778,7 +1786,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

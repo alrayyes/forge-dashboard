@@ -192,6 +192,11 @@ pull request state, so the app needs the server to be reachable.
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: offline runners.** A self-hosted runner on a followed repository,
+  on GitHub or Forgejo, that two checks in a row saw offline shows under
+  **Needs you**. GitHub needs **Administration: Read-only**, which the App
+  already asks for. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows

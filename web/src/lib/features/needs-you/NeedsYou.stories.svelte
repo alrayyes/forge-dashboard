@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
   import NeedsYou from "./NeedsYou.svelte";
+  import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
@@ -39,6 +40,14 @@
     url: `https://example.com/acme/widgets/security/advisories/${id}`,
   });
 
+  const runner = (name: string): OfflineRunner => ({
+    forge: "github",
+    fullName: "acme/widgets",
+    name,
+    offlineSince: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    url: "https://example.com/acme/widgets/settings/actions/runners",
+  });
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -69,6 +78,11 @@
     alerts: ONE,
     reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
   }}
+/>
+
+<Story
+  name="Offline runner"
+  args={{ alerts: [], runners: [runner("demo-runner-1")] }}
 />
 
 <Story name="Nothing" args={{ alerts: [] }} />

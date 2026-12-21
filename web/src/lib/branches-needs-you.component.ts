@@ -51,6 +51,15 @@ const vulnerabilityReport = {
   url: 'https://example.test/acme/target/security/advisories/1',
 };
 
+const offlineRunner = {
+  forge: 'github',
+  fullName: 'acme/target',
+  name: 'demo-runner-1',
+  offlineSince: new Date().toISOString(),
+  url: 'https://example.test/acme/target/settings/actions/runners',
+};
+
+let runners: (typeof offlineRunner)[] = [];
 let alerts: (typeof alert)[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
 
@@ -59,10 +68,13 @@ beforeEach(async () => {
   await page.viewport(1280, 844);
   alerts = [alert];
   reports = [];
+  runners = [];
   window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/secret-alerts'))
       return Promise.resolve(Response.json({ alerts }));
+    if (url.includes('/api/v1/offline-runners'))
+      return Promise.resolve(Response.json({ runners }));
     if (url.includes('/api/v1/vulnerability-reports'))
       return Promise.resolve(Response.json({ reports }));
     if (url.includes('/api/v1/main-branches'))
@@ -121,6 +133,20 @@ test('a report alone is above the branches, and nothing says all is well', async
     .element(page.getByText('New vulnerability report for acme/target.'))
     .toBeVisible();
   expect(page.getByText('only the dialog').query()).toBeNull();
+  await expect
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
+  expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+test('an offline runner alone is above the branches, and nothing says all is well', async () => {
+  alerts = [];
+  runners = [offlineRunner];
+  await render(Branches);
+
+  await expect
+    .element(page.getByText('Runner “demo-runner-1” is offline.'))
+    .toBeVisible();
   await expect
     .poll(() => page.getByTestId('main-branch-row').query())
     .not.toBeNull();

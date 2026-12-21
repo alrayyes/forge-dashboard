@@ -4,6 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import {
   NeedsYou,
+  type OfflineRunner,
   type SecretAlert,
   type VulnerabilityReport,
 } from './index.js';
@@ -40,12 +41,28 @@ const report = (
   ...over,
 });
 
-function draw(alerts: SecretAlert[], reports: VulnerabilityReport[] = []) {
+const runner = (
+  name: string,
+  over: Partial<OfflineRunner> = {},
+): OfflineRunner => ({
+  forge: 'github',
+  fullName: 'acme/widgets',
+  name,
+  offlineSince: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  url: 'https://forge.example/acme/widgets/settings/actions/runners',
+  ...over,
+});
+
+function draw(
+  alerts: SecretAlert[],
+  reports: VulnerabilityReport[] = [],
+  runners: OfflineRunner[] = [],
+) {
   const el = document.body.appendChild(document.createElement('main'));
   mounted.push(
     mount(NeedsYou, {
       target: el,
-      props: { alerts, reports, ago: () => '2h ago' },
+      props: { alerts, reports, runners, ago: () => '2h ago' },
     }),
   );
   flushSync();
@@ -170,12 +187,49 @@ test('reports alone draw the card, and fold past three lines', async () => {
   expect(titles(el)).toHaveLength(4);
 });
 
+test('an offline runner line names it, where, and how long it has been seen offline', () => {
+  const el = draw([], [], [runner('demo-runner-1')]);
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(titles(el)).toEqual(['Runner “demo-runner-1” is offline.']);
+  expect(line).toContain('acme/widgets');
+  expect(line).toContain('Seen offline for 2h.');
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/acme/widgets/settings/actions/runners',
+  );
+  expect(open?.getAttribute('target')).toBe('_blank');
+  expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open the runners of acme/widgets',
+  );
+});
+
+test('an offline runner comes after leaked secrets and reports, and is counted', () => {
+  const el = draw([alert(1)], [report('GHSA-1')], [runner('r1')]);
+
+  expect(titles(el)).toEqual([
+    'Leaked secret in acme/repo-1.',
+    'New vulnerability report for acme/widgets.',
+    'Runner “r1” is offline.',
+  ]);
+  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Needs you 3',
+  );
+});
+
+test('offline runners alone draw the card', () => {
+  const el = draw([], [], [runner('r1')]);
+
+  expect(el.querySelector('section')).not.toBeNull();
+});
+
 for (const theme of ['light', 'dark'])
   test(`passes axe in the ${theme} theme`, async () => {
     document.documentElement.setAttribute('data-theme', theme);
     draw(
       [1, 2].map((n) => alert(n)),
       [report('a'), report('b', { severity: undefined })],
+      [runner('r1')],
     );
 
     const found = await axe.run(document.body, {
