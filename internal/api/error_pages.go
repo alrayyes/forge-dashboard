@@ -133,7 +133,7 @@ func recoverPanics(fsys fs.FS, next http.Handler) http.Handler {
 func logPanic(w http.ResponseWriter, r *http.Request, rec any) {
 	noteRequestError(r.Context(), panicError(rec))
 	attrs := []any{
-		"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader),
+		"method", r.Method, "path", loggedPath(r.URL.Path), "request_id", w.Header().Get(requestIDHeader),
 		"panic", maskLogText(fmt.Sprint(rec)), "stack", maskLogText(stackOf()),
 	}
 	if route, ok := r.Context().Value(routePatternKey{}).(*string); ok {

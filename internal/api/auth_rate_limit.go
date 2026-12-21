@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
@@ -40,7 +41,13 @@ func limitAuthAttempts(deps Deps, next http.Handler) http.Handler {
 // limitAttempts is limitAuthAttempts with the answer to a refused request left
 // to refuse, which gets the whole seconds until the address may try again.
 func limitAttempts(deps Deps, next http.Handler, refuse func(http.ResponseWriter, *http.Request, int)) http.Handler {
-	if deps.AuthLimiter == nil {
+	return limitClient(deps.AuthLimiter, deps.TrustedProxies, next, refuse)
+}
+
+// limitClient is limitAttempts against any limiter. A nil one lets every
+// request through.
+func limitClient(limiter *ratelimit.Limiter, proxies []netip.Prefix, next http.Handler, refuse func(http.ResponseWriter, *http.Request, int)) http.Handler {
+	if limiter == nil {
 		return next
 	}
 
@@ -49,15 +56,15 @@ func limitAttempts(deps Deps, next http.Handler, refuse func(http.ResponseWriter
 			allowed bool
 			wait    time.Duration
 		)
-		if client, known := ratelimit.ClientAddr(r, deps.TrustedProxies); known {
-			allowed, wait = deps.AuthLimiter.Allow(client)
+		if client, known := ratelimit.ClientAddr(r, proxies); known {
+			allowed, wait = limiter.Allow(client)
 		} else {
 			warnNoForwardedClient.Do(func() {
-				slog.Warn("a trusted proxy forwarded no client address, so its requests share one sign-in limit;"+
+				slog.Warn("a trusted proxy forwarded no client address, so its requests share one limit;"+
 					" forward X-Forwarded-For, or set TRUSTED_PROXIES=none if nothing sits in front (see TRUSTED_PROXIES)",
 					"peer", client)
 			})
-			allowed, wait = deps.AuthLimiter.AllowUnattributed()
+			allowed, wait = limiter.AllowUnattributed()
 		}
 		if allowed {
 			next.ServeHTTP(w, r)

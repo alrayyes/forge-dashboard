@@ -150,3 +150,24 @@ describe('applyServerState with a refs choice', () => {
     expect(state.issue.refBy).toBe('no');
   });
 });
+
+describe('applyServerState with a From choice', () => {
+  const empty = (): SharedFilterState => ({
+    shared: {},
+    pr: {},
+    issue: {},
+    view: {},
+  });
+
+  test('a saved value other than outside reads as Anyone', () => {
+    const state = empty();
+    applyServerState(state, { shared: { from: 'maybe' } });
+    expect(state.shared.from).toBeUndefined();
+  });
+
+  test('outside is kept', () => {
+    const state = empty();
+    applyServerState(state, { shared: { from: 'outside' } });
+    expect(state.shared.from).toBe('outside');
+  });
+});

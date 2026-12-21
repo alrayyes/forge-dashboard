@@ -142,3 +142,15 @@ test('each picked milestone is a chip on the Issues page only', () => {
   expect(issues.cleared).toEqual([['picks', 'milestone', ['none']]]);
   expect(draw(state, { pullsView: true }).chips).toEqual([]);
 });
+
+test('From outside contributors is a chip on either page that clears its segment', () => {
+  for (const pullsView of [true, false]) {
+    const { chips, cleared } = draw(
+      { shared: { from: 'outside' } },
+      { pullsView },
+    );
+    expect(chips.map((c) => c.label)).toEqual(['From outside contributors']);
+    chips[0].clear();
+    expect(cleared).toEqual([['segment', 'from-group', 'from']]);
+  }
+});

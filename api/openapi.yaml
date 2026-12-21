@@ -5351,6 +5351,79 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/client-errors:
+    post:
+      operationId: reportClientError
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
+      summary: Tell the server about an exception the page caught
+      description: |
+        The page calls this when it catches an exception it did not expect (an
+        error thrown while loading or drawing a page, an uncaught error, a
+        rejected promise nobody handled), so the cause is in the server's log
+        next to the request id a visitor copies from the error page. It is
+        best effort: the page sends at most a few per session, drops repeats,
+        and never waits on the answer.
+
+        The server writes one warning line with the fields below and keeps
+        nothing else. Every text field is masked for credentials (a query
+        string, the user and password of a URL, a bearer value, a key that
+        names a secret), joined onto one line and cut to its `maxLength`.
+        `requestId` is kept only when it has the shape of `X-Request-Id`.
+        No cookie, header, address or user is read from the body.
+
+        A client address may send 5 reports at once, then one more every 30
+        seconds. A browser session only: a personal API token is refused with
+        403. The call is not a request that counts as use of the dashboard.
+      tags: [dashboard]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientErrorReport"
+      security: [{ cookieAuth: [] }]
+      responses:
+        "204":
+          description: The report was logged.
+        "400":
+          description: The body is not JSON, or `message` is missing or blank.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This call is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 4 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: |
+            This address sent too many reports. Wait `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Whole seconds until another report is accepted.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/dashboard/refresh:
     post:
       operationId: refreshDashboard
@@ -7505,6 +7578,45 @@ components:
           description: |
             True while the tab is visible and has had input recently. False
             once it is hidden or the person has stopped using it.
+    ClientErrorReport:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: |
+            The error's name and first line, such as `TypeError: x is
+            undefined`. The page has already taken credentials and addresses
+            out of it; the server masks it again.
+          examples: ["TypeError: Cannot read properties of undefined"]
+        frame:
+          type: string
+          maxLength: 300
+          description: |
+            The first stack frame as `function (/path/file.js:line:col)`, with
+            no host and no query.
+          examples: ["render (/_app/immutable/nodes/3.js:10:5)"]
+        route:
+          type: string
+          maxLength: 200
+          description: The page's route or path, with no query or fragment.
+          examples: [/pull-requests.html]
+        appVersion:
+          type: string
+          maxLength: 64
+          description: The release version the page is running.
+          examples: [23.1.0]
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: |
+            The `X-Request-Id` of the failed answer that led to the error, when
+            there was one. Dropped by the server if it has any other shape.
+          examples: [req-1234]
     PresenceAnswer:
       type: object
       required: [heartbeatSeconds, idleAfterSeconds]

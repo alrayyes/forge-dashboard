@@ -3,9 +3,10 @@
 // that goes with it too (#5182).
 
 import type { Retyped } from './api.js';
+import type { Authorship } from './outside-contributor.js';
 
 // What every board row has; a pull request and an issue both name these.
-type SharedFields = {
+type SharedFields = Authorship & {
   forge: string;
   repo: string;
   // The ticket number, matched by the title box.

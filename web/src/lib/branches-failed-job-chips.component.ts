@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { factsOf } from '../../../tests/check-facts';
@@ -53,6 +53,7 @@ const checks = JOBS.map((name, i) => ({
 }));
 
 let restore: () => void = () => {};
+let streams = 0;
 async function draw(width = 1280, jobs = JOBS) {
   const answer = () => ({ checks });
   const extra = [
@@ -72,14 +73,38 @@ async function draw(width = 1280, jobs = JOBS) {
   // The page attaches its own stream to the feed; the stand-in goes on top.
   restore();
   restore = mockFeed(answer, extra);
+  // The page's own stream is the inert one, so nothing but the stand-in
+  // can touch the feed mid-test.
+  expect(streams).toBeGreaterThan(0);
   return screen;
 }
+// A loaded runner can take well over the default poll second to draw the panel.
+const SLOW = { timeout: 10_000 };
 const chips = () => [
   ...document.querySelectorAll<HTMLElement>('[data-testid="failed-job-chip"]'),
 ];
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  // The page opens its own stream to a server that isn't there. Its error
+  // lands whenever the browser gets round to it, and drops the lists the
+  // stand-in feed gave the dialog, so a second open waits for a list that
+  // never comes (#8197). The stand-in is the only stream.
+  streams = 0;
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      constructor() {
+        streams++;
+      }
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    },
+  );
+});
 afterEach(() => {
+  vi.unstubAllGlobals();
   document.querySelector('dialog')?.close();
   restore();
   resetDashboardRead();
@@ -125,7 +150,7 @@ test('a chip opens the pipeline panel on its job, focused; "+N more" opens it pl
   ) as HTMLDialogElement;
   await expect.poll(() => dialog.open).toBe(true);
   await expect
-    .poll(() => dialog.querySelectorAll('.pipeline-check').length)
+    .poll(() => dialog.querySelectorAll('.pipeline-check').length, SLOW)
     .toBe(JOBS.length);
   await expect
     .poll(() => document.activeElement?.classList.contains('pipeline-check'), {
@@ -144,7 +169,7 @@ test('a chip opens the pipeline panel on its job, focused; "+N more" opens it pl
   ).click();
   await expect.poll(() => dialog.open).toBe(true);
   await expect
-    .poll(() => dialog.querySelectorAll('.pipeline-check').length)
+    .poll(() => dialog.querySelectorAll('.pipeline-check').length, SLOW)
     .toBe(JOBS.length);
   expect(document.activeElement?.classList.contains('pipeline-check')).toBe(
     false,

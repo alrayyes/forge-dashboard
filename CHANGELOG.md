@@ -1,5 +1,35 @@
 # Changelog
 
+## [23.4.0](https://github.com/alrayyes/forge-dashboard/compare/v23.3.0...v23.4.0) (2026-12-21)
+
+
+### Features
+
+* send caught exceptions to the server's log ([#8184](https://github.com/alrayyes/forge-dashboard/issues/8184)) ([e0cb8c3](https://github.com/alrayyes/forge-dashboard/commit/e0cb8c3c053497039d78d4a838c744aa41285f89))
+* **web:** filter pull requests and issues by outside contributors ([#8183](https://github.com/alrayyes/forge-dashboard/issues/8183)) ([8a4736e](https://github.com/alrayyes/forge-dashboard/commit/8a4736e4733e8c70fd1735b719f2238e061905db))
+
+
+### Bug Fixes
+
+* keep the webhook token out of the access log path ([#8190](https://github.com/alrayyes/forge-dashboard/issues/8190)) ([cedbfd6](https://github.com/alrayyes/forge-dashboard/commit/cedbfd6a2a87530fe1ea472706d82e13df7ded38))
+
+## [23.3.0](https://github.com/alrayyes/forge-dashboard/compare/v23.2.0...v23.3.0) (2026-12-21)
+
+
+### Features
+
+* log the error, route and repository of every 500 and recovered panic ([#8178](https://github.com/alrayyes/forge-dashboard/issues/8178)) ([e03ee29](https://github.com/alrayyes/forge-dashboard/commit/e03ee29b95d18b524662128973916a906fbec9e0))
+* show a failing push mirror under Needs you ([#8172](https://github.com/alrayyes/forge-dashboard/issues/8172)) ([bdb8fb4](https://github.com/alrayyes/forge-dashboard/commit/bdb8fb4ac1a0e36892e030e01344b23150f085fd))
+* show an offline self-hosted runner under Needs you ([#8168](https://github.com/alrayyes/forge-dashboard/issues/8168)) ([3fedb6c](https://github.com/alrayyes/forge-dashboard/commit/3fedb6cf32d100b163a12ce3f7f48803f800a281))
+* show package pills beside a branch row's release tag ([#8180](https://github.com/alrayyes/forge-dashboard/issues/8180)) ([7a69a6e](https://github.com/alrayyes/forge-dashboard/commit/7a69a6e6091440e7209c9069022a2b45aa7b83db))
+
+
+### Bug Fixes
+
+* build with Go 1.27.5 to clear the standard library advisories ([#8194](https://github.com/alrayyes/forge-dashboard/issues/8194)) ([fa063e9](https://github.com/alrayyes/forge-dashboard/commit/fa063e97f386cfa9cef037d2803a7b86373ec6bd))
+* say why in 5xx logs and keep secrets out of them ([#8185](https://github.com/alrayyes/forge-dashboard/issues/8185)) ([2c524d2](https://github.com/alrayyes/forge-dashboard/commit/2c524d299b5bef06b5eac1ac834bc9783fbfe679))
+* **web:** put the exception message and first frame in the error details ([#8176](https://github.com/alrayyes/forge-dashboard/issues/8176)) ([c64976c](https://github.com/alrayyes/forge-dashboard/commit/c64976c18129694e0f3ee539384d2d8fb3a75ba3))
+
 ## [23.2.0](https://github.com/alrayyes/forge-dashboard/compare/v23.1.0...v23.2.0) (2026-12-21)
 
 

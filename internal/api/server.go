@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -62,6 +61,10 @@ type Deps struct {
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed
 	// when AuthLimiter picks the address a request counts against.
 	TrustedProxies []netip.Prefix
+	// ClientReportLimiter is the allowance per client address for exception
+	// reports from the page (#8174). Nil gets a small default when the mux is
+	// built, since a page stuck in an error loop is the case it is for.
+	ClientReportLimiter *ratelimit.Limiter
 
 	SettingsStore *settings.Store
 
@@ -339,6 +342,9 @@ func NewMux(deps Deps) http.Handler {
 	if skippedNow == nil {
 		skippedNow = time.Now
 	}
+	if deps.ClientReportLimiter == nil {
+		deps.ClientReportLimiter = ratelimit.New(clientReportBurst, clientReportEvery, time.Now)
+	}
 	if deps.RunnerWatch == nil {
 		deps.RunnerWatch = &dashboard.RunnerWatch{}
 	}
@@ -403,6 +409,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/dashboard/stream", auth.RequireAuth(deps.AuthStore)(handleDashboardStream(deps, watches)))
 	mux.Handle("POST "+streamWatchPath, auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))
 	mux.Handle("POST /api/v1/presence", auth.RequireSession(deps.AuthStore)(handleDashboardPresence(deps)))
+	mux.Handle("POST "+clientReportPath, auth.RequireSession(deps.AuthStore)(limitClient(deps.ClientReportLimiter, deps.TrustedProxies, handleClientReport(), refuseClientReport)))
 	mux.Handle("POST /api/v1/dashboard/refresh", auth.RequireAuth(deps.AuthStore)(handleDashboardRefresh(deps)))
 	// The Streamable HTTP transport itself routes GET (a standalone SSE
 	// stream), POST (JSON-RPC requests) and DELETE (session close) on
@@ -604,7 +611,7 @@ const maxRequestBodyBytes = 1 << 20
 // cap in the handler (maxWebhookBodyBytes), since a forge's payload can be big.
 func limitRequestBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/webhooks/github/") || strings.HasPrefix(r.URL.Path, "/api/webhooks/forgejo/") {
+		if isWebhookPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 
 			return

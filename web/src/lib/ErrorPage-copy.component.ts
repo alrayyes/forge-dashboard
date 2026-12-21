@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import { recordClientError, resetClientError } from './client-error';
 import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte.js';
 import ErrorPage from './ErrorPage.svelte';
+import { resetFailedRequestId, traceFailedResponses } from './failed-response';
 
 // What the error page's Copy puts on the clipboard once the failed read had a
 // request id (#6937). The store is set the way the layout sets it.
@@ -19,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   resetDashboardRead();
   resetClientError();
+  resetFailedRequestId();
   vi.unstubAllGlobals();
 });
 
@@ -81,4 +83,46 @@ test('Copy has one Time line (#8173)', async () => {
   await render(ErrorPage, { status: 500 });
   const text = await copied();
   expect(text.split('\n').filter((l) => l.startsWith('Time:'))).toHaveLength(1);
+});
+
+// A failure that is not the dashboard read: any 5xx the page got from its own
+// API (#8174).
+async function fiveHundredFromTheApi(id: string) {
+  const target = {
+    fetch: (async () => {
+      const res = new Response('{}', {
+        status: 500,
+        headers: { 'X-Request-Id': id },
+      });
+      Object.defineProperty(res, 'url', {
+        value: 'https://board.example/api/v1/pull-requests',
+      });
+      return res;
+    }) as unknown as typeof fetch,
+  };
+  traceFailedResponses(target);
+  await target.fetch('/api/v1/pull-requests');
+}
+
+test('Copy holds the request id of another failed API answer (#8174)', async () => {
+  await fiveHundredFromTheApi('req-77');
+  await render(ErrorPage, { status: 500 });
+  expect(await copied()).toContain('Request ID: req-77');
+});
+
+test("Copy prefers the failed dashboard read's id", async () => {
+  await fiveHundredFromTheApi('req-77');
+  dashboardRead.lastError = 'The backend answered with an error (502).';
+  dashboardRead.lastErrorStatus = 502;
+  dashboardRead.lastErrorRequestId = 'req-42';
+  await render(ErrorPage, { status: 500 });
+  const text = await copied();
+  expect(text).toContain('Request ID: req-42');
+  expect(text).not.toContain('req-77');
+});
+
+test('a 404 page names no request id', async () => {
+  await fiveHundredFromTheApi('req-77');
+  await render(ErrorPage, { status: 404 });
+  expect(await copied()).not.toContain('Request ID');
 });
