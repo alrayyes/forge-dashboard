@@ -1,5 +1,18 @@
 # Changelog
 
+## [23.4.0](https://github.com/alrayyes/forge-dashboard/compare/v23.3.0...v23.4.0) (2026-12-21)
+
+
+### Features
+
+* send caught exceptions to the server's log ([#8184](https://github.com/alrayyes/forge-dashboard/issues/8184)) ([e0cb8c3](https://github.com/alrayyes/forge-dashboard/commit/e0cb8c3c053497039d78d4a838c744aa41285f89))
+* **web:** filter pull requests and issues by outside contributors ([#8183](https://github.com/alrayyes/forge-dashboard/issues/8183)) ([8a4736e](https://github.com/alrayyes/forge-dashboard/commit/8a4736e4733e8c70fd1735b719f2238e061905db))
+
+
+### Bug Fixes
+
+* keep the webhook token out of the access log path ([#8190](https://github.com/alrayyes/forge-dashboard/issues/8190)) ([cedbfd6](https://github.com/alrayyes/forge-dashboard/commit/cedbfd6a2a87530fe1ea472706d82e13df7ded38))
+
 ## [23.3.0](https://github.com/alrayyes/forge-dashboard/compare/v23.2.0...v23.3.0) (2026-12-21)
 
 
