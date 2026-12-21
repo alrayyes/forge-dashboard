@@ -26,6 +26,9 @@ const SECRETS: [RegExp, string][] = [
   [/\b[A-Za-z0-9_+/=-]{32,}\b/g, '[redacted]'],
 ];
 
+// The same scrub, for the other short texts a report carries (its route).
+export const scrubText = (text: string): string => clean(text);
+
 function clean(text: string): string {
   const oneLine = text.split(/\r?\n/, 1)[0] ?? '';
   const scrubbed = SECRETS.reduce(

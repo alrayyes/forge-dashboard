@@ -29,13 +29,25 @@ fields, never the page's state: the status, the page's path without its query
 with `[address]`), the time the page appeared, the failing call's route pattern
 with its status or "network error" (`GET /api/v1/dashboard`, only when that
 read failed), the release, and `Request ID`, the dashboard's own
-`X-Request-Id` from that failed read's answer. The line is left out when no
-answer came (a network error), when the server sent none, or when the value
-isn't 1 to 64 letters, digits, `-` or `_` as the API spec defines. No cookie,
-token, filter value or address goes in.
+`X-Request-Id` from that failed read's answer, or else from the last 5xx answer
+the page got from the dashboard's API (the not-found page names none). The
+line is left out when no answer came (a network error), when the server sent
+none, or when the value isn't 1 to 64 letters, digits, `-` or `_` as the API
+spec defines. No cookie, token, filter value or address goes in.
 
 The red "Your filters were not saved on the server" notice has the same button.
 Its list is the route (`PUT /api/v1/settings/filter-state`), the status the
 server answered or "network error", the time, the release and the same
 `Request ID` line under the same rules, and none of the filters that were being
 saved.
+
+## What the dashboard logs about it
+
+An exception the page didn't expect also goes to the server's log as one
+warning line, so the cause can be found from the request id. The page sends
+the error's name and first line, the first stack frame (no host, no query),
+the page's route, the release and the request id above. Credentials and
+addresses are masked in the page and again on the server, and nothing else of
+the error or the page goes. The page sends a few per session, never the same
+one twice, and the server limits each client address further. It needs a
+signed-in session, so an error on the sign-in page is not sent.
