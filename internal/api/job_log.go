@@ -236,7 +236,7 @@ func handleJobLog(deps Deps) http.HandlerFunc {
 		}
 		log, serr := resolve(r.Context(), deps, q.Get("forge"), q.Get("fullName"), jobID)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}

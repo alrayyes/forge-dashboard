@@ -72,7 +72,7 @@ func handleSetupGet(deps Deps) http.HandlerFunc {
 
 		resp, err := buildSetup(r.Context(), deps)
 		if err != nil {
-			slog.Warn("setup: could not read the link state")
+			slog.Warn("setup: could not read the link state", "error", errorChain(err))
 			serverError(w, r, err, "could not read the setup state")
 
 			return

@@ -133,7 +133,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		d := read(r.Header, body)
 		service.CountUnknownEvent(forge, d.Unknown)
 		if installations.wants(d) {
-			record(installations.respond(appCtx, w, forge, d), "", 0)
+			record(installations.respond(appCtx, w, r, forge, d), "", 0)
 
 			return
 		}

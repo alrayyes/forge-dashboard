@@ -66,7 +66,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		req, serr := parseMilestoneIssues(r)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
@@ -75,13 +75,13 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
 		reader, serr := capabilityFor[dashboard.MilestoneIssueReader](src, forge, "doesn't support reading a milestone's issues")
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
@@ -112,7 +112,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 			return
 		}
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}

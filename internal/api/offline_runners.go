@@ -29,7 +29,7 @@ type OfflineRunner struct {
 func handleOfflineRunners(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		runners, serr := readOfflineRunners(r.Context(), deps)
-		serveSessionList(w, serr, OfflineRunners{Runners: runners})
+		serveSessionList(w, r, serr, OfflineRunners{Runners: runners})
 	}
 }
 

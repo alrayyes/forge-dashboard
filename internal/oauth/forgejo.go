@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/logmask"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"golang.org/x/oauth2"
 )
@@ -556,7 +557,8 @@ func (f *Forgejo) refreshConfig(ctx context.Context, instance string) oauth2.Con
 		case err != nil:
 			// Falling back to the server's client is the only way to try at all,
 			// but a refresh under the wrong client will fail: say why.
-			slog.Warn("oauth: could not read the stored client id, refreshing as the server's client")
+			slog.Warn("oauth: could not read the stored client id, refreshing as the server's client",
+				"error", logmask.Text(err.Error()))
 		case id != "":
 			cfg.ClientID, cfg.ClientSecret = id, ""
 		}

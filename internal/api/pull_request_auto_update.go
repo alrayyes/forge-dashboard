@@ -47,7 +47,7 @@ func handlePullRequestAutoUpdate(deps Deps) http.HandlerFunc {
 			if field != "" {
 				writeJSON(w, serr.status, fieldErrorBody(field, serr.message))
 			} else {
-				serr.write(w)
+				serr.write(w, r)
 			}
 
 			return
@@ -79,7 +79,7 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 	if err != nil {
 		slog.Warn("could not save pull request auto-update choice", "error", err)
 
-		return "", &statusError{status: http.StatusInternalServerError, message: "could not save"}
+		return "", &statusError{status: http.StatusInternalServerError, message: "could not save", cause: err}
 	}
 	// Here and not in the handler, so the MCP tool tells open streams too.
 	deps.Service.Republish()

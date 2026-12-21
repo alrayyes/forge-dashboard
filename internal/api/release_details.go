@@ -79,7 +79,7 @@ func handleReleaseDetails(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		details, serr := resolveReleaseDetailsFor(r.Context(), deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), r.URL.Query().Get("tag"), cachedOnly(r))
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
