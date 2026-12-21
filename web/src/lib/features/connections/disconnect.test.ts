@@ -3,7 +3,6 @@ import { disconnect, follow, recheck, savedFields } from './disconnect';
 
 const linked = {
   githubOAuthConnected: true,
-  githubTokenSet: true,
   githubAppInstalled: true,
   forgejoOAuthConnected: true,
   forgejoUrl: 'https://git.example.com',
@@ -12,7 +11,6 @@ const linked = {
 const githubGone = {
   ...linked,
   githubOAuthConnected: false,
-  githubTokenSet: false,
   githubAppInstalled: false,
 };
 
@@ -184,7 +182,7 @@ describe('recheck', () => {
   });
 
   test('the doubted forges are as they were, whatever else changed', async () => {
-    const now = { ...linked, githubTokenSet: false };
+    const now = { ...linked, githubAppInstalled: false };
     expect(await recheck(['forgejo'], linked, read(now))).toEqual({
       kind: 'unchanged',
     });
@@ -209,7 +207,6 @@ describe('follow', () => {
       forgejoUrl: 'https://other.example.com',
     };
     expect(follow(linked, neither, [], 'github').fields).toEqual({
-      githubToken: '',
       forgejoUrl: 'https://other.example.com',
     });
   });
@@ -367,9 +364,7 @@ describe('two forges', () => {
 
 describe('savedFields', () => {
   test('removed: every field of that forge takes what the server holds', () => {
-    expect(savedFields('github', true, linked, githubGone)).toEqual({
-      githubToken: '',
-    });
+    expect(savedFields('github', true, linked, githubGone)).toEqual({});
     expect(savedFields('forgejo', true, linked, forgejoGone)).toEqual({
       forgejoUrl: 'https://git.example.com',
     });

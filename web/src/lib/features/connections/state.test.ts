@@ -12,7 +12,6 @@ import {
 
 const nothing = {
   githubOAuthConnected: false,
-  githubTokenSet: false,
   githubAppInstalled: false,
   forgejoOAuthConnected: false,
   forgejoUrl: '',
@@ -26,7 +25,6 @@ describe('hasSaved', () => {
 
   test.each([
     ['github', { githubOAuthConnected: true }],
-    ['github', { githubTokenSet: true }],
     ['github', { githubAppInstalled: true }],
     ['forgejo', { forgejoOAuthConnected: true }],
   ] as const)('%s has something to remove with %o', (forge, over) => {
@@ -50,14 +48,14 @@ describe('disconnectConfirmation', () => {
   test('a signed-in GitHub', () => {
     const settings = { ...nothing, githubOAuthConnected: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the saved installation and any saved token. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the linked account, the saved installation. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
   test('GitHub without a sign-in names no linked account', () => {
-    const settings = { ...nothing, githubTokenSet: true };
+    const settings = { ...nothing, githubAppInstalled: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the saved installation and any saved token. The App stays installed on GitHub. ${last}`,
+      `This removes from Forge Board: the saved installation. The App stays installed on GitHub. ${last}`,
     ]);
   });
 
@@ -77,7 +75,6 @@ describe('disconnectConfirmation', () => {
 const gh = {
   githubOAuthConnected: false,
   githubLogin: '',
-  githubTokenSet: false,
   githubAppInstalled: false,
 };
 
@@ -91,13 +88,8 @@ describe('githubStatus', () => {
   test.each([
     ['nothing saved', gh, 'Not connected.'],
     [
-      'a token, which reads nothing',
-      { ...gh, githubTokenSet: true },
-      'Not connected.',
-    ],
-    [
-      'an installation, which wins over a token',
-      { ...gh, githubTokenSet: true, githubAppInstalled: true },
+      'an installation',
+      { ...gh, githubAppInstalled: true },
       'Not signed in. Using a saved GitHub App installation.',
     ],
   ])('not signed in, %s', (_, settings, text) => {

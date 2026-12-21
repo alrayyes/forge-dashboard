@@ -11,7 +11,9 @@ test('a settings body is a user with nothing connected', () => {
 });
 
 test('what a spec states wins', () => {
-  expect(settingsBody({ githubTokenSet: true }).githubTokenSet).toBe(true);
+  expect(settingsBody({ githubAppInstalled: true }).githubAppInstalled).toBe(
+    true,
+  );
 });
 
 test('the summary also carries the webhook and the timezone', () => {

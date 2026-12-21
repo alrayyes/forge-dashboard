@@ -18,7 +18,6 @@ const settings = {
   githubOAuthConfigured: false,
   githubOAuthConnected: false,
   githubLogin: '',
-  githubTokenSet: false,
   githubAppInstalled: false,
   forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
@@ -32,8 +31,6 @@ afterEach(() => {
 });
 
 const base = {
-  githubToken: '',
-  githubTokenShown: false,
   forgejoUrl: '',
   savedSettings: null,
   setupFacts: null,
@@ -45,7 +42,6 @@ const base = {
     installationsUnreadable: false,
   },
   listedBefore: null,
-  githubTokenSet: false,
   skippedAvatarHostList: [] as string[],
   fieldErrors: {} as Record<string, string>,
   saving: false,
@@ -59,7 +55,7 @@ const base = {
   ondisconnected: () => {},
 };
 
-test("asks for one token, GitHub's, and no username on either forge", async () => {
+test('asks for no token and no username on either forge', async () => {
   await render(ConnectionsCards, base);
   await expect
     .element(page.getByRole('heading', { name: 'GitHub', level: 2 }))
@@ -70,7 +66,7 @@ test("asks for one token, GitHub's, and no username on either forge", async () =
   await expect.element(page.getByLabelText('Instance URL')).toBeVisible();
   await expect
     .element(page.getByLabelText(/^Personal access token/))
-    .toBeVisible();
+    .not.toBeInTheDocument();
   await expect
     .element(page.getByLabelText(/^API token/))
     .not.toBeInTheDocument();
@@ -80,30 +76,11 @@ test("asks for one token, GitHub's, and no username on either forge", async () =
     .not.toBeInTheDocument();
 });
 
-test('keeps a token masked until the person asks to see it', async () => {
+test('says Dependabot commands go out as the signed-in account', async () => {
   await render(ConnectionsCards, base);
-  const token = page.getByLabelText(/^Personal access token/);
-  await expect.element(token).toHaveAttribute('type', 'password');
-  await userEvent.click(
-    page.getByRole('button', { name: 'Show personal access token' }),
-  );
-  await expect.element(token).toHaveAttribute('type', 'text');
   await expect
-    .element(page.getByRole('button', { name: 'Hide personal access token' }))
+    .element(page.getByText(/posted as your\s+signed-in GitHub account/))
     .toBeVisible();
-});
-
-test('says a saved token is kept, and offers to leave the field blank', async () => {
-  await render(ConnectionsCards, {
-    ...base,
-    githubTokenSet: true,
-  });
-  await expect
-    .element(page.getByText('Token saved. Leave blank to keep it.').first())
-    .toBeVisible();
-  await expect
-    .element(page.getByLabelText(/^Personal access token/))
-    .toHaveAttribute('placeholder', 'Unchanged');
 });
 
 test('flags a field the server refused and shows the refusal', async () => {
@@ -155,8 +132,6 @@ test('lets the person type into a field', async () => {
 // what the section writes comes back to the test.
 function bound(initial: Record<string, string | boolean> = {}) {
   const values: Record<string, string | boolean> = {
-    githubToken: '',
-    githubTokenShown: false,
     forgejoUrl: '',
     ...initial,
   };
@@ -176,66 +151,33 @@ function bound(initial: Record<string, string | boolean> = {}) {
 test('writes what is typed back to the page, field by field', async () => {
   const { props, values } = bound();
   await render(ConnectionsCards, props);
-  await userEvent.fill(
-    page.getByLabelText(/^Personal access token/),
-    'ghp_demo',
-  );
   await userEvent.fill(page.getByLabelText('Instance URL'), 'git.example.com');
   expect(values).toMatchObject({
-    githubToken: 'ghp_demo',
     forgejoUrl: 'git.example.com',
   });
 });
 
 test('shows what the page already holds in the fields', async () => {
   const { props } = bound({
-    githubToken: 'ghp_held',
     forgejoUrl: 'git.held.example',
   });
   await render(ConnectionsCards, props);
-  await expect
-    .element(page.getByLabelText(/^Personal access token/))
-    .toHaveValue('ghp_held');
   await expect
     .element(page.getByLabelText('Instance URL'))
     .toHaveValue('git.held.example');
 });
 
-test('reports each Show and Hide press to the page', async () => {
-  const { props, values } = bound();
-  await render(ConnectionsCards, props);
-  const github = page.getByRole('button', {
-    name: 'Show personal access token',
-  });
-  await expect.element(github).toHaveAttribute('aria-pressed', 'false');
-  await userEvent.click(github);
-  expect(values.githubTokenShown).toBe(true);
-});
-
-test('hides the Configured badge until a token is saved', async () => {
-  const { rerender } = await render(ConnectionsCards, base);
-  await expect.element(page.getByText('Configured').first()).not.toBeVisible();
-  await rerender({ ...base, githubTokenSet: true });
-  await expect.element(page.getByText('Configured').first()).toBeVisible();
-});
-
 test('ties each field to its hint, the refusal when there is one, and the avatar note', async () => {
   await render(ConnectionsCards, {
     ...base,
-    fieldErrors: { githubToken: 'Not a token' },
+    fieldErrors: { forgejoUrl: 'Not a URL' },
     skippedAvatarHostList: ['avatars.example.com'],
   });
-  await expect
-    .element(page.getByLabelText(/^Personal access token/))
-    .toHaveAttribute(
-      'aria-describedby',
-      'github-token-hint github-token-error',
-    );
   await expect
     .element(page.getByLabelText('Instance URL'))
     .toHaveAttribute(
       'aria-describedby',
-      'forgejo-url-hint forgejo-avatar-skipped',
+      'forgejo-url-hint forgejo-url-error forgejo-avatar-skipped',
     );
 });
 

@@ -218,7 +218,7 @@ test('Enter in the rebase label saves it once, and not Connections', async () =>
 
 test('Connections Save sends no Behaviour field', async () => {
   await open('connections');
-  await userEvent.fill(el('#github-token'), 'someone');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
   await userEvent.click(el('#save-connections-button'));
   await expect.poll(() => puts.length).toBe(1);
   expect(Object.keys(puts[0])).not.toContain('botRebaseLabel');
@@ -246,7 +246,7 @@ test('a Connections Save leaves the rebase label error showing', async () => {
   await expect
     .poll(() => el('#connections').hasAttribute('hidden'))
     .toBe(false);
-  await userEvent.fill(el('#github-token'), 'someone');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
   await userEvent.click(el('#save-connections-button'));
   await expect.poll(() => puts.length).toBe(2);
   await expect.poll(() => text('#connections-status')).toContain('Saved');

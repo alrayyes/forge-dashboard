@@ -352,31 +352,20 @@ test.describe('settings page', () => {
     await expect(page.locator('.settings-header h1')).toHaveText('Settings');
   });
 
-  test('saved settings persist across a reload, and the token never comes back', async ({
-    page,
-  }) => {
+  test('saved settings persist across a reload', async ({ page }) => {
     await page.goto('/settings.html#connections');
 
-    await page.fill(
-      '#github-token',
-      'ghp_e2e-test-token-should-not-round-trip',
-    );
     await page.fill('#forgejo-url', 'https://git.example.com');
     await page.click('#save-connections-button');
 
     await expect(page.locator('#connections-status')).toHaveText('Saved.');
-    await expect(page.locator('#github-token-badge')).toBeVisible();
-    // Cleared after a successful save — the "Configured" badge is what
-    // confirms it took, not the input showing the secret back.
-    await expect(page.locator('#github-token')).toHaveValue('');
 
     await page.reload();
 
     await expect(page.locator('#forgejo-url')).toHaveValue(
       'https://git.example.com',
     );
-    await expect(page.locator('#github-token-badge')).toBeVisible();
-    await expect(page.locator('#github-token')).toHaveValue('');
+    await expect(page.locator('#github-token')).toHaveCount(0);
   });
 
   test('the Renovate rebase label persists across a reload', async ({

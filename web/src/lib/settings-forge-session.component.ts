@@ -38,12 +38,8 @@ async function open(
   if (saved)
     answers.set('/api/v1/settings', {
       ...FIXTURE.answers['/api/v1/settings'],
-      // Whichever forge's token the page asks about is saved.
-      ...Object.fromEntries(
-        Object.keys(FIXTURE.answers['/api/v1/settings'])
-          .filter((key) => key.endsWith('TokenSet'))
-          .map((key) => [key, true]),
-      ),
+      // Something is saved for GitHub, so Disconnect shows.
+      githubAppInstalled: true,
     });
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;

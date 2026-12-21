@@ -109,7 +109,7 @@ filter-sheet-forced-colors.spec.ts,4.104,1,1,A,,0.0
 filter-sheet-layout.spec.ts,9.168,3,3,A,,0.0
 filter-single-option.spec.ts,3.513,5,3,A,,1.4
 filter-stale-forge-pick.spec.ts,2.203,6,0,C,,2.2
-first-login-setup.spec.ts,35.751,13,3,C,,27.5
+first-login-setup.spec.ts,35.751,12,3,C,,26.8
 first-refresh-first-paint.spec.ts,12.641,15,2,C,web/src/lib/first-refresh.test.ts,11.0
 first-refresh-loading.spec.ts,24.069,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.0
 fixed-action-slots.spec.ts,10.268,10,10,A,,0.0
@@ -127,7 +127,6 @@ forge-health-budgets.spec.ts,5.515,7,4,A,ForgeHealth.stories.svelte (proven),2.4
 forge-mark-rows.spec.ts,4,4,0,C,,4.0
 forge-odd-ids.spec.ts,2.394,6,0,C,,2.4
 forgejo-auto-merge.spec.ts,9.431,16,5,C,,6.5
-github-token-saved-hint.spec.ts,7.077,6,2,C,,4.7
 header-widths.spec.ts,9.434,15,3,C,,7.5
 help.spec.ts,19.651,11,9,A,,3.6
 hidden-attribute-phone.spec.ts,4.97,1,1,A,,0.0
@@ -339,7 +338,7 @@ service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
 settings-connect.spec.ts,35.984,25,11,C,,20.2
 settings-control-border.spec.ts,1.937,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.21,6,2,C,,8.8
-settings-field-errors.spec.ts,1.759,4,2,B,,0.9
+settings-field-errors.spec.ts,1.759,3,2,B,,0.6
 settings-github-app-create.spec.ts,3.179,2,2,A,,0.0
 settings-github-app.spec.ts,19.473,8,6,A,,4.9
 settings-groups.spec.ts,55.247,9,7,A,web/src/lib/settings-groups.test.ts,12.3

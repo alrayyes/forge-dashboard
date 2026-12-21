@@ -30,7 +30,6 @@ async function standInSettings(
   };
   const response = () =>
     settingsBody({
-      githubTokenSet: false,
       githubAppInstalled: false,
       githubAppConfigured: false,
       forgejoUrl: '',

@@ -519,10 +519,6 @@
       color: var(--ink-2);
       margin: 0 0 4px;
     }
-    .card .token-heading {
-      margin: 0 0 4px;
-      font-size: 0.9375rem;
-    }
     .card .hint {
       font-size: 0.78125rem;
       color: var(--ink-3);
@@ -551,14 +547,6 @@
       font-size: 0.78125rem;
       color: var(--ink-2);
       margin-bottom: 5px;
-    }
-    .field label .configured {
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: var(--good);
-      background: var(--good-bg);
-      border-radius: 999px;
-      padding: 1px 8px;
     }
     .field input {
       width: 100%;
@@ -597,28 +585,6 @@
         input:not([type="checkbox"], [type="radio"]) {
         min-height: calc(var(--tap) + 12px);
       }
-    }
-    .token-toggle {
-      position: absolute;
-      right: 5px;
-      top: 50%;
-      transform: translateY(-50%);
-      font-family: inherit;
-      font-size: 0.75rem;
-      font-weight: 500;
-      padding: 5px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--ink-2);
-      cursor: pointer;
-    }
-    .token-toggle:hover {
-      color: var(--ink);
-    }
-    .token-toggle:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
     }
     /* A card's intro paragraphs sit outside any .field and run to several
        lines, so 13px rather than the 12px of a one-line hint. */

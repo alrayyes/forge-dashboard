@@ -305,15 +305,4 @@ test.describe('the gate against the real server', () => {
       page.getByRole('button', { name: 'Continue' }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
-
-  // The token only posts Dependabot commands, so it reads nothing (#5069).
-  test('a board with only a saved token is sent to setup', async ({ page }) => {
-    await realSetup(page);
-    const saveResult = await page.request.put('/api/v1/settings', {
-      data: { githubToken: 'ghp_demo0000000000000000000000000000000000' },
-    });
-    expect(saveResult.ok()).toBe(true);
-    await page.goto('/pull-requests.html');
-    await page.waitForURL('**/setup');
-  });
 });
