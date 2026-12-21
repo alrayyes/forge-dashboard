@@ -33,14 +33,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function open(routes: MockRoute[], opts: { loaded?: boolean } = {}) {
+function open(
+  routes: MockRoute[],
+  opts: { loaded?: boolean; saved?: Schema<'SettingsResponse'> } = {},
+) {
   restore = mockFetch([{ match: /^\/api\/v1\/setup/, status: 503 }, ...routes]);
   const reveal = vi.fn(async () => {});
   const form = new ConnectionsForm({
     loaded: () => opts.loaded ?? true,
     reveal,
   });
-  form.load(settings);
+  form.load(opts.saved ?? settings);
   return { form, reveal };
 }
 
@@ -107,6 +110,33 @@ test('Save sends the trimmed fields, then counts them as saved and says so', asy
   await expect
     .element(page.getByRole('button', { name: 'Save' }))
     .not.toBeInTheDocument();
+});
+
+test('Save with Forgejo connected and the field hidden sends the saved address unchanged', async () => {
+  const sent: string[] = [];
+  const { form } = open(
+    [
+      {
+        match: /^\/api\/v1\/settings/,
+        body: { ...settings, forgejoOAuthConnected: true },
+        onCall: (b) => sent.push(b),
+      },
+    ],
+    {
+      saved: {
+        ...settings,
+        forgejoOAuthConnected: true,
+      } as Schema<'SettingsResponse'>,
+    },
+  );
+  await show(form);
+  await expect
+    .element(page.getByLabelText('Instance URL'))
+    .not.toBeInTheDocument();
+  document.querySelector('form')?.requestSubmit();
+  await expect.element(page.getByText('Saved.')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(JSON.parse(sent[0]).forgejoUrl).toBe('https://forge.example');
 });
 
 test('a refused field is worded with its label, flagged, and its group opened', async () => {

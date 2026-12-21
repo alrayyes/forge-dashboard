@@ -146,13 +146,6 @@ test('brings the instance URL back, filled in, after a disconnect', async () => 
   expect(values.forgejoUrl).toBe('https://git.example.com');
 });
 
-test('leaves the held address alone while the field is hidden', async () => {
-  const { props, values } = bound({ forgejoUrl: 'https://git.example.com' });
-  props.savedSettings = { ...settings, forgejoOAuthConnected: true };
-  await render(ConnectionsCards, props);
-  expect(values.forgejoUrl).toBe('https://git.example.com');
-});
-
 test('names the hosts whose avatars are skipped', async () => {
   await render(ConnectionsCards, {
     ...base,
