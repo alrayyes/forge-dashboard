@@ -412,8 +412,8 @@
     return `${labels.slice(0, -1).join(", ")} ${word} ${labels[labels.length - 1]}`;
   }
 
-  // The row a chip opened the panel at, while it holds the focus.
-  let revealed: HTMLElement | null = null;
+  // Stops the panel following the job a chip opened it at.
+  let stopFollowing: () => void = () => {};
 
   function askForExcerpts(list: Check[]) {
     const picks = pickExcerptJobs(list, reads);
@@ -424,7 +424,6 @@
       (check, text) => {
         excerpts[excerptKey(check)] = text;
         speak(`Log excerpt loaded for ${check.name}.`);
-        void keepJobInView();
       },
       fetch,
       () => mine !== excerptRun,
@@ -613,15 +612,28 @@
     row.tabIndex = -1;
     row.focus({ preventScroll: true });
     row.scrollIntoView({ block: "nearest" });
-    revealed = row;
+    followJob(row);
   }
 
-  // An excerpt that lands above the revealed row pushes it down. While the
-  // focus is still on it, bring it back into view.
-  async function keepJobInView() {
-    if (!revealed || document.activeElement !== revealed) return;
-    await tick();
-    revealed.scrollIntoView({ block: "nearest" });
+  // The panel keeps changing after the first list: log excerpts and other rows
+  // grow above the job and push it down. Until the reader scrolls or moves the
+  // focus, bring the job back into view as the content resizes.
+  function followJob(row: HTMLElement) {
+    stopFollowing();
+    const body = row.closest<HTMLElement>(".pipeline-dialog-body");
+    if (!body) return;
+    const watch = new ResizeObserver(() => {
+      if (document.activeElement !== row) return stopFollowing();
+      row.scrollIntoView({ block: "nearest" });
+    });
+    const leave = ["wheel", "touchstart", "keydown", "pointerdown"];
+    stopFollowing = () => {
+      watch.disconnect();
+      for (const type of leave) body.removeEventListener(type, stopFollowing);
+      stopFollowing = () => {};
+    };
+    for (const el of body.children) watch.observe(el);
+    for (const type of leave) body.addEventListener(type, stopFollowing);
   }
 
   // Each check's group, by the check's key.
