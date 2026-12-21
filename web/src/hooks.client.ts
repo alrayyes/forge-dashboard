@@ -1,3 +1,7 @@
+import {
+  reloadForStaleDeploy,
+  startChunkReloadGuard,
+} from './lib/chunk-reload-browser';
 import { recordClientError } from './lib/client-error';
 import {
   reportClientException,
@@ -7,6 +11,7 @@ import {
 // SvelteKit calls this once when the app starts in the browser.
 export function init() {
   startClientReporting();
+  startChunkReloadGuard();
 }
 
 // An unexpected error shows the visitor a generic message, never the thrown
@@ -15,6 +20,8 @@ export function init() {
 // and its message and first frame are kept for the error page's Copy, which
 // the visitor chooses to press (#8173). It also goes to the server's log, as
 // one scrubbed line, so the cause is there beside the request id (#8174).
+// A failed chunk load after a deploy reloads the page once instead, and only
+// shows this page if the reload didn't help.
 export function handleError({
   error,
   status,
@@ -24,6 +31,9 @@ export function handleError({
   status?: number;
   event?: { route?: { id: string | null }; url?: URL };
 }) {
+  if (reloadForStaleDeploy(error)) {
+    return { message: 'Something went wrong on our side' };
+  }
   console.error(error);
   recordClientError(error, status ?? 500);
   if (status !== 404) {
