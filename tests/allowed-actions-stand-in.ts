@@ -7,8 +7,8 @@
 // every pull request. Most specs here mock /api/v1/dashboard with hand-written
 // pull requests that carry only raw fields, so this fills them in on any
 // mocked pull request that doesn't state its own. A mock that sets
-// `allowedActions` itself (tests/allowed-actions.spec.ts) is left alone, which
-// is how a spec says exactly what the server answered.
+// `allowedActions` itself (web/src/lib/allowed-actions-row.component.ts) is
+// left alone, which is how a spec says exactly what the server answered.
 //
 // There is no port of the rules here (#1437). The answers come from
 // tests/generated/allowed-actions.json, which a Go test builds by running the
