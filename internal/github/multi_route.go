@@ -132,6 +132,17 @@ func (m *Multi) ReadVulnerabilityReports(ctx context.Context, owner, name string
 	return t.ReadVulnerabilityReports(ctx, owner, name)
 }
 
+// ReadRunners implements dashboard.RunnerReader with the repository's
+// installation.
+func (m *Multi) ReadRunners(ctx context.Context, owner, name string) ([]dashboard.Runner, error) {
+	t, err := routeTo[dashboard.RunnerReader](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ReadRunners(ctx, owner, name)
+}
+
 // SignedImageURL implements dashboard.ImageLinkResolver.
 func (m *Multi) SignedImageURL(ctx context.Context, owner, name string, item dashboard.ImageItem, link string) (string, error) {
 	t, err := routeTo[dashboard.ImageLinkResolver](m, owner, name)
