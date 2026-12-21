@@ -203,6 +203,9 @@ pull request state, so the app needs the server to be reachable.
 ## Privacy
 
 The dashboard talks to your forges and to nothing else, with three exceptions.
+Images in descriptions and comments, and avatars, come from the forge's own hosts
+through the server. The app's Privacy page lists what it stores, seals, logs and
+sends.
 The first isn't optional but sends nothing about you: when GitHub can't be
 reached, it reads GitHub's public status page (`www.githubstatus.com`) to say
 whether GitHub reports an incident, at most once a minute and never while GitHub

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveSlug } from '#lib/help/docs-list.js';
 
@@ -101,5 +101,90 @@ describe('the privacy page', () => {
     'request log',
   ])('covers %s', (subject) => {
     expect(page('privacy').toLowerCase()).toContain(subject.toLowerCase());
+  });
+});
+
+// The page is the app's own technical description, so each claim is pinned to
+// what the code does (#8138). The audit lists the code path for every line.
+describe('the privacy page matches what the app does', () => {
+  const text = page('privacy');
+  const source = readFileSync(
+    join(import.meta.dir, 'routes/(app)/privacy/+page.svelte'),
+    'utf8',
+  );
+
+  test('does not say accounts use passkeys only', () => {
+    expect(text).not.toMatch(/Accounts use passkeys/);
+    expect(text).toMatch(/GitHub or Forgejo account/);
+  });
+
+  test('names the sign-in attempt cookie and the other cookies', () => {
+    for (const name of [
+      '__Host-fd_login',
+      'forge_dashboard_session',
+      'forge-board-theme',
+      'forge-board-filters',
+    ])
+      expect(text).toContain(name);
+  });
+
+  test('says what is sealed and by what', () => {
+    expect(text).toContain('ENCRYPTION_KEY');
+    expect(text).toMatch(/private key/);
+    expect(text).toMatch(/client secret/);
+  });
+
+  test('says API tokens and MCP use one token and what is recorded', () => {
+    expect(text).toContain('MCP');
+    expect(text).toMatch(/hash/);
+  });
+
+  test('describes the audit log and the request log with their limits', () => {
+    expect(text).toContain('Audit log');
+    expect(text).toContain('10,000');
+    expect(text).toMatch(/7 days/);
+    expect(text).toContain('SERVER_EVENTS_RETENTION');
+  });
+
+  test('says what the database keeps and what stays in memory', () => {
+    expect(text).toMatch(/saved .*restart/i);
+    expect(text).toMatch(/memory/);
+    expect(text).toMatch(/advisor/i);
+  });
+
+  test('names the operator settings for the outside requests', () => {
+    expect(text).toContain('FEDERATED_AVATARS');
+    expect(text).toContain('OSV_ADVISORIES');
+    expect(text).toContain('api.osv.dev');
+    expect(text).toContain('githubstatus.com');
+  });
+
+  test('says the server also fetches images from the forge', () => {
+    expect(text).toMatch(/embedded in .*descriptions/);
+  });
+
+  test('says what an operator can see', () => {
+    expect(text).toMatch(/operator can/i);
+  });
+
+  test('every link on the page opens something', () => {
+    const hrefs = [...source.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(3);
+    for (const href of hrefs) {
+      expect(href).toStartWith('/');
+      const slug = href.match(/^\/help\/([a-z0-9-]+)$/)?.[1];
+      if (slug) expect(resolveSlug(slug)?.kind).toBe('doc');
+      else
+        expect(
+          existsSync(
+            join(
+              import.meta.dir,
+              'routes/(app)',
+              href.slice(1),
+              '+page.svelte',
+            ),
+          ),
+        ).toBe(true);
+    }
   });
 });
