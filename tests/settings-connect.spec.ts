@@ -853,9 +853,9 @@ test('the revocation warning stays on the card, then goes to /setup with the las
   await page.goto('/settings.html#connections');
   await disconnect(page, 'GitHub');
 
-  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
-    'GitHub did not confirm the revocation.',
-  );
+  await expect(
+    card(page, 'GitHub').getByRole('status').filter({ hasText: /\S/ }).first(),
+  ).toContainText('GitHub did not confirm the revocation.');
   await expect(page).toHaveURL(/\/settings\.html/);
   await expectNoViolations(page);
 
@@ -1093,9 +1093,9 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   await expect(page.locator('#connections-status')).toHaveText(
     'What is saved for GitHub changed on the server, so nothing was saved. Check the fields, then save.',
   );
-  await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
-    'GitHub did not confirm the revocation.',
-  );
+  await expect(
+    card(page, 'GitHub').getByRole('status').filter({ hasText: /\S/ }).first(),
+  ).toContainText('GitHub did not confirm the revocation.');
 
   // A session that ended meanwhile goes to sign in, and saves nothing.
   await disconnect(page, 'Forgejo');

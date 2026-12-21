@@ -1021,3 +1021,207 @@ test('the webhook warning holds its own action and does not retry itself', async
     .toBeVisible();
   expect(methods).toEqual(['GET']);
 });
+
+// Entering an app by hand (#5342): what to set on GitHub, with the board's
+// own addresses to copy, and a private key that can come from the .pem file.
+const URLS = {
+  homepage: 'https://board.example.com',
+  callback: 'https://board.example.com/api/v1/connections/github/callback',
+  setup: 'https://board.example.com/api/v1/connections/github/installed',
+};
+const manual = (over = {}) => status({ app: null, urls: URLS, ...over });
+const COPIES = [
+  ['Copy homepage URL', URLS.homepage],
+  ['Copy callback URL', URLS.callback],
+  ['Copy setup URL', URLS.setup],
+] as const;
+
+function stubClipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+}
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'clipboard');
+  vi.restoreAllMocks();
+});
+const statuses = (screen: Awaited<ReturnType<typeof render>>) =>
+  [...screen.container.querySelectorAll('[role="status"]')] as HTMLElement[];
+
+test('the by-hand form lists every setting to make on GitHub', async () => {
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  for (const text of [
+    /Expire user authorization tokens/,
+    /Request user authorization\s+\(OAuth\) during installation/,
+    /Enable Device Flow/,
+    /Redirect on update/,
+    /SSL verification/,
+    /Only on this account/,
+  ]) {
+    await expect.element(screen.getByText(text).first()).toBeVisible();
+  }
+  for (const name of ['Contents', 'Pull requests', 'Metadata']) {
+    await expect.element(screen.getByText(name, { exact: true })).toBeVisible();
+  }
+  for (const url of Object.values(URLS)) {
+    await expect.element(screen.getByText(url, { exact: true })).toBeVisible();
+  }
+});
+
+test('each address has its own copy button, and Copied is announced once written', async () => {
+  const written: string[] = [];
+  stubClipboard(async (t) => {
+    written.push(t);
+  });
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  expect(statuses(screen).map((s) => s.textContent?.trim())).toEqual([
+    '',
+    '',
+    '',
+  ]);
+  for (const [i, [name, url]] of COPIES.entries()) {
+    await button(screen, name).click();
+    await expect
+      .poll(() => statuses(screen)[i]?.textContent?.trim())
+      .toBe('Copied');
+    expect(written.at(-1)).toBe(url);
+  }
+});
+
+test('a refused clipboard falls back to the selection copy', async () => {
+  stubClipboard(() => Promise.reject(new Error('denied')));
+  const exec = vi.spyOn(document, 'execCommand').mockReturnValue(true);
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Copy callback URL').click();
+  await expect
+    .poll(() => statuses(screen)[1]?.textContent?.trim())
+    .toBe('Copied');
+  expect(exec).toHaveBeenCalledWith('copy');
+});
+
+test('when nothing can copy, it says so and the address stays to select', async () => {
+  stubClipboard(() => Promise.reject(new Error('denied')));
+  vi.spyOn(document, 'execCommand').mockReturnValue(false);
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Copy homepage URL').click();
+  await expect
+    .poll(() => statuses(screen)[0]?.textContent)
+    .toMatch(/Couldn't copy\. Select the address/);
+  await expect
+    .element(screen.getByText(URLS.homepage, { exact: true }))
+    .toBeVisible();
+});
+
+test('a status that gave no addresses shows no copy buttons', async () => {
+  server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect
+    .element(button(screen, 'Copy homepage URL'))
+    .not.toBeInTheDocument();
+});
+
+test('replacing a secret does not repeat the setup steps', async () => {
+  server(status({ urls: URLS }));
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Replace secret or key').click();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect
+    .element(button(screen, 'Copy homepage URL'))
+    .not.toBeInTheDocument();
+});
+
+const pemInput = (screen: Awaited<ReturnType<typeof render>>) =>
+  screen.container.querySelector('input[type="file"]') as HTMLInputElement;
+const pemFile = (body: string, name = 'demo-app.private-key.pem') =>
+  new File([body], name, { type: '' });
+
+test('Choose .pem file fills the private key from the file, masked', async () => {
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(button(screen, 'Choose .pem file')).toBeVisible();
+  await userEvent.upload(pemInput(screen), pemFile(PEM));
+  await expect.element(field(screen, 'Private key')).toHaveValue(PEM);
+  await expect.element(field(screen, 'Private key')).toHaveClass('masked');
+  await expect
+    .element(screen.getByText(/Key read from demo-app/))
+    .toBeVisible();
+  // Nothing in the page says the key's text outside the field.
+  expect(screen.container.textContent).not.toContain('DEMO-NOT-A-KEY');
+  expect(pemInput(screen).value).toBe('');
+});
+
+test('a key from a file saves like a pasted one', async () => {
+  server(manual(), { body: change(status({ app })) });
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen, { 'Private key': '' });
+  await userEvent.upload(pemInput(screen), pemFile(PEM));
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ privateKey: PEM });
+});
+
+test('a file that is not a key is refused beside the field, keeping what was typed', async () => {
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await field(screen, 'Private key').fill('typed key text');
+  await field(screen, 'App ID').fill('42');
+  await userEvent.upload(
+    pemInput(screen),
+    pemFile('hunter2 not a key', 'notes.pem'),
+  );
+  const key = field(screen, 'Private key');
+  await expect.element(key).toHaveAttribute('aria-invalid', 'true');
+  await expect
+    .element(key)
+    .toHaveAccessibleDescription(/does not hold a private key/);
+  await expect.element(key).toHaveFocus();
+  await expect.element(key).toHaveValue('typed key text');
+  await expect.element(field(screen, 'App ID')).toHaveValue('42');
+  expect(screen.container.textContent).not.toContain('hunter2');
+});
+
+test('a file over the size limit or of another kind is refused unread', async () => {
+  server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await userEvent.upload(pemInput(screen), pemFile('x'.repeat(20000)));
+  await expect
+    .element(field(screen, 'Private key'))
+    .toHaveAccessibleDescription(/too large/);
+  await userEvent.upload(
+    pemInput(screen),
+    new File(['x'], 'photo.png', { type: 'image/png' }),
+  );
+  await expect
+    .element(field(screen, 'Private key'))
+    .toHaveAccessibleDescription(/not a \.pem file/);
+  await expect.element(field(screen, 'Private key')).toHaveValue('');
+});
+
+test('Enter on the file button does not save the app', async () => {
+  const methods = server(manual());
+  const screen = await render(GitHubAppCard, {});
+  await fill(screen);
+  button(screen, 'Choose .pem file').element().focus();
+  await userEvent.keyboard('{Enter}');
+  expect(methods).toEqual(['GET']);
+});
+
+test('Cancel forgets a key that came from a file', async () => {
+  server(status({ urls: URLS }));
+  const screen = await render(GitHubAppCard, {});
+  const open = button(screen, 'Replace secret or key');
+  await open.click();
+  await userEvent.upload(pemInput(screen), pemFile(PEM));
+  await expect.element(field(screen, 'Private key')).toHaveValue(PEM);
+  await button(screen, 'Cancel: replace secret or key').click();
+  await open.click();
+  await expect.element(field(screen, 'Private key')).toHaveValue('');
+});
