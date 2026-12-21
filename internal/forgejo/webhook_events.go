@@ -117,6 +117,11 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck},
 	},
 	{
+		Event: "package", Actions: []string{"created", "deleted"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPackage},
+		Reason: "A package version is shown as a pill beside the release tag of the same version, by its type and name.",
+	},
+	{
 		Event: "release", Actions: []string{"deleted", "published", "updated"},
 		Handling: dashboard.HandlingIgnored, Reason: "Nothing to fetch: the releases list takes the release from the delivery, and the row takes it from that list.",
 	},

@@ -252,7 +252,7 @@ func TestUpgradeWebhook_InactiveAfterGivingUp_PatchesWithoutReplacing(t *testing
 func TestUpgradeWebhook_InactiveHookWithEveryEvent_PatchesOnce(t *testing.T) {
 	t.Parallel()
 	s, client := newStickyHookServer(t, hookServerOpts{inactive: true})
-	s.hooks[7] = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "fork", "delete"}
+	s.hooks[7] = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "fork", "delete", "package"}
 
 	updated, err := client.UpgradeWebhook(t.Context(), "alrayyes", "a", hookTarget, "sekret")
 
@@ -302,7 +302,7 @@ func TestUpgradeWebhook_HookWithoutDelete_AddsIt(t *testing.T) {
 
 var (
 	partialEvents = []string{"pull_request", "issues", "push"}
-	fullEvents    = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "fork", "delete"}
+	fullEvents    = []string{"pull_request", "issues", "issue_comment", "pull_request_comment", "pull_request_review_comment", "pull_request_review_approved", "pull_request_review_rejected", "push", "action_run_failure", "action_run_success", "release", "fork", "delete", "package"}
 )
 
 func TestUpgradeWebhook_DuplicatesAndNoneGood_ReplacementLeavesOneHook(t *testing.T) {

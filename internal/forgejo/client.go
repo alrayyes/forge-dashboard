@@ -356,12 +356,13 @@ func (c *Client) findOwnHooks(ctx context.Context, owner, name, wantPath string)
 // no commit status event, so the CI poll (dashboard.PollCI) reads those.
 // release is subscribed for when a row shows one (#5249). delete is what a
 // deleted branch sends instead of a push (#8055). fork moves the row's fork
-// count; a star sends nothing, so that count moves at the next read.
+// count; a star sends nothing, so that count moves at the next read. package
+// is what a branch row's package pill is read from.
 var forgejoWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "pull_request_comment",
 	"pull_request_review_comment", "pull_request_review_approved",
 	"pull_request_review_rejected", "push", "delete",
-	"action_run_failure", "action_run_success", "release", "fork",
+	"action_run_failure", "action_run_success", "release", "fork", "package",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
