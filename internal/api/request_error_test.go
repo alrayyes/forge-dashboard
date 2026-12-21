@@ -172,3 +172,19 @@ func lineWith(t *testing.T, logged, msg string) string {
 
 	return ""
 }
+
+func TestMaskLogText_ASessionValueInFreeText_IsMasked(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{
+		"cookie rejected: session=abcdef0123456789 expired",
+		"lookup failed for session_id: abcdef0123456789",
+		`header "Session": "abcdef0123456789" is unknown`,
+	} {
+		got := api.MaskLogText(text)
+
+		assert.NotContains(t, got, "abcdef0123456789", text)
+		assert.Contains(t, got, "[masked]", text)
+	}
+	assert.Equal(t, "the session expired", api.MaskLogText("the session expired"), "a word is not a value")
+}
