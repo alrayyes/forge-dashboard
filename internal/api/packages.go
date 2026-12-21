@@ -23,11 +23,11 @@ func handlePackages(deps Deps) http.HandlerFunc {
 		packages, err := deps.SettingsStore.PublishedPackages(r.Context())
 		if err != nil {
 			slog.Error("listing packages failed", "error", err)
-			(&statusError{status: http.StatusInternalServerError, message: "could not read packages"}).write(w)
+			(&statusError{status: http.StatusInternalServerError, message: "could not read packages"}).write(w, r)
 
 			return
 		}
-		serveSessionList(w, nil, Packages{Packages: packages})
+		serveSessionList(w, r, nil, Packages{Packages: packages})
 	}
 }
 
