@@ -2,6 +2,8 @@
 // uses, and removing the one saved in the board. The server states facts
 // (GET and DELETE /api/v1/connections/github/app) and this decides the
 // wording. Anything it does not recognise renders nothing rather than a guess.
+import { hasKeyHeader } from './pem-file';
+
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const URL_PATH = '/api/v1/connections/github/app';
@@ -58,7 +60,12 @@ export type CardView = {
   canSave: boolean;
   // GitHub can reach the board, which instant updates need.
   publicAddress: boolean;
+  // The three addresses the owner sets on GitHub when entering an app by hand,
+  // from the board's configured origin. Empty when the server didn't say.
+  urls: AppUrls;
 };
+
+export type AppUrls = { homepage: string; callback: string; setup: string };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -218,6 +225,16 @@ export function viewOf(body: unknown): CardView | null {
     unreadable: body.savedUnreadable,
     canSave: body.canSave === true,
     publicAddress: body.publicAddress === true,
+    urls: urlsOf(body.urls),
+  };
+}
+
+function urlsOf(v: unknown): AppUrls {
+  const u = isObject(v) ? v : {};
+  return {
+    homepage: text(u.homepage),
+    callback: text(u.callback),
+    setup: text(u.setup),
   };
 }
 
@@ -475,7 +492,7 @@ export function appFormProblems(
     problems.clientSecret = 'The client secret is too long.';
   const key = f.privateKey.trim();
   if (!key) problems.privateKey = 'Paste the private key.';
-  else if (!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(key)) {
+  else if (!hasKeyHeader(key)) {
     problems.privateKey =
       "Paste the text of the .pem file, starting with -----BEGIN, not the file's name.";
   } else if (key.length > 16384)

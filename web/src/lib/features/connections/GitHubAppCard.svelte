@@ -5,6 +5,8 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import { type AppReturn, appReturn } from "./create-app.js";
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
+  import GitHubAppSteps from "./GitHubAppSteps.svelte";
+  import { readPemFile } from "./pem-file.js";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import WarningNote from "./WarningNote.svelte";
   import { returnSearch } from "./return.js";
@@ -138,6 +140,10 @@
   let differentButton = $state<HTMLButtonElement>();
   let differentHeading = $state<HTMLElement>();
   let formError = $state("");
+  // The file the private key was read from, said beside the field. The key
+  // itself is only ever in the field.
+  let pemFrom = $state("");
+  let pemFile = $state<HTMLInputElement>();
   const inputs: Partial<Record<AppField, HTMLElement>> = {};
   const FIELD_ORDER: AppField[] = [
     "appId",
@@ -285,7 +291,26 @@
     save();
   }
 
+  // Fill the private key from a .pem file. It is read here, into the field, and
+  // goes nowhere else; the input is emptied so the page keeps no handle to it.
+  async function choosePem(e: Event & { currentTarget: HTMLInputElement }) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    const result = await readPemFile(file);
+    input.value = "";
+    if (result.kind === "read") {
+      fields.privateKey = result.text;
+      edited("privateKey");
+      pemFrom = file.name;
+      return;
+    }
+    fieldErrors = { ...fieldErrors, privateKey: result.message };
+    await focusFirstInvalid();
+  }
+
   function edited(name: AppField) {
+    if (name === "privateKey") pemFrom = "";
     if (!fieldErrors[name]) return;
     const { [name]: _gone, ...rest } = fieldErrors;
     fieldErrors = rest;
@@ -405,6 +430,9 @@
           ? "Replace the secret or key"
           : "Use a GitHub App you already have"}
     </h4>
+    {#if !retrying && !replacing && view}
+      <GitHubAppSteps urls={view.urls} />
+    {/if}
     {#if retrying}
       <p>
         Enter the app's details again, with the same App ID. The board keeps the
@@ -437,9 +465,30 @@
     {@render input(
       "privateKey",
       "Private key",
-      "Paste the whole text of the .pem file. Stored encrypted and never shown again.",
+      "Paste the whole text of the .pem file, or choose the file. Stored encrypted and never shown again.",
       "area",
     )}
+    <div class="pem-row">
+      <ConnectionButton
+        label="Choose .pem file"
+        busyLabel="Choose .pem file"
+        disabled={saving}
+        onclick={() => pemFile?.click()}
+      />
+      <!-- Only the button is in the tab order; the file input is its engine. -->
+      <input
+        bind:this={pemFile}
+        type="file"
+        accept=".pem,.key,application/x-pem-file,text/plain"
+        hidden
+        tabindex="-1"
+        aria-hidden="true"
+        onchange={choosePem}
+      />
+      <span class="field-hint" aria-live="polite">
+        {fields.privateKey && pemFrom ? `Key read from ${pemFrom}.` : ""}
+      </span>
+    </div>
     <div class="choice-row">
       <label class="choice">
         <input
@@ -862,6 +911,13 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+  .pem-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 12px;
   }
   .done:empty {
     margin: 0;

@@ -149,3 +149,47 @@ test('a way back from GitHub with each error says what to do and passes axe', as
     }
   }
 });
+
+test('entering an app by hand has copy buttons and a .pem chooser, and passes axe', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const urls = {
+    homepage: 'https://board.example.test/',
+    callback: 'https://board.example.test/auth/github/callback',
+    setup: 'https://board.example.test/connections/github/setup',
+  };
+  await page.route(
+    (url) => url.pathname === '/api/v1/connections/github/app',
+    (route) => route.fulfill({ json: { ...none, urls } }),
+  );
+  const key =
+    '-----BEGIN PRIVATE KEY-----\nDEMO-NOT-A-KEY\n-----END PRIVATE KEY-----\n';
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/settings.html#connections');
+    const section = page.locator('.github-app');
+    await expect(section.getByText('Permissions to set')).toBeVisible();
+    await expectNoViolations(page);
+
+    await section.getByRole('button', { name: 'Copy callback URL' }).click();
+    await expect(
+      section.getByRole('status').filter({ hasText: 'Copied' }),
+    ).toHaveCount(1);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      urls.callback,
+    );
+
+    await section.locator('input[type="file"]').setInputFiles({
+      name: 'demo-app.pem',
+      mimeType: 'application/x-pem-file',
+      buffer: Buffer.from(key),
+    });
+    await expect(
+      section.getByLabel('Private key', { exact: true }),
+    ).toHaveValue(key);
+    await expect(section.getByText('Key read from demo-app.pem')).toBeVisible();
+    await expectNoViolations(page);
+  }
+});
