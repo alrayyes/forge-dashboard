@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.6.0](https://github.com/alrayyes/forge-dashboard/compare/v23.5.0...v23.6.0) (2026-12-21)
+
+
+### Features
+
+* **web:** begin the setup page with the GitHub App ([#8196](https://github.com/alrayyes/forge-dashboard/issues/8196)) ([96e2651](https://github.com/alrayyes/forge-dashboard/commit/96e2651ff62502f94a51ff293a94574312f70d8c))
+
 ## [23.5.0](https://github.com/alrayyes/forge-dashboard/compare/v23.4.0...v23.5.0) (2026-12-21)
 
 
