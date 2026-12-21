@@ -44,7 +44,8 @@ The pages:
   the GitHub ones with merged work that isn't released yet.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is
-  marked "Outside contributor" or "First-time contributor".
+  marked "Outside contributor" or "First-time contributor", and so is its
+  details pop-up.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.

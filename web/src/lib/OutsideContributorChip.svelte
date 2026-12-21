@@ -8,7 +8,7 @@ nothing for your own items or a bot's.
     type Authorship,
     outsideContributor,
   } from "#lib/data/outside-contributor.js";
-  import AttrChip from "#lib/ui/AttrChip.svelte";
+  import AttrChip from "./ui/AttrChip.svelte";
 
   let { item }: { item: Authorship } = $props();
 
