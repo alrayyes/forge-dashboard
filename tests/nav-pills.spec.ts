@@ -147,7 +147,7 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await expect(header(page, '/')).toHaveAccessibleName('Branches');
   });
 
-  test('a page with nothing to show leaves the nav, except Releases (#1228, #8066)', async ({
+  test('a page with nothing to show leaves the nav, except Releases (#8066)', async ({
     page,
   }) => {
     await serve(page, {
