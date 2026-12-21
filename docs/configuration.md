@@ -297,7 +297,7 @@ doesn't count, and neither does a refusal of the App's own client id or secret
 (`invalid_client`). Sign in again: starting the flow while an account is linked
 replaces the link, with no disconnect first, and the old one stays saved until
 the new one is. [Disconnecting](disconnect-a-forge.md) removes everything
-saved for GitHub, the saved token and installations included.
+saved for GitHub, installations included.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.
@@ -397,16 +397,15 @@ write its settings it answers 500, so GitHub's redeliver button reruns it.
   the repos where the App is installed, so with no installation the dashboard
   may find few or none.
 - **Dependabot commands beside an installation.** Dependabot ignores a GitHub
-  App, so with no saved token the dashboard posts `@dependabot` comments with
-  your user token, and they show up as you.
+  App, the dashboard posts `@dependabot` comments with your user token, and
+  they show up as you. Every other comment goes out as the App.
 
 Who posts a comment on GitHub:
 
-- **An installation and a saved Dependabot token:** the token's user, for every
-  comment.
-- **An installation, a linked account and no saved token:** you for
-  `@dependabot` commands, the App for every other comment.
-- **An installation and neither:** the App. The Dependabot buttons are locked.
+- **An installation and a linked account:** you for `@dependabot` commands, the
+  App for every other comment.
+- **An installation and no linked account:** the App. The Dependabot buttons
+  are locked, and the reason says to connect your GitHub account.
 - **No installation:** the linked account. Without one, nothing can be posted.
 
 ## GitHub App support
@@ -494,9 +493,7 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    or change repositories on GitHub** instead.
 
 An installation always wins for reading and for every action except comments.
-With a token saved under **Token for Dependabot commands**, every comment the
-dashboard posts on an issue or pull request, `@dependabot` commands and
-ordinary comments alike, goes out as the token's user, since Dependabot
-refuses commands from a GitHub App. The token reads nothing. With no token
-saved, see [who posts a comment](#github-account-sign-in). Leave
+Who posts a comment is in [who posts a comment](#github-account-sign-in): the
+linked account for `@dependabot` commands, since Dependabot refuses commands
+from a GitHub App, and the App for the rest. Leave
 `GITHUB_APP_ID` unset and no installation is used.

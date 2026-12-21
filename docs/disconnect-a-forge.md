@@ -11,7 +11,7 @@ What gives the dashboard access to that forge, however it was set up:
 
 - the linked account
 - the list of published releases it keeps
-- for GitHub, every App installation and the token for Dependabot commands
+- for GitHub, every App installation
 
 There is no fallback to an earlier credential. The dashboard stops reading that
 forge at once, and a sign-in you started earlier can't be finished. The other
