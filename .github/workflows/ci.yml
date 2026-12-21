@@ -779,7 +779,7 @@ jobs:
       # upload again in the same workflow run, and the first attempt's
       # `github-pages` is still there: deploy-pages then fails on the
       # duplicate (#4705). `run_attempt` gives each attempt its own name.
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           name: github-pages-${{ github.run_attempt }}
           path: site
