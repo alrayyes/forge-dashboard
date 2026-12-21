@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.9.0](https://github.com/alrayyes/forge-dashboard/compare/v23.8.0...v23.9.0) (2026-12-21)
+
+
+### Features
+
+* read Forgejo's package webhook for the package pill ([#8207](https://github.com/alrayyes/forge-dashboard/issues/8207)) ([a351f76](https://github.com/alrayyes/forge-dashboard/commit/a351f7684f7dbcfe59409aa7a2445ad22cb494dc))
+
 ## [23.8.0](https://github.com/alrayyes/forge-dashboard/compare/v23.7.0...v23.8.0) (2026-12-21)
 
 
