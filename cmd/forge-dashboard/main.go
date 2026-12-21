@@ -1057,7 +1057,7 @@ var dropSavedGitHubToken = dbmigrate.Step{
 			`ALTER TABLE settings DROP COLUMN github_token`,
 		} {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
-				return err
+				return fmt.Errorf("drop saved github token: %w", err)
 			}
 		}
 
