@@ -18,6 +18,11 @@ line and offers **Undo**. A dismissed line stays gone when the board is read
 again, on any device. A key or collaborator that is removed, or a repository made
 private again, leaves the card by itself.
 
+A line also leaves when its repository does: one that is deleted, archived or no
+longer reachable by the dashboard's access takes its lines, dismissed ones
+included, within the hour. Any line, dismissed or not, is deleted 90 days after
+the change it reports.
+
 ## What it needs
 
 These lines come from GitHub's webhook, so a change made while the webhook wasn't

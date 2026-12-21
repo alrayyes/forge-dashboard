@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -73,6 +74,42 @@ type AccessChangesPruned struct {
 // empty account.
 type AccessChangePruner interface {
 	PruneAccessChanges(ctx context.Context, tracked []Repo, cutoff time.Time) (AccessChangesPruned, error)
+}
+
+// accessPruneEvery is how often a refresh runs the access change retention
+// pass.
+const accessPruneEvery = time.Hour
+
+// WithAccessChangePruner has a full refresh drop, at most once an hour, the
+// access changes of repos the snapshot no longer holds and those past
+// AccessChangeRetention. The snapshot is the one place that knows every repo
+// of every credential, and keeps a failed forge's repos from its last good
+// read, so a forge that couldn't be read never looks emptied.
+func WithAccessChangePruner(p AccessChangePruner) AggregatorOption {
+	return func(a *Aggregator) { a.accessPruner = p }
+}
+
+func (a *Aggregator) pruneAccessChanges(ctx context.Context, snap Snapshot) {
+	if a.accessPruner == nil || len(snap.Repos) == 0 {
+		return
+	}
+	now := a.now()
+	last := a.accessPrunedAt.Load()
+	if last != 0 && now.Sub(time.Unix(0, last)) < accessPruneEvery {
+		return
+	}
+	if !a.accessPrunedAt.CompareAndSwap(last, now.UnixNano()) {
+		return
+	}
+	pruned, err := a.accessPruner.PruneAccessChanges(ctx, snap.Repos, now.Add(-AccessChangeRetention))
+	if err != nil {
+		slog.Warn("could not prune access changes", "error", err)
+
+		return
+	}
+	if pruned.Gone+pruned.Aged > 0 {
+		slog.Info("pruned access changes", "gone", pruned.Gone, "aged", pruned.Aged)
+	}
 }
 
 // AccessChangeID names one access change. ref is the forge's own identifier

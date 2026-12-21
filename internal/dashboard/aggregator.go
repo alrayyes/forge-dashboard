@@ -211,6 +211,11 @@ type Aggregator struct {
 	// seenStore keeps the webhook_seen record across restarts; nil keeps it
 	// in memory only.
 	seenStore WebhookSeenStore
+	// accessPruner drops the access changes of repos the board no longer
+	// follows; nil keeps them. accessPrunedAt is the unix nanos of its last
+	// pass, so it runs once an hour, not once a refresh.
+	accessPruner   AccessChangePruner
+	accessPrunedAt atomic.Int64
 
 	// ciBase is the CI poll's base interval in nanoseconds (RunCIPoll sets it,
 	// WithCIPollInterval presets it); zero polls every pending pull request on
@@ -1424,8 +1429,15 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	}
 
 	a.publish(ctx, next.snap)
-	a.runWrites(ctx, next.snap)
-	a.startWebhookUpgrade(next.snap)
+	a.afterPublish(ctx, next.snap)
+}
+
+// afterPublish is what a full read does with its snapshot once it is out: the
+// housekeeping and the writes that follow from it.
+func (a *Aggregator) afterPublish(ctx context.Context, snap Snapshot) {
+	a.pruneAccessChanges(ctx, snap)
+	a.runWrites(ctx, snap)
+	a.startWebhookUpgrade(snap)
 }
 
 // settleFullRead puts the bot requests on the rows a full read wrote. The box

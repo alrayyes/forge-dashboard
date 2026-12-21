@@ -542,6 +542,8 @@ func newService(settingsStore *settings.Store, refreshInterval, ciPollInterval t
 	// The last snapshot survives a restart, shown as stale until a refresh lands.
 	service.SetSnapshotCache(settingsStore)
 	service.SetWebhookSeenStore(settingsStore)
+	// Access changes of a repo the board no longer follows are dropped (#8166).
+	service.SetAccessChangePruner(settingsStore)
 	// A hidden pull request is left out of the periodic refresh's reads (#6484).
 	service.SetHiddenPullRequests(settingsStore)
 	// So does the record of webhook facts, which trust is decided from.

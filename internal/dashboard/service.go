@@ -102,6 +102,8 @@ type Service struct {
 	snapshotCache SnapshotCache
 	// seenStore is nil until SetWebhookSeenStore is called.
 	seenStore WebhookSeenStore
+	// accessPruner is nil until SetAccessChangePruner is called.
+	accessPruner AccessChangePruner
 	// hidden is nil until SetHiddenPullRequests is called; the refresh then
 	// reads every pull request.
 	hidden HiddenPullRequestLister
@@ -258,6 +260,29 @@ func (s *Service) SetWebhookSeenStore(store WebhookSeenStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.seenStore = store
+}
+
+// recordOptions is the options for the records an Aggregator keeps in the
+// store: the webhook deliveries it has seen and the access changes it prunes.
+func (s *Service) recordOptions() []AggregatorOption {
+	var opts []AggregatorOption
+	if s.seenStore != nil {
+		opts = append(opts, WithWebhookSeenStore(s.seenStore))
+	}
+	if s.accessPruner != nil {
+		opts = append(opts, WithAccessChangePruner(s.accessPruner))
+	}
+
+	return opts
+}
+
+// SetAccessChangePruner has every Aggregator this Service builds from here on
+// drop the access changes of repos it no longer follows. Call once, before the
+// first Ensure.
+func (s *Service) SetAccessChangePruner(p AccessChangePruner) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.accessPruner = p
 }
 
 // SetAutoMergeStore turns on the Forgejo auto-merge hook for every Aggregator
@@ -511,9 +536,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.snapshotCache != nil {
 		opts = append(opts, WithSnapshotCache(s.snapshotCache))
 	}
-	if s.seenStore != nil {
-		opts = append(opts, WithWebhookSeenStore(s.seenStore))
-	}
+	opts = append(opts, s.recordOptions()...)
 	if s.hidden != nil {
 		opts = append(opts, WithHiddenPullRequests(s.hidden))
 	}
