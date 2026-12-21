@@ -179,9 +179,75 @@ test('with no app it explains the two ways to get one', async () => {
     .toBeVisible();
 });
 
+const enterButton = (screen: Awaited<ReturnType<typeof render>>) =>
+  button(screen, 'Enter an existing app instead');
+const enter = (screen: Awaited<ReturnType<typeof render>>) =>
+  enterButton(screen).click();
+
+test('with no app only the create form shows, with a way to enter an existing app (#5342)', async () => {
+  const methods = server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+  await expect.element(enterButton(screen)).toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect
+    .element(button(screen, 'Save GitHub App'))
+    .not.toBeInTheDocument();
+  expect(methods).toEqual(['GET']);
+});
+
+test('Enter an existing app instead swaps the forms, and Cancel brings the create form back', async () => {
+  await page.viewport(390, 844);
+  const methods = server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+
+  await enter(screen);
+
+  await expect
+    .element(screen.getByRole('heading', { name: 'Enter an existing app' }))
+    .toHaveFocus();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect
+    .element(button(screen, 'Create a GitHub App'))
+    .not.toBeInTheDocument();
+  await expect.element(enterButton(screen)).not.toBeInTheDocument();
+  await expectNoViolations();
+
+  await field(screen, 'Client secret').fill('typed');
+  await button(screen, 'Cancel: enter an existing app').click();
+  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(enterButton(screen)).toHaveFocus();
+  await expectNoViolations();
+
+  // What was typed is forgotten with the form.
+  await enter(screen);
+  await expect.element(field(screen, 'Client secret')).toHaveValue('');
+  await userEvent.keyboard('{Escape}');
+  expect(methods).toEqual(['GET']);
+});
+
+test('both forms pass axe at phone, tablet and desktop widths', async () => {
+  for (const width of [390, 768, 1280]) {
+    await page.viewport(width, 900);
+    server(status({ app: null }));
+    const screen = await render(GitHubAppCard, {});
+    await expectNoViolations();
+    await enter(screen);
+    await expect.element(field(screen, 'App ID')).toBeVisible();
+    await expectNoViolations();
+    // No sideways scrolling at any width.
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    await screen.unmount();
+    restore();
+  }
+});
+
 test('with no app a form offers to enter the one the owner has', async () => {
   const methods = server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
 
   await expect.element(field(screen, 'App ID')).toBeVisible();
   expect(methods).toEqual(['GET']);
@@ -201,6 +267,7 @@ test('with no app a form offers to enter the one the owner has', async () => {
 test('an empty form marks each field, sends nothing and focuses the first', async () => {
   const methods = server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await button(screen, 'Save GitHub App').click();
 
   const id = field(screen, 'App ID');
@@ -228,6 +295,7 @@ test('Enter in a field saves the app and does not submit the page', async () => 
       body: change(status({ app })),
     });
     const screen = await render(GitHubAppCard, {});
+    await enter(screen);
     await fill(screen);
     await field(screen, 'App ID').click();
     await userEvent.keyboard('{Enter}');
@@ -246,6 +314,7 @@ test('saving sends the details, shows the app and forgets the secrets', async ()
   const screen = await render(GitHubAppCard, {
     onbusy: (b: boolean) => busy.push(b),
   });
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
@@ -278,6 +347,7 @@ test('a refused field is marked beside it and what was typed stays', async () =>
     },
   });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
@@ -294,6 +364,7 @@ test('a refused field is marked beside it and what was typed stays', async () =>
 test('a lost or failed save says it may already be in effect', async () => {
   server(status({ app: null }), { status: 500, body: { error: 'x' } });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
@@ -306,6 +377,7 @@ test('a lost or failed save says it may already be in effect', async () => {
 test('the secrets are not offered to a password manager', async () => {
   server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
 
   await expect
     .element(field(screen, 'Client secret'))
@@ -318,6 +390,7 @@ test('the secrets are not offered to a password manager', async () => {
 test('a failed save that may have applied forgets the secrets, a refusal keeps them', async () => {
   server(status({ app: null }), { status: 500, body: { error: 'x' } });
   const lost = await render(GitHubAppCard, {});
+  await enter(lost);
   await fill(lost);
   await button(lost, 'Save GitHub App').click();
   await expect.element(lost.getByRole('alert')).toBeVisible();
@@ -328,6 +401,7 @@ test('a failed save that may have applied forgets the secrets, a refusal keeps t
 
   server(status({ app: null }), { status: 502, body: { error: 'x' } });
   const refused = await render(GitHubAppCard, {});
+  await enter(refused);
   await fill(refused);
   await button(refused, 'Save GitHub App').click();
   await expect.element(refused.getByRole('alert')).toBeVisible();
@@ -338,6 +412,7 @@ test('a failed save that may have applied forgets the secrets, a refusal keeps t
 test('GitHub being unreachable says nothing was saved', async () => {
   server(status({ app: null }), { status: 502, body: { error: 'x' } });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
@@ -349,6 +424,7 @@ test('GitHub being unreachable says nothing was saved', async () => {
 test('while saving it stays busy, and a blocked page cannot save', async () => {
   server(status({ app: null }), { hang: true });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
   await expect
@@ -358,6 +434,7 @@ test('while saving it stays busy, and a blocked page cannot save', async () => {
 
   server(status({ app: null }));
   const blocked = await render(GitHubAppCard, { blocked: true });
+  await enter(blocked);
   await expect.element(button(blocked, 'Save GitHub App')).toBeDisabled();
 });
 
@@ -488,7 +565,8 @@ test('removing the last app leaves a confirmation and the way to create another'
   await expect
     .element(screen.getByRole('button', { name: 'Create a GitHub App' }))
     .toBeVisible();
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(enterButton(screen)).toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
 });
 
 const hookBox = (screen: Awaited<ReturnType<typeof render>>) =>
@@ -497,6 +575,7 @@ const hookBox = (screen: Awaited<ReturnType<typeof render>>) =>
 test('the webhook box starts unticked and a plain save does not send it', async () => {
   server(status({ app: null }), { body: change(status({ app })) });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
 
   await expect.element(hookBox(screen)).not.toBeChecked();
   await expect.element(hookBox(screen)).toBeEnabled();
@@ -512,6 +591,7 @@ test('the webhook box starts unticked and a plain save does not send it', async 
 test('ticking the webhook box sends webhook: true', async () => {
   server(status({ app: null }), { body: change(status({ app })) });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await hookBox(screen).click();
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
@@ -522,6 +602,7 @@ test('ticking the webhook box sends webhook: true', async () => {
 test('with an address GitHub cannot reach the box is off and says why', async () => {
   server(status({ app: null, publicAddress: false }));
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await expect.element(hookBox(screen)).toBeDisabled();
   await expect.element(hookBox(screen)).not.toBeChecked();
   await expect
@@ -740,6 +821,7 @@ test('tells the page which app is in effect, on the read and after a save', asyn
     onapp: (v: { app: { name: string } | null }) => seen.push(v.app?.name),
   });
   await expect.poll(() => seen).toEqual([undefined]);
+  await enter(screen);
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
@@ -812,16 +894,28 @@ test('continuing offers to create or enter an app, and can keep the current one'
     .element(screen.getByRole('heading', { name: 'A different app' }))
     .toHaveFocus();
   await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(enterButton(screen)).toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
   await expect.element(different(screen)).not.toBeInTheDocument();
   await expectNoViolations();
 
+  // Entering one is a turn of its own, and Cancel there comes back to creating.
+  await enter(screen);
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect
+    .element(button(screen, 'Create a GitHub App'))
+    .not.toBeInTheDocument();
   await field(screen, 'Client secret').fill('typed');
+  await button(screen, 'Cancel: enter an existing app').click();
+  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+
+  // Cancel on the create form keeps the current app.
   await button(screen, 'Cancel: use a different app').click();
   await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
   await expect.element(different(screen)).toHaveFocus();
 
   await openDifferent(screen);
+  await enter(screen);
   await expect.element(field(screen, 'Client secret')).toHaveValue('');
   await userEvent.keyboard('{Escape}');
   await expect.element(different(screen)).toHaveFocus();
@@ -832,6 +926,7 @@ test('saving a different app shows it as saved here', async () => {
   server(status({ app: serverApp }), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await openDifferent(screen);
+  await enter(screen);
 
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
@@ -911,6 +1006,7 @@ test('continuing from a saved app opens the choice and saving replaces it', asyn
     .element(screen.getByRole('heading', { name: 'A different app' }))
     .toHaveFocus();
   await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+  await enter(screen);
   await fill(screen, { 'App ID': '43' });
   await button(screen, 'Save GitHub App').click();
   await expect.poll(() => sent.length).toBe(1);
@@ -1052,6 +1148,7 @@ const statuses = (screen: Awaited<ReturnType<typeof render>>) =>
 test('the by-hand form lists every setting to make on GitHub', async () => {
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   for (const text of [
     /Expire user authorization tokens/,
     /Request user authorization\s+\(OAuth\) during installation/,
@@ -1077,6 +1174,7 @@ test('each address has its own copy button, and Copied is announced once written
   });
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await expect.element(field(screen, 'App ID')).toBeVisible();
   expect(statuses(screen).map((s) => s.textContent?.trim())).toEqual([
     '',
@@ -1097,6 +1195,7 @@ test('a refused clipboard falls back to the selection copy', async () => {
   const exec = vi.spyOn(document, 'execCommand').mockReturnValue(true);
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await button(screen, 'Copy callback URL').click();
   await expect
     .poll(() => statuses(screen)[1]?.textContent?.trim())
@@ -1109,6 +1208,7 @@ test('when nothing can copy, it says so and the address stays to select', async 
   vi.spyOn(document, 'execCommand').mockReturnValue(false);
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await button(screen, 'Copy homepage URL').click();
   await expect
     .poll(() => statuses(screen)[0]?.textContent)
@@ -1121,6 +1221,7 @@ test('when nothing can copy, it says so and the address stays to select', async 
 test('a status that gave no addresses shows no copy buttons', async () => {
   server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await expect.element(field(screen, 'App ID')).toBeVisible();
   await expect
     .element(button(screen, 'Copy homepage URL'))
@@ -1145,6 +1246,7 @@ const pemFile = (body: string, name = 'demo-app.private-key.pem') =>
 test('Choose .pem file fills the private key from the file, masked', async () => {
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await expect.element(button(screen, 'Choose .pem file')).toBeVisible();
   await userEvent.upload(pemInput(screen), pemFile(PEM));
   await expect.element(field(screen, 'Private key')).toHaveValue(PEM);
@@ -1160,6 +1262,7 @@ test('Choose .pem file fills the private key from the file, masked', async () =>
 test('a key from a file saves like a pasted one', async () => {
   server(manual(), { body: change(status({ app })) });
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen, { 'Private key': '' });
   await userEvent.upload(pemInput(screen), pemFile(PEM));
   await button(screen, 'Save GitHub App').click();
@@ -1170,6 +1273,7 @@ test('a key from a file saves like a pasted one', async () => {
 test('a file that is not a key is refused beside the field, keeping what was typed', async () => {
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await field(screen, 'Private key').fill('typed key text');
   await field(screen, 'App ID').fill('42');
   await userEvent.upload(
@@ -1190,6 +1294,7 @@ test('a file that is not a key is refused beside the field, keeping what was typ
 test('a file over the size limit or of another kind is refused unread', async () => {
   server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await expect.element(field(screen, 'App ID')).toBeVisible();
   await userEvent.upload(pemInput(screen), pemFile('x'.repeat(20000)));
   await expect
@@ -1208,6 +1313,7 @@ test('a file over the size limit or of another kind is refused unread', async ()
 test('Enter on the file button does not save the app', async () => {
   const methods = server(manual());
   const screen = await render(GitHubAppCard, {});
+  await enter(screen);
   await fill(screen);
   button(screen, 'Choose .pem file').element().focus();
   await userEvent.keyboard('{Enter}');

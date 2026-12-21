@@ -133,6 +133,11 @@
   // its client secret or private key with the same App ID, or, for the
   // server's app, to save one here instead.
   let formFor = $state<"" | "webhook" | "replace" | "different">("");
+  // With no app, or moving to a different one, the create form and the by-hand
+  // form take turns (#5342): only one is on the page at a time.
+  let entering = $state(false);
+  let enterButton = $state<HTMLButtonElement>();
+  let formHeading = $state<HTMLElement>();
   const retrying = $derived(formFor === "webhook");
   const replacing = $derived(formFor === "replace");
   const moving = $derived(formFor === "different");
@@ -209,8 +214,30 @@
     inputs.appId?.focus();
   }
 
+  async function startEntering() {
+    fields = empty();
+    fieldErrors = {};
+    formError = "";
+    done = "";
+    entering = true;
+    await tick();
+    formHeading?.focus();
+  }
+
+  // Back to the create form, forgetting what was typed.
+  async function stopEntering() {
+    entering = false;
+    fields = empty();
+    fieldErrors = {};
+    formError = "";
+    pemFrom = "";
+    await tick();
+    enterButton?.focus();
+  }
+
   async function stopForm() {
     const was = formFor;
+    entering = false;
     formFor = "";
     fields = empty();
     fieldErrors = {};
@@ -341,6 +368,7 @@
     fields = empty();
     fieldErrors = {};
     formError = "";
+    entering = false;
     formFor = "different";
     await tick();
     differentHeading?.focus();
@@ -421,14 +449,32 @@
   </div>
 {/snippet}
 
+{#snippet guideLink()}
+  <p class="guide-link">
+    <a href={GUIDE} target="_blank" rel="noopener">
+      Setup guide (opens in a new tab)
+    </a>
+  </p>
+{/snippet}
+
+{#snippet enterToggle()}
+  <ConnectionButton
+    label="Enter an existing app instead"
+    busyLabel="Enter an existing app instead"
+    disabled={creating}
+    bind:element={enterButton}
+    onclick={startEntering}
+  />
+{/snippet}
+
 {#snippet form()}
   <div class="app-form" role="group" aria-labelledby="github-app-form-title">
-    <h4 id="github-app-form-title">
+    <h4 id="github-app-form-title" tabindex="-1" bind:this={formHeading}>
       {retrying
         ? "Try the webhook again"
         : replacing
           ? "Replace the secret or key"
-          : "Use a GitHub App you already have"}
+          : "Enter an existing app"}
     </h4>
     {#if !retrying && !replacing && view}
       <GitHubAppSteps urls={view.urls} />
@@ -532,7 +578,15 @@
         disabled={blocked && !saving}
         onclick={save}
       />
-      {#if formFor}
+      {#if entering}
+        <ConnectionButton
+          label="Cancel"
+          busyLabel="Cancel"
+          name="Cancel: enter an existing app"
+          disabled={saving || creating}
+          onclick={stopEntering}
+        />
+      {:else if formFor}
         <ConnectionButton
           label="Cancel"
           busyLabel="Cancel"
@@ -564,6 +618,7 @@
     if (e.key !== "Escape" || busy || saving || creating) return;
     if (!scope?.contains(e.target as Node)) return;
     if (confirming) cancel();
+    else if (entering && !moving) stopEntering();
     else if (formFor && view?.app) stopForm();
   }}
 />
@@ -712,14 +767,27 @@
           <p>
             The board uses {view.app.name} until another app is created or saved.
           </p>
-          <GitHubAppCreate
-            publicAddress={view.publicAddress}
-            onbusy={(value) => {
-              creating = value;
-              onbusy?.(value);
-            }}
-          />
-          {@render form()}
+          {#if entering}
+            {@render form()}
+          {:else}
+            <GitHubAppCreate
+              publicAddress={view.publicAddress}
+              onbusy={(value) => {
+                creating = value;
+                onbusy?.(value);
+              }}
+            />
+            <ConnectionActions>
+              {@render enterToggle()}
+              <ConnectionButton
+                label="Cancel"
+                busyLabel="Cancel"
+                name="Cancel: use a different app"
+                disabled={creating}
+                onclick={stopForm}
+              />
+            </ConnectionActions>
+          {/if}
         </div>
       {:else if formFor}
         {@render form()}
@@ -818,8 +886,19 @@
         The board reads GitHub through a GitHub App that you own. Create one
         here or enter one you already have.
       </p>
-      <GitHubAppCreate publicAddress={view.publicAddress} {onbusy} />
-      {@render form()}
+      {#if entering}
+        {@render form()}
+      {:else}
+        <GitHubAppCreate
+          publicAddress={view.publicAddress}
+          onbusy={(value) => {
+            creating = value;
+            onbusy?.(value);
+          }}
+        />
+        <ConnectionActions>{@render enterToggle()}</ConnectionActions>
+      {/if}
+      {@render guideLink()}
     {:else}
       <p>
         This board can't keep an app's secrets, because it has no encryption
@@ -887,6 +966,11 @@
   }
   .app-form {
     margin-top: 12px;
+  }
+  /* A link on a line of its own is a target of its own: at least 24px. */
+  .guide-link a {
+    display: inline-block;
+    padding-block: 3px;
   }
   textarea {
     width: 100%;

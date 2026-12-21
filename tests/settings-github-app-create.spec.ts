@@ -168,8 +168,14 @@ test('entering an app by hand has copy buttons and a .pem chooser, and passes ax
     '-----BEGIN PRIVATE KEY-----\nDEMO-NOT-A-KEY\n-----END PRIVATE KEY-----\n';
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    // A fresh load each time: the same address with a hash is no reload, and
+    // the form opened at the last width would still be open.
+    await page.goto('about:blank');
     await page.goto('/settings.html#connections');
     const section = page.locator('.github-app');
+    await section
+      .getByRole('button', { name: 'Enter an existing app instead' })
+      .click();
     await expect(section.getByText('Permissions to set')).toBeVisible();
     await expectNoViolations(page);
 

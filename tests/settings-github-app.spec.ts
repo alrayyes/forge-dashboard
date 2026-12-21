@@ -232,6 +232,9 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
+    await section
+      .getByRole('button', { name: 'Enter an existing app instead' })
+      .click();
     await expect(section.getByLabel('Client secret')).toHaveAttribute(
       'type',
       'password',
@@ -426,6 +429,9 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
+    await section
+      .getByRole('button', { name: 'Enter an existing app instead' })
+      .click();
     const box = section.getByRole('checkbox', {
       name: 'Set up instant updates',
     });
