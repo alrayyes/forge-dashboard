@@ -2,7 +2,7 @@
 
 The dashboard subscribes its hook to every event below and edits the hook back
 if one goes missing. A hook missing an event leaves part of the board on the
-slower path while the rest updates live.
+slower path.
 
 | What changes                                      | GitHub events                                      | Forgejo events                                     |
 | ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
@@ -24,6 +24,7 @@ slower path while the rest updates live.
 | A leaked secret alert opens or closes             | Secret scanning alerts                             | not tracked                                        |
 | A vulnerability report arrives or is published    | Repository security advisories                     | not tracked                                        |
 | Access changes                                    | Deployments, Members, Repositories                 | not tracked                                        |
+| Package pills                                     | Packages                                           | not tracked                                        |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
 | A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |
 | A run finishes, including a rerun                 | covered above                                      | Action Run Failure, Action Run Success             |

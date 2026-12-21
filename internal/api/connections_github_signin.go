@@ -25,7 +25,7 @@ func saveSignInInstallations(ctx context.Context, deps Deps, epoch uint64) error
 
 	deps.installationsPending.Store(err != nil)
 	if err != nil {
-		slog.Warn("github sign-in: could not save the account's installations")
+		slog.Warn("github sign-in: could not save the account's installations", "error", errorChain(err))
 	}
 
 	return err
@@ -47,7 +47,7 @@ func saveListedOnRead(ctx context.Context, deps Deps, epoch uint64, listed []oau
 // to succeed rebuilds the sources.
 func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, listed []oauth.UserInstallation) {
 	if err := saveListedInstallations(ctx, deps, epoch, listed); err != nil {
-		slog.Warn("setup: could not save the account's installations")
+		slog.Warn("setup: could not save the account's installations", "error", errorChain(err))
 
 		return
 	}
@@ -77,7 +77,7 @@ func saveNewInstallations(ctx context.Context, deps Deps, epoch uint64, listed [
 		return nil
 	})
 	if err != nil && !errors.Is(err, oauth.ErrNotConnected) {
-		slog.Warn("setup: could not save the new installations")
+		slog.Warn("setup: could not save the new installations", "error", errorChain(err))
 	}
 
 	if added {
@@ -182,7 +182,7 @@ func refreshSavedSuspensions(ctx context.Context, deps Deps, epoch uint64, liste
 		return err
 	})
 	if err != nil && !errors.Is(err, oauth.ErrNotConnected) {
-		slog.Warn("setup: could not refresh the saved installations")
+		slog.Warn("setup: could not refresh the saved installations", "error", errorChain(err))
 	}
 
 	if changed {

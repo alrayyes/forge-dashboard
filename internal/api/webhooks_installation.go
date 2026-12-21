@@ -65,10 +65,11 @@ func (h *installationHandler) nameable(ctx context.Context, d dashboard.Delivery
 
 // respond applies a verified delivery and writes the answer: 204, or 500 when a
 // redelivery could fix the failure. It returns the delivery's code.
-func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter, forge dashboard.Forge, d dashboard.Delivery) string {
+func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter, r *http.Request, forge dashboard.Forge, d dashboard.Delivery) string {
 	slog.Info("webhook accepted", "forge", forge, "event", d.Event, "delivery", d.ID)
 	if err := h.apply(ctx, *d.Installation); err != nil {
 		slog.Warn("installation webhook failed", "event", d.Event, "delivery", d.ID, "error", err)
+		noteRequestError(r.Context(), err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("could not update the installation list"))
 
 		return deliveryFailed

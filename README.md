@@ -193,6 +193,11 @@ pull request state, so the app needs the server to be reachable.
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: failing push mirrors.** A Forgejo repository whose push mirror
+  fails shows under **Needs you** with the mirror's host, the reason and how
+  long it has failed, never the mirror's address. **Sync now** asks Forgejo to
+  sync it. Your account must own or administer the repository. See
+  [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under
   **Needs you**. GitHub needs **Administration: Read-only**, which the App
@@ -204,6 +209,12 @@ pull request state, so the app needs the server to be reachable.
   **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
   permissions for the first two. Nothing of a key is stored. See
   [Review new access](docs/review-new-access.md).
+- **Optional: package pills.** A GitHub repo's row shows a small pill beside its
+  release tag for each kind of package (npm, container, …) published for that
+  version, linked to the package. These come from GitHub's webhook and need the
+  **`Packages`** event ticked; there is no extra permission. A package
+  published before the webhook was set up shows after the next release. See
+  [Read the package pill](docs/read-the-package-pill.md).
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and
   how long ago, and a failed deploy shows what is still live. Without the

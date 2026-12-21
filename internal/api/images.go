@@ -173,12 +173,13 @@ func imageFailure(err error) *statusError {
 // writeImageFailure answers a failed fetch. A 403 or 404 will repeat for the
 // same address, so the browser may remember it for a few minutes instead of
 // asking on every render; a failure that may pass is left uncached.
-func writeImageFailure(w http.ResponseWriter, err error) {
+func writeImageFailure(w http.ResponseWriter, r *http.Request, err error) {
 	failure := imageFailure(err)
+	failure.cause = err
 	if failure.status == http.StatusForbidden || failure.status == http.StatusNotFound {
 		w.Header().Set("Cache-Control", "private, max-age=300")
 	}
-	failure.write(w)
+	failure.write(w, r)
 }
 
 // imageRefusalLevel is how loudly a failed fetch is logged. A host that is
@@ -290,7 +291,7 @@ func handleImage(deps Deps) http.HandlerFunc {
 		}
 		proxy, serr := imageProxyFor(r.Context(), deps, q.Get("forge"), creds)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
@@ -310,7 +311,7 @@ func handleImage(deps Deps) http.HandlerFunc {
 			noteSkippedAvatar(deps, q, raw, err)
 			noteUnlistedHost(r.Context(), deps, refused, q.Get("forge"), raw, err)
 			slog.Log(r.Context(), imageRefusalLevel(err), "image fetch refused or failed", "forge", q.Get("forge"), "kind", err)
-			writeImageFailure(w, err)
+			writeImageFailure(w, r, err)
 
 			return
 		}

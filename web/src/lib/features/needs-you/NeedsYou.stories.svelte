@@ -3,6 +3,7 @@
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
   import NeedsYou from "./NeedsYou.svelte";
+  import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
@@ -39,6 +40,15 @@
     severity,
     createdAt: new Date(Date.now() - 72 * 3_600_000).toISOString(),
     url: `https://example.com/acme/widgets/security/advisories/${id}`,
+  });
+
+  const mirror = (fullName: string, mirrors: number): PushMirror => ({
+    forge: "forgejo",
+    fullName,
+    host: "mirror.example.net",
+    error: "Authentication failed.",
+    failingSince: new Date(Date.now() - 6 * 3_600_000).toISOString(),
+    mirrors,
   });
 
   const runner = (name: string): OfflineRunner => ({
@@ -99,6 +109,18 @@
   args={{
     alerts: ONE,
     reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
+  }}
+/>
+
+<Story
+  name="Failing push mirrors"
+  args={{
+    alerts: [],
+    mirrors: [mirror("demo-lab/infra", 1), mirror("demo-lab/web", 3)],
+    onSync: async () => ({
+      result: "stillFailing",
+      error: "Authentication failed.",
+    }),
   }}
 />
 

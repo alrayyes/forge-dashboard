@@ -6,13 +6,15 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+
+	"github.com/alrayyes/forge-dashboard/internal/logmask"
 )
 
 // logAuthFailure says why an auth check answered 500, with the id the access
 // log puts on the same request. The credential itself is never logged: the
-// path has no query and the error comes from the store, not from the token.
+// path has no query, and the store's error is masked like the access log's.
 func logAuthFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
-	slog.ErrorContext(r.Context(), what, "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get("X-Request-Id"), "error", err)
+	slog.ErrorContext(r.Context(), what, "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get("X-Request-Id"), "error", logmask.Text(err.Error()))
 }
 
 type contextKey int

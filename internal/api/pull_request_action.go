@@ -80,12 +80,29 @@ type statusError struct {
 	resetsAt *time.Time
 	// code is components.schemas.Error's code, empty for most refusals.
 	code string
+	// cause is the error behind a 5xx, which the visitor never sees but the
+	// access log does (#8174). Nil where the message says all there is.
+	cause error
 }
 
 func (e *statusError) Error() string { return e.message }
 
-// write answers w with the refusal.
-func (e *statusError) write(w http.ResponseWriter) {
+// write answers w with the refusal. A 5xx keeps its cause, or else its
+// message, for the access log line of r.
+func (e *statusError) write(w http.ResponseWriter, r *http.Request) {
+	if e.status >= http.StatusInternalServerError {
+		if e.cause != nil {
+			noteRequestError(r.Context(), e.cause)
+		} else {
+			noteRequestError(r.Context(), e)
+		}
+	}
+	e.respond(w)
+}
+
+// respond answers w with the refusal, for a refusal that is a 4xx and has no
+// cause to keep.
+func (e *statusError) respond(w http.ResponseWriter) {
 	if e.resetsAt == nil {
 		body := errorBody(e.message)
 		if e.code != "" {
@@ -111,7 +128,7 @@ type rateLimitedBody struct {
 func lookupForgeSource(ctx context.Context, deps Deps, forge string) (dashboard.Source, settings.Credentials, *statusError) {
 	creds, err := deps.SettingsStore.Get(ctx)
 	if err != nil {
-		return nil, settings.Credentials{}, &statusError{status: http.StatusInternalServerError, message: "could not load settings"}
+		return nil, settings.Credentials{}, &statusError{status: http.StatusInternalServerError, message: "could not load settings", cause: err}
 	}
 
 	src, serr := pickForgeSource(deps, creds, forge)
@@ -136,7 +153,7 @@ func pickForgeSource(deps Deps, creds settings.Credentials, forge string) (dashb
 func forgeSource(w http.ResponseWriter, r *http.Request, deps Deps, forge string) (dashboard.Source, settings.Credentials, bool) {
 	src, creds, serr := lookupForgeSource(r.Context(), deps, forge)
 	if serr != nil {
-		serr.write(w)
+		serr.write(w, r)
 
 		return nil, settings.Credentials{}, false
 	}
@@ -161,7 +178,7 @@ func capabilityFor[T any](src dashboard.Source, forge, unsupported string) (T, *
 func capabilityOf[T any](w http.ResponseWriter, src dashboard.Source, forge, unsupported string) (T, bool) {
 	capability, serr := capabilityFor[T](src, forge, unsupported)
 	if serr != nil {
-		serr.write(w)
+		serr.respond(w)
 
 		return capability, false
 	}

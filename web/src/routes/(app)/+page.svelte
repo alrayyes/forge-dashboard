@@ -163,15 +163,24 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    createPackages,
+    packagePills,
+    type PublishedPackage,
+  } from "#lib/main-branch-packages.js";
+  import PackagePill from "#lib/ui/PackagePill.svelte";
+  import {
     answerAccessChange,
     createAccessChanges,
     createOfflineRunners,
+    createPushMirrors,
     createSecretAlerts,
     createVulnerabilityReports,
     NeedsYou,
     type AccessChange,
     type OfflineRunner,
+    type PushMirror,
     type SecretAlert,
+    syncPushMirrors,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
@@ -202,12 +211,29 @@
   const readAccessChanges = createAccessChanges(
     (changes) => (accessChanges = changes),
   );
+  // The package versions webhooks reported; a row keeps those of its release.
+  let packages = $state.raw<PublishedPackage[]>([]);
+  const readPackages = createPackages((list) => (packages = list));
+  let pushMirrors = $state.raw<PushMirror[]>([]);
+  const readPushMirrors = createPushMirrors(
+    (mirrors) => (pushMirrors = mirrors),
+  );
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
+    readPushMirrors();
     readOfflineRunners();
     readAccessChanges();
+    readPackages();
   };
+  // A repository that syncs again is asked for afresh, so its line goes.
+  async function syncMirrors(fullName: string) {
+    const mirror = pushMirrors.find((m) => m.fullName === fullName);
+    if (!mirror) return { result: "failed" as const };
+    const result = await syncPushMirrors(mirror.forge, fullName);
+    if (result.result !== "failed") readPushMirrors();
+    return result;
+  }
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -1760,6 +1786,8 @@
     reports={vulnerabilityReports}
     runners={offlineRunners}
     access={accessChanges}
+    mirrors={pushMirrors}
+    onSync={syncMirrors}
     ago={relativeTime}
     ondismiss={(id) => answerAccessChange(id, "dismiss")}
     onundo={(id) => answerAccessChange(id, "restore")}
@@ -1855,7 +1883,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && accessChanges.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
@@ -2136,6 +2164,7 @@
                         {release.tag}
                       </span>
                     </button>
+                    <PackagePill packages={packagePills(b, packages)} />
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
                     <span

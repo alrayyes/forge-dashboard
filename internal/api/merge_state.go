@@ -44,7 +44,7 @@ func handlePullRequestMergeState(deps Deps) http.HandlerFunc {
 
 		facts, serr := mergeStateFor(deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), number)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}

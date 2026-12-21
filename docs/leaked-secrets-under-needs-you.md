@@ -48,3 +48,6 @@ nothing else changes.
 The dashboard only reads alerts and never asks GitHub for the secret itself.
 All three lists are for a signed-in browser only: API tokens and AI clients can't
 read them.
+
+A failing Forgejo push mirror adds a line too. See
+[Failing push mirrors under Needs you](failing-push-mirrors-under-needs-you.md).
