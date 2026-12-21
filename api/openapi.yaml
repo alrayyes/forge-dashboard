@@ -13345,6 +13345,15 @@ components:
             it is counted from. Absent when the branch holds nothing more, when
             there is no release, and for a Forgejo row, which isn't compared
             yet. Kept with the row, so reading it costs no forge request.
+        deployments:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainBranchDeployment"
+          description: |
+            Where the repository is deployed, one entry per environment, failed
+            ones first. Absent when there are none, when the read was refused
+            and for a Forgejo row. Kept with the row, so reading it costs no
+            forge request.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -13769,6 +13778,39 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the oldest of those commits was committed, or null when the forge didn't say.
+
+    MainBranchDeployment:
+      type: object
+      required: [environment, state, sha, at]
+      description: The newest finished deployment to one environment of a repository.
+      properties:
+        environment:
+          type: string
+        state:
+          type: string
+          enum: [success, failed]
+        tag:
+          type: string
+          description: The tag that was deployed. Absent when a branch or a bare commit was.
+        sha:
+          type: string
+          description: The deployed commit, shortened to seven characters.
+        at:
+          type: [string, "null"]
+          format: date-time
+          description: When the forge last reported on the deployment, or null when it didn't say.
+        url:
+          type: string
+          description: The deployment's log page. Only an http or https address is ever sent.
+        live:
+          type: object
+          description: What the environment still runs after a failure. Only on a failed deployment.
+          required: [sha]
+          properties:
+            tag:
+              type: string
+            sha:
+              type: string
 
     MainBranches:
       type: object

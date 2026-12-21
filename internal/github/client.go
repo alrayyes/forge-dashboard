@@ -106,6 +106,12 @@ type Client struct {
 	// read again only when the release or the branch head moves (#8046).
 	comparisons sync.Map
 
+	// deployments keeps each repository's last deployment read, so the
+	// refresh asks again only after deploymentsTTL (#8052).
+	deployments sync.Map
+	// readDeployments is set by ReadDeployments.
+	readDeployments bool
+
 	// renderedBodies holds items' rendered HTML for a few minutes (#3682).
 	renderedBodies *RenderedBodyCache
 
@@ -347,6 +353,11 @@ func (c *Client) ShareRenderedBodyCache(cache *RenderedBodyCache) {
 // SetStatusChecker gives this Client GitHub's status page to ask after a failed
 // call (#3633). Without one it reports nothing.
 func (c *Client) SetStatusChecker(s dashboard.ProviderStatusSource) { c.status = s }
+
+// ReadDeployments turns on the Deployed line (#8052): each refresh then asks,
+// once per repository every few minutes, where it is deployed. It is a request
+// of its own, so a Client reads nothing about deployments until it is on.
+func (c *Client) ReadDeployments() { c.readDeployments = true }
 
 // ProviderStatus is what GitHub's status page reports about the parts the
 // dashboard uses. The Aggregator asks only after this Client failed.
@@ -3973,6 +3984,10 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	}
 	c.settleHeadChecks(ctx, nodes)
 	unreleased := c.unreleasedForAll(ctx, fetched)
+	var deployments map[string][]dashboard.MainBranchDeployment
+	if c.readDeployments {
+		deployments = c.deploymentsForAll(ctx, fetched)
+	}
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
 
@@ -3997,6 +4012,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		c.noteBranchStatuses(fullName, r.DefaultBranchRef)
 		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
 		row.Unreleased = unreleased[fullName]
+		row.Deployments = deployments[fullName]
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)

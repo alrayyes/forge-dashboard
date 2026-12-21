@@ -95,6 +95,40 @@ type MainBranchUnreleased struct {
 	OldestCommittedAt *time.Time `json:"oldestCommittedAt"`
 }
 
+// DeploymentState is how a deployment to an environment ended.
+type DeploymentState string
+
+// A deployment still going, torn down or never started is not shown, so only
+// the two ways one can end are named.
+const (
+	DeploymentSucceeded DeploymentState = "success"
+	DeploymentFailed    DeploymentState = "failed"
+)
+
+// MainBranchDeployment is the newest finished deployment to one environment.
+// Matches components.schemas.MainBranchDeployment.
+type MainBranchDeployment struct {
+	Environment string          `json:"environment"`
+	State       DeploymentState `json:"state"`
+	// Tag is the tag that was deployed, empty when a branch or a bare commit was.
+	Tag string `json:"tag,omitempty"`
+	// SHA is the deployed commit, shortened to seven characters.
+	SHA string `json:"sha"`
+	// At is when the forge last reported on the deployment, nil when it didn't say.
+	At *time.Time `json:"at"`
+	// URL is the deployment's log page, only ever an http(s) address.
+	URL string `json:"url,omitempty"`
+	// Live is what the environment still runs after a failure, nil when
+	// nothing earlier is known. Only set on a failed deployment.
+	Live *MainBranchDeploymentLive `json:"live,omitempty"`
+}
+
+// MainBranchDeploymentLive is the deployment an environment still runs.
+type MainBranchDeploymentLive struct {
+	Tag string `json:"tag,omitempty"`
+	SHA string `json:"sha"`
+}
+
 // MainBranch is one tracked repo and the CI status of its default branch.
 // Matches components.schemas.MainBranch.
 type MainBranch struct {
@@ -134,6 +168,10 @@ type MainBranch struct {
 	// lacks (or a comparison was refused, which is asked again after an hour), when there is no release, or when the forge wasn't asked
 	// (Forgejo).
 	Unreleased *MainBranchUnreleased `json:"unreleased,omitempty"`
+	// Deployments is where the repository is deployed, one entry per
+	// environment, failed ones first. Absent when it has none, when the forge
+	// wasn't asked (Forgejo) or when the read was refused.
+	Deployments []MainBranchDeployment `json:"deployments,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.
