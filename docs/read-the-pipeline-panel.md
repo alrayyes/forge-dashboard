@@ -1,11 +1,12 @@
 # Read the pipeline panel
 
-Press the CI pill on a row to open the pipeline panel. It lists every job and
-check on the head commit, each with its state, its name and a link to its page
-on the forge. It is read fresh each time you open it.
+Press the CI pill on a row to open the pipeline panel. It lists every check on
+the head commit, each with its state, its name and a link to its page
+on the forge. It is read fresh each time you open it, and may first show the
+checks the forge already reported, marked "Still loading the full list".
 
 Under the title sits the same pill the row shows, with its done-over-total
-count, and "Updates live". The pill is only a reading: it isn't a button there.
+count, and "Updates live". The pill isn't a button there.
 It follows the checks as they change. "Updates live" goes away while updates
 are paused, and after a refresh that failed, because the checks on screen may
 then be old. A note says why in its place.
@@ -41,12 +42,11 @@ error line and say "First error on line N."
 
 ## The link to the run
 
-Links open a new tab. The button at the bottom opens the run on the forge:
-**Open run on** the forge's name.
+Links open a new tab. The bottom button, **Open run on** the forge's name,
+opens the run.
 
 Checks can belong to several runs, such as two workflows or a rerun. The button
-then picks one and says which. It takes the
-first of these that any run has:
+picks the first of these that any run has, and says which:
 
 1. **Open latest failed run on** the forge, the newest run with a failed check,
    even when a newer run passed.

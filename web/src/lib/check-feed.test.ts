@@ -709,6 +709,85 @@ describe('watch', () => {
   });
 });
 
+// The server sends a cold open's first listing from the facts deliveries gave,
+// marked partial (#7891), and the read's own listing replaces it. Only a
+// listener that asked sees the start: a pill never draws it as the answer.
+describe('a partial listing', () => {
+  const build = {
+    name: 'build',
+    status: 'completed',
+    conclusion: 'success',
+    url: '',
+  };
+  const partial = {
+    ...branch,
+    key: 'job/|build',
+    checks: [build],
+    final: true,
+    partial: true,
+  };
+  const whole = { ...partial, partial: undefined };
+
+  test('reaches a listener that asked for it, then the complete list', () => {
+    const { feed, source } = harness();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(branch, (m) => got.push(m), { partial: true });
+    source.emit('run', partial);
+    source.emit('run', whole);
+    expect(got).toEqual([
+      { checks: [build], partial: true },
+      { checks: [build] },
+    ]);
+  });
+
+  test('is kept from a listener that did not ask', () => {
+    const { feed, source } = harness();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(branch, (m) => got.push(m));
+    source.emit('run', partial);
+    expect(got).toEqual([]);
+    source.emit('run', whole);
+    expect(got).toEqual([{ checks: [build] }]);
+  });
+
+  test('is handed to a late listener only if it asked', async () => {
+    const { feed, source } = harness();
+    feed.watch(branch, () => {});
+    source.emit('run', partial);
+    const plain: CheckFeedMessage[] = [];
+    const asked: CheckFeedMessage[] = [];
+    feed.watch(branch, (m) => plain.push(m));
+    feed.watch(branch, (m) => asked.push(m), { partial: true });
+    await flush();
+    expect(plain).toEqual([]);
+    expect(asked).toEqual([{ checks: [build], partial: true }]);
+  });
+
+  test('is not an answer to a refresh', async () => {
+    const { feed, source } = harness();
+    source.open();
+    const refreshed = feed.refresh(branch);
+    source.emit('run', partial);
+    let done = false;
+    void refreshed.then(() => (done = true));
+    await flush();
+    expect(done).toBe(false);
+    source.emit('run', whole);
+    expect(await refreshed).toBe(true);
+  });
+
+  test('a late listener is handed the complete list once it replaced it', async () => {
+    const { feed, source } = harness();
+    feed.watch(branch, () => {});
+    source.emit('run', partial);
+    source.emit('run', whole);
+    const got: CheckFeedMessage[] = [];
+    feed.watch(branch, (m) => got.push(m), { partial: true });
+    await flush();
+    expect(got).toEqual([{ checks: [build] }]);
+  });
+});
+
 describe('refresh', () => {
   test('asks for the list again and resolves on the next event', async () => {
     const { feed, source, posts } = harness();
