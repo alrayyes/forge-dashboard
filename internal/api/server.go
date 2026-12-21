@@ -148,6 +148,9 @@ type Deps struct {
 	// FirstLoadWait is how long a read waits for the first refresh; zero
 	// means the default. Only tests set it.
 	FirstLoadWait time.Duration
+	// MirrorSyncWait is how long "Sync now" on a push mirror waits for the
+	// forge to report the sync it was asked for; zero means ten seconds.
+	MirrorSyncWait time.Duration
 	// BuildSources makes the forge sources from the saved Credentials.
 	BuildSources func(c settings.Credentials) []dashboard.Source
 
@@ -386,6 +389,9 @@ func NewMux(deps Deps) http.Handler {
 	// shows a row, and the webhook is the only source.
 	mux.Handle("GET /api/v1/packages", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePackages(deps))))
 	mux.Handle("GET /api/v1/main-branches/advisories", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAdvisoryList(deps))))
+	mirrors := newMirrorReads()
+	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, mirrors))))
+	mux.Handle("POST /api/v1/push-mirrors/sync", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleSyncPushMirrors(deps, mirrors))))
 	mux.Handle("POST /api/v1/checks/cancel-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleCancelRun(deps))))
 	mux.Handle("GET /api/v1/checks/log", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleJobLog(deps))))
 	mux.Handle("GET /api/v1/images", auth.RequireAuth(deps.AuthStore)(handleImage(deps)))

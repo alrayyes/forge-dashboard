@@ -8,17 +8,22 @@ nothing where there is nothing to say.
   import type { AccessChange } from "./access-changes.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { OfflineRunner } from "./offline-runners.js";
+  import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
-  // then vulnerability reports, then access changes. `ondismiss` and `onundo`
-  // say whether the server kept the answer.
+  // then vulnerability reports, offline runners, access changes and failing
+  // push mirrors last. `ondismiss` and `onundo` say whether the server kept the
+  // answer. `onSync` asks for a repository's mirrors to sync and resolves with
+  // how it came out.
   let {
     alerts,
     reports = [],
     runners = [],
     access = [],
+    mirrors = [],
     ago,
+    onSync = async () => ({ result: "failed" }),
     ondismiss = async () => true,
     onundo = async () => true,
   }: {
@@ -26,7 +31,9 @@ nothing where there is nothing to say.
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
     access?: AccessChange[];
+    mirrors?: PushMirror[];
     ago: (iso: string) => string;
+    onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     ondismiss?: (id: string) => Promise<boolean>;
     onundo?: (id: string) => Promise<boolean>;
   } = $props();
@@ -69,7 +76,8 @@ nothing where there is nothing to say.
     | { kind: "secret"; key: string; alert: SecretAlert }
     | { kind: "report"; key: string; report: VulnerabilityReport }
     | { kind: "runner"; key: string; runner: OfflineRunner }
-    | { kind: "access"; key: string; change: AccessChange };
+    | { kind: "access"; key: string; change: AccessChange }
+    | { kind: "mirror"; key: string; mirror: PushMirror };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
       kind: "secret" as const,
@@ -91,10 +99,92 @@ nothing where there is nothing to say.
       key: `access:${change.id}`,
       change,
     })),
+    ...mirrorLines(mirrors),
   ]);
+  // Two failing mirrors of one repository can push to the same host and fail
+  // at the same moment, and the server gives them no name, so the count of
+  // lines already seen for that repository and host keeps each key its own.
+  function mirrorLines(list: PushMirror[]) {
+    const seen: Record<string, number> = {};
+    return list.map((mirror) => {
+      const base = `mirror:${mirror.fullName}@${mirror.host}`;
+      seen[base] = (seen[base] ?? 0) + 1;
+      return { kind: "mirror" as const, key: `${base}#${seen[base]}`, mirror };
+    });
+  }
+
+  // What each repository's last requested sync came to. A repository whose
+  // mirrors work again leaves the card at once and is told of in a note.
+  let syncing = $state<string[]>([]);
+  let outcomes = $state<Record<string, PushMirrorSyncResult>>({});
+  // A repository told to work again is hidden by when its mirrors were first
+  // seen failing, so one that fails again is a new failure and shows.
+  let healed = $state<{ fullName: string; host: string; since: string[] }[]>(
+    [],
+  );
+  async function sync(mirror: PushMirror) {
+    const name = mirror.fullName;
+    syncing = [...syncing, name];
+    const result = await onSync(name);
+    syncing = syncing.filter((n) => n !== name);
+    if (result.result === "worksAgain") {
+      const since = mirrors
+        .filter((m) => m.fullName === name)
+        .map((m) => m.failingSince);
+      healed = [...healed, { fullName: name, host: mirror.host, since }];
+      delete outcomes[name];
+    } else {
+      outcomes[name] = result;
+    }
+  }
+  const visible = $derived(
+    lines.filter(
+      (line) =>
+        line.kind !== "mirror" ||
+        !healed.some(
+          (note) =>
+            note.fullName === line.mirror.fullName &&
+            note.since.includes(line.mirror.failingSince),
+        ),
+    ),
+  );
+  // The note goes once the repository fails again.
+  const notes = $derived(
+    healed.filter(
+      (note) =>
+        !mirrors.some(
+          (m) =>
+            m.fullName === note.fullName &&
+            !note.since.includes(m.failingSince),
+        ),
+    ),
+  );
+  const forTheHost = (host: string) => (host ? ` to ${host}` : "");
+  const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+  const failingFor = (iso: string) => {
+    const age = ago(iso).replace(/ ago$/, "");
+    return age === "just now"
+      ? "Failing since just now."
+      : `Failing for ${age}.`;
+  };
+  const SAYS = (outcome: PushMirrorSyncResult | undefined) => {
+    switch (outcome?.result) {
+      case "stillFailing":
+        return `Tried just now, failed again: ${lower(outcome.error ?? "The last sync failed.")}`;
+      case "pending":
+        return "Sync requested. It hasn't finished yet.";
+      case "notAllowed":
+        return "Syncing wasn't allowed. The token needs write access to the repository.";
+      case "failed":
+        return "Couldn't ask for a sync. Try again.";
+      default:
+        return "";
+    }
+  };
   // Dismissed rows stay drawn, as a note, but no longer need the person.
   const open = $derived(
-    lines.filter((l) => l.kind !== "access" || !dismissed[l.change.id]).length,
+    visible.filter((l) => l.kind !== "access" || !dismissed[l.change.id])
+      .length,
   );
   // "3h ago" reads "for 3h"; a time too short to count ("just now") stands alone.
   const seen = (iso: string) => {
@@ -109,8 +199,8 @@ nothing where there is nothing to say.
   const phone = new MediaQuery("max-width: 760px");
   const kept = $derived(phone.current ? 2 : 3);
   let all = $state(false);
-  const shown = $derived(all ? lines : lines.slice(0, kept));
-  const more = $derived(lines.length - kept);
+  const shown = $derived(all ? visible : visible.slice(0, kept));
+  const more = $derived(visible.length - kept);
 
   const WORKS = {
     active: "It still works.",
@@ -118,6 +208,15 @@ nothing where there is nothing to say.
     unknown: "We couldn't check if it still works.",
   };
 </script>
+
+{#each notes as note (note.fullName)}
+  <p class="needs-you-note" role="status">
+    <strong>
+      Push mirror of {note.fullName}{forTheHost(note.host)} works again.
+    </strong>
+    Synced just now.
+  </p>
+{/each}
 
 {#if open > 0 || Object.keys(dismissed).length > 0}
   <section class="needs-you" aria-labelledby="needs-you-heading">
@@ -132,6 +231,11 @@ nothing where there is nothing to say.
               {#if line.kind === "secret"}
                 <circle cx="5" cy="8" r="3" />
                 <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+              {:else if line.kind === "mirror"}
+                <path d="M2.5 8a5.5 5.5 0 0 1 9.4-3.9L13.5 5.5M13.5 2v3.5H10" />
+                <path
+                  d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.5M2.5 14v-3.5H6"
+                />
               {:else if line.kind === "runner"}
                 <rect x="2" y="2.5" width="12" height="4" rx="1" />
                 <rect x="2" y="9.5" width="12" height="4" rx="1" />
@@ -229,6 +333,38 @@ nothing where there is nothing to say.
                 <span class="sr-only">{what(line.change)}</span>
               </button>
             </span>
+          {:else if line.kind === "mirror"}
+            <p>
+              <strong>
+                Push mirror of {line.mirror.fullName}{forTheHost(
+                  line.mirror.host,
+                )} is failing.
+              </strong>
+              {line.mirror.error}
+              {failingFor(line.mirror.failingSince)}
+              {#if SAYS(outcomes[line.mirror.fullName])}
+                <span class="needs-you-said" role="status">
+                  {SAYS(outcomes[line.mirror.fullName])}
+                </span>
+              {/if}
+            </p>
+            <button
+              type="button"
+              class="needs-you-sync"
+              disabled={syncing.includes(line.mirror.fullName)}
+              onclick={() => sync(line.mirror)}
+            >
+              {#if syncing.includes(line.mirror.fullName)}
+                Syncing…
+              {:else if line.mirror.mirrors > 1}
+                Sync all {line.mirror.mirrors} now
+              {:else}
+                Sync now
+              {/if}
+              <span class="sr-only">
+                the push mirror of {line.mirror.fullName}
+              </span>
+            </button>
           {:else}
             <p>
               <strong>
@@ -350,6 +486,20 @@ nothing where there is nothing to say.
   .needs-you-actions button,
   li > button {
     margin: 0;
+  }
+  .needs-you-sync {
+    flex: none;
+  }
+  .needs-you-said {
+    display: block;
+    color: var(--ink-2);
+  }
+  .needs-you-note {
+    margin: 0 0 14px;
+    padding: 12px 18px;
+    border: 1px solid var(--ok, var(--border));
+    border-radius: var(--radius);
+    background: var(--surface);
   }
   section > button {
     margin: 0 18px 12px;

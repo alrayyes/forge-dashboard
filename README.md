@@ -193,6 +193,11 @@ pull request state, so the app needs the server to be reachable.
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: failing push mirrors.** A Forgejo repository whose push mirror
+  fails shows under **Needs you** with the mirror's host, the reason and how
+  long it has failed, never the mirror's address. **Sync now** asks Forgejo to
+  sync it. Your account must own or administer the repository. See
+  [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under
   **Needs you**. GitHub needs **Administration: Read-only**, which the App

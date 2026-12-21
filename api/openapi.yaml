@@ -6144,6 +6144,137 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/push-mirrors:
+    get:
+      operationId: listPushMirrors
+      x-mcp-excluded: "Cookie-session only: a mirror's host and error are for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The push mirrors of the followed repositories that are failing
+      description: |
+        What the "Needs you" card on the Main branches page lists: each Forgejo
+        push mirror whose last sync failed, in a repository the board follows.
+        A repository ignored for pull requests is left out. GitHub has no push
+        mirrors.
+
+        A line carries the mirror's host, never its address, and the failure
+        in the dashboard's own words. Anything a mirror address or its error
+        text holds, a name or a password included, is dropped before it is
+        stored or sent. `error` is "The last sync failed." when the forge's
+        text can't be put into words safely.
+
+        The forge says when a mirror last tried, not since when it has failed.
+        The dashboard remembers the first time it saw each mirror fail and
+        `failingSince` is that time. It stores that time and the mirror's name,
+        and nothing else of the mirror. A mirror that works again is
+        forgotten at the next read. A repository the forge won't list mirrors
+        for (the account needs to be its owner or an admin, and the token
+        needs `read:repository`) has none, and so does one whose read fails.
+        A list is kept for a few minutes and a refusal for an hour, so a
+        reload isn't another read, and a forge that refuses is not asked
+        again at once. Syncing reads past what is kept.
+
+        The list is never in the dashboard snapshot, the stream or the
+        logs. A signed-in browser session only: a personal API token is refused
+        with 403, and the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: |
+            The failing mirrors, the longest failing first. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushMirrors"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings or snapshot could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/push-mirrors/sync:
+    post:
+      operationId: syncPushMirrors
+      x-mcp-excluded: "Drives the signed-in person's Needs you card."
+      x-sdk-excluded: "Drives the signed-in person's Needs you card."
+      summary: Sync every push mirror of a followed Forgejo repository now
+      description: |
+        Asks Forgejo to sync all of a repository's push mirrors, then waits up
+        to ten seconds for each to report that it tried again, and says how it
+        came out. Forgejo syncs in the background and sends no word when it is
+        done, so the result is read from the mirrors' own last-update times.
+
+        Reading mirrors works with `read:repository`. Syncing needs
+        `write:repository`: a forge token without it gets `notAllowed`.
+        Only Forgejo has push mirrors; another forge gets 400.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403. The reads this makes ask the forge again whatever the list
+        endpoint has kept, and `pending` is the answer when the forge
+        couldn't be read before the sync, when it hadn't reported back in
+        time, or when the dashboard couldn't record the outcome.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushMirrorSyncRequest"
+      responses:
+        "200":
+          description: The sync was asked for, or the token may not ask.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushMirrorSync"
+        "400":
+          description: The body was not valid JSON, `fullName` was not "owner/repo", no credentials are saved for that forge, the forge is not Forgejo, or it cannot sync push mirrors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The dashboard doesn't track that repository.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The forge could not be reached or refused for another reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/offline-runners:
     get:
       operationId: listOfflineRunners
@@ -7055,6 +7186,7 @@ components:
         - refresh
         - token_refresh
         - list_checks
+        - sync_push_mirrors
     ServerEventKind:
       type: string
       description: What kind of thing the server did.
@@ -13847,6 +13979,67 @@ components:
         url:
           type: string
           description: The report's page on the forge.
+
+    PushMirrors:
+      type: object
+      required: [mirrors]
+      properties:
+        mirrors:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushMirror"
+
+    PushMirror:
+      type: object
+      description: |
+        One push mirror whose last sync failed. It never holds the mirror's
+        address, only its host.
+      required: [forge, fullName, host, error, failingSince, mirrors]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        host:
+          type: string
+          description: Where the mirror pushes to. Empty when it could not be read.
+        error:
+          type: string
+          description: The failure in the dashboard's own words, or "The last sync failed.".
+        failingSince:
+          type: string
+          format: date-time
+          description: When the dashboard first saw this mirror fail.
+        mirrors:
+          type: integer
+          description: How many push mirrors the repository has. A sync runs them all.
+
+    PushMirrorSyncRequest:
+      type: object
+      required: [forge, fullName]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: The repository, as owner/name.
+
+    PushMirrorSync:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [worksAgain, stillFailing, pending, notAllowed]
+          description: |
+            worksAgain: every mirror synced. stillFailing: one failed again.
+            pending: the forge hadn't reported back in time. notAllowed: the
+            token may not sync.
+        error:
+          type: string
+          description: The failure in the dashboard's own words, set with stillFailing.
 
     OfflineRunners:
       type: object
