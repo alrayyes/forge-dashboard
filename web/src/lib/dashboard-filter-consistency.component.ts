@@ -19,6 +19,7 @@ const table = generated as { forges: Record<string, object> };
 
 const realFetch = window.fetch;
 let unstubbed: string[] = [];
+let details: string[] = [];
 let answer: unknown = {};
 let refreshed: unknown = {};
 
@@ -56,6 +57,16 @@ beforeEach(() => {
     if (path === '/api/v1/dashboard') return Promise.resolve(json(answer));
     if (path === '/api/v1/dashboard/refresh')
       return Promise.resolve(json(refreshed));
+    // A pointer that rests on a title for 150 ms reads its details early, and
+    // a filter pick can slide a row under a pointer that hasn't moved. Whether
+    // that happens depends on timing, so every test answers it (#8198).
+    if (
+      path === '/api/v1/pull-requests/details' ||
+      path === '/api/v1/issues/details'
+    ) {
+      details.push(path);
+      return Promise.resolve(json({}));
+    }
     if (path === '/api/v1/status')
       return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
     if (path === '/api/v1/settings/filter-state')
@@ -72,6 +83,7 @@ afterEach(() => {
   resetForgeCapabilities();
   expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
   unstubbed = [];
+  details = [];
 });
 
 const stamp = new Date().toISOString();
@@ -425,4 +437,14 @@ test('a PR-only filter like the Failing CI pill also narrows the shared repo/aut
       ),
     ].map((s) => s.textContent),
   ).toEqual(['enhancement']);
+});
+
+test('a title the pointer rests on reads its details through the stand-in', async () => {
+  await mountShared();
+
+  q('#pr-rows .row .title').dispatchEvent(new PointerEvent('pointerenter'));
+
+  await expect
+    .poll(() => details, { timeout: 5000 })
+    .toContain('/api/v1/pull-requests/details');
 });
