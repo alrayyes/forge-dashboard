@@ -3,6 +3,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
@@ -18,7 +19,8 @@ import (
 //
 // Never logs a Cookie or Authorization header, a raw query string, or a
 // request/response body — method, path (no query), status, duration and
-// remote address are the fields logged unconditionally; username is added
+// remote address are the fields logged unconditionally (a webhook's path has
+// its token masked, see loggedPath); username is added
 // once auth.RequireAuth (further in) resolves one, via the shared slot
 // auth.WithAccessLogUsername sets up.
 //
@@ -62,7 +64,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 
 		attrs := []any{
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", loggedPath(r.URL.Path),
 			"status", rec.status,
 			"duration_ms", duration.Milliseconds(),
 			"remote_addr", r.RemoteAddr,
@@ -88,6 +90,38 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 			duration: duration, username: *usernameSlot, level: level, ownEvent: *ownEventSlot, subject: *subjectSlot,
 		})
 	})
+}
+
+// webhookPathPrefixes are the routes whose last segment is a per-connection
+// token: whoever holds it can post deliveries as that connection.
+var webhookPathPrefixes = []string{"/api/webhooks/github/", "/api/webhooks/forgejo/"}
+
+// webhookTokenPlaceholder stands in for the token segment in a log line.
+const webhookTokenPlaceholder = "{webhookToken}"
+
+// isWebhookPath reports whether path is under a webhook route.
+func isWebhookPath(path string) bool {
+	for _, prefix := range webhookPathPrefixes {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// loggedPath is the path as a log line may carry it. A webhook's token sits in
+// its path, so everything after the forge is replaced by a fixed placeholder,
+// whether or not a route matched: a probe with a wrong method or an extra
+// segment would otherwise log it (#8186). Every other path is unchanged.
+func loggedPath(path string) string {
+	for _, prefix := range webhookPathPrefixes {
+		if strings.HasPrefix(path, prefix) {
+			return prefix + webhookTokenPlaceholder
+		}
+	}
+
+	return path
 }
 
 // streamWatchPath is where a page tells its open stream what to watch.
