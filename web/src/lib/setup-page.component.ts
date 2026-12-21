@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { rememberAppCreation } from '#lib/features/connections/index.js';
 import Setup from '../routes/setup/+page.svelte';
 
 // The first-login "Set up your board" page (#4026) over stand-in answers from
@@ -12,7 +13,7 @@ import Setup from '../routes/setup/+page.svelte';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SCHEMES = ['light', 'dark'] as const;
-const WIDTHS = [390, 1280];
+const WIDTHS = [390, 768, 1280];
 
 // The same facts tests/fixtures.ts calls linkedSetupFacts.
 const linked = {
@@ -61,12 +62,59 @@ const noRepositories: Facts = {
   ...linked,
   github: { ...linked.github, repositoryCount: 0 },
 };
+const noApp: Facts = {
+  ...base,
+  github: { ...base.github, configured: false },
+};
 const states: Record<string, Facts> = {
+  'no app yet': noApp,
   'nothing linked': base,
   'install the app': installApp,
   'ready to continue': linked,
   'no repositories visible': noRepositories,
 };
+
+// What GET /api/v1/connections/github/app says, the app card's own answer: the
+// server's app when the setup facts say one is configured, else none.
+const appBase = {
+  active: true,
+  appId: 7,
+  clientId: 'Iv1.demo',
+  slug: 'demo-server-app',
+  name: 'demo-server-app',
+  owner: 'octo-demo',
+  settingsUrl: 'https://github.com/apps/demo-server-app',
+  fallback: null,
+  missingPermissions: null,
+  webhook: 'unmanaged',
+  installations: [],
+};
+const serverApp = { ...appBase, source: 'server' };
+const savedApp = {
+  ...appBase,
+  source: 'saved',
+  appId: 42,
+  slug: 'demo-forge-board',
+  name: 'demo-forge-board',
+  settingsUrl: 'https://github.com/apps/demo-forge-board',
+  fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
+};
+const appStatus = (app: object | null, over = {}) => ({
+  app,
+  canSave: true,
+  savedUnreadable: false,
+  publicAddress: true,
+  urls: {
+    homepage: 'https://board.example.com',
+    callback: 'https://board.example.com/api/v1/connections/github/callback',
+    setup: 'https://board.example.com/setup',
+  },
+  ...over,
+});
+let appBody: unknown = null;
+let appWrites: { method: string; body: unknown }[] = [];
+let appPut: () => Response = () =>
+  json({ status: appStatus(savedApp), signInRemoved: false, revoked: null });
 
 const realFetch = window.fetch;
 const styles: HTMLStyleElement[] = [];
@@ -89,6 +137,19 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
     reads++;
     return Promise.resolve(answer());
   }
+  if (path === '/api/v1/connections/github/app') {
+    const method = init?.method ?? 'GET';
+    if (method === 'GET') return Promise.resolve(json(appBody));
+    appWrites.push({ method, body: JSON.parse(String(init?.body ?? 'null')) });
+    return Promise.resolve(method === 'PUT' ? appPut() : json({}, 500));
+  }
+  if (path === '/api/v1/connections/github/app/manifest') {
+    appWrites.push({
+      method: 'POST',
+      body: JSON.parse(String(init?.body ?? 'null')),
+    });
+    return Promise.resolve(json({ error: 'not stubbed' }, 500));
+  }
   if (path === '/api/v1/connections/forgejo' && init?.method === 'POST')
     return Promise.resolve(forgejoAnswer());
   unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
@@ -104,8 +165,18 @@ async function scheme(value: 'light' | 'dark') {
   );
 }
 
-async function open(facts: Facts | null, query = '', width = 1280) {
+async function open(
+  facts: Facts | null,
+  query = '',
+  width = 1280,
+  app?: object | null,
+) {
   if (facts) answer = () => json(facts);
+  const configured = (facts ?? ((await (await answer()).json()) as Facts))
+    .github.configured;
+  appBody = appStatus(
+    app === undefined ? (configured ? serverApp : null) : app,
+  );
   await page.viewport(width, 900);
   window.fetch = stub as typeof fetch;
   history.replaceState(
@@ -124,6 +195,10 @@ afterEach(async () => {
   expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
   unstubbed = [];
   reads = 0;
+  appWrites = [];
+  appPut = () =>
+    json({ status: appStatus(savedApp), signInRemoved: false, revoked: null });
+  sessionStorage.clear();
   answer = () => json(base);
   forgejoAnswer = () => json({ error: 'not stubbed' }, 404);
   window.fetch = realFetch;
@@ -151,7 +226,8 @@ const attr = (locator: { element(): Element }, name: string) =>
 
 const violations = async () =>
   (await axe.run(document, { runOnly: WCAG })).violations.map(
-    (v) => `${v.id}: ${v.help}`,
+    (v) =>
+      `${v.id}: ${v.help} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
   );
 
 for (const [name, facts] of Object.entries(states)) {
@@ -272,42 +348,36 @@ test('a failed attempt names the cause, an unknown code gets the fallback', asyn
     .toContain('nothing was saved');
 });
 
-test('a failed app creation says so instead of the fallback and passes axe', async () => {
+// The app card says these in step 1, in the words Settings uses (#5343).
+test('a failed app creation is worded in step 1, once, never as the fallback, and passes axe', async () => {
   for (const [code, words] of [
-    ['app_creation_failed', /could not finish creating the app/],
-    ['app_invalid_state', /Start again with Create a GitHub App/],
+    ['app_creation_failed', /GitHub did not create the app/],
+    ['apply_failed', /could not switch to it at once/],
+    ['app_save_failed', /GitHub created the app but the board could not save/],
   ] as const) {
-    const screen = await open(base, `?error=${code}`);
-    await expect.poll(() => alert().element().textContent).toMatch(words);
-    expect(alert().element().textContent).toContain('nothing was saved');
-    expect(page.getByText('Something went wrong').elements()).toHaveLength(0);
-    expect(await violations()).toEqual([]);
-    screen.unmount();
+    for (const width of WIDTHS) {
+      const screen = await open(noApp, `?error=${code}`, width);
+      await expect.poll(() => alert().elements()).toHaveLength(1);
+      expect(alert().element().textContent).toMatch(words);
+      const step = alert().element().closest('li.step');
+      expect(step?.querySelector('.step-num')?.textContent).toBe('1');
+      expect(page.getByText('Something went wrong').elements()).toHaveLength(0);
+      // The create form is right below, ready to start again.
+      await expect.element(button('Create a GitHub App')).toBeVisible();
+      expect(await violations()).toEqual([]);
+      screen.unmount();
+    }
   }
 });
 
-test('a saved or unsaved app says which, never the fallback, and passes axe at 390 and 1280', async () => {
-  for (const width of WIDTHS) {
-    let screen = await open(base, '?error=app_save_failed', width);
-    await expect
-      .poll(() => alert().element().textContent)
-      .toContain('GitHub created the app');
-    const lost = alert().element().textContent;
-    expect(lost).toContain('could not save it');
-    expect(lost).toContain('Delete the app on GitHub');
-    expect(page.getByText('Something went wrong').elements()).toHaveLength(0);
-    expect(await violations()).toEqual([]);
-    screen.unmount();
-
-    screen = await open(base, '?error=apply_failed', width);
-    await expect
-      .poll(() => alert().element().textContent)
-      .toContain('could not apply it');
-    expect(alert().element().textContent).not.toContain('nothing was saved');
-    expect(page.getByText('Something went wrong').elements()).toHaveLength(0);
-    expect(await violations()).toEqual([]);
-    screen.unmount();
-  }
+test('an expired creation link tells the owner to start again, in the page banner', async () => {
+  await open(noApp, '?error=app_invalid_state');
+  await expect
+    .poll(() => alert().element().textContent)
+    .toMatch(/Start again with Create a GitHub App/);
+  expect(alert().element().closest('li.step')).toBeNull();
+  expect(page.getByText('Something went wrong').elements()).toHaveLength(0);
+  expect(await violations()).toEqual([]);
 });
 
 test('installations_unavailable goes once Check again reads them', async () => {
@@ -542,4 +612,161 @@ test('Sign out stays on the page when the setup details cannot be loaded', async
   await render(Setup);
   await expect.element(button('Try again')).toBeVisible();
   await expect.element(button('Sign out')).toBeVisible();
+});
+
+const rectOf = (selector: string) =>
+  (stepOf(1).querySelector(selector) as HTMLElement).getBoundingClientRect();
+const appField = (name: string) =>
+  page
+    .getByRole('region', { name: 'GitHub' })
+    .getByLabelText(name, { exact: true });
+const stepOf = (n: number) =>
+  document.querySelectorAll('.setup-card:first-of-type li.step')[
+    n - 1
+  ] as HTMLElement;
+const stepText = (n: number) =>
+  stepOf(n).textContent?.replace(/\s+/g, ' ') ?? '';
+
+test('no app: GitHub has four steps and the later ones say what comes first (#5343)', async () => {
+  await open(noApp);
+  const github = document.querySelector('.setup-card') as HTMLElement;
+  expect(
+    [...github.querySelectorAll('li.step h3')].map((h) =>
+      h.textContent?.trim(),
+    ),
+  ).toEqual([
+    'Set up the GitHub App',
+    'Authorize with GitHub',
+    'Install the app',
+    'Repositories',
+  ]);
+  expect(stepOf(1).getAttribute('aria-current')).toBe('step');
+  await expect.element(button('Create a GitHub App')).toBeVisible();
+  await expect.element(button('Enter an existing app instead')).toBeVisible();
+  expect(stepText(2)).toContain('Do this after step 1');
+  expect(stepText(3)).toContain('Do this after step 2');
+  expect(stepText(4)).toContain('Repositories show up here');
+  // Nothing in step 2 can be pressed yet, and the old sentence about server
+  // settings is gone.
+  expect(stepOf(2).querySelector('button')).toBeNull();
+  expect(document.body.textContent).not.toContain('GITHUB_APP_CLIENT_ID');
+  // Forgejo is as it was: three steps.
+  const forgejo = document.querySelectorAll('.setup-card')[1] as HTMLElement;
+  expect(forgejo.querySelectorAll('li.step')).toHaveLength(3);
+  expect(attr(button('Continue'), 'aria-disabled')).toBe('true');
+});
+
+test("the server's app finishes step 1 and still offers a different one", async () => {
+  await open(base);
+  expect(stepOf(1).getAttribute('data-state')).toBe('done');
+  expect(stepOf(2).getAttribute('aria-current')).toBe('step');
+  await expect.element(text("From the server's configuration")).toBeVisible();
+  await expect.element(button('Use a different app')).toBeVisible();
+  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  expect(stepText(1)).not.toContain('App saved');
+  expect(await violations()).toEqual([]);
+});
+
+test('an app saved here waits for authorizing and says so (#5343)', async () => {
+  await open(base, '', 1280, savedApp);
+  await expect
+    .element(text('App saved. Now authorize with GitHub.'))
+    .toBeVisible();
+  await expect.element(text('Saved here')).toBeVisible();
+  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  expect(stepOf(2).getAttribute('aria-current')).toBe('step');
+  expect(await violations()).toEqual([]);
+});
+
+test('an app saved here and already authorized stops saying so', async () => {
+  await open(installApp, '', 1280, savedApp);
+  await expect.element(text('Saved here')).toBeVisible();
+  expect(document.body.textContent).not.toContain('App saved. Now authorize');
+});
+
+test('starting the creation from here asks to come back here and notes it', async () => {
+  await open(noApp);
+  await userEvent.click(button('Create a GitHub App'));
+  await expect.poll(() => appWrites.length).toBe(1);
+  expect(appWrites[0]).toEqual({
+    method: 'POST',
+    body: { webhook: true, returnTo: 'setup' },
+  });
+});
+
+test('back from creating the app: the confirmation is announced and step 1 has focus', async () => {
+  rememberAppCreation();
+  await open(base, '', 1280, savedApp);
+  const line = text('App saved. Now authorize with GitHub.');
+  await expect.element(line).toBeVisible();
+  expect(line.element().closest('[aria-live="polite"]')).not.toBeNull();
+  await expect
+    .element(page.getByRole('heading', { name: 'Set up the GitHub App' }))
+    .toHaveFocus();
+  // Read once: a reload says nothing more.
+  expect(sessionStorage.length).toBe(0);
+});
+
+test('entering an app by hand saves it, reads the page again and says it is saved', async () => {
+  await open(noApp);
+  await userEvent.click(button('Enter an existing app instead'));
+  await userEvent.fill(appField('App ID'), '42');
+  await userEvent.fill(appField('Client ID'), 'Iv1.demo');
+  await userEvent.fill(appField('Client secret'), 'shh');
+  await userEvent.fill(
+    appField('Private key'),
+    '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----',
+  );
+  const before = reads;
+  answer = () =>
+    json({ ...base, github: { ...base.github, configured: true } });
+  appBody = appStatus(savedApp);
+  await userEvent.click(button('Save GitHub App'));
+  await expect.poll(() => reads).toBe(before + 1);
+  await expect
+    .element(text('App saved. Now authorize with GitHub.'))
+    .toBeVisible();
+  expect(stepOf(1).getAttribute('data-state')).toBe('done');
+  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  expect(await violations()).toEqual([]);
+});
+
+test('the manual form fills the card, and the step number and heading stay on one row', async () => {
+  for (const width of [390, 768, 1280]) {
+    const screen = await open(noApp, '', width);
+    await userEvent.click(button('Enter an existing app instead'));
+    const input = appField('App ID');
+    await expect.element(input).toBeVisible();
+    const card = (
+      document.querySelector('.setup-card') as HTMLElement
+    ).getBoundingClientRect();
+    const field = input.element().getBoundingClientRect();
+    const num = rectOf('.step-num');
+    const head = rectOf('h3');
+    // Same row: the number's box overlaps the heading's vertically.
+    expect(head.top).toBeLessThan(num.bottom);
+    expect(num.top).toBeLessThan(head.bottom);
+    if (width === 390) {
+      // At a phone the form spans the card, less its padding.
+      expect(field.width).toBeGreaterThanOrEqual(card.width - 2 * 20 - 2);
+    }
+    expect(
+      document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    ).toBe(false);
+    expect(await violations()).toEqual([]);
+    screen.unmount();
+  }
+});
+
+test('the app text fields on this page use the control border (#5343)', async () => {
+  await open(noApp);
+  await userEvent.click(button('Enter an existing app instead'));
+  const style = getComputedStyle(appField('App ID').element());
+  const probe = document.createElement('i');
+  probe.style.borderColor = 'var(--control-border)';
+  document.body.append(probe);
+  const wanted = getComputedStyle(probe).borderTopColor;
+  probe.remove();
+  expect(style.borderTopColor).toBe(wanted);
 });

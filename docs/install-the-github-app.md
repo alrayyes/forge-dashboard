@@ -9,12 +9,13 @@ your account.
 1. Open the dashboard and sign in with your passkey. While nothing is linked,
    every page sends you to the setup page. Once something is, you can also use
    **Settings, Connections**.
-2. Authorize the App. On the setup page, choose **Authorize with GitHub**. In
-   Settings, choose **Connect GitHub**. Approve it on GitHub.
-3. Install the App. On the setup page, choose **Install on GitHub (opens in a new
-   tab)**. In Settings, choose **Install the app on GitHub**. Pick the account
-   and the repositories. GitHub sends you back and the dashboard saves the
-   installation.
+2. Authorize the App. On the setup page, choose **Authorize with GitHub**
+   (step 2, after you set up the App in step 1). In Settings, choose **Connect
+   GitHub**. Approve it on GitHub.
+3. Install the App. On the setup page, choose **Install on GitHub (opens
+   in a new tab)** in step 3. In Settings, choose **Install the app on
+   GitHub**. Pick the account and the repositories. GitHub sends you back and
+   the dashboard saves the installation.
 
 You should now see the installation as a row, then your repositories. If the App
 was already installed on your account before you signed in, signing in saves it

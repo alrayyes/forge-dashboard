@@ -14,6 +14,7 @@ export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
   APP_CREATION_ERRORS,
   forgetInstall,
+  rememberAppCreation,
   takeAppCreation,
   takeInstallReturn,
   takeRevokeUnconfirmed,

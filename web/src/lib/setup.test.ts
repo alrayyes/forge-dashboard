@@ -123,18 +123,26 @@ describe('error codes', () => {
 });
 
 describe('GitHub steps', () => {
-  test('nothing authorized: step 1 is current', () => {
-    const v = githubView(empty);
-    expect(v.steps).toEqual(['current', 'todo', 'todo']);
+  test('no app anywhere: setting one up is step 1, and there are four steps', () => {
+    const v = githubView(withGitHub({ configured: false }));
+    expect(v.steps).toEqual(['current', 'todo', 'todo', 'todo']);
     expect(v.current).toBe(1);
+    expect(v.open).toEqual([1, 2, 3, 4]);
     expect(v.ready).toBe(false);
   });
 
-  test('authorized but not installed: step 2 is current', () => {
-    const v = githubView(withGitHub(authorized));
-    expect(v.steps).toEqual(['done', 'current', 'todo']);
+  test('an app in place, nothing authorized: step 1 is done, step 2 current', () => {
+    const v = githubView(empty);
+    expect(v.steps).toEqual(['done', 'current', 'todo', 'todo']);
     expect(v.current).toBe(2);
-    expect(v.open).toEqual([2, 3]);
+    expect(v.ready).toBe(false);
+  });
+
+  test('authorized but not installed: step 3 is current', () => {
+    const v = githubView(withGitHub(authorized));
+    expect(v.steps).toEqual(['done', 'done', 'current', 'todo']);
+    expect(v.current).toBe(3);
+    expect(v.open).toEqual([3, 4]);
   });
 
   test('the signed-in account gets a Not installed row', () => {
@@ -161,7 +169,7 @@ describe('GitHub steps', () => {
       repositoryCount: 12,
     });
     const v = githubView(facts);
-    expect(v.steps).toEqual(['done', 'done', 'done']);
+    expect(v.steps).toEqual(['done', 'done', 'done', 'done']);
     expect(v.ready).toBe(true);
     expect(v.repos).toBe('ready');
     expect(installRows(facts.github, false)[0]?.state).toBe('connected');
@@ -170,7 +178,7 @@ describe('GitHub steps', () => {
   test('installed and refreshed with none visible is the no-repositories state', () => {
     const v = githubView(withGitHub({ ...authorized, ...installed }));
     expect(v.repos).toBe('none');
-    expect(v.steps).toEqual(['done', 'done', 'current']);
+    expect(v.steps).toEqual(['done', 'done', 'done', 'current']);
     expect(v.ready).toBe(false);
   });
 
@@ -189,7 +197,7 @@ describe('GitHub steps', () => {
         ],
       }),
     );
-    expect(v.current).toBe(2);
+    expect(v.current).toBe(3);
   });
 });
 
@@ -282,7 +290,7 @@ describe('suspended installations (#5316)', () => {
         repositoryCount: 3,
       }),
     );
-    expect(v.steps).toEqual(['done', 'current', 'todo']);
+    expect(v.steps).toEqual(['done', 'done', 'current', 'todo']);
     expect(v.ready).toBe(false);
   });
 
@@ -340,7 +348,7 @@ describe('installations GitHub could not list (#5316)', () => {
     const v = githubView(
       withGitHub({ ...unavailable([saved]), repositoryCount: 3 }),
     );
-    expect(v.steps).toEqual(['done', 'current', 'todo']);
+    expect(v.steps).toEqual(['done', 'done', 'current', 'todo']);
     expect(v.ready).toBe(false);
   });
 
@@ -381,7 +389,7 @@ describe('Continue', () => {
 
   test('shut, naming the steps left on the forge that was started', () => {
     expect(continueState(withGitHub(authorized)).hint).toBe(
-      'Finish steps 2 and 3 for GitHub, or set up Forgejo.',
+      'Finish steps 3 and 4 for GitHub, or set up Forgejo.',
     );
     expect(
       continueState(withForgejo({ linked: true, account: 'demo' })).hint,
