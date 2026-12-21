@@ -68,10 +68,15 @@ test('opened at a job, focus lands on that job and it is in view', async () => {
   ) as HTMLElement;
   await expect.poll(() => document.activeElement).toBe(row);
   const body = dialog().querySelector('.pipeline-dialog-body') as HTMLElement;
-  const box = row.getBoundingClientRect();
-  const view = body.getBoundingClientRect();
-  expect(box.top).toBeGreaterThanOrEqual(view.top - 1);
-  expect(box.bottom).toBeLessThanOrEqual(view.bottom + 1);
+  // Polled: the panel's layout can still settle a pixel or two after the row
+  // takes focus, and what counts is where the row ends up.
+  await expect
+    .poll(() => {
+      const box = row.getBoundingClientRect();
+      const view = body.getBoundingClientRect();
+      return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+    })
+    .toBe(true);
   expect(await axeFor.clean()).toEqual([]);
   expect(await axeFor.contrastClean()).toEqual([]);
 });
