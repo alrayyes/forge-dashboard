@@ -3,6 +3,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -113,15 +114,27 @@ func isWebhookPath(path string) bool {
 // loggedPath is the path as a log line may carry it. A webhook's token sits in
 // its path, so everything after the forge is replaced by a fixed placeholder,
 // whether or not a route matched: a probe with a wrong method or an extra
-// segment would otherwise log it (#8186). Every other path is unchanged.
-func loggedPath(path string) string {
+// segment would otherwise log it (#8186). The path is cleaned and compared in
+// lower case first, because the mux redirects "//api/..." and "/x/../api/..."
+// to the real route with the method kept, and answers a mistyped case with a
+// refusal, and all of those still hold a valid token. A forge that isn't one we
+// serve is masked as well, as it may be the token itself. Every other path is
+// unchanged.
+func loggedPath(p string) string {
+	const marker = "/api/webhooks/"
+
+	cleaned := strings.ToLower(path.Clean(p))
+	if !strings.HasPrefix(cleaned, marker) {
+		return p
+	}
+	forge, _, _ := strings.Cut(strings.TrimPrefix(cleaned, marker), "/")
 	for _, prefix := range webhookPathPrefixes {
-		if strings.HasPrefix(path, prefix) {
+		if marker+forge+"/" == prefix {
 			return prefix + maskedWebhookSegment
 		}
 	}
 
-	return path
+	return marker + maskedWebhookSegment
 }
 
 // streamWatchPath is where a page tells its open stream what to watch.

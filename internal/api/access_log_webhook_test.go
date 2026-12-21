@@ -95,3 +95,34 @@ func TestAccessLog_ANonWebhookRoute_LogsItsPathAsWritten(t *testing.T) {
 
 	assert.Contains(t, lineWith(t, logs.String(), "http request"), "path=/api/v1/auth/registration-status")
 }
+
+// The mux redirects a messy path to the real route with the method kept, and
+// refuses a mistyped one, so each of these still carries a token that works.
+func TestAccessLog_AMessyWebhookPath_NeverCarriesTheToken(t *testing.T) {
+	for name, target := range map[string]string{
+		"a double slash in front": "//api/webhooks/github/" + webhookSecretToken,
+		"a dot segment in front":  "/x/../api/webhooks/forgejo/" + webhookSecretToken,
+		"an upper-case prefix":    "/API/WEBHOOKS/GITHUB/" + webhookSecretToken,
+		"a mixed-case prefix":     "/Api/Webhooks/forgejo/" + webhookSecretToken,
+		"a forge we don't serve":  "/api/webhooks/gitea/" + webhookSecretToken,
+		"a token with no forge":   "/api/webhooks/" + webhookSecretToken,
+		"a dot segment after":     "/api/webhooks/github/./" + webhookSecretToken,
+		"an upper-case, no forge": "/API/WEBHOOKS/" + webhookSecretToken,
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := withCapturedLogs(t, slog.LevelDebug)
+			srv := newTestServer(t)
+			client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+			req, err := http.NewRequest(http.MethodPost, srv.URL+target, strings.NewReader("{}"))
+			require.NoError(t, err)
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			defer func() { _ = resp.Body.Close() }()
+
+			logged := logs.String()
+			assert.NotContains(t, logged, webhookSecretToken)
+			assert.Contains(t, logged, "http request")
+		})
+	}
+}
