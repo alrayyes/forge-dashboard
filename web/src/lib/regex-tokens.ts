@@ -5,12 +5,7 @@
 // input, so copying and accessible names are unchanged.
 
 type RegexTokenKind =
-  | 'anchor'
-  | 'escape'
-  | 'group'
-  | 'class'
-  | 'quantifier'
-  | 'literal';
+  'anchor' | 'escape' | 'group' | 'class' | 'quantifier' | 'literal';
 
 export interface RegexToken {
   kind: RegexTokenKind;
