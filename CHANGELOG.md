@@ -1,5 +1,16 @@
 # Changelog
 
+## [23.0.0](https://github.com/alrayyes/forge-dashboard/compare/v22.9.0...v23.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* `githubToken` and `githubTokenSet` are removed from `PUT /api/v1/settings` and the settings response, and the token inputs from the MCP settings tools. A saved GitHub token is erased on first start. Dependabot commands are posted with the linked GitHub account, and stay locked without one.
+
+### Features
+
+* remove the saved GitHub token, the linked account posts Dependabot commands ([#8142](https://github.com/alrayyes/forge-dashboard/issues/8142)) ([6491ad4](https://github.com/alrayyes/forge-dashboard/commit/6491ad43fd0654a1ffca5a4e03fd878a29a621e2))
+
 ## [22.9.0](https://github.com/alrayyes/forge-dashboard/compare/v22.8.0...v22.9.0) (2026-12-21)
 
 
