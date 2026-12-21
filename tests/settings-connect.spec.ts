@@ -1149,8 +1149,9 @@ test('a revocation found by a Save goes to /setup with the last forge', async ({
 });
 
 // What the page holds beside the cards goes with the connection too: only the
-// real page has the form, its field errors and its two groups.
-test('after a disconnect the page forgets what it held about the forge', async ({
+// real page has the setup details it read. A refused address clearing on a
+// disconnect is pinned in ConnectionsSection.component.ts.
+test('after a disconnect the page reads the setup details again', async ({
   page,
 }) => {
   await page.clock.install();
@@ -1166,36 +1167,11 @@ test('after a disconnect the page forgets what it held about the forge', async (
         },
       }),
   );
-  // One Save is refused, naming a field, as the server would.
-  let refuse = true;
-  await page.route(
-    (url) => url.pathname === '/api/v1/settings',
-    (route) => {
-      if (route.request().method() !== 'PUT' || !refuse)
-        return route.fallback();
-      refuse = false;
-      return route.fulfill({
-        status: 400,
-        json: { error: 'forgejoUrl is refused', field: 'forgejoUrl' },
-      });
-    },
-  );
   await page.goto('/settings.html#connections');
-  // The address of a linked account is hidden, so the refusal is not shown,
-  // but the page still holds it.
-  const refused = page.locator('#forgejo-url-error');
-  const answered = page.waitForResponse(
-    (r) =>
-      r.url().endsWith('/api/v1/settings') && r.request().method() === 'PUT',
-  );
-  await submitSave(page);
-  await answered;
-  await expect(refused).toHaveCount(0);
 
   clientId = 'kept-client';
   await disconnect(page, 'Forgejo');
 
-  await expect(refused).toBeHidden();
   // The setup details were read again, or the old Client ID would be offered.
   await expect(card(page, 'Forgejo').getByLabel('Client ID')).toHaveValue(
     'kept-client',
