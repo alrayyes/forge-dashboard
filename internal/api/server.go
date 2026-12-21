@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -604,7 +603,7 @@ const maxRequestBodyBytes = 1 << 20
 // cap in the handler (maxWebhookBodyBytes), since a forge's payload can be big.
 func limitRequestBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/webhooks/github/") || strings.HasPrefix(r.URL.Path, "/api/webhooks/forgejo/") {
+		if isWebhookPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 
 			return
