@@ -23,6 +23,7 @@ test('an unexpected error is reported to the server with its route', async () =>
   const sent: unknown[] = [];
   const realFetch = globalThis.fetch;
   const hadWindow = 'window' in globalThis;
+  const realWindow = (globalThis as { window?: unknown }).window;
   const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
   // The report is for a browser: give bun one, and a fetch to watch.
   Object.assign(globalThis, { window: globalThis });
@@ -39,7 +40,8 @@ test('an unexpected error is reported to the server with its route', async () =>
     handleError({ error: new Error('not found'), status: 404 } as never);
   } finally {
     globalThis.fetch = realFetch;
-    if (!hadWindow) Reflect.deleteProperty(globalThis, 'window');
+    if (hadWindow) Object.assign(globalThis, { window: realWindow });
+    else Reflect.deleteProperty(globalThis, 'window');
     spy.mockRestore();
   }
   expect(sent).toEqual([
