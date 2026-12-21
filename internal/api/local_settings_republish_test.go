@@ -39,14 +39,14 @@ func newRepublishFixture(t *testing.T) republishFixture {
 	service := dashboard.NewService(time.Hour)
 	t.Cleanup(service.Stop)
 	srv, _, _, _, db := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 0, func(d *api.Deps) { d.Service = service })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+token+`"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		return len(service.Get().PullRequests) == 1

@@ -93,14 +93,14 @@ func TestDashboard_AfterARestart_ShowsTheSavedSnapshotMarkedStaleNotALoadingStat
 	src.hold.Store(true)
 	t.Cleanup(func() { close(src.release) })
 	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != firstRefreshToken {
+		if c.ForgejoURL != "https://"+firstRefreshToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 50*time.Millisecond, func(d *api.Deps) { d.Service.SetSnapshotCache(cache) })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+firstRefreshToken+`"}`, cookie)
+	put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+firstRefreshToken+`.test"}`, cookie)
 	_ = put.Body.Close()
 	require.Equal(t, http.StatusOK, put.StatusCode)
 

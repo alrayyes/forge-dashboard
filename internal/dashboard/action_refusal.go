@@ -57,7 +57,7 @@ const (
 	// usually because its head branch was deleted or rewritten since.
 	ActionNotReopenable ActionCode = "not_reopenable"
 	// ActionDependabotUnavailable: the forge's credential can't send
-	// Dependabot commands (a GitHub App with no personal token saved).
+	// Dependabot commands (a GitHub App with no linked account).
 	ActionDependabotUnavailable ActionCode = "dependabot_unavailable"
 	// ActionRerunUnsupported: the forge has no route to rerun checks (a
 	// Forgejo older than version 17).
@@ -391,7 +391,7 @@ func isPlainSentence(text string) bool {
 
 // refusalFromWorkflowChange explains a permission refusal of Update branch on
 // a pull request that changes workflow files: the cause is the app's missing
-// Workflows permission, which a token in Settings can't fix (#919).
+// Workflows permission, which no change in Settings can fix (#919).
 func refusalFromWorkflowChange(action PullRequestAction, actionErr error, state *PullRequestState) (ActionRefusal, bool) {
 	if action != PullRequestActionUpdateBranch || state == nil || !state.ChangesWorkflows {
 		return ActionRefusal{}, false

@@ -29,7 +29,7 @@ func TestDashboard_ALinkedGitHubAccountSaysWhoseReviewIsRequested(t *testing.T) 
 	}
 	c := newGHConnFixtureWithSources(t, true, []dashboard.Source{source})
 	c.connect(t)
-	putResp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, c.cookie)
+	putResp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 	_ = putResp.Body.Close()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 	require.Eventually(t, func() bool {
@@ -65,7 +65,7 @@ func TestDashboard_ALinkedForgejoAccountSaysWhoseReviewIsRequested(t *testing.T)
 	}, false, 0)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.Set(t.Context(), settingspkg.Credentials{ForgejoURL: "https://git.example.com", ForgejoAccount: "octocat"}))
-	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, cookie)
+	putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, cookie)
 	_ = putResp.Body.Close()
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 	require.Eventually(t, func() bool {
@@ -111,7 +111,7 @@ func TestDashboard_ALinkThatCannotAnswerNeverHoldsTheReadUp(t *testing.T) {
 					oauth.GitHubURLs{Web: gh.URL, API: gh.URL})
 			})
 			cookie, _, _ := registerViaRealCeremony(t, srv)
-			putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"pasted"}`, cookie)
+			putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://pasted.test"}`, cookie)
 			_ = putResp.Body.Close()
 			require.Equal(t, http.StatusOK, putResp.StatusCode)
 			// Linked after the save, so only board reads can ask GitHub from here.

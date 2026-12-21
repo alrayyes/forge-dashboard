@@ -53,14 +53,14 @@ func stackBoardArming(t *testing.T, armed int) (*httptest.Server, *http.Cookie) 
 		prs:    []dashboard.PullRequest{pr(5, "main", "a"), pr(6, "a", "b"), pr(7, "b", "c"), pr(9, "main", "z")},
 	}
 	srv, _, _ := newTestServerWithSourcesAndService(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Eventually(t, func() bool {

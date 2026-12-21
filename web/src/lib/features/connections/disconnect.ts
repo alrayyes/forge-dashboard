@@ -32,7 +32,7 @@ async function readSettings<S extends SavedConnection>(
     });
     if (!res.ok) return null;
     const body = await res.json();
-    return typeof body?.githubTokenSet === 'boolean' ? (body as S) : null;
+    return typeof body?.githubOAuthConnected === 'boolean' ? (body as S) : null;
   } catch {
     return null;
   }
@@ -43,7 +43,6 @@ function without<S extends SavedConnection>(forge: Forge, before: S): S {
     ? {
         ...before,
         githubOAuthConnected: false,
-        githubTokenSet: false,
         githubAppInstalled: false,
       }
     : { ...before, forgejoOAuthConnected: false };
@@ -137,7 +136,7 @@ export type Recheck<S extends SavedConnection = SavedConnection> =
   | { kind: 'changed'; settings: S; forges: Forge[] };
 
 const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
-  github: ['githubOAuthConnected', 'githubTokenSet', 'githubAppInstalled'],
+  github: ['githubOAuthConnected', 'githubAppInstalled'],
   forgejo: ['forgejoOAuthConnected', 'forgejoUrl'],
 };
 
@@ -167,7 +166,6 @@ export async function recheck<S extends SavedConnection>(
 
 // The Settings form's fields for a forge.
 export type ConnectionFields = Partial<{
-  githubToken: string;
   forgejoUrl: string;
 }>;
 
@@ -182,13 +180,7 @@ export function savedFields(
 ): ConnectionFields {
   const changed = (key: keyof SavedConnection) =>
     removed || before?.[key] !== after[key];
-  return forge === 'github'
-    ? githubFields(removed)
-    : forgejoFields(changed, after);
-}
-
-function githubFields(removed: boolean): ConnectionFields {
-  return removed ? { githubToken: '' } : {};
+  return forge === 'github' ? {} : forgejoFields(changed, after);
 }
 
 function forgejoFields(

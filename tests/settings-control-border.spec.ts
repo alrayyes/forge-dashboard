@@ -57,7 +57,7 @@ async function edge(
 const CONTROLS: Record<string, [string, string][]> = {
   '/settings.html': [
     ['#display', '#timezone-select'],
-    ['#connections', '#github-token'],
+    ['#connections', '#forgejo-url'],
     ['#behaviour', '#ignored-pattern'],
     ['#integrations', '#passkey-label'],
     ['#integrations', '#token-label'],
@@ -104,7 +104,7 @@ test('a focused Settings field still shows the 2px accent outline', {
   tag: '@smoke',
 }, async ({ page }) => {
   await page.goto('/settings.html#connections');
-  const field = page.locator('#github-token');
+  const field = page.locator('#forgejo-url');
   // The section is hidden until the page reads the hash, and focus() on a
   // hidden field does nothing and doesn't wait.
   await expect(field).toBeVisible();

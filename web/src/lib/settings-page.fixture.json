@@ -78,11 +78,5 @@
     "createdAt": "2026-12-07T12:00:00Z",
     "expiresAt": "2027-01-06T12:00:00Z",
     "token": "fdb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-  },
-  "tokenHint": {
-    "input": "github-token",
-    "saved": "github-token-saved",
-    "badge": "github-token-badge",
-    "setKey": "githubTokenSet"
   }
 }

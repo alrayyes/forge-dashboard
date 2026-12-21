@@ -23,7 +23,6 @@ type SettingsResponse = Schema<'SettingsResponse'>;
 // by their API name ("forgejoUrl must be..."), which nobody sees. The Behaviour
 // field is here because a refusal can name it whichever save it came from.
 export const FIELD_LABELS: Record<string, string> = {
-  githubToken: 'Personal access token',
   forgejoUrl: 'Instance URL',
   botRebaseLabel: 'Renovate rebase label',
 };
@@ -31,7 +30,6 @@ export const FIELD_LABELS: Record<string, string> = {
 // Which group each saved field lives in, so a refused save can open the group
 // of the field it names before focusing it.
 const FIELD_GROUPS: Record<string, SettingsGroupId> = {
-  githubToken: 'connections',
   forgejoUrl: 'connections',
   botRebaseLabel: 'behaviour',
   hideDependencyDashboard: 'behaviour',
@@ -39,7 +37,6 @@ const FIELD_GROUPS: Record<string, SettingsGroupId> = {
 };
 
 export type ConnectionFields = {
-  githubToken: string;
   forgejoUrl: string;
 };
 
@@ -51,9 +48,6 @@ export type ConnectionsFormHost = {
 };
 
 export class ConnectionsForm {
-  githubToken = $state('');
-  githubTokenShown = $state(false);
-  githubTokenSet = $state(false);
   forgejoUrl = $state('');
   skippedAvatarHostList = $state<string[]>([]);
 
@@ -110,10 +104,7 @@ export class ConnectionsForm {
   );
 
   fields(): ConnectionFields {
-    return {
-      githubToken: this.githubToken,
-      forgejoUrl: this.forgejoUrl,
-    };
+    return { forgejoUrl: this.forgejoUrl };
   }
 
   // The Connections fields that differ from what is saved, in page order.
@@ -173,7 +164,6 @@ export class ConnectionsForm {
   load(data: SettingsResponse) {
     this.savedSettings = data;
     if (!this.forgejoUrl) this.forgejoUrl = data.forgejoUrl || '';
-    this.githubTokenSet = data.githubTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(data);
     this.#savedSnapshots = this.#loadedSnapshots(data);
     this.#firstReadDone();
@@ -195,7 +185,7 @@ export class ConnectionsForm {
         signal: AbortSignal.timeout(15_000),
       });
       const after: SettingsResponse | null = res.ok ? await res.json() : null;
-      if (typeof after?.githubTokenSet !== 'boolean') return;
+      if (typeof after?.githubOAuthConnected !== 'boolean') return;
       // A Save or a disconnect since then knows better than this answer.
       if (this.saving || this.disconnecting || this.savedSettings !== before)
         return;
@@ -244,15 +234,11 @@ export class ConnectionsForm {
     sent?: ConnectionFields,
   ) {
     const taken = follow(this.savedSettings, after, this.#doubted, removed);
-    // A Save also empties the token: it never comes back, and the "Configured"
-    // badge says it took.
-    const answered = sent ? { ...taken.fields, githubToken: '' } : taken.fields;
+    const answered = taken.fields;
     // The form stays open while a Save runs, so what was typed since stays.
     const fields = sent ? exceptTyped(answered, sent, this.fields()) : answered;
     this.savedSettings = after;
-    this.githubToken = fields.githubToken ?? this.githubToken;
     this.forgejoUrl = fields.forgejoUrl ?? this.forgejoUrl;
-    this.githubTokenSet = after.githubTokenSet;
     this.skippedAvatarHostList = skippedAvatarHosts(after);
     // Saved is what the server holds, whether or not the form took it.
     this.#rememberSaved(answered);
@@ -331,7 +317,6 @@ export class ConnectionsForm {
   #loadedSnapshots(data: SettingsResponse) {
     return {
       connections: JSON.stringify({
-        githubToken: '',
         forgejoUrl: data.forgejoUrl || '',
       } satisfies ConnectionFields),
     };
@@ -351,7 +336,6 @@ export class ConnectionsForm {
     const saved = JSON.parse(
       this.#savedSnapshots.connections || '{}',
     ) as Partial<ConnectionFields>;
-    this.githubToken = saved.githubToken ?? '';
     this.forgejoUrl = saved.forgejoUrl ?? '';
     this.fieldErrors = this.#behaviourErrors();
     this.status = '';
@@ -400,7 +384,6 @@ export class ConnectionsForm {
     // when the answer arrives.
     const sent = { fields: this.fields() };
     const body = {
-      githubToken: this.githubToken,
       forgejoUrl: this.forgejoUrl.trim(),
     } satisfies Schema<'SettingsRequest'>;
     this.fieldErrors = this.#behaviourErrors();

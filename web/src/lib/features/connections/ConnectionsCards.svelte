@@ -5,8 +5,6 @@
   // does. The Save bar below the cards is ConnectionsSection's.
   import type { Schema } from "#lib/data/api.js";
   import { skippedAvatarLead } from "#lib/avatar-skipped.js";
-  import Disclosure from "#lib/Disclosure.svelte";
-  import { reserveButtons } from "#lib/reserve-buttons.js";
   import { awaitsApproval } from "#lib/setup.js";
   import type { Disconnected } from "./disconnect.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";
@@ -15,15 +13,12 @@
   import type { Forge } from "./state.js";
 
   let {
-    githubToken = $bindable(),
-    githubTokenShown = $bindable(),
     forgejoUrl = $bindable(),
     savedSettings,
     setupFacts,
     setupFactsFailed,
     signInReturn,
     listedBefore,
-    githubTokenSet,
     skippedAvatarHostList,
     fieldErrors,
     saving,
@@ -36,15 +31,12 @@
     ondisconnecting,
     ondisconnected,
   }: {
-    githubToken: string;
-    githubTokenShown: boolean;
     forgejoUrl: string;
     savedSettings: Schema<"SettingsResponse"> | null;
     setupFacts: Schema<"SetupResponse"> | null;
     setupFactsFailed: boolean;
     signInReturn: SignInReturn;
     listedBefore: readonly number[] | null;
-    githubTokenSet: boolean;
     skippedAvatarHostList: string[];
     // The server's refusal of a field, keyed by the field's name.
     fieldErrors: Record<string, string>;
@@ -96,80 +88,11 @@
       />
     </div>
   {/if}
-  <h3 class="token-heading">Token for Dependabot commands</h3>
   <p class="hint">
-    Optional, for a GitHub App: Dependabot ignores the App, so comments are
-    posted with this token, or as your signed-in account without one. Nothing is
-    read with it. The Save button below covers these fields, not the app.
+    Rebase and Recreate on a Dependabot pull request are posted as your
+    signed-in GitHub account, because Dependabot ignores a GitHub App. Without a
+    signed-in account they stay locked.
   </p>
-  <div class="field">
-    <label for="github-token">
-      Personal access token <span
-        class="configured"
-        id="github-token-badge"
-        hidden={!githubTokenSet}
-      >
-        Configured
-      </span>
-    </label>
-    <div class="token-input" use:reserveButtons>
-      <input
-        id="github-token"
-        name="githubToken"
-        type={githubTokenShown ? "text" : "password"}
-        autocomplete="off"
-        placeholder={githubTokenSet ? "Unchanged" : "ghp_…"}
-        aria-invalid={fieldErrors.githubToken ? "true" : undefined}
-        aria-describedby={githubTokenSet
-          ? `github-token-saved ${describedBy("githubToken", "github-token")}`
-          : describedBy("githubToken", "github-token")}
-        bind:value={githubToken}
-      />
-      <button
-        type="button"
-        class="token-toggle"
-        data-target="github-token"
-        aria-pressed={githubTokenShown}
-        aria-label={githubTokenShown
-          ? "Hide personal access token"
-          : "Show personal access token"}
-        onclick={() => (githubTokenShown = !githubTokenShown)}
-      >
-        {githubTokenShown ? "Hide" : "Show"}
-      </button>
-    </div>
-    {#if githubTokenSet}
-      <p class="field-hint" id="github-token-saved">
-        Token saved. Leave blank to keep it.
-      </p>
-    {/if}
-    <p
-      class="pattern-error"
-      id="github-token-error"
-      hidden={!fieldErrors.githubToken}
-    >
-      {fieldErrors.githubToken}
-    </p>
-    <Disclosure id="github-token-hint" label="What does this token need?">
-      <p>
-        Permission to comment on pull requests, held by someone who can push to
-        the repository, because Dependabot ignores everyone else.
-        <a
-          href="https://github.com/settings/tokens/new?scopes=repo&amp;description=forge-dashboard"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Create a token with that scope already set &rarr;
-        </a>
-      </p>
-      <p>
-        Classic token: the <code>repo</code> scope, or <code>public_repo</code>
-        if every repository you track is public. Fine-grained token: grant Pull requests
-        and Issues, Read and write, and include the repositories in its repository
-        list.
-      </p>
-    </Disclosure>
-  </div>
 </div>
 
 <div class="card">

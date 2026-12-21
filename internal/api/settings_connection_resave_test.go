@@ -24,7 +24,6 @@ func TestSettingsPut_WithAnInstallation_RebuildsOnAnUnchangedConnectionSave(t *t
 		rebuilds bool
 	}{
 		"address":     {`{"forgejoUrl":""}`, true, true},
-		"token":       {`{"githubToken":""}`, true, false},
 		"preferences": {`{"hideDependencyDashboard":true}`, true, false},
 		"nothing":     {`{}`, true, false},
 		"no App":      {`{"forgejoUrl":""}`, false, false},
@@ -73,7 +72,7 @@ func TestSettingsPut_BeforeAnyRead_BuildsTheSourcesWithAWebhookToken(t *testing.
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	built.Store(nil)
 
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"ghp_one"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://ghp_one.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	token, _, err := store.EnsureWebhookCredentials(t.Context())

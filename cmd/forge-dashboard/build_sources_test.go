@@ -94,31 +94,31 @@ func githubAppTestServer(t *testing.T) (srv *httptest.Server, lastAuthHeader *st
 	return srv, lastAuthHeader
 }
 
-func TestBuildGitHubSource_BothAppInstallationAndToken_AppWins(t *testing.T) {
+func TestBuildGitHubSource_AnAppInstallation_ReadsAsTheInstallation(t *testing.T) {
 	t.Parallel()
 
 	srv, lastAuthHeader := githubAppTestServer(t)
 
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42}},
+		settings.Credentials{GitHubAppInstallationIDs: []int64{42}},
 		1, testGitHubAppPrivateKeyPEM, srv.URL, nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
 
 	source.Fetch(t.Context())
 
-	assert.Contains(t, *lastAuthHeader, "installation-token-value", "the App installation should have won over the saved PAT")
+	assert.Contains(t, *lastAuthHeader, "installation-token-value", "the App installation should have read")
 }
 
-func TestBuildGitHubSource_AppConstructionFails_TheSavedTokenReadsNothing(t *testing.T) {
+func TestBuildGitHubSource_AppConstructionFails_ReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	srv, lastAuthHeader := githubAppTestServer(t)
 
-	// A malformed key makes github.NewAppClient fail construction. The
-	// saved token only posts Dependabot commands, so nothing reads with it.
+	// A malformed key makes github.NewAppClient fail construction, so nothing
+	// reads.
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42, 43}},
+		settings.Credentials{GitHubAppInstallationIDs: []int64{42, 43}},
 		1, []byte("not a pem"), srv.URL, nil, nil, githubShared{},
 	)
 	require.NotNil(t, source)
@@ -129,11 +129,11 @@ func TestBuildGitHubSource_AppConstructionFails_TheSavedTokenReadsNothing(t *tes
 	assert.Empty(t, *lastAuthHeader)
 }
 
-func TestBuildGitHubSource_ASavedTokenAloneReadsNothing(t *testing.T) {
+func TestBuildGitHubSource_NoInstallationReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	source := buildGitHubSource(
-		settings.Credentials{GitHubToken: "pat-value", GitHubAppInstallationIDs: []int64{42}},
+		settings.Credentials{},
 		0, nil, "", nil, nil, githubShared{},
 	)
 

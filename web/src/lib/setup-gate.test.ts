@@ -46,12 +46,6 @@ describe('boardNeedsSetup', () => {
     expect(await boardNeedsSetup(answering(linked))).toBe(false);
   });
 
-  test('a token on its own reads nothing, so it goes to setup', async () => {
-    expect(
-      await boardNeedsSetup(answering(unlinked, { githubTokenSet: true })),
-    ).toBe(true);
-  });
-
   test('an installation saved before the OAuth sign-in keeps its owner out of setup', async () => {
     expect(
       await boardNeedsSetup(answering(unlinked, { githubAppInstalled: true })),

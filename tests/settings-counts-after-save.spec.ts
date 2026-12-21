@@ -20,7 +20,6 @@ async function standIn(page: Page, titles: string[]) {
   };
   const body = (counts: (number | null)[]) =>
     settingsBody({
-      githubTokenSet: false,
       githubAppInstalled: false,
       githubAppConfigured: false,
       forgejoUrl: '',

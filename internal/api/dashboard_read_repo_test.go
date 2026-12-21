@@ -46,14 +46,14 @@ func TestDashboard_ARepoReadSinceAnUnknownFailureIsNotLocked(t *testing.T) {
 			t.Parallel()
 
 			srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
-				if c.GitHubToken != firstRefreshToken {
+				if c.ForgejoURL != "https://"+firstRefreshToken+".test" {
 					return nil
 				}
 
 				return []dashboard.Source{&partlyReadSource{kind: kind}}
 			}, false, 5*time.Second)
 			cookie, _, _ := registerViaRealCeremony(t, srv)
-			put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+firstRefreshToken+`"}`, cookie)
+			put := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+firstRefreshToken+`.test"}`, cookie)
 			_ = put.Body.Close()
 			require.Equal(t, http.StatusOK, put.StatusCode)
 

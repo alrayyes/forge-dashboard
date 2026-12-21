@@ -35,7 +35,7 @@ func main() {
 	if err := store.Init(ctx); err != nil {
 		log.Fatal(err)
 	}
-	if err := store.Set(ctx, settings.Credentials{GitHubToken: "dummy-token-not-real"}); err != nil {
+	if err := store.Set(ctx, settings.Credentials{ForgejoURL: "https://forge.invalid"}); err != nil {
 		log.Fatal(err)
 	}
 }

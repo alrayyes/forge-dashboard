@@ -3,7 +3,7 @@ import { exceptTyped } from './except-typed';
 
 const sent = {
   forgejoUrl: 'first',
-  githubToken: 'not-a-real-token',
+  botRebaseLabel: 'retry',
   hideDependencyDashboard: false,
   ignoredTitles: ['^Weekly report'],
 };
@@ -12,7 +12,7 @@ describe('exceptTyped', () => {
   test('a field left as it was sent takes the answer', () => {
     const answer = {
       forgejoUrl: '',
-      githubToken: '',
+      botRebaseLabel: '',
       hideDependencyDashboard: true,
       ignoredTitles: [],
     };
@@ -22,13 +22,13 @@ describe('exceptTyped', () => {
   test('a field edited since it was sent is left alone', () => {
     const now = {
       forgejoUrl: 'first-more',
-      githubToken: 'not-a-real-token-either',
+      botRebaseLabel: 'retry-more',
       hideDependencyDashboard: true,
       ignoredTitles: ['^Weekly report', 'chore'],
     };
     const answer = {
       forgejoUrl: 'first',
-      githubToken: '',
+      botRebaseLabel: '',
       hideDependencyDashboard: false,
       ignoredTitles: ['^Weekly report'],
     };
@@ -37,8 +37,8 @@ describe('exceptTyped', () => {
 
   test('each field is judged on its own', () => {
     const now = { ...sent, forgejoUrl: 'first-more' };
-    const answer = { forgejoUrl: 'first', githubToken: '' };
-    expect(exceptTyped(answer, sent, now)).toEqual({ githubToken: '' });
+    const answer = { forgejoUrl: 'first', botRebaseLabel: '' };
+    expect(exceptTyped(answer, sent, now)).toEqual({ botRebaseLabel: '' });
   });
 
   test('a field the answer says nothing about stays out', () => {

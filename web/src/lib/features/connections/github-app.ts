@@ -354,7 +354,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
     return {
       heading: `Reset to ${fallback}?`,
       paragraphs: [
-        `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets. A saved token stays.`,
+        `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets.`,
         applies,
         stays,
       ],
@@ -365,7 +365,7 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
   return {
     heading: app.name ? `Remove ${app.name}?` : 'Remove the saved app?',
     paragraphs: [
-      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to. A saved token stays.`,
+      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to.`,
       applies,
       stays,
     ],
@@ -382,7 +382,7 @@ export function differentAppConfirmation(name: string): Confirmation {
     heading: `Use a different app instead of ${name}?`,
     paragraphs: [
       'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
-      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again. A saved token stays.`,
+      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again.`,
       `To move ${name} itself into Settings, enter it on the next screen. The same App ID keeps your sign-in and installations.`,
       `The server's configuration is not changed, so you can reset to ${name} later. ${name} stays on GitHub.`,
     ],

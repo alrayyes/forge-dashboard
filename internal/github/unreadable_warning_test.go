@@ -143,7 +143,6 @@ func TestUnreadableReply_ACommentSentAsAPersonSaysHowLongTheReplyWas(t *testing.
 	url := bigHTMLServer(t)
 
 	for name, as := range map[string]func(*github.Client){
-		"with a comment token": func(c *github.Client) { c.SetCommentToken("secret-token") },
 		"as the linked user": func(c *github.Client) {
 			c.SetCommandBearer(func() (string, error) { return "secret-token", nil })
 		},

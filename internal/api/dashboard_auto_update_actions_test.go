@@ -44,7 +44,7 @@ func updateBranchServerWith(t *testing.T, autoUpdate bool, mutate func(*dashboar
 		mutate(&source.prs[0])
 	}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -65,7 +65,7 @@ func updateBranchServerWith(t *testing.T, autoUpdate bool, mutate func(*dashboar
 	if autoUpdate {
 		send(http.MethodPost, "/api/v1/repos/auto-update-branch/enable", `{"forge":"github","fullName":"alrayyes/a"}`)
 	}
-	send(http.MethodPut, "/api/v1/settings", `{"githubToken":"`+secretToken+`"}`)
+	send(http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://`+secretToken+`.test"}`)
 
 	require.Eventually(t, func() bool {
 		prs, _ := fetchDashboardWith(t, srv.URL, sessionCookie, "")["pullRequests"].([]any)

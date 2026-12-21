@@ -27,7 +27,7 @@ func rebuildFixture(t *testing.T) (Deps, *atomic.Pointer[settings.Credentials]) 
 	require.NoError(t, err)
 	store := settings.NewStore(db, cipher)
 	require.NoError(t, store.Init(t.Context()))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "saved"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{ForgejoURL: "https://saved.test"}))
 
 	var built atomic.Pointer[settings.Credentials]
 	service := dashboard.NewService(time.Hour)
@@ -75,5 +75,5 @@ func TestRebuildSources_ADetachedRequestThatHasLeft_StillBuildsFromWhatWasSaved(
 
 	got := built.Load()
 	require.NotNil(t, got, "the sources weren't rebuilt")
-	assert.Equal(t, "saved", got.GitHubToken)
+	assert.Equal(t, "https://saved.test", got.ForgejoURL)
 }

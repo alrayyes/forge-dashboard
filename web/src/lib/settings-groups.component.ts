@@ -203,27 +203,6 @@ test('Behaviour says what the closes and refs pills mean, and passes axe', async
   );
 });
 
-test('a token help disclosure is closed by default and toggles aria-expanded', async () => {
-  await open('#connections');
-  const toggles = [
-    ...document.querySelectorAll<HTMLElement>('button[aria-controls]'),
-  ].filter((b) => b.textContent?.includes('What does this token need?'));
-  expect(toggles).toHaveLength(1);
-  for (const t of toggles) {
-    const panel = document.getElementById(
-      t.getAttribute('aria-controls') as string,
-    ) as HTMLElement;
-    expect(t.getAttribute('aria-expanded')).toBe('false');
-    expect(shown(panel)).toBe(false);
-    await userEvent.click(t);
-    await expect.poll(() => t.getAttribute('aria-expanded')).toBe('true');
-    expect(shown(panel)).toBe(true);
-    await userEvent.click(t);
-    await expect.poll(() => t.getAttribute('aria-expanded')).toBe('false');
-    expect(shown(panel)).toBe(false);
-  }
-});
-
 test('unsaved edits survive switching groups', async () => {
   await open('#connections');
   await userEvent.fill(el('#forgejo-url'), 'typed-but-unsaved');

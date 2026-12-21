@@ -16,7 +16,6 @@ const settings = {
   githubOAuthConfigured: false,
   githubOAuthConnected: false,
   githubLogin: '',
-  githubTokenSet: false,
   githubAppConfigured: false,
   githubAppInstalled: false,
   forgejoOAuthConfigured: false,
@@ -91,27 +90,19 @@ test('Save sends the trimmed fields, then counts them as saved and says so', asy
   const { form } = open([
     {
       match: /^\/api\/v1\/settings/,
-      body: {
-        ...settings,
-        forgejoUrl: 'https://new.example',
-        githubTokenSet: true,
-      },
+      body: { ...settings, forgejoUrl: 'https://new.example' },
       onCall: (b) => sent.push(b),
     },
   ]);
   await show(form);
   await userEvent.fill(byId('forgejo-url'), '  https://new.example ');
-  await userEvent.fill(page.getByLabelText(/^Personal access token/), 'tok');
   await userEvent.click(page.getByRole('button', { name: 'Save' }));
   await expect.element(page.getByText('Saved.')).toBeVisible();
   const body = JSON.parse(sent[0]);
   expect(body).not.toHaveProperty('githubUsername');
   expect(body).not.toHaveProperty('forgejoUsername');
-  expect(body.githubToken).toBe('tok');
+  expect(body).not.toHaveProperty('githubToken');
   expect(body.forgejoUrl).toBe('https://new.example');
-  // The token never comes back, and the badge says it took.
-  expect(form.githubToken).toBe('');
-  expect(form.githubTokenSet).toBe(true);
   expect(form.unsaved).toBe(false);
   await expect
     .element(page.getByRole('button', { name: 'Save' }))

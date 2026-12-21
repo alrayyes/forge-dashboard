@@ -30,7 +30,7 @@ func buildNothing(settings.Credentials) []dashboard.Source { return nil }
 func TestStartDashboardAtBoot_SavedSettings_StartsTheDashboard(t *testing.T) {
 	starter := &recordingStarter{}
 
-	startDashboardAtBoot(t.Context(), fakeCredentials{creds: settings.Credentials{GitHubToken: "x"}}, buildNothing, starter)
+	startDashboardAtBoot(t.Context(), fakeCredentials{creds: settings.Credentials{ForgejoURL: "https://x.test"}}, buildNothing, starter)
 
 	assert.Equal(t, 1, starter.started)
 }

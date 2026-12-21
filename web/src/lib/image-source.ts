@@ -1,6 +1,6 @@
 // Where an image embedded in a pull request, issue or release is loaded from
 // (#3405). The page never asks a forge or a third party for it: it asks this
-// server, which fetches it with the saved token and passes the bytes on. The
+// server, which fetches it with its own credential and passes the bytes on. The
 // server decides which hosts it will fetch from and which addresses it signs
 // (#5240); the page sends any absolute web address and, when the server
 // refuses or fails one, falls back to a link to the original (image-fallback).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func countsServer(t *testing.T, byToken map[string][]dashboard.Issue) *httptest.
 	t.Helper()
 
 	return newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		issues, ok := byToken[c.GitHubToken]
+		issues, ok := byToken[strings.TrimSuffix(strings.TrimPrefix(c.ForgejoURL, "https://"), ".test")]
 		if !ok {
 			return nil
 		}
@@ -46,7 +47,7 @@ func signInWithBoard(t *testing.T, srv *httptest.Server, want int) *http.Cookie 
 	t.Helper()
 
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		issues, _ := fetchDashboard(t, srv.URL, cookie)["issues"].([]any)
@@ -66,7 +67,7 @@ func TestSettingsGet_IgnoredTitleCounts_CountsEachPatternsOpenIssuesInOrder(t *t
 	}
 	srv := countsServer(t, map[string][]dashboard.Issue{countsToken: issues})
 	cookie := signInWithBoard(t, srv, 5)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["^weekly report","STALE","nothing matches"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["^weekly report","STALE","nothing matches"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return getSettings(t, srv.URL, cookie).IgnoredTitleCounts[0] != nil }, pollBudget, 10*time.Millisecond)
 
@@ -80,7 +81,7 @@ func TestSettingsGet_IgnoredTitleCounts_AnIssueTwoPatternsMatchCountsForBoth(t *
 	issues := []dashboard.Issue{countIssue(1, "a/x", "Weekly stale report"), countIssue(2, "a/x", "Other")}
 	srv := countsServer(t, map[string][]dashboard.Issue{countsToken: issues})
 	cookie := signInWithBoard(t, srv, 2)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly","stale"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly","stale"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	var got []*int
@@ -102,7 +103,7 @@ func TestSettingsGet_IgnoredTitleCounts_LeavesOutIssuesOfIgnoredRepos(t *testing
 	resp := postRepoIgnoreAction(t, srv.URL, cookie, "a/muted", false, true)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	var got []*int
@@ -141,14 +142,14 @@ func TestSettingsGet_IgnoredTitleCounts_AreNullUntilTheFirstRefreshFinishes(t *t
 	release := make(chan struct{})
 	src := &gatedSource{release: release, issues: []dashboard.Issue{countIssue(1, "a/x", "Weekly one")}}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != countsToken {
+		if c.ForgejoURL != "https://"+countsToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, put := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly","stale"]}`, cookie)
+	status, put := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly","stale"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	assert.Equal(t, []any{nil, nil}, put["ignoredTitleCounts"], "the save answers before any refresh: unknown, not 0")
@@ -182,12 +183,12 @@ func TestSettingsPut_IgnoredTitleCounts_FollowTheListJustSaved(t *testing.T) {
 	srv := countsServer(t, map[string][]dashboard.Issue{countsToken: issues})
 	cookie := signInWithBoard(t, srv, 3)
 
-	_, first := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	_, first := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	assert.Equal(t, []any{float64(2)}, first["ignoredTitleCounts"])
 	// The save restarted the refresh; wait for the new snapshot before the next.
 	require.Eventually(t, func() bool { return getSettings(t, srv.URL, cookie).IgnoredTitleCounts[0] != nil }, pollBudget, 10*time.Millisecond)
 
-	_, second := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["stale","weekly one","zzz"]}`, cookie)
+	_, second := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["stale","weekly one","zzz"]}`, cookie)
 	assert.Equal(t, []any{float64(1), float64(1), float64(0)}, second["ignoredTitleCounts"], "counted against the new patterns, not the old")
 }
 
@@ -196,14 +197,14 @@ func TestSettingsPut_IgnoredTitleCounts_FollowTheListJustSaved(t *testing.T) {
 func TestSettingsGet_IgnoredTitleCounts_AreNullWhenTheOnlyForgeIsUnreachable(t *testing.T) {
 	t.Parallel()
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != countsToken {
+		if c.ForgejoURL != "https://"+countsToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{&fakeConfiguredSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: false, Error: "down"}}}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		forges, _ := fetchDashboard(t, srv.URL, cookie)["forges"].([]any)
@@ -218,7 +219,7 @@ func TestSettingsGet_IgnoredTitleCounts_AReachableForgeWithNoMatchesCountsZero(t
 	t.Parallel()
 	srv := countsServer(t, map[string][]dashboard.Issue{countsToken: {countIssue(1, "a/x", "A real bug")}})
 	cookie := signInWithBoard(t, srv, 1)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	require.Eventually(t, func() bool { return getSettings(t, srv.URL, cookie).IgnoredTitleCounts[0] != nil }, pollBudget, 10*time.Millisecond)

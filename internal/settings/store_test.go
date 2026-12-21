@@ -28,7 +28,6 @@ func TestStore_SetThenGet_RoundTrips(t *testing.T) {
 	store := newTestStore(t)
 
 	want := settings.Credentials{
-		GitHubToken:    "ghp_abc123",
 		ForgejoURL:     "https://git.example.com",
 		ForgejoAccount: "ryan",
 	}
@@ -36,7 +35,6 @@ func TestStore_SetThenGet_RoundTrips(t *testing.T) {
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, want.GitHubToken, got.GitHubToken)
 	assert.Equal(t, want.ForgejoURL, got.ForgejoURL)
 	assert.Equal(t, want.ForgejoAccount, got.ForgejoAccount)
 	assert.False(t, got.UpdatedAt.IsZero())
@@ -100,34 +98,12 @@ func TestStore_Set_Twice_ReplacesTheWholeRow(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "first-token"}))
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "second-token"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{ForgejoAccount: "first"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{ForgejoAccount: "second"}))
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "second-token", got.GitHubToken)
-}
-
-func TestStore_TokensAreEncryptedAtRest(t *testing.T) {
-	t.Parallel()
-
-	db := openMigratedDB(t)
-
-	cipher, err := settings.NewCipher(randomKey(t))
-	require.NoError(t, err)
-	store := settings.NewStore(db, cipher)
-	require.NoError(t, store.Init(t.Context()))
-
-	const secretToken = "ghp_this-must-never-appear-in-plaintext" // #nosec G101 -- a fake test fixture, not a real credential
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: secretToken}))
-
-	// Queried by scanning the one row that exists rather than
-	// reconstructing the store's own user-id encoding here — this test
-	// only cares what's in the column, not how the row is addressed.
-	var rawColumn string
-	require.NoError(t, db.QueryRow(`SELECT github_token FROM settings LIMIT 1`).Scan(&rawColumn))
-	assert.NotContains(t, rawColumn, secretToken, "the raw database column must never hold the plaintext token")
-	assert.NotEmpty(t, rawColumn)
+	assert.Equal(t, "second", got.ForgejoAccount)
 }
 
 func TestStore_EnsureWebhookCredentials_FirstCall_GeneratesNonEmptyValues(t *testing.T) {
@@ -160,14 +136,14 @@ func TestStore_EnsureWebhookCredentials_AfterExistingSettingsSaved_LeavesThemInt
 	t.Parallel()
 	store := newTestStore(t)
 
-	require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "ghp_existing", RenovateRebaseLabel: "retry"}))
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{ForgejoAccount: "existing", RenovateRebaseLabel: "retry"}))
 
 	_, _, err := store.EnsureWebhookCredentials(t.Context())
 	require.NoError(t, err)
 
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "ghp_existing", got.GitHubToken, "generating webhook credentials must not disturb settings already saved")
+	assert.Equal(t, "existing", got.ForgejoAccount, "generating webhook credentials must not disturb settings already saved")
 	assert.Equal(t, "retry", got.RenovateRebaseLabel)
 }
 
@@ -589,7 +565,7 @@ func TestStore_Get_CorruptIgnoredTitles_FallsBackToNoPatternsAndKeepsTheRest(t *
 			require.NoError(t, err)
 			store := settings.NewStore(db, cipher)
 			require.NoError(t, store.Init(t.Context()))
-			require.NoError(t, store.Set(t.Context(), settings.Credentials{GitHubToken: "ghp_keep", HideDependencyDashboard: true, IgnoredTitles: []string{"x"}}))
+			require.NoError(t, store.Set(t.Context(), settings.Credentials{ForgejoAccount: "keep", HideDependencyDashboard: true, IgnoredTitles: []string{"x"}}))
 			_, err = db.ExecContext(t.Context(), `UPDATE settings SET ignored_titles = ?`, bad)
 			require.NoError(t, err)
 
@@ -597,7 +573,7 @@ func TestStore_Get_CorruptIgnoredTitles_FallsBackToNoPatternsAndKeepsTheRest(t *
 
 			require.NoError(t, err, "a bad list must not take the credentials with it")
 			assert.Empty(t, got.IgnoredTitles)
-			assert.Equal(t, "ghp_keep", got.GitHubToken)
+			assert.Equal(t, "keep", got.ForgejoAccount)
 			assert.True(t, got.HideDependencyDashboard)
 		})
 	}

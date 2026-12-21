@@ -35,7 +35,7 @@ func webhookDashboard(t *testing.T, src *hookSource, origin string, ready func(m
 
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	build := func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
@@ -45,7 +45,7 @@ func webhookDashboard(t *testing.T, src *hookSource, origin string, ready func(m
 	service.SetWebhookUpgrade(store, origin)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	req, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"`+token+`"}`))
+	req, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://`+token+`.test"}`))
 	require.NoError(t, err)
 	req.AddCookie(cookie)
 	req.Header.Set("Content-Type", "application/json")

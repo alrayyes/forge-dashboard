@@ -1,7 +1,7 @@
 # Disconnect a forge
 
 **Disconnect** appears on a forge's card in Settings, then Connections, while
-there is something to remove: a sign-in, and for GitHub a token or an App
+there is something to remove: a sign-in, and for GitHub an App
 installation too. It says what it removes and asks you to
 confirm on the card. **Cancel** or Escape backs out.
 
@@ -11,7 +11,7 @@ What gives the dashboard access to that forge, however it was set up:
 
 - the linked account
 - the list of published releases it keeps
-- for GitHub, every App installation and the token for Dependabot commands
+- for GitHub, every App installation
 
 There is no fallback to an earlier credential. The dashboard stops reading that
 forge at once, and a sign-in you started earlier can't be finished. The other
