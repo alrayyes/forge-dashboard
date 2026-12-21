@@ -1,7 +1,7 @@
 # Disconnect a forge
 
 **Disconnect** appears on a forge's card in Settings, then Connections, while
-there is something to remove: a sign-in, and for GitHub a token or an App
+there is something to remove: a sign-in, and for GitHub an App
 installation too. It says what it removes and asks you to
 confirm on the card. **Cancel** or Escape backs out.
 

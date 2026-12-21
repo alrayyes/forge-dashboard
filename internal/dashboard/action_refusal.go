@@ -391,7 +391,7 @@ func isPlainSentence(text string) bool {
 
 // refusalFromWorkflowChange explains a permission refusal of Update branch on
 // a pull request that changes workflow files: the cause is the app's missing
-// Workflows permission, which a token in Settings can't fix (#919).
+// Workflows permission, which no change in Settings can fix (#919).
 func refusalFromWorkflowChange(action PullRequestAction, actionErr error, state *PullRequestState) (ActionRefusal, bool) {
 	if action != PullRequestActionUpdateBranch || state == nil || !state.ChangesWorkflows {
 		return ActionRefusal{}, false
