@@ -1694,10 +1694,14 @@
     }
   }
   .details-status-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--pill-gap);
     padding: 14px 18px 4px;
   }
   .details-status-section h3 {
-    margin: 0 0 6px;
+    margin: 0;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.04em;
