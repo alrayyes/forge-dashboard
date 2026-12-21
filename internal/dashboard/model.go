@@ -566,6 +566,14 @@ type Issue struct {
 	// FirstContribution is true only where the forge says this is the author's
 	// first contribution to the repository; Forgejo says nothing.
 	FirstContribution bool `json:"firstContribution,omitempty"`
+	// LastCommentBy is the login of whoever wrote the issue's newest comment,
+	// and LastCommentAt when. Both are left out when it has no comment (or, for
+	// the login, a deleted commenter), and on a forge that doesn't say yet.
+	// CommentCount is how many comments the issue has, left out where the forge
+	// doesn't say, so a client can tell "no comments" from "not known".
+	CommentCount  *int       `json:"commentCount,omitempty"`
+	LastCommentBy string     `json:"lastCommentBy,omitempty"`
+	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
 	// SubIssues is nil for an issue with none, and on a forge without them.
 	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
 	// BlockedBy is nil for an issue nothing open blocks, and on a forge

@@ -55,7 +55,7 @@ const STEPS: Record<string, number> = {
 };
 
 // `onShow` hears each change of the shown row, or null when none is, for a
-// chart whose figures follow its rows (Closed per day).
+// chart whose figures follow its rows (Backlog).
 export function chartHover(
   chart: HTMLElement,
   onShow?: (row: HTMLElement | null) => void,

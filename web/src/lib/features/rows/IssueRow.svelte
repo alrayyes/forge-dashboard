@@ -4,7 +4,7 @@
   // the author and times, and the arrow. No text between the elements, as the
   // row's grid and flex cells expect.
   import type { ComponentProps } from "svelte";
-  import type { Authorship } from "#lib/data/outside-contributor.js";
+  import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import { domSafeId } from "#lib/data/pull-key.js";
   import type { Schema } from "#lib/data/api.js";
   import AttrChip from "#lib/ui/AttrChip.svelte";
@@ -50,7 +50,7 @@
     item: RepoProps["item"] &
       TitleProps["item"] &
       TimesProps["item"] &
-      Authorship & {
+      Waiting & {
         /** The issue's due date, a calendar date. */
         dueOn?: string;
         subIssues?: { done: number; total: number };
@@ -101,7 +101,7 @@
       {...title}
       {item}
       {titleHover}
-    />{#if !closed}<OutsideContributorChip {item} />{/if}{#if due}<AttrChip
+    />{#if !closed}<OutsideContributorChip {item} waiting={waitingDays(item)} />{/if}{#if due}<AttrChip
         name={due.overdue ? "due overdue" : "due"}
         label={due.label}
         icon="calendar"

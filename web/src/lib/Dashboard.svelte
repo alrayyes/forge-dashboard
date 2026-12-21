@@ -90,6 +90,7 @@
   import FilterPill from "#lib/FilterPill.svelte";
 
   import ListHeaderControls from "#lib/ListHeaderControls.svelte";
+  import IssueHiddenCount from "#lib/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
   import * as Filters from "#lib/filters.js";
@@ -1158,7 +1159,11 @@
     <section class="board" aria-label="Open issues">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          <ListHeaderControls noun="issues" />
+          <ListHeaderControls noun="issues">
+            {#if dashboard.issueSettingsKnown}
+              <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
+            {/if}
+          </ListHeaderControls>
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||
@@ -1197,12 +1202,6 @@
             hidden
           ></p>
           <p class="rule-note" id="issue-address-note" role="status" hidden></p>
-          {#if dashboard.settingsHiddenIssues > 0}
-            <p class="rule-note" id="issue-settings-note" role="status">
-              {dashboard.settingsHiddenIssues} hidden by your settings.
-              <a href="/settings.html#issue-settings">Settings</a>
-            </p>
-          {/if}
         {/snippet}
       </SectionHeader>
 

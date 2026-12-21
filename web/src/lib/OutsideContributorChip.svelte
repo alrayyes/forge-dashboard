@@ -10,9 +10,14 @@ nothing for your own items or a bot's.
   } from "#lib/data/outside-contributor.js";
   import AttrChip from "./ui/AttrChip.svelte";
 
-  let { item }: { item: Authorship } = $props();
+  let { item, waiting = null }: { item: Authorship; waiting?: number | null } =
+    $props();
 
-  const label = $derived(outsideContributor(item));
+  const label = $derived.by(() => {
+    const mark = outsideContributor(item);
+    if (!mark || !waiting) return mark;
+    return `${mark} · no reply for ${waiting} ${waiting === 1 ? "day" : "days"}`;
+  });
 </script>
 
 {#if label}<AttrChip name="outside" {label} icon="person" />{/if}

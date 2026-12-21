@@ -2410,7 +2410,15 @@ type graphqlIssue struct {
 	URL               string        `json:"url"`
 	Author            *graphqlActor `json:"author"`
 	AuthorAssociation string        `json:"authorAssociation"`
-	Labels            struct {
+	// NewestComment is the issue's newest comment, for LastCommentBy and At.
+	NewestComment *struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
+			CreatedAt time.Time     `json:"createdAt"`
+			Author    *graphqlActor `json:"author"`
+		} `json:"nodes"`
+	} `json:"newestComment"`
+	Labels struct {
 		Nodes []graphqlLabelNode `json:"nodes"`
 	} `json:"labels"`
 	CreatedAt time.Time         `json:"createdAt"`
@@ -2754,6 +2762,7 @@ query($cursor: String, $since: DateTime) {
             subIssuesSummary { total completed }
             issueDependenciesSummary { blockedBy }
             blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
+            newestComment: comments(last: 1) { totalCount nodes { createdAt author { login } } }
             milestone {
               number
               title
@@ -2934,6 +2943,7 @@ const appRepoFieldsTemplate = `
         subIssuesSummary { total completed }
         issueDependenciesSummary { blockedBy }
         blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
+        newestComment: comments(last: 1) { totalCount nodes { createdAt author { login } } }
         milestone {
           number
           title
@@ -4554,8 +4564,32 @@ func (c *Client) resolveAmbiguousBehind(ctx context.Context, prs []dashboard.Pul
 	}
 }
 
+// newestComment is who wrote an issue's newest comment and when, zero values
+// when it has none.
+func newestComment(i graphqlIssue) (by string, at *time.Time) {
+	if i.NewestComment == nil || len(i.NewestComment.Nodes) == 0 {
+		return "", nil
+	}
+	n := i.NewestComment.Nodes[len(i.NewestComment.Nodes)-1]
+
+	if n.Author == nil {
+		return "", &n.CreatedAt
+	}
+
+	return n.Author.Login, &n.CreatedAt
+}
+
 func mapIssue(fullName string, i graphqlIssue) dashboard.Issue {
+	by, at := newestComment(i)
+	var count *int
+	if i.NewestComment != nil {
+		count = &i.NewestComment.TotalCount
+	}
+
 	return dashboard.Issue{
+		CommentCount:      count,
+		LastCommentBy:     by,
+		LastCommentAt:     at,
 		Forge:             dashboard.ForgeGitHub,
 		Repo:              fullName,
 		Number:            i.Number,
@@ -4693,6 +4727,7 @@ query($owner: String!, $name: String!) {
         subIssuesSummary { total completed }
         issueDependenciesSummary { blockedBy }
         blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
+        newestComment: comments(last: 1) { totalCount nodes { createdAt author { login } } }
         milestone {
           number
           title
@@ -4753,6 +4788,7 @@ query($owner: String!, $name: String!, $after: String!) {
         subIssuesSummary { total completed }
         issueDependenciesSummary { blockedBy }
         blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
+        newestComment: comments(last: 1) { totalCount nodes { createdAt author { login } } }
         milestone {
           number
           title

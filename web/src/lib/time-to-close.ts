@@ -18,7 +18,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 // One formatter per zone: building one costs far more than using it, and
-// closedPerDay asks once per issue (#7900).
+// backlog asks once per issue (#7900).
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatterFor(zone: string): Intl.DateTimeFormat {
