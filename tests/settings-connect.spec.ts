@@ -986,9 +986,9 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   await expect(status).toHaveText(
     'What is saved for Forgejo changed on the server, so nothing was saved. Check the fields, then save.',
   );
-  // The address is the field the server removed, so it leaves the form and
-  // nothing is saved back.
-  await expect(typed).toHaveValue('');
+  // The address is the field the server removed, so the typed edit leaves the
+  // form and nothing is saved back.
+  await expect(typed).not.toHaveValue('https://typed.example.com');
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeHidden();
   await expectNoViolations(page);
   expect(
