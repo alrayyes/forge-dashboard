@@ -33,9 +33,10 @@ const NAV_PAGES = [
   { path: '/settings.html', label: 'Settings', tab: 'Settings' },
 ];
 
-// Pull requests, Issues, Releases and Bots leave the navigation while their
-// count is 0 (#1228, #1415), and a new user has nothing, so here only these
-// four are always there; the page you are on keeps its own link.
+// Pull requests, Issues and Bots leave the navigation while their count is 0
+// (#1228, #1415), and Releases stays once its count is known (#8066). Before
+// any count is known, as on the pages with no session, only these three are
+// there; the page you are on keeps its own link.
 const ALWAYS_THERE = ['Branches', 'Insights', 'Settings'];
 const linksOn = (label: string) =>
   NAV_PAGES.filter((p) => ALWAYS_THERE.includes(p.label) || p.label === label);
