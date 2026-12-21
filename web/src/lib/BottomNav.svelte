@@ -5,10 +5,11 @@
   import NavPills from "#lib/NavPills.svelte";
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
-  // Bots and Releases are there only with content, as the header's links are;
-  // with no releases Issues keeps the slot (#7380). More opens a modal sheet
-  // with Issues (when Releases has the slot), Insights, Help (#6852), Settings
-  // and Sign out last.
+  // Bots is there only with content, as the header's link is. Releases is on
+  // the bar while something waits, or while it is the page; otherwise Issues
+  // keeps the slot and Releases is the first row of the sheet (#7380, #8066).
+  // More opens a modal sheet with Releases or Issues (whichever is off the
+  // bar), Insights, Help (#6852), Settings and Sign out last.
   let {
     branches,
     pulls,
@@ -46,12 +47,16 @@
   let trigger = $state<HTMLButtonElement>();
   let open = $state(false);
 
-  // Releases takes the Issues slot when it has content; Issues then moves into
-  // the sheet. The sheet's pages have no failure state of their own, so More
+  // Releases takes the Issues slot when something waits (or it is the page);
+  // Issues then moves into the sheet, and Releases goes there when nothing
+  // waits. The sheet's pages have no failure state of their own, so More
   // carries no dot or count: the tabs on the bar carry theirs.
-  const releasesOnBar = $derived(showReleases);
-  const issuesOnBar = $derived(showIssues && !showReleases);
-  const issuesInSheet = $derived(showIssues && showReleases);
+  const releasesOnBar = $derived(
+    showReleases && ((releases?.total ?? 0) > 0 || isCurrent("/releases")),
+  );
+  const releasesInSheet = $derived(showReleases && !releasesOnBar);
+  const issuesOnBar = $derived(showIssues && !releasesOnBar);
+  const issuesInSheet = $derived(showIssues && releasesOnBar);
   // The pages the sheet holds: More is the tab for them.
   const inSheet = $derived(
     (issuesInSheet && isCurrent("/issues")) ||
@@ -108,6 +113,7 @@
   // The row being opened is not on the bar, so More shows the busy state.
   const sheetOpening = $derived(
     (issuesInSheet && isOpening("/issues")) ||
+      (releasesInSheet && isOpening("/releases")) ||
       isOpening("/insights") ||
       isOpening("/audit-log") ||
       isOpening("/help") ||
@@ -323,6 +329,35 @@
     </button>
   </div>
   <ul class="more-list">
+    {#if releasesInSheet}
+      <li>
+        <a
+          class="more-row"
+          href="/releases.html"
+          aria-label={tabLabel("Releases", releases)}
+          aria-busy={isOpening("/releases") || undefined}
+          onclick={follow}
+        >
+          <NavPills {pending} count={releases} />
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+            /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+          </svg>
+          <span class="more-word">Releases</span>
+        </a>
+      </li>
+    {/if}
     {#if issuesInSheet}
       <li>
         <a
