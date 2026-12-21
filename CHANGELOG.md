@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.8.0](https://github.com/alrayyes/forge-dashboard/compare/v23.7.0...v23.8.0) (2026-12-21)
+
+
+### Features
+
+* **api:** prune access changes of repositories that are gone ([#8206](https://github.com/alrayyes/forge-dashboard/issues/8206)) ([4f1068d](https://github.com/alrayyes/forge-dashboard/commit/4f1068dd994d60a4ea74403e67d52bb03db838df))
+
 ## [23.7.0](https://github.com/alrayyes/forge-dashboard/compare/v23.6.0...v23.7.0) (2026-12-21)
 
 
