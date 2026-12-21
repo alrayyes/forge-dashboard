@@ -30,7 +30,7 @@ func handleTokensGet(store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens, err := store.ListAPITokens(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load api tokens"))
+			serverError(w, r, err, "could not load api tokens")
 
 			return
 		}
@@ -96,7 +96,7 @@ func handleTokensPost(store *auth.Store) http.HandlerFunc {
 
 		raw, tok, err := store.CreateAPIToken(r.Context(), label, req.ExpiresAt)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not create api token"))
+			serverError(w, r, err, "could not create api token")
 
 			return
 		}
@@ -115,7 +115,7 @@ func handleTokensDelete(store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if err := store.DeleteAPIToken(r.Context(), id); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not revoke api token"))
+			serverError(w, r, err, "could not revoke api token")
 
 			return
 		}

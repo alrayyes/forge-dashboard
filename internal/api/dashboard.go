@@ -1337,7 +1337,7 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !ok {
-			writeJSON(w, http.StatusInternalServerError, errorBody("streaming not supported"))
+			serverError(w, r, errNoFlusher, "streaming not supported")
 
 			return
 		}

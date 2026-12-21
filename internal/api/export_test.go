@@ -35,6 +35,11 @@ var (
 	NewStaticHandler = newStaticHandler
 	RecoverPanics    = recoverPanics
 
+	AccessLogMiddleware = accessLogMiddleware
+	RoutePattern        = routePattern
+	ServerError         = serverError
+	MaskLogText         = maskLogText
+
 	BotActionNotOffered = botActionNotOffered
 	SettleFromDelivery  = settleFromDelivery
 

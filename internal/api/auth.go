@@ -27,7 +27,7 @@ func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 
 				return
 			}
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not start registration"))
+			serverError(w, r, err, "could not start registration")
 
 			return
 		}
@@ -50,7 +50,7 @@ func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		registered, err := svc.HasAnyRegisteredUser(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not check registration status"))
+			serverError(w, r, err, "could not check registration status")
 
 			return
 		}
@@ -85,7 +85,7 @@ func handleLoginBegin(svc *auth.Service) http.HandlerFunc {
 
 				return
 			}
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not start login"))
+			serverError(w, r, err, "could not start login")
 
 			return
 		}
@@ -109,7 +109,7 @@ func handleLoginFinish(deps Deps) http.HandlerFunc {
 func startSession(w http.ResponseWriter, r *http.Request, deps Deps, u *auth.User) {
 	token, err := deps.AuthService.CreateSession(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not start session"))
+		serverError(w, r, err, "could not start session")
 
 		return
 	}
@@ -158,7 +158,7 @@ func handleGetSession(store *auth.Store) http.HandlerFunc {
 
 					return
 				}
-				writeJSON(w, http.StatusInternalServerError, errorBody("could not read session"))
+				serverError(w, r, err, "could not read session")
 
 				return
 			}

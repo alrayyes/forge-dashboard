@@ -284,7 +284,7 @@ func handleImage(deps Deps) http.HandlerFunc {
 		}
 		creds, err := imageCredentials(r.Context(), deps)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load settings"))
+			serverError(w, r, err, "could not load settings")
 
 			return
 		}

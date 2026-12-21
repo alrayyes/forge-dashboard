@@ -826,6 +826,12 @@ The same middleware tags each request with a request id, sends it back in the
 is short and plain. The page can print it with the facts of a failure, so the
 owner can find that line.
 
+A 5xx line also says why. A handler answers 500 through `serverError`, which keeps
+the wrapped error for the line's `error` field, next to the route and the
+repository, forge and pull request number the request named. A recovered panic
+is logged with its stack and the same route and repository. Secrets are masked
+in all of it: query strings, URL credentials, bearer values and token shapes.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work

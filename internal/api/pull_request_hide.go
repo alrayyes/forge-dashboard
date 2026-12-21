@@ -62,7 +62,7 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseDependencyHide(r.Context(), w, deps, req) {
+		if refuseDependencyHide(w, r, deps, req) {
 			return
 		}
 		var until time.Time
@@ -76,7 +76,7 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 		}
 
 		if err := deps.SettingsStore.HidePullRequest(r.Context(), req.Forge, req.FullName, req.Number, until); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+			serverError(w, r, err, "could not save")
 
 			return
 		}
@@ -92,14 +92,14 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 // of sight. A pull request the dashboard doesn't hold can't be told apart, so
 // it is not refused: the board ignores a hide on one that turns out to be a
 // dependency pull request.
-func refuseDependencyHide(ctx context.Context, w http.ResponseWriter, deps Deps, req pullRequestHideRequest) bool {
+func refuseDependencyHide(w http.ResponseWriter, r *http.Request, deps Deps, req pullRequestHideRequest) bool {
 	pr, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number)
 	if !found {
 		return false
 	}
-	authors, err := deps.SettingsStore.RenovateAuthors(ctx)
+	authors, err := deps.SettingsStore.RenovateAuthors(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the Renovate authors"))
+		serverError(w, r, err, "could not read the Renovate authors")
 
 		return true
 	}
@@ -121,7 +121,7 @@ func handlePullRequestUnhide(deps Deps) http.HandlerFunc {
 		}
 
 		if err := deps.SettingsStore.UnhidePullRequest(r.Context(), req.Forge, req.FullName, req.Number); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+			serverError(w, r, err, "could not save")
 
 			return
 		}

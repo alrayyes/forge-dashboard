@@ -163,7 +163,7 @@ func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 
 			return
 		case deps.GitHubAppCreator == nil:
-			writeJSON(w, http.StatusInternalServerError, errorBody("this server can't create a GitHub App"))
+			serverError(w, r, errNoAppCreator, "this server can't create a GitHub App")
 
 			return
 		}
@@ -171,7 +171,7 @@ func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 		token, _, err := deps.SettingsStore.EnsureWebhookCredentials(r.Context())
 		if err != nil {
 			slog.Error("github app: could not read the webhook address", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody(messageManifestStart))
+			serverError(w, r, err, messageManifestStart)
 
 			return
 		}

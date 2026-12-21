@@ -168,7 +168,7 @@ func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store
 	}
 	if err != nil {
 		slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
+		serverError(w, r, err, "could not look up webhook token")
 
 		return "", deliveryLookupFailed
 	}

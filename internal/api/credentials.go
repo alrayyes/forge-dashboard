@@ -27,7 +27,7 @@ func handleCredentialsGet(store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		creds, err := store.ListCredentials(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load passkeys"))
+			serverError(w, r, err, "could not load passkeys")
 
 			return
 		}
@@ -47,14 +47,14 @@ func handleCredentialsAddBegin(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, ok := auth.UserFromContext(r.Context())
 		if !ok {
-			writeJSON(w, http.StatusInternalServerError, errorBody("no authenticated user in context"))
+			serverError(w, r, errNoUser, "no authenticated user in context")
 
 			return
 		}
 
 		creation, err := svc.BeginAddCredential(r.Context(), u)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not start passkey registration"))
+			serverError(w, r, err, "could not start passkey registration")
 
 			return
 		}
@@ -66,7 +66,7 @@ func handleCredentialsAddFinish(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, ok := auth.UserFromContext(r.Context())
 		if !ok {
-			writeJSON(w, http.StatusInternalServerError, errorBody("no authenticated user in context"))
+			serverError(w, r, errNoUser, "no authenticated user in context")
 
 			return
 		}
@@ -137,7 +137,7 @@ func handleCredentialsRename(store *auth.Store) http.HandlerFunc {
 
 				return
 			}
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not rename passkey"))
+			serverError(w, r, err, "could not rename passkey")
 
 			return
 		}
@@ -155,7 +155,7 @@ func handleCredentialsDelete(store *auth.Store) http.HandlerFunc {
 
 				return
 			}
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not remove passkey"))
+			serverError(w, r, err, "could not remove passkey")
 
 			return
 		}

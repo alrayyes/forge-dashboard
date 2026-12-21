@@ -4,8 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 )
+
+// logAuthFailure says why an auth check answered 500, with the id the access
+// log puts on the same request. The credential itself is never logged: the
+// path has no query and the error comes from the store, not from the token.
+func logAuthFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
+	slog.ErrorContext(r.Context(), what, "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get("X-Request-Id"), "error", err)
+}
 
 type contextKey int
 
@@ -70,6 +78,7 @@ func RequireAuth(store *Store) func(http.Handler) http.Handler {
 
 			if err != nil {
 				if !errors.Is(err, ErrNotFound) {
+					logAuthFailure(w, r, "session or token lookup failed", err)
 					http.Error(w, "internal error", http.StatusInternalServerError)
 
 					return
@@ -126,6 +135,7 @@ func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
 			if token, ok := SessionToken(r); ok {
 				kind, err := store.SessionKind(r.Context(), token)
 				if err != nil {
+					logAuthFailure(w, r, "session kind lookup failed", err)
 					http.Error(w, "internal error", http.StatusInternalServerError)
 
 					return

@@ -96,7 +96,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if !canSaveGitHubApp(w, deps) {
+		if !canSaveGitHubApp(w, r, deps) {
 			return
 		}
 
@@ -115,7 +115,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			}
 
 			slog.Error("github app: could not save the app", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody(messageSaveApp))
+			serverError(w, r, err, messageSaveApp)
 
 			return
 		}
@@ -125,7 +125,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			// The app is saved, and the switch may have happened before the
 			// step that failed.
 			slog.Error("github app: saved, but applying it failed", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody(messageApplyApp))
+			serverError(w, r, err, messageApplyApp)
 
 			return
 		}
@@ -133,7 +133,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
 			slog.Error("github app: could not read the saved app")
-			writeJSON(w, http.StatusInternalServerError, errorBody(messageApplyApp))
+			serverError(w, r, err, messageApplyApp)
 
 			return
 		}
@@ -227,12 +227,12 @@ func setAppWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) bool
 
 // canSaveGitHubApp says whether this server can store secrets and check an
 // app, and writes why not.
-func canSaveGitHubApp(w http.ResponseWriter, deps Deps) bool {
+func canSaveGitHubApp(w http.ResponseWriter, r *http.Request, deps Deps) bool {
 	switch {
 	case !deps.SettingsStore.CanSealSecrets():
 		writeJSON(w, http.StatusConflict, errorBody(settings.ErrEncryptionKeyMissing.Error()))
 	case deps.GitHubAppVerifier == nil:
-		writeJSON(w, http.StatusInternalServerError, errorBody("this server can't check a GitHub App"))
+		serverError(w, r, errNoAppVerifier, "this server can't check a GitHub App")
 	default:
 		return true
 	}

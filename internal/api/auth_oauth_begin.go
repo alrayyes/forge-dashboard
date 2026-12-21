@@ -65,7 +65,7 @@ func handleAuthOAuthBegin(deps Deps) http.HandlerFunc {
 			writeJSON(w, http.StatusNotFound, errorBody("not_available"))
 		case err != nil:
 			slog.Error("beginning a forge sign-in failed", "forge", forge, "err", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("internal"))
+			serverError(w, r, err, "internal")
 		default:
 			setLoginCookie(w, browser)
 			writeJSON(w, http.StatusOK, authOAuthBeginResponse{URL: authorizeURL})

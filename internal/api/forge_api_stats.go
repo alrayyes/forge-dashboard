@@ -39,7 +39,7 @@ func handleForgeAPIStats(deps Deps) http.HandlerFunc {
 		body, err := resolveForgeAPIStatsFor(r.Context(), deps)
 		if err != nil {
 			slog.Error("read credentials for forge api stats", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read your credentials"))
+			serverError(w, r, err, "could not read your credentials")
 
 			return
 		}
