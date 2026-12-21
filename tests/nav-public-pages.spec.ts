@@ -61,7 +61,7 @@ const header = (page: Page, href: string) =>
 
 for (const path of ['/disclaimer.html', '/privacy.html', '/licence.html']) {
   test.describe(path, () => {
-    test('a signed-in user gets the same nav as elsewhere: empty links hidden', async ({
+    test('a signed-in user gets the same nav as elsewhere: empty links hidden, Releases stays', async ({
       page,
     }) => {
       await mockDashboard(page, [makePR(1, 'regular')], 0);
@@ -69,8 +69,12 @@ for (const path of ['/disclaimer.html', '/privacy.html', '/licence.html']) {
 
       await expect(header(page, '/pull-requests.html')).toContainText('1');
       await expect(header(page, '/issues.html')).toHaveCount(0);
-      await expect(header(page, '/releases.html')).toHaveCount(0);
       await expect(header(page, '/bots.html')).toHaveCount(0);
+      // Releases stays at zero, with no number (#8066).
+      await expect(header(page, '/releases.html')).toHaveCount(1);
+      await expect(
+        header(page, '/releases.html').locator('.nav-pills'),
+      ).toHaveCount(0);
       expect(
         (
           await new AxeBuilder({ page })
