@@ -296,6 +296,22 @@ that repository has a parent with sub-issues open, since the closed one may be
 among them. A sub-issue in another repository can close without the number
 moving until the next full refresh.
 
+## Blocked by
+
+A GitHub issue with an open blocker shows an outlined chip after the sub-issue
+chip that names the first blocker by its number. A blocker in another
+repository is named in full, with its owner and repository, and more than one
+adds "and 2 more". When GitHub names none of them, the chip says "Blocked by
+2 issues".
+A closed blocker blocks nothing, so an issue whose blockers are all closed shows
+no chip. The count and the first three blockers come with the issue list, so
+they cost no request per issue. Adding or removing a blocker reads the
+repository again. So does closing, deleting or transferring any issue, while
+that repository holds a blocked issue, since the closed one may have been its
+blocker. A blocker in another repository can close without the chip moving until
+the next full refresh. The chip is only drawn: it opens nothing, and there is no
+filter yet. Forgejo's dependencies are not read yet, so its issues show no chip.
+
 ## Milestone
 
 An issue in a milestone shows it as a dashed chip with a flag, after its

@@ -109,6 +109,7 @@ export type IssueItem = FilterableItem &
       | 'firstContribution'
       | 'dueOn'
       | 'subIssues'
+      | 'blockedBy'
     >
   > &
   Retyped<
