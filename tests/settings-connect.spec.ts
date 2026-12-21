@@ -993,7 +993,7 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   await expectNoViolations(page);
   expect(
     await (await page.request.get('/api/v1/settings')).json(),
-  ).toMatchObject({ forgejoUrl: '' });
+  ).toMatchObject({ forgejoUrl: 'https://git.example.com' });
 });
 
 // The server finishes a lost disconnect before the other forge's is made, so
