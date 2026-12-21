@@ -4,6 +4,7 @@ import { pullRequestDetailsBody } from './details-body-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
+import { setTheme } from './theme-helper';
 
 // The pull request dialog is a full-screen sheet on a phone, and on a phone
 // held sideways too (#6180): below 761px wide, or under 501px tall.
@@ -60,25 +61,40 @@ async function open(page: Page) {
 for (const [width, height] of [
   [390, 700],
   [844, 390],
+  [768, 1024],
   [1280, 700],
 ] as const) {
-  test(`the dialog at ${width}x${height} is ${width === 1280 ? 'a centred dialog' : 'a full-screen sheet'} and passes axe`, async ({
+  const centred = width >= 768 && height > 500;
+  test(`the dialog at ${width}x${height} is ${centred ? 'a centred dialog' : 'a full-screen sheet'} and passes axe`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     const dialog = page.locator('dialog.details-dialog');
     const box = (await dialog.boundingBox())!;
-    if (width === 1280) {
+    if (centred) {
       expect(box.width).toBeLessThan(width);
     } else {
       expect(box).toMatchObject({ x: 0, y: 0, width, height });
-      // The body scrolls and the header's close button stays on screen (the
+      // One scroll area, and the header's close button stays on screen (the
       // footer buttons are covered by the component test).
-      const body = dialog.locator('.details-body');
-      expect(await body.evaluate((n) => n.scrollHeight > n.clientHeight)).toBe(
-        true,
-      );
+      const scroll = dialog.locator('.details-scroll');
+      expect(
+        await scroll.evaluate((n) => n.scrollHeight > n.clientHeight),
+      ).toBe(true);
+      expect(
+        await dialog.evaluate(
+          (d) =>
+            [...d.querySelectorAll<HTMLElement>('*')].filter((n) => {
+              const { overflowY } = getComputedStyle(n);
+              return (
+                (overflowY === 'auto' || overflowY === 'scroll') &&
+                n.scrollHeight > n.clientHeight
+              );
+            }).length,
+        ),
+        'one element scrolls',
+      ).toBe(1);
       const close = (await dialog
         .getByRole('button', { name: 'Close' })
         .first()
@@ -92,5 +108,27 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the sheet at 390px passes axe in ${scheme}, and Escape gives focus back to the row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await open(page);
+    await setTheme(page, scheme);
+    await page.reload();
+    await page.locator('#pr-rows .row button.title').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await settle(page);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(
+      page.locator('#pr-rows .row button.title').first(),
+    ).toBeFocused();
   });
 }
