@@ -98,6 +98,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		milestoned   = "refetched issueChanged"
 		visibility   = "translated visibility"
 		accessChange = "translated accessChange"
+		packagePill  = "translated package"
 		archived     = "translated archived,repository"
 		unarchived   = "translated repository,unarchived"
 	)
@@ -218,6 +219,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"repository.unarchived":                 unarchived,
 		"deploy_key.created":                    accessChange,
 		"deploy_key.deleted":                    accessChange,
+		"package.published":                     packagePill,
+		"package.updated":                       packagePill,
 		"member.added":                          accessChange,
 		"member.removed":                        accessChange,
 		"member.edited":                         ignored,
@@ -268,6 +271,7 @@ func sampleBody(event, action string) string {
 		"star":                        `"starred_at":null`,
 		"fork":                        `"forkee":{}`,
 		"deploy_key":                  `"key":{"id":1,"title":"x","read_only":true}`,
+		"package":                     `"package":{"name":"x","package_type":"NPM","package_version":{"version":"1.0.0"}}`,
 		"member":                      `"member":{"login":"x"}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
