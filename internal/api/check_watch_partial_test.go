@@ -41,7 +41,9 @@ func TestCheckWatch_AListingAfterTheFirstIsNeverPartial(t *testing.T) {
 	w := l.watch(t)
 	w.SetCold(factsCold)
 	w.Set([]api.CheckSubject{watchedMB}, false)
-	for ev := next(t, w); !ev.Final || ev.Partial; ev = next(t, w) {
+	first := next(t, w)
+	for !first.Final || first.Partial {
+		first = next(t, w)
 	}
 
 	l.status.Store(dashboard.MainBranchFailed)
