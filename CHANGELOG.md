@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.7.0](https://github.com/alrayyes/forge-dashboard/compare/v23.6.0...v23.7.0) (2026-12-21)
+
+
+### Features
+
+* **web:** reload once on a stale-deploy chunk failure and show the request id ([#8204](https://github.com/alrayyes/forge-dashboard/issues/8204)) ([f48bb39](https://github.com/alrayyes/forge-dashboard/commit/f48bb3918e0a04be51378519b6d386fcddd23095))
+
 ## [23.6.0](https://github.com/alrayyes/forge-dashboard/compare/v23.5.0...v23.6.0) (2026-12-21)
 
 
