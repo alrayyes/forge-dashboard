@@ -174,11 +174,11 @@ func TestBuildSources_ALinkedGitHubAccountWithNoInstallationReadsWithTheRefreshe
 	}
 }
 
-func TestBuildSources_ALinkedGitHubAccountWinsOverASavedPersonalToken(t *testing.T) {
+func TestBuildSources_ALinkedGitHubAccountAloneReads(t *testing.T) {
 	f := newLinkedGitHub(t)
 	conn := f.link(t, time.Now().Add(time.Hour))
 
-	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, conn)(settings.Credentials{GitHubToken: "pasted"})
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, nil, conn)(settings.Credentials{})
 	require.Len(t, sources, 1)
 	sources[0].Fetch(t.Context())
 
@@ -214,10 +214,10 @@ func TestBuildSources_AnInstallationWithNoLinkedAccountReadsEveryRepoItSees(t *t
 }
 
 // appSource builds the one installation's source beside the linked account.
-func appSource(t *testing.T, conn *oauth.GitHub, token string) dashboard.Source {
+func appSource(t *testing.T, conn *oauth.GitHub) dashboard.Source {
 	t.Helper()
 
-	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubToken: token, GitHubAppInstallationIDs: []int64{42}})
+	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubAppInstallationIDs: []int64{42}})
 	require.Len(t, sources, 1)
 
 	return sources[0]
@@ -239,7 +239,7 @@ func (f *linkedGitHub) postCommand(t *testing.T, src dashboard.Source, body stri
 	return f.commentAs[len(f.commentAs)-1]
 }
 
-func TestBuildSources_AnInstallationWithNoSavedTokenIdentifiesAs(t *testing.T) {
+func TestBuildSources_AnInstallationIdentifiesAs(t *testing.T) {
 	tests := []struct{ body, want string }{
 		{"@dependabot rebase", "Bearer ghu-1"},
 		{"@dependabot recreate", "Bearer ghu-1"},
@@ -248,7 +248,7 @@ func TestBuildSources_AnInstallationWithNoSavedTokenIdentifiesAs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.body, func(t *testing.T) {
 			f := newLinkedGitHub(t)
-			src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+			src := appSource(t, f.link(t, time.Now().Add(time.Hour)))
 
 			assert.Equal(t, tt.want, f.postCommand(t, src, tt.body))
 		})
@@ -257,21 +257,14 @@ func TestBuildSources_AnInstallationWithNoSavedTokenIdentifiesAs(t *testing.T) {
 
 func TestBuildSources_ALinkedAccountUnlocksAnInstallationsDependabotCommands(t *testing.T) {
 	f := newLinkedGitHub(t)
-	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)))
 
 	assert.Empty(t, dashboard.DependabotCommandsBlockedReason(src))
 }
 
-func TestBuildSources_AnInstallationPrefersTheSavedTokenOverTheLinkedAccountForComments(t *testing.T) {
-	f := newLinkedGitHub(t)
-	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "pasted")
-
-	assert.Equal(t, "Bearer pasted", f.postCommand(t, src, "@dependabot rebase"))
-}
-
 func TestBuildSources_ADependabotCommandUsesTheRenewedLinkedToken(t *testing.T) {
 	f := newLinkedGitHub(t)
-	src := appSource(t, f.link(t, time.Now().Add(-time.Minute)), "")
+	src := appSource(t, f.link(t, time.Now().Add(-time.Minute)))
 
 	assert.Equal(t, "Bearer ghu-2", f.postCommand(t, src, "@dependabot rebase"))
 }
@@ -310,7 +303,7 @@ func (autoUpdateOne) RenovateAuthors(context.Context) ([]string, error) { return
 
 func TestBuildSources_AutoUpdateRebasesADependabotPullRequestAsTheLinkedAccount(t *testing.T) {
 	f := newLinkedGitHub(t)
-	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)))
 	commenter, ok := src.(dashboard.PullRequestCommenter)
 	require.True(t, ok)
 	blocker, ok := src.(dashboard.DependabotCommandBlocker)
@@ -330,7 +323,7 @@ func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
 		"disconnected under a running source": func(t *testing.T, f *linkedGitHub) dashboard.Source {
 			t.Helper()
 			conn := f.link(t, time.Now().Add(time.Hour))
-			src := appSource(t, conn, "")
+			src := appSource(t, conn)
 			require.NoError(t, conn.Disconnect(t.Context()))
 
 			return src
@@ -340,7 +333,7 @@ func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
 			conn := f.link(t, time.Now().Add(-time.Minute))
 			f.store.token.RefreshToken = "spent"
 
-			return appSource(t, conn, "")
+			return appSource(t, conn)
 		},
 	}
 	for name, build := range tests {
@@ -349,7 +342,7 @@ func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
 
 			reason := dashboard.DependabotCommandsBlockedReason(src)
 
-			assert.Contains(t, reason, "Connect your GitHub account or save a personal access token")
+			assert.Contains(t, reason, "Connect your GitHub account in Settings")
 		})
 	}
 }

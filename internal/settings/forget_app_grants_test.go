@@ -19,7 +19,6 @@ func TestStore_ForgetGitHubAppGrants_RemovesTheSignInAndInstallationsOnly(t *tes
 	got, err := store.Get(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, got.GitHubAppInstallationIDs)
-	assert.Equal(t, "gh-pasted", got.GitHubToken, "the pasted token stays")
 	assert.Equal(t, "alice", got.ForgejoAccount)
 
 	rows, err := store.Installations(t.Context())

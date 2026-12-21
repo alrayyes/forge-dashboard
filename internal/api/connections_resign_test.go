@@ -151,8 +151,8 @@ func failedAttempts() map[string]failedAttempt {
 		},
 		// Found out before the exchange, so even the link's own client is safe.
 		"the settings can't be read": {
-			breakStore: `UPDATE settings SET github_token = 'not-encrypted'`,
-			repair:     `UPDATE settings SET github_token = ''`,
+			breakStore: `UPDATE settings SET hide_dependency_dashboard = 'not-encrypted'`,
+			repair:     `UPDATE settings SET hide_dependency_dashboard = 0`,
 			query:      approved, code: "save_failed", client: "owners-client",
 		},
 	}
@@ -200,10 +200,10 @@ func TestConnections_AFirstSignInThatCannotReadTheSettingsStoresNothing(t *testi
 	t.Parallel()
 
 	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
+	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	state := c.begin(t)
-	exec(t, c, `UPDATE settings SET github_token = 'not-encrypted'`)
+	exec(t, c, `UPDATE settings SET hide_dependency_dashboard = 'not-encrypted'`)
 
 	resp := c.callback(t, "code=good-code&state="+url.QueryEscape(state))
 	defer func() { _ = resp.Body.Close() }()

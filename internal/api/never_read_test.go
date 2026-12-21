@@ -20,7 +20,7 @@ func slowFirstReadBoard(t *testing.T, prs ...dashboard.PullRequest) (url string,
 	t.Helper()
 
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != countsToken {
+		if c.ForgejoURL != "https://"+countsToken+".test" {
 			return nil
 		}
 
@@ -30,7 +30,7 @@ func slowFirstReadBoard(t *testing.T, prs ...dashboard.PullRequest) (url string,
 		}}
 	})
 	cookie, _, _ = registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool {
 		forges, _ := fetchDashboardWith(t, srv.URL, cookie, "")["forges"].([]any)

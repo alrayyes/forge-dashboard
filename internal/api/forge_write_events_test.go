@@ -29,14 +29,14 @@ func cancelRunBodyWithEvents(t *testing.T, cancelErr error, body string) []serve
 	src.repos = []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/a"}}
 	sink := &eventSink{}
 	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 

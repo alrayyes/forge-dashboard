@@ -65,7 +65,7 @@ func newTestServerWithRepo(t *testing.T) (srvURL string, sessionCookie *http.Coo
 	}
 
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -75,7 +75,7 @@ func newTestServerWithRepo(t *testing.T) (srvURL string, sessionCookie *http.Coo
 	srv := newTestServerWithSources(t, buildSources)
 	sessionCookie, _, _ = registerViaRealCeremony(t, srv)
 
-	putReq, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"githubToken":"`+secretToken+`"}`))
+	putReq, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/settings", strings.NewReader(`{"forgejoUrl":"https://`+secretToken+`.test"}`))
 	require.NoError(t, err)
 	putReq.AddCookie(sessionCookie)
 	putReq.Header.Set("Content-Type", "application/json")

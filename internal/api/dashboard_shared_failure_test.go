@@ -34,7 +34,7 @@ func TestDashboard_SharedFailureIsReportedWhenEveryForgeFails(t *testing.T) {
 
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+		if c.ForgejoURL != "https://"+token+".test" {
 			return nil
 		}
 
@@ -44,7 +44,7 @@ func TestDashboard_SharedFailureIsReportedWhenEveryForgeFails(t *testing.T) {
 		}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+token+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 

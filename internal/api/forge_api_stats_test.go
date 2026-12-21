@@ -49,7 +49,7 @@ func statsServer(t *testing.T) (*httptest.Server, *http.Cookie, *apistats.Counte
 	t.Helper()
 
 	counters := apistats.New()
-	own := apistats.Key{Forge: "github", Credential: apistats.TokenCredential(statsToken), Kind: apistats.KindScopedWebhook, Repo: "alrayyes/a"}
+	own := apistats.Key{Forge: "github", Credential: apistats.AppCredential(7), Kind: apistats.KindScopedWebhook, Repo: "alrayyes/a"}
 	counters.Add(own, apistats.Count{GraphQL: 1, GraphQLCost: 3, REST: 2, NotModified: 4})
 	counters.Add(apistats.Key{Forge: "github", Credential: apistats.TokenCredential("somebody-elses-token"), Kind: apistats.KindFull}, apistats.Count{REST: 9})
 
@@ -58,15 +58,16 @@ func statsServer(t *testing.T) (*httptest.Server, *http.Cookie, *apistats.Counte
 		RateLimitGraphQL: &dashboard.RateLimit{Limit: 5000, Remaining: 4990, ResetsAt: time.Now().Add(time.Hour), Cost: 3},
 		RateLimitREST:    &dashboard.RateLimit{Limit: 5000, Remaining: 4000, ResetsAt: time.Now().Add(time.Hour)},
 	}}
-	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != statsToken {
+	srv, _, _, store := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
+		if c.ForgejoURL != "https://"+statsToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 0, func(d *api.Deps) { d.APIStats = counters })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+statsToken+`"}`, cookie)
+	require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 7, AccountLogin: "octocat"}))
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+statsToken+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -190,14 +191,14 @@ func TestForgeAPIStats_AForgeWithNoReadableBudgetSendsAnEmptyList(t *testing.T) 
 
 	src := &fakeConfiguredSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
 	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != statsToken {
+		if c.ForgejoURL != "https://"+statsToken+".test" {
 			return nil
 		}
 
 		return []dashboard.Source{src}
 	}, false, 0, func(d *api.Deps) { d.APIStats = apistats.New() })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+statsToken+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+statsToken+`.test"}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 

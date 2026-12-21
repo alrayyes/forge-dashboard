@@ -33,7 +33,7 @@ func TestConnectionsDelete_AComparisonBeforeTheRebuild_SavesNothing(t *testing.T
 	var service *dashboard.Service
 	var store *settingspkg.Store
 	srv, _, _, _, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken == "" {
+		if c.ForgejoURL == "" {
 			compare(service, 2)
 
 			return nil
@@ -45,7 +45,7 @@ func TestConnectionsDelete_AComparisonBeforeTheRebuild_SavesNothing(t *testing.T
 		service.SetFactCountStore(store)
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"pasted"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://pasted.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, 5*time.Second, 5*time.Millisecond)
 	compare(service, 1)

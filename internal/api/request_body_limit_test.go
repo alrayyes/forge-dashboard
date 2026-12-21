@@ -16,7 +16,7 @@ func TestRequestBody_OverTheCapIsRefusedWith413(t *testing.T) {
 
 	srv := newTestServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	huge := `{"githubToken":"` + strings.Repeat("a", 2<<20) + `"}`
+	huge := `{"forgejoUrl":"` + strings.Repeat("a", 2<<20) + `"}`
 
 	for name, call := range map[string]func() *http.Response{
 		"settings (session)": func() *http.Response {
@@ -40,7 +40,7 @@ func TestRequestBody_AnOrdinaryBodyStillGoesThrough(t *testing.T) {
 	srv := newTestServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+strings.Repeat("a", 4096)+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"`+strings.Repeat("a", 4096)+`"}`, cookie)
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.NotEqual(t, http.StatusRequestEntityTooLarge, resp.StatusCode)

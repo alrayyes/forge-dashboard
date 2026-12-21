@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const seededSettings = `{"githubToken":"ghp_secret_value","forgejoUrl":"https://git.example.com",` +
+const seededSettings = `{"forgejoUrl":"https://git.example.com",` +
 	`"renovateAuthors":["renovate"],"ignoredTitles":["^Weekly"]}`
 
 func callSettingsTool(t *testing.T, srvURL string, cookie *http.Cookie) *mcp.CallToolResult {
@@ -88,7 +88,7 @@ func TestMCP_GetSettings_NeverReturnsAnySecret(t *testing.T) {
 		assert.NotContains(t, all.String(), secret)
 	}
 	content := settingsContent(t, result)
-	assert.Equal(t, true, content["githubTokenSet"])
+	assert.NotContains(t, content, "githubTokenSet")
 	assert.Equal(t, true, content["webhookConfigured"])
 	assert.NotContains(t, content, "webhookToken")
 	assert.NotContains(t, content, "webhookSecret")
@@ -134,7 +134,7 @@ func TestMCP_GetSettings_EmptySettingsAreListsNotNull(t *testing.T) {
 	content := settingsContent(t, callSettingsTool(t, srv.URL, cookie))
 	assert.Equal(t, []any{}, content["ignoredTitles"])
 	assert.Equal(t, []any{}, content["renovateAuthors"])
-	assert.Equal(t, false, content["githubTokenSet"])
+	assert.NotContains(t, content, "githubTokenSet")
 	assert.NotContains(t, content, "githubUsername")
 	assert.NotContains(t, content, "forgejoUsername")
 }
@@ -177,7 +177,7 @@ func TestMCP_GetSettings_IgnoredTitleCountsMatchTheHTTPValue(t *testing.T) {
 	}
 	srv := countsServer(t, map[string][]dashboard.Issue{countsToken: issues})
 	cookie := signInWithBoard(t, srv, 4)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["^weekly","STALE","none"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["^weekly","STALE","none"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return getSettings(t, srv.URL, cookie).IgnoredTitleCounts[0] != nil }, pollBudget, 10*time.Millisecond)
 
@@ -191,7 +191,7 @@ func TestMCP_GetSettings_IgnoredTitleCountsAreNullWhileUnknown(t *testing.T) {
 
 	release := make(chan struct{})
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken == "" {
+		if c.ForgejoURL == "" {
 			return nil
 		}
 
@@ -199,7 +199,7 @@ func TestMCP_GetSettings_IgnoredTitleCountsAreNullWhileUnknown(t *testing.T) {
 	})
 	t.Cleanup(func() { close(release) })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+countsToken+`","ignoredTitles":["weekly"]}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+countsToken+`.test","ignoredTitles":["weekly"]}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	got := settingsContent(t, callSettingsTool(t, srv.URL, cookie))

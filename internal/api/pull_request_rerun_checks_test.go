@@ -60,12 +60,12 @@ func rerunBoardFor(t *testing.T, forge dashboard.Forge, rerunErr error, prs ...d
 	src := &rerunSource{err: rerunErr}
 	src.health = dashboard.ForgeHealth{Forge: forge, Reachable: true, RepoCount: 1}
 	src.prs = prs
-	settingsBody := `{"githubToken":"` + token + `"}`
+	settingsBody := `{"forgejoUrl":"https://` + token + `.test"}`
 	if forge == dashboard.ForgeForgejo {
 		settingsBody = `{"forgejoUrl":"https://git.example"}`
 	}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token && c.ForgejoURL == "" {
+		if c.ForgejoURL == "" {
 			return nil
 		}
 

@@ -19,7 +19,7 @@ func TestDashboard_WithOwnerQuery_IsIgnored(t *testing.T) {
 
 	const secretToken = "sekrit-owner-token" // #nosec G101 -- a fake test fixture, not a real credential
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != secretToken {
+		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
@@ -28,7 +28,7 @@ func TestDashboard_WithOwnerQuery_IsIgnored(t *testing.T) {
 
 	srv := newTestServerWithSources(t, buildSources)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	status, _ := putSettings(t, srv.URL, `{"githubToken":"`+secretToken+`"}`, cookie)
+	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://`+secretToken+`.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
 	require.Eventually(t, func() bool {

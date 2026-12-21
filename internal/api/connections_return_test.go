@@ -281,17 +281,17 @@ func TestSignIn_UnreadableSettingsUseTheAttemptUp(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
-	status, _ := putSettings(t, c.srv.URL, `{"githubToken":"pasted"}`, c.cookie)
+	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	status, out := startWith(t, c.srv.URL+"/api/v1/connections/forgejo",
 		`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status, "%v", out)
 	query := "code=good-code&state=" + consent(t, c.forge, out)
-	exec(t, c, `UPDATE settings SET github_token = 'not-encrypted'`)
+	exec(t, c, `UPDATE settings SET hide_dependency_dashboard = 'not-encrypted'`)
 
 	first := c.callback(t, query)
 	defer func() { _ = first.Body.Close() }()
-	exec(t, c, `UPDATE settings SET github_token = ''`)
+	exec(t, c, `UPDATE settings SET hide_dependency_dashboard = 0`)
 	second := c.callback(t, query)
 	defer func() { _ = second.Body.Close() }()
 

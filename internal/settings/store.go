@@ -22,10 +22,7 @@ var ErrNotFound = errors.New("settings: not found")
 // use — never itself serialized back to a client once saved; see
 // internal/api's settings handlers for what does reach the browser.
 type Credentials struct {
-	// GitHubToken is a personal access token. Nothing is read with it: it only
-	// posts "@dependabot" commands, which Dependabot ignores from a GitHub App.
-	GitHubToken string
-	ForgejoURL  string
+	ForgejoURL string
 	// ForgejoAccount is the name of the account a Forgejo sign-in linked, ""
 	// when none ever signed in. Only signing in and disconnecting change it.
 	ForgejoAccount string
@@ -119,7 +116,6 @@ func (s *Store) Init(ctx context.Context) error {
 	const schema = `
 	CREATE TABLE IF NOT EXISTS settings (
 		id INTEGER PRIMARY KEY CHECK (id = 1),
-		github_token TEXT NOT NULL DEFAULT '',
 		forgejo_url TEXT NOT NULL DEFAULT '',
 		forgejo_account TEXT NOT NULL DEFAULT '',
 		webhook_token TEXT NOT NULL DEFAULT '',
@@ -196,11 +192,6 @@ func (s *Store) Set(ctx context.Context, c Credentials) error {
 
 // writeCredentials writes the settings row inside the caller's transaction.
 func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) error {
-	encGitHubToken, err := s.cipher.Encrypt(c.GitHubToken)
-	if err != nil {
-		return err
-	}
-
 	titles, err := json.Marshal(append([]string{}, c.IgnoredTitles...))
 	if err != nil {
 		return fmt.Errorf("settings: encode ignored titles: %w", err)
@@ -208,10 +199,9 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 
 	_, err = q.ExecContext(ctx, `
 		INSERT INTO settings
-			(id, github_token, forgejo_url, forgejo_account, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, forgejo_url, forgejo_account, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET
-			github_token = excluded.github_token,
 			forgejo_url = excluded.forgejo_url,
 			forgejo_account = excluded.forgejo_account,
 			renovate_rebase_label = excluded.renovate_rebase_label,
@@ -221,7 +211,7 @@ func (s *Store) writeCredentials(ctx context.Context, q queryer, c Credentials) 
 			theme = excluded.theme,
 			timezone = excluded.timezone,
 			updated_at = excluded.updated_at`,
-		encGitHubToken, c.ForgejoURL, c.ForgejoAccount, c.RenovateRebaseLabel, strings.Join(c.RenovateAuthors, ","), c.HideDependencyDashboard, titles, c.Theme, c.Timezone, time.Now().UTC(),
+		c.ForgejoURL, c.ForgejoAccount, c.RenovateRebaseLabel, strings.Join(c.RenovateAuthors, ","), c.HideDependencyDashboard, titles, c.Theme, c.Timezone, time.Now().UTC(),
 	)
 	if err != nil {
 		return fmt.Errorf("settings: save credentials: %w", err)
@@ -238,11 +228,11 @@ func (s *Store) Get(ctx context.Context) (Credentials, error) {
 // read is Get through q, so Update can make it part of its transaction.
 func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 	var c Credentials
-	var encGitHubToken, authors, titles string
+	var authors, titles string
 	err := q.QueryRowContext(ctx, `
-		SELECT github_token, forgejo_url, forgejo_account, webhook_token, webhook_secret, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at
+		SELECT forgejo_url, forgejo_account, webhook_token, webhook_secret, renovate_rebase_label, renovate_authors, hide_dependency_dashboard, ignored_titles, theme, timezone, updated_at
 		FROM settings WHERE id = 1`,
-	).Scan(&encGitHubToken, &c.ForgejoURL, &c.ForgejoAccount, &c.WebhookToken, &c.WebhookSecret, &c.RenovateRebaseLabel, &authors, &c.HideDependencyDashboard, &titles, &c.Theme, &c.Timezone, &c.UpdatedAt)
+	).Scan(&c.ForgejoURL, &c.ForgejoAccount, &c.WebhookToken, &c.WebhookSecret, &c.RenovateRebaseLabel, &authors, &c.HideDependencyDashboard, &titles, &c.Theme, &c.Timezone, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Credentials{}, ErrNotFound
 	}
@@ -268,10 +258,6 @@ func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 		if in.Enabled && !in.Hidden {
 			c.GitHubAppInstallationIDs = append(c.GitHubAppInstallationIDs, in.ID)
 		}
-	}
-
-	if c.GitHubToken, err = s.cipher.Decrypt(encGitHubToken); err != nil {
-		return Credentials{}, err
 	}
 
 	return c, nil

@@ -35,14 +35,14 @@ func TestDashboardRefresh_Body_SaysWhetherCachedAnswersAreReadAgain(t *testing.T
 			t.Parallel()
 			src := &expiringAPISource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
 			srv, service, _ := newTestServerWithSourcesAndService(t, func(c settingspkg.Credentials) []dashboard.Source {
-				if c.GitHubToken == "" {
+				if c.ForgejoURL == "" {
 					return nil
 				}
 
 				return []dashboard.Source{src}
 			})
 			sessionCookie, _, _ := registerViaRealCeremony(t, srv)
-			putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"t"}`, sessionCookie)
+			putResp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://t.test"}`, sessionCookie)
 			_ = putResp.Body.Close()
 			require.Equal(t, http.StatusOK, putResp.StatusCode)
 			waitForFirstRefresh(t, service)

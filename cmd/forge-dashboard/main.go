@@ -690,9 +690,7 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 			client.SetWebhookPath("/api/webhooks/github/" + c.WebhookToken)
 		}
 		// Dependabot ignores GitHub Apps, so its commands go out as the
-		// saved personal token when there is one (#666), and otherwise as
-		// the linked account.
-		client.SetCommentToken(c.GitHubToken)
+		// linked account (#666, #6270).
 		if linked != nil {
 			client.SetCommandBearer(linked)
 		}
@@ -1042,7 +1040,29 @@ const oldestUpgradable = "v20.0.0"
 func migrationSteps() []dbmigrate.Step {
 	removed := dbmigrate.Removed(oldestUpgradable)
 
-	return []dbmigrate.Step{removed, removed, removed, removed, removed}
+	return []dbmigrate.Step{removed, removed, removed, removed, removed, dropSavedGitHubToken}
+}
+
+// dropSavedGitHubToken erases the personal access token an earlier release let
+// the owner save to post Dependabot commands. The linked account does that now,
+// and the column held a secret nothing reads, so it goes rather than being blanked.
+var dropSavedGitHubToken = dbmigrate.Step{
+	Name:   "drop the saved GitHub token",
+	Tables: []string{"settings"},
+	Run: func(ctx context.Context, tx dbmigrate.Tx) error {
+		// Blanked first, so the sealed value is overwritten in its page, not
+		// only left unreferenced by the column going.
+		for _, stmt := range []string{
+			`UPDATE settings SET github_token = ''`,
+			`ALTER TABLE settings DROP COLUMN github_token`,
+		} {
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	},
 }
 
 // openUpgradedDatabase opens the database and brings its schema up to date
