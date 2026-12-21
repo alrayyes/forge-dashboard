@@ -25,6 +25,9 @@ export type ErrorPageFacts = {
   // The dashboard's X-Request-Id, only when the response carried one. Dropped
   // here too unless it has the shape the API spec defines.
   requestId?: string;
+  // The uncaught exception behind the page: its message and first stack frame
+  // (#8173), already cut down by client-error.ts.
+  cause?: { message: string; frame?: string };
 };
 
 // A page address is whatever the visitor typed, so an email-shaped piece of it
@@ -45,7 +48,14 @@ export function errorPageFailure(
     exact.push(
       `Failing call: ${DASHBOARD_READ_ROUTE} (${answered(f.call.status)})`,
     );
-  return { error: `Error ${f.status}`, exact };
+  if (f.cause?.frame) exact.push(`First frame: ${f.cause.frame}`);
+  // The message goes through loadFailureText's scrub, which takes out any
+  // address it quotes.
+  return {
+    error: `Error ${f.status}`,
+    ...(f.cause ? { facts: [`Error: ${f.cause.message}`] } : {}),
+    exact,
+  };
 }
 
 export type FilterSaveFacts = {
