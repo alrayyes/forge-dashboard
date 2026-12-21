@@ -85,6 +85,7 @@ permissions are in the order of docs/set-the-github-app-permissions.md.
     margin-bottom: 8px;
   }
   summary {
+    padding-block: 4px;
     cursor: pointer;
     font-weight: 600;
     color: var(--ink);
