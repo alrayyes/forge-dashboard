@@ -45,9 +45,7 @@ export const shotName = (id: string, variant: Variant) =>
 export type Measure = { box: Box | null; overlay: boolean };
 
 export type Plan =
-  | { kind: 'blank' }
-  | { kind: 'full' }
-  | { kind: 'clip'; clip: Box };
+  { kind: 'blank' } | { kind: 'full' } | { kind: 'clip'; clip: Box };
 
 export function planShot(measure: Measure, viewport: Size): Plan {
   if (measure.overlay) return { kind: 'full' };

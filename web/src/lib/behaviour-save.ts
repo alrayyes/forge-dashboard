@@ -4,9 +4,7 @@
 import type { Schema } from './data/api.js';
 
 export type BehaviourField =
-  | 'botRebaseLabel'
-  | 'hideDependencyDashboard'
-  | 'ignoredTitles';
+  'botRebaseLabel' | 'hideDependencyDashboard' | 'ignoredTitles';
 
 export type BehaviourValues = {
   botRebaseLabel: string;

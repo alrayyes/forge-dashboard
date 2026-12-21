@@ -33,8 +33,7 @@ export type RunFacts = Partial<
 // What a listener is told: the subject's job list and, beside it, the facts of
 // the runs that reported any, or why there is no list.
 export type CheckFeedMessage =
-  | { checks: Check[]; runs?: RunFacts[] }
-  | { error: string };
+  { checks: Check[]; runs?: RunFacts[] } | { error: string };
 
 type Listener = (message: CheckFeedMessage) => void;
 
