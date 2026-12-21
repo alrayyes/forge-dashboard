@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync/atomic"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/logmask"
 )
 
 // Sink is where a Buffer hands the events it kept.
@@ -103,7 +106,10 @@ func (b *Buffer) drain(ctx context.Context) {
 func (b *Buffer) write(e Event) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = errSinkPanicked
+			err = fmt.Errorf("%w: %s", errSinkPanicked, logmask.Text(fmt.Sprint(r)))
+
+			slog.Error("server events: the sink panicked",
+				"panic", logmask.Text(fmt.Sprint(r)), "stack", logmask.Text(string(debug.Stack())))
 		}
 	}()
 

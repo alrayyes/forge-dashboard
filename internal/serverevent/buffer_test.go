@@ -1,8 +1,10 @@
 package serverevent_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +23,8 @@ type sink struct {
 	release chan struct{}
 	fail    bool
 	boom    bool
+	// boomMessage is what a boom panics with, when a test cares.
+	boomMessage string
 }
 
 func (s *sink) Record(_ context.Context, e serverevent.Event) error {
@@ -29,6 +33,10 @@ func (s *sink) Record(_ context.Context, e serverevent.Event) error {
 	}
 
 	if s.boom {
+		if s.boomMessage != "" {
+			panic(s.boomMessage)
+		}
+
 		panic("recorder blew up")
 	}
 
@@ -131,4 +139,46 @@ func TestBuffer_ASinkThatFailsOrPanicsDoesNotStopTheDrain(t *testing.T) {
 			}
 		})
 	}
+}
+
+// lockedBuffer is a log destination the drain goroutine and the test share.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.String()
+}
+
+// Not parallel: it swaps the default logger.
+func TestBuffer_ASinkThatPanics_LogsTheMaskedValueAndTheStack(t *testing.T) {
+	logs := &lockedBuffer{}
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	buf := serverevent.NewBuffer(ctx, &sink{boom: true, boomMessage: "recorder blew up: access_token=PANICSECRET"}, 8)
+
+	require.NoError(t, buf.Record(ctx, event("a")))
+	cancel()
+	<-buf.Done()
+
+	out := logs.String()
+	assert.Contains(t, out, "the sink panicked")
+	assert.Contains(t, out, "recorder blew up", "the value is said")
+	assert.NotContains(t, out, "PANICSECRET", "and masked")
+	assert.Contains(t, out, "goroutine", "with the stack that shows where")
+	assert.Contains(t, out, "buffer_test.go", "the stack names the sink that panicked")
 }
