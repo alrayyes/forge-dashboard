@@ -41,7 +41,7 @@ func handleInstallationShowPut(deps Deps) http.HandlerFunc {
 		found, err := deps.SettingsStore.SetInstallationHidden(r.Context(), id, !*req.ShowOnBoard)
 		if err != nil {
 			slog.Error("could not save an installation's board choice")
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save the installation"))
+			serverError(w, r, err, "could not save the installation")
 
 			return
 		}
@@ -53,7 +53,7 @@ func handleInstallationShowPut(deps Deps) http.HandlerFunc {
 
 		// The choice is saved: the browser leaving mustn't stop the rebuild.
 		if err := rebuildSources(context.WithoutCancel(r.Context()), deps); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("saved, but the board could not be rebuilt"))
+			serverError(w, r, err, "saved, but the board could not be rebuilt")
 
 			return
 		}

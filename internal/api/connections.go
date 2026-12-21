@@ -93,7 +93,7 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 
 		clientID, err := forgejoClientID(r.Context(), deps, strings.TrimSpace(req.ClientID), raw)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+			serverError(w, r, err, "could not read the connection")
 
 			return
 		}
@@ -202,7 +202,7 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 		}
 
 		if err := disconnect(r.Context(), deps, forgejoForge, end); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not disconnect"))
+			serverError(w, r, err, "could not disconnect")
 
 			return
 		}
@@ -213,38 +213,39 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 
 // addOAuthStatus fills in the two OAuth fields of resp. It answers 500 itself
 // and returns false when the store can't say.
-func addOAuthStatus(ctx context.Context, w http.ResponseWriter, deps Deps, resp *SettingsResponse) bool {
+func addOAuthStatus(w http.ResponseWriter, r *http.Request, deps Deps, resp *SettingsResponse) bool {
+	ctx := r.Context()
 	connected, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+		serverError(w, r, err, "could not read the connection")
 
 		return false
 	}
 
 	githubConnected, err := deps.SettingsStore.HasOAuthToken(ctx, githubForge)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+		serverError(w, r, err, "could not read the connection")
 
 		return false
 	}
 
 	forgejoNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+		serverError(w, r, err, "could not read the connection")
 
 		return false
 	}
 
 	githubNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+		serverError(w, r, err, "could not read the connection")
 
 		return false
 	}
 
 	resp.ForgejoSignInEnabled, resp.GitHubSignInEnabled, err = signInOptIns(ctx, deps)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+		serverError(w, r, err, "could not read the connection")
 
 		return false
 	}

@@ -31,14 +31,17 @@ func withRoutePattern(ctx context.Context) (context.Context, *string) {
 func routePattern(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := copySubjectBody(r)
+		// Deferred, so a handler that panics still tells the recovery layer
+		// and the access log which route and repository it was serving.
+		defer func() {
+			if slot, ok := r.Context().Value(routePatternKey{}).(*string); ok {
+				*slot = r.Pattern
+			}
+			if slot, ok := r.Context().Value(requestSubjectKey{}).(*map[string]string); ok {
+				*slot = requestSubject(r, body)
+			}
+		}()
 		mux.ServeHTTP(w, r)
-
-		if slot, ok := r.Context().Value(routePatternKey{}).(*string); ok {
-			*slot = r.Pattern
-		}
-		if slot, ok := r.Context().Value(requestSubjectKey{}).(*map[string]string); ok {
-			*slot = requestSubject(r, body)
-		}
 	})
 }
 

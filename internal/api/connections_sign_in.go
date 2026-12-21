@@ -51,7 +51,7 @@ func handleConnectionSignIn(deps Deps) http.HandlerFunc {
 			writeJSON(w, http.StatusConflict, errorBody("reconnect this forge first: its account was not recorded"))
 		case err != nil:
 			slog.Error("saving the sign-in opt-in failed", "forge", forge, "err", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save the sign-in setting"))
+			serverError(w, r, err, "could not save the sign-in setting")
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}

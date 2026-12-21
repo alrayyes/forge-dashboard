@@ -210,7 +210,7 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 		}
 
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not disconnect"))
+			serverError(w, r, err, "could not disconnect")
 
 			return
 		}

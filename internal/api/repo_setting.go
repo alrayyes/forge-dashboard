@@ -30,7 +30,7 @@ func handleRepoSetting(deps Deps, apply func(ctx context.Context, store *setting
 		}
 
 		if err := apply(r.Context(), deps.SettingsStore, req.Forge, req.FullName); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+			serverError(w, r, err, "could not save")
 
 			return
 		}

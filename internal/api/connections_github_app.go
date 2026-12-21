@@ -213,7 +213,7 @@ func handleGitHubAppGet(deps Deps) http.HandlerFunc {
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
 			slog.Error("github app: could not read the saved app")
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the saved GitHub App"))
+			serverError(w, r, err, "could not read the saved GitHub App")
 
 			return
 		}
@@ -230,7 +230,7 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 		applied, err := RemoveGitHubApp(context.WithoutCancel(r.Context()), deps)
 		if err != nil {
 			slog.Error("github app: could not remove the saved app", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not remove the saved GitHub App; try again"))
+			serverError(w, r, err, "could not remove the saved GitHub App; try again")
 
 			return
 		}
@@ -238,7 +238,7 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 		status, err := githubAppStatus(r, deps)
 		if err != nil {
 			slog.Error("github app: could not read the saved app")
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the saved GitHub App"))
+			serverError(w, r, err, "could not read the saved GitHub App")
 
 			return
 		}

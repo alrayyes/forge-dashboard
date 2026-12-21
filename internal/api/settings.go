@@ -117,7 +117,7 @@ func handleThemeGet(store *settings.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		creds, err := store.Get(r.Context())
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load settings"))
+			serverError(w, r, err, "could not load settings")
 
 			return
 		}
@@ -154,7 +154,7 @@ func handleThemePut(store *settings.Store) http.HandlerFunc {
 		}
 
 		if err := store.SetTheme(r.Context(), req.Theme); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save theme"))
+			serverError(w, r, err, "could not save theme")
 
 			return
 		}
@@ -167,7 +167,7 @@ func handleSettingsGet(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		creds, err := deps.SettingsStore.Get(r.Context())
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load settings"))
+			serverError(w, r, err, "could not load settings")
 
 			return
 		}
@@ -177,7 +177,7 @@ func handleSettingsGet(deps Deps) http.HandlerFunc {
 		// all still needs a webhook URL to paste into their forge.
 		creds.WebhookToken, creds.WebhookSecret, err = deps.SettingsStore.EnsureWebhookCredentials(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load webhook credentials"))
+			serverError(w, r, err, "could not load webhook credentials")
 
 			return
 		}
@@ -185,7 +185,7 @@ func handleSettingsGet(deps Deps) http.HandlerFunc {
 		counts := ignoredTitleCounts(r.Context(), deps, creds.IgnoredTitles, deps.Service.Get())
 		resp := settingsResponseOf(creds, deps.githubAppInUse().Configured, counts)
 		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, creds.ForgejoURL)
-		if !addOAuthStatus(r.Context(), w, deps, &resp) {
+		if !addOAuthStatus(w, r, deps, &resp) {
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -199,7 +199,7 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		summary, err := resolveSettingsSummary(r.Context(), deps)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody(err.Error()))
+			serverError(w, r, err, err.Error())
 
 			return
 		}
@@ -523,7 +523,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save settings"))
+			serverError(w, r, err, "could not save settings")
 
 			return
 		}
@@ -535,10 +535,12 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// only a new client has a new installation token, which is how a
 		// permission accepted on GitHub is read at once.
 		reread := len(saved.GitHubAppInstallationIDs) > 0 && req.sendsConnection() && deps.githubAppInUse().Configured
-		if (reconnect || reread || deps.Service.Owed()) && rebuildSources(context.WithoutCancel(r.Context()), deps) != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had"))
+		if reconnect || reread || deps.Service.Owed() {
+			if err := rebuildSources(context.WithoutCancel(r.Context()), deps); err != nil {
+				serverError(w, r, err, "settings saved, but the dashboard could not apply them yet; it keeps whatever connection it had")
 
-			return
+				return
+			}
 		}
 
 		// A rebuild restarts the open streams. Without one they are told here,
@@ -548,7 +550,7 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		counts := ignoredTitleCounts(r.Context(), deps, saved.IgnoredTitles, snap)
 		resp := settingsResponseOf(saved, deps.githubAppInUse().Configured, counts)
 		resp.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, saved.ForgejoURL)
-		if !addOAuthStatus(r.Context(), w, deps, &resp) {
+		if !addOAuthStatus(w, r, deps, &resp) {
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)
@@ -642,7 +644,7 @@ func handleTimezoneGet(store *settings.Store) http.HandlerFunc {
 		// ErrNotFound leaves creds at its zero value: Timezone "" (the browser's own).
 		creds, err := store.Get(r.Context())
 		if err != nil && !errors.Is(err, settings.ErrNotFound) {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load settings"))
+			serverError(w, r, err, "could not load settings")
 
 			return
 		}
@@ -690,7 +692,7 @@ func handleTimezonePut(store *settings.Store) http.HandlerFunc {
 		}
 
 		if err := store.SetTimezone(r.Context(), req.Timezone); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save timezone"))
+			serverError(w, r, err, "could not save timezone")
 
 			return
 		}

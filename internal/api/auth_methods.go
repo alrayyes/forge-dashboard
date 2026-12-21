@@ -42,7 +42,7 @@ func handleAuthMethods(deps Deps) http.HandlerFunc {
 
 		registered, err := deps.AuthService.HasAnyRegisteredUser(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the sign-in methods"))
+			serverError(w, r, err, "could not read the sign-in methods")
 
 			return
 		}

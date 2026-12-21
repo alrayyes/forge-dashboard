@@ -79,7 +79,7 @@ func handleMergeStackJobsCreate(deps Deps) http.HandlerFunc {
 		}
 		if err != nil {
 			slog.Error("could not start merge stack job", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not start the merge"))
+			serverError(w, r, err, "could not start the merge")
 
 			return
 		}
@@ -127,7 +127,7 @@ func handleMergeStackJobsGet(deps Deps) http.HandlerFunc {
 		job, found, err := deps.SettingsStore.MergeStackJob(r.Context(), r.PathValue("id"))
 		if err != nil {
 			slog.Error("could not read merge stack job", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not read the merge"))
+			serverError(w, r, err, "could not read the merge")
 
 			return
 		}

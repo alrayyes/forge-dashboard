@@ -136,7 +136,7 @@ func handleReleasesList(deps Deps) http.HandlerFunc {
 		}
 		reply, err := resolveReleasesFor(r.Context(), deps, query)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody(err.Error()))
+			serverError(w, r, err, err.Error())
 
 			return
 		}

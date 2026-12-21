@@ -2,11 +2,11 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"path"
-	"runtime/debug"
 	"strings"
 )
 
@@ -119,13 +119,30 @@ func recoverPanics(fsys fs.FS, next http.Handler) http.Handler {
 			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(rec)
 			}
-			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "panic", rec, "stack", string(debug.Stack()))
+			logPanic(w, r, rec)
 			if !tracked.started {
 				writeServerError(w, r, page)
 			}
 		}()
 		next.ServeHTTP(tracked, r)
 	})
+}
+
+// logPanic logs a recovered panic with its stack, the route and the repository
+// the request named, and keeps it as the request's error for the access log.
+func logPanic(w http.ResponseWriter, r *http.Request, rec any) {
+	noteRequestError(r.Context(), panicError(rec))
+	attrs := []any{
+		"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader),
+		"panic", maskLogText(fmt.Sprint(rec)), "stack", maskLogText(stackOf()),
+	}
+	if route, ok := r.Context().Value(routePatternKey{}).(*string); ok {
+		attrs = append(attrs, "route", *route)
+	}
+	if subject, ok := r.Context().Value(requestSubjectKey{}).(*map[string]string); ok {
+		attrs = append(attrs, subjectAttrs(*subject)...)
+	}
+	slog.Error("handler panicked", attrs...)
 }
 
 // writeServerError sends the 500 answer fit for the request: JSON for the

@@ -133,7 +133,7 @@ func armAppHeldAutoMerge(w http.ResponseWriter, r *http.Request, deps Deps, t ac
 
 	intents, err := deps.SettingsStore.AutoMergeIntents(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not load auto-merge settings"))
+		serverError(w, r, err, "could not load auto-merge settings")
 
 		return
 	}
@@ -154,7 +154,7 @@ func armAppHeldAutoMerge(w http.ResponseWriter, r *http.Request, deps Deps, t ac
 	recordRequestedIntent(r.Context(), deps, t, dashboard.DecisionArmed, dashboard.DecisionNotArmed, err)
 	if err != nil {
 		slog.Warn("could not store auto-merge intent", "forge", forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not turn on auto-merge"))
+		serverError(w, r, err, "could not turn on auto-merge")
 
 		return
 	}
@@ -224,7 +224,7 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 	}
 	if err != nil {
 		slog.Warn("could not remove auto-merge intent", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not cancel auto-merge"))
+		serverError(w, r, err, "could not cancel auto-merge")
 
 		return
 	}

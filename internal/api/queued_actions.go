@@ -32,7 +32,7 @@ func handleQueuedActionsList(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		items, err := resolveQueuedActionsFor(r.Context(), deps)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody(err.Error()))
+			serverError(w, r, err, err.Error())
 
 			return
 		}
@@ -106,7 +106,7 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 				By: dashboard.AutomationQueuedAction, Outcome: dashboard.DecisionNotQueued, Reason: "store_failed",
 				Forge: pr.Forge, Repo: req.FullName, Number: req.Number, Action: req.Action,
 			})
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not queue the action"))
+			serverError(w, r, err, "could not queue the action")
 
 			return
 		}
@@ -216,7 +216,7 @@ func handleQueuedActionsCancel(deps Deps) http.HandlerFunc {
 		found, err := deps.SettingsStore.CancelQueuedAction(r.Context(), r.PathValue("id"))
 		if err != nil {
 			slog.Error("could not cancel queued action", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not cancel the queued action"))
+			serverError(w, r, err, "could not cancel the queued action")
 
 			return
 		}

@@ -54,7 +54,7 @@ func handleRepoIgnore(deps Deps) http.HandlerFunc {
 		}
 
 		if err := deps.SettingsStore.IgnoreRepo(r.Context(), req.Forge, req.FullName, req.PRs, req.Issues); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+			serverError(w, r, err, "could not save")
 
 			return
 		}

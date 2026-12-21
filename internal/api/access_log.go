@@ -44,6 +44,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 		ctx, ownEventSlot := withOwnEventSlot(ctx)
 		ctx, subjectSlot := withRequestSubjectSlot(ctx)
 		ctx, probeMissSlot := withProbeMissSlot(ctx)
+		ctx, errorSlot := withRequestErrorSlot(ctx)
 		r = r.WithContext(ctx)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -69,6 +70,16 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 		}
 		if *usernameSlot != "" {
 			attrs = append(attrs, "username", *usernameSlot)
+		}
+		if rec.status >= http.StatusInternalServerError {
+			// Said on the line that carries the request id, so a 500 a visitor
+			// reports can be traced to its cause and the repository it was
+			// about without reading the lines around it (#8174).
+			attrs = append(attrs, "route", *patternSlot)
+			attrs = append(attrs, subjectAttrs(*subjectSlot)...)
+			if *errorSlot != nil {
+				attrs = append(attrs, "error", errorChain(*errorSlot))
+			}
 		}
 		slog.Log(r.Context(), level, "http request", attrs...)
 

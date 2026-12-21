@@ -81,7 +81,7 @@ func handleFilterStateGet(store *settings.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		state, err := store.GetFilterState(r.Context())
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not load filter state"))
+			serverError(w, r, err, "could not load filter state")
 
 			return
 		}
@@ -118,7 +118,7 @@ func handleFilterStatePut(store *settings.Store) http.HandlerFunc {
 
 		stored, err := store.SetFilterState(r.Context(), string(body))
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not save filter state"))
+			serverError(w, r, err, "could not save filter state")
 
 			return
 		}
@@ -128,7 +128,7 @@ func handleFilterStatePut(store *settings.Store) http.HandlerFunc {
 			// catch up and send the edit again.
 			saved, loadErr := store.GetFilterState(r.Context())
 			if loadErr != nil {
-				writeJSON(w, http.StatusInternalServerError, errorBody("could not load filter state"))
+				serverError(w, r, loadErr, "could not load filter state")
 
 				return
 			}
