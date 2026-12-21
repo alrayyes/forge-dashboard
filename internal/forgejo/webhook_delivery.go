@@ -121,7 +121,8 @@ func readPayloadRepository(body []byte) (payloadRepository, bool) {
 	}
 	// A package delivery has no repository key either: its package names the
 	// repository that holds it.
-	if raw == nil && p.Package != nil {
+	// Forgejo writes the missing repository as null, which is as absent.
+	if (raw == nil || string(raw) == "null") && p.Package != nil {
 		raw = p.Package.Repository
 	}
 	var r payloadRepository

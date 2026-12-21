@@ -161,3 +161,12 @@ func TestWebhookChange_ABodyThatNamesItsRepositoryTwice_TakesTheTopLevelOne(t *t
 	require.NotNil(t, got.Package)
 	assert.Equal(t, "top/level", got.Package.Repo)
 }
+
+func TestWebhookChange_APackageWithANullRepositoryKey_TakesTheOneInsideThePackage(t *testing.T) {
+	t.Parallel()
+
+	got := packageChange(t, `{"action":"created","repository":null,"organization":null,"sender":{"login":"u"},"package":{"type":"npm","name":"p","version":"1",`+packageRepository+`}}`)
+
+	assert.Equal(t, "demo-lab/portal", got.Repo)
+	require.NotNil(t, got.Package)
+}

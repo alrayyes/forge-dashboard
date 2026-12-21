@@ -279,3 +279,26 @@ func TestReadDelivery_APackageBodyWithARepositoryKeyKeepsIt(t *testing.T) {
 
 	assert.Equal(t, "o/r", d.FullName)
 }
+
+// Forgejo's PackagePayload writes the repository key with no omitempty and
+// notifyPackage never sets it, so a real delivery carries "repository": null
+// (and "organization": null), with the repository inside the package.
+func TestReadDelivery_APackageWithANullRepositoryKeyIsRoutedByItsPackage(t *testing.T) {
+	t.Parallel()
+
+	d := read("package", "package", `{"action":"created","repository":null,"organization":null,"sender":{"login":"u"},`+
+		`"package":{"type":"npm","name":"portal","version":"1","repository":{"name":"r","full_name":"o/r","default_branch":"main","owner":{"login":"o"},"html_url":"https://forge.example/o/r"}}}`)
+
+	assert.Equal(t, []string{"o", "r", "o/r"}, []string{d.Owner, d.Name, d.FullName})
+	assert.Equal(t, "https://forge.example", d.Instance)
+	require.NotNil(t, d.Change)
+	assert.NotNil(t, d.Change.Package)
+}
+
+func TestReadDelivery_ANullRepositoryKeyWithNoPackageNamesNothing(t *testing.T) {
+	t.Parallel()
+
+	d := read("push", "push", `{"repository":null}`)
+
+	assert.Empty(t, d.FullName)
+}
