@@ -33,7 +33,7 @@ afterEach(() => {
 
 function draw(
   answers: { status?: number; hidden?: HiddenPull[] } = {},
-  view: 'pulls' | 'bots' = 'pulls',
+  view: 'pulls' | 'bots' | 'releases' = 'pulls',
 ) {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -451,6 +451,22 @@ test('the Bots view has no Show hidden toggle', () => {
   const { toggleExists } = draw({}, 'bots');
   expect(toggleExists()).toBe(false);
 });
+
+// The Releases view lists release pull requests and offers no hiding, so the
+// toggle stays off it however many pull requests are hidden (#8131), and the
+// Pull requests view keeps it.
+for (const view of ['releases', 'pulls'] as const) {
+  test(`the ${view} view ${view === 'pulls' ? 'keeps' : 'has no'} Show hidden toggle and passes axe`, async () => {
+    const page = draw({ hidden: [pr] }, view);
+    page.state.sync(1);
+    flushSync();
+    expect(page.toggleExists()).toBe(view === 'pulls');
+    const result = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(result.violations).toEqual([]);
+  });
+}
 
 // #7403: a hidden row always names its forge, even when the hidden ones all
 // come from one forge and the board shows two.
