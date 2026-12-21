@@ -106,6 +106,8 @@ type watchEvent struct {
 	Number   int    `json:"number"`
 	FullName string `json:"fullName"`
 	Error    string `json:"error"`
+	Partial  bool   `json:"partial"`
+	Final    bool   `json:"final"`
 	Checks   []struct {
 		Name string `json:"name"`
 	} `json:"checks"`

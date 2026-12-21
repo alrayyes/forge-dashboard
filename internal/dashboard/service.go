@@ -1005,6 +1005,16 @@ func (s *Service) RecordCheckFacts(facts []CheckFact) {
 	}
 }
 
+// PartialChecks delegates to the Aggregator — see Aggregator.PartialChecks. Nil
+// if none is running.
+func (s *Service) PartialChecks(forge Forge, repo, commit string) []Check {
+	if agg := s.aggregator(); agg != nil {
+		return agg.PartialChecks(forge, repo, commit)
+	}
+
+	return nil
+}
+
 // RecordRunStart delegates to the Aggregator — see Aggregator.RecordRunStart. A
 // no-op if none is running.
 func (s *Service) RecordRunStart(start *RunStart) {

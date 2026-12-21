@@ -1,0 +1,126 @@
+import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { mockFeed } from '../../.storybook/mock-feed';
+import { dialogAxe } from './dialog-axe';
+import { branchPill, branchPillModel } from './main-branches';
+import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
+import type { Check } from './pipeline-checks';
+
+// A cold main-branch open lists the checks the server already holds from
+// deliveries, marked still loading (#7891). The complete list replaces them in
+// place. The marker is a status line in the header, not a new surface.
+
+const rowPill = (checks: Check[]) =>
+  branchPillModel(
+    branchPill(
+      {
+        status: 'none',
+        checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+        failingJobs: [],
+        runs: [],
+      } as never,
+      checks,
+    ),
+    false,
+  );
+
+const subject = {
+  kind: 'main_branch',
+  forge: 'alpha',
+  fullName: 'example/app',
+} as const;
+
+const target: PipelineTarget = {
+  pill: rowPill,
+  subtitle: 'example/app',
+  subject,
+  repo: { forge: 'alpha', fullName: 'example/app' },
+  emptyText: 'No checks.',
+  errorText: "Couldn't load the checks",
+  forgeName: 'Alpha',
+};
+
+const check = (name: string, over: Partial<Check> = {}): Check => ({
+  name,
+  status: 'completed',
+  conclusion: 'success',
+  url: `https://alpha.example/checks/${name}`,
+  ...over,
+});
+
+let restore: () => void = () => {};
+const dialog = () =>
+  document.getElementById('pipeline-dialog') as HTMLDialogElement;
+const axeFor = dialogAxe(dialog);
+const live = () =>
+  dialog().querySelector('.pipeline-dialog-live')?.textContent ?? '';
+const announced = () =>
+  dialog().querySelector('.pipeline-live-status')?.textContent ?? '';
+const rows = () => dialog().querySelectorAll('.pipeline-dialog-body li');
+
+afterEach(() => {
+  axeFor.reset();
+  restore();
+  dialog()?.close();
+  sessionStorage.clear();
+});
+
+async function openPartial() {
+  const feed = mockFeed(() => ({
+    checks: [check('test', { conclusion: 'failure' }), check('lint')],
+    partial: true,
+  }));
+  restore = feed;
+  const screen = await render(PipelineDialog);
+  screen.component.open(target);
+  await expect.poll(live).toContain('Still loading the full list');
+
+  return feed;
+}
+
+test('a partial list says it is still loading, in place of Updates live', async () => {
+  await openPartial();
+
+  expect(live()).not.toContain('Updates live');
+  expect(rows().length).toBeGreaterThan(0);
+});
+
+test('the announcer says the list is a start, and again when it is whole', async () => {
+  const feed = await openPartial();
+  await expect.poll(announced).toContain('Still loading the full list');
+
+  feed.send(subject, {
+    checks: [check('test', { conclusion: 'failure' }), check('lint')],
+  });
+
+  await expect.poll(live).toContain('Updates live');
+  expect(live()).not.toContain('Still loading');
+  await expect.poll(announced).toContain('Full list loaded');
+});
+
+test('the complete list takes the marker away without moving the header', async () => {
+  await page.viewport(390, 780);
+  const feed = await openPartial();
+  const height = () =>
+    dialog().querySelector('.pipeline-dialog-header')!.getBoundingClientRect()
+      .height;
+  const before = height();
+
+  feed.send(subject, {
+    checks: [check('test', { conclusion: 'failure' }), check('lint')],
+  });
+  await expect.poll(live).toContain('Updates live');
+
+  expect(height()).toBe(before);
+});
+
+for (const width of [390, 768, 1280]) {
+  test(`a partial list passes axe at ${width}px`, async () => {
+    await page.viewport(width, 780);
+    await openPartial();
+
+    expect(await axeFor.clean()).toEqual([]);
+    expect(await axeFor.contrastClean()).toEqual([]);
+  });
+}

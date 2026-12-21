@@ -167,6 +167,11 @@
   // Updates are paused, or a read made for a change failed: the checks on
   // screen may be old.
   let staleNote = $state("");
+  // The list on screen is the start the server built from the facts deliveries
+  // gave while its read of the forge runs (#7891). It has no required flags or
+  // failure excerpts, so the header says it is still loading and the complete
+  // list replaces it in place.
+  let partial = $state(false);
   // The one polite line a changed check earns.
   let announcement = $state("");
   const speak = createSpeaker((text) => {
@@ -449,6 +454,7 @@
     if (dialog.open) return;
     target = next;
     staleNote = "";
+    partial = false;
     excerptRun++;
     excerpts = { ...next.warm?.excerpts };
     reads = next.warm?.reads ?? newExcerptReads();
@@ -472,7 +478,9 @@
     const mine = excerptRun;
     const follow = () => {
       if (mine !== excerptRun) return;
-      unwatch = checkFeed.watch(next.subject, (event) => onFeed(next, event));
+      unwatch = checkFeed.watch(next.subject, (event) => onFeed(next, event), {
+        partial: true,
+      });
     };
     if (checkFeed.watching(next.subject)) return follow();
     void readKeptChecks(next.subject).then((kept) => {
@@ -548,8 +556,10 @@
 
   async function apply(row: PipelineTarget, event: CheckFeedMessage) {
     const again = phase === "ready";
+    const wasPartial = partial;
     if ("error" in event) {
       if (again) {
+        partial = false;
         staleNote = "Couldn't refresh these checks. They may be out of date.";
         return;
       }
@@ -559,14 +569,22 @@
     }
     const next = event.checks;
     const nextRuns = event.runs ?? [];
+    partial = event.partial === true;
+    // The excerpts of a partial list wait for the complete one: its failed
+    // checks may differ, and the read that completes it is on its way.
+    const completed = wasPartial && !partial;
     if (!again) {
       runFacts = nextRuns;
       checks = next;
       const said = reconcileRuns(checks);
       staleNote = "";
       phase = "ready";
-      if (said) speak(said);
-      askForExcerpts(checks);
+      if (partial)
+        speak(
+          `${said ? `${said} ` : ""}Showing the checks reported so far. Still loading the full list.`,
+        );
+      else if (said) speak(said);
+      if (!partial) askForExcerpts(checks);
       if (row.job) void revealJob(row.job);
       return;
     }
@@ -581,6 +599,10 @@
         runFacts = nextRuns;
         controlsTick += 1;
       }
+      if (completed) {
+        speak("Full list loaded.");
+        askForExcerpts(checks);
+      }
       return;
     }
     runFacts = nextRuns;
@@ -590,9 +612,11 @@
     forgetRows(movedKeys(checks, ordered));
     checks = ordered;
     const said = reconcileRuns(ordered);
-    askForExcerpts(ordered);
+    if (!partial) askForExcerpts(ordered);
     // One message per list: the announcer holds one at a time.
-    const both = [said, line].filter(Boolean).join(" ");
+    const both = [said, line, completed ? "Full list loaded." : ""]
+      .filter(Boolean)
+      .join(" ");
     if (both) speak(both);
     if (spot) {
       await tick();
@@ -1076,7 +1100,11 @@
       {#if headerPill && phase === "ready"}
         <p class="pipeline-dialog-live">
           <CiPill model={headerPill} />
-          {#if !staleNote}<span>Updates live</span>{/if}
+          {#if partial}
+            <span class="pipeline-dialog-partial">
+              Still loading the full list
+            </span>
+          {:else if !staleNote}<span>Updates live</span>{/if}
         </p>
       {/if}
     </div>
