@@ -85,6 +85,8 @@ type webhookBody struct {
 	Member *struct {
 		Login string `json:"login"`
 	} `json:"member"`
+	// Package is a package delivery's package.
+	Package *webhookPackage `json:"package"`
 
 	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
@@ -140,7 +142,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.addPush(&c)
 	// Access events are told apart by their body keys: the signature covers
 	// the body, not the X-GitHub-Event header, so the header can't be trusted.
-	case p.addAccess(&c):
+	case p.addAccess(&c), p.addPackage(&c):
 	case p.addItem(&c):
 	case p.addRepositoryChange(&c, body), p.addCounts(&c):
 	default:

@@ -58,6 +58,10 @@ const (
 	// made public, or one of those undone. The board holds no row for it: the
 	// settings store keeps the list, and the fact tells whoever is watching.
 	FactAccessChange FactKind = "accessChange"
+	// FactPackage is a package version published. Like FactAccessChange, no row
+	// holds it: the settings store keeps the list, and the fact tells whoever is
+	// watching.
+	FactPackage FactKind = "package"
 	// FactBranchRule is a change to a branch rule.
 	FactBranchRule FactKind = "branchRule"
 	// FactRepository is a change to a repository itself.

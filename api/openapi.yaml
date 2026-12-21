@@ -5204,9 +5204,9 @@ paths:
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
             carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts, GET /api/v1/vulnerability-reports
-            GET /api/v1/offline-runners and GET /api/v1/access-changes again. It is sent when a secret alert changed, when a vulnerability report
+            GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert changed, when a vulnerability report
             arrived or was published, when a deploy key, collaborator or public repository
-            was added or undone, and when the first GitHub repositories
+            was added or undone, when a package version was published, and when the first GitHub repositories
             reach a connection that started without any.
           content:
             text/event-stream:
@@ -5895,6 +5895,56 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The board's own settings or snapshot could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/packages:
+    get:
+      operationId: listPackages
+      x-mcp-excluded: "Cookie-session only: the page reads it after a stream notice, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The package versions repositories published
+      description: |
+        Package versions a repository published, as its forge's webhook said:
+        the type (npm, container, ...), the package's name, the version and a
+        link to its page. A branch row shows a pill for each type whose version
+        matches the row's latest release tag. Only GitHub sends them so far, and
+        only by webhook: the dashboard never reads a forge's package list, so a
+        package published before the webhook was set up shows after the
+        repository's next release. A container image is listed by its tag, never
+        its digest. Newest first, and the newest 20 versions of each package are
+        kept.
+
+        A signed-in browser session only: a personal API token is refused with
+        403, and the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The package versions kept. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Packages"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings could not be read.
           content:
             application/json:
               schema:
@@ -13823,6 +13873,43 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AccessChange"
+
+    Packages:
+      type: object
+      required: [packages]
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublishedPackage"
+
+    PublishedPackage:
+      type: object
+      description: |
+        One version of a package a repository published, as a webhook delivery
+        said. Nothing of the delivery beyond these fields is kept.
+      required: [forge, fullName, type, name, version, at]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        type:
+          type: string
+          description: The registry's own word in lower case, such as npm, container, maven, nuget or rubygems.
+        name:
+          type: string
+          description: The package's name. A pill shows only the type, and the name goes in its link's accessible name.
+        version:
+          type: string
+          description: The version published. For a container image, the tag.
+        url:
+          type: string
+          description: The package's page on the forge. Always an http or https address, absent when the delivery gave none.
+        at:
+          type: string
+          format: date-time
 
     AccessChange:
       type: object
