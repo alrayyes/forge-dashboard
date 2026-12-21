@@ -14,7 +14,7 @@
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
-  import OutsideContributorChip from "./OutsideContributorChip.svelte";
+  import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import StackLines from "./StackLines.svelte";
