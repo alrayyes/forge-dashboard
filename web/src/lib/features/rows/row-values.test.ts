@@ -5,6 +5,7 @@ import { teachShippedForges } from '#lib/forges-fixture.js';
 import {
   armedSaysCiWait,
   autoMergeCiWaitIsStale,
+  autoUpdateBesideMerge,
   autoUpdateChip,
   autoUpdateHasRoom,
   ciWaitIsStale,
@@ -140,6 +141,30 @@ describe('what a row reads from a pull request', () => {
     expect(room({ following: [{ name: 'merge' }, null] })).toBe(false);
     expect(room({ following: [null, { name: 'rebase' }] })).toBe(false);
     expect(room({ following: [[{}], null] })).toBe(false);
+  });
+
+  test('a running row with a live Merge draws Auto-update left of it (#7714)', () => {
+    const solid = { kind: 'button' };
+    const beside = (over: Record<string, unknown> = {}) =>
+      autoUpdateBesideMerge({
+        autoMerge: null,
+        merge: solid,
+        running: true,
+        conflictAlone: false,
+        following: [null, null, null],
+        ...over,
+      });
+    expect(beside()).toBe(true);
+    // Only a running row: a passed row's Merge stays alone.
+    expect(beside({ running: false })).toBe(false);
+    // Auto-merge in the left slot keeps it, and the three do not fit.
+    expect(beside({ autoMerge: {} })).toBe(false);
+    // Needs a live, solid Merge: a locked one has Auto-merge's place.
+    expect(beside({ merge: null })).toBe(false);
+    expect(beside({ conflictAlone: true })).toBe(false);
+    // A rebase, Close or any other control beside Merge takes the slot.
+    expect(beside({ following: [null, { name: 'rebase' }] })).toBe(false);
+    expect(beside({ following: [[{}], null] })).toBe(false);
   });
 
   test('the chip goes where the row draws the Auto-update switch', () => {

@@ -12,6 +12,7 @@ import type {
   PullRequestItem,
 } from '#lib/data/wire.js';
 import { isEarlierData } from '#lib/earlier-data.js';
+import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
 import {
   type LinkedPullRequest,
@@ -33,6 +34,7 @@ import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
+import { mergeIsSolid } from './one-solid.js';
 import type { PullRow } from './pull-list.svelte.js';
 import type { QueueOffer } from './QueueButton.svelte';
 import type { createRowChips } from './row-chips.js';
@@ -45,6 +47,7 @@ import {
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
 import {
+  autoUpdateBesideMerge,
   autoUpdateHasRoom,
   conflictShown,
   earlierWhyId,
@@ -382,19 +385,30 @@ export function createRowParts(page: RowPartsPage) {
     };
   }
 
-  // The row's Auto-update switch, where nothing follows it (#5886).
+  // The row's Auto-update switch, where nothing follows it (#5886), or beside a
+  // live Merge on a running row (#7714).
   function autoUpdateOf(
     pr: Item,
     autoMerge: unknown,
     following: readonly unknown[],
+    merge: MergeOffer | null,
   ) {
-    return autoUpdateHasRoom({
-      autoMerge,
-      conflictAlone: conflictWarnsAlone(pr),
-      following,
-    })
-      ? rowAutoUpdateOffer(pr)
-      : null;
+    const conflictAlone = conflictWarnsAlone(pr);
+    // A running row with a live Merge has the left slot to itself (#7714).
+    const room =
+      autoUpdateHasRoom({
+        autoMerge,
+        conflictAlone,
+        following: [merge, ...following],
+      }) ||
+      autoUpdateBesideMerge({
+        autoMerge,
+        merge: mergeIsSolid(merge) ? merge : null,
+        running: effectiveCi(pr, null).status === 'pending',
+        conflictAlone,
+        following,
+      });
+    return room ? rowAutoUpdateOffer(pr) : null;
   }
 
   // The Behind chip carries Update branch now (#7280), and it still takes
@@ -433,16 +447,20 @@ export function createRowParts(page: RowPartsPage) {
     const queue = armed ? null : queueOffer(pr);
 
     // Beside Auto-merge, where nothing is behind to update by hand.
-    const autoUpdate = autoUpdateOf(pr, autoMerge, [
+    const autoUpdate = autoUpdateOf(
+      pr,
+      autoMerge,
+      [
+        close,
+        renovate,
+        dependabot,
+        update,
+        chipUpdateOf(pr, settledRow),
+        leading.length ? leading : null,
+        actions.length ? actions : null,
+      ],
       merge,
-      close,
-      renovate,
-      dependabot,
-      update,
-      chipUpdateOf(pr, settledRow),
-      leading.length ? leading : null,
-      actions.length ? actions : null,
-    ]);
+    );
 
     return {
       row: {

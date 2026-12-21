@@ -3752,6 +3752,30 @@ select.col-filter {
       min-width: 93px;
       justify-content: center;
     }
+    /* #7714: Auto-update beside a running row's Merge. Merge is the last
+       control, so it keeps the 93px slot a lone Merge has, and has the same x. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(
+        .row-action-group,
+        .row-action-locked:not(.row-action-locked-visible)
+      ):last-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    /* With a comments pill the switch, pill and Merge don't fit the 232px
+       cell, so Merge wraps under them. The switch's usual negative margin
+       would put its target over Merge's, so it has none here. */
+    .row:not(.issue-row)
+      .status-cell:has(> .status-flags)
+      > .row-action-bar
+      > .row-action-auto-update:has(
+        + :is(.row-action-group, .row-action-locked):last-child
+      ) {
+      margin-block: 0;
+    }
     /* Update branch is 95px, so the slot's side padding is the one-line
        list's, and the label stays inside the 93px slot. */
     .row:not(.issue-row)

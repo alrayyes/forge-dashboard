@@ -17,6 +17,7 @@ thumb's side, not by colour alone.
 | Behind, update not required | **Merge** (filled). **↻ Update** sits beside the **Behind main** chip         |
 | Behind, update required     | **↻ Update** beside the **Behind main** chip                                  |
 | Running checks              | The **Auto-update** and **Auto-merge** switches                               |
+| Running checks, Merge live  | The **Auto-update** switch, left of **Merge** (filled)                        |
 | Armed and behind            | The **Auto-merge** switch, turned on. **↻ Update** sits beside the chip       |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
 | Checks failing              | **Rerun failed** (filled)                                                     |
@@ -24,6 +25,11 @@ thumb's side, not by colour alone.
 | Waiting for the forge       | The switches only                                                             |
 | Nothing left to merge       | **Close pull request**, which asks again before it acts on the row            |
 | Draft                       | Nothing                                                                       |
+
+Where Merge is live while checks run, **Auto-merge** isn't offered, since
+**Merge** itself is, so the two places hold **Auto-update** and **Merge**. A row
+that already has an armed **Auto-merge** the forge didn't run, and **Merge**,
+keeps **Auto-update** in the details pop-up only.
 
 Rows of Dependabot and Renovate pull requests swap their own rebase button in
 for **↻ Update**.
