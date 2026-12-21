@@ -1,5 +1,13 @@
 # Changelog
 
+## [22.7.0](https://github.com/alrayyes/forge-dashboard/compare/v22.6.0...v22.7.0) (2026-12-21)
+
+
+### Features
+
+* **web:** lay out the pull request dialog in two columns on wide screens ([#8130](https://github.com/alrayyes/forge-dashboard/issues/8130)) ([1fc6e46](https://github.com/alrayyes/forge-dashboard/commit/1fc6e464ba86ee050df0a2b4a6b873e1ee048af9))
+* **web:** search the Help docs from the Help index ([#8134](https://github.com/alrayyes/forge-dashboard/issues/8134)) ([54d9061](https://github.com/alrayyes/forge-dashboard/commit/54d906144f0e8e939ae6847750df4609538cee46))
+
 ## [22.6.0](https://github.com/alrayyes/forge-dashboard/compare/v22.5.0...v22.6.0) (2026-12-21)
 
 
