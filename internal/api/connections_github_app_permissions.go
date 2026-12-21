@@ -96,6 +96,7 @@ var requiredAppPermissions = []requiredPermission{
 	{"administration", "read", false},
 	{"vulnerability_alerts", "read", true},
 	{"secret_scanning_alerts", "read", true},
+	{"repository_advisories", "read", true},
 	{"metadata", "read", false},
 }
 

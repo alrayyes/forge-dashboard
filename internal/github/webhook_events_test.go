@@ -91,6 +91,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		deleted      = "translated release,releaseRemoved"
 		advisory     = "translated advisory"
 		secretAlert  = "translated secretAlert"
+		report       = "translated vulnerabilityReport"
 		rule         = "translated branchRule"
 		repositories = "translated repository"
 		everything   = "refetched repository"
@@ -184,6 +185,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"secret_scanning_alert.reopened":        secretAlert,
 		"secret_scanning_alert.resolved":        secretAlert,
 		"secret_scanning_alert.validated":       secretAlert,
+		"repository_advisory.reported":          report,
+		"repository_advisory.published":         report,
 		"installation.new_permissions_accepted": ignored,
 		"push.":                                 push,
 		"release.created":                       release,
@@ -248,6 +251,7 @@ func sampleBody(event, action string) string {
 		"release":                     `"release":{"tag_name":"v1"}`,
 		"dependabot_alert":            `"alert":{"security_advisory":{}}`,
 		"secret_scanning_alert":       `"alert":{"secret_type":"x"}`,
+		"repository_advisory":         `"repository_advisory":{"ghsa_id":"GHSA-x"}`,
 		"branch_protection_rule":      `"rule":{"name":"main"}`,
 		"repository_ruleset":          `"repository_ruleset":{"target":"branch"}`,
 		"milestone":                   `"milestone":{"number":1}`,

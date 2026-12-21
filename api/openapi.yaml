@@ -1460,7 +1460,7 @@ paths:
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
         Optional ones (`workflows`, `vulnerability_alerts`,
-        `secret_scanning_alerts`) are listed with
+        `secret_scanning_alerts`, `repository_advisories`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -1685,7 +1685,8 @@ paths:
         OAuth on install. Repository permissions: read and write for
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
-        `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+        `vulnerability_alerts`, `secret_scanning_alerts`,
+        `repository_advisories` and `metadata`. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -5205,7 +5206,7 @@ paths:
             `RunEvent` instead. A named `restarting` event carries a
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
-            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts
+            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts and GET /api/v1/vulnerability-reports
             again. It is sent when a secret alert changed, and when the first
             GitHub repositories reach a connection that started without any.
           content:
@@ -5881,6 +5882,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SecretAlerts"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings or snapshot could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/vulnerability-reports:
+    get:
+      operationId: listVulnerabilityReports
+      x-mcp-excluded: "Cookie-session only: a report's title is the reporter's own words and is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The vulnerabilities privately reported against the followed repositories
+      description: |
+        What the "Needs you" card on the Main branches page lists: each
+        vulnerability someone reported privately against a GitHub repository
+        the board follows, still waiting for its owner's answer. A repository
+        ignored for pull requests is left out, as on that page. A Forgejo
+        repository has no such reports.
+
+        The server keeps no description and stores nothing. An answer is kept in
+        memory for 15 minutes, and a `repository_advisory` delivery or a manual
+        refresh ends that early. A report that is accepted, published or closed
+        on GitHub leaves the list. A repository where the app has no
+        `repository_advisories` permission, or where private reporting isn't
+        available, has no reports. One whose read fails keeps its last ones.
+
+        The list is never in the dashboard snapshot, the stream or the
+        database. A `needsYou` event on the stream says to ask again. A
+        signed-in browser session only: a personal API token is refused with
+        403, and the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: |
+            The reports, most severe first, one without a severity last, the
+            oldest first within a level. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VulnerabilityReports"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -13425,6 +13483,43 @@ components:
         url:
           type: string
           description: The alert's page on the forge.
+
+    VulnerabilityReports:
+      type: object
+      required: [reports]
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/VulnerabilityReport"
+
+    VulnerabilityReport:
+      type: object
+      description: |
+        One vulnerability reported privately and not yet answered. It never
+        holds the description.
+      required: [forge, fullName, id, title, createdAt, url]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        id:
+          type: string
+          description: The report's identifier on the forge.
+        title:
+          type: string
+          description: The reporter's own summary. For the signed-in person only.
+        severity:
+          $ref: "#/components/schemas/AdvisorySeverity"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the report was made.
+        url:
+          type: string
+          description: The report's page on the forge.
 
     ApprovalWait:
       type: string

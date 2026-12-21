@@ -84,11 +84,12 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
 }
 
-// announceSecretAlerts tells subscribers that secret alerts changed, and
+// announceSecretAlerts tells subscribers that a secret alert or a vulnerability
+// report changed, and
 // reports whether facts say nothing else: nothing on the board holds one, so a
 // fetch would move nothing.
 func (a *Aggregator) announceSecretAlerts(facts []Fact) bool {
-	isSecret := func(f Fact) bool { return f.Kind == FactSecretAlert }
+	isSecret := func(f Fact) bool { return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport }
 	if !slices.ContainsFunc(facts, isSecret) {
 		return false
 	}

@@ -1,0 +1,51 @@
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
+)
+
+// serveSessionList answers a read made for a signed-in person only: never
+// cached, and never in the snapshot, the stream or the logs.
+func serveSessionList(w http.ResponseWriter, serr *statusError, body any) {
+	if serr != nil {
+		serr.write(w)
+
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, body)
+}
+
+// followedGitHubReader finds the GitHub source and the GitHub repositories the
+// board follows, as owner/name, leaving out one ignored for pull requests, as
+// the Branches page does. It reports false where there is nothing to ask: no
+// GitHub connection, or a source that can't read what R reads. Forgejo has no
+// counterpart for these reads.
+func followedGitHubReader[R any](ctx context.Context, deps Deps) (reader R, repos []string, ok bool, serr *statusError) {
+	src, _, serr := lookupForgeSource(ctx, deps, string(dashboard.ForgeGitHub))
+	if serr != nil {
+		if serr.status >= http.StatusInternalServerError {
+			return reader, nil, false, serr
+		}
+
+		return reader, nil, false, nil
+	}
+	reader, ok = src.(R)
+	if !ok {
+		return reader, nil, false, nil
+	}
+
+	snap, _ := followedSnapshot(ctx, deps)
+	ignored := loadBoardSettings(ctx, deps).ignored
+	for _, repo := range snap.Repos {
+		if repo.Forge == dashboard.ForgeGitHub && !ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)].PRs {
+			repos = append(repos, repo.FullName)
+		}
+	}
+
+	return reader, repos, true, nil
+}
