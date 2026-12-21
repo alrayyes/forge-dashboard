@@ -192,6 +192,9 @@ type issueView struct {
 	dashboard.Issue
 	AuthorIsMe   *bool `json:"authorIsMe,omitempty"`
 	Housekeeping bool  `json:"housekeeping"`
+	// LastCommentIsMe says whether the signed-in user wrote the newest comment,
+	// compared like AuthorIsMe. Absent with no comment, or no login to compare.
+	LastCommentIsMe *bool `json:"lastCommentIsMe,omitempty"`
 	// AuthorURL is the author's profile page on the forge, built here so no
 	// client needs a rule per forge. Empty for a deleted account.
 	AuthorURL string `json:"authorUrl"`
@@ -1185,7 +1188,9 @@ func (b boardSettings) issueViews(issues []dashboard.Issue, prs []dashboard.Pull
 			Issue:        issue,
 			AuthorIsMe:   authorIsMe(issue.Author, b.logins[issue.Forge]),
 			Housekeeping: housekeeping,
-			AuthorURL:    dashboard.ProfileURL(issue.Forge, dashboard.WebBase(issue.URL, issue.Repo), issue.Author),
+
+			LastCommentIsMe: authorIsMe(issue.LastCommentBy, b.logins[issue.Forge]),
+			AuthorURL:       dashboard.ProfileURL(issue.Forge, dashboard.WebBase(issue.URL, issue.Repo), issue.Author),
 
 			LinkedPullRequests:      b.linkedPullRequests(index, issue),
 			MentionedByPullRequests: b.pullRequestPills(mentions.For(issue)),
