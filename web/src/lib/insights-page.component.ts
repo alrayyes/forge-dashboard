@@ -996,6 +996,27 @@ test('Backlog stays inside the page at 400% text on a phone', async () => {
   }
 });
 
+test('Backlog stays inside the page at 400% text with one issue just opened', async () => {
+  const style = document.createElement('style');
+  style.textContent = 'html { font-size: 400% !important; }';
+  document.head.append(style);
+  try {
+    await open({
+      width: 320,
+      issues: [pull('foundry', 1, { createdAt: new Date().toISOString() })],
+      closed: { items: [] },
+    });
+    await expect.poll(() => cols().length).toBeGreaterThan(0);
+    const width = document.documentElement.clientWidth;
+    const past = all('#backlog *:not(.sr-only *)').filter(
+      (e) => e.getBoundingClientRect().right > width + 0.5,
+    );
+    expect(past.map((e) => e.className)).toEqual([]);
+  } finally {
+    style.remove();
+  }
+});
+
 test('Backlog says Data unavailable when the read fails', async () => {
   await open({ closed: 'fails' });
   await expect

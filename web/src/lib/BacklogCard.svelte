@@ -421,6 +421,11 @@
     font-size: 1.625rem;
     font-weight: 600;
     color: var(--ink);
+    /* At a large text size even one word can be wider than the card. */
+    overflow-wrap: anywhere;
+  }
+  .bl-figures dd :global(.count-up) {
+    max-width: 100%;
   }
   .bl-figures dd.bl-delta {
     font-size: 0.875rem;
