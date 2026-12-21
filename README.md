@@ -198,6 +198,17 @@ pull request state, so the app needs the server to be reachable.
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to
   sync it. Your account must own or administer the repository. See
   [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
+- **Optional: offline runners.** A self-hosted runner on a followed repository,
+  on GitHub or Forgejo, that two checks in a row saw offline shows under
+  **Needs you**. GitHub needs **Administration: Read-only**, which the App
+  already asks for. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: access changes.** A new deploy key, a new collaborator or a
+  repository made public shows under **Needs you** with an **Open** link and a
+  **Dismiss** button. These come from GitHub's webhook and need the
+  **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
+  permissions for the first two. Nothing of a key is stored. See
+  [Review new access](docs/review-new-access.md).
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and
   how long ago, and a failed deploy shows what is still live. Without the

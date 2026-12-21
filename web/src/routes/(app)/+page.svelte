@@ -163,10 +163,15 @@
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
+    answerAccessChange,
+    createAccessChanges,
+    createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
     createVulnerabilityReports,
     NeedsYou,
+    type AccessChange,
+    type OfflineRunner,
     type PushMirror,
     type SecretAlert,
     syncPushMirrors,
@@ -192,6 +197,14 @@
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
   );
+  let offlineRunners = $state.raw<OfflineRunner[]>([]);
+  const readOfflineRunners = createOfflineRunners(
+    (runners) => (offlineRunners = runners),
+  );
+  let accessChanges = $state.raw<AccessChange[]>([]);
+  const readAccessChanges = createAccessChanges(
+    (changes) => (accessChanges = changes),
+  );
   let pushMirrors = $state.raw<PushMirror[]>([]);
   const readPushMirrors = createPushMirrors(
     (mirrors) => (pushMirrors = mirrors),
@@ -200,6 +213,8 @@
     readSecretAlerts();
     readVulnerabilityReports();
     readPushMirrors();
+    readOfflineRunners();
+    readAccessChanges();
   };
   // A repository that syncs again is asked for afresh, so its line goes.
   async function syncMirrors(fullName: string) {
@@ -992,6 +1007,26 @@
     };
   });
 
+  // A runner going offline sends no event and has no webhook, so the page asks
+  // again about every minute while it is visible, and when it becomes visible
+  // after at least a minute away. Never faster than a minute.
+  $effect(() => {
+    const every = 60_000;
+    let readAt = Date.now();
+    const again = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - readAt < every) return;
+      readAt = Date.now();
+      readOfflineRunners();
+    };
+    const timer = setInterval(again, every);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+    };
+  });
+
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
   // number, so focus falls back to the repository link.
@@ -1739,9 +1774,13 @@
   <NeedsYou
     alerts={secretAlerts}
     reports={vulnerabilityReports}
+    runners={offlineRunners}
+    access={accessChanges}
     mirrors={pushMirrors}
     onSync={syncMirrors}
     ago={relativeTime}
+    ondismiss={(id) => answerAccessChange(id, "dismiss")}
+    onundo={(id) => answerAccessChange(id, "restore")}
   />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
@@ -1834,7 +1873,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && pushMirrors.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

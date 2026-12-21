@@ -265,6 +265,10 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		// stay out of the ETag cache too.
 		"internal/github/vulnerability_reports.go:readReportPages:NewRequest": true,
 		"internal/github/vulnerability_reports.go:readReportPages:Do":         true,
+		// A repository's runners: decoded by hand because go-github's Runner
+		// lacks the ephemeral flag. Still conditional through the ETag transport.
+		"internal/github/runners.go:ReadRunners:NewRequest": true,
+		"internal/github/runners.go:ReadRunners:Do":         true,
 		// The open-issues listing, built by hand to decode the sub-issue counts
 		// go-github's Issue lacks. Still conditional through the ETag transport.
 		"internal/github/client.go:listIssuesPageREST:NewRequest":   true,

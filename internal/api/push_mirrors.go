@@ -54,7 +54,7 @@ func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
 // the board follows and answers the failing ones. A repository the forge won't
 // list for this account draws nothing, and so does one whose read failed.
 func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads) ([]dashboard.PushMirror, *statusError) {
-	reader, repos, ok, serr := followedReader[dashboard.PushMirrorReader](ctx, deps, dashboard.ForgeForgejo)
+	reader, repos, _, ok, serr := followedForgeReader[dashboard.PushMirrorReader](ctx, deps, dashboard.ForgeForgejo)
 	if !ok {
 		return []dashboard.PushMirror{}, serr
 	}

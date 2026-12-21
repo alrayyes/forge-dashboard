@@ -38,6 +38,10 @@ type Deps struct {
 	// fill (#7419). Nil serves an empty list.
 	ClosedIssues *dashboard.ClosedIssues
 
+	// RunnerWatch remembers which runners the last reads saw offline. Nil gets
+	// a fresh one when the mux is built.
+	RunnerWatch *dashboard.RunnerWatch
+
 	// Version is the release tag this binary was built from ("dev" for a
 	// build outside the release pipeline) — see cmd/forge-dashboard's own
 	// version var for how it's set.
@@ -335,6 +339,9 @@ func NewMux(deps Deps) http.Handler {
 	if skippedNow == nil {
 		skippedNow = time.Now
 	}
+	if deps.RunnerWatch == nil {
+		deps.RunnerWatch = &dashboard.RunnerWatch{}
+	}
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
@@ -370,6 +377,14 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.
 	mux.Handle("GET /api/v1/vulnerability-reports", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleVulnerabilityReports(deps))))
+	// A session only, and a read of the forge on each call (at most one a minute
+	// per repository).
+	mux.Handle("GET /api/v1/offline-runners", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleOfflineRunners(deps))))
+	// A session only: an API token or MCP never sees which keys or accounts
+	// were added.
+	mux.Handle("GET /api/v1/access-changes", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAccessChanges(deps))))
+	mux.Handle("POST /api/v1/access-changes/{id}/dismiss", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, false))))
+	mux.Handle("POST /api/v1/access-changes/{id}/restore", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, true))))
 	mux.Handle("GET /api/v1/main-branches/advisories", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAdvisoryList(deps))))
 	mirrors := newMirrorReads()
 	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, mirrors))))

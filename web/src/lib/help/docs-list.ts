@@ -377,6 +377,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'review-new-access',
+    title: 'Review new access',
+    description:
+      'New deploy keys, collaborators and public repositories under Needs you.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-advisory-dialog',
     title: 'Read the advisory dialog',
     description: 'The advisories behind a count, and how fresh they are.',

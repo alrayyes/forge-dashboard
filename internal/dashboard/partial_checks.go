@@ -44,7 +44,7 @@ func checksFromFacts(facts []CheckFact) []Check {
 			continue
 		}
 		c := Check{
-			Name: f.Name, State: stateOfFact(f), URL: f.URL, JobID: f.JobID,
+			Name: f.Name, State: CheckStateOf(string(f.Status), string(f.Conclusion)), URL: f.URL, JobID: f.JobID,
 			RunID: f.RunID, RunAttempt: f.Attempt, RunName: f.RunName, RunNumber: f.RunNumber,
 			Workflow: f.Workflow, Event: f.Event, StartedAt: f.StartedAt, CompletedAt: f.CompletedAt,
 		}
@@ -55,33 +55,4 @@ func checksFromFacts(facts []CheckFact) []Check {
 	}
 
 	return out
-}
-
-// stateOfFact is the state a fact's status and conclusion read as, in the words
-// a GitHub read of the same check is graded in.
-func stateOfFact(f CheckFact) CheckState {
-	switch f.Status {
-	case CheckStatusInProgress:
-		return CheckRunning
-	case CheckStatusQueued, CheckStatusWaiting:
-		return CheckQueued
-	case CheckStatusCompleted:
-		switch f.Conclusion {
-		case "success", "neutral":
-			return CheckSuccess
-		case CheckConclusionSkipped:
-			return CheckSkipped
-		case CheckConclusionCancelled:
-			return CheckCancelled
-		case CheckConclusionTimedOut:
-			return CheckTimedOut
-		case conclusionActionRequired:
-			return CheckAwaitingApproval
-		case CheckConclusionFailure, "stale", "startup_failure":
-			return CheckFailure
-		}
-	}
-
-	// A word nobody graded: not a failure, or a pill would turn red over it.
-	return CheckUnknown
 }

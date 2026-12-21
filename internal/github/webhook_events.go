@@ -172,6 +172,21 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "repository", Actions: []string{"privatized", "publicized"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactVisibility},
+		Reason: "A repository made public is also listed under Needs you, and one made private again drops that line.",
+	},
+	{
+		Event: "deploy_key", Actions: []string{"created", "deleted"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactAccessChange},
+		Reason: "A key added is listed under Needs you by its title and whether it can write. The key itself is never read.",
+	},
+	{
+		Event: "member", Actions: []string{"added", "removed"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactAccessChange},
+		Reason: "A collaborator added is listed under Needs you. A removed one drops that line.",
+	},
+	{
+		Event: "member", Actions: []string{"edited"},
+		Handling: dashboard.HandlingIgnored, Reason: "A collaborator's permission changing shows on no row.",
 	},
 	{
 		Event: "installation", Actions: []string{"created", "deleted", "suspend", "unsuspend"},

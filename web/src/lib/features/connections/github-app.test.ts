@@ -106,7 +106,23 @@ describe('viewOf', () => {
       unreadable: false,
       canSave: true,
       publicAddress: true,
+      urls: { homepage: '', callback: '', setup: '' },
     });
+  });
+
+  test('the three addresses to set on GitHub are read as strings', () => {
+    const urls = {
+      homepage: 'https://board.example.com',
+      callback: 'https://board.example.com/api/v1/connections/github/callback',
+      setup: 'https://board.example.com/api/v1/connections/github/installed',
+    };
+    expect(viewOf(status({ urls })).urls).toEqual(urls);
+    expect(viewOf(status({ urls: { homepage: 5 } })).urls).toEqual({
+      homepage: '',
+      callback: '',
+      setup: '',
+    });
+    expect(viewOf(status({ urls: null })).urls.callback).toBe('');
   });
 
   test('what the server can do is read as stated, and anything else is no', () => {

@@ -5,30 +5,78 @@ nothing where there is nothing to say.
 -->
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
+  import type { AccessChange } from "./access-changes.js";
   import type { SecretAlert } from "./secret-alerts.js";
+  import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
-  // failing push mirrors last. `onSync` asks for a repository's mirrors to
-  // sync and resolves with how it came out.
+  // then vulnerability reports, offline runners, access changes and failing
+  // push mirrors last. `ondismiss` and `onundo` say whether the server kept the
+  // answer. `onSync` asks for a repository's mirrors to sync and resolves with
+  // how it came out.
   let {
     alerts,
     reports = [],
+    runners = [],
+    access = [],
     mirrors = [],
     ago,
     onSync = async () => ({ result: "failed" }),
+    ondismiss = async () => true,
+    onundo = async () => true,
   }: {
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
+    runners?: OfflineRunner[];
+    access?: AccessChange[];
     mirrors?: PushMirror[];
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
+    ondismiss?: (id: string) => Promise<boolean>;
+    onundo?: (id: string) => Promise<boolean>;
   } = $props();
+
+  // Changes answered here, kept whole so the note and Undo outlive the next
+  // read, which no longer lists them.
+  let dismissed = $state.raw<Record<string, AccessChange>>({});
+  const forget = (id: string) => {
+    const { [id]: _, ...rest } = dismissed;
+    dismissed = rest;
+  };
+  const dismiss = async (change: AccessChange) => {
+    dismissed = { ...dismissed, [change.id]: change };
+    if (!(await ondismiss(change.id))) forget(change.id);
+  };
+  const undo = async (change: AccessChange) => {
+    forget(change.id);
+    if (!(await onundo(change.id)))
+      dismissed = { ...dismissed, [change.id]: change };
+  };
+  const accessRows = $derived([
+    ...access,
+    ...Object.values(dismissed).filter(
+      (d) => !access.some((a) => a.id === d.id),
+    ),
+  ]);
+  const KIND_WORDS = {
+    public: "the visibility settings of",
+    deployKey: "the deploy key page of",
+    collaborator: "the collaborators page of",
+  };
+  const what = (c: AccessChange) =>
+    c.kind === "deployKey"
+      ? `new deploy key on ${c.fullName}`
+      : c.kind === "public"
+        ? `${c.fullName} going public`
+        : `${c.subject} joining ${c.fullName}`;
 
   type Line =
     | { kind: "secret"; key: string; alert: SecretAlert }
     | { kind: "report"; key: string; report: VulnerabilityReport }
+    | { kind: "runner"; key: string; runner: OfflineRunner }
+    | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
@@ -41,9 +89,18 @@ nothing where there is nothing to say.
       key: `report:${report.fullName}#${report.id}`,
       report,
     })),
+    ...runners.map((runner) => ({
+      kind: "runner" as const,
+      key: `runner:${runner.fullName}/${runner.name}`,
+      runner,
+    })),
+    ...accessRows.map((change) => ({
+      kind: "access" as const,
+      key: `access:${change.id}`,
+      change,
+    })),
     ...mirrorLines(mirrors),
   ]);
-
   // Two failing mirrors of one repository can push to the same host and fail
   // at the same moment, and the server gives them no name, so the count of
   // lines already seen for that repository and host keeps each key its own.
@@ -124,6 +181,18 @@ nothing where there is nothing to say.
         return "";
     }
   };
+  // Dismissed rows stay drawn, as a note, but no longer need the person.
+  const open = $derived(
+    visible.filter((l) => l.kind !== "access" || !dismissed[l.change.id])
+      .length,
+  );
+  // "3h ago" reads "for 3h"; a time too short to count ("just now") stands alone.
+  const seen = (iso: string) => {
+    const age = ago(iso);
+    return age.endsWith(" ago")
+      ? `Seen offline for ${age.slice(0, -4)}.`
+      : `Seen offline ${age}.`;
+  };
   const word = (severity: string) =>
     severity.charAt(0).toUpperCase() + severity.slice(1);
 
@@ -149,10 +218,10 @@ nothing where there is nothing to say.
   </p>
 {/each}
 
-{#if visible.length > 0}
+{#if open > 0 || Object.keys(dismissed).length > 0}
   <section class="needs-you" aria-labelledby="needs-you-heading">
     <h2 id="needs-you-heading">
-      Needs you <span class="needs-you-count">{visible.length}</span>
+      Needs you <span class="needs-you-count">{open}</span>
     </h2>
     <ul>
       {#each shown as line (line.key)}
@@ -167,6 +236,25 @@ nothing where there is nothing to say.
                 <path
                   d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.5M2.5 14v-3.5H6"
                 />
+              {:else if line.kind === "runner"}
+                <rect x="2" y="2.5" width="12" height="4" rx="1" />
+                <rect x="2" y="9.5" width="12" height="4" rx="1" />
+                <path d="M5 4.5v.01M5 11.5v.01" />
+              {:else if line.kind === "access"}
+                {#if line.change.kind === "public"}
+                  <path
+                    d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"
+                  />
+                  <circle cx="8" cy="8" r="2" />
+                {:else if line.change.kind === "deployKey"}
+                  <circle cx="5" cy="8" r="3" />
+                  <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+                {:else}
+                  <circle cx="6" cy="5" r="2.5" />
+                  <path
+                    d="M1.5 14c0-2.7 2-4.5 4.5-4.5s4.5 1.8 4.5 4.5M13 4v4M11 6h4"
+                  />
+                {/if}
               {:else}
                 <path
                   d="M8 1.5 13.5 3.5v4c0 3-2.3 5.6-5.5 7-3.2-1.4-5.5-4-5.5-7v-4z"
@@ -188,6 +276,63 @@ nothing where there is nothing to say.
                 the leaked secret in {line.alert.fullName}
               </span>
             </a>
+          {:else if line.kind === "runner"}
+            <p>
+              <strong>Runner “{line.runner.name}” is offline.</strong>
+              In {line.runner.fullName}. {seen(line.runner.offlineSince)}
+            </p>
+            <a href={line.runner.url} target="_blank" rel="noopener noreferrer">
+              Open
+              <span class="sr-only">
+                the runners of {line.runner.fullName}
+              </span>
+            </a>
+          {:else if line.kind === "access" && dismissed[line.change.id]}
+            <p>Dismissed: {what(line.change)}.</p>
+            <button type="button" onclick={() => undo(line.change)}>
+              Undo
+              <span class="sr-only">dismissing {what(line.change)}</span>
+            </button>
+          {:else if line.kind === "access"}
+            <p>
+              <strong>
+                {#if line.change.kind === "public"}
+                  {line.change.fullName} is now public.
+                {:else if line.change.kind === "deployKey"}
+                  New deploy key on {line.change.fullName}: "{line.change
+                    .subject}".
+                {:else}
+                  {line.change.subject} can now access {line.change.fullName}.
+                {/if}
+              </strong>
+              {#if line.change.kind === "public"}
+                Anyone can read its code and history.
+              {:else if line.change.kind === "deployKey"}
+                {line.change.canWrite
+                  ? "It can write to the repository."
+                  : "It can only read the repository."}
+              {:else}
+                Added as a collaborator.
+              {/if}
+              <span class="needs-you-age">{ago(line.change.at)}</span>
+            </p>
+            <span class="needs-you-actions">
+              <a
+                href={line.change.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open
+                <span class="sr-only">
+                  {KIND_WORDS[line.change.kind]}
+                  {line.change.fullName}
+                </span>
+              </a>
+              <button type="button" onclick={() => dismiss(line.change)}>
+                Dismiss
+                <span class="sr-only">{what(line.change)}</span>
+              </button>
+            </span>
           {:else if line.kind === "mirror"}
             <p>
               <strong>
@@ -331,6 +476,16 @@ nothing where there is nothing to say.
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+  }
+  .needs-you-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .needs-you-actions button,
+  li > button {
+    margin: 0;
   }
   .needs-you-sync {
     flex: none;

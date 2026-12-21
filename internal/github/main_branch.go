@@ -315,9 +315,9 @@ func (c branchContext) asCheck() dashboard.Check {
 
 	check := dashboard.Check{
 		Name:               c.Name,
-		State:              checkStateOf(strings.ToLower(c.Status), strings.ToLower(c.Conclusion)),
+		State:              dashboard.CheckStateOf(strings.ToLower(c.Status), strings.ToLower(c.Conclusion)),
 		ReportedConclusion: reportedWord(c.Status, c.Conclusion),
-		ReportedStatus:     dashboard.UnknownWord(checkStateOf(strings.ToLower(c.Status), strings.ToLower(c.Conclusion)), strings.ToLower(c.Status)),
+		ReportedStatus:     dashboard.UnknownWord(dashboard.CheckStateOf(strings.ToLower(c.Status), strings.ToLower(c.Conclusion)), strings.ToLower(c.Status)),
 		URL:                c.page(),
 		JobID:              c.DatabaseID,
 		StartedAt:          timePtr(c.StartedAt),
@@ -335,7 +335,7 @@ func (c branchContext) asCheck() dashboard.Check {
 	suite := c.CheckSuite
 	facts := &dashboard.RunFacts{}
 	facts.Status, facts.Conclusion = dashboard.StatusFacts(
-		checkStateOf(strings.ToLower(suite.Status), strings.ToLower(suite.Conclusion)),
+		dashboard.CheckStateOf(strings.ToLower(suite.Status), strings.ToLower(suite.Conclusion)),
 		reportedWord(suite.Status, suite.Conclusion),
 	)
 	check.Run = facts

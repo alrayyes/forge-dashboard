@@ -5,18 +5,20 @@ Save an App you made earlier in the board, or swap the server's App for another.
 ## Save your App
 
 With no App in effect, the GitHub card shows **Use a GitHub App you already
-have**. Enter the **App ID**, the **Client ID** (not the App ID), the **Client
-secret** and the **Private key** (the whole text of the `.pem` file), then
-choose **Save GitHub App**. The App is in effect at once, with no restart. You
-should see the card name it and link to it on GitHub. The secrets are
-write-only: the form clears, and nothing shows them again.
+have**. Set what the list says on GitHub, copying the three addresses with the
+buttons. Enter the **App ID**, the **Client ID** (not the App ID), the
+**Client secret** and the **Private key**: paste the `.pem` file's text or
+use **Choose `.pem` file**. Then choose **Save GitHub App**. The App is in
+effect at once. The card names it and links to it. The secrets are write-only:
+the form clears, and nothing shows them again.
 
 - Without `ENCRYPTION_KEY` the card says so and shows no form.
 - A key that isn't this App ID's, or a Client ID that isn't the App's, is marked
   beside its field. Nothing is saved.
-- GitHub can't check the client secret, so a wrong one only shows when you sign
-  in.
-- If GitHub can't be reached, nothing is saved. Try again.
+- A file that isn't a private key, or is over 16 KB, is refused. It is read in
+  your browser, into the field only.
+- GitHub can't check the client secret, so a wrong one shows when you sign in.
+- If GitHub can't be reached, nothing is saved.
 - If the board answers with an error, the App may already be saved. Check the
   card, and save again if it isn't there. A repeat is safe.
 

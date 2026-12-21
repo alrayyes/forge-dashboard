@@ -97,6 +97,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		everything   = "refetched repository"
 		milestoned   = "refetched issueChanged"
 		visibility   = "translated visibility"
+		accessChange = "translated accessChange"
 		archived     = "translated archived,repository"
 		unarchived   = "translated repository,unarchived"
 	)
@@ -215,6 +216,11 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"repository.renamed":                    repositories,
 		"repository.transferred":                repositories,
 		"repository.unarchived":                 unarchived,
+		"deploy_key.created":                    accessChange,
+		"deploy_key.deleted":                    accessChange,
+		"member.added":                          accessChange,
+		"member.removed":                        accessChange,
+		"member.edited":                         ignored,
 		"installation.created":                  repositories,
 		"installation.deleted":                  repositories,
 		"installation.suspend":                  repositories,
@@ -261,6 +267,8 @@ func sampleBody(event, action string) string {
 		"installation_target":         `"account":{}`,
 		"star":                        `"starred_at":null`,
 		"fork":                        `"forkee":{}`,
+		"deploy_key":                  `"key":{"id":1,"title":"x","read_only":true}`,
+		"member":                      `"member":{"login":"x"}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`

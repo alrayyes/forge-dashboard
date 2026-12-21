@@ -26,22 +26,25 @@ func serveSessionList(w http.ResponseWriter, serr *statusError, body any) {
 // GitHub connection, or a source that can't read what R reads. Forgejo has no
 // counterpart for these reads.
 func followedGitHubReader[R any](ctx context.Context, deps Deps) (reader R, repos []string, ok bool, serr *statusError) {
-	return followedReader[R](ctx, deps, dashboard.ForgeGitHub)
+	reader, repos, _, ok, serr = followedForgeReader[R](ctx, deps, dashboard.ForgeGitHub)
+
+	return reader, repos, ok, serr
 }
 
-// followedReader is followedGitHubReader for any one forge.
-func followedReader[R any](ctx context.Context, deps Deps, forge dashboard.Forge) (reader R, repos []string, ok bool, serr *statusError) {
-	src, _, serr := lookupForgeSource(ctx, deps, string(forge))
+// followedForgeReader is followedGitHubReader for either forge. It also gives
+// the settings the source was built from, for the forge's address.
+func followedForgeReader[R any](ctx context.Context, deps Deps, forge dashboard.Forge) (reader R, repos []string, creds settings.Credentials, ok bool, serr *statusError) {
+	src, creds, serr := lookupForgeSource(ctx, deps, string(forge))
 	if serr != nil {
 		if serr.status >= http.StatusInternalServerError {
-			return reader, nil, false, serr
+			return reader, nil, creds, false, serr
 		}
 
-		return reader, nil, false, nil
+		return reader, nil, creds, false, nil
 	}
 	reader, ok = src.(R)
 	if !ok {
-		return reader, nil, false, nil
+		return reader, nil, creds, false, nil
 	}
 
 	snap, _ := followedSnapshot(ctx, deps)
@@ -52,5 +55,5 @@ func followedReader[R any](ctx context.Context, deps Deps, forge dashboard.Forge
 		}
 	}
 
-	return reader, repos, true, nil
+	return reader, repos, creds, true, nil
 }
