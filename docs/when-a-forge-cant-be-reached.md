@@ -38,7 +38,7 @@ how long ago:
 
 - For an outage it says "Retrying automatically." The dashboard keeps asking
   on its own.
-- For a rejected token it says "Check the token in Settings."
+- For a rejected sign-in it says "Reconnect the account in Settings."
 - For a wrong address it says "Check the instance URL in Settings."
 - For an expired sign-in it says to sign in again, and offers the button
   **Sign in**.

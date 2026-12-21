@@ -631,7 +631,8 @@ test.describe('pull request update-branch button', () => {
           body: JSON.stringify({
             error: 'github: PUT .../merge: Forbidden',
             code: 'permission',
-            message: 'Missing permission — check your token in Settings.',
+            message:
+              'Missing permission — reconnect the account or check the App permissions in Settings.',
           }),
         }),
       );

@@ -503,7 +503,8 @@ test.describe('pull request merge button', () => {
         body: JSON.stringify({
           error: 'github: PUT .../merge: Forbidden',
           code: 'permission',
-          message: 'Missing permission — check your token in Settings.',
+          message:
+            'Missing permission — reconnect the account or check the App permissions in Settings.',
         }),
       }),
     );
@@ -518,7 +519,9 @@ test.describe('pull request merge button', () => {
     const button = row.getByRole('button', { name: 'Merge', exact: true });
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-    await expect(button).toHaveAccessibleDescription(/token in Settings/);
+    await expect(button).toHaveAccessibleDescription(
+      /App permissions in Settings/,
+    );
   });
 
   test('a not-mergeable (409) failure locks the button with a refresh-and-recheck reason', async ({
@@ -801,7 +804,8 @@ test.describe('pull request merge button', () => {
           body: JSON.stringify({
             error: 'github: PUT .../merge: Forbidden',
             code: 'permission',
-            message: 'Missing permission — check your token in Settings.',
+            message:
+              'Missing permission — reconnect the account or check the App permissions in Settings.',
           }),
         }),
       );

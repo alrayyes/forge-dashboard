@@ -222,7 +222,7 @@ func TestClassifyActionRefusalFor_PartialRerunSaysWhatRestarted(t *testing.T) {
 		forge  string
 		want   string
 	}{
-		{"a permission refusal", dashboard.PullRequestActionRerunChecks, dashboard.ForgeErrorUnauthorized, "The job is already running", "Missing permission — check your token in Settings. " + partial},
+		{"a permission refusal", dashboard.PullRequestActionRerunChecks, dashboard.ForgeErrorUnauthorized, "The job is already running", "Missing permission — reconnect the account or check the App permissions in Settings. " + partial},
 		{"a rate limit", dashboard.PullRequestActionRerunBranchChecks, dashboard.ForgeErrorRateLimited, "The job is already running", "The forge's API rate limit is reached. Try again once it resets. " + partial},
 		{"a forge's own words", dashboard.PullRequestActionRerunChecks, dashboard.ForgeErrorConflict, "The job is already running", "The job is already running. " + partial},
 		{"a question", dashboard.PullRequestActionRerunChecks, dashboard.ForgeErrorConflict, "Is the job already running?", "Is the job already running? " + partial},
@@ -299,16 +299,16 @@ func TestClassifyActionRefusalFor_UpdateBranchWithoutWorkflowChange_KeepsGeneric
 
 	got := dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionUpdateBranch, denied, &dashboard.PullRequestState{Behind: true})
 
-	assert.Equal(t, "Missing permission — check your token in Settings.", got.Message)
+	assert.Equal(t, "Missing permission — reconnect the account or check the App permissions in Settings.", got.Message)
 }
 
-func TestClassifyForgeRefusal_PermissionMessageReplacesTheTokenHint(t *testing.T) {
+func TestClassifyForgeRefusal_PermissionMessageReplacesTheGenericHint(t *testing.T) {
 	t.Parallel()
 
 	generic := dashboard.ClassifyForgeRefusal(&dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("denied")})
 	custom := dashboard.ClassifyForgeRefusal(&dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("denied"), PermissionMessage: "Grant the App Webhooks."})
 
-	assert.Contains(t, generic.Message, "token")
+	assert.Contains(t, generic.Message, "reconnect the account")
 	assert.Equal(t, dashboard.ActionPermission, custom.Code)
 	assert.Equal(t, "Grant the App Webhooks.", custom.Message)
 }

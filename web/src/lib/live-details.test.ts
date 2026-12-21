@@ -273,7 +273,7 @@ describe('detailsOf: what an outage says (#6350)', () => {
 
   test('says what to do about a rejected token, a wrong URL and a retry', () => {
     expect(detailsOf({ ...down, errorKind: 'unauthorized' }, NOW).next).toBe(
-      'Check the token in Settings.',
+      'Reconnect the account in Settings.',
     );
     expect(detailsOf({ ...down, errorKind: 'not_found' }, NOW).next).toBe(
       'Check the instance URL in Settings.',
