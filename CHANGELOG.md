@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.6.0](https://github.com/alrayyes/forge-dashboard/compare/v22.5.0...v22.6.0) (2026-12-21)
+
+
+### Features
+
+* **web:** give the title the room of an emptied author column ([#8133](https://github.com/alrayyes/forge-dashboard/issues/8133)) ([b6eb5d0](https://github.com/alrayyes/forge-dashboard/commit/b6eb5d0d69155ce958bd36420feb91cc9c0492a6))
+
 ## [22.5.0](https://github.com/alrayyes/forge-dashboard/compare/v22.4.1...v22.5.0) (2026-12-21)
 
 
