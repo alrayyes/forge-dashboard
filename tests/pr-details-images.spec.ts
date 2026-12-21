@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
+import { scrollerOf } from './details-scroller-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
@@ -758,14 +759,15 @@ test('the page behind the viewer does not scroll (#3835)', async ({ page }) => {
   const lightbox = page.getByRole('dialog', { name: 'tall' });
   await expect(lightbox).toBeVisible();
 
-  const top = await body.evaluate((el) => el.scrollTop);
+  const scroller = scrollerOf(page, dialog);
+  const top = await scroller.evaluate((el) => el.scrollTop);
   expect(top).toBeGreaterThan(0);
-  // Wheel over the details body itself, the thing that would scroll.
-  const rect = await body.boundingBox();
+  // Wheel over the scroll area itself, the thing that would scroll.
+  const rect = await scroller.boundingBox();
   await page.mouse.move((rect?.x ?? 0) + 6, (rect?.y ?? 0) + 6);
   await page.mouse.wheel(0, 400);
   await page.waitForTimeout(200);
-  expect(await body.evaluate((el) => el.scrollTop)).toBe(top);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(top);
 });
 
 // Just under and just over the cap, where rounding and the parent's width used
