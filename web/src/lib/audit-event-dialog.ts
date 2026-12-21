@@ -15,7 +15,7 @@ interface FieldRow {
   code?: string;
 }
 export interface Section {
-  title: 'When' | 'What' | 'Target' | 'Who';
+  title: 'When' | 'What' | 'Response' | 'Target' | 'Who';
   rows: FieldRow[];
 }
 
@@ -39,7 +39,9 @@ const RESULTS: Record<string, string> = {
   rate_limited: 'Rate limited',
   refused: 'Refused',
 };
-const KNOWN_ATTRS = ['forge', 'repo', 'number', 'initiator'];
+// The reason a failed request gave, kept by the server as these two attributes.
+const RESPONSE_ATTRS = ['response_message', 'response_code'];
+const KNOWN_ATTRS = ['forge', 'repo', 'number', 'initiator', ...RESPONSE_ATTRS];
 
 function duration(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
@@ -81,6 +83,13 @@ function whatRows(e: ServerEvent): FieldRow[] {
   return out;
 }
 
+function responseRows(attrs: Record<string, string>): FieldRow[] {
+  const out: FieldRow[] = [];
+  if (attrs.response_message) out.push(row('Message', attrs.response_message));
+  if (attrs.response_code) out.push(row('Reason code', attrs.response_code));
+  return out;
+}
+
 function targetRows(attrs: Record<string, string>): FieldRow[] {
   const out: FieldRow[] = [];
   if (attrs.forge)
@@ -116,6 +125,7 @@ export function eventSections(
   const all: Section[] = [
     { title: 'When', rows: timeRows },
     { title: 'What', rows: whatRows(e) },
+    { title: 'Response', rows: responseRows(e.attrs ?? {}) },
     { title: 'Target', rows: targetRows(e.attrs ?? {}) },
     { title: 'Who', rows: whoRows(e) },
   ];
