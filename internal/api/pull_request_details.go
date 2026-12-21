@@ -99,7 +99,7 @@ func handlePullRequestDetails(deps Deps) http.HandlerFunc {
 
 		details, serr := resolvePullRequestDetailsFor(r.Context(), deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), number, cachedOnly(r))
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}

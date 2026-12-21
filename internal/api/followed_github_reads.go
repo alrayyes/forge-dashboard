@@ -10,9 +10,9 @@ import (
 
 // serveSessionList answers a read made for a signed-in person only: never
 // cached, and never in the snapshot, the stream or the logs.
-func serveSessionList(w http.ResponseWriter, serr *statusError, body any) {
+func serveSessionList(w http.ResponseWriter, r *http.Request, serr *statusError, body any) {
 	if serr != nil {
-		serr.write(w)
+		serr.write(w, r)
 
 		return
 	}

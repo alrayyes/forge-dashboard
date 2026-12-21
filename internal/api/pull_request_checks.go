@@ -110,7 +110,7 @@ func handlePullRequestChecks(deps Deps) http.HandlerFunc {
 		}
 		checks, began, serr := readPullRequestChecks(r.Context(), deps, q.Get("forge"), q.Get("fullName"), number)
 		if serr != nil {
-			serr.write(w)
+			serr.write(w, r)
 
 			return
 		}
