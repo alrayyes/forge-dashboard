@@ -764,7 +764,7 @@ var githubWebhookEvents = []string{
 	"pull_request_review_thread",
 	"status", "check_run",
 	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run",
-	"star", "fork", "sub_issues",
+	"star", "fork", "sub_issues", "deploy_key", "member",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook
@@ -5800,44 +5800,7 @@ func (c *Client) rulesetContexts(ctx context.Context, owner, name, base string, 
 // action_required, which reads as awaiting approval: the rollup counts it as held
 // (awaitingApproval), so the panel and the pill tell one story (#1933).
 func checkStateFromRun(r *ghsdk.CheckRun) dashboard.CheckState {
-	return checkStateOf(r.GetStatus(), r.GetConclusion())
-}
-
-// checkStateOf is checkStateFromRun for a status and conclusion in the REST
-// API's lower case words, whichever API they were read from.
-func checkStateOf(status, conclusion string) dashboard.CheckState {
-	if status != "completed" {
-		// Only in_progress has a log to read. The other statuses GitHub
-		// documents (queued, waiting, pending, requested) have not started,
-		// and the rollup counts them as waiting. Any other word is one the
-		// code cannot grade, which is not a wait.
-		switch status {
-		case "in_progress":
-			return dashboard.CheckRunning
-		case "queued", "waiting", "pending", "requested":
-			return dashboard.CheckQueued
-		default:
-			return dashboard.CheckUnknown
-		}
-	}
-	switch conclusion {
-	case "success", "neutral":
-		return dashboard.CheckSuccess
-	case "skipped":
-		return dashboard.CheckSkipped
-	case "cancelled":
-		return dashboard.CheckCancelled
-	case "timed_out":
-		return dashboard.CheckTimedOut
-	case "action_required":
-		return dashboard.CheckAwaitingApproval
-	case "failure", "stale", "startup_failure":
-		return dashboard.CheckFailure
-	default:
-		// A conclusion GitHub added later: not a failure, or a pill would turn
-		// red over a word nobody has read.
-		return dashboard.CheckUnknown
-	}
+	return dashboard.CheckStateOf(r.GetStatus(), r.GetConclusion())
 }
 
 // reportedConclusion is the conclusion GitHub gave a finished check run, word

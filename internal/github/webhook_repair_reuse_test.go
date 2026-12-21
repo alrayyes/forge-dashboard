@@ -23,7 +23,7 @@ const (
 var allHookEvents = []string{
 	"check_run", "status", "pull_request_review_thread", "pull_request_review_comment",
 	"pull_request_review", "issue_comment", "issues", "pull_request", "push",
-	"release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run", "milestone", "star", "fork", "sub_issues",
+	"release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run", "milestone", "star", "fork", "sub_issues", "deploy_key", "member",
 }
 
 // fakeHooks is one repo's hooks as a forge answers them, counting the reads and

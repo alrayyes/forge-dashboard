@@ -32,6 +32,12 @@ type RepoChange struct {
 	// Counts is the star and fork counts a delivery states. Nil for any other
 	// delivery.
 	Counts *RepoCounts
+	// Access is a deploy key, a collaborator or a public repository the owner
+	// hasn't answered yet, to list under Needs you. Nil for any other delivery.
+	Access *AccessChange
+	// AccessGone is the ID of the access change a delivery undoes: a key
+	// deleted, a collaborator removed, a repository made private again.
+	AccessGone string
 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
@@ -67,7 +73,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
 	}
-	if a.announceSecretAlerts(c.Facts) {
+	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "") {
 		return false
 	}
 	if len(c.Facts) == 0 {
@@ -84,19 +90,21 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
 }
 
-// announceSecretAlerts tells subscribers that a secret alert or a vulnerability
-// report changed, and
+// announceSecretAlerts tells subscribers that a secret alert, a vulnerability
+// report or an access change (accessChanged) moved, and
 // reports whether facts say nothing else: nothing on the board holds one, so a
 // fetch would move nothing.
-func (a *Aggregator) announceSecretAlerts(facts []Fact) bool {
-	isSecret := func(f Fact) bool { return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport }
-	if !slices.ContainsFunc(facts, isSecret) {
+func (a *Aggregator) announceSecretAlerts(facts []Fact, accessChanged bool) bool {
+	isSecret := func(f Fact) bool {
+		return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport || f.Kind == FactAccessChange
+	}
+	if !accessChanged && !slices.ContainsFunc(facts, isSecret) {
 		return false
 	}
 	a.secretRevision.Add(1)
 	a.Republish()
 
-	return !slices.ContainsFunc(facts, func(f Fact) bool { return !isSecret(f) })
+	return len(facts) > 0 && !slices.ContainsFunc(facts, func(f Fact) bool { return !isSecret(f) })
 }
 
 // forget has the sources of f's forge drop what f makes stale.

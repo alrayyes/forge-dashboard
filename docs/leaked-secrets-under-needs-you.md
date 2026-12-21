@@ -29,6 +29,9 @@ appear, nor do runners of an organization or the whole instance. On
 Forgejo only the repository's owner may list runners, so for other repositories
 nothing is drawn. The dashboard never asks for a runner registration token.
 
+A new deploy key, a new collaborator or a repository made public adds a line
+after the reports. See [Review new access](review-new-access.md).
+
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is
 open.

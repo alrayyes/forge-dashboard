@@ -73,7 +73,19 @@ type webhookBody struct {
 	Ruleset *webhookRuleset `json:"repository_ruleset"`
 	// Advisory marks a repository security advisory delivery. It has no fields,
 	// so the decoder drops the report and nothing of it is kept.
-	Advisory    *struct{}   `json:"repository_advisory"`
+	Advisory *struct{} `json:"repository_advisory"`
+	// Key is a deploy key delivery's key and Member a collaborator one's. The
+	// key's material and fingerprint have no field, so the decoder drops them.
+	Key *struct {
+		ID        int64  `json:"id"`
+		Title     string `json:"title"`
+		ReadOnly  bool   `json:"read_only"`
+		CreatedAt string `json:"created_at"`
+	} `json:"key"`
+	Member *struct {
+		Login string `json:"login"`
+	} `json:"member"`
+
 	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
@@ -126,6 +138,9 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.Ruleset.addTo(&c)
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		p.addPush(&c)
+	// Access events are told apart by their body keys: the signature covers
+	// the body, not the X-GitHub-Event header, so the header can't be trusted.
+	case p.addAccess(&c):
 	case p.addItem(&c):
 	case p.addRepositoryChange(&c, body), p.addCounts(&c):
 	default:
@@ -624,6 +639,7 @@ func (p *webhookBody) addVisibility(c *dashboard.RepoChange, body []byte) bool {
 	last := &c.Facts[len(c.Facts)-1]
 	last.At = unixOf(p.Repository.UpdatedAt)
 	last.Visibility = statedVisibility(p.Action, p.Repository.Visibility)
+	p.addPublicity(c, p.Action == "publicized")
 
 	return true
 }

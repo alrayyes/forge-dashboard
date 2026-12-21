@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import {
+  type AccessChange,
   NeedsYou,
   type OfflineRunner,
   type SecretAlert,
@@ -53,16 +54,43 @@ const runner = (
   ...over,
 });
 
+const access = (
+  kind: AccessChange['kind'],
+  over: Partial<AccessChange> = {},
+): AccessChange => ({
+  id: `${kind}-1`,
+  forge: 'github',
+  fullName: 'demo-lab/portal',
+  kind,
+  at: new Date(Date.now() - 3600_000).toISOString(),
+  url: `https://forge.example/demo-lab/portal/settings/${kind}`,
+  ...over,
+});
+
 function draw(
   alerts: SecretAlert[],
   reports: VulnerabilityReport[] = [],
-  runners: OfflineRunner[] = [],
+  changes: AccessChange[] = [],
+  answer: {
+    runners?: OfflineRunner[];
+    ondismiss?: (id: string) => Promise<boolean>;
+    onundo?: (id: string) => Promise<boolean>;
+  } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
   mounted.push(
     mount(NeedsYou, {
       target: el,
-      props: { alerts, reports, runners, ago: () => '2h ago' },
+      props: {
+        alerts,
+        reports,
+        runners: [],
+        access: changes,
+        ago: () => '2h ago',
+        ondismiss: async () => true,
+        onundo: async () => true,
+        ...answer,
+      },
     }),
   );
   flushSync();
@@ -188,7 +216,7 @@ test('reports alone draw the card, and fold past three lines', async () => {
 });
 
 test('an offline runner line names it, where, and how long it has been seen offline', () => {
-  const el = draw([], [], [runner('demo-runner-1')]);
+  const el = draw([], [], [], { runners: [runner('demo-runner-1')] });
 
   const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
   expect(titles(el)).toEqual(['Runner “demo-runner-1” is offline.']);
@@ -205,7 +233,9 @@ test('an offline runner line names it, where, and how long it has been seen offl
 });
 
 test('an offline runner comes after leaked secrets and reports, and is counted', () => {
-  const el = draw([alert(1)], [report('GHSA-1')], [runner('r1')]);
+  const el = draw([alert(1)], [report('GHSA-1')], [], {
+    runners: [runner('r1')],
+  });
 
   expect(titles(el)).toEqual([
     'Leaked secret in acme/repo-1.',
@@ -217,11 +247,169 @@ test('an offline runner comes after leaked secrets and reports, and is counted',
   );
 });
 
+test('a repository made public is named, with what that means', () => {
+  const el = draw([], [], [access('public')]);
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(titles(el)).toEqual(['demo-lab/portal is now public.']);
+  expect(line).toContain('Anyone can read its code and history.');
+  expect(line).toContain('2h ago');
+});
+
+test('a deploy key shows its title and whether it can write, nothing of the key', () => {
+  const el = draw(
+    [],
+    [],
+    [
+      access('deployKey', { subject: 'build-server', canWrite: true }),
+      access('deployKey', { id: 'k2', subject: 'ci', canWrite: false }),
+    ],
+  );
+
+  const lines = [...el.querySelectorAll('li')].map((li) =>
+    li.textContent?.replace(/\s+/g, ' '),
+  );
+  expect(titles(el)[0]).toBe(
+    'New deploy key on demo-lab/portal: "build-server".',
+  );
+  expect(lines[0]).toContain('It can write to the repository.');
+  expect(lines[1]).toContain('It can only read the repository.');
+});
+
+test('a collaborator is named with the repository', () => {
+  const el = draw([], [], [access('collaborator', { subject: 'demo-friend' })]);
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(titles(el)).toEqual(['demo-friend can now access demo-lab/portal.']);
+  expect(line).toContain('Added as a collaborator.');
+});
+
+test('Open goes to the forge page, in a way a screen reader can tell apart', () => {
+  const el = draw([], [], [access('deployKey', { subject: 'build-server' })]);
+
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/demo-lab/portal/settings/deployKey',
+  );
+  expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open the deploy key page of demo-lab/portal',
+  );
+});
+
+test('access lines come after secrets and reports, and are counted', () => {
+  const el = draw([alert(1)], [report('GHSA-1')], [access('public')]);
+
+  expect(titles(el).map((t) => t?.split(' ')[0])).toEqual([
+    'Leaked',
+    'New',
+    'demo-lab/portal',
+  ]);
+  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Needs you 3',
+  );
+});
+
 test('offline runners alone draw the card', () => {
-  const el = draw([], [], [runner('r1')]);
+  const el = draw([], [], [], { runners: [runner('r1')] });
 
   expect(el.querySelector('section')).not.toBeNull();
 });
+
+test('access changes alone draw the card', () => {
+  const el = draw([], [], [access('public')]);
+
+  expect(el.querySelector('section')).not.toBeNull();
+});
+
+test('Dismiss swaps the line for a Dismissed note with Undo, and the count drops', async () => {
+  const dismissed: string[] = [];
+  const el = draw(
+    [],
+    [],
+    [
+      access('deployKey', { subject: 'build-server', canWrite: true }),
+      access('public', { id: 'p' }),
+    ],
+    {
+      ondismiss: async (id) => {
+        dismissed.push(id);
+        return true;
+      },
+    },
+  );
+
+  await page
+    .getByRole('button', { name: /Dismiss.*deploy key.*demo-lab\/portal/ })
+    .click();
+
+  expect(dismissed).toEqual(['deployKey-1']);
+  expect(el.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Dismissed: new deploy key on demo-lab/portal.',
+  );
+  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Needs you 1',
+  );
+  await expect
+    .element(page.getByRole('button', { name: /Undo/ }))
+    .toBeVisible();
+});
+
+test('Undo brings the line back', async () => {
+  const undone: string[] = [];
+  const el = draw([], [], [access('public')], {
+    onundo: async (id) => {
+      undone.push(id);
+      return true;
+    },
+  });
+  await page.getByRole('button', { name: /Dismiss/ }).click();
+
+  await page.getByRole('button', { name: /Undo/ }).click();
+
+  expect(undone).toEqual(['public-1']);
+  expect(titles(el)).toEqual(['demo-lab/portal is now public.']);
+});
+
+test('a dismissal the server refused puts the line back', async () => {
+  const el = draw([], [], [access('public')], { ondismiss: async () => false });
+
+  await page.getByRole('button', { name: /Dismiss/ }).click();
+
+  await expect
+    .poll(() => titles(el))
+    .toEqual(['demo-lab/portal is now public.']);
+});
+
+test('the access buttons are a finger-sized target on a phone', async () => {
+  await page.viewport(390, 800);
+  const el = draw([], [], [access('public')]);
+
+  for (const target of el.querySelectorAll('a, button')) {
+    expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
+
+for (const theme of ['light', 'dark'])
+  test(`access lines and the dismissed note pass axe in the ${theme} theme`, async () => {
+    document.documentElement.setAttribute('data-theme', theme);
+    draw(
+      [],
+      [],
+      [
+        access('public'),
+        access('deployKey', { subject: 'build-server', canWrite: true }),
+        access('collaborator', { subject: 'demo-friend' }),
+      ],
+    );
+    await page.getByRole('button', { name: /Dismiss.*deploy key/ }).click();
+
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
 
 for (const theme of ['light', 'dark'])
   test(`passes axe in the ${theme} theme`, async () => {
@@ -229,7 +417,8 @@ for (const theme of ['light', 'dark'])
     draw(
       [1, 2].map((n) => alert(n)),
       [report('a'), report('b', { severity: undefined })],
-      [runner('r1')],
+      [],
+      { runners: [runner('r1')] },
     );
 
     const found = await axe.run(document.body, {
