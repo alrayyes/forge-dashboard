@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.4.1](https://github.com/alrayyes/forge-dashboard/compare/v22.4.0...v22.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** bump busybox from `a46257e` to `850f8d5` ([#8123](https://github.com/alrayyes/forge-dashboard/issues/8123)) ([ec213f2](https://github.com/alrayyes/forge-dashboard/commit/ec213f277bee25c5c001db7b8bbf93043f1efdbe))
+
 ## [22.4.0](https://github.com/alrayyes/forge-dashboard/compare/v22.3.1...v22.4.0) (2026-12-20)
 
 
