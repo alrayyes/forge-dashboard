@@ -91,7 +91,7 @@ func TestServerEvents_ARequestNamesTheRepositoryItIsAbout(t *testing.T) {
 	}{
 		"in the query": {
 			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=acme/widgets&number=7",
-			want: map[string]string{"forge": "github", "repo": "acme/widgets", "number": "7"},
+			want: map[string]string{"forge": "github", "repo": "acme/widgets", "number": "7", "cached": "false"},
 		},
 		"in the body": {
 			method: http.MethodPost, path: "/api/v1/pull-requests/merge",
@@ -109,10 +109,11 @@ func TestServerEvents_ARequestNamesTheRepositoryItIsAbout(t *testing.T) {
 		},
 		"a name that isn't a repository's": {
 			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=someone@example.com/x&number=7",
+			want: map[string]string{"cached": "false"},
 		},
 		"an unknown forge is left out": {
 			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=a-secret&fullName=acme/widgets&number=7",
-			want: map[string]string{"repo": "acme/widgets", "number": "7"},
+			want: map[string]string{"repo": "acme/widgets", "number": "7", "cached": "false"},
 		},
 		"nobody signed in": {
 			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=acme/widgets&number=7",
