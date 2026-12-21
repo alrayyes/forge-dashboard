@@ -95,6 +95,15 @@ export function wireFilterBar(page: FilterBarPage) {
     resetBoth,
   );
 
+  // Anyone or Outside contributors, on both pages (#8048).
+  const syncFrom = toggles.wireSegment(
+    'from-group',
+    'from',
+    () => sharedState.shared.from,
+    (v) => setSegment(sharedState, 'shared', 'from', v),
+    resetBoth,
+  );
+
   const titleSearch = document.querySelector<HTMLInputElement>(
     '.filter-bar .col-filter[data-col="title"]',
   );
@@ -119,7 +128,11 @@ export function wireFilterBar(page: FilterBarPage) {
     pillClick: toggles.pressPill,
     pillsDrawn,
     syncAutoMerge,
-    syncRefs,
+    // Refs and From are redrawn together: both follow the saved picks.
+    syncRefs: () => {
+      syncRefs();
+      syncFrom();
+    },
     stopSlashShortcut,
   };
 }

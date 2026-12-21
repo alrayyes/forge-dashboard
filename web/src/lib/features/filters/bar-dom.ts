@@ -51,7 +51,9 @@ export function focusFilterBar(from: Element | null = null) {
 export function keepFocusInBar(focused: Element | null) {
   if (
     focused instanceof HTMLElement &&
-    focused.closest('.quick-pills, .sheet-pills, .am-group, .refs-group') &&
+    focused.closest(
+      '.quick-pills, .sheet-pills, .am-group, .refs-group, .from-group',
+    ) &&
     (focused.getClientRects().length === 0 ||
       (focused as HTMLButtonElement).disabled)
   )

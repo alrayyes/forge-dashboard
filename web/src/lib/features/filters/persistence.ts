@@ -238,6 +238,7 @@ export function readCookieState(): SharedFilterState {
     state.branches = { ...state.branches, ...parsed.branches };
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
+  dropUnknownFrom(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);
@@ -377,6 +378,12 @@ function dropUnknownAutoMerge(state: SharedFilterState): void {
   const value = state.pr.autoMerge;
   if (value !== undefined && value !== 'on' && value !== 'off')
     delete state.pr.autoMerge;
+}
+
+// The From choice is only 'outside'; anything else reads as Anyone (#8048).
+function dropUnknownFrom(state: SharedFilterState): void {
+  const value = state.shared.from;
+  if (value !== undefined && value !== 'outside') delete state.shared.from;
 }
 
 // The refs choice is only 'yes' or 'no'. The closing-link choice that used to
@@ -1027,6 +1034,7 @@ export function applyServerState(
   applyServerBranches(state, got.branches);
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
+  dropUnknownFrom(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);

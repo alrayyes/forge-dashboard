@@ -3,6 +3,7 @@
 // row chips and the row actions read it as well as the filter bar (#5182).
 
 import type { FilterableItem } from './filterable-item.js';
+import { outsideContributor } from './outside-contributor.js';
 
 // Whether a row shows the Blocked chip. Not while CI is pending (#418: the
 // forge reports blocked until checks finish) and not while it is failing
@@ -108,6 +109,17 @@ export function matchesRefs(
     : (item.linkedPullRequests?.length ?? 0) +
       (item.referencedByPullRequests?.length ?? 0);
   return value === 'yes' ? linked > 0 : linked === 0;
+}
+
+// The From choice: 'outside' keeps what a row marks as an outside contributor's
+// (#8048), so the filter and the chip cannot disagree. Any other pick keeps
+// everything.
+export function matchesFrom(
+  item: FilterableItem,
+  value: string | undefined,
+): boolean {
+  if (value !== 'outside') return true;
+  return outsideContributor(item) !== null;
 }
 
 // How each refs choice reads, on its button and in the active-filter chip.

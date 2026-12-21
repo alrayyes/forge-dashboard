@@ -4,6 +4,7 @@
 import type { FilterableItem } from '../../data/filterable-item.js';
 import {
   matchesAutoMerge,
+  matchesFrom,
   matchesQuickFilter,
   matchesRefs,
 } from '../../data/row-matching.js';
@@ -89,6 +90,8 @@ function sharedFailures(
   if (olderThan(item.updatedAt, shared.updated)) failing.push('updated');
   // Any of the picked labels (shared.label holds one or several).
   if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  // Outside contributors only (#8048); both pages have it.
+  if (!matchesFrom(item, shared.from)) failing.push('from');
   return failing;
 }
 
@@ -139,6 +142,7 @@ export type PoolKey =
   | 'label'
   | 'milestone'
   | 'forge'
+  | 'from'
   | 'created'
   | 'updated';
 

@@ -19,10 +19,12 @@ import {
   forgeFilterOffered,
   forgeScope,
   matchesFilters,
+  matchesFrom,
   matchesQuickFilter,
   matchesRefs,
   offerAutoMerge,
   offerDrafts,
+  offerFrom,
   offerPills,
   offerRefs,
   optionPool,
@@ -1092,5 +1094,47 @@ describe('pillCount', () => {
     expect(pillCount(pool, 'passing')).toBe(2);
     expect(pillCount(pool, 'failing')).toBe(1);
     expect(pillCount(pool, 'running')).toBe(0);
+  });
+});
+
+describe('the From filter', () => {
+  const mine = choiceItem({ authorIsMe: true });
+  const stranger = choiceItem({ authorIsMe: false });
+  const first = choiceItem({ authorIsMe: false, firstContribution: true });
+  const bot = choiceItem({ authorIsMe: false, authorIsBot: true });
+  const unknown = choiceItem({});
+
+  test('outside keeps what a row marks as an outside contributor', () => {
+    expect(matchesFrom(stranger, 'outside')).toBe(true);
+    expect(matchesFrom(first, 'outside')).toBe(true);
+    expect(matchesFrom(mine, 'outside')).toBe(false);
+    expect(matchesFrom(bot, 'outside')).toBe(false);
+    expect(matchesFrom(unknown, 'outside')).toBe(false);
+  });
+
+  test('no pick, or one it does not know, keeps everything', () => {
+    expect(matchesFrom(mine, undefined)).toBe(true);
+    expect(matchesFrom(mine, '')).toBe(true);
+    expect(matchesFrom(mine, 'bogus')).toBe(true);
+  });
+
+  test('it narrows both pages and names itself when it hides a row', () => {
+    expect(failingFilters(mine, true, { from: 'outside' }, {})).toEqual([
+      'from',
+    ]);
+    expect(failingFilters(mine, false, { from: 'outside' }, {})).toEqual([
+      'from',
+    ]);
+    expect(failingFilters(stranger, true, { from: 'outside' }, {})).toEqual([]);
+  });
+
+  test('the choices count what the other filters leave', () => {
+    const { group, buttons } = fakeSegment('from', ['any', 'outside']);
+    offerFrom([group], [mine, bot], '');
+    expect(dimmed(buttons.outside)).toBe(true);
+    offerFrom([group], [mine, stranger], '');
+    expect(dimmed(buttons.outside)).toBe(false);
+    offerFrom([group], [mine], 'outside');
+    expect(dimmed(buttons.outside)).toBe(false);
   });
 });
