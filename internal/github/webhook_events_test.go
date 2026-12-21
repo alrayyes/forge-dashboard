@@ -103,6 +103,10 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		unarchived   = "translated repository,unarchived"
 	)
 	want := map[string]string{
+		"issue_dependencies.blocked_by_added":   milestoned,
+		"issue_dependencies.blocked_by_removed": milestoned,
+		"issue_dependencies.blocking_added":     milestoned,
+		"issue_dependencies.blocking_removed":   milestoned,
 		"sub_issues.parent_issue_added":         milestoned,
 		"sub_issues.parent_issue_removed":       milestoned,
 		"sub_issues.sub_issue_added":            milestoned,
@@ -376,6 +380,16 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 		require.NotNil(t, d.Installation)
 		assert.Equal(t, dashboard.InstallationUnchanged, d.Installation.Kind)
 	})
+}
+
+// A hook made before blockers were read lacks the event, so it is repaired.
+func TestAHookWithoutTheIssueDependenciesEventIsIncomplete(t *testing.T) {
+	t.Parallel()
+
+	require.Contains(t, githubWebhookEvents, "issue_dependencies")
+	before := slices.DeleteFunc(slices.Clone(githubWebhookEvents), func(e string) bool { return e == "issue_dependencies" })
+
+	assert.False(t, dashboard.WebhookCoversEvents(before, githubWebhookEvents))
 }
 
 // A hook made before sub-issues were read lacks the event, so it is repaired.

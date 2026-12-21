@@ -1156,6 +1156,17 @@ html:has(section.board) {
   text-decoration: underline;
 }
 
+/* "N hidden" in a list header: plain text at 0, a link above it (#5896). */
+.hidden-count {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.hidden-count a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .group-select {
   font-family: inherit;
   border-radius: 6px;
@@ -2383,10 +2394,6 @@ select.col-filter {
   gap: 8px 12px;
   min-width: 0;
 }
-/* With no filter on, a desktop bar has nothing to show here: no empty row. */
-.result-bar:has(> .clear-filters[hidden]) {
-  display: contents;
-}
 /* The count is a result total: the number is the one thing a person scans for
    (#3867), so it takes the main ink at 1.25rem semibold and the words around
    it stay at sentence size in the secondary ink. */
@@ -2410,8 +2417,7 @@ select.col-filter {
   color: #0b4f56;
   background: #d8f3f6;
 }
-.result-tag[hidden],
-.result-bar .clear-filters[hidden] {
+.result-tag[hidden] {
   display: none;
 }
 @media (prefers-color-scheme: dark) {
@@ -5524,10 +5530,6 @@ button.pipeline-check-link:disabled {
     width: 44px;
     height: 44px;
     right: 0;
-  }
-  /* The Filters button lives in the result bar, so the bar stays a box here. */
-  .result-bar:has(> .clear-filters[hidden]) {
-    display: flex;
   }
   .filters-trigger {
     display: inline-flex;

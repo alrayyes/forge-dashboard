@@ -1,5 +1,15 @@
 # Changelog
 
+## [23.10.0](https://github.com/alrayyes/forge-dashboard/compare/v23.9.0...v23.10.0) (2026-12-21)
+
+
+### Features
+
+* show what blocks an issue on its row ([#8210](https://github.com/alrayyes/forge-dashboard/issues/8210)) ([6810730](https://github.com/alrayyes/forge-dashboard/commit/6810730115bfc0ce888192d2284b5201b02138e2))
+* **web:** always draw Clear filters, disabled when nothing is set ([#8215](https://github.com/alrayyes/forge-dashboard/issues/8215)) ([2acc215](https://github.com/alrayyes/forge-dashboard/commit/2acc2153502f6e71747840e5e8e14663d3f4c49c))
+* **web:** always show the Releases link in the navigation ([#8212](https://github.com/alrayyes/forge-dashboard/issues/8212)) ([ae89b5b](https://github.com/alrayyes/forge-dashboard/commit/ae89b5bb4e21d6ce391766d2cc2f1a638afca62b))
+* **web:** list leaked secrets first in a renamed Security alerts dialog ([#8211](https://github.com/alrayyes/forge-dashboard/issues/8211)) ([90b9f5a](https://github.com/alrayyes/forge-dashboard/commit/90b9f5ab9acbf777fa4dec084b6d5efc386cdd19))
+
 ## [23.9.0](https://github.com/alrayyes/forge-dashboard/compare/v23.8.0...v23.9.0) (2026-12-21)
 
 

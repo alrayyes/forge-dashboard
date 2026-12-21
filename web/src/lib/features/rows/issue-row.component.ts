@@ -1,5 +1,6 @@
 import { flushSync, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { domSafeId } from '#lib/data/pull-key.js';
 import {
   type LinkedPullRequest,
@@ -387,4 +388,141 @@ test('my own issue carries no mark', () => {
   const { row } = draw({ item: { ...item, authorIsMe: true } });
 
   expect(row.querySelector('.attr-chip.outside')).toBeNull();
+});
+
+test('an issue with an open blocker names it, after the sub-issue chip', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      subIssues: { done: 1, total: 2 },
+      blockedBy: { open: 1, blockers: [{ repo: item.repo, number: 46 }] },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.blocked-by');
+
+  expect(chip?.textContent?.trim()).toBe('Blocked by #46');
+  expect(chip?.previousElementSibling?.classList.contains('sub-issues')).toBe(
+    true,
+  );
+});
+
+test('a blocker in another repository is named in full, the rest counted', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      blockedBy: {
+        open: 3,
+        blockers: [{ repo: 'demo-owner/other', number: 9 }],
+      },
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.blocked-by')?.textContent?.trim()).toBe(
+    'Blocked by demo-owner/other#9 and 2 more',
+  );
+});
+
+test('an issue nothing blocks draws no blocked chip', () => {
+  const { row } = draw();
+
+  expect(row.querySelector('.attr-chip.blocked-by')).toBeNull();
+});
+
+test('a long cross-repository blocker wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      blockedBy: {
+        open: 3,
+        blockers: [
+          { repo: 'demo-owner/a-very-long-repository-name', number: 9 },
+        ],
+      },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.blocked-by');
+  const box = chip?.getBoundingClientRect();
+
+  expect(chip?.textContent?.trim()).toBe(
+    'Blocked by demo-owner/a-very-long-repository-name#9 and 2 more',
+  );
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(box?.right).toBeLessThanOrEqual(390);
+});
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 3600_000 - 60_000).toISOString();
+
+test("an outside contributor's issue nobody answered says how long it has waited", () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(3),
+    },
+  });
+
+  expect(
+    row
+      .querySelector('.attr-chip.outside')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim(),
+  ).toBe('Outside contributor · no reply for 3 days');
+});
+
+test('one day is said in the singular', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(1),
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.outside')?.textContent).toContain(
+    'no reply for 1 day',
+  );
+  expect(row.querySelector('.attr-chip.outside')?.textContent).not.toContain(
+    '1 days',
+  );
+});
+
+test('an issue I replied to last says nothing of waiting', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 4,
+      createdAt: daysAgo(30),
+      lastCommentAt: daysAgo(5),
+      lastCommentIsMe: true,
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.outside')?.textContent?.trim()).toBe(
+    'Outside contributor',
+  );
+});
+
+test('the wait wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(12),
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.outside');
+  const box = chip?.getBoundingClientRect();
+
+  expect(chip?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Outside contributor · no reply for 12 days',
+  );
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(box?.right).toBeLessThanOrEqual(390);
 });

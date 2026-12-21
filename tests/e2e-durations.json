@@ -177,6 +177,7 @@
   "main-branch-advisories.spec.ts": 12.61,
   "main-branch-pill-layout.spec.ts": 6.53,
   "main-branch-release-link.spec.ts": 9.061,
+  "main-branch-secrets-dialog.spec.ts": 2.5,
   "main-branch-snapshot-runs.spec.ts": 4.41,
   "main-branches-advisory-filter.spec.ts": 4.903,
   "main-branches-choices.spec.ts": 4.276,

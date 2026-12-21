@@ -19,6 +19,12 @@ it's a runtime or development dependency and a direct or transitive one, the
 file that pulled it in, and how long ago it opened. The **Severity** pills ahead
 of the list narrow it, and a level with none open has no pill.
 
+## Leaked secrets
+
+A leaked secret joins the pill ("1 leaked secret, 3 advisories"), and the
+dialog, titled **Security alerts**, lists it first. The secret is never shown.
+See [Leaked secrets](leaked-secrets-under-needs-you.md).
+
 ## One advisory
 
 Pick a row to read its detail:
@@ -29,7 +35,7 @@ Pick a row to read its detail:
   probability (EPSS) when GitHub states one;
 - the description and the references.
 
-**Back to advisories** returns to the same list, scroll position and row.
+**Back to alerts** returns to the same list, scroll position and row.
 **Open on GitHub** goes to the alert. Escape or the close button closes the
 dialog and puts focus back on the pill.
 

@@ -107,8 +107,12 @@ export type IssueItem = FilterableItem &
       | 'authorIsBot'
       | 'authorIsMe'
       | 'firstContribution'
+      | 'commentCount'
+      | 'lastCommentAt'
+      | 'lastCommentIsMe'
       | 'dueOn'
       | 'subIssues'
+      | 'blockedBy'
     >
   > &
   Retyped<

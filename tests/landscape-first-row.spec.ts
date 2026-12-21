@@ -310,7 +310,9 @@ const EXPECTED: Record<
     // Two pixels taller again for the result bar's row (#4288).
     // Taller since every pill group is drawn and they wrap (#6171).
     // Shorter by the count and sort row, now in the list header (#5896).
-    filterBar: 242,
+    // A row taller for Clear filters, drawn disabled when nothing is set
+    // (#6171).
+    filterBar: 281,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -325,6 +327,8 @@ const EXPECTED: Record<
     // A row taller for the From segment (#8048): the last row already holds
     // Auto-merge, the title search, two dropdowns and Refs issue, which leave
     // no room for it at this width, so it wraps to a row of its own.
-    filterBar: 180,
+    // A row taller for Clear filters, drawn disabled when nothing is set
+    // (#6171).
+    filterBar: 219,
   },
 };

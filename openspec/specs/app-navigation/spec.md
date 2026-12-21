@@ -12,11 +12,12 @@ tab bar.
 ### Requirement: Mobile bottom tab bar
 
 On a narrow viewport, the signed-in shell SHALL provide a bottom tab bar
-giving one-tap access to Branches, Pull requests, Bots and Releases (each
-only with content), and a More sheet holding Issues (when Releases has the
-bar slot), Insights, Help and Settings, so primary navigation never wraps or
-crowds the header. With no releases, Issues keeps the bar slot Releases would
-take. From 820px wide the header carries a help icon beside Settings
+giving one-tap access to Branches, Pull requests, Bots (only with content)
+and Releases, and a More sheet holding Releases or Issues (whichever is off the
+bar), Insights, Help and Settings, so primary navigation never wraps or
+crowds the header. Releases has the bar slot while something is waiting or it is
+the current page. Otherwise Issues keeps the slot and Releases is the first row
+of the sheet. From 820px wide the header carries a help icon beside Settings
 instead. Narrower screens have the footer link, and a phone the More sheet's
 Help row. Every page's footer links to Help beside Disclaimer and Privacy.
 
@@ -25,14 +26,37 @@ Help row. Every page's footer links to Help beside Disclaimer and Privacy.
 - **WHEN** a signed-in user views any `(app)` page at a viewport narrow
   enough to trigger the mobile layout
 - **THEN** a bottom tab bar with Branches, Pull requests, Bots, Releases and
-  More is visible (Issues in place of Releases when there are none), and the
+  More is visible (Issues in place of Releases when none is waiting), and the
   header no longer wraps its nav links onto a second line
 
 #### Scenario: Releases takes the Issues slot
 
-- **WHEN** the account has releases
+- **WHEN** a release is waiting
 - **THEN** the bar shows Releases and More, the More sheet lists Issues, and
   the bar never has more than five tabs
+
+#### Scenario: Nothing is waiting
+
+- **WHEN** no release is waiting and the page is not Releases
+- **THEN** Issues keeps the bar slot, the More sheet lists Releases first, and
+  the bar never has more than five tabs
+
+#### Scenario: Releases stays on the bar while it is the page
+
+- **WHEN** no release is waiting and the current page is Releases
+- **THEN** the bar shows Releases, the More sheet lists Issues, and the bar
+  never has more than five tabs
+
+### Requirement: Releases link always shown
+
+Once the navigation counts are known, the header SHALL show the Releases link
+with no number when nothing is waiting. It SHALL NOT show it while the counts
+are unknown, unless Releases is the current page.
+
+#### Scenario: Nothing waiting
+
+- **WHEN** the counts are known and no release is waiting
+- **THEN** the header shows Releases with no number
 
 ### Requirement: Current page indication
 

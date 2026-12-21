@@ -9,7 +9,7 @@ slower path.
 | A pull request opens, closes or changes labels    | Pull requests                                      | Pull Request                                       |
 | An issue opens or closes                          | Issues                                             | Issue                                              |
 | A milestone changes                               | Milestones                                         | none: waits for the next poll                      |
-| A sub-issue is added or removed                   | Sub-issues                                         | none: Forgejo has no sub-issues                    |
+| A sub-issue or blocker is added or removed        | Sub-issues, Issue dependencies                     | none                                               |
 | A comment on an issue or pull request             | Issue comments                                     | Issue Comment, Pull Request Comment                |
 | A review, or a comment on a diff                  | Pull request reviews, Pull request review comments | Pull Request Review Approved, Rejected and Comment |
 | A review thread resolved or reopened              | Pull request review threads                        | not tracked                                        |

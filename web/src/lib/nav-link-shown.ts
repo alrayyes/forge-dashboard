@@ -11,3 +11,13 @@ export function navLinkShown(
 ): boolean {
   return (count !== null && count.total !== 0) || onItsPage;
 }
+
+// Releases stays once its count is known, at zero too (#8066): it is where
+// what has shipped is read, so it is not only for what is waiting. A count that
+// is not known yet still keeps it out, as for the others (#4276).
+export function releasesLinkShown(
+  count: NavCount | null,
+  onItsPage: boolean,
+): boolean {
+  return count !== null || onItsPage;
+}

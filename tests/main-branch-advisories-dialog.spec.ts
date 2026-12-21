@@ -241,7 +241,7 @@ test.describe('Branches page advisories dialog', () => {
     await page.locator('[data-number="3"]').click();
     const back = page.getByTestId('advisory-back');
     await expect(back).toBeFocused();
-    await expect(back).toHaveAccessibleName('Back to advisories');
+    await expect(back).toHaveAccessibleName('Back to alerts');
     const detail = page.getByTestId('advisory-detail');
     await expect(detail).toContainText('pkg-3');
     await expect(detail).toContainText('< 2.0.0');
