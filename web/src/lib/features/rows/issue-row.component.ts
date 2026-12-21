@@ -1,5 +1,6 @@
 import { flushSync, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { domSafeId } from '#lib/data/pull-key.js';
 import {
   type LinkedPullRequest,
@@ -387,4 +388,65 @@ test('my own issue carries no mark', () => {
   const { row } = draw({ item: { ...item, authorIsMe: true } });
 
   expect(row.querySelector('.attr-chip.outside')).toBeNull();
+});
+
+test('an issue with an open blocker names it, after the sub-issue chip', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      subIssues: { done: 1, total: 2 },
+      blockedBy: { open: 1, blockers: [{ repo: item.repo, number: 46 }] },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.blocked-by');
+
+  expect(chip?.textContent?.trim()).toBe('Blocked by #46');
+  expect(chip?.previousElementSibling?.classList.contains('sub-issues')).toBe(
+    true,
+  );
+});
+
+test('a blocker in another repository is named in full, the rest counted', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      blockedBy: {
+        open: 3,
+        blockers: [{ repo: 'demo-owner/other', number: 9 }],
+      },
+    },
+  });
+
+  expect(row.querySelector('.attr-chip.blocked-by')?.textContent?.trim()).toBe(
+    'Blocked by demo-owner/other#9 and 2 more',
+  );
+});
+
+test('an issue nothing blocks draws no blocked chip', () => {
+  const { row } = draw();
+
+  expect(row.querySelector('.attr-chip.blocked-by')).toBeNull();
+});
+
+test('a long cross-repository blocker wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      blockedBy: {
+        open: 3,
+        blockers: [
+          { repo: 'demo-owner/a-very-long-repository-name', number: 9 },
+        ],
+      },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.blocked-by');
+  const box = chip?.getBoundingClientRect();
+
+  expect(chip?.textContent?.trim()).toBe(
+    'Blocked by demo-owner/a-very-long-repository-name#9 and 2 more',
+  );
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(box?.right).toBeLessThanOrEqual(390);
 });

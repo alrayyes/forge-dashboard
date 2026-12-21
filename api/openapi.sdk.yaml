@@ -7316,6 +7316,8 @@ components:
           format: date
         subIssues:
           $ref: "#/components/schemas/SubIssueProgress"
+        blockedBy:
+          $ref: "#/components/schemas/BlockedBy"
         createdAt:
           type: string
           format: date-time
@@ -10144,6 +10146,8 @@ components:
           examples: ["2026-12-24"]
         subIssues:
           $ref: "#/components/schemas/SubIssueProgress"
+        blockedBy:
+          $ref: "#/components/schemas/BlockedBy"
         createdAt:
           type: string
           format: date-time
@@ -10167,6 +10171,40 @@ components:
           type: integer
           minimum: 1
           examples: [7]
+    BlockedBy:
+      type: object
+      description: |
+        What still blocks an issue. Left out for an issue nothing open blocks,
+        and for a forge without issue dependencies (Forgejo, for now). A
+        blocker that is closed doesn't count. It comes with the issue list, so
+        it costs the forge no request per issue.
+      required: [open]
+      properties:
+        open:
+          type: integer
+          minimum: 1
+          description: Blockers still open, listed or not.
+          examples: [2]
+        blockers:
+          type: array
+          description: |
+            The first open blockers the forge named, at most three. Fewer than
+            `open` when there are more, or when a closed blocker came first, so
+            a client says "and 1 more" from the difference.
+          items:
+            $ref: "#/components/schemas/Blocker"
+    Blocker:
+      type: object
+      description: One issue that blocks another, in any repository.
+      required: [repo, number]
+      properties:
+        repo:
+          type: string
+          description: The blocker's repository, as `owner/name`.
+          examples: ["alrayyes/forge-dashboard"]
+        number:
+          type: integer
+          examples: [46]
     Milestone:
       type: object
       required: [number, title, state, dueOn, openCount, closedCount, url]
