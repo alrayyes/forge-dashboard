@@ -371,6 +371,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'failing-push-mirrors-under-needs-you',
+    title: 'Failing push mirrors under Needs you',
+    description: 'Spot a Forgejo push mirror that fails, and sync it now.',
+    group: 'understand',
+  },
+  {
     slug: 'review-new-access',
     title: 'Review new access',
     description:

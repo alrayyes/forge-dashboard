@@ -7,6 +7,12 @@ export {
 } from './access-changes.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
+export {
+  createPushMirrors,
+  type PushMirror,
+  type PushMirrorSyncResult,
+  syncPushMirrors,
+} from './push-mirrors.js';
 export { createSecretAlerts, type SecretAlert } from './secret-alerts.js';
 export {
   createVulnerabilityReports,

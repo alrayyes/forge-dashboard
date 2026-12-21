@@ -934,6 +934,29 @@ func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID
 	return canceler.CancelRun(ctx, owner, name, runID) //nolint:wrapcheck // see above
 }
 
+// ReadPushMirrors implements PushMirrorReader at the Source level. A client
+// with no push mirrors to read (GitHub's has none) has nothing to draw, which
+// is ErrMirrorsUnavailable.
+func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string) ([]PushMirrorState, error) {
+	reader, ok := s.client.(PushMirrorReader)
+	if !ok {
+		return nil, ErrMirrorsUnavailable
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
+}
+
+// SyncPushMirrors implements PushMirrorSyncer at the Source level.
+func (s *GenericSource) SyncPushMirrors(ctx context.Context, owner, name string) error {
+	syncer, ok := s.client.(PushMirrorSyncer)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't sync push mirrors: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return syncer.SyncPushMirrors(ctx, owner, name) //nolint:wrapcheck // the caller reads the sentinel
+}
+
 // FetchRepo implements RepoRefresher: the same per-repo calls Fetch
 // already makes for every tracked repo, but for just the one a caller
 // (a webhook delivery) already knows the identity of — no ListRepos
