@@ -43,6 +43,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 		ctx, patternSlot := withRoutePattern(ctx)
 		ctx, ownEventSlot := withOwnEventSlot(ctx)
 		ctx, subjectSlot := withRequestSubjectSlot(ctx)
+		ctx, probeMissSlot := withProbeMissSlot(ctx)
 		r = r.WithContext(ctx)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -54,6 +55,9 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 
 		duration := time.Since(start)
 		level := accessLogLevel(r.URL.Path, rec.status, drain.active())
+		if *probeMissSlot && rec.status == http.StatusNotFound {
+			level = slog.LevelInfo
+		}
 
 		attrs := []any{
 			"method", r.Method,

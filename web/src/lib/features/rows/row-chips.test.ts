@@ -60,7 +60,11 @@ describe('the CI pill', () => {
   });
 
   test('reads the open dialog list over the snapshot', () => {
-    const fold = { ci: 'failure', awaiting: false } as never;
+    const fold = {
+      ci: 'failure',
+      awaiting: false,
+      counts: { failed: 1 },
+    } as never;
     const c = chips({
       pipelineLive: () => ({ key: prKey(pr()), fold }),
     });

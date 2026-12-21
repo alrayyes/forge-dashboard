@@ -142,6 +142,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # web/src names no forge outside the listed exceptions
+bun run lint:effective-ci  # a pull request's CI is read through effective-ci.ts only
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run lint:dead          # Knip: unused files, exports and dependencies in web/
 bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
@@ -808,6 +809,13 @@ left it, over the next one's page. The shared setup of the plain component tests
   fails on `github`, `forgejo`, `gitea`, `GH` or `FJ` anywhere in `web/src`:
   code, strings, markup and CSS. Comments aren't read. Each exception is a path
   or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
+- A pull request's CI has one home: `web/src/lib/effective-ci.ts` combines the
+  snapshot with the live fold of its jobs, and the row's pill and the menu
+  counts read that. Code elsewhere doesn't read `ci`, `checks`, `failingCi` or
+  `queuedOnly` off a pull request item. `bun run lint:effective-ci` fails on
+  it, and the files not yet moved are listed in
+  `scripts/effective-ci-allowlist.ts`, a list that only shrinks. The rule is
+  in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
   count at the merge base with the base branch. It is a ratchet, not a cap: the

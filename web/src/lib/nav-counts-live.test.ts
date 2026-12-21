@@ -254,4 +254,25 @@ describe('a queued job beside one that waits for something else', () => {
       ).toBe(counts);
     });
   }
+
+  test('a fold kept over an older snapshot is not counted, as the row ignores it', () => {
+    const kept = fold('pending');
+    kept.snapshot = 'pending|null';
+
+    const before = nav();
+    const after = applyLiveCi(before, [pr(1), pr(2)], live([1, kept]));
+
+    expect(after).toBe(before);
+  });
+
+  test('a fold kept over the current snapshot is counted', () => {
+    const kept = fold('pending');
+    kept.snapshot = 'success|null';
+
+    const after = applyLiveCi(nav(), [pr(1), pr(2)], live([1, kept]));
+
+    expect(after?.pullRequests).toEqual(
+      page({ total: 2, passed: 1, running: 1 }),
+    );
+  });
 });

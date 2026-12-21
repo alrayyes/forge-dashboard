@@ -31,6 +31,8 @@ func readDetails[T any](
 	if cachedOnly {
 		kept, readAt, ok := keptDetails(ctx, deps, ref, freshness)
 		if !ok {
+			markProbeMiss(ctx)
+
 			return zero, &statusError{status: http.StatusNotFound, message: "nothing was read for this before"}
 		}
 		freshness(&kept).Current = vouchedFor(deps.Service, ref, readAt)

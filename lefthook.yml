@@ -421,6 +421,13 @@ pre-push:
               - "scripts/check-forge-names.ts"
             run: bun run lint:forges
 
+          - name: effective CI
+            glob:
+              - "web/**"
+              - "scripts/check-effective-ci*.ts"
+              - "scripts/effective-ci-allowlist.ts"
+            run: bun run lint:effective-ci
+
           - name: dashboard size
             glob:
               - "web/src/lib/Dashboard.svelte"

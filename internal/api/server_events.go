@@ -73,6 +73,25 @@ func markOwnEvent(ctx context.Context) {
 	}
 }
 
+type probeMissKey struct{}
+
+// withProbeMissSlot returns a context carrying a slot a handler sets with
+// markProbeMiss, read back the way the own-event slot is.
+func withProbeMissSlot(ctx context.Context) (context.Context, *bool) {
+	slot := new(bool)
+
+	return context.WithValue(ctx, probeMissKey{}, slot), slot
+}
+
+// markProbeMiss says a 404 answered a cached probe: the dialog asked for what
+// is kept, nothing was, and it goes on to read live. That's expected, not a
+// failure (#8117).
+func markProbeMiss(ctx context.Context) {
+	if slot, ok := ctx.Value(probeMissKey{}).(*bool); ok {
+		*slot = true
+	}
+}
+
 // unmatchedRoute is the subject of a request no route answered, such as a
 // page or an unknown path. The raw path never goes in.
 const unmatchedRoute = "unmatched"
