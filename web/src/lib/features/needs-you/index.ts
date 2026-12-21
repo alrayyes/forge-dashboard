@@ -13,7 +13,12 @@ export {
   type PushMirrorSyncResult,
   syncPushMirrors,
 } from './push-mirrors.js';
-export { createSecretAlerts, type SecretAlert } from './secret-alerts.js';
+export {
+  createSecretAlerts,
+  type SecretAlert,
+  secretPillText,
+  secretsOf,
+} from './secret-alerts.js';
 export {
   createVulnerabilityReports,
   type VulnerabilityReport,

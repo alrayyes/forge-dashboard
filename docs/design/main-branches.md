@@ -326,8 +326,17 @@ run was found.
 
 ## Advisories dialog
 
-The advisories pill on a GitHub row opens a dialog with that repository's open
-Dependabot alerts. It lists them with the worst first (critical, high, medium,
+The advisories pill on a GitHub row opens a dialog, titled **Security alerts**,
+with that repository's open Dependabot alerts. A repository with an open leaked
+secret gets one pill for the row, for example "1 leaked secret, 3 advisories,
+critical", and the dialog opens with a secrets section above the advisories.
+Each secret has a solid **Leaked secret** badge with a key, so the urgency is
+never only a colour, then its type, whether it still works, what to do (revoke
+it where it was issued, then close the alert) and an **Open** link to the alert.
+The secret is never shown. The secrets come from the page's own list, which
+the dialog follows while it is open, so a repository with only a secret makes no
+advisory read and shows no loading or failure text. The advisories list
+them with the worst first (critical, high, medium,
 low, then the newest first). Each row shows the severity word, the title, the
 package and its ecosystem, whether it is a runtime or development dependency
 and a direct or transitive one, the file that pulled it in, and how long ago it
@@ -339,7 +348,7 @@ Picking a row shows its detail: the GHSA and CVE ids, the package, the file,
 when it opened, the vulnerable and patched versions, the severity score with its
 CVSS vector, the weaknesses, the exploit probability (EPSS) when GitHub states
 one, the description rendered as Markdown, and the references. Only references
-with a web address are links. **Back to advisories** is the first control in the
+with a web address are links. **Back to alerts** is the first control in the
 detail, and it returns to the same list: the same filter, the same scroll
 position, and focus on the row that was opened. Escape and the close button
 close the whole dialog and give focus back to the pill. The title, the

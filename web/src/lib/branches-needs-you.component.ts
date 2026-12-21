@@ -211,3 +211,19 @@ test('a failing push mirror alone is above the branches, and nothing says all is
     .not.toBeNull();
   expect(page.getByTestId('all-green').query()).toBeNull();
 });
+
+test('a repository with a leaked secret gets one pill that opens the security alerts', async () => {
+  await render(Branches);
+
+  const pill = page.getByTestId('main-branch-secrets');
+  await expect.element(pill).toBeVisible();
+  await expect
+    .poll(() => pill.element().textContent?.trim())
+    .toBe('1 leaked secret');
+
+  await pill.click();
+  await expect
+    .element(page.getByRole('heading', { name: 'Security alerts' }))
+    .toBeVisible();
+  await expect.element(page.getByTestId('secret-alert-row')).toBeVisible();
+});

@@ -174,6 +174,8 @@
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
+    secretPillText,
+    secretsOf,
     createVulnerabilityReports,
     NeedsYou,
     type AccessChange,
@@ -245,7 +247,8 @@
   // An open advisories dialog follows the rows on the board (#6992).
   $effect(() => {
     const rows = data?.branches ?? [];
-    untrack(() => advisories?.follow(rows));
+    const alerts = secretAlerts;
+    untrack(() => advisories?.follow(rows, alerts));
   });
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
@@ -2069,6 +2072,7 @@
         <ul class="mb-list" aria-label="Default branches">
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
+            {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
             {@const model = branchRowModel(b)}
             <li
               class="mb-row"
@@ -2183,7 +2187,34 @@
                       </InfoButton>
                     {/if}
                   {/if}
-                  {#if adv}
+                  {#if leaked.length > 0}
+                    <!-- One pill for the row: the leaked secrets first, then
+                      the advisories. The words carry it, not the colour. -->
+                    <button
+                      type="button"
+                      class="mb-advisory"
+                      data-tone="critical"
+                      data-testid="main-branch-secrets"
+                      aria-haspopup="dialog"
+                      aria-label="{secretPillText(
+                        leaked.length,
+                        adv?.text,
+                      )} (opens the security alerts)"
+                      onclick={(e) => {
+                        advisories?.open({
+                          forge: b.forge,
+                          fullName: b.fullName,
+                          branch: b.branch,
+                          advisories: b.advisories,
+                          secrets: leaked,
+                          opener: e.currentTarget,
+                          onClose: leftList.bind(null, e.currentTarget),
+                        });
+                      }}
+                    >
+                      {secretPillText(leaked.length, adv?.text)}
+                    </button>
+                  {:else if adv}
                     <!-- Severity is the word beside the count; the colour
                       only echoes it. -->
                     {#if advisoryPillOpensDialog(b.forge, adv)}
@@ -2209,6 +2240,7 @@
                             branch: b.branch,
                             advisories: b.advisories,
                             warm: advisoriesReadInFlight(b),
+                            secrets: leaked,
                             opener: e.currentTarget,
                             onClose: leftList.bind(null, e.currentTarget),
                           });

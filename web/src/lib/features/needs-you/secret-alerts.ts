@@ -5,6 +5,13 @@ import type { Schema } from '#lib/data/api.js';
 
 export type SecretAlert = Schema<'SecretAlert'>;
 
+// What a leaked secret's validity means for the person reading it.
+export const SECRET_WORKS = {
+  active: 'It still works.',
+  inactive: 'It no longer works.',
+  unknown: "We couldn't check if it still works.",
+} as const;
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 // Returns a read that hands the list to onRead. A read that fails leaves what
@@ -30,4 +37,21 @@ export function createSecretAlerts(
       // The page's own read says when the server can't be reached.
     }
   };
+}
+
+// The open alerts of one repository.
+export function secretsOf(
+  alerts: readonly SecretAlert[],
+  forge: string,
+  fullName: string,
+): SecretAlert[] {
+  return alerts.filter((a) => a.forge === forge && a.fullName === fullName);
+}
+
+// The row's one pill: the secrets first, then whatever the advisories pill
+// says, so a repository with both gets one pill, not two. The words carry the
+// urgency, never only a colour.
+export function secretPillText(count: number, advisories?: string): string {
+  const own = `${count} leaked ${count === 1 ? 'secret' : 'secrets'}`;
+  return advisories ? `${own}, ${advisories}` : own;
 }

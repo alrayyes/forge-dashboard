@@ -316,6 +316,7 @@ const singleUserSpecs = [
   '**/main-branch-release-link.spec.ts',
   '**/main-branch-advisories.spec.ts',
   '**/main-branch-advisories-dialog.spec.ts',
+  '**/main-branch-secrets-dialog.spec.ts',
   '**/advisories-dialog-cached-list.spec.ts',
   '**/pill-prefetch.spec.ts',
   '**/main-branch-advisories-forgejo-dialog.spec.ts',
