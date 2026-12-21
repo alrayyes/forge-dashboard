@@ -126,7 +126,7 @@ function offOf(
 const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found', 'signin_expired']);
 
 const CAUSES: Record<string, string> = {
-  unauthorized: 'Check the token in Settings.',
+  unauthorized: 'Reconnect the account in Settings.',
   not_found: 'Check the instance URL in Settings.',
   unreachable: 'Retrying automatically.',
   upstream_error: 'Retrying automatically.',

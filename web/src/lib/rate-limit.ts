@@ -100,7 +100,7 @@ export function showsOnOverview(
 }
 
 export const PERMISSION_REASON =
-  'Missing permission — check your token in Settings.';
+  'Missing permission — reconnect the account or check the App permissions in Settings.';
 
 // True when the banner should say the budget is running low: graded low with
 // something still left. A spent budget past its reset grades low too, but it

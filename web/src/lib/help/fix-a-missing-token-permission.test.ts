@@ -24,7 +24,8 @@ describe('the Fix a missing token permission page', () => {
   });
 
   test('quotes the fallback the server and the page both use', () => {
-    const sentence = 'Missing permission — check your token in Settings.';
+    const sentence =
+      'Missing permission — reconnect the account or check the App permissions in Settings.';
     expect(source('internal/dashboard/action_refusal.go')).toContain(sentence);
     expect(source('web/src/lib/rate-limit.ts')).toContain(sentence);
     expect(flat).toContain(`\`${sentence}\``);

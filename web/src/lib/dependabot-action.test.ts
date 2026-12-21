@@ -42,7 +42,8 @@ describe('dependabotButtonDecision', () => {
     const states = {
       [dependabotActionKey(KEY, 'rebase')]: {
         phase: 'locked',
-        reason: 'Missing permission — check your token in Settings.',
+        reason:
+          'Missing permission — reconnect the account or check the App permissions in Settings.',
         code: 'permission',
       },
     };
@@ -51,7 +52,8 @@ describe('dependabotButtonDecision', () => {
     ).toEqual({
       kind: 'locked',
       lock: {
-        reason: 'Missing permission — check your token in Settings.',
+        reason:
+          'Missing permission — reconnect the account or check the App permissions in Settings.',
         code: 'permission',
       },
       printNote: false,

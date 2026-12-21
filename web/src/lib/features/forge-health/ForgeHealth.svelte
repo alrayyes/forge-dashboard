@@ -49,7 +49,7 @@
       "Temporarily unreachable — try the refresh button above, or it’ll retry automatically.",
     upstream_error:
       "The forge answered with a server error — it’ll retry automatically.",
-    unauthorized: "Check the token in Settings.",
+    unauthorized: "Reconnect the account in Settings.",
     not_found: "Check the instance URL in Settings.",
     rate_limited: "Rate limit exceeded.",
   };

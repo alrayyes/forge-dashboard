@@ -46,14 +46,14 @@ const QUOTES: [string, string, string, string][] = [
   [
     'the permission sentence',
     REFUSAL,
-    'Missing permission — check your token in Settings.',
-    'it points you at the token in Settings',
+    'Missing permission — reconnect the account or check the App permissions in Settings.',
+    'it tells you to reconnect the account or check the App permissions',
   ],
   [
     'the fixed permission sentence',
     LIMIT,
-    "'Missing permission — check your token in Settings.'",
-    'it points you at the token in Settings',
+    "'Missing permission — reconnect the account or check the App permissions in Settings.'",
+    'it tells you to reconnect the account or check the App permissions',
   ],
   [
     'the rate limit sentence',
