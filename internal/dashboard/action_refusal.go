@@ -57,7 +57,7 @@ const (
 	// usually because its head branch was deleted or rewritten since.
 	ActionNotReopenable ActionCode = "not_reopenable"
 	// ActionDependabotUnavailable: the forge's credential can't send
-	// Dependabot commands (a GitHub App with no personal token saved).
+	// Dependabot commands (a GitHub App with no linked account).
 	ActionDependabotUnavailable ActionCode = "dependabot_unavailable"
 	// ActionRerunUnsupported: the forge has no route to rerun checks (a
 	// Forgejo older than version 17).

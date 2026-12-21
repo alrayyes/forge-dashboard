@@ -604,8 +604,7 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain *api.Dr
 }
 
 // buildGitHubSource picks what reads GitHub for this user (#620): the App's
-// installations, else the linked account. A saved personal token reads nothing;
-// it only posts Dependabot commands.
+// installations, else the linked account.
 //
 // github.Client implements dashboard.Source itself (GraphQL, one request
 // per refresh) rather than going through GenericSource's

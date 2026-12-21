@@ -145,7 +145,7 @@ async function readRunLog(
       return {
         ok: false,
         kind: 'forbidden',
-        message: `The saved ${forgeName} token can't read this output.`,
+        message: `The ${forgeName} credential can't read this output.`,
       };
     case 404:
       return {
