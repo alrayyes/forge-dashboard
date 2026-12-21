@@ -285,16 +285,17 @@ page](../read-the-branches-page.md)).
 The count, whether a filter is on, **Sort** and **Group** sit in the list's
 header, above the rows. The last row of the filter bar holds **Clear filters**,
 and on a phone the **Filters** button. With no filter the header reads "42 pull
-requests" with no **Filtered** tag, and there's no **Clear filters** button.
-With a filter on it reads "12 of 42 pull requests" and draws the **Filtered**
-tag (text, so the state is never colour alone, and over 4.5:1 in light and
-dark) and the button, which resets every group. The sort select is 32px high,
-and 44px on a phone, where **Sort** and **Group** take a row of their own. Its
+requests" with no **Filtered** tag, and **Clear filters** is drawn but disabled,
+so the bar keeps its height. With a filter on it reads "12 of 42 pull requests"
+and draws the **Filtered** tag (text, so the state is never colour alone, and
+over 4.5:1 in light and dark) and enables the button, which resets every
+group. The sort select is 32px high, and 44px on a phone, where **Sort** and
+**Group** take a row of their own. Its
 options read "Sorted by Last activity", "Sorted by Created" and "Sorted by
 Repository". Pressing **Clear filters** from the keyboard moves focus to the
-filter bar, since the button hides. A polite live region says the same "N of M"
-when a filter or a refresh changes the count; it says nothing on first load. The
-menu pill is not part of this: it keeps the unfiltered totals, and its link
+filter bar, since the button turns off. A polite live region says the same "N of
+M" when a filter or a refresh changes the count; it says nothing on first load.
+The menu pill is not part of this: it keeps the unfiltered totals, and its link
 keeps the numbers in its name. The Issues, Releases, and Bots pages draw the
 same header and bar with their own noun. The header's count is the one count on
 screen, and it is the count a screen reader reads. It stays when a short list

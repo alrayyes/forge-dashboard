@@ -658,7 +658,7 @@ test.describe('dashboard page', () => {
       await page.reload();
       await boardReady(page);
 
-      await expect(page.locator('#clear-filters-button')).toBeHidden();
+      await expect(page.locator('#clear-filters-button')).toBeDisabled();
       await expect(
         page.locator('.filter-bar .col-filter[data-col="title"]'),
       ).toHaveValue('');

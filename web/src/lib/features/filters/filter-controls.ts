@@ -51,8 +51,9 @@ export function wireFilterControls(page: FilterControlsPage) {
 
   const clear = byId('clear-filters-button');
   clear?.addEventListener('click', () => {
-    // The button hides once the filters are default, so a keyboard user
-    // who pressed it would lose focus to the page.
+    // The button is disabled once the filters are default, and a disabled
+    // button can't hold focus, so a keyboard user who pressed it would lose
+    // focus to the page.
     const hadFocus = document.activeElement === clear;
     const settings = page.settings();
     // Emptied in place: createBoard's own extraState closures captured
@@ -80,6 +81,6 @@ export function wireFilterControls(page: FilterControlsPage) {
     page.resetPages();
     page.save();
     page.renderBoth();
-    if (hadFocus && clear.hidden) focusFilterBar();
+    if (hadFocus && (clear as HTMLButtonElement).disabled) focusFilterBar();
   });
 }

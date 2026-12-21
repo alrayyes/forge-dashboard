@@ -7,8 +7,8 @@ import Dashboard from './Dashboard.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
-// The "Clear filters" button: not drawn and disabled with nothing active,
-// drawn and enabled once a shared filter or a CI pill is, and one click
+// The "Clear filters" button: always drawn, disabled with nothing active,
+// enabled once a shared filter or a CI pill is, and one click
 // resets the title box, group-by and CI pill (and re-checks Hide Dependency
 // Dashboard on the issues board). The real Dashboard is mounted over a
 // stand-in answer from /api/v1/dashboard, with the app's styles. Moved from
@@ -160,10 +160,10 @@ const hideToggle = () =>
     '#issue-hide-dependency-dashboard',
   ) as HTMLInputElement;
 
-test('is not drawn, and disabled, with no filters active (#4288)', async () => {
+test('is drawn but disabled with no filters active, so it never moves (#6171)', async () => {
   await mountWith('pulls', [PR_ONE, PR_TWO]);
 
-  await expect.element(clearButton()).not.toBeVisible();
+  await expect.element(clearButton()).toBeVisible();
   await expect.element(clearButton()).toBeDisabled();
 });
 
@@ -180,7 +180,8 @@ test('becomes enabled once a shared filter is active, and stays enabled for a CI
   expect(results.violations.map((v) => v.id)).toEqual([]);
 
   await page.elementLocator(titleBox()).fill('');
-  await expect.element(clearButton()).not.toBeVisible();
+  await expect.element(clearButton()).toBeVisible();
+  await expect.element(clearButton()).toBeDisabled();
 
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect.element(clearButton()).toBeVisible();
@@ -205,7 +206,8 @@ test('clicking resets every shared filter, group-by and the CI pill in one actio
   await expect.element(clearButton()).toBeEnabled();
   await page.elementLocator(clearButton()).click();
 
-  await expect.element(clearButton()).not.toBeVisible();
+  await expect.element(clearButton()).toBeVisible();
+  await expect.element(clearButton()).toBeDisabled();
   await expect.element(titleBox()).toHaveValue('');
   await expect.element(groupSelect()).toHaveValue('');
   await expect
