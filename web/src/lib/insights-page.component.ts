@@ -971,6 +971,31 @@ test('Backlog says it is still filling', async () => {
   expect(backlogCard().querySelector('.empty-state')).toBeNull();
 });
 
+test('Backlog stays inside the page at 400% text on a phone', async () => {
+  const style = document.createElement('style');
+  style.textContent = 'html { font-size: 400% !important; }';
+  document.head.append(style);
+  try {
+    await open({
+      width: 320,
+      issues: [
+        pull('foundry', 1, {
+          createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+        }),
+      ],
+      closed: { items: [closedIssue(5, 30), closedIssue(5, 60)] },
+    });
+    await expect.poll(() => cols().length).toBeGreaterThan(0);
+    const width = document.documentElement.clientWidth;
+    const past = all('#backlog *:not(.sr-only *)').filter(
+      (e) => e.getBoundingClientRect().right > width + 0.5,
+    );
+    expect(past.map((e) => e.className)).toEqual([]);
+  } finally {
+    style.remove();
+  }
+});
+
 test('Backlog says Data unavailable when the read fails', async () => {
   await open({ closed: 'fails' });
   await expect

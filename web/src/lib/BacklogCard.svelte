@@ -429,6 +429,7 @@
   }
   .bl-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
@@ -618,5 +619,10 @@
     white-space: nowrap;
     font-size: 0.6875rem;
     color: var(--ink-2);
+  }
+  /* The last day sits at the card's edge, where a label centred on it, at a
+     large text size, would reach past it. */
+  .bl-dates span:last-child {
+    transform: translateX(-100%);
   }
 </style>
