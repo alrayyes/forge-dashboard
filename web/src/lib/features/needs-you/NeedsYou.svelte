@@ -7,6 +7,7 @@ nothing where there is nothing to say.
   import { MediaQuery } from "svelte/reactivity";
   import type { AccessChange } from "./access-changes.js";
   import type { SecretAlert } from "./secret-alerts.js";
+  import type { OfflineRunner } from "./offline-runners.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
@@ -15,6 +16,7 @@ nothing where there is nothing to say.
   let {
     alerts,
     reports = [],
+    runners = [],
     access = [],
     ago,
     ondismiss = async () => true,
@@ -22,6 +24,7 @@ nothing where there is nothing to say.
   }: {
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
+    runners?: OfflineRunner[];
     access?: AccessChange[];
     ago: (iso: string) => string;
     ondismiss?: (id: string) => Promise<boolean>;
@@ -65,6 +68,7 @@ nothing where there is nothing to say.
   type Line =
     | { kind: "secret"; key: string; alert: SecretAlert }
     | { kind: "report"; key: string; report: VulnerabilityReport }
+    | { kind: "runner"; key: string; runner: OfflineRunner }
     | { kind: "access"; key: string; change: AccessChange };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
@@ -77,6 +81,11 @@ nothing where there is nothing to say.
       key: `report:${report.fullName}#${report.id}`,
       report,
     })),
+    ...runners.map((runner) => ({
+      kind: "runner" as const,
+      key: `runner:${runner.fullName}/${runner.name}`,
+      runner,
+    })),
     ...accessRows.map((change) => ({
       kind: "access" as const,
       key: `access:${change.id}`,
@@ -87,6 +96,13 @@ nothing where there is nothing to say.
   const open = $derived(
     lines.filter((l) => l.kind !== "access" || !dismissed[l.change.id]).length,
   );
+  // "3h ago" reads "for 3h"; a time too short to count ("just now") stands alone.
+  const seen = (iso: string) => {
+    const age = ago(iso);
+    return age.endsWith(" ago")
+      ? `Seen offline for ${age.slice(0, -4)}.`
+      : `Seen offline ${age}.`;
+  };
   const word = (severity: string) =>
     severity.charAt(0).toUpperCase() + severity.slice(1);
 
@@ -116,6 +132,10 @@ nothing where there is nothing to say.
               {#if line.kind === "secret"}
                 <circle cx="5" cy="8" r="3" />
                 <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+              {:else if line.kind === "runner"}
+                <rect x="2" y="2.5" width="12" height="4" rx="1" />
+                <rect x="2" y="9.5" width="12" height="4" rx="1" />
+                <path d="M5 4.5v.01M5 11.5v.01" />
               {:else if line.kind === "access"}
                 {#if line.change.kind === "public"}
                   <path
@@ -150,6 +170,17 @@ nothing where there is nothing to say.
               Show
               <span class="sr-only">
                 the leaked secret in {line.alert.fullName}
+              </span>
+            </a>
+          {:else if line.kind === "runner"}
+            <p>
+              <strong>Runner “{line.runner.name}” is offline.</strong>
+              In {line.runner.fullName}. {seen(line.runner.offlineSince)}
+            </p>
+            <a href={line.runner.url} target="_blank" rel="noopener noreferrer">
+              Open
+              <span class="sr-only">
+                the runners of {line.runner.fullName}
               </span>
             </a>
           {:else if line.kind === "access" && dismissed[line.change.id]}

@@ -193,6 +193,11 @@ pull request state, so the app needs the server to be reachable.
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: offline runners.** A self-hosted runner on a followed repository,
+  on GitHub or Forgejo, that two checks in a row saw offline shows under
+  **Needs you**. GitHub needs **Administration: Read-only**, which the App
+  already asks for. See
+  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
   repository made public shows under **Needs you** with an **Open** link and a
   **Dismiss** button. These come from GitHub's webhook and need the

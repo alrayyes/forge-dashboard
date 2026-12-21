@@ -3,6 +3,7 @@
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
   import NeedsYou from "./NeedsYou.svelte";
+  import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
@@ -38,6 +39,14 @@
     severity,
     createdAt: new Date(Date.now() - 72 * 3_600_000).toISOString(),
     url: `https://example.com/acme/widgets/security/advisories/${id}`,
+  });
+
+  const runner = (name: string): OfflineRunner => ({
+    forge: "github",
+    fullName: "acme/widgets",
+    name,
+    offlineSince: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    url: "https://example.com/acme/widgets/settings/actions/runners",
   });
 
   const access = (
@@ -91,6 +100,11 @@
     alerts: ONE,
     reports: [report("GHSA-aaaa", "high"), report("GHSA-bbbb", undefined)],
   }}
+/>
+
+<Story
+  name="Offline runner"
+  args={{ alerts: [], runners: [runner("demo-runner-1")] }}
 />
 
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />

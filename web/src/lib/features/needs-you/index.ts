@@ -6,6 +6,7 @@ export {
   createAccessChanges,
 } from './access-changes.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
+export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
 export { createSecretAlerts, type SecretAlert } from './secret-alerts.js';
 export {
   createVulnerabilityReports,
