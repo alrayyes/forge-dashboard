@@ -4,20 +4,21 @@ Set these under **Permissions** on the App's settings page. Everything not
 listed stays at **No access**. The App needs no OAuth scope: its user token
 takes its permissions from the App.
 
-| Permission                         | Level          | What the dashboard uses it for                                               |
-| ---------------------------------- | -------------- | ---------------------------------------------------------------------------- |
-| Repository, Contents               | Read and write | Commits, branches, releases, merging, deleting merged branches.              |
-| Repository, Pull requests          | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads. |
-| Repository, Issues                 | Read and write | Listing, closing, commenting, labels, comment reactions.                     |
-| Repository, Webhooks               | Read and write | Adding the instant-update webhook to each repository.                        |
-| Repository, Actions                | Read and write | Runs, jobs, logs, rerunning and cancelling.                                  |
-| Repository, Workflows              | Read and write | Optional. Updating a branch that changes `.github/workflows/` files.         |
-| Repository, Checks                 | Read-only      | Check runs.                                                                  |
-| Repository, Commit statuses        | Read-only      | Commit status.                                                               |
-| Repository, Administration         | Read-only      | Branch protection and required checks.                                       |
-| Repository, Dependabot alerts      | Read-only      | Optional. Security alerts on the Branches page.                              |
-| Repository, Secret scanning alerts | Read-only      | Optional. Leaked secrets under **Needs you** on the Branches page.           |
-| Repository, Metadata               | Read-only      | The repository list. GitHub adds it for you.                                 |
+| Permission                                 | Level          | What the dashboard uses it for                                               |
+| ------------------------------------------ | -------------- | ---------------------------------------------------------------------------- |
+| Repository, Contents                       | Read and write | Commits, branches, releases, merging, deleting merged branches.              |
+| Repository, Pull requests                  | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads. |
+| Repository, Issues                         | Read and write | Listing, closing, commenting, labels, comment reactions.                     |
+| Repository, Webhooks                       | Read and write | Adding the instant-update webhook to each repository.                        |
+| Repository, Actions                        | Read and write | Runs, jobs, logs, rerunning and cancelling.                                  |
+| Repository, Workflows                      | Read and write | Optional. Updating a branch that changes `.github/workflows/` files.         |
+| Repository, Checks                         | Read-only      | Check runs.                                                                  |
+| Repository, Commit statuses                | Read-only      | Commit status.                                                               |
+| Repository, Administration                 | Read-only      | Branch protection and required checks.                                       |
+| Repository, Dependabot alerts              | Read-only      | Optional. Security alerts on the Branches page.                              |
+| Repository, Secret scanning alerts         | Read-only      | Optional. Leaked secrets under **Needs you** on the Branches page.           |
+| Repository, Repository security advisories | Read-only      | Optional. Vulnerability reports under **Needs you** on the Branches page.    |
+| Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |
 
 Use the **Repository permissions** list for Webhooks. GitHub also has an
 organization Webhooks permission, and that is not the one.

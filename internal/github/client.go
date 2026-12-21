@@ -752,7 +752,7 @@ var githubWebhookEvents = []string{
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
-	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
+	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run",
 	"star", "fork", "sub_issues",
 }
 

@@ -4,14 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"time"
 
-	"github.com/alrayyes/forge-dashboard/internal/advisorycache"
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	ghsdk "github.com/google/go-github/v75/github"
@@ -31,54 +28,15 @@ type secretAlertItem struct {
 	Validity    string    `json:"validity"`
 }
 
-// secretEntry is one repo's last answer. generation moves when a delivery says
-// its alerts changed, so a read begun before that is not kept as fresh.
-type secretEntry struct {
-	alerts     []dashboard.SecretAlert
-	generation uint64
-}
-
 // ReadSecretAlerts implements dashboard.SecretAlertReader from the
 // repository's open secret scanning alerts, always asked for with
 // hide_secret=true. The reply is kept out of the ETag cache, which stores
-// bodies in the database. GitHub answers 401, 403 or 404 where the permission
-// isn't granted or secret scanning is off or unavailable; that repo then has no
-// alerts. Any other failure answers with the last read and an error that says
-// nothing of the reply.
+// bodies in the database. See readLive for what a refusal or a failure answers.
 func (c *Client) ReadSecretAlerts(ctx context.Context, owner, name string) ([]dashboard.SecretAlert, error) {
-	key := c.advisoryKey(owner, name)
-	last, fresh, _ := c.advisories.secrets.Get(key)
-	if fresh {
-		return slices.Clone(last.alerts), nil
-	}
-
-	alerts, status, err := c.readSecretAlertPages(ctx, owner, name)
-	if err != nil && ctx.Err() != nil {
-		// The caller gave up, which says nothing about the repo: remember
-		// nothing, so the next read asks.
-		return slices.Clone(last.alerts), fmt.Errorf("%w of %s/%s: %w", errSecretAlertsNotRead, owner, name, ctx.Err())
-	}
-	ttl := advisorycache.TTL
-	switch {
-	case err == nil:
-	case status == http.StatusUnauthorized, status == http.StatusForbidden && !throttled(err), status == http.StatusNotFound:
-		alerts, err = []dashboard.SecretAlert{}, nil
-	default:
-		slog.WarnContext(ctx, "secret scanning alerts not read",
-			slog.String("repo", owner+"/"+name), slog.Int("status", status))
-		alerts, ttl = last.alerts, advisorycache.Retry
-		err = fmt.Errorf("%w of %s/%s", errSecretAlertsNotRead, owner, name)
-	}
-
-	c.advisories.secrets.Update(key, func(now secretEntry, _ bool) (secretEntry, time.Duration) {
-		if now.generation != last.generation {
-			return now, 0
-		}
-
-		return secretEntry{alerts: alerts, generation: last.generation}, ttl
-	})
-
-	return slices.Clone(alerts), err
+	return readLive(ctx, &c.advisories.secrets, c.advisoryKey(owner, name), owner+"/"+name, errSecretAlertsNotRead, "secret scanning alerts",
+		func(ctx context.Context) ([]dashboard.SecretAlert, int, error) {
+			return c.readSecretAlertPages(ctx, owner, name)
+		})
 }
 
 // readSecretAlertPages reads every page of open alerts. status is that of the
@@ -142,12 +100,7 @@ func secretAlertOf(repo string, a secretAlertItem) dashboard.SecretAlert {
 	}
 }
 
-// forgetSecretAlerts makes the next read of a repo ask again, and stops a read
-// already running from passing for the newer answer.
+// forgetSecretAlerts makes the next read of a repo ask again.
 func (c *Client) forgetSecretAlerts(owner, name string) {
-	c.advisories.secrets.Update(c.advisoryKey(owner, name), func(e secretEntry, _ bool) (secretEntry, time.Duration) {
-		e.generation++
-
-		return e, 0
-	})
+	forgetLive(&c.advisories.secrets, c.advisoryKey(owner, name))
 }

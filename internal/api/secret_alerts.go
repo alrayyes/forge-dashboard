@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
-	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // SecretAlerts matches components.schemas.SecretAlerts.
@@ -19,13 +18,7 @@ type SecretAlerts struct {
 func handleSecretAlerts(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		alerts, serr := readFollowedSecretAlerts(r.Context(), deps)
-		if serr != nil {
-			serr.write(w)
-
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, SecretAlerts{Alerts: alerts})
+		serveSessionList(w, serr, SecretAlerts{Alerts: alerts})
 	}
 }
 
@@ -33,27 +26,9 @@ func handleSecretAlerts(deps Deps) http.HandlerFunc {
 // board follows. No GitHub connection, or a source that can't read them, has
 // none. Forgejo has no secret scanning.
 func readFollowedSecretAlerts(ctx context.Context, deps Deps) ([]dashboard.SecretAlert, *statusError) {
-	none := []dashboard.SecretAlert{}
-	src, _, serr := lookupForgeSource(ctx, deps, string(dashboard.ForgeGitHub))
-	if serr != nil {
-		if serr.status >= http.StatusInternalServerError {
-			return none, serr
-		}
-
-		return none, nil
-	}
-	reader, ok := src.(dashboard.SecretAlertReader)
+	reader, repos, ok, serr := followedGitHubReader[dashboard.SecretAlertReader](ctx, deps)
 	if !ok {
-		return none, nil
-	}
-
-	snap, _ := followedSnapshot(ctx, deps)
-	ignored := loadBoardSettings(ctx, deps).ignored
-	var repos []string
-	for _, repo := range snap.Repos {
-		if repo.Forge == dashboard.ForgeGitHub && !ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)].PRs {
-			repos = append(repos, repo.FullName)
-		}
+		return []dashboard.SecretAlert{}, serr
 	}
 
 	return dashboard.ReadSecretAlerts(ctx, reader, repos), nil

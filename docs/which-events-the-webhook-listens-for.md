@@ -22,6 +22,7 @@ slower path while the rest updates live.
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
 | A leaked secret alert opens or closes             | Secret scanning alerts                             | not tracked                                        |
+| A vulnerability report arrives or is published    | Repository security advisories                     | not tracked                                        |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
 | A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |
 | A run finishes, including a rerun                 | covered above                                      | Action Run Failure, Action Run Success             |

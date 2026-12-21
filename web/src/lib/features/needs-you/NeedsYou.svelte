@@ -6,16 +6,42 @@ nothing where there is nothing to say.
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
   import type { SecretAlert } from "./secret-alerts.js";
+  import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
-  // `ago` words an age the way the rows below do.
-  let { alerts, ago }: { alerts: SecretAlert[]; ago: (iso: string) => string } =
-    $props();
+  // `ago` words an age the way the rows below do. Leaked secrets come first.
+  let {
+    alerts,
+    reports = [],
+    ago,
+  }: {
+    alerts: SecretAlert[];
+    reports?: VulnerabilityReport[];
+    ago: (iso: string) => string;
+  } = $props();
+
+  type Line =
+    | { kind: "secret"; key: string; alert: SecretAlert }
+    | { kind: "report"; key: string; report: VulnerabilityReport };
+  const lines = $derived<Line[]>([
+    ...alerts.map((alert) => ({
+      kind: "secret" as const,
+      key: `secret:${alert.fullName}#${alert.number}`,
+      alert,
+    })),
+    ...reports.map((report) => ({
+      kind: "report" as const,
+      key: `report:${report.fullName}#${report.id}`,
+      report,
+    })),
+  ]);
+  const word = (severity: string) =>
+    severity.charAt(0).toUpperCase() + severity.slice(1);
 
   const phone = new MediaQuery("max-width: 760px");
   const kept = $derived(phone.current ? 2 : 3);
   let all = $state(false);
-  const shown = $derived(all ? alerts : alerts.slice(0, kept));
-  const more = $derived(alerts.length - kept);
+  const shown = $derived(all ? lines : lines.slice(0, kept));
+  const more = $derived(lines.length - kept);
 
   const WORKS = {
     active: "It still works.",
@@ -24,30 +50,57 @@ nothing where there is nothing to say.
   };
 </script>
 
-{#if alerts.length > 0}
+{#if lines.length > 0}
   <section class="needs-you" aria-labelledby="needs-you-heading">
     <h2 id="needs-you-heading">
-      Needs you <span class="needs-you-count">{alerts.length}</span>
+      Needs you <span class="needs-you-count">{lines.length}</span>
     </h2>
     <ul>
-      {#each shown as alert (`${alert.fullName}#${alert.number}`)}
+      {#each shown as line (line.key)}
         <li>
           <span class="needs-you-icon" aria-hidden="true">
             <svg viewBox="0 0 16 16" focusable="false">
-              <circle cx="5" cy="8" r="3" />
-              <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+              {#if line.kind === "secret"}
+                <circle cx="5" cy="8" r="3" />
+                <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+              {:else}
+                <path
+                  d="M8 1.5 13.5 3.5v4c0 3-2.3 5.6-5.5 7-3.2-1.4-5.5-4-5.5-7v-4z"
+                />
+                <path d="M8 5.5v3M8 10.5v.01" />
+              {/if}
             </svg>
           </span>
-          <p>
-            <strong>Leaked secret in {alert.fullName}.</strong>
-            {alert.secretType}. {WORKS[alert.validity]} Revoke it where it was issued,
-            then close the alert.
-            <span class="needs-you-age">{ago(alert.createdAt)}</span>
-          </p>
-          <a href={alert.url} target="_blank" rel="noopener noreferrer">
-            Show
-            <span class="sr-only">the leaked secret in {alert.fullName}</span>
-          </a>
+          {#if line.kind === "secret"}
+            <p>
+              <strong>Leaked secret in {line.alert.fullName}.</strong>
+              {line.alert.secretType}. {WORKS[line.alert.validity]} Revoke it where
+              it was issued, then close the alert.
+              <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
+            </p>
+            <a href={line.alert.url} target="_blank" rel="noopener noreferrer">
+              Show
+              <span class="sr-only">
+                the leaked secret in {line.alert.fullName}
+              </span>
+            </a>
+          {:else}
+            <p>
+              <strong>
+                New vulnerability report for {line.report.fullName}.
+              </strong>
+              {line.report.severity
+                ? word(line.report.severity)
+                : "Reported to you"}, waiting for your answer.
+              <span class="needs-you-age">{ago(line.report.createdAt)}</span>
+            </p>
+            <a href={line.report.url} target="_blank" rel="noopener noreferrer">
+              Show
+              <span class="sr-only">
+                the vulnerability report in {line.report.fullName}
+              </span>
+            </a>
+          {/if}
         </li>
       {/each}
     </ul>

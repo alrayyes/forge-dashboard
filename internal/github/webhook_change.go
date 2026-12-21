@@ -70,8 +70,11 @@ type webhookBody struct {
 		Enforcement string `json:"required_status_checks_enforcement_level"`
 		Strict      *bool  `json:"strict_required_status_checks_policy"`
 	} `json:"rule"`
-	Ruleset     *webhookRuleset `json:"repository_ruleset"`
-	WorkflowRun *webhookRun     `json:"workflow_run"`
+	Ruleset *webhookRuleset `json:"repository_ruleset"`
+	// Advisory marks a repository security advisory delivery. It has no fields,
+	// so the decoder drops the report and nothing of it is kept.
+	Advisory    *struct{}   `json:"repository_advisory"`
+	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
@@ -115,6 +118,8 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Release != nil:
 		p.Release.addTo(&c, p.Action)
 	case p.addAnyAlert(&c):
+	case p.Advisory != nil:
+		addFact(&c, dashboard.FactVulnerabilityReport, "", "")
 	case p.Rule != nil:
 		p.addRule(&c)
 	case p.Ruleset != nil:
@@ -679,6 +684,9 @@ func (c *Client) Forget(f dashboard.Fact) {
 	case dashboard.FactSecretAlert:
 		owner, name, _ := strings.Cut(f.Repo, "/")
 		c.forgetSecretAlerts(owner, name)
+	case dashboard.FactVulnerabilityReport:
+		owner, name, _ := strings.Cut(f.Repo, "/")
+		c.forgetVulnerabilityReports(owner, name)
 	case dashboard.FactBranchRule:
 		c.requiredChecks.forgetRules(f.Repo + "@")
 		c.upToDate.Forget(f.Repo + "@")
@@ -706,6 +714,7 @@ func (c *Client) ExpireCached() {
 	c.advisories.cache.ExpireWhere(mine)
 	c.advisories.lists.ExpireWhere(mine)
 	c.advisories.secrets.ExpireWhere(mine)
+	c.advisories.reports.ExpireWhere(mine)
 	c.requiredChecks.expireRules()
 	c.upToDate.Expire("")
 	c.linearHistory.Expire("")

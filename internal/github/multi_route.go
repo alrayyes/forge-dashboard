@@ -121,6 +121,17 @@ func (m *Multi) ReadSecretAlerts(ctx context.Context, owner, name string) ([]das
 	return t.ReadSecretAlerts(ctx, owner, name)
 }
 
+// ReadVulnerabilityReports implements dashboard.VulnerabilityReportReader with
+// the repository's installation.
+func (m *Multi) ReadVulnerabilityReports(ctx context.Context, owner, name string) ([]dashboard.VulnerabilityReport, error) {
+	t, err := routeTo[dashboard.VulnerabilityReportReader](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ReadVulnerabilityReports(ctx, owner, name)
+}
+
 // SignedImageURL implements dashboard.ImageLinkResolver.
 func (m *Multi) SignedImageURL(ctx context.Context, owner, name string, item dashboard.ImageItem, link string) (string, error) {
 	t, err := routeTo[dashboard.ImageLinkResolver](m, owner, name)
