@@ -2,6 +2,7 @@ package forgejo
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -11,24 +12,28 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 )
 
+// maxRunnerPages bounds one read of a repository's runners, as the GitHub
+// reader's maxAlertPages does.
+const maxRunnerPages = 10
+
 // ReadRunners implements dashboard.RunnerReader from the repository's own
 // Actions runners. Only the repository's owner may list them: a forge that
-// refuses answers 401, 403 or 404, and that repository then has none. It never
-// asks for a registration token.
+// refuses answers 401, 403 or 404, which is dashboard.ErrRunnersRefused. It
+// never asks for a registration token. At most maxRunnerPages pages are read.
 func (c *Client) ReadRunners(ctx context.Context, owner, name string) ([]dashboard.Runner, error) {
 	c = c.withContext(ctx)
 	path := "/repos/" + owner + "/" + name + "/actions/runners"
 	var opt gitea.ListActionRunnersOptions
 	opt.PageSize = pageLimit
 	out := []dashboard.Runner{}
-	for {
+	for range maxRunnerPages {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.sdk.ListRepoActionRunners(owner, name, opt)
 		if err != nil {
 			if runnersRefused(resp) {
 				c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 
-				return []dashboard.Runner{}, nil
+				return nil, fmt.Errorf("%w: %s/%s", dashboard.ErrRunnersRefused, owner, name)
 			}
 
 			return nil, c.forgejoError(ctx, http.MethodGet, path, resp, err)
@@ -40,6 +45,8 @@ func (c *Client) ReadRunners(ctx context.Context, owner, name string) ([]dashboa
 		}
 		opt.Page = resp.NextPage
 	}
+
+	return out, nil
 }
 
 // runnersRefused reports whether the forge refused the listing, which for a

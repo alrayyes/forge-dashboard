@@ -54,6 +54,14 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/up_to_date_rule.go`       | 1   | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                                  | No, Forgejo sends no ETag                    |
 | `internal/forgejo/pending_checks.go`        | 1   | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                                                                                                                                                                      | No, Forgejo sends no ETag                    |
 
+GitHub's runners read is built by hand, because the SDK's runner type lacks the
+ephemeral flag, so the count above does not see it. It costs one request per
+page of a repository's runners, and it goes through the same conditional
+transport as the other GitHub reads, so an unchanged list costs no quota. Runner
+status has no webhook, so every runner read happens on a miss: at most once a
+minute per repository while a page that shows Needs you is open and visible, and
+once an hour for a repository where the forge refused the read.
+
 ## Baseline: what each kind of refresh costs today
 
 This is the reference to compare a change against: what each kind of request

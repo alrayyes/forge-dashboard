@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +27,11 @@ type RunnerReader interface {
 	ReadRunners(ctx context.Context, owner, name string) ([]Runner, error)
 }
 
+// ErrRunnersRefused is what a reader returns where the forge won't let the
+// account list a repository's runners. The repository has none, and asking
+// again soon would only be refused again.
+var ErrRunnersRefused = errors.New("runners not listed")
+
 // OfflineRunner is a repository runner seen offline on two reads in a row. It
 // is a live answer for the signed-in person and is never part of a Snapshot.
 type OfflineRunner struct {
@@ -44,6 +50,10 @@ const (
 	// runnerReadEvery is how long one read of a repository's runners answers
 	// for, so reloading the page is not a second read.
 	runnerReadEvery = time.Minute
+	// runnerRefusedFor is how long a refusal answers for. Runner status has no
+	// webhook, so the only way to learn that a permission was granted is to ask
+	// again, and an hour keeps that to a few reads a day per repository.
+	runnerRefusedFor = time.Hour
 	// offlineReads is how many reads in a row must see a runner offline before
 	// it is named, so a restart stays quiet.
 	offlineReads = 2
@@ -56,7 +66,9 @@ type seenRunner struct {
 }
 
 type watchedRepo struct {
-	readAt time.Time
+	// nextAt is when the repository is next asked: a minute after a read, an
+	// hour after a refusal.
+	nextAt time.Time
 	seen   map[string]*seenRunner
 }
 
@@ -83,6 +95,7 @@ func (w *RunnerWatch) now() time.Time {
 // minute, a few at a time. A read that fails changes nothing, so one failure
 // never hides the others. page gives a repository's runners page.
 func (w *RunnerWatch) Read(ctx context.Context, reader RunnerReader, forge Forge, repos []string, page func(repo string) string) []OfflineRunner {
+	w.forget(forge, repos)
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, DefaultMaxConcurrency)
 	for _, repo := range repos {
@@ -97,11 +110,20 @@ func (w *RunnerWatch) Read(ctx context.Context, reader RunnerReader, forge Forge
 		wg.Go(func() {
 			defer func() { <-slots }()
 			// The reader logs its own failures.
+			key := string(forge) + "/" + repo
 			runners, err := reader.ReadRunners(ctx, owner, name)
-			if err != nil {
-				return
+			switch {
+			case errors.Is(err, ErrRunnersRefused):
+				w.record(key, nil)
+				w.askNextAfter(key, runnerRefusedFor)
+			case err != nil:
+				// A read the caller gave up on says nothing about the forge.
+				if ctx.Err() != nil {
+					w.askNextAfter(key, 0)
+				}
+			default:
+				w.record(key, runners)
 			}
-			w.record(string(forge)+"/"+repo, runners)
 		})
 	}
 	wg.Wait()
@@ -122,18 +144,47 @@ func (w *RunnerWatch) due(key string) bool {
 		r = &watchedRepo{seen: map[string]*seenRunner{}}
 		w.repos[key] = r
 	}
-	if !r.readAt.IsZero() && w.now().Sub(r.readAt) < runnerReadEvery {
+	if w.now().Before(r.nextAt) {
 		return false
 	}
-	r.readAt = w.now()
+	r.nextAt = w.now().Add(runnerReadEvery)
 
 	return true
+}
+
+// askNextAfter moves when key is next asked, to d from now.
+func (w *RunnerWatch) askNextAfter(key string, d time.Duration) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.repos[key]; r != nil {
+		r.nextAt = w.now().Add(d)
+	}
+}
+
+// forget drops what was seen of a forge's repositories that are no longer
+// followed, so a repository followed again starts from nothing.
+func (w *RunnerWatch) forget(forge Forge, repos []string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	followed := make(map[string]bool, len(repos))
+	for _, repo := range repos {
+		followed[string(forge)+"/"+repo] = true
+	}
+	prefix := string(forge) + "/"
+	for key := range w.repos {
+		if strings.HasPrefix(key, prefix) && !followed[key] {
+			delete(w.repos, key)
+		}
+	}
 }
 
 func (w *RunnerWatch) record(key string, runners []Runner) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	r := w.repos[key]
+	if r == nil {
+		return
+	}
 	now := w.now()
 	seen := map[string]*seenRunner{}
 	for _, runner := range runners {

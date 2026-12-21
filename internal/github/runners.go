@@ -31,8 +31,8 @@ type runnerPage struct {
 
 // ReadRunners implements dashboard.RunnerReader from the repository's own
 // self-hosted runners. Organization runners are not listed. GitHub answers 401,
-// 403 or 404 where the account may not list them, and that repository then has
-// none. Any other failure is an error that says nothing of the reply.
+// 403 or 404 where the account may not list them, and that is
+// dashboard.ErrRunnersRefused. Any other failure is an error that says nothing of the reply.
 func (c *Client) ReadRunners(ctx context.Context, owner, name string) ([]dashboard.Runner, error) {
 	ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 	query := url.Values{"per_page": {strconv.Itoa(perPage)}}
@@ -49,7 +49,7 @@ func (c *Client) ReadRunners(ctx context.Context, owner, name string) ([]dashboa
 		if err != nil {
 			switch status := statusOf(resp); {
 			case status == http.StatusUnauthorized, status == http.StatusForbidden && !throttled(err), status == http.StatusNotFound:
-				return []dashboard.Runner{}, nil
+				return nil, fmt.Errorf("%w: %s/%s", dashboard.ErrRunnersRefused, owner, name)
 			default:
 				slog.WarnContext(ctx, "runners not read", slog.String("repo", owner+"/"+name), slog.Int("status", status))
 

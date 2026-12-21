@@ -166,3 +166,53 @@ func TestRunnerWatch_TheOneSeenOfflineLongestComesFirst(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Equal(t, "newer", got[0].Name, "seen offline first, whatever the names say")
 }
+
+func TestRunnerWatch_ARefusedReadIsNotAskedAgainForAnHour(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{err: dashboard.ErrRunnersRefused}
+
+	readRunners(w, r)
+	*now = runnerT0.Add(59 * time.Minute)
+	readRunners(w, r)
+
+	assert.Equal(t, 1, r.asked())
+}
+
+func TestRunnerWatch_ARefusedReadIsAskedAgainAfterAnHour(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{err: dashboard.ErrRunnersRefused}
+
+	readRunners(w, r)
+	*now = runnerT0.Add(61 * time.Minute)
+	readRunners(w, r)
+
+	assert.Equal(t, 2, r.asked())
+}
+
+func TestRunnerWatch_ACancelledReadIsAskedAgainAtOnce(t *testing.T) {
+	t.Parallel()
+	w, _ := newWatch(runnerT0)
+	r := &scriptedRunners{err: context.Canceled}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	w.Read(ctx, r, dashboard.ForgeGitHub, []string{"o/r"}, runnerPage)
+	w.Read(context.Background(), r, dashboard.ForgeGitHub, []string{"o/r"}, runnerPage)
+
+	assert.Equal(t, 2, r.asked())
+}
+
+func TestRunnerWatch_ARepositoryNoLongerFollowedIsForgotten(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	r.put(dashboard.Runner{ID: "1", Name: "a"})
+	readRunners(w, r)
+	*now = runnerT0.Add(2 * time.Minute)
+	w.Read(context.Background(), r, dashboard.ForgeGitHub, nil, runnerPage)
+	*now = runnerT0.Add(4 * time.Minute)
+
+	assert.Empty(t, readRunners(w, r), "offline since the repository was followed again, one read only")
+}

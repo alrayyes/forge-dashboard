@@ -1,8 +1,11 @@
 package forgejo_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -50,7 +53,7 @@ func TestReadRunners_NamesEachRunnerWhetherItIsOnlineAndEphemeral(t *testing.T) 
 	}, got)
 }
 
-func TestReadRunners_WhereTheAccountMayNotListThemThereAreNone(t *testing.T) {
+func TestReadRunners_WhereTheAccountMayNotListThemTheForgeRefuses(t *testing.T) {
 	t.Parallel()
 
 	for name, status := range map[string]int{
@@ -68,7 +71,7 @@ func TestReadRunners_WhereTheAccountMayNotListThemThereAreNone(t *testing.T) {
 
 			got, err := client.ReadRunners(t.Context(), "alrayyes", "a")
 
-			require.NoError(t, err)
+			require.ErrorIs(t, err, dashboard.ErrRunnersRefused)
 			assert.Empty(t, got)
 		})
 	}
@@ -82,4 +85,21 @@ func TestReadRunners_AFailedReadIsAnError(t *testing.T) {
 	_, err := client.ReadRunners(t.Context(), "alrayyes", "a")
 
 	require.Error(t, err)
+}
+
+func TestReadRunners_StopsAtTenPagesWhateverTheForgeSays(t *testing.T) {
+	t.Parallel()
+
+	var asked atomic.Int32
+	client := runnersServer(t, func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		w.Header().Set("Link", fmt.Sprintf("<http://%s%s?page=%d>; rel=\"next\"", r.Host, r.URL.Path, page+2))
+		writeJSON(t, w, map[string]any{"total_count": 999, "runners": []map[string]any{{"id": page + 1, "name": "r", "status": "online"}}})
+	})
+
+	_, err := client.ReadRunners(t.Context(), "alrayyes", "a")
+
+	require.NoError(t, err)
+	assert.Equal(t, int32(10), asked.Load())
 }

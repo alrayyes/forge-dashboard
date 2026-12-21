@@ -61,7 +61,7 @@ func TestReadRunners_FollowsEveryPage(t *testing.T) {
 	assert.Len(t, got, 2)
 }
 
-func TestReadRunners_WhereTheAccountMayNotListThemThereAreNone(t *testing.T) {
+func TestReadRunners_WhereTheAccountMayNotListThemTheForgeRefuses(t *testing.T) {
 	t.Parallel()
 
 	for name, status := range map[string]int{
@@ -79,7 +79,7 @@ func TestReadRunners_WhereTheAccountMayNotListThemThereAreNone(t *testing.T) {
 
 			got, err := client.ReadRunners(t.Context(), "alrayyes", "a")
 
-			require.NoError(t, err)
+			require.ErrorIs(t, err, dashboard.ErrRunnersRefused)
 			assert.Empty(t, got)
 		})
 	}
