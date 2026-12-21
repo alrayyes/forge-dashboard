@@ -109,7 +109,7 @@ test('with releases, the sheet lists Issues first, then Insights, Audit log, Hel
   expect(sheet().querySelector('a[href="/releases.html"]')).toBeNull();
 });
 
-test('without releases, Issues is on the bar and the sheet has no Releases row (#7380)', () => {
+test('before the counts are known, Releases is nowhere and Issues keeps the bar (#7380)', () => {
   show();
   more().click();
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
@@ -120,6 +120,56 @@ test('without releases, Issues is on the bar and the sheet has no Releases row (
     'Settings',
     'Sign out',
   ]);
+});
+
+test("with nothing waiting, Releases is the sheet's first row and Issues keeps the bar (#8066)", () => {
+  show({ showReleases: true, releases: count({ total: 0 }) });
+  more().click();
+  expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
+  expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
+  expect(rows()).toEqual([
+    'Releases',
+    'Insights',
+    'Audit log',
+    'Help',
+    'Settings',
+    'Sign out',
+  ]);
+  expect(sheet().querySelector('a[href="/issues.html"]')).toBeNull();
+});
+
+test('with nothing waiting, Releases stays on the bar while it is the page, with Issues in the sheet and five tabs at most (#8066)', () => {
+  show({
+    showBots: true,
+    bots: count(),
+    showReleases: true,
+    releases: count({ total: 0 }),
+    isCurrent: (r: string) => r === '/releases',
+  });
+  expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Releases', 'More']);
+  expect(
+    bar()
+      .querySelector('a[href="/releases.html"]')
+      ?.getAttribute('aria-current'),
+  ).toBe('page');
+  more().click();
+  expect(sheet().querySelector('a[href="/releases.html"]')).toBeNull();
+  expect(sheet().querySelector('a[href="/issues.html"]')).not.toBeNull();
+});
+
+test('with nothing waiting, the Releases row shows busy in the sheet, and so does More (#8066)', () => {
+  show({
+    showReleases: true,
+    releases: count({ total: 0 }),
+    isOpening: (r: string) => r === '/releases',
+  });
+  expect(more().getAttribute('aria-busy')).toBe('true');
+  more().click();
+  expect(
+    sheet()
+      .querySelector('a[href="/releases.html"]')
+      ?.getAttribute('aria-busy'),
+  ).toBe('true');
 });
 
 test('the Releases tab shows its count and failing state, and is current on /releases', () => {
@@ -335,6 +385,18 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await checker.contrastClean()).toEqual([]);
     });
   }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`axe is clean with Releases in the sheet and nothing waiting, ${scheme} (#8066)`, async () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    await page.viewport(390, 800);
+    show({ showReleases: true, releases: count({ total: 0 }) });
+    more().click();
+    const checker = dialogAxe(() => sheet());
+    expect(await checker.clean()).toEqual([]);
+    expect(await checker.contrastClean()).toEqual([]);
+  });
 }
 
 // All five tabs, on the page More stands for, so the current tab is drawn too.

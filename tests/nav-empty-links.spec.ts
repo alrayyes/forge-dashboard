@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
-// #1228: the Issues, Releases and Bots links are in the navigation only
-// while they have something to show. A count of null (not loaded yet) is not
+// #1228: the Issues and Bots links are in the navigation only while they have
+// something to show. Releases stays once its count is known (#8066). A count of null (not loaded yet) is not
 // zero and the page you are on keeps its link. Pull requests follow the same
 // rule (#1415); Branches always shows. A link whose count is not known yet is
 // not drawn either (#4276), so the menu only grows as the counts arrive. The
@@ -121,6 +121,9 @@ const tab = (page: Page, href: string) =>
   page.locator(`.bottom-nav a[href="${href}"], .more-sheet a[href="${href}"]`);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const LINKS = ['/issues.html', '/releases.html', '/bots.html'];
+// The links that leave at zero. Releases stays once its count is known (#8066).
+const QUIET_LINKS = ['/issues.html', '/bots.html'];
+const RELEASES = '/releases.html';
 const PULLS = '/pull-requests.html';
 
 test.describe('empty pages leave the navigation (#1228)', () => {
@@ -138,7 +141,11 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await page.goto('/settings.html');
     await expect(header(page, PULLS)).toHaveCount(0);
     await expect(tab(page, PULLS)).toHaveCount(0);
-    for (const href of LINKS) await expect(header(page, href)).toHaveCount(0);
+    for (const href of QUIET_LINKS)
+      await expect(header(page, href)).toHaveCount(0);
+    // Releases stays at zero, in the header and in the phone's More sheet.
+    await expect(header(page, RELEASES)).toHaveCount(1);
+    await expect(tab(page, RELEASES)).toHaveCount(1);
     for (const href of ['/', '/insights.html', '/settings.html']) {
       await expect(header(page, href)).toHaveCount(1);
       await expect(tab(page, href)).toHaveCount(1);
@@ -160,10 +167,12 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       header(page, '/pull-requests.html').locator('.nav-pills'),
     ).toHaveText('1');
 
-    for (const href of LINKS) {
+    for (const href of QUIET_LINKS) {
       await expect(header(page, href)).toHaveCount(0);
       await expect(tab(page, href)).toHaveCount(0);
     }
+    await expect(header(page, RELEASES)).toBeVisible();
+    await expect(tab(page, RELEASES)).toHaveCount(1);
     for (const href of ['/', '/insights.html', '/settings.html']) {
       await expect(header(page, href)).toHaveCount(1);
       await expect(tab(page, href)).toHaveCount(1);
@@ -209,7 +218,10 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await page.goto('/insights.html');
     await expect(header(page, '/bots.html')).toBeVisible();
     await expect(header(page, '/issues.html')).toBeVisible();
-    await expect(header(page, '/releases.html')).toHaveCount(0);
+    await expect(header(page, '/releases.html')).toBeVisible();
+    await expect(
+      header(page, '/releases.html').locator('.nav-pills'),
+    ).toHaveCount(0);
   });
 
   for (const width of [390, 1280]) {
@@ -374,7 +386,11 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await expect(
       header(page, '/pull-requests.html').locator('.nav-pills'),
     ).toHaveText('1');
-    await expect(header(page, '/releases.html')).toHaveCount(0);
+    // Releases stays at zero, with no number (#8066).
+    await expect(header(page, '/releases.html')).toHaveCount(1);
+    await expect(
+      header(page, '/releases.html').locator('.nav-pills'),
+    ).toHaveCount(0);
   });
 
   test('the Pull requests page keeps its link at zero, marked current, and loses it when you leave (#1415)', async ({
@@ -384,7 +400,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await page.goto('/pull-requests.html');
     await expect(header(page, PULLS)).toHaveAttribute('aria-current', 'page');
     await expect(tab(page, PULLS)).toHaveAttribute('aria-current', 'page');
-    await expect(header(page, '/releases.html')).toHaveCount(0);
+    await expect(header(page, '/releases.html')).toHaveCount(1);
 
     await page.goto('/settings.html');
     await expect(header(page, PULLS)).toHaveCount(0);
@@ -446,7 +462,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await expect(header(page, PULLS)).toHaveCount(0);
   });
 
-  test('a count that rises brings its link in without a reload', async ({
+  test('a count that rises brings its number in without a reload, and Releases was there at zero (#8066)', async ({
     page,
   }) => {
     const state: Snapshot = { pullRequests: [makePR(1)], openIssueCount: 0 };
@@ -455,11 +471,16 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await expect(
       header(page, '/pull-requests.html').locator('.nav-pills'),
     ).toHaveText('1');
-    await expect(header(page, '/releases.html')).toHaveCount(0);
+    await expect(header(page, '/releases.html')).toBeVisible();
+    await expect(
+      header(page, '/releases.html').locator('.nav-pills'),
+    ).toHaveCount(0);
 
     state.pullRequests = [makePR(1), release];
     await page.locator('#force-refresh-button').click();
-    await expect(header(page, '/releases.html')).toBeVisible();
+    await expect(
+      header(page, '/releases.html').locator('.nav-pills'),
+    ).toHaveText('1');
   });
 
   for (const width of [390, 1280]) {

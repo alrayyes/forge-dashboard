@@ -29,7 +29,7 @@
   } from "#lib/nav-counts.svelte.js";
   import { currentFooterLink } from "#lib/footer-links.js";
   import HeaderHelpLink from "#lib/HeaderHelpLink.svelte";
-  import { navLinkShown } from "#lib/nav-link-shown.js";
+  import { navLinkShown, releasesLinkShown } from "#lib/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
@@ -161,7 +161,8 @@
   const releasesTitle = $derived(headerTitle("Releases", releases));
   const botsTitle = $derived(headerTitle("Bots", bots));
 
-  // A page with nothing to show leaves the navigation (#1228), and a page whose
+  // Releases keeps its link at zero once its count is known (#8066). A page
+  // with nothing else to show leaves the navigation (#1228), and a page whose
   // count isn't known yet (null) isn't drawn either (#4276): an item appears
   // once it is known to have something, so the menu grows as the counts arrive.
   // A count that then goes to zero removes its link, and the first refresh
@@ -173,7 +174,7 @@
   );
   const showIssues = $derived(navLinkShown(issues, isCurrentRoute("/issues")));
   const showReleases = $derived(
-    navLinkShown(releases, isCurrentRoute("/releases")),
+    releasesLinkShown(releases, isCurrentRoute("/releases")),
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
