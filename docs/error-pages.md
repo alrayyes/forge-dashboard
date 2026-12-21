@@ -17,6 +17,22 @@ page for an error the router meets, and `handleError` keeps the message generic.
 `src/error.html` is the static fallback for an error the app can't render
 itself.
 
+## Request ID on the page
+
+When the page has a request id (the same one Copy holds, below), it shows
+`Request ID: …` under the sentence, so a screenshot can be matched to a log
+line. It is left out under the same conditions as Copy's line.
+
+## Stale deploy: one reload
+
+A deploy replaces the app's script files, so a tab opened before it can fail to
+load a chunk ("Failed to fetch dynamically imported module", "error loading
+dynamically imported module", "Importing a module script failed"). The page
+reloads once to pick up the new version instead of showing the error page. A
+flag in `sessionStorage` holds the time of the reload and keeps another one
+away for 60 seconds, so it can't loop; a second failure in that minute shows
+the error page as usual. With no usable `sessionStorage` it doesn't reload.
+
 ## Copy error details
 
 Once the app is running, the error page has a **Copy error details** button
