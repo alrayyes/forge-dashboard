@@ -13,10 +13,13 @@ export const SETTLE_CAP_MS = 2_000;
 // One pass isn't enough: settling one animation can start the next (a
 // re-render after a response, a transition that sets off another), and a scan
 // between the two reads the blend. So it looks again until none is left or the
-// cap is spent. Whatever still runs at the cap is named in the return value
-// and on stderr, so a hang that only shows on a busy runner says which
+// cap is spent (`capMs` raises it for a fade as long as the default). Whatever
+// still runs at the cap is named in the return value and on stderr, so a hang that only shows on a busy runner says which
 // animation it was, not just that the step timed out.
-export async function settleAnimations(page: Page): Promise<string[]> {
+export async function settleAnimations(
+  page: Page,
+  capMs: number = SETTLE_CAP_MS,
+): Promise<string[]> {
   const left = await page.evaluate(async (cap) => {
     const running = () =>
       document
@@ -55,7 +58,7 @@ export async function settleAnimations(page: Page): Promise<string[]> {
       pending = running();
     }
     return pending.map(describe);
-  }, SETTLE_CAP_MS);
+  }, capMs);
   if (left.length > 0) {
     console.warn(`settleAnimations gave up on: ${left.join('; ')}`);
   }
