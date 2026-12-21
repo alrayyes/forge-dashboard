@@ -13,6 +13,9 @@
     advisories?: Advisories;
     // The repository's open leaked secrets, listed above the advisories.
     secrets?: SecretAlert[];
+    // The vulnerabilities reported privately to the repository, after the
+    // secrets and before the advisories.
+    reports?: VulnerabilityReport[];
     // A read of the list already out, started when the pill was hovered: the
     // dialog waits on it rather than make a second.
     warm?: Promise<AdvisoryRead>;
@@ -38,6 +41,10 @@
     SECRET_WORKS,
     secretsOf,
   } from "#lib/features/needs-you/secret-alerts.js";
+  import {
+    reportsOf,
+    type VulnerabilityReport,
+  } from "#lib/features/needs-you/vulnerability-reports.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
@@ -105,8 +112,10 @@
   // A repository with a leaked secret and no advisories to show: the dialog
   // holds only the secrets the page already has, so it reads nothing.
   const onlySecrets = (row: AdvisoriesTarget | null) =>
-    (row?.secrets?.length ?? 0) > 0 && advisoryPill(row?.advisories) === null;
+    (row?.secrets?.length ?? 0) + (row?.reports?.length ?? 0) > 0 &&
+    advisoryPill(row?.advisories) === null;
   const secretsOnly = $derived(onlySecrets(target));
+  const reports = $derived(target?.reports ?? []);
   const items = $derived(list?.advisories ?? []);
   const counts = $derived(severityCounts(items));
   const shown = $derived(filterBySeverity(items, filter));
@@ -207,6 +216,7 @@
       advisories?: Advisories;
     }[],
     alerts?: readonly SecretAlert[],
+    vulnerabilityReports?: readonly VulnerabilityReport[],
   ) {
     const open = target;
     if (!open) return;
@@ -215,6 +225,11 @@
       const now = secretsOf(alerts, open.forge, open.fullName);
       if (JSON.stringify(now) !== JSON.stringify(open.secrets ?? []))
         next = { ...next, secrets: now };
+    }
+    if (vulnerabilityReports) {
+      const now = reportsOf(vulnerabilityReports, open.forge, open.fullName);
+      if (JSON.stringify(now) !== JSON.stringify(open.reports ?? []))
+        next = { ...next, reports: now };
     }
     const now = rows.find(
       (r) => r.forge === open.forge && r.fullName === open.fullName,
@@ -423,6 +438,9 @@
     {#if !current && secrets.length > 0}
       {@render leaked(secrets)}
     {/if}
+    {#if !current && reports.length > 0}
+      {@render reported(reports)}
+    {/if}
     {#if secretsOnly}
       <!-- Only the secrets above: there is no advisory list to wait on. -->
     {:else if phase === "loading"}
@@ -600,6 +618,56 @@
             Open<span class="sr-only">
               {" "}the leaked secret {alert.secretType} on {forgeName} (opens in a
               new tab)
+            </span>
+          </a>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<!-- A vulnerability someone reported privately and nobody has answered. The
+     badge says so in words and a shield, not by colour alone. The reporter's
+     description never reaches the page, so only their own summary shows. -->
+{#snippet reported(items: VulnerabilityReport[])}
+  <ul class="adv-secrets" aria-label="Vulnerability reports">
+    {#each items as item (item.id)}
+      <li class="adv-secret" data-testid="report-row">
+        <span class="adv-report-badge">
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M8 1.5 13.5 3.5v4c0 3-2.3 5.5-5.5 7-3.2-1.5-5.5-4-5.5-7v-4z"
+            />
+          </svg>
+          Reported to you
+        </span>
+        <span class="adv-row-main">
+          <span class="adv-row-title">{item.title}</span>
+          <span class="adv-row-meta">
+            {#if item.severity}{@render sev(item.severity)}{" "}{/if}Waiting for
+            you. Reported {ago(item.createdAt)}.
+          </span>
+        </span>
+        {#if httpHref(item.url)}
+          <a
+            class="adv-ghost"
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open<span class="sr-only">
+              {" "}the report {item.title} on {forgeName} (opens in a new tab)
             </span>
           </a>
         {/if}
@@ -856,6 +924,18 @@
   }
   .adv-secret .adv-row-main {
     flex: 1 1 auto;
+  }
+  .adv-report-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid var(--ink);
+    color: var(--ink);
   }
   .adv-secret-badge {
     display: inline-flex;

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   createSecretAlerts,
   type SecretAlert,
-  secretPillText,
   secretsOf,
 } from './secret-alerts.js';
 
@@ -83,12 +82,4 @@ test('secretsOf keeps the alerts of one repository on one forge', () => {
       (a) => a.number,
     ),
   ).toEqual([1, 2]);
-});
-
-test.each([
-  [1, undefined, '1 leaked secret'],
-  [3, undefined, '3 leaked secrets'],
-  [1, '6 advisories, critical', '1 leaked secret, 6 advisories, critical'],
-])('the pill for %i secrets over %s reads %s', (n, rest, text) => {
-  expect(secretPillText(n, rest)).toBe(text);
 });

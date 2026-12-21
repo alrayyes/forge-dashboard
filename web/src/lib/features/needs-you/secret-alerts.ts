@@ -47,11 +47,3 @@ export function secretsOf(
 ): SecretAlert[] {
   return alerts.filter((a) => a.forge === forge && a.fullName === fullName);
 }
-
-// The row's one pill: the secrets first, then whatever the advisories pill
-// says, so a repository with both gets one pill, not two. The words carry the
-// urgency, never only a colour.
-export function secretPillText(count: number, advisories?: string): string {
-  const own = `${count} leaked ${count === 1 ? 'secret' : 'secrets'}`;
-  return advisories ? `${own}, ${advisories}` : own;
-}

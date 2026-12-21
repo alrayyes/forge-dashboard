@@ -174,7 +174,8 @@
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
-    secretPillText,
+    alertPillText,
+    reportsOf,
     secretsOf,
     createVulnerabilityReports,
     NeedsYou,
@@ -248,7 +249,8 @@
   $effect(() => {
     const rows = data?.branches ?? [];
     const alerts = secretAlerts;
-    untrack(() => advisories?.follow(rows, alerts));
+    const reports = vulnerabilityReports;
+    untrack(() => advisories?.follow(rows, alerts, reports));
   });
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
@@ -2073,6 +2075,15 @@
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
             {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
+            {@const reported = reportsOf(
+              vulnerabilityReports,
+              b.forge,
+              b.fullName,
+            )}
+            {@const pillText = alertPillText(
+              { secrets: leaked.length, reports: reported.length },
+              adv?.text,
+            )}
             {@const model = branchRowModel(b)}
             <li
               class="mb-row"
@@ -2187,19 +2198,17 @@
                       </InfoButton>
                     {/if}
                   {/if}
-                  {#if leaked.length > 0}
-                    <!-- One pill for the row: the leaked secrets first, then
-                      the advisories. The words carry it, not the colour. -->
+                  {#if leaked.length > 0 || reported.length > 0}
+                    <!-- One pill for the row: the leaked secrets first, then the
+                      reports, then the advisories. The words carry it, not the
+                      colour. -->
                     <button
                       type="button"
                       class="mb-advisory"
-                      data-tone="critical"
+                      data-tone={leaked.length > 0 ? "critical" : "high"}
                       data-testid="main-branch-secrets"
                       aria-haspopup="dialog"
-                      aria-label="{secretPillText(
-                        leaked.length,
-                        adv?.text,
-                      )} (opens the security alerts)"
+                      aria-label="{pillText} (opens the security alerts)"
                       onclick={(e) => {
                         advisories?.open({
                           forge: b.forge,
@@ -2207,12 +2216,13 @@
                           branch: b.branch,
                           advisories: b.advisories,
                           secrets: leaked,
+                          reports: reported,
                           opener: e.currentTarget,
                           onClose: leftList.bind(null, e.currentTarget),
                         });
                       }}
                     >
-                      {secretPillText(leaked.length, adv?.text)}
+                      {pillText}
                     </button>
                   {:else if adv}
                     <!-- Severity is the word beside the count; the colour
@@ -2241,6 +2251,7 @@
                             advisories: b.advisories,
                             warm: advisoriesReadInFlight(b),
                             secrets: leaked,
+                            reports: reported,
                             opener: e.currentTarget,
                             onClose: leftList.bind(null, e.currentTarget),
                           });

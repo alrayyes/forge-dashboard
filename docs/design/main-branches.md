@@ -333,9 +333,13 @@ critical", and the dialog opens with a secrets section above the advisories.
 Each secret has a solid **Leaked secret** badge with a key, so the urgency is
 never only a colour, then its type, whether it still works, what to do (revoke
 it where it was issued, then close the alert) and an **Open** link to the alert.
-The secret is never shown. The secrets come from the page's own list, which
-the dialog follows while it is open, so a repository with only a secret makes no
-advisory read and shows no loading or failure text. The advisories list
+The secret is never shown. Vulnerability reports sent privately to the
+repository come next, each with a **Reported to you** badge and a shield, its
+severity when the reporter gave one, "Waiting for you" and its age. The pill
+says "1 vulnerability report" after any secrets and before the advisories.
+Secrets and reports come from the page's own lists, which the dialog follows
+while it is open, so a repository with only those makes no advisory read and
+shows no loading or failure text. The advisories list
 them with the worst first (critical, high, medium,
 low, then the newest first). Each row shows the severity word, the title, the
 package and its ecosystem, whether it is a runtime or development dependency
