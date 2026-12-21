@@ -4,9 +4,9 @@ The count, whether a filter is on, and the **Sort** and **Group** selects sit in
 the list's header, above the rows. The **Clear filters** button sits on a line of
 its own, under the filters.
 
-- With no filter it reads "42 pull requests", with no **Filtered** tag. **Clear
-  filters** is still drawn, dimmed and disabled, so the bar doesn't move when a
-  filter goes on or off.
+- With no filter it reads "42 pull requests", with no **Filtered** tag. The
+  **Clear filters** button is still drawn, dimmed and disabled, so the bar
+  doesn't move when a filter goes on or off.
 - With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
   and enables the button, which resets every group. The tag is text, so the
   state is never colour alone.
