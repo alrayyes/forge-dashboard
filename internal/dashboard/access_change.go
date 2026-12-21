@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
@@ -50,6 +51,28 @@ type AccessChange struct {
 	// URL is the forge's page for that repository's keys, collaborators or
 	// visibility.
 	URL string `json:"url"`
+}
+
+// AccessChangeRetention is how long a stored access change is kept, dismissed
+// or not. After it the row is deleted whatever its repository does.
+const AccessChangeRetention = 90 * 24 * time.Hour
+
+// AccessChangesPruned counts what one retention pass deleted. Counts only: a
+// repository, key title or account name has no place in a log line.
+type AccessChangesPruned struct {
+	// Gone is rows of a repository the forge no longer lists.
+	Gone int
+	// Aged is rows older than AccessChangeRetention.
+	Aged int
+}
+
+// AccessChangePruner deletes the access changes that no longer belong on the
+// board: those older than cutoff, and those of a repository missing from
+// tracked although its forge has repositories there. Nothing tracked at all
+// prunes by age only, since an empty list is as likely a failed read as an
+// empty account.
+type AccessChangePruner interface {
+	PruneAccessChanges(ctx context.Context, tracked []Repo, cutoff time.Time) (AccessChangesPruned, error)
 }
 
 // AccessChangeID names one access change. ref is the forge's own identifier
