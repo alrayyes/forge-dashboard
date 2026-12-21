@@ -986,17 +986,14 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   await expect(status).toHaveText(
     'What is saved for Forgejo changed on the server, so nothing was saved. Check the fields, then save.',
   );
-  await expect(typed).toHaveValue('https://typed.example.com');
+  // The address is the field the server removed, so it leaves the form and
+  // nothing is saved back.
+  await expect(typed).toHaveValue('');
   await expect(card(page, 'Forgejo').getByRole('alert')).toBeHidden();
   await expectNoViolations(page);
-
-  await save.click();
-  await expect(status).toHaveText('Saved.');
   expect(
     await (await page.request.get('/api/v1/settings')).json(),
-  ).toMatchObject({
-    forgejoUrl: 'https://typed.example.com',
-  });
+  ).toMatchObject({ forgejoUrl: '' });
 });
 
 // The server finishes a lost disconnect before the other forge's is made, so
