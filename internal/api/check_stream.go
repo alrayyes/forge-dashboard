@@ -199,17 +199,27 @@ func keptChecksFor(deps Deps, s checkSubject) (dashboard.KeptChecks, bool) {
 	return keptMainBranchChecks(deps, s.Forge, s.FullName)
 }
 
-// partialChecksFor is the list the held check facts make for a subject that has
-// no good kept copy, and false when there is none to show. Only a default
-// branch has one so far; the pull request dialog takes the same path in #7886.
+// checksBasisFor is what a read of the subject's checks made now would be made
+// against: the head commit of a pull request or of a default branch.
+func checksBasisFor(deps Deps, s checkSubject) (dashboard.CheckBasis, bool) {
+	if s.Kind == subjectPullRequest {
+		return pullRequestChecksBasis(deps, dashboard.Forge(s.Forge), s.FullName, s.Number)
+	}
+
+	return mainBranchChecksBasis(deps, dashboard.Forge(s.Forge), s.FullName)
+}
+
+// partialChecksFor is the list the held check facts make for a pull request or
+// a default branch that has no good kept copy, and false when there is none to
+// show (#7891, #7886).
 func partialChecksFor(deps Deps, s checkSubject) ([]dashboard.Check, bool) {
-	if deps.Service == nil || s.Kind != subjectMainBranch {
+	if deps.Service == nil {
 		return nil, false
 	}
 	if _, kept := keptChecksFor(deps, s); kept {
 		return nil, false
 	}
-	basis, ok := mainBranchChecksBasis(deps, dashboard.Forge(s.Forge), s.FullName)
+	basis, ok := checksBasisFor(deps, s)
 	if !ok {
 		return nil, false
 	}
