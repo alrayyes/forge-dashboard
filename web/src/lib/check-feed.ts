@@ -32,8 +32,11 @@ export type RunFacts = Partial<
 
 // What a listener is told: the subject's job list and, beside it, the facts of
 // the runs that reported any, or why there is no list.
+// `partial` marks a list the server built from the facts deliveries gave,
+// before its read of the forge finished (#7891): a listener that asked for
+// those gets it first, and the complete list replaces it.
 export type CheckFeedMessage =
-  { checks: Check[]; runs?: RunFacts[] } | { error: string };
+  { checks: Check[]; runs?: RunFacts[]; partial?: true } | { error: string };
 
 type Listener = (message: CheckFeedMessage) => void;
 
@@ -91,11 +94,15 @@ function factsOf(body: RunFacts): RunFacts | undefined {
   return facts;
 }
 
-function messageOf(held: Map<string, Held>): CheckFeedMessage {
+function messageOf(held: Map<string, Held>, partial = false): CheckFeedMessage {
   const all = [...held.values()];
   const facts = all.flatMap((h) => (h.facts ? [h.facts] : []));
   const checks = all.flatMap((h) => h.checks);
-  return facts.length > 0 ? { checks, runs: facts } : { checks };
+  return {
+    checks,
+    ...(facts.length > 0 ? { runs: facts } : {}),
+    ...(partial ? { partial: true as const } : {}),
+  };
 }
 
 const keyOf = (s: Subject) =>
@@ -140,6 +147,12 @@ export function createCheckFeed({
   // The subjects whose listing has reached its last event, so the runs held
   // for them are the whole list and a listener that joins late can be handed it.
   const listed = new Set<string>();
+  // The subjects whose held list is a partial one, so only a listener that
+  // asked for those is handed it. The listing that completes it clears this.
+  const partials = new Set<string>();
+  // The listeners that asked for partial lists. Every other one hears only
+  // complete lists, so a pill or a row never draws a start as the answer.
+  const wantsPartial = new WeakSet<Listener>();
   // Why a subject has no list, for the same late listener.
   const failed = new Map<string, string>();
   // The subjects whose list is in doubt since a refused watch or a dropped
@@ -188,8 +201,10 @@ export function createCheckFeed({
 
   function tell(key: string, message: CheckFeedMessage) {
     settle(key);
+    const partial = 'partial' in message;
     for (const map of [listeners, waiters])
-      for (const listener of [...(map.get(key) ?? [])]) listener(message);
+      for (const listener of [...(map.get(key) ?? [])])
+        if (!partial || wantsPartial.has(listener)) listener(message);
   }
 
   // A stream that closed for good will not answer. One not attached yet
@@ -216,12 +231,17 @@ export function createCheckFeed({
       });
   }
 
+  function markPartial(key: string, on: boolean) {
+    if (on) partials.add(key);
+    else partials.delete(key);
+  }
+
   // Files one "run" event: an error ends the subject's list, a key adds or
   // retires an attempt, and the last event of a listing tells the listeners.
   function onRun(event: { data?: string }) {
     let body: Subject &
       RunFacts &
-      Pick<Schema<'RunEvent'>, 'key' | 'gone' | 'final' | 'error'> &
+      Pick<Schema<'RunEvent'>, 'key' | 'gone' | 'final' | 'error' | 'partial'> &
       Retyped<'RunEvent', { checks?: Check[] | null }>;
     try {
       body = JSON.parse(event.data ?? '');
@@ -236,6 +256,7 @@ export function createCheckFeed({
       // The next listing starts from empty, since it names every run.
       runs.delete(subject);
       listed.delete(subject);
+      partials.delete(subject);
       failed.set(subject, body.error);
       tell(subject, { error: body.error });
       return;
@@ -248,11 +269,13 @@ export function createCheckFeed({
     if (body.final) {
       listed.add(subject);
       failed.delete(subject);
-      tell(subject, messageOf(held));
+      markPartial(subject, body.partial === true);
+      tell(subject, messageOf(held, body.partial === true));
     } else {
       // Under way, what is held is part old and part new, or an error the
       // listing replaces: not an answer to hand a listener that joins now.
       listed.delete(subject);
+      partials.delete(subject);
       failed.delete(subject);
     }
   }
@@ -353,6 +376,7 @@ export function createCheckFeed({
         opened++;
         runs.clear();
         listed.clear();
+        partials.clear();
         failed.clear();
         if (subjects.size > 0) send(false);
       });
@@ -360,6 +384,7 @@ export function createCheckFeed({
         if (next.readyState !== OPEN) open = false;
         runs.clear();
         listed.clear();
+        partials.clear();
         failed.clear();
         if (next.readyState !== CLOSED) doubt();
         else
@@ -380,7 +405,10 @@ export function createCheckFeed({
     watch(
       subject: Subject,
       follower: Listener,
-      { fresh: wantsFresh = false }: { fresh?: boolean } = {},
+      {
+        fresh: wantsFresh = false,
+        partial: acceptsPartial = false,
+      }: { fresh?: boolean; partial?: boolean } = {},
     ): () => void {
       const key = keyOf(subject);
       const set = listeners.get(key) ?? new Set<Listener>();
@@ -395,6 +423,7 @@ export function createCheckFeed({
         clearTimeout(timer);
         follower(message);
       };
+      if (acceptsPartial) wantsPartial.add(listener);
       set.add(listener);
       listeners.set(key, set);
       const fresh = !subjects.has(key);
@@ -408,7 +437,10 @@ export function createCheckFeed({
           const held = runs.get(key);
           const why = failed.get(key);
           if (why !== undefined) listener({ error: why });
-          else if (held) listener(messageOf(held));
+          // A partial list is for a listener that asked; the others wait for
+          // the complete one.
+          else if (held && (!partials.has(key) || acceptsPartial))
+            listener(messageOf(held, partials.has(key)));
         });
       // A list can't come without a stream, so say so rather than wait.
       if (unavailable())
@@ -422,6 +454,7 @@ export function createCheckFeed({
         subjects.delete(key);
         runs.delete(key);
         listed.delete(key);
+        partials.delete(key);
         failed.delete(key);
         send(false);
       };

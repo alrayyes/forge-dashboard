@@ -72,6 +72,9 @@ func NewCheckWatch(ctx context.Context, fetch func(CheckSubject) ([]dashboard.Ch
 	return w
 }
 
+// SetCold gives w the held facts it lists a new subject from before the read.
+func (w *checkWatch) SetCold(cold func(CheckSubject) ([]dashboard.Check, bool)) { w.cold = cold }
+
 // Fetcher is the fetch a watch registered with c uses, over read.
 func (c *checkWatches) Fetcher(w *CheckWatch, read func(context.Context, CheckSubject) ([]dashboard.Check, error)) func(context.Context, CheckSubject, string, bool) ([]dashboard.Check, error) {
 	fetch := c.fetcher(w, func(ctx context.Context, s checkSubject) ([]dashboard.Check, *statusError) {

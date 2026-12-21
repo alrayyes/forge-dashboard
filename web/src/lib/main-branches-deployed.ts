@@ -1,0 +1,44 @@
+// The "Deployed" line under a row (#8052): the newest finished deployment of
+// each environment. The server sends the facts; what to show of them is decided
+// here.
+
+import { ago, httpHref, type MainBranch } from './main-branches';
+
+// Environments drawn before the rest fold into a count. A failed one always
+// shows, since it is the one a person has to act on.
+const SHOWN = 2;
+
+type DeployedEntry = {
+  environment: string;
+  failed: boolean;
+  // The tag that was deployed, else the commit.
+  version: string;
+  iso: string | null;
+  age: string | null;
+  // What a failed environment still runs, null when nothing earlier is known.
+  stillOn: string | null;
+  url: string | null;
+};
+
+export type DeployedLine = { entries: DeployedEntry[]; more: number };
+
+export function deployedLine(
+  b: MainBranch,
+  now: number = Date.now(),
+): DeployedLine | null {
+  const all = b.deployments ?? [];
+  if (all.length === 0) return null;
+  const shown = all.filter((d, i) => i < SHOWN || d.state === 'failed');
+  return {
+    entries: shown.map((d) => ({
+      environment: d.environment,
+      failed: d.state === 'failed',
+      version: d.tag || d.sha,
+      iso: d.at,
+      age: d.at ? ago(d.at, now) : null,
+      stillOn: d.live ? d.live.tag || d.live.sha : null,
+      url: d.url ? httpHref(d.url) : null,
+    })),
+    more: all.length - shown.length,
+  };
+}
