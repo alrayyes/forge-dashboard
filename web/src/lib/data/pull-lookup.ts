@@ -3,9 +3,7 @@ import { goToSignIn } from './sign-in.js';
 import type { DashboardSnapshot, PullRequestItem } from './wire.js';
 
 export type PullRequestLookup =
-  | { found: PullRequestItem }
-  | { missing: true }
-  | { failed: true };
+  { found: PullRequestItem } | { missing: true } | { failed: true };
 
 // The whole board, because nothing narrower can open the pop-up: the
 // details endpoint carries no title, author or status. It reads the
