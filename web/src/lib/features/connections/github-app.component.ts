@@ -117,8 +117,11 @@ test('a saved app is named, says where it came from and links to GitHub', async 
     .toBeVisible();
   await expect.element(button(screen, 'Reset to default')).toBeVisible();
   await expect
-    .element(screen.getByText(/saves the token fields below/))
+    .element(screen.getByText(/GitHub App saves on its own/))
     .toBeVisible();
+  await expect
+    .element(screen.getByText(/token fields/))
+    .not.toBeInTheDocument();
 });
 
 test('the server app is named and offers nothing to remove', async () => {

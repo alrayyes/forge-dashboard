@@ -1,5 +1,18 @@
 # Changelog
 
+## [23.1.0](https://github.com/alrayyes/forge-dashboard/compare/v23.0.0...v23.1.0) (2026-12-21)
+
+
+### Features
+
+* show vulnerability reports under Needs you ([#8136](https://github.com/alrayyes/forge-dashboard/issues/8136)) ([7899311](https://github.com/alrayyes/forge-dashboard/commit/7899311a48d3d1163e43d0aa5737f24a398d234d))
+
+
+### Bug Fixes
+
+* **web:** correct the privacy page to match what the app does ([#8141](https://github.com/alrayyes/forge-dashboard/issues/8141)) ([450b4e7](https://github.com/alrayyes/forge-dashboard/commit/450b4e7c1f31a0c413b076c84a8e7d4c13d5648c))
+* **web:** hide the Show hidden toggle on the Releases page ([#8135](https://github.com/alrayyes/forge-dashboard/issues/8135)) ([f41ab28](https://github.com/alrayyes/forge-dashboard/commit/f41ab285349a821f041bbc1ad0edf1c51fa109d1))
+
 ## [23.0.0](https://github.com/alrayyes/forge-dashboard/compare/v22.9.0...v23.0.0) (2026-12-21)
 
 
