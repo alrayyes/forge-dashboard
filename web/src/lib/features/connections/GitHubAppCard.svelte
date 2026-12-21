@@ -753,7 +753,8 @@
     {/if}
     <p class="done" aria-live="polite">{done}</p>
     <p class="save-note">
-      The Save button saves the token fields below, not the GitHub App.
+      The GitHub App saves on its own. The Save button below is for the Forgejo
+      card.
     </p>
   </div>
 {:else if view}
