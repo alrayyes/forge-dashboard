@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
@@ -151,7 +152,12 @@ func (l *lockedBuffer) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	return l.buf.Write(p)
+	n, err := l.buf.Write(p)
+	if err != nil {
+		return n, fmt.Errorf("write log: %w", err)
+	}
+
+	return n, nil
 }
 
 func (l *lockedBuffer) String() string {

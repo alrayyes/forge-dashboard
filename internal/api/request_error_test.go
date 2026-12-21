@@ -106,7 +106,7 @@ func TestMaskLogText_KeepsTheContextAroundWhatItMasks(t *testing.T) {
 func TestMaskLogText_ATokenShapeWithNoLabelInFrontOfIt_IsMasked(t *testing.T) {
 	t.Parallel()
 
-	for name, secret := range map[string]string{
+	for name, secret := range map[string]string{ //nolint:gosec // fixtures: shapes the mask must catch, none is a credential
 		"a classic token":      "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
 		"an OAuth token":       "gho_abcdefghijklmnopqrstuvwxyz0123456789",
 		"a fine-grained token": "github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz",
@@ -129,7 +129,7 @@ func TestMaskLogText_ATokenShapeWithNoLabelInFrontOfIt_IsMasked(t *testing.T) {
 // to take out. Nothing else in a stack can be steered to look like one.
 //
 //go:noinline
-func ghp_abcdefghijklmnopqrstuvwxyz0123456789() { //nolint:revive,staticcheck // the name is the fixture
+func ghp_abcdefghijklmnopqrstuvwxyz0123456789() { //nolint:revive // the name is the fixture
 	panic("could not reach the forge: access_token=PANICSECRET")
 }
 

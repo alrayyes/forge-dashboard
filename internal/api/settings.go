@@ -200,8 +200,7 @@ func handleSettingsSummaryGet(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		summary, err := resolveSettingsSummary(r.Context(), deps)
 		if err != nil {
-			var failed settingsLoadError
-			if errors.As(err, &failed) {
+			if failed, ok := errors.AsType[settingsLoadError](err); ok {
 				err = failed.cause
 			}
 

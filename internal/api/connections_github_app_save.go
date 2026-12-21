@@ -215,7 +215,8 @@ func setAppWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) bool
 	}
 
 	if err := deps.GitHubAppCreator.SetHookConfig(ctx, app.ID, app.PrivateKeyPEM, origin+githubWebhookPathStart+token, secret); err != nil {
-		slog.Warn("github app: could not set the webhook address on the app", "error", errorChain(err))
+		// No error attribute: the creator's error can echo the app's private key.
+		slog.Warn("github app: could not set the webhook address on the app")
 
 		return false
 	}
