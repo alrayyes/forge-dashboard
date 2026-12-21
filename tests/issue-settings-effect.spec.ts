@@ -77,7 +77,8 @@ const dependencyBox = (page: Page) =>
   page.getByRole('checkbox', { name: 'Hide Dependency Dashboard' });
 const patternBox = (page: Page) =>
   page.getByRole('textbox', { name: 'Hide titles matching (regex)' });
-const note = (page: Page) => page.locator('#issue-settings-note');
+const note = (page: Page) => page.locator('#issue-hidden-count');
+const insightsNote = (page: Page) => page.locator('#issue-settings-note');
 const rows = (page: Page) => page.locator('#issue-rows > .row');
 
 test.describe('Issues page follows the settings (#1630)', () => {
@@ -89,7 +90,8 @@ test.describe('Issues page follows the settings (#1630)', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(dependencyBox(page)).toBeVisible();
     await expect(patternBox(page)).toBeVisible();
-    await expect(note(page)).toHaveCount(0);
+    await expect(note(page)).toHaveText('0 hidden');
+    await expect(note(page).getByRole('link')).toHaveCount(0);
   });
 
   test('reads the flags from the snapshot and asks /api/v1/settings for nothing', async ({
@@ -163,17 +165,17 @@ test.describe('Issues page follows the settings (#1630)', () => {
       hidden: 3,
     });
     await page.goto('/issues.html');
-    await expect(note(page)).toContainText('3 hidden by your settings');
+    await expect(note(page)).toHaveText('3 hidden');
     await expect(
-      note(page).getByRole('link', { name: 'Settings' }),
+      note(page).getByRole('link', { name: '3 hidden' }),
     ).toHaveAttribute('href', /\/settings(\.html)?#issue-settings$/);
   });
 
-  test('a count of 0 draws no note', async ({ page }) => {
+  test('a count of 0 reads as plain text, not a link', async ({ page }) => {
     await standIn(page, { hideDependencyDashboard: true, hidden: 0 });
     await page.goto('/issues.html');
     await expect(rows(page)).toHaveCount(2);
-    await expect(note(page)).toHaveCount(0);
+    await expect(note(page)).toHaveText('0 hidden');
   });
 
   test('the page keeps its own saved values while a setting applies and gets them back', async ({
@@ -229,7 +231,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
     await expect(title).toHaveValue('');
     await expect(dependencyBox(page)).toBeHidden();
     await expect(patternBox(page)).toBeHidden();
-    await expect(note(page)).toContainText('2 hidden by your settings');
+    await expect(note(page)).toHaveText('2 hidden');
   });
 
   // Pins how Clear filters meets both of its rules at once: it forgets a pick
@@ -379,7 +381,7 @@ test.describe('Insights follows the settings (#1630)', () => {
     await expect(
       page.locator('#issue-hide-dependency-dashboard'),
     ).toBeVisible();
-    await expect(note(page)).toHaveCount(0);
+    await expect(insightsNote(page)).toHaveCount(0);
   });
 
   test('does not draw it with the setting on, and says how many are hidden', async ({
@@ -387,7 +389,7 @@ test.describe('Insights follows the settings (#1630)', () => {
   }) => {
     await standIn(page, { hideDependencyDashboard: true, hidden: 5 });
     await page.goto('/insights.html');
-    await expect(note(page)).toContainText('5 hidden by your settings');
+    await expect(insightsNote(page)).toContainText('5 hidden by your settings');
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
     await page.reload();
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
@@ -398,7 +400,7 @@ test.describe('Insights follows the settings (#1630)', () => {
   }) => {
     await standIn(page, { ignoredTitles: ['^Weekly report'], hidden: 1 });
     await page.goto('/insights.html');
-    await expect(note(page)).toContainText('1 hidden by your settings');
+    await expect(insightsNote(page)).toContainText('1 hidden by your settings');
     await expect(
       page.locator('#issue-hide-dependency-dashboard'),
     ).toBeVisible();

@@ -20,8 +20,9 @@ server refuses goes back to the **Pattern** box with its error.
 
 The server applies the rules, so the Issues badge in the navigation, the
 Issues page and the Insights issue charts all leave those issues out. The
-Issues page and Insights say "N hidden by your settings", with a link back to
-Settings. The rules cover issues only, not pull requests.
+Issues page shows "N hidden" in its header, a link back to Settings
+(plain text at 0), and Insights says "N hidden by your settings". The rules
+cover issues only, not pull requests.
 
 While a rule applies, the page's own field for it isn't shown: the **Hide
 Dependency Dashboard** checkbox while the first is on, and the **Hide titles
