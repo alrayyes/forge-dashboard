@@ -202,17 +202,42 @@ test('a pull request dialog has a Related band between the title and the descrip
   // The count is the distinct items, not the rows.
   await expect(dialog.locator('.related-count')).toHaveText('3');
 
-  const [header, related, body] = await Promise.all(
-    ['.details-header', '.related-band', '.details-body'].map((selector) =>
-      dialog.locator(selector).boundingBox(),
-    ),
-  );
-  expect(related?.y).toBeGreaterThanOrEqual(
-    (header?.y ?? 0) + (header?.height ?? 0) - 1,
-  );
-  expect(body?.y).toBeGreaterThanOrEqual(
-    (related?.y ?? 0) + (related?.height ?? 0) - 1,
-  );
+  const boxes = () =>
+    Promise.all(
+      ['.details-header', '.related-band', '.details-body'].map((selector) =>
+        dialog.locator(selector).boundingBox(),
+      ),
+    );
+  // From 900px the band is in the right column, beside the description and
+  // under the header (#6179).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect
+    .poll(async () => {
+      const [header, related, body] = await boxes();
+      return {
+        underHeader:
+          (related?.y ?? -Infinity) >=
+          (header?.y ?? 0) + (header?.height ?? 0) - 1,
+        besideBody:
+          (related?.x ?? -Infinity) >= (body?.x ?? 0) + (body?.width ?? 0) - 1,
+      };
+    })
+    .toEqual({ underHeader: true, besideBody: true });
+  // Below 900px it is one column: the band sits between title and description.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect
+    .poll(async () => {
+      const [header, related, body] = await boxes();
+      return {
+        underHeader:
+          (related?.y ?? -Infinity) >=
+          (header?.y ?? 0) + (header?.height ?? 0) - 1,
+        aboveBody:
+          (body?.y ?? -Infinity) >=
+          (related?.y ?? 0) + (related?.height ?? 0) - 1,
+      };
+    })
+    .toEqual({ underHeader: true, aboveBody: true });
   // Moved, not duplicated: the old header cluster no longer holds the pills.
   await expect(dialog.locator('.details-attributes .linked-pr')).toHaveCount(0);
 });
