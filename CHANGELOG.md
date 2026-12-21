@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.5.0](https://github.com/alrayyes/forge-dashboard/compare/v23.4.0...v23.5.0) (2026-12-21)
+
+
+### Features
+
+* **web:** offer to enter an existing GitHub App instead of showing both forms ([#8195](https://github.com/alrayyes/forge-dashboard/issues/8195)) ([f2db840](https://github.com/alrayyes/forge-dashboard/commit/f2db840d46f148c3c139d3afc059496d2b785523))
+
 ## [23.4.0](https://github.com/alrayyes/forge-dashboard/compare/v23.3.0...v23.4.0) (2026-12-21)
 
 
