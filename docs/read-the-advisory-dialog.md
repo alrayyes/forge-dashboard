@@ -22,7 +22,7 @@ open has no pill.
 
 ## Leaked secrets and reports
 
-A leaked secret or a vulnerability report someone sent you privately joins the
+A leaked secret, or a vulnerability report sent to you privately, joins the
 pill ("1 leaked secret, 1 vulnerability report, 3 advisories"). The dialog,
 titled **Security alerts**, lists secrets first, then reports, then advisories.
 A report shows a **Reported to you** badge, its severity if the reporter gave
