@@ -135,6 +135,8 @@ type Fact struct {
 	// LabelColours is the colour of each of those labels, as LabelColours writes
 	// them. Without one for every name the set is compared with reads, never shown.
 	LabelColours string `json:"labelColours,omitempty"`
+	// URL is where the release a release fact states can be read.
+	URL string `json:"url,omitempty"`
 	// Title is what a title fact states a pull request or an issue is titled.
 	Title string `json:"title,omitempty"`
 	// Comment is the comment or review a delivery wrote, edited or deleted, whole.
@@ -312,7 +314,11 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteArchive(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at)
+	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at)
+	if b.releaseShown(f) {
+		// The row already has all the delivery says: there is nothing to read.
+		return eff
+	}
 	switch f.Kind {
 	case FactVisibility:
 		eff.wrote = b.noteVisibility(c, at)

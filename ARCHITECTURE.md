@@ -146,11 +146,23 @@ One Go binary serves all of it. `web/` builds to static files that
   not enforced, a name with a wildcard, and a read that has no answer (only a
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
-  Once the connection's count of a release, removed release, alert or rule
+  Once the connection's count of a removed release, alert or rule
   kind has twenty agreements and no difference, a fact of it that states what
   was compared marks the rows it reaches as rechecking (the main branch row, or
   the pull requests on the rule's base) and has them read, and sets nothing
   else (`Fact.statesComparable`, `internal/dashboard/fact.go`).
+  The one exception is a GitHub release (`internal/dashboard/fact_release_shown.go`).
+  Once its release count is proven the same way, a release published as a full
+  one, with its tag, publish time and address, is shown on the repository's
+  main branch row from the delivery, and no read of the repository follows. The
+  row's count of unreleased commits is then unknown until a read answers it. It
+  is shown only if it is the one release waiting for its repository and not in
+  doubt (two at one time, or deleted since), and no earlier than the one shown
+  before. It is held for a day, so a read begun before the delivery can't take
+  it back; a read begun after decides. Pushes are not applied: their tips
+  differed from the read's often enough that the kind is not proven. An alert,
+  a rule and a repository change have no recorded deliveries to prove them, so
+  they keep marking rows and having them read.
   A ruleset delivery states nothing to compare: the row reads a branch's
   classic protection and its rulesets' strict status checks.
   A repository row holds its `visibility` (`public`, `private` or `internal`,

@@ -158,7 +158,7 @@ func (b *board) moves(f Fact, c RepoChange) bool {
 	case FactCheck:
 		return len(b.reach(f)) > 0
 	case FactRelease:
-		return c.UnlistedTag == "" || slices.ContainsFunc(b.snap.MainBranches, func(m MainBranch) bool {
+		return !b.releaseShown(f) && c.UnlistedTag == "" || slices.ContainsFunc(b.snap.MainBranches, func(m MainBranch) bool {
 			return m.Forge == c.Forge && m.FullName == c.Repo && m.LatestRelease != nil && m.LatestRelease.Tag == c.UnlistedTag
 		})
 	default:

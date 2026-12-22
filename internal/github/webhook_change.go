@@ -265,7 +265,7 @@ func (r *webhookRelease) addTo(c *dashboard.RepoChange, action string) {
 	addFact(c, dashboard.FactRelease, "", "")
 	if (action == "published" || action == "released") && !r.Draft && !r.Prerelease {
 		last := &c.Facts[len(c.Facts)-1]
-		last.Tag, last.At = r.TagName, unixOf(r.PublishedAt)
+		last.Tag, last.At, last.URL = r.TagName, unixOf(r.PublishedAt), r.HTMLURL
 	}
 	if r.Draft || r.Prerelease {
 		c.UnlistedTag = r.TagName
