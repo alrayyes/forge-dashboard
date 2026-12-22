@@ -6,10 +6,12 @@
 export { default as AutomationCard } from './AutomationCard.svelte';
 export { createBoardDialog } from './board-dialog.js';
 export { createBoardFooterCells } from './board-footer-cells.js';
+export { default as DetailsBlockers } from './DetailsBlockers.svelte';
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
 export { default as DetailsHeader } from './DetailsHeader.svelte';
 export { default as DetailsStatusPill } from './DetailsStatusPill.svelte';
+export { default as DetailsSubIssues } from './DetailsSubIssues.svelte';
 export { CLOSED_STATUS } from './dialog-values.js';
 export { createFollowing } from './following.js';
 export { STATE_WORDS } from './header.js';

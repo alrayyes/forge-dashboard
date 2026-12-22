@@ -10487,6 +10487,49 @@ components:
             the outgoing entries out without failing the read. A closing
             keyword counts as `closes` only in a pull request, and the base
             branch isn't checked; in an issue it is a `mentions`.
+        subIssueProgress:
+          $ref: "#/components/schemas/SubIssueProgress"
+        subIssues:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/IssueLink"
+          description: |
+            The issue's sub-issues, open and closed, at most the first 50. Left
+            out for an issue with none, for a pull request, and on a forge
+            without sub-issues (Forgejo). `subIssueProgress` counts all of
+            them, so a client says when the list is shorter.
+        blockers:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/IssueLink"
+          description: |
+            The open issues blocking this one, at most the first 50. A closed
+            blocker blocks nothing and is left out. Left out when nothing open
+            blocks the issue, for a pull request, and on a forge without issue
+            dependencies (Forgejo, for now).
+
+    IssueLink:
+      type: object
+      description: |
+        An issue named in another one's dialog: a sub-issue or a blocker, in any
+        repository.
+      required: [repo, number, title, state]
+      properties:
+        repo:
+          type: string
+          description: The issue's repository, as `owner/name`.
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        state:
+          type: string
+          enum: [open, closed]
+        blockedBy:
+          $ref: "#/components/schemas/BlockedBy"
 
     ItemReference:
       type: object
