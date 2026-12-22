@@ -71,6 +71,20 @@ const reportsBody = {
   ],
 };
 
+const codeBody = {
+  alerts: [
+    {
+      forge: 'github',
+      fullName: REPO,
+      number: 5,
+      rule: 'Database query built from user-controlled sources',
+      severity: 'high',
+      createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      url: `https://example.com/${REPO}/security/code-scanning/5`,
+    },
+  ],
+};
+
 const reply = (body: unknown) => (route: Route) =>
   route.fulfill({
     status: 200,
@@ -81,7 +95,7 @@ const reply = (body: unknown) => (route: Route) =>
 // Opens Branches with the given needs-you lists and counts advisory reads.
 async function openBranches(
   page: Page,
-  lists: { alerts?: unknown; reports?: unknown },
+  lists: { alerts?: unknown; reports?: unknown; code?: unknown },
 ) {
   const reads = { advisories: 0 };
   await installFakeStream(page);
@@ -96,6 +110,10 @@ async function openBranches(
   await page.route(
     '**/api/v1/vulnerability-reports',
     reply(lists.reports ?? { reports: [] }),
+  );
+  await page.route(
+    '**/api/v1/code-scanning-alerts',
+    reply(lists.code ?? { alerts: [] }),
   );
   await page.route(
     '**/api/v1/main-branches',
@@ -190,3 +208,29 @@ for (const theme of ['light', 'dark']) {
     }
   });
 }
+
+// Why a browser: only the real page wires the code scanning list to the row's
+// pill and the dialog. The finding's own cases are component tests.
+test('a code scanning alert joins the pill and opens in the dialog', async ({
+  page,
+}) => {
+  const reads = await openBranches(page, {
+    alerts: alertsBody,
+    code: codeBody,
+  });
+
+  const pill = page.getByTestId('main-branch-secrets');
+  await expect(pill).toHaveText('1 leaked secret, 1 code scanning alert');
+  await pill.click();
+
+  const row = page
+    .getByTestId('advisories-dialog')
+    .getByTestId('code-alert-row');
+  await expect(row).toContainText('Database query built from');
+  await expect(row.getByRole('link')).toHaveAttribute(
+    'href',
+    codeBody.alerts[0]?.url ?? '',
+  );
+  expect(reads.advisories).toBe(0);
+  expect(await axe(page)).toEqual([]);
+});

@@ -6,6 +6,11 @@ export {
   createAccessChanges,
 } from './access-changes.js';
 export { alertPillText } from './alert-pill.js';
+export {
+  type CodeScanningAlert,
+  codeAlertsOf,
+  createCodeScanningAlerts,
+} from './code-scanning-alerts.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
 export {

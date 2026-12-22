@@ -14,20 +14,19 @@ read](fix-advisories-that-cant-be-read.md).
 ## The list
 
 Press the pill to open the repo's advisories, the worst first, then the newest
-first.
-Each row shows the severity, the title, the package and its ecosystem, whether
+first. Each row shows the severity, the title, the package and its ecosystem, whether
 it's a runtime or development dependency, a direct or transitive one, and its
-age. The **Severity** pills ahead of the list narrow it, and a level with none
-open has no pill.
+age. The **Severity** pills ahead of the list narrow it.
 
-## Leaked secrets and reports
+## Leaked secrets, reports and code scanning
 
-A leaked secret, or a vulnerability report sent to you privately, joins the
-pill ("1 leaked secret, 1 vulnerability report, 3 advisories"). The dialog,
-titled **Security alerts**, lists secrets first, then reports, then advisories.
-A report shows a **Reported to you** badge, its severity if the reporter gave
-one, and its age. Press its title to read the report: the repo, its state, who
-reported it and when. Answer, accept or close it on GitHub with **Open on
+A leaked secret, a vulnerability report sent to you privately, or an open code
+scanning alert joins the pill ("1 leaked secret, 2 code scanning alerts, 3
+advisories"). The dialog, titled **Security alerts**, lists secrets first, then
+reports, then code scanning alerts, then advisories. A code scanning alert shows
+its severity, rule and age, with an **Open** link, never its code. A report
+shows a **Reported to you** badge, its severity if given, and its age. Press
+its title to read it. Answer, accept or close it on GitHub with **Open on
 GitHub**, as the dashboard can't. Neither a report's description nor a secret is
 ever shown. See [Leaked secrets](leaked-secrets-under-needs-you.md).
 
@@ -50,9 +49,9 @@ dialog and puts focus back on the pill.
 The dashboard keeps each list for 15 minutes. The dialog opens at once on the
 kept list. Only an aged-out list, or **Refresh**, reads the forge again.
 
-**Refresh** leaves the list on show while it reads. If nothing changed, the page
-stays as it was. If the read fails or hits a rate limit, the last good list
-stays, and a line above it says it couldn't refresh and when that list was read.
+**Refresh** leaves the list on show while it reads. If the read fails or hits a
+rate limit, the last good list stays, and a line above it says it couldn't
+refresh and when that list was read.
 
 ## Forgejo rows
 

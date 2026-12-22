@@ -17,6 +17,20 @@ test.each([
 ])(
   'the pill for %i secrets and %i reports over %s reads %s',
   (s, r, rest, text) => {
-    expect(alertPillText({ secrets: s, reports: r }, rest)).toBe(text);
+    expect(alertPillText({ secrets: s, reports: r, code: 0 }, rest)).toBe(text);
   },
 );
+
+test.each([
+  [1, undefined, '1 code scanning alert'],
+  [4, undefined, '4 code scanning alerts'],
+  [2, '3 advisories, high', '2 code scanning alerts, 3 advisories, high'],
+])('the pill for %i code scanning alerts over %s reads %s', (n, rest, text) => {
+  expect(alertPillText({ secrets: 0, reports: 0, code: n }, rest)).toBe(text);
+});
+
+test('code scanning alerts come after secrets and reports', () => {
+  expect(alertPillText({ secrets: 1, reports: 1, code: 2 }, '1 advisory')).toBe(
+    '1 leaked secret, 1 vulnerability report, 2 code scanning alerts, 1 advisory',
+  );
+});
