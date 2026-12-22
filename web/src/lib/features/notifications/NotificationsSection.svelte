@@ -174,7 +174,7 @@ a test passes in.
   {#if facts && view}
     <Switch
       label="Notifications on this device"
-      class="row-action row-action-secondary row-action-toggle"
+      class="notice-switch"
       checked={view === "on"}
       busy={working}
       unavailable={inert}
@@ -226,7 +226,7 @@ a test passes in.
             <div class="notice-choice">
               <Switch
                 label={choice.label}
-                class="row-action row-action-secondary row-action-toggle"
+                class="notice-switch"
                 checked={choices?.[choice.key] ?? false}
                 busy={savingKey === choice.key}
                 unavailable={!choices}
@@ -238,12 +238,12 @@ a test passes in.
               </span>
             </div>
           {/each}
-          <p class="field-hint">
+          <p class="notice-note">
             These choices count for every device you turn on.
           </p>
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary notice-test"
             disabled={testing}
             onclick={() => void pressTest()}
           >
@@ -303,12 +303,51 @@ a test passes in.
   .notice-box ol {
     margin: 0.5rem 0 0;
   }
+  /* A settings row: the label on the left, the switch on the right, and the
+     hint under the label in smaller, muted text. */
   .notice-choice {
     display: grid;
     gap: 0.125rem;
-    justify-items: start;
+    padding-block: 0.25rem 0.625rem;
+    border-top: 1px solid var(--border);
   }
   .notice-choice .field-hint {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .notice-note {
+    margin: 0.5rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .notice-test {
+    justify-self: start;
+  }
+  :global(.notice-switch) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: start;
+    cursor: pointer;
+  }
+  :global(.notice-switch .row-action-switch) {
+    inline-size: 34px;
+    block-size: 20px;
+    border-radius: 10px;
+  }
+  :global(.notice-switch .row-action-thumb) {
+    inline-size: 12px;
+    block-size: 12px;
+    border-width: 6px;
   }
 </style>

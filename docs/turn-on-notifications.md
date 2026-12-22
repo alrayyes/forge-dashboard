@@ -51,6 +51,9 @@ browser.
 - **Send a test** fails: turn the switch off and on again.
 - The card says **Couldn't turn notifications on**: the server didn't save the
   device. Press the switch again.
+- The card says **Twenty devices already have notifications on**: that is the
+  most the board keeps. Turn the switch off on a device you no longer use, then
+  try again.
 - The card says **This browser can't show notifications**: use a current
   Chrome, Edge, Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch
