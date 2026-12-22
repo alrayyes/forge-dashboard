@@ -6719,14 +6719,15 @@ footer a[aria-current="page"] {
 }
 /* Between a phone and a wide desktop the Pull requests header has "N hidden"
    as well, and the buttons that come and go don't fit on one line with it.
-   The controls always take a line below the heading, and the bulk actions and
-   Live always take the second line of them, so a button appearing doesn't
-   change the header's height. */
+   The controls sit beside the heading, and the bulk actions and Live always
+   take the second line of them, so a button appearing doesn't change the
+   header's height. */
 @media (761px <= width < 1000px) {
   .board-head-controls:has(#hidden-prs-toggle) {
-    flex: 1 1 100%;
-    /* The break below is a line of its own, so the gap under the first line
+    /* Beside the heading, as in the mockups, and not wrapping under it. The
+       break below is a line of its own, so the gap under the first line
        comes from the second line's margin instead. */
+    flex: 1 1 0;
     row-gap: 0;
   }
   .board-head-controls:has(#hidden-prs-toggle)::after {

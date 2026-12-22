@@ -503,3 +503,57 @@ for (const size of [
       .toMatchObject({ sameLine: true, rowShows: true });
   });
 }
+
+// From 761px to 999px the Pull requests header lays out as in the #5896
+// mockups: the heading shares the first line with the count, "N hidden", Sort
+// and Group, and the second holds the bulk actions with the live control.
+for (const width of [768, 820]) {
+  test(`the heading and Sort share a line, and Live shares the next with the bulk actions at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(
+      page,
+      '/pull-requests.html',
+      [pr(1), pr(2), pr(3), pr(4)],
+      undefined,
+      1,
+    );
+    await expect(
+      page.getByRole('button', { name: 'Update all (4)' }),
+    ).toBeVisible();
+    await expect(page.locator('#hidden-prs-toggle')).toBeVisible();
+    const box = async (selector: string) => {
+      const b = await page.locator(selector).first().boundingBox();
+      if (!b) throw new Error(`${selector} is not drawn`);
+      return b;
+    };
+    const h1 = await box('.board-head h1');
+    const sort = await box('select.result-sort');
+    const update = await box('#update-all-button');
+    const rerun = await box('#rerun-all-button');
+    const live = await box('.live-control');
+    const head = await box('.board-head');
+    const overlap = (a: { y: number; height: number }, b: typeof a) =>
+      a.y < b.y + b.height && b.y < a.y + a.height;
+    // First line: the heading with Sort.
+    expect(overlap(h1, sort)).toBe(true);
+    expect(sort.x).toBeGreaterThan(h1.x + h1.width);
+    // Second line: the buttons and Live, below Sort, side by side.
+    expect(overlap(update, live)).toBe(true);
+    expect(overlap(rerun, live)).toBe(true);
+    expect(update.y).toBeGreaterThanOrEqual(sort.y + sort.height);
+    expect(live.x).toBeGreaterThan(rerun.x + rerun.width - 1);
+    // No taller than the two lines need: the gap between them is the
+    // controls' own 12px, and the header's padding is all that is left.
+    expect(update.y - (sort.y + sort.height)).toBeLessThanOrEqual(16);
+    expect(head.y + head.height - (live.y + live.height)).toBeLessThanOrEqual(
+      20,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
