@@ -947,6 +947,19 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
 }
 
+// ReadAccess implements AccessReader at the Source level. A client with no
+// deploy keys or collaborators to read (GitHub's, whose webhooks say it) has
+// nothing to draw, which is ErrAccessRefused.
+func (s *GenericSource) ReadAccess(ctx context.Context, owner, name string) (AccessState, error) {
+	reader, ok := s.client.(AccessReader)
+	if !ok {
+		return AccessState{}, ErrAccessRefused
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadAccess(ctx, owner, name) //nolint:wrapcheck // see above
+}
+
 // SyncPushMirrors implements PushMirrorSyncer at the Source level.
 func (s *GenericSource) SyncPushMirrors(ctx context.Context, owner, name string) error {
 	syncer, ok := s.client.(PushMirrorSyncer)

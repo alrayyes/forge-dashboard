@@ -215,6 +215,9 @@ up-to-date rule and required checks. On top of the refresh, that costs:
   call per page. A commit already known to have all its required checks is only
   looked up again if the branch now requires a new one. An unchanged answer is
   often a `304`, which spends no budget.
+- **Forgejo access:** per repo, at most once an hour, a deploy keys listing and
+  a listing of collaborators, for the access changes under Needs you. A refusal
+  is not retried sooner.
 - **Forgejo:** per repo, the file tree, the lock files, and the OSV queries. Per
   branch, the repo's branch protection list once for the up-to-date rule and
   once for required checks. The refresh waits up to 20 seconds for the advisory

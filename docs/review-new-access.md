@@ -13,7 +13,7 @@ A repository made public comes first, then deploy keys, then collaborators,
 the newest first within each. Changes you made yourself are listed too,
 because the dashboard can't tell them from anyone else's.
 
-**Open** goes to the matching settings page on GitHub. **Dismiss** removes the
+**Open** goes to the matching settings page on the forge. **Dismiss** removes the
 line and offers **Undo**. A dismissed line stays gone when the board is read
 again, on any device. A key or collaborator that is removed, or a repository made
 private again, leaves the card by itself.
@@ -25,12 +25,18 @@ the change it reports.
 
 ## What it needs
 
-These lines come from GitHub's webhook, so a change made while the webhook wasn't
-delivering isn't shown. Deploy key events need the **Deployments** repository
+On GitHub these lines come from the webhook, so a change made while the webhook
+wasn't delivering isn't shown. Deploy key events need the **Deployments** repository
 permission and collaborator events the **Members** organization permission, both
 Read-only. Without one, that kind of line isn't drawn and nothing else changes.
 See [Set the GitHub App's permissions](set-the-github-app-permissions.md).
 
+Forgejo sends no webhook for these, so the dashboard reads each repository's
+deploy keys and collaborators once an hour, and notes when it went public. The
+first read of a repository only sets the starting point, so what was already
+there raises nothing. A repository the dashboard's account doesn't own or
+administer is refused those reads and shows no lines. Everything else works.
+
 The dashboard keeps a deploy key's title and whether it can write, and nothing of
-the key. Forgejo repositories don't raise these lines yet. The list is for a
-signed-in browser only: API tokens and AI clients can't read it.
+the key. The list is for a signed-in browser only: API tokens and AI clients
+can't read it.
