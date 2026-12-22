@@ -176,6 +176,12 @@ func (c *checkWatches) open(ctx context.Context, deps Deps, id string) *checkWat
 			if kept, ok := keptChecksFor(deps, s); ok {
 				return kept.Checks, nil
 			}
+			// A delivery since the last read made it a miss, and the deliveries
+			// can say what changed: the read with them applied, when that is
+			// provably what a new read would give (#8265).
+			if patched, ok := patchedChecksFor(deps, s); ok {
+				return patched.Checks, nil
+			}
 		}
 
 		return live(ctx, s, sig, fresh)
@@ -197,6 +203,33 @@ func keptChecksFor(deps Deps, s checkSubject) (dashboard.KeptChecks, bool) {
 	}
 
 	return keptMainBranchChecks(deps, s.Forge, s.FullName)
+}
+
+// patchedChecksFor is the kept read of a subject's checks with the deliveries
+// since it applied, when they leave it as good as a new read. It never reaches
+// the forge. See dashboard.Aggregator.PatchedChecks for when that holds.
+func patchedChecksFor(deps Deps, s checkSubject) (dashboard.KeptChecks, bool) {
+	if deps.Service == nil {
+		return dashboard.KeptChecks{}, false
+	}
+	basis, ok := checksBasisFor(deps, s)
+	if !ok {
+		return dashboard.KeptChecks{}, false
+	}
+	var patched dashboard.KeptChecks
+	if s.Kind == subjectPullRequest {
+		patched, ok = deps.Service.PatchedChecks(dashboard.Forge(s.Forge), s.FullName, s.Number, basis)
+	} else {
+		patched, ok = deps.Service.PatchedBranchChecks(dashboard.Forge(s.Forge), s.FullName, basis)
+	}
+	if !ok {
+		return dashboard.KeptChecks{}, false
+	}
+	// The status, conclusion and log links follow from the state, which moved.
+	src := dashboard.LogSource{Forge: dashboard.Forge(s.Forge), FullName: s.FullName}
+	patched.Checks = dashboard.WithLog(src, dashboard.WithFacts(patched.Checks))
+
+	return patched, true
 }
 
 // checksBasisFor is what a read of the subject's checks made now would be made
