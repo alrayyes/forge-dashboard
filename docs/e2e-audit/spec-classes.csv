@@ -40,7 +40,7 @@ branch-pipeline-panel-live.spec.ts,12.997,13,7,A,,6.0
 branch-rerun-checks.spec.ts,15.18,23,9,C,,9.2
 branches-insights-from-snapshot.spec.ts,1.81,1,1,A,,0.0
 branches-load-failure.spec.ts,2.311,3,1,C,,1.5
-bulk-actions-header.spec.ts,15.563,9,9,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
+bulk-actions-header.spec.ts,15.563,10,10,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancelled-only-row.spec.ts,8.228,5,1,C,,6.6
 changelog-reference-dialogs.spec.ts,11.072,8,7,A,,1.4
 changelog.spec.ts,33.305,21,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,17.4
@@ -129,7 +129,7 @@ header-widths.spec.ts,9.434,15,3,C,,7.5
 help.spec.ts,19.651,15,11,A,,5.2
 hidden-attribute-phone.spec.ts,4.97,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.151,5,3,A,,6.5
-hide-pull-request.spec.ts,17.663,24,7,C,,12.5
+hide-pull-request.spec.ts,17.663,25,8,C,,12.0
 hit-areas.spec.ts,27.421,21,21,A,,0.0
 in-place-dialogs.spec.ts,20.374,21,11,A,,9.7
 inline-feedback.spec.ts,15.579,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.5

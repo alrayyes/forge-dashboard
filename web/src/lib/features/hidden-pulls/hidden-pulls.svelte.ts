@@ -88,6 +88,8 @@ async function postHide(
 // focuses what is drawn in the same turn.
 export class HiddenPulls {
   count = $state(0);
+  // Whether the server has said how many are hidden: 0 means none only then.
+  known = $state(false);
   open = $state(false);
   status = $state.raw<{ text: string; undo?: () => void } | null>(null);
   list = $state.raw<HiddenPull[]>([]);
@@ -200,6 +202,7 @@ export class HiddenPulls {
   sync(count: number) {
     const changed = count !== this.count;
     this.count = count;
+    this.known = true;
     if (count === 0) {
       this.open = false;
       this.#stopShown?.();
