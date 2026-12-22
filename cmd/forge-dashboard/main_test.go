@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -227,6 +228,18 @@ func TestOpenDatabase_SurvivesConcurrentWriters(t *testing.T) {
 	var count int
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM t`).Scan(&count))
 	assert.Equal(t, writers, count)
+}
+
+// TestOpenDatabase_CapsThePool pins #8244: the app's database holds at most
+// dbdsn.MaxOpenConns connections, so SQLite's page caches stay bounded.
+func TestOpenDatabase_CapsThePool(t *testing.T) {
+	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "pool.db"))
+
+	db, err := openDatabase()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	assert.Equal(t, dbdsn.MaxOpenConns, db.Stats().MaxOpenConnections)
 }
 
 // TestConfigureLogging_DebugLevel_EnablesDebugLogging is a regression test
