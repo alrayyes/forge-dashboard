@@ -19,6 +19,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
 	"github.com/alrayyes/forge-dashboard/internal/memstats"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	"github.com/alrayyes/forge-dashboard/internal/push"
 	"github.com/alrayyes/forge-dashboard/internal/ratelimit"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
@@ -160,6 +161,10 @@ type Deps struct {
 	MirrorSyncWait time.Duration
 	// BuildSources makes the forge sources from the saved Credentials.
 	BuildSources func(c settings.Credentials) []dashboard.Source
+
+	// Push sends the notifications of #8043 and keeps their devices. Nil
+	// answers the notification routes 503.
+	Push *push.Service
 
 	// PublicOrigin is this instance's own externally-reachable origin
 	// (RP_ORIGIN — the same value WebAuthn's relying-party config
@@ -452,6 +457,11 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("PUT /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsPut(deps)))
 	mux.Handle("GET /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemeGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemePut(deps.SettingsStore)))
+	mux.Handle("GET /api/v1/settings/notifications", auth.RequireSession(deps.AuthStore)(handleNotificationsGet(deps)))
+	mux.Handle("PUT /api/v1/settings/notifications", auth.RequireSession(deps.AuthStore)(handleNotificationsPut(deps)))
+	mux.Handle("PUT /api/v1/settings/notifications/subscription", auth.RequireSession(deps.AuthStore)(handleNotificationSubscriptionPut(deps)))
+	mux.Handle("DELETE /api/v1/settings/notifications/subscription", auth.RequireSession(deps.AuthStore)(handleNotificationSubscriptionDelete(deps)))
+	mux.Handle("POST /api/v1/settings/notifications/test", auth.RequireSession(deps.AuthStore)(handleNotificationTest(deps)))
 	mux.Handle("GET /api/v1/settings/timezone", auth.RequireAuth(deps.AuthStore)(handleTimezoneGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/timezone", auth.RequireAuth(deps.AuthStore)(handleTimezonePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStateGet(deps.SettingsStore)))
