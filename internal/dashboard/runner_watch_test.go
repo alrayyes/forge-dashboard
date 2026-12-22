@@ -216,3 +216,31 @@ func TestRunnerWatch_ARepositoryNoLongerFollowedIsForgotten(t *testing.T) {
 
 	assert.Empty(t, readRunners(w, r), "offline since the repository was followed again, one read only")
 }
+
+func TestRunnerWatch_SaysNoRunnerIsOnlineWhenEveryOneOfTheRepositorysIsOffline(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	r.put(dashboard.Runner{ID: "1", Name: "demo-runner-1"})
+	readRunners(w, r)
+
+	*now = runnerT0.Add(2 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.True(t, got[0].NoRunnerOnline)
+}
+
+func TestRunnerWatch_AnotherRunnerOnlineMeansARunCanStillBeTaken(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	r.put(dashboard.Runner{ID: "1", Name: "demo-runner-1"}, dashboard.Runner{ID: "2", Name: "demo-runner-2", Online: true})
+	readRunners(w, r)
+
+	*now = runnerT0.Add(2 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.False(t, got[0].NoRunnerOnline)
+}
