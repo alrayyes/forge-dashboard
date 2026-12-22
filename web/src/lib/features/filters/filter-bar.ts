@@ -84,9 +84,10 @@ export function createFilterBar(page: FilterBarPage) {
     offerFilterBar(
       document.querySelector<HTMLElement>('.filter-bar'),
       page.rowsOnScreen(),
-      // A pick, or Show drafts while it has something to reveal, keeps the
+      // A pick, or Show drafts while it is offered (not dimmed), keeps the
       // bar over one row: the bar is where they are undone.
-      filtersAreDefault() && page.draftsButton?.hidden !== false,
+      filtersAreDefault() &&
+        (!page.draftsButton || page.draftsButton.dataset.noMatch === 'true'),
     );
   }
 

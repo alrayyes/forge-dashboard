@@ -983,35 +983,56 @@ describe('refsChoiceShort', () => {
   });
 });
 
-// The Show drafts button is offered only when there is a draft to show (#3680):
-// one on screen, or one the server left out and counted.
+// The Show drafts button is always drawn (#6171). With no draft to show it is
+// dimmed and says why, unless it is on, so it can still be turned off.
 describe('offerDrafts', () => {
-  const button = () => ({ hidden: false }) as unknown as HTMLElement;
+  const button = (pressed = false) => {
+    const b = fakeChoice();
+    b.attrs['aria-pressed'] = String(pressed);
+    return Object.assign(b, { hidden: true });
+  };
+  const offer = (b: ReturnType<typeof button>, ...a: [unknown[], number]) =>
+    offerDrafts(b as unknown as HTMLElement, ...(a as [never[], number]));
 
-  test('hides the button when no pull request is a draft and none are hidden', () => {
+  test('draws the button even when there is nothing to show', () => {
     const b = button();
-    offerDrafts(b, [choiceItem(), choiceItem({ draft: false })], 0);
-    expect(b.hidden).toBe(true);
-  });
-
-  test('shows it when the server left drafts out', () => {
-    const b = button();
-    offerDrafts(b, [choiceItem()], 2);
+    offer(b, [choiceItem(), choiceItem({ draft: false })], 0);
     expect(b.hidden).toBe(false);
   });
 
-  test('shows it when a loaded pull request is a draft', () => {
+  test('dims it with a reason when no pull request is a draft and none are hidden', () => {
     const b = button();
-    offerDrafts(b, [choiceItem(), choiceItem({ draft: true })], 0);
-    expect(b.hidden).toBe(false);
+    offer(b, [choiceItem(), choiceItem({ draft: false })], 0);
+    expect(dimmed(b)).toBe(true);
+    expect(describedBy(b)).toBeDefined();
+    expect(locked(b)).toBe(false);
   });
 
-  test('brings it back when a draft appears after it was hidden', () => {
+  test('offers it when the server left drafts out', () => {
     const b = button();
-    offerDrafts(b, [], 0);
-    expect(b.hidden).toBe(true);
-    offerDrafts(b, [], 1);
-    expect(b.hidden).toBe(false);
+    offer(b, [choiceItem()], 2);
+    expect(dimmed(b)).toBe(false);
+  });
+
+  test('offers it when a loaded pull request is a draft', () => {
+    const b = button();
+    offer(b, [choiceItem(), choiceItem({ draft: true })], 0);
+    expect(dimmed(b)).toBe(false);
+  });
+
+  test('keeps it offered while it is on, so it can be turned off', () => {
+    const b = button(true);
+    offer(b, [], 0);
+    expect(dimmed(b)).toBe(false);
+  });
+
+  test('offers it again when a draft appears after it was dimmed', () => {
+    const b = button();
+    offer(b, [], 0);
+    expect(dimmed(b)).toBe(true);
+    offer(b, [], 1);
+    expect(dimmed(b)).toBe(false);
+    expect(describedBy(b)).toBeUndefined();
   });
 
   test('does nothing without a button', () => {

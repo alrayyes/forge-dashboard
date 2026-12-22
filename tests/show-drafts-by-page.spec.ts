@@ -77,7 +77,7 @@ const axe = (page: Page) =>
 
 test.describe('show drafts per page (#3704)', () => {
   for (const width of [360, 390, 1280]) {
-    test(`Releases has no button when the only draft is a dependency pull request, at ${width}px`, async ({
+    test(`Releases dims the button when the only draft is a dependency pull request, at ${width}px`, async ({
       page,
     }) => {
       await open(page, '/releases.html', width);
@@ -89,7 +89,8 @@ test.describe('show drafts per page (#3704)', () => {
       await expect(
         page.getByRole('combobox', { name: 'Sort pull requests by' }),
       ).toBeVisible();
-      await expect(toggle(page)).toBeHidden();
+      await expect(toggle(page)).toBeVisible();
+      await expect(toggle(page)).toHaveAttribute('data-no-match', 'true');
       expect((await axe(page)).violations).toEqual([]);
     });
 

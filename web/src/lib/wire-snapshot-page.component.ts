@@ -115,11 +115,11 @@ test('the Show drafts button is the one the reads hold when the drafts are offer
   const later = document.createElement('button');
   s.button = later;
   snapshotPage.counted([{ draft: true }] as never);
-  expect(later.hidden).toBe(false);
-  expect(first.hidden).toBe(false);
+  expect(later.dataset.noMatch).toBeUndefined();
+  expect(first.dataset.noMatch).toBeUndefined();
   snapshotPage.counted([] as never);
-  expect(later.hidden).toBe(true);
-  expect(first.hidden).toBe(false);
+  expect(later.dataset.noMatch).toBe('true');
+  expect(first.dataset.noMatch).toBeUndefined();
   expect(calls.syncDraftsToggle).toHaveLength(2);
   expect(calls.hiddenSync).toEqual([[4], [4]]);
 });
