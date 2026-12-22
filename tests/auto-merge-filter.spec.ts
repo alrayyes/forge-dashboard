@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { hitAreaAround, PILL_HIT_AREA } from './pill-hit-area-helper';
 import { type PillGroup, quickPill } from './quick-pills-helper';
 import { test } from './server-fixture';
 
@@ -211,12 +212,14 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await page.getByRole('button', { name: /^Filters/ }).click();
     const sheet = page.locator('dialog#filter-sheet');
 
+    // The pills are the shared 32px pill, as in the other groups, with the
+    // 44px target around them (#1753).
     for (const value of ['any', 'on', 'off']) {
-      const box = await sheet
-        .locator(`.am-group [data-am="${value}"]`)
-        .boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      const choice = sheet.locator(`.am-group [data-am="${value}"]`);
+      const box = await choice.boundingBox();
+      expect(box?.height).toBe(32);
       expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(await hitAreaAround(choice)).toEqual(PILL_HIT_AREA);
     }
 
     const results = await new AxeBuilder({ page })

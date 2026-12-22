@@ -1,7 +1,12 @@
 <script lang="ts">
-  // The Auto-merge choice on the pull requests page: Any, On or Off. It is drawn
-  // in the filter bar and again in the phone Filters sheet, so the two cannot
-  // drift apart. The page finds the buttons by data-am and sets aria-pressed.
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill from "#lib/FilterPill.svelte";
+
+  // The Auto-merge choice on the pull requests page: Any, On or Off, drawn as
+  // the same labelled pill group as Forge, CI, Merge and Review (#5870). It is
+  // drawn in the filter bar and again in the phone Filters sheet, so the two
+  // cannot drift apart. The page finds the buttons by data-am and sets
+  // aria-pressed.
   let {
     sheet = false,
   }: {
@@ -10,27 +15,16 @@
   } = $props();
 </script>
 
-<div
-  class={["segment", "am-group", sheet && "sheet-only"]}
-  role="group"
-  aria-label="Auto-merge"
+<FilterGroup
+  class={sheet ? "am-group sheet-only" : "am-group"}
+  label="Auto-merge"
+  id="am-{sheet ? 'sheet' : 'bar'}"
 >
-  <span class="am-label" aria-hidden="true">Auto-merge</span>
-  <button type="button" data-am="any" aria-pressed="true">Any</button>
-  <button
-    type="button"
-    data-am="on"
-    aria-label="Auto-merge on"
-    aria-pressed="false"
-  >
+  <FilterPill data-am="any" pressed={true}>Any</FilterPill>
+  <FilterPill data-am="on" aria-label="Auto-merge on" pressed={false}>
     On
-  </button>
-  <button
-    type="button"
-    data-am="off"
-    aria-label="Auto-merge off"
-    aria-pressed="false"
-  >
+  </FilterPill>
+  <FilterPill data-am="off" aria-label="Auto-merge off" pressed={false}>
     Off
-  </button>
-</div>
+  </FilterPill>
+</FilterGroup>
