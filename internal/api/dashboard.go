@@ -926,12 +926,11 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 		pr.AuthorIsBot = b.isBotPullRequest(pr, kind)
 		actions := b.allowedActions(pr)
 		item := pullRequestView{
-			PullRequest:    pr,
-			AuthorURL:      dashboard.ProfileURL(pr.Forge, dashboard.WebBase(pr.URL, pr.Repo), pr.Author),
-			Kind:           kind,
-			AuthorIsMe:     authorIsMe(pr.Author, b.logins[pr.Forge]),
-			AllowedActions: actions,
-
+			PullRequest:     pr,
+			AuthorURL:       dashboard.ProfileURL(pr.Forge, dashboard.WebBase(pr.URL, pr.Repo), pr.Author),
+			Kind:            kind,
+			AuthorIsMe:      authorIsMe(pr.Author, b.logins[pr.Forge]),
+			AllowedActions:  actions,
 			LastCommentIsMe: authorIsMe(pr.LastCommentBy, b.logins[pr.Forge]),
 			ClosesIssues:    closingIssues(pr),
 			MentionsIssues:  mentionedIssues(pr),
