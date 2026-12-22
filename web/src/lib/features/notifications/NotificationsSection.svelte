@@ -169,6 +169,7 @@ a test passes in.
   {#if facts && view}
     <Switch
       label="Notifications on this device"
+      class="row-action row-action-secondary row-action-toggle"
       checked={view === "on"}
       busy={working}
       unavailable={inert}
@@ -220,6 +221,7 @@ a test passes in.
             <div class="notice-choice">
               <Switch
                 label={choice.label}
+                class="row-action row-action-secondary row-action-toggle"
                 checked={choices?.[choice.key] ?? false}
                 busy={savingKey === choice.key}
                 unavailable={!choices}
@@ -293,5 +295,9 @@ a test passes in.
   .notice-choice {
     display: grid;
     gap: 0.125rem;
+    justify-items: start;
+  }
+  .notice-choice .field-hint {
+    font-size: 0.875rem;
   }
 </style>
