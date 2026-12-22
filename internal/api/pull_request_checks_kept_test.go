@@ -29,6 +29,10 @@ type keptChecksSource struct {
 	during func()
 	// failing makes a read fail.
 	failing atomic.Bool
+	// running makes a read say the job is still going, and moved adds to the
+	// passed count the board row shows, so a refresh changes the row.
+	running atomic.Bool
+	moved   atomic.Int64
 }
 
 func (s *keptChecksSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
@@ -38,7 +42,7 @@ func (s *keptChecksSource) Fetch(_ context.Context) dashboard.Result {
 		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
 		PullRequests: []dashboard.PullRequest{{
 			Forge: dashboard.ForgeGitHub, Repo: keptChecksRepo, Number: 5, HeadSHA: keptChecksHead,
-			CI: dashboard.CISuccess, Checks: dashboard.CheckCounts{Passed: 1},
+			CI: dashboard.CISuccess, Checks: dashboard.CheckCounts{Passed: 1 + int(s.moved.Load())},
 		}},
 	}
 }
@@ -52,7 +56,12 @@ func (s *keptChecksSource) ListChecks(_ context.Context, _, _ string, _ int) ([]
 		return nil, errors.New("forge unreachable")
 	}
 
-	return []dashboard.Check{{Name: "test", State: dashboard.CheckSuccess, RunID: 11, RunAttempt: 1, JobID: 21}}, nil
+	state := dashboard.CheckSuccess
+	if s.running.Load() {
+		state = dashboard.CheckRunning
+	}
+
+	return []dashboard.Check{{Name: "test", State: state, RunID: 11, RunAttempt: 1, JobID: 21}}, nil
 }
 
 type keptChecksFixture struct {

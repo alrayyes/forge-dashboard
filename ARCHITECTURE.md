@@ -901,6 +901,23 @@ and only until a check, workflow run or status delivery names the head commit
 or the board row changes. Otherwise the stream reads the forge, as it does on
 a refresh.
 
+While a pipeline runs, each finished check is a delivery and a changed row, so
+that rule alone would read the forge every time. The stream instead brings the
+last read up to date from the deliveries (`internal/dashboard/patched_checks.go`,
+`Aggregator.PatchedChecks`), and only when that is provably the list a new read
+would give. It holds while all of these do: the read began less than ten minutes
+ago against the same head commit; something was delivered for the commit since,
+since a row that moved with no delivery means one never arrived; every check
+delivery since left a held fact, the newest arriving at or after the last
+delivery; each fact names exactly one check of the read and moves it forward
+(queued, running, finished), so a new check, a later attempt, a state behind the
+read, a state it can't grade and a required check nothing had reported are all
+misses; every workflow run delivery since names a run the read lists; and no
+fact that arrived since the read began was dropped from the fact ledger, for
+room or for age, since the facts held could then be missing one. The fields a
+delivery lacks stay as the read had them. Any other case reads the forge once,
+and that read is the new base.
+
 A default branch or a pull request with no good kept copy opens on a partial
 list first (`internal/dashboard/partial_checks.go`): the checks the held check
 facts name for the head commit, sent as the stream's first listing with
