@@ -38,6 +38,8 @@ func TestFetch_SaysWhoCommentedLastOnAPullRequest(t *testing.T) {
 		{"a conversation comment is newest", by("2026-11-23T01:00:00Z", "maintainer"), []map[string]any{thread("2026-11-21T09:00:00Z", "stranger")}, "maintainer", 5},
 		{"a review comment is newest", by("2026-11-20T10:00:00Z", "stranger"), []map[string]any{thread("2026-11-21T09:00:00Z", "maintainer")}, "maintainer", 5},
 		{"a deleted commenter", by("2026-11-23T01:00:00Z", nil), nil, "", 3},
+		{"a deleted commenter newer than a named one", by("2026-11-20T10:00:00Z", "stranger"), []map[string]any{thread("2026-11-21T09:00:00Z", nil)}, "", 5},
+		{"a deleted review commenter newer than a named conversation one", by("2026-11-20T10:00:00Z", "maintainer"), []map[string]any{thread("2026-11-22T09:00:00Z", nil)}, "", 5},
 		{"no comment", map[string]any{"nodes": []map[string]any{}}, nil, "", 3},
 	}
 	for _, tc := range cases {
