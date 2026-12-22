@@ -660,7 +660,9 @@ test('Time to close follows the author filter', async () => {
 const backlogCard = () => document.getElementById('backlog') as HTMLElement;
 const text = (el: Element | null | undefined) =>
   (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-const dayLine = () => text(backlogCard().querySelector('.bl-day'));
+// The day readout is the card's one live region.
+const dayReadout = () => backlogCard().querySelector('[aria-live="polite"]');
+const dayLine = () => text(dayReadout());
 const topFigures = () =>
   Object.fromEntries(
     all('#backlog .bl-figures > div').map((f) => [
@@ -799,6 +801,119 @@ test('a day the buttons selected comes back after the pointer leaves', async () 
   expect(shownDay()).toEqual([dayCol(28).dataset.day]);
 });
 
+// ---- Backlog day panel (#8228) ----
+
+const callout = () => backlogCard().querySelector('.bl-callout') as HTMLElement;
+const rect = (el: Element) => el.getBoundingClientRect();
+
+test('the day panel is on the card at load, with today and no readout above the line chart', async () => {
+  await openDays();
+  expect(backlogCard().querySelector('.bl-top, .bl-day')).toBeNull();
+  const panel = callout();
+  expect(panel.getAttribute('aria-live')).toBe('polite');
+  expect(text(panel.querySelector('b'))).not.toBe('');
+  expect(text(panel)).toContain('1 open 3 opened 2 closed');
+  // It sits between the legend row and the bar chart.
+  expect(rect(panel).top).toBeGreaterThan(
+    rect(backlogCard().querySelector('.bl-legend-row') as Element).bottom,
+  );
+  expect(rect(panel).bottom).toBeLessThanOrEqual(
+    rect(document.getElementById('backlog-chart') as Element).top,
+  );
+});
+
+test('the legend row keeps the keys, says the period totals quietly and holds the buttons', async () => {
+  await openDays();
+  const row = backlogCard().querySelector('.bl-legend-row') as HTMLElement;
+  expect(row.closest('[aria-hidden]')).toBeNull();
+  expect(text(row.querySelector('.bl-total'))).toBe(
+    '30 days: 3 opened, 2 closed',
+  );
+  expect(
+    getComputedStyle(row.querySelector('.bl-total') as Element).fontWeight,
+  ).toBe('400');
+  expect(row.querySelector('.bl-total b')).toBeNull();
+  for (const key of row.querySelectorAll('.bl-legend > span[aria-hidden]'))
+    expect(key.querySelector('.bl-key')).not.toBeNull();
+  expect(row.querySelectorAll('.bl-legend > span[aria-hidden]').length).toBe(2);
+  expect(row.contains(stepButton('Previous day').element())).toBe(true);
+  expect(row.contains(stepButton('Next day').element())).toBe(true);
+  // The buttons are on the right of the totals.
+  expect(rect(stepButton('Previous day').element()).left).toBeGreaterThan(
+    rect(row.querySelector('.bl-total') as Element).right,
+  );
+});
+
+test.each([320, 390, 768, 1280])(
+  'the day panel stays inside the card, past the axis column, at the first and last day at %ipx',
+  async (width) => {
+    await openDays(width);
+    const plot = document.querySelector('#backlog-chart .bl-plot') as Element;
+    const chart = document.getElementById('backlog-chart') as Element;
+    // The plot starts after the 28px axis column.
+    expect(rect(plot).left - rect(chart).left).toBe(28);
+    const card = rect(backlogCard());
+    const inside = (index: number) => {
+      const box = rect(callout());
+      expect(box.left, `left of day ${index}`).toBeGreaterThanOrEqual(
+        rect(plot).left - 0.5,
+      );
+      expect(box.right, `right of day ${index}`).toBeLessThanOrEqual(
+        rect(plot).right + 0.5,
+      );
+      expect(box.left).toBeGreaterThanOrEqual(card.left);
+      expect(box.right).toBeLessThanOrEqual(card.right);
+    };
+    inside(29);
+    await userEvent.hover(dayCol(0));
+    await expect.poll(() => shownDay()).toEqual([dayCol(0).dataset.day]);
+    inside(0);
+    // The pointer is over the column it points at.
+    const point = rect(backlogCard().querySelector('.bl-pointer') as Element);
+    const col = rect(dayCol(0));
+    expect(point.left + point.width / 2).toBeGreaterThanOrEqual(col.left - 0.5);
+    expect(point.left + point.width / 2).toBeLessThanOrEqual(col.right + 0.5);
+    await userEvent.hover(dayCol(15));
+    await expect.poll(() => shownDay()).toEqual([dayCol(15).dataset.day]);
+    inside(15);
+  },
+);
+
+test('the day panel row keeps its height from one day to the next', async () => {
+  await openDays(390);
+  const height = () =>
+    rect(backlogCard().querySelector('.bl-callrow') as Element).height;
+  const before = height();
+  await userEvent.hover(dayCol(3));
+  await expect.poll(() => shownDay()).toEqual([dayCol(3).dataset.day]);
+  expect(height()).toBe(before);
+});
+
+test('the day panel stays inside the card at 400% text on a phone', async () => {
+  const style = document.createElement('style');
+  style.textContent = 'html { font-size: 400% !important; }';
+  document.head.append(style);
+  try {
+    await openDays(320);
+    const plot = document.querySelector('#backlog-chart .bl-plot') as Element;
+    for (const index of [29, 0]) {
+      await userEvent.hover(dayCol(index));
+      await expect.poll(() => shownDay()).toEqual([dayCol(index).dataset.day]);
+      const box = rect(callout());
+      expect(box.left).toBeGreaterThanOrEqual(rect(plot).left - 0.5);
+      expect(box.right).toBeLessThanOrEqual(rect(plot).right + 0.5);
+    }
+  } finally {
+    style.remove();
+  }
+});
+
+test('with reduced motion the day panel jumps and does not slide', async () => {
+  await openDays();
+  const style = getComputedStyle(callout());
+  expect(style.transitionProperty).not.toMatch(/left|transform|all/);
+});
+
 test('Backlog is one named tab stop with arrows and Escape', async () => {
   await openDays();
   const chart = document.querySelector(
@@ -856,7 +971,7 @@ test('each day names itself for a screen reader, with no focusable element hidde
   expect(plot.closest('[aria-hidden]')).toBeNull();
   expect(dayCol(29).getAttribute('role')).toBe('group');
   expect(dayCol(29).getAttribute('aria-label')).toBe(
-    `${text(backlogCard().querySelector('.bl-day b'))}: 1 open, 3 opened, 2 closed`,
+    `${text(dayReadout()?.querySelector('b'))}: 1 open, 3 opened, 2 closed`,
   );
   for (const hidden of backlogCard().querySelectorAll('[aria-hidden]'))
     expect(
@@ -904,8 +1019,8 @@ test('one period drives Backlog and Time to close, and a close is counted whatev
     cols().reduce((n, c) => n + Number(c.dataset[key]), 0);
   expect(sum('closed')).toBe(3);
   expect(sum('opened')).toBe(3);
-  expect(text(backlogCard().querySelector('.bl-legend'))).toBe(
-    'Opened 3 Closed 3',
+  expect(text(backlogCard().querySelector('.bl-total'))).toBe(
+    '30 days: 3 opened, 3 closed',
   );
   // Time to close leaves a not-planned close out, as it always did.
   expect(figures().Closed).toBe('2');
@@ -935,14 +1050,14 @@ test('Backlog follows the page filters, for the open issues and the closed ones 
   });
   await expect.poll(() => cols().length).toBe(30);
   expect(topFigures()['Open now']).toContain('2');
-  expect(text(backlogCard().querySelector('.bl-legend'))).toBe(
-    'Opened 4 Closed 2',
+  expect(text(backlogCard().querySelector('.bl-total'))).toBe(
+    '30 days: 4 opened, 2 closed',
   );
 
   await page.getByLabelText('Filter by title').fill('parser');
   await expect
-    .poll(() => text(backlogCard().querySelector('.bl-legend')))
-    .toBe('Opened 2 Closed 1');
+    .poll(() => text(backlogCard().querySelector('.bl-total')))
+    .toBe('30 days: 2 opened, 1 closed');
   expect(topFigures()['Open now']).toContain('1');
 
   await page.getByLabelText('Filter by title').fill('nothing like it');
@@ -1055,6 +1170,7 @@ test('a screen reader gets Backlog as a table too', async () => {
 test.each([
   [390, 'light', 7],
   [390, 'dark', 90],
+  [320, 'light', 30],
   [768, 'light', 30],
   [768, 'dark', 90],
   [1100, 'dark', 7],

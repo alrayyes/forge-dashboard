@@ -115,9 +115,9 @@
         : [
             ["now", String(result.openNow)],
             ["age", ageText(result.typicalAge)],
-            ["open", `${day.open} open`],
-            ["opened", `${day.opened} opened`],
-            ["closed", `${day.closed} closed`],
+            ["open", String(day.open)],
+            ["opened", String(day.opened)],
+            ["closed", String(day.closed)],
           ],
     ),
   }));
@@ -200,47 +200,6 @@
         </div>
       </dl>
 
-      <div class="bl-top">
-        <p class="bl-day" aria-live="polite">
-          <b>{dayLabel(day.key)}</b>
-          <span>
-            <CountUp value={`${day.open} open`} step={motion.text("open")} />
-          </span>
-          <span>
-            <CountUp
-              value={`${day.opened} opened`}
-              step={motion.text("opened")}
-            />
-          </span>
-          <span>
-            <CountUp
-              value={`${day.closed} closed`}
-              step={motion.text("closed")}
-            />
-          </span>
-        </p>
-        <div class="bl-steps">
-          <button
-            type="button"
-            class="bl-step"
-            aria-label="Previous day"
-            disabled={chosen === 0}
-            onclick={() => (picked = chosen - 1)}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            class="bl-step"
-            aria-label="Next day"
-            disabled={chosen === last}
-            onclick={() => (picked = chosen + 1)}
-          >
-            ›
-          </button>
-        </div>
-      </div>
-
       <!-- The line only repeats what the columns below name and the table
            says as a table, so it is drawn for the eye alone. -->
       <p class="bl-title">Open issues</p>
@@ -276,10 +235,78 @@
         </div>
       </div>
 
-      <p class="bl-legend" aria-hidden="true">
-        <span><i class="bl-key opened"></i>Opened <b>{result.opened}</b></span>
-        <span><i class="bl-key closed"></i>Closed <b>{result.closed}</b></span>
-      </p>
+      <!-- The keys and totals only repeat what the columns name, so they are
+           hidden; the buttons are not, and a focusable control cannot sit in
+           a hidden block. -->
+      <div class="bl-legend-row">
+        <p class="bl-legend">
+          <span aria-hidden="true"><i class="bl-key opened"></i>Opened</span>
+          <span aria-hidden="true"><i class="bl-key closed"></i>Closed</span>
+          <span class="bl-total">
+            {period} days: {result.opened} opened, {result.closed} closed
+          </span>
+        </p>
+        <div class="bl-steps">
+          <button
+            type="button"
+            class="bl-step"
+            aria-label="Previous day"
+            disabled={chosen === 0}
+            onclick={() => (picked = chosen - 1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="bl-step"
+            aria-label="Next day"
+            disabled={chosen === last}
+            onclick={() => (picked = chosen + 1)}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <!-- The picked or pointed-at day, over its own column. It is always
+           drawn, never only on hover. -->
+      <div class="bl-chart bl-callrow">
+        <div aria-hidden="true"></div>
+        <div class="bl-track">
+          <div
+            class="bl-callout"
+            aria-live="polite"
+            style={`left: ${xOf(selected)}%; transform: translateX(-${(selected / Math.max(last, 1)) * 100}%); max-width: calc(100% * (1 - 0.5 / ${result.days.length}))`}
+          >
+            <b>{dayLabel(day.key)}</b>
+            <span class="bl-cv">
+              <CountUp value={String(day.open)} step={motion.text("open")} />
+              <small>open</small>
+            </span>
+            <span class="bl-cv">
+              <i class="bl-key opened" aria-hidden="true"></i>
+              <CountUp
+                value={String(day.opened)}
+                step={motion.text("opened")}
+              />
+              <small>opened</small>
+            </span>
+            <span class="bl-cv">
+              <i class="bl-key closed" aria-hidden="true"></i>
+              <CountUp
+                value={String(day.closed)}
+                step={motion.text("closed")}
+              />
+              <small>closed</small>
+            </span>
+          </div>
+          <span
+            class="bl-pointer"
+            aria-hidden="true"
+            style={`left: ${xOf(selected)}%`}
+          ></span>
+        </div>
+      </div>
 
       <!-- Each day names itself, and the table below says the same as a table
            (#6203). The axis and dates only repeat what those say. -->
@@ -432,22 +459,6 @@
     font-weight: 400;
     color: var(--ink-2);
   }
-  .bl-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-  .bl-day {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 16px;
-    margin: 0;
-    padding-top: 4px;
-    color: var(--ink);
-  }
   .bl-steps {
     display: flex;
     gap: 8px;
@@ -548,11 +559,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 20px;
-    margin: 0 0 6px;
+    margin: 0;
     color: var(--ink-2);
-  }
-  .bl-legend b {
-    color: var(--ink);
   }
   .bl-key {
     display: inline-block;
@@ -629,5 +637,84 @@
      large text size, would reach past it. */
   .bl-dates span:last-child {
     transform: translateX(-100%);
+  }
+  .bl-legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin: 4px 0 8px;
+  }
+  .bl-total {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .bl-callrow {
+    margin-bottom: 8px;
+  }
+  /* The row's height is kept for a day's worth of text: one line, or two
+     where the date takes its own, so a change of day does not move the chart.
+     The panel box is padding 6 + border 1 each side, then the pointer's 7. */
+  .bl-track {
+    position: relative;
+    min-height: calc(1lh + 14px + 7px);
+    padding-bottom: 7px;
+    box-sizing: border-box;
+  }
+  @media (max-width: 479px) {
+    .bl-track {
+      min-height: calc(2lh + 14px + 7px);
+    }
+  }
+  /* The panel is placed by left and transform, which a transition would slide
+     (and reduced motion must not), so neither is ever animated. */
+  .bl-callout {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    width: max-content;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    transition: none;
+  }
+  .bl-callout b {
+    font-weight: 600;
+  }
+  .bl-cv {
+    font-weight: 600;
+  }
+  .bl-cv small {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .bl-cv .bl-key {
+    margin-right: 4px;
+  }
+  /* On a phone the date takes its own line, the three counts the next. */
+  @media (max-width: 479px) {
+    .bl-callout b {
+      flex-basis: 100%;
+    }
+  }
+  .bl-pointer {
+    position: absolute;
+    bottom: 0;
+    width: 0;
+    height: 0;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-bottom: 0;
+    border-top-color: var(--border);
   }
 </style>
