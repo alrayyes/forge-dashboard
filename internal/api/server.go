@@ -383,6 +383,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.
 	mux.Handle("GET /api/v1/vulnerability-reports", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleVulnerabilityReports(deps))))
+	// A session only: an API token or MCP never sees a code scanning alert.
+	mux.Handle("GET /api/v1/code-scanning-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleCodeScanningAlerts(deps))))
 	// A session only, and a read of the forge on each call (at most one a minute
 	// per repository).
 	mux.Handle("GET /api/v1/offline-runners", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleOfflineRunners(deps))))
