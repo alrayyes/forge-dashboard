@@ -139,6 +139,27 @@ type IssueDetails struct {
 	// References are the items that refer to this one, newest first, then the
 	// ones this one refers to. Never nil once the API has answered.
 	References []ItemReference `json:"references"`
+	// SubIssueProgress is nil for an issue with no sub-issues, and on a forge
+	// without them.
+	SubIssueProgress *SubIssueProgress `json:"subIssueProgress,omitempty"`
+	// SubIssues are the first MaxIssueLinks sub-issues, open and closed.
+	SubIssues []IssueLink `json:"subIssues,omitempty"`
+	// Blockers are the open issues blocking this one, at most MaxIssueLinks.
+	Blockers []IssueLink `json:"blockers,omitempty"`
+}
+
+// MaxIssueLinks caps the sub-issues and the blockers one read returns.
+const MaxIssueLinks = 50
+
+// IssueLink is an issue named in another one's dialog: a sub-issue or a
+// blocker, in any repository. Matches components.schemas.IssueLink.
+type IssueLink struct {
+	Repo   string     `json:"repo"`
+	Number int        `json:"number"`
+	Title  string     `json:"title"`
+	State  IssueState `json:"state"`
+	// BlockedBy is set on a sub-issue something open blocks.
+	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 }
 
 // IssueDetailer is implemented by a Source that can read one of its own

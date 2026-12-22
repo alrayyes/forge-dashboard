@@ -2432,24 +2432,30 @@ type graphqlIssue struct {
 		BlockedBy int `json:"blockedBy"`
 	} `json:"issueDependenciesSummary"`
 	Blockers struct {
-		Nodes []struct {
-			Number     int    `json:"number"`
-			State      string `json:"state"`
-			Repository struct {
-				NameWithOwner string `json:"nameWithOwner"`
-			} `json:"repository"`
-		} `json:"nodes"`
+		Nodes []graphqlBlockerNode `json:"nodes"`
 	} `json:"blockedBy"`
+}
+
+type graphqlBlockerNode struct {
+	Number     int    `json:"number"`
+	State      string `json:"state"`
+	Repository struct {
+		NameWithOwner string `json:"nameWithOwner"`
+	} `json:"repository"`
 }
 
 // blockedBy is nil for an issue with no open blocker. GitHub's blockedBy list
 // can't be filtered by state, so the closed ones it returns are dropped.
 func (i graphqlIssue) blockedBy() *dashboard.BlockedBy {
-	if i.Dependencies.BlockedBy == 0 {
+	return openBlockedBy(i.Dependencies.BlockedBy, i.Blockers.Nodes)
+}
+
+func openBlockedBy(open int, nodes []graphqlBlockerNode) *dashboard.BlockedBy {
+	if open == 0 {
 		return nil
 	}
-	out := &dashboard.BlockedBy{Open: i.Dependencies.BlockedBy}
-	for _, b := range i.Blockers.Nodes {
+	out := &dashboard.BlockedBy{Open: open}
+	for _, b := range nodes {
 		if b.State == "OPEN" {
 			out.Blockers = append(out.Blockers, dashboard.Blocker{Repo: b.Repository.NameWithOwner, Number: b.Number})
 		}

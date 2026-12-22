@@ -29,6 +29,18 @@ fragment issueThread on Issue {
   url
   body
   lastEditedAt
+  subIssuesSummary { total completed }
+  subIssues(first: 50) {
+    nodes {
+      number
+      title
+      state
+      repository { nameWithOwner }
+      issueDependenciesSummary { blockedBy }
+      blockedBy(first: 3) { nodes { number state repository { nameWithOwner } } }
+    }
+  }
+  blockedBy(first: 50) { nodes { number title state repository { nameWithOwner } } }
   reactionGroups { content users(first: 10) { totalCount nodes { login } } }
   comments(first: 50) {
     totalCount
@@ -111,6 +123,14 @@ type issueDetailsResponse struct {
 			graphqlDetailsThread
 			// Selected on a pull request only.
 			ReviewThreads graphqlReviewThreads `json:"reviewThreads"`
+			// Selected on an issue only.
+			SubIssuesSummary subIssuesSummary `json:"subIssuesSummary"`
+			SubIssues        struct {
+				Nodes []graphqlLinkedIssue `json:"nodes"`
+			} `json:"subIssues"`
+			BlockedBy struct {
+				Nodes []graphqlLinkedIssue `json:"nodes"`
+			} `json:"blockedBy"`
 			TimelineItems struct {
 				Nodes []crossReferenceNode `json:"nodes"`
 			} `json:"timelineItems"`
@@ -155,6 +175,7 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 			details.PullRequest.Author = &dashboard.Person{Login: item.Author.Login, AvatarURL: item.Author.AvatarURL}
 		}
 	}
+	details.SubIssueProgress, details.SubIssues, details.Blockers = issueLinks(item.Typename, item.SubIssuesSummary.progress(), item.SubIssues.Nodes, item.BlockedBy.Nodes)
 	details.State = dashboard.IssueStateOpen
 	if item.State == "CLOSED" || item.State == "MERGED" {
 		details.State = dashboard.IssueStateClosed
@@ -169,6 +190,55 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 	}
 
 	return details, nil
+}
+
+// graphqlLinkedIssue is a sub-issue or a blocker. The dependency fields are
+// selected on sub-issues only.
+type graphqlLinkedIssue struct {
+	Number     int    `json:"number"`
+	Title      string `json:"title"`
+	State      string `json:"state"`
+	Repository struct {
+		NameWithOwner string `json:"nameWithOwner"`
+	} `json:"repository"`
+	Dependencies struct {
+		BlockedBy int `json:"blockedBy"`
+	} `json:"issueDependenciesSummary"`
+	Blockers struct {
+		Nodes []graphqlBlockerNode `json:"nodes"`
+	} `json:"blockedBy"`
+}
+
+// issueLinks is what an issue's dialog lists: its sub-issues, and the blockers
+// that are still open. A pull request has neither.
+func issueLinks(typename string, progress *dashboard.SubIssueProgress, subs, blockedBy []graphqlLinkedIssue) (*dashboard.SubIssueProgress, []dashboard.IssueLink, []dashboard.IssueLink) {
+	if typename == "PullRequest" {
+		return nil, nil, nil
+	}
+
+	var subIssues, blockers []dashboard.IssueLink
+	for _, sub := range subs {
+		subIssues = append(subIssues, sub.link())
+	}
+	for _, blocker := range blockedBy {
+		if blocker.State == "OPEN" {
+			blockers = append(blockers, blocker.link())
+		}
+	}
+
+	return progress, subIssues, blockers
+}
+
+func (l graphqlLinkedIssue) link() dashboard.IssueLink {
+	state := dashboard.IssueStateOpen
+	if l.State != "OPEN" {
+		state = dashboard.IssueStateClosed
+	}
+
+	return dashboard.IssueLink{
+		Repo: l.Repository.NameWithOwner, Number: l.Number, Title: l.Title, State: state,
+		BlockedBy: openBlockedBy(l.Dependencies.BlockedBy, l.Blockers.Nodes),
+	}
 }
 
 func pullRequestStateOf(state string) dashboard.ReferencedState {
