@@ -8,7 +8,7 @@
   import { domSafeId } from "#lib/data/pull-key.js";
   import type { Schema } from "#lib/data/api.js";
   import AttrChip from "#lib/ui/AttrChip.svelte";
-  import { blockedByLabel } from "./blocked-by.js";
+  import { blockedByLabel } from "#lib/blocked-by.js";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
