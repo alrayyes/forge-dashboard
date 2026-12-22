@@ -178,11 +178,114 @@ test('the reports follow the page: one answered and one added while it is open',
     .toBe(0);
 });
 
+test('a report opens its own page and Back returns to the list', async () => {
+  await openWith([report('GHSA-1', { reporter: 'demo-reporter' })], {
+    secrets: [secret(7)],
+  });
+
+  await page.getByTestId('report-open').click();
+
+  const detail = page.getByTestId('report-detail');
+  await expect.element(detail).toBeVisible();
+  const text = () => (detail.element().textContent ?? '').replace(/\s+/g, ' ');
+  await expect.poll(text).toContain('Crafted file name escapes');
+  await expect.poll(text).toContain('acme/app · main');
+  await expect.poll(text).toContain('Open');
+  await expect.poll(text).toContain('High');
+  await expect.poll(text).toContain('Waiting for you');
+  await expect.poll(text).toContain('demo-reporter');
+  await expect.poll(text).toContain('3 d ago');
+  await expect
+    .element(page.getByTestId('advisory-open-on-forge'))
+    .toHaveAttribute('href', report('GHSA-1').url);
+  expect(page.getByTestId('report-row').elements().length).toBe(0);
+  expect(page.getByTestId('secret-alert-row').elements().length).toBe(0);
+
+  await page.getByTestId('advisory-back').click();
+  await expect.element(page.getByTestId('report-row')).toBeVisible();
+  await expect.element(page.getByTestId('secret-alert-row')).toBeVisible();
+  expect(document.activeElement?.getAttribute('data-testid')).toBe(
+    'report-open',
+  );
+});
+
+test('a report with no reporter or severity leaves those out of its page', async () => {
+  await openWith([report('GHSA-1', { severity: undefined })]);
+  await page.getByTestId('report-open').click();
+
+  const detail = page.getByTestId('report-detail');
+  await expect.element(detail).toBeVisible();
+  expect(detail.element().textContent).not.toContain('Reported by');
+  expect(detail.element().querySelector('.adv-sev')).toBeNull();
+  await expect
+    .poll(() => detail.element().textContent)
+    .toContain('Waiting for you');
+});
+
+test('a report answered while its page is open sends the dialog back to the list', async () => {
+  const screen = await openWith([report('GHSA-1')], { advisories: 1 });
+  await page.getByTestId('report-open').click();
+  await expect.element(page.getByTestId('report-detail')).toBeVisible();
+
+  screen.component.follow([], [], []);
+
+  await expect
+    .poll(() => page.getByTestId('report-detail').elements().length)
+    .toBe(0);
+  await expect
+    .poll(() => page.getByTestId('advisory-row').elements().length)
+    .toBe(1);
+});
+
+test('a report page passes axe', async () => {
+  await openWith([report('GHSA-1', { reporter: 'demo-reporter' })]);
+  await page.getByTestId('report-open').click();
+  await expect.element(page.getByTestId('report-detail')).toBeVisible();
+  expect(
+    await axeFor.clean(document.body, [
+      'wcag2a',
+      'wcag2aa',
+      'wcag21a',
+      'wcag21aa',
+    ]),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean()).toEqual([]);
+});
+
 test('the reports section passes axe', async () => {
   await openWith([report('GHSA-1')], { secrets: [secret(7)], advisories: 1 });
   await expect
     .poll(() => page.getByTestId('advisory-row').elements().length)
     .toBe(1);
+  expect(
+    await axeFor.clean(document.body, [
+      'wcag2a',
+      'wcag2aa',
+      'wcag21a',
+      'wcag21aa',
+    ]),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean()).toEqual([]);
+});
+
+for (const width of [320, 390, 768, 1280]) {
+  test(`a report page does not scroll sideways at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await openWith([report('GHSA-1', { reporter: 'demo-reporter' })]);
+    await page.getByTestId('report-open').click();
+    const detail = page.getByTestId('report-detail');
+    await expect.element(detail).toBeVisible();
+    const dialog = page.getByTestId('advisories-dialog').element();
+    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  });
+}
+
+test('a report page passes axe in the dark theme', async () => {
+  document.documentElement.setAttribute('data-theme', 'dark');
+  await openWith([report('GHSA-1', { reporter: 'demo-reporter' })]);
+  await page.getByTestId('report-open').click();
+  await expect.element(page.getByTestId('report-detail')).toBeVisible();
   expect(
     await axeFor.clean(document.body, [
       'wcag2a',
