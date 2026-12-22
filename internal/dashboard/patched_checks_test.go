@@ -338,7 +338,7 @@ func TestPatchedChecks_AskingDoesNotChangeTheKeptCopy(t *testing.T) {
 // fillLedger records n finished facts of another repo, one a second apart from
 // the clock's reading, which pushes the oldest facts out once the ledger is full.
 func fillLedger(agg *dashboard.Aggregator, now *time.Time, n int) {
-	for i := 0; i < n; i++ {
+	for i := range n {
 		f := jobFact(fmt.Sprintf("filler-%d", i), int64(1000+i), dashboard.CheckStatusCompleted, "success")
 		f.Repo = "alrayyes/filler"
 		agg.RecordCheckFacts([]dashboard.CheckFact{f})
