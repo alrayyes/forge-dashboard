@@ -47,15 +47,11 @@ func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check,
 			continue
 		}
 		seen[chk.RunID] = true
-		v := runVerdict{runID: chk.RunID}
-		switch {
-		case chk.Run.Status.rank() < held.Status.rank():
-			v.differs, v.field, v.fact, v.read = true, "status", string(held.Status), string(chk.Run.Status)
-		case held.Conclusion != "" && chk.Run.Conclusion != "" && held.Conclusion != chk.Run.Conclusion:
-			v.differs, v.field, v.fact, v.read = true, "conclusion", string(held.Conclusion), string(chk.Run.Conclusion)
-		case held.Conclusion == "" || chk.Run.Conclusion == "" || held.agreed:
+		v, counted := judgeRun(chk.RunID, held, chk.Run)
+		if !counted {
 			continue
-		default:
+		}
+		if !v.differs {
 			held.agreed = true
 			c.runs[chk.RunID] = held
 		}
@@ -64,6 +60,22 @@ func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check,
 	slices.SortFunc(out, func(a, b runVerdict) int { return int(a.runID - b.runID) })
 
 	return out
+}
+
+// judgeRun says how the read of a run compares with what its delivery said,
+// and whether that is new evidence: a run that agrees was counted once already.
+func judgeRun(id int64, held storedRun, read *RunFacts) (runVerdict, bool) {
+	v := runVerdict{runID: id}
+	switch {
+	case read.Status.rank() < held.Status.rank():
+		v.differs, v.field, v.fact, v.read = true, "status", string(held.Status), string(read.Status)
+	case held.Conclusion != "" && read.Conclusion != "" && held.Conclusion != read.Conclusion:
+		v.differs, v.field, v.fact, v.read = true, "conclusion", string(held.Conclusion), string(read.Conclusion)
+	case held.Conclusion == "" || read.Conclusion == "" || held.agreed:
+		return v, false
+	}
+
+	return v, true
 }
 
 // recordRunLevel counts what compareWhole found as check comparisons of forge,
