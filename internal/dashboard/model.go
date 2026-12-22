@@ -1078,6 +1078,10 @@ type Snapshot struct {
 	// SecretAlertsRevision moves when a delivery says a secret alert changed,
 	// so a stream can say so. The alerts themselves are never in a Snapshot.
 	SecretAlertsRevision uint64 `json:"-"`
+	// Publication numbers a publish to subscribers, the same for each of them,
+	// so what is built from one snapshot can be shared between streams. Zero is
+	// a snapshot that was read, not published.
+	Publication uint64 `json:"-"`
 }
 
 // newEmptySnapshot never has nil slices: the API contract promises arrays,
