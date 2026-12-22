@@ -41,10 +41,16 @@ describe('insightsIssueFilters', () => {
     expect(passes({ hideTitleRegex: 'issue' })).toBe(true);
   });
 
+  test('a saved Blocked pick does not drop a closed issue', () => {
+    expect(passes({ blocked: 'blocked' })).toBe(true);
+    expect(passes({ blocked: 'can-start' })).toBe(true);
+  });
+
   test('keeps the Dependency Dashboard choice the page does show', () => {
     expect(insightsIssueFilters({ hideDependencyDashboard: '1' })).toEqual({
       hideDependencyDashboard: '1',
       refBy: '',
+      blocked: '',
       hideTitleRegex: '',
     });
   });

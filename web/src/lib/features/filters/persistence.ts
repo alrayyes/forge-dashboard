@@ -1070,6 +1070,7 @@ export function filtersAreDefault(
     !state.pr.autoMerge &&
     (page.pullsView || !state.view.issueGroup) &&
     !pickGroup(state, page.pullsView)[refsKey(page.pullsView)] &&
+    (page.pullsView || !state.issue.blocked) &&
     // A saved pick this page does not offer is still a filter (#1620).
     heldPicks().length === 0 &&
     // A field the Settings page replaced is not drawn, so what the page saved

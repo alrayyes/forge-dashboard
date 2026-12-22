@@ -54,6 +54,14 @@ describe('filtersAreDefault', () => {
     expect(filtersAreDefault(issue, page(false))).toBe(false);
   });
 
+  test('a Blocked pick counts on the Issues page alone', () => {
+    const issue = state({
+      issue: { hideDependencyDashboard: '1', blocked: 'can-start' },
+    });
+    expect(filtersAreDefault(issue, page(false))).toBe(false);
+    expect(filtersAreDefault(issue, page(true))).toBe(true);
+  });
+
   test('grouping by milestone counts on the Issues page alone', () => {
     const grouped = state({ view: { issueGroup: 'milestone' } });
     expect(filtersAreDefault(grouped, page(false))).toBe(false);
