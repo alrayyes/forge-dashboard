@@ -4,9 +4,8 @@ import (
 	"runtime/debug"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
 	"github.com/alrayyes/forge-dashboard/internal/memstats"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestReadRuntimeReportsTheGOGCPercentAndNegativeWhenOff(t *testing.T) {
