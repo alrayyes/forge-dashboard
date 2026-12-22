@@ -11,8 +11,9 @@ A repo whose only issue is the Dependency Dashboard isn't offered until you
 clear **Hide Dependency Dashboard**. Hiding it again clears a repo picked on
 that basis.
 
-- A **Created** or **Updated** range appears only when something in the results
-  is in it. A pick that nothing matches any more is cleared.
+- Every **Created** and **Updated** range is drawn. One that nothing in the
+  results is in is disabled, reads "(none)" and says why in its tooltip. The
+  range you picked stays enabled, so you can take it off.
 - On Insights, the **Forge** filter goes once the repo filter (and the title)
   leave repos on one forge.
 - On Pull requests, the repo, author, label and age choices also follow the
