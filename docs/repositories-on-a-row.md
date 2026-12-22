@@ -23,18 +23,18 @@ keeps its name.
 
 ## Long repository names
 
-The page is at most 1400px wide, centred, so a row's status stays near its name
-on a wide screen. A repository name of 34 characters, owner included, is cut in
-the repository column. The column is 180px on pull request, Releases and Bots
-rows and 280px on issue rows.
+The page is at most 1400px wide, centred, so a row's status stays near its name.
+A repository name of 34 characters, owner included, is cut in the repository
+column. The column is 180px on pull request, Releases and Bots rows and 280px
+on issue rows.
 
 A row missing its comment counts or its action can widen the column to fit the
 longest name in the list, up to 376px. Stacked pull requests make it 56px wider
 and take that from the titles. A stacked row's indent comes out of the same
 column, so a deep row shows as much of its name as any other.
 
-A name that's cut ends in an ellipsis. Hover it to see the whole `owner/name`. A
-name that fits has no hover text. Clicking it opens the pull request.
+A name that's cut ends in an ellipsis. Hover it to see the whole `owner/name`.
+Clicking it opens the pull request.
 
 ## Fields the filters have settled
 
@@ -46,7 +46,8 @@ says where a merge goes. The Audit log follows it too.
 - **Forge mark:** shown while the rows in the list come from more than one forge.
   With one forge in the rows, or the Forge filter on one, the rows have no mark.
 - **Repository name:** left off when the repo filter has exactly one repo ticked,
-  and when the list is grouped by repo. The logo goes with it.
+  and when the list is grouped by repo. The logo goes too, except on a pull
+  request row with one repo ticked.
 - **Author:** left off when the author filter has exactly one author ticked.
 
 When a row has no repository name and no forge mark, the title takes their space

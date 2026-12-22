@@ -110,6 +110,7 @@ export function milestonePart(
     fields: {
       forge: fields.forge,
       repo: fields.repo,
+      logo: fields.repo,
       author: true,
       milestone: false,
     },

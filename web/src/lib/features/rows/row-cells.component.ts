@@ -90,7 +90,7 @@ const drawRepo = (
   el: HTMLElement,
   shown: { forge: string; repo: string },
   logo: string | undefined,
-  fields?: { forge: boolean; repo: boolean },
+  fields?: { forge: boolean; repo: boolean; logo: boolean },
 ) =>
   part(
     mount(RepositoryCell, {
@@ -626,7 +626,11 @@ test('a repository cell for a forge with no vendored drawing keeps its word (#78
 
 test('a repository cell the list has settled to one forge draws no mark (#7860)', () => {
   const el = host();
-  drawRepo(el, repo, undefined, { forge: false, repo: true });
+  drawRepo(el, repo, undefined, {
+    forge: false,
+    repo: true,
+    logo: true,
+  });
 
   expect(el.querySelector('.forge-mark-cell')).toBeNull();
   expect(el.querySelector('.forge-badge')).toBeNull();
@@ -1277,7 +1281,7 @@ test('a settled author leaves the name out and the date in place', () => {
 
 test('a settled forge and repo leave the repository cell empty', () => {
   const el = host();
-  drawRepo(el, repo, logoUrl, { forge: false, repo: false });
+  drawRepo(el, repo, logoUrl, { forge: false, repo: false, logo: false });
 
   const cell = el.querySelector('.repo') as HTMLElement;
   expect(cell).not.toBeNull();
@@ -1287,7 +1291,7 @@ test('a settled forge and repo leave the repository cell empty', () => {
 
 test('a settled forge alone leaves the logo and name', () => {
   const el = host();
-  drawRepo(el, repo, logoUrl, { forge: false, repo: true });
+  drawRepo(el, repo, logoUrl, { forge: false, repo: true, logo: true });
 
   expect(el.querySelector('.forge-badge')).toBeNull();
   expect(el.querySelector('.repo-name')?.textContent).toBe(repo.repo);
@@ -1295,10 +1299,24 @@ test('a settled forge alone leaves the logo and name', () => {
 
 test('a settled repo alone leaves the forge mark', () => {
   const el = host();
-  drawRepo(el, repo, logoUrl, { forge: true, repo: false });
+  drawRepo(el, repo, logoUrl, { forge: true, repo: false, logo: false });
 
   expect(el.querySelector('.forge-mark-cell svg')).not.toBeNull();
   expect(el.querySelector('.repo-name, .repo-logo')).toBeNull();
+});
+
+// The name is left off when one repo is picked; the logo stays on the row.
+test('a settled repo name keeps the logo when the row asks for it', () => {
+  const el = host();
+  // Its own address: a load that failed in an earlier test is not asked for again.
+  drawRepo(el, repo, `${logoUrl}/kept`, {
+    forge: false,
+    repo: false,
+    logo: true,
+  });
+
+  expect(el.querySelector('.repo > img.repo-logo')).not.toBeNull();
+  expect(el.querySelector('.repo-name')).toBeNull();
 });
 
 test('an issue row says its relation once and draws the pipeline as a glyph with hidden words', async () => {
