@@ -5426,6 +5426,19 @@ button.pipeline-check-link:disabled {
 .sheet-only {
   display: none;
 }
+/* One filter to a row, its label in one column and its choices in the next, so
+   the eye runs down the labels (#5870). Not on a phone, or a short window held
+   sideways: there the groups live in the Filters sheet. */
+@media (width > 760px) and (
+    not ((max-height: 440px) and (orientation: landscape))
+  ) {
+  .filter-bar .filter-group:not(.sheet-only) {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: var(--filter-label-column, 7.5rem) minmax(0, 1fr);
+    align-items: center;
+  }
+}
 .sheet-field {
   display: contents;
 }
