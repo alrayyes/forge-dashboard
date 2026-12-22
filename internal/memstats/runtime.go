@@ -105,7 +105,12 @@ func ReadRuntime() Runtime {
 		StackBytes:        v[mHeapStacks] + v[mOSStacks],
 		TotalSysBytes:     v[mTotal],
 		GCCycles:          v[mGCCycles],
-		GOGCPercent:       int64(min(v[mGOGCPercent], math.MaxInt64)),
+	}
+	// The runtime reports GOGC=off as the largest uint64 and a percentage as
+	// itself, so anything over MaxInt64 is off, which the spec calls negative.
+	r.GOGCPercent = -1
+	if pct := v[mGOGCPercent]; pct <= math.MaxInt64 {
+		r.GOGCPercent = int64(pct)
 	}
 	if limit := v[mMemoryLimit]; limit != math.MaxInt64 {
 		r.SoftLimitBytes = limit
