@@ -6662,6 +6662,14 @@ footer a[aria-current="page"] {
   align-items: center;
   gap: 8px;
 }
+/* A line between the page's actions and the live control (#5896), drawn only
+   while an action is. A phone stacks the buttons, so none hangs there. */
+@media (width > 760px) {
+  .bulk-actions:has(.bulk-action:not([hidden])) {
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--border-strong);
+  }
+}
 .bulk-action {
   display: inline-flex;
 }
