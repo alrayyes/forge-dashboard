@@ -1,5 +1,40 @@
 # Changelog
 
+## [23.13.0](https://github.com/alrayyes/forge-dashboard/compare/v23.12.0...v23.13.0) (2026-12-22)
+
+
+### Features
+
+* **api:** list every repository's milestones, open and closed ([#8261](https://github.com/alrayyes/forge-dashboard/issues/8261)) ([f5b0ab2](https://github.com/alrayyes/forge-dashboard/commit/f5b0ab289aecaaa66f7cdd6047d916c53cf35d2b))
+* **api:** report live heap and the biggest in-memory stores ([#8248](https://github.com/alrayyes/forge-dashboard/issues/8248)) ([d8601da](https://github.com/alrayyes/forge-dashboard/commit/d8601dadea3c415760df96659bbb720b6c1844b4))
+* ask for the Deployments permission when creating the GitHub App ([#8239](https://github.com/alrayyes/forge-dashboard/issues/8239)) ([178726c](https://github.com/alrayyes/forge-dashboard/commit/178726ce1c681c402cdcb4a15427e3548132d8bb))
+* **dashboard:** read Forgejo deploy keys, collaborators and visibility hourly ([#8268](https://github.com/alrayyes/forge-dashboard/issues/8268)) ([7361b32](https://github.com/alrayyes/forge-dashboard/commit/7361b32a4e57cff090e8506c1a3b2cb1b29c7c2e))
+* list sub-issues and blockers in the issue dialog ([#8227](https://github.com/alrayyes/forge-dashboard/issues/8227)) ([cc0ed0a](https://github.com/alrayyes/forge-dashboard/commit/cc0ed0ae33c2cf727f26f62d87c711a7630392d9))
+* push notifications backend for default branch changes ([#8242](https://github.com/alrayyes/forge-dashboard/issues/8242)) ([c79efc5](https://github.com/alrayyes/forge-dashboard/commit/c79efc5705a5fe7bbf4a9e473da952cb3bca1c5f))
+* read open code scanning alerts for the Security alerts dialog ([#8241](https://github.com/alrayyes/forge-dashboard/issues/8241)) ([f383436](https://github.com/alrayyes/forge-dashboard/commit/f3834368b20de3ccb2134428439f66bac23de273))
+* show how long an outside contributor's pull request has waited ([#8243](https://github.com/alrayyes/forge-dashboard/issues/8243)) ([b650647](https://github.com/alrayyes/forge-dashboard/commit/b6506470fe1eae19d57aacad57f634bd1d10f753))
+* **web:** always draw Show drafts, dimmed when there is no draft ([#8229](https://github.com/alrayyes/forge-dashboard/issues/8229)) ([0cfb6ba](https://github.com/alrayyes/forge-dashboard/commit/0cfb6ba640b6fafd23443ce834b54fbd73818622))
+* **web:** draw the Auto-merge filter as a pill group like the others ([#8219](https://github.com/alrayyes/forge-dashboard/issues/8219)) ([cbc97bf](https://github.com/alrayyes/forge-dashboard/commit/cbc97bff63c116611e406b7718a85f6e8bd193b9))
+* **web:** keep the repository logo on pull request rows with one repo picked ([#8237](https://github.com/alrayyes/forge-dashboard/issues/8237)) ([a3502fa](https://github.com/alrayyes/forge-dashboard/commit/a3502fa6088d94442d4ed76b66f14e4b804bdef2))
+* **web:** list vulnerability reports in the Security alerts dialog ([#8225](https://github.com/alrayyes/forge-dashboard/issues/8225)) ([1f97050](https://github.com/alrayyes/forge-dashboard/commit/1f97050bfe83335c8b65699c35fa2dd2cc1518dd))
+* **web:** show "N hidden" in the Pull requests header, always ([#8232](https://github.com/alrayyes/forge-dashboard/issues/8232)) ([5d55f89](https://github.com/alrayyes/forge-dashboard/commit/5d55f89fd741697a65778f86e049ab26c0dcfc0c))
+* **web:** show a failed deployment under Needs you and in the Release filter ([#8262](https://github.com/alrayyes/forge-dashboard/issues/8262)) ([239c8a1](https://github.com/alrayyes/forge-dashboard/commit/239c8a1803b7c7d490d4301959057b3b17d9966b))
+* **web:** show the picked day's numbers beside the Backlog bars ([#8260](https://github.com/alrayyes/forge-dashboard/issues/8260)) ([8b57b48](https://github.com/alrayyes/forge-dashboard/commit/8b57b48bfc3a66183a03e331d9eb5a44ff782a91))
+
+
+### Bug Fixes
+
+* drop a GitHub package version when GitHub says it was deleted ([#8266](https://github.com/alrayyes/forge-dashboard/issues/8266)) ([a786168](https://github.com/alrayyes/forge-dashboard/commit/a786168d44da3a3417aa09f2583a0599c540b871))
+
+
+### Performance Improvements
+
+* **api:** list a changed check row from deliveries, not the forge ([#8270](https://github.com/alrayyes/forge-dashboard/issues/8270)) ([689d1ad](https://github.com/alrayyes/forge-dashboard/commit/689d1ad865857c8796c9c84f975a397493b90752))
+* **api:** render and marshal each published snapshot once for all streams ([#8272](https://github.com/alrayyes/forge-dashboard/issues/8272)) ([8084de4](https://github.com/alrayyes/forge-dashboard/commit/8084de48cba1514b31dbd7509dde834387faf10d))
+* **dashboard:** keep a hash per repo in the saved-snapshot diff ([#8276](https://github.com/alrayyes/forge-dashboard/issues/8276)) ([e57619a](https://github.com/alrayyes/forge-dashboard/commit/e57619a9d052b49390d89555cedfcf3cf2e46fba))
+* **db:** cap SQLite connections and page cache so its memory is bounded ([#8264](https://github.com/alrayyes/forge-dashboard/issues/8264)) ([b13f6d1](https://github.com/alrayyes/forge-dashboard/commit/b13f6d1245e7974c6a0ed49c44feffb8361f990c))
+* **imageproxy:** cap the resize source by pixel count, lower at 16 bits ([#8271](https://github.com/alrayyes/forge-dashboard/issues/8271)) ([d14d984](https://github.com/alrayyes/forge-dashboard/commit/d14d984d7c9023ca9f2d5098c9234b7aec1c75c4))
+
 ## [23.12.0](https://github.com/alrayyes/forge-dashboard/compare/v23.11.0...v23.12.0) (2026-12-22)
 
 
