@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.13.1](https://github.com/alrayyes/forge-dashboard/compare/v23.13.0...v23.13.1) (2026-12-22)
+
+
+### Performance Improvements
+
+* **memlimit:** start collecting at 50% of the container limit ([#8275](https://github.com/alrayyes/forge-dashboard/issues/8275)) ([4f486ba](https://github.com/alrayyes/forge-dashboard/commit/4f486ba26fe1eca1dced9070c24223961145c8d8))
+
 ## [23.13.0](https://github.com/alrayyes/forge-dashboard/compare/v23.12.0...v23.13.0) (2026-12-22)
 
 
