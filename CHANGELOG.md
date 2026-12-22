@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.15.0](https://github.com/alrayyes/forge-dashboard/compare/v23.14.0...v23.15.0) (2026-12-22)
+
+
+### Features
+
+* **web:** list code scanning alerts in the Security alerts dialog ([#8282](https://github.com/alrayyes/forge-dashboard/issues/8282)) ([cc9dfd9](https://github.com/alrayyes/forge-dashboard/commit/cc9dfd9fbcb08de66655f3cfdde010538ecb4489))
+
 ## [23.14.0](https://github.com/alrayyes/forge-dashboard/compare/v23.13.1...v23.14.0) (2026-12-22)
 
 
