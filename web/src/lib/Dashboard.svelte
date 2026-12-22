@@ -885,7 +885,6 @@
           class="quick-pill"
           data-pill="all"
           pressed={true}
-          count={0}
           onclick={(e) => pillClick(e.currentTarget)}
         >
           All

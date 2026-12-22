@@ -70,7 +70,7 @@ test.describe('a forge the server reports gets a pill (#3978)', () => {
       '.filter-bar .quick-pills[data-group="forge"] .quick-pill',
     );
     await expect(pills).toHaveText([
-      /^All \d+$/,
+      /^All\s*$/,
       /^GitHub \d+$/,
       /^Forgejo \d+$/,
       /^Gitea \d+$/,

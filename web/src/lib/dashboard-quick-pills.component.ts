@@ -264,6 +264,17 @@ test('draws every pill in a labelled group with exactly one active', async () =>
   ).toHaveLength(4);
 });
 
+test('an All pill carries no count, the list header says the total once (#5870)', () => {
+  for (const name of ['forge', 'ci', 'merge', 'review']) {
+    expect(pill(name, 'all').querySelector('.filter-pill-count')).toBeNull();
+    // The other pills in the group still tally.
+    const other = group(name)?.querySelector(
+      'button[data-pill]:not([data-pill="all"]) .filter-pill-count',
+    );
+    expect(other).not.toBeNull();
+  }
+});
+
 test('Failing CI keeps only ci=failure pull requests', async () => {
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect
