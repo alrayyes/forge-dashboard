@@ -5466,6 +5466,7 @@ button.pipeline-check-link:disabled {
   .filter-bar > .quick-pills,
   .filter-bar > .am-group,
   .filter-bar > .refs-group,
+  .filter-bar > .blocked-group,
   .filter-bar > .from-group {
     display: none;
   }
