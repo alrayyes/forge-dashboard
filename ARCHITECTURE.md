@@ -912,9 +912,11 @@ delivery since left a held fact, the newest arriving at or after the last
 delivery; each fact names exactly one check of the read and moves it forward
 (queued, running, finished), so a new check, a later attempt, a state behind the
 read, a state it can't grade and a required check nothing had reported are all
-misses; and every workflow run delivery since names a run the read lists. The
-fields a delivery lacks stay as the read had them. Any other case reads the
-forge once, and that read is the new base.
+misses; every workflow run delivery since names a run the read lists; and no
+fact that arrived since the read began was dropped from the fact ledger, for
+room or for age, since the facts held could then be missing one. The fields a
+delivery lacks stay as the read had them. Any other case reads the forge once,
+and that read is the new base.
 
 A default branch or a pull request with no good kept copy opens on a partial
 list first (`internal/dashboard/partial_checks.go`): the checks the held check

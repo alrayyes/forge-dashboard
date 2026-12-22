@@ -145,6 +145,11 @@ type checkLedger struct {
 	found []CheckDisagreement
 	// starts is what is known to have started a run.
 	starts map[runKey]storedRunStart
+	// lost is the latest arrival of a fact that was dropped to make room or
+	// because it aged out. A list brought up to date from the facts since a read
+	// can't be shown complete when a fact of that time or later may have been
+	// one of them.
+	lost time.Time
 	// log takes each comparison, and is what trust rests on. credential
 	// names the connection the reads are made with; nil names none.
 	log        *comparisonLog
@@ -212,6 +217,7 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 			}
 		}
 		delete(l.held, oldest)
+		l.lost = latestOf(l.lost, oldestAt)
 	}
 }
 
@@ -244,6 +250,7 @@ func (l *checkLedger) expire(at time.Time) {
 	for k, v := range l.held {
 		if at.Sub(v.at) >= heldFactLife {
 			delete(l.held, k)
+			l.lost = latestOf(l.lost, v.at)
 		}
 	}
 	for k, v := range l.starts {
@@ -251,6 +258,15 @@ func (l *checkLedger) expire(at time.Time) {
 			delete(l.starts, k)
 		}
 	}
+}
+
+// latestOf is the later of two times.
+func latestOf(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+
+	return a
 }
 
 // facts is what is held, in a fixed order.

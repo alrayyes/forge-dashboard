@@ -34,6 +34,8 @@ const patchedChecksWindow = 10 * time.Minute
 //     behind the copy's, a state that can't be graded and a check the read said
 //     nothing reported for are all a miss.
 //   - Every workflow run delivery since names a run the copy lists.
+//   - No fact that arrived since the read began was dropped from the ledger,
+//     whether to make room or for age.
 //
 // A delivery in the same instant as the read counts as since, so doubt is a
 // miss. What a delivery doesn't carry (the required flag, workflow grouping,
@@ -71,6 +73,9 @@ func (a *Aggregator) PatchedChecks(forge Forge, repo string, number int, basis C
 // delivery names a run the read doesn't list.
 func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChecksCopy) ([]CheckFact, bool) {
 	key := commitKey{forge, a.credentialFor(forge), repo, head}
+	if a.checkFacts.lostSince(held.began) {
+		return nil, false
+	}
 	facts, latest := a.checkFacts.since(forge, repo, head, held.began)
 	lastCheck, checkSeen := a.seen.getCommit(key)
 	checkDelivered := checkSeen && !lastCheck.Before(held.began)
@@ -88,6 +93,15 @@ func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChe
 	}
 
 	return facts, true
+}
+
+// lostSince says whether a fact that arrived at or after since was dropped from
+// the ledger, so the facts held may not be all of them.
+func (l *checkLedger) lostSince(since time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return !l.lost.IsZero() && !l.lost.Before(since)
 }
 
 // since is the facts held for forge/repo at commit that arrived at or after

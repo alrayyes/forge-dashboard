@@ -1,6 +1,7 @@
 package dashboard_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -284,6 +285,97 @@ func TestPatchedChecks_AnswersToTheEndOfItsWindowAndNotAfter(t *testing.T) {
 
 	assert.True(t, within)
 	assert.False(t, past, "a list this old is read again whatever was delivered")
+}
+
+func TestPatchedChecks_PinsTheEdgeOfItsWindow(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	start := *now
+	deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+	*now = start.Add(10*time.Minute - time.Second)
+	_, before := patchedList(agg)
+
+	*now = start.Add(10 * time.Minute)
+	_, at := patchedList(agg)
+
+	assert.True(t, before, "a second inside the window is still good")
+	assert.False(t, at, "the window is over when the read is ten minutes old")
+}
+
+func TestPatchedChecks_FactsOfAnotherRepoOrCommitAreNotApplied(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	elsewhere := jobFact("build", 21, dashboard.CheckStatusCompleted, "success")
+	elsewhere.Repo = "alrayyes/other"
+	another := jobFact("build", 21, dashboard.CheckStatusCompleted, "failure")
+	another.Commit = "def5678"
+	deliverChecks(agg, now, jobFact("lint", 22, dashboard.CheckStatusInProgress, ""), elsewhere, another)
+
+	got, ok := patchedList(agg)
+
+	require.True(t, ok)
+	assert.Equal(t, dashboard.CheckRunning, patchedByName(got.Checks, "build").State,
+		"the same check name in another repo or at another commit says nothing of this one")
+	assert.Equal(t, dashboard.CheckRunning, patchedByName(got.Checks, "lint").State)
+}
+
+func TestPatchedChecks_AskingDoesNotChangeTheKeptCopy(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+	first, ok := patchedList(agg)
+	require.True(t, ok)
+	first.Checks[0].Name = "changed by the caller"
+	first.Checks[1].State = dashboard.CheckFailure
+
+	second, ok := patchedList(agg)
+
+	require.True(t, ok, "the caller's edits are not in the copy the next ask gets")
+	assert.Equal(t, "build", second.Checks[0].Name)
+	assert.Equal(t, dashboard.CheckQueued, patchedByName(second.Checks, "lint").State)
+}
+
+// fillLedger records n finished facts of another repo, one a second apart from
+// the clock's reading, which pushes the oldest facts out once the ledger is full.
+func fillLedger(agg *dashboard.Aggregator, now *time.Time, n int) {
+	for i := 0; i < n; i++ {
+		f := jobFact(fmt.Sprintf("filler-%d", i), int64(1000+i), dashboard.CheckStatusCompleted, "success")
+		f.Repo = "alrayyes/filler"
+		agg.RecordCheckFacts([]dashboard.CheckFact{f})
+		*now = now.Add(time.Millisecond)
+	}
+}
+
+func TestPatchedChecks_AFactDroppedForRoomSinceTheReadIsAMiss(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+	deliverChecks(agg, now, jobFact("lint", 22, dashboard.CheckStatusInProgress, ""))
+
+	// One too many facts: the oldest, the build's, is dropped. The lint's stays,
+	// so the facts held look complete and only the ledger knows they aren't.
+	fillLedger(agg, now, 1999)
+	_, ok := patchedList(agg)
+
+	assert.False(t, ok, "the build's fact was dropped, so the list can't be shown complete")
+}
+
+func TestPatchedChecks_AFactDroppedBeforeTheReadDoesNotMatter(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	start := *now
+	*now = start.Add(-time.Hour)
+	fillLedger(agg, now, 2001)
+	*now = start.Add(time.Minute)
+	agg.KeepChecks(dashboard.ForgeGitHub, patchedRepo, 7, patchedReadBasis, []dashboard.Check{
+		{Name: "build", State: dashboard.CheckRunning, RunID: 11, RunAttempt: 1, JobID: 21},
+	}, *now)
+	deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+
+	got, ok := patchedList(agg)
+
+	require.True(t, ok)
+	assert.Equal(t, dashboard.CheckSuccess, patchedByName(got.Checks, "build").State)
 }
 
 func TestPatchedChecks_MissesForAForgeWhoseChecksDontArriveByWebhook(t *testing.T) {
