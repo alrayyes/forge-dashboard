@@ -183,7 +183,13 @@ test('an issue in no milestone draws no chip', () => {
 test('a list grouped by milestone leaves the chip off', () => {
   const { row } = draw({
     item: { ...item, milestone },
-    fields: { forge: true, repo: true, author: true, milestone: false },
+    fields: {
+      forge: true,
+      repo: true,
+      logo: true,
+      author: true,
+      milestone: false,
+    },
   });
 
   expect(row.querySelector('.milestone-chip')).toBeNull();

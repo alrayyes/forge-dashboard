@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, pickOnly, togglePicks } from './label-filter-helper';
+import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
 
 // A row leaves out a field the filters have made the same on every row: the
@@ -50,8 +51,31 @@ const issue = (n: number, at: (typeof WHERE)[number]) => ({
   linkedPullRequests: [],
 });
 
-async function open(page: Page, path: string, forges: string[]) {
+const LOGO = 'https://repository-images.githubusercontent.com/1/logo';
+const IMAGE = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="#2c7a4b"/></svg>',
+);
+
+async function open(
+  page: Page,
+  path: string,
+  forges: string[],
+  withLogos = false,
+) {
   const rows = WHERE.filter((at) => forges.includes(at.forge));
+  if (withLogos)
+    for (const forge of ['github', 'forgejo'])
+      await routeImage(
+        page,
+        LOGO,
+        (route: Route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'image/svg+xml',
+            body: IMAGE,
+          }),
+        forge,
+      );
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -64,7 +88,21 @@ async function open(page: Page, path: string, forges: string[]) {
           pullRequests: rows.map((at, i) => pull(i + 1, at)),
           issues: rows.map((at, i) => issue(i + 1, at)),
           openIssueCount: rows.length,
-          repos: [],
+          repos: withLogos
+            ? rows.map((at) => ({
+                forge: at.forge,
+                fullName: at.repo,
+                url: `https://example.com/${at.repo}`,
+                logoUrl: LOGO,
+                hasWebhook: false,
+                canManageWebhooks: false,
+                ignored: false,
+                ignoredPRs: false,
+                ignoredIssues: false,
+                autoUpdateBranch: false,
+                rebaseBots: false,
+              }))
+            : [],
           hiddenDrafts: 0,
         }),
       ),
@@ -130,6 +168,21 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
 
       await pickOnly(page, 'repo', '');
       await expect(names(page)).toHaveCount(3);
+    });
+
+    // The logo is the row's mark: only the Pull requests list keeps it once
+    // the name is left off (#8230).
+    test('one repo picked: the logo stays on a pull request row only', async ({
+      page,
+    }) => {
+      await open(page, path, ['github', 'forgejo'], true);
+      const logos = page.locator('.row img.repo-logo');
+      await expect(logos).toHaveCount(3);
+
+      await pickOnly(page, 'repo', 'github:acme/web');
+      await expect(page.locator('.row')).toHaveCount(1);
+      await expect(names(page)).toHaveCount(0);
+      await expect(logos).toHaveCount(path === '/pull-requests.html' ? 1 : 0);
     });
 
     test('one author picked: no author; two or none: every row has it', async ({
@@ -344,4 +397,35 @@ test('rows with a field left out have no axe violations', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(results.violations).toEqual([]);
+});
+
+// The logo stays beside no name: axe finds nothing, in both themes, and the
+// page doesn't scroll sideways (#8230).
+test('one repo picked: a pull request row with its logo only passes axe at 390, 768 and 1280', async ({
+  page,
+}) => {
+  await open(page, '/pull-requests.html', ['github', 'forgejo'], true);
+  await pickOnly(page, 'repo', 'github:acme/web');
+  await expect(page.locator('.row img.repo-logo')).toHaveCount(1);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [1280, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.locator('.row img.repo-logo')).toBeVisible();
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+      // The rows are what changed. The filter chip above them is scanned by
+      // the sweeps of the filter specs.
+      const results = await new AxeBuilder({ page })
+        .include('#pr-rows')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+  }
 });

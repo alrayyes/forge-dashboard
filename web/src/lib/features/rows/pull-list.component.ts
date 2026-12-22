@@ -415,6 +415,7 @@ test('rows in a stack leave off the fields the list has settled', () => {
   const none = {
     forge: false,
     repo: false,
+    logo: false,
     author: false,
     milestone: false,
   };

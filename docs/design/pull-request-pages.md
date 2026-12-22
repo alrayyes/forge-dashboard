@@ -606,7 +606,10 @@ and the mark says where a merge goes.
 - **Name of the repo:** left off when the repo filter has exactly one repo ticked,
   and when the list is grouped by repo, since each heading already states it.
   Several repos, or none, in a flat list, and every row shows it. The repo's
-  logo goes with the name.
+  logo goes with the name on a list grouped by repo, whose heading says both.
+  With one repo picked, a pull request row keeps its logo, so the row looks as
+  it does in a mixed list. A repo with no logo has nothing to draw there.
+  Issues rows leave the logo off with the name.
 - **Author:** left off when the author filter has exactly one author ticked.
   Several, or none, and every row shows it.
 
