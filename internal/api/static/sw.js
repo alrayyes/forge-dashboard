@@ -27,8 +27,11 @@ function target(url) {
   if (typeof url !== 'string') return '/';
   try {
     const parsed = new URL(url, self.location.origin);
-    if (parsed.origin === self.location.origin) {
-      return parsed.pathname + parsed.search + parsed.hash;
+    // A path that still begins with two slashes would be read as another
+    // site, so it goes to the board instead.
+    const path = parsed.pathname + parsed.search + parsed.hash;
+    if (parsed.origin === self.location.origin && !path.startsWith('//')) {
+      return path;
     }
   } catch (_) {
     // Falls through to the board.

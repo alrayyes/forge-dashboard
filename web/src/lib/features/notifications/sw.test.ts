@@ -131,6 +131,18 @@ describe('notificationclick', () => {
     expect(opened).toEqual(['/']);
   });
 
+  // new URL() keeps the empty segment, so a path of //host/x would be read
+  // by openWindow as a link to another site.
+  test.each([
+    '/.//evil.example.test/x',
+    '/a/../..//evil.example.test',
+    '//evil.example.test/x',
+  ])('never hands over a protocol-relative path: %s', async (url) => {
+    const { listeners, opened } = boot();
+    await fire(listeners.notificationclick, click(url));
+    expect(opened).toEqual(['/']);
+  });
+
   test('refuses to open a page on another site', async () => {
     const { listeners, opened } = boot();
     await fire(
