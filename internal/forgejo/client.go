@@ -1569,7 +1569,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
 	opt := gitea.ListIssueOption{State: gitea.StateOpen, Type: gitea.IssueTypeIssue, PageSize: pageLimit}
 	seen := map[int64]struct{}{}
-	budget := commentReadBudget
+	budget := c.comments.take(owner, name)
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)

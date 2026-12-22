@@ -10496,7 +10496,7 @@ components:
         lastCommentAt:
           type: string
           format: date-time
-          description: When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo while its comments are unread (see `lastCommentAt`). It comes with the issue list, so it costs the forge no request per issue.
+          description: When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo while its comments are unread (see `lastCommentAt`). On GitHub it comes with the issue list, so it costs no request per issue. On Forgejo it costs one read per issue, within the refresh's budget of 10 across a repository's pull requests and issues.
         lastCommentIsMe:
           type: boolean
           description: Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.

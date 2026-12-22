@@ -317,3 +317,86 @@ func TestListOpenPullRequests_AHeldPullRequestKeepsItsCommentsAndReadsNone(t *te
 	assert.Equal(t, "earlier", prs[0].LastCommentBy)
 	assert.Equal(t, &at, prs[0].LastCommentAt)
 }
+
+func TestLists_ShareOneReadBudgetForARepo(t *testing.T) {
+	t.Parallel()
+	f := &commentForge{pulls: []map[string]any{pullWith(1, false)}}
+	for n := 1; n <= 11; n++ {
+		f.issues = append(f.issues, issueWith(n, 1, "2026-12-21T10:00:00Z"))
+	}
+	client := f.serve(t)
+
+	_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+	issues, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	assert.Len(t, f.readPaths(), 10, "the pull request and the issues together read no more than ten")
+	var unknown int
+	for _, i := range issues {
+		if i.CommentCount == nil {
+			unknown++
+		}
+	}
+	assert.Equal(t, 2, unknown)
+
+	_, err = client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+	again, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	assert.Len(t, f.readPaths(), 12, "the next refresh has a whole budget again and reads the two it skipped")
+	for _, i := range again {
+		assert.NotNil(t, i.CommentCount)
+	}
+}
+
+func TestListOpenIssues_ReadsAgainWhenTheUpdateTimeMovedWithoutTheCount(t *testing.T) {
+	t.Parallel()
+	f := &commentForge{issues: []map[string]any{issueWith(1, 2, "2026-12-21T10:00:00Z")}}
+	client := f.serve(t)
+	_, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	f.issues = []map[string]any{issueWith(1, 2, "2026-12-22T10:00:00Z")}
+	_, err = client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	assert.Len(t, f.readPaths(), 2, "an edited comment moves the update time and not the count")
+}
+
+func TestListOpenIssues_ForgetsAnIssueThatIsNoLongerOpen(t *testing.T) {
+	t.Parallel()
+	f := &commentForge{issues: []map[string]any{issueWith(1, 2, "2026-12-21T10:00:00Z")}}
+	client := f.serve(t)
+	list := func() {
+		_, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+	}
+
+	list()
+	f.issues = []map[string]any{}
+	list()
+	f.issues = []map[string]any{issueWith(1, 2, "2026-12-21T10:00:00Z")}
+	list()
+
+	assert.Len(t, f.readPaths(), 2, "an issue that closed and reopened is read again, not kept for ever")
+}
+
+func TestListOpenPullRequests_ForgetsAPullRequestThatIsNoLongerOpen(t *testing.T) {
+	t.Parallel()
+	f := &commentForge{pulls: []map[string]any{pullWith(2, false)}}
+	client := f.serve(t)
+	list := func() {
+		_, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+	}
+
+	list()
+	f.pulls = []map[string]any{}
+	list()
+	f.pulls = []map[string]any{pullWith(2, false)}
+	list()
+
+	assert.Len(t, f.readPaths(), 2, "a pull request that closed and reopened is read again, not kept for ever")
+}

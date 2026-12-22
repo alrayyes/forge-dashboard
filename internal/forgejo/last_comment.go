@@ -31,7 +31,8 @@ import (
 // them. A pull request with any of those, or a draft, whose reviews aren't read,
 // stays unknown, so a reply made on a line can't be taken for no reply.
 
-// commentReadBudget is how many items one refresh of a repo may read comments for.
+// commentReadBudget is how many items one refresh of a repo may read comments
+// for, its pull requests and its issues together.
 const commentReadBudget = 10
 
 // lastComment is what one read of an item's comments settled, as of updatedAt.
@@ -52,9 +53,36 @@ type commentTail struct {
 type lastComments struct {
 	mu    sync.Mutex
 	byKey map[string]lastComment
+	// left is what a repo's pull request pass left of commentReadBudget for its
+	// issue pass, which follows it in the same refresh and takes it.
+	left map[string]int
 }
 
-func newLastComments() *lastComments { return &lastComments{byKey: map[string]lastComment{}} }
+func newLastComments() *lastComments {
+	return &lastComments{byKey: map[string]lastComment{}, left: map[string]int{}}
+}
+
+// leave records what a repo's pull request pass has left to read with.
+func (l *lastComments) leave(owner, name string, n int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.left[owner+"/"+name] = n
+}
+
+// take is what a repo's issue pass may read with: what the pull request pass
+// left, once, or the whole budget when no pull request pass came before it.
+func (l *lastComments) take(owner, name string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	key := owner + "/" + name
+	n, ok := l.left[key]
+	if !ok {
+		return commentReadBudget
+	}
+	delete(l.left, key)
+
+	return n
+}
 
 // openIssueKeys is the cache keys of the issues a complete listing returned.
 func openIssueKeys(owner, name string, seen map[int64]struct{}) map[string]struct{} {
@@ -159,6 +187,7 @@ func (c *Client) pruneLastComments(kind, owner, name string, open map[string]str
 // comment. A held one keeps what the last snapshot had (keepReadFacts).
 func (c *Client) annotateLastComments(ctx context.Context, owner, name string, prs []dashboard.PullRequest) {
 	budget := commentReadBudget
+	defer func() { c.comments.leave(owner, name, budget) }()
 	for i := range prs {
 		pr := &prs[i]
 		if _, held := dashboard.HeldPullRequest(ctx, pr.Forge, pr.Repo, pr.Number); held {
