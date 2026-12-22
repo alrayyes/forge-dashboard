@@ -28,7 +28,10 @@ whole instance's.
 Runner status has no webhook, so the page asks again about once a minute while it
 is open and visible. A repository where the forge refuses the read is not asked
 again for about an hour. GitHub needs the **Administration: Read-only**
-permission, which the App already asks for. On Forgejo only the repository's
+permission, which the App already asks for. An organization's runners also need
+the optional **Self-hosted runners: Read-only** organization permission (see
+[Set the GitHub App's
+permissions](set-the-github-app-permissions.md)). On Forgejo only the repository's
 owner may list runners.
 
 A disabled Forgejo runner counts as offline. Runners that remove themselves

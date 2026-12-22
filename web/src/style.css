@@ -3758,6 +3758,46 @@ select.col-filter {
       min-width: 93px;
       justify-content: center;
     }
+    /* #7714: Auto-update beside a running row's Merge. Merge is the last
+       control, so it keeps the 93px slot a lone Merge has, and has the same x. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(
+        .row-action-group,
+        .row-action-locked:not(.row-action-locked-visible)
+      ):last-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    /* Merge is 47px in the 93px slot, so 23px of the slot is empty on each
+       side. The switch sits against the button and takes that space, which
+       keeps a comments count, the switch and Merge on one line in the 232px
+       cell (the mockup of #7714). The slot lets clicks through to it. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update:has(
+        + :is(.row-action-group, .row-action-locked):last-child
+      ) {
+      margin-inline-end: -23px;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(.row-action-group, .row-action-locked):last-child {
+      pointer-events: none;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-auto-update
+      + :is(.row-action-group, .row-action-locked):last-child
+      .row-action {
+      pointer-events: auto;
+    }
     /* Update branch is 95px, so the slot's side padding is the one-line
        list's, and the label stays inside the 93px slot. */
     .row:not(.issue-row)

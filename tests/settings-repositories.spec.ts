@@ -53,7 +53,7 @@ async function expectNoAxeViolations(page: Page) {
 const open = (page: Page) => page.goto('/settings.html#repositories');
 
 test.describe('settings, repositories', () => {
-  test('the #repositories hash opens the fifth group, last in the nav', async ({
+  test('the #repositories hash opens the sixth group, last in the nav', async ({
     page,
   }) => {
     await mockDashboard(page, [repo('a')]);
@@ -68,12 +68,12 @@ test.describe('settings, repositories', () => {
     const links = page
       .getByRole('navigation', { name: 'Settings groups' })
       .getByRole('link');
-    await expect(links).toHaveCount(5);
+    await expect(links).toHaveCount(6);
     await expect(links.last()).toContainText('Repositories');
     await expect(links.last()).toContainText(
       'Auto-update, rebase bots, ignore',
     );
-    await expect(links.nth(3)).not.toContainText(/webhook/i);
+    await expect(links.nth(4)).not.toContainText(/webhook/i);
   });
 
   test('Auto-update is a pressed toggle with a fixed name', async ({
