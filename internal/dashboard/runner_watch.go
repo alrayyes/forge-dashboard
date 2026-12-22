@@ -21,8 +21,11 @@ type Runner struct {
 	Ephemeral bool
 }
 
-// RunnerReader is a Source that can list a repository's own runners. A
-// repository whose runners it may not list has none and no error.
+// RunnerReader is a Source that can list a repository's own runners and the
+// online ones of the organization that owns it, which may also take its runs. A
+// repository whose runners it may not list has none and no error. Where it
+// listed the repository's but could not list the organization's, it returns
+// what it has with an error wrapping ErrOrgRunnersUnknown.
 type RunnerReader interface {
 	ReadRunners(ctx context.Context, owner, name string) ([]Runner, error)
 }
@@ -31,6 +34,11 @@ type RunnerReader interface {
 // account list a repository's runners. The repository has none, and asking
 // again soon would only be refused again.
 var ErrRunnersRefused = errors.New("runners not listed")
+
+// ErrOrgRunnersUnknown is what a reader returns, together with the runners it
+// did list, where the repository belongs to an organization whose runners it
+// could not list. Whether another runner is online is then not known.
+var ErrOrgRunnersUnknown = errors.New("organization runners not listed")
 
 // OfflineRunner is a repository runner seen offline on two reads in a row. It
 // is a live answer for the signed-in person and is never part of a Snapshot.
@@ -45,7 +53,7 @@ type OfflineRunner struct {
 	// URL is the repository's runners page on the forge.
 	URL string
 	// NoRunnerOnline is whether the repository's last read found no runner
-	// online at all, so a run queued there has nothing to take it.
+	// online at any level it could list, and could list them all, so a run queued there has nothing to take it.
 	NoRunnerOnline bool
 }
 
@@ -75,6 +83,9 @@ type watchedRepo struct {
 	seen   map[string]*seenRunner
 	// anyOnline is whether the last read listed a runner that was online.
 	anyOnline bool
+	// orgUnknown is whether the last read could not list the runners of the
+	// organization that owns the repository, so no other runner can be ruled out.
+	orgUnknown bool
 }
 
 // RunnerWatch remembers, in memory, which runners the last reads saw offline.
@@ -119,15 +130,17 @@ func (w *RunnerWatch) Read(ctx context.Context, reader RunnerReader, forge Forge
 			runners, err := reader.ReadRunners(ctx, owner, name)
 			switch {
 			case errors.Is(err, ErrRunnersRefused):
-				w.record(key, nil)
+				w.record(key, nil, false)
 				w.askNextAfter(key, runnerRefusedFor)
+			case errors.Is(err, ErrOrgRunnersUnknown):
+				w.record(key, runners, true)
 			case err != nil:
 				// A read the caller gave up on says nothing about the forge.
 				if ctx.Err() != nil {
 					w.askNextAfter(key, 0)
 				}
 			default:
-				w.record(key, runners)
+				w.record(key, runners, false)
 			}
 		})
 	}
@@ -183,7 +196,7 @@ func (w *RunnerWatch) forget(forge Forge, repos []string) {
 	}
 }
 
-func (w *RunnerWatch) record(key string, runners []Runner) {
+func (w *RunnerWatch) record(key string, runners []Runner, orgUnknown bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	r := w.repos[key]
@@ -193,6 +206,7 @@ func (w *RunnerWatch) record(key string, runners []Runner) {
 	now := w.now()
 	seen := map[string]*seenRunner{}
 	r.anyOnline = false
+	r.orgUnknown = orgUnknown
 	for _, runner := range runners {
 		r.anyOnline = r.anyOnline || runner.Online
 		if runner.Online || runner.Ephemeral {
@@ -220,7 +234,7 @@ func (w *RunnerWatch) offline(forge Forge, repos []string, page func(string) str
 		}
 		for id, s := range r.seen {
 			if s.reads >= offlineReads {
-				out = append(out, OfflineRunner{Forge: forge, Repo: repo, ID: id, Name: s.name, OfflineSince: s.since, URL: page(repo), NoRunnerOnline: !r.anyOnline})
+				out = append(out, OfflineRunner{Forge: forge, Repo: repo, ID: id, Name: s.name, OfflineSince: s.since, URL: page(repo), NoRunnerOnline: !r.anyOnline && !r.orgUnknown})
 			}
 		}
 	}

@@ -373,3 +373,23 @@ the database from before the upgrade.
 The server never deletes a copy it made, so delete them once you are satisfied.
 That includes any `.before-single-user-` or `.before-migration-` file an earlier
 release left.
+
+## Which runners it checks
+
+The [offline-runner line under Needs you](offline-runners-under-needs-you.md)
+and the "No runner is online" wording on a waiting run read two levels of
+self-hosted runner, on GitHub and on Forgejo:
+
+- **The repository's own runners.** Always. Where the forge refuses the list,
+  the dashboard says nothing about runners for that repository.
+- **The organization's runners, when the repository belongs to one.** Only the
+  online ones count, and only when none of the repository's own is online, so a
+  runner registered once for the organization stops the row from saying none is
+  online. On GitHub the token needs read access to the organization's
+  self-hosted runners (a classic token's `admin:org` scope, or the App's
+  **Self-hosted runners: Read** organization permission). On Forgejo the account
+  must be allowed to list the organization's runners. Where it can't, or the
+  list fails, the row says nothing about runners rather than guessing.
+
+Runners of a person's account and instance-wide runners are not read. A
+repository that only has one of those can still be told no runner is online.
