@@ -456,6 +456,9 @@ type pullRequestView struct {
 	// AuthorIsMe says whether the signed-in user wrote it, by the same login as
 	// above. Nil when none is known.
 	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
+	// LastCommentIsMe says whether the signed-in user wrote the newest comment,
+	// compared like AuthorIsMe. Absent with no comment, or no login to compare.
+	LastCommentIsMe *bool `json:"lastCommentIsMe,omitempty"`
 	// AutoMerge says why an armed pull request is waiting or stopped. Absent
 	// when auto-merge isn't armed on it.
 	AutoMerge *dashboard.AutoMergeStatus `json:"autoMerge,omitempty"`
@@ -928,14 +931,16 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			Kind:           kind,
 			AuthorIsMe:     authorIsMe(pr.Author, b.logins[pr.Forge]),
 			AllowedActions: actions,
-			ClosesIssues:   closingIssues(pr),
-			MentionsIssues: mentionedIssues(pr),
-			RefsIssues:     referencedIssues(pr),
-			Status:         dashboard.PullRequestStatus(pr, actions),
-			ReadyToMerge:   dashboard.IsReadyToMerge(pr),
-			NeedsReview:    dashboard.NeedsReview(pr),
-			FailingCI:      dashboard.IsFailingCI(pr),
-			QueuedOnly:     dashboard.IsQueuedOnly(pr),
+
+			LastCommentIsMe: authorIsMe(pr.LastCommentBy, b.logins[pr.Forge]),
+			ClosesIssues:    closingIssues(pr),
+			MentionsIssues:  mentionedIssues(pr),
+			RefsIssues:      referencedIssues(pr),
+			Status:          dashboard.PullRequestStatus(pr, actions),
+			ReadyToMerge:    dashboard.IsReadyToMerge(pr),
+			NeedsReview:     dashboard.NeedsReview(pr),
+			FailingCI:       dashboard.IsFailingCI(pr),
+			QueuedOnly:      dashboard.IsQueuedOnly(pr),
 
 			ReviewRequestedFromMe: dashboard.ReviewRequestedFrom(pr, b.logins[pr.Forge]),
 			AutoMerge:             b.autoMergeStatus(pr),

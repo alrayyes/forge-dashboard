@@ -2352,7 +2352,8 @@ type graphqlPullRequest struct {
 	// LastCommentAt (#4539).
 	NewestConversation *struct {
 		Nodes []struct {
-			CreatedAt time.Time `json:"createdAt"`
+			CreatedAt time.Time     `json:"createdAt"`
+			Author    *graphqlActor `json:"author"`
 		} `json:"nodes"`
 	} `json:"newestConversation"`
 	// ReviewThreads feeds the review comment and open thread counts (#1335).
@@ -2368,7 +2369,8 @@ type graphqlPullRequest struct {
 			// Newest is the thread's newest comment, for LastCommentAt.
 			Newest *struct {
 				Nodes []struct {
-					CreatedAt time.Time `json:"createdAt"`
+					CreatedAt time.Time     `json:"createdAt"`
+					Author    *graphqlActor `json:"author"`
 				} `json:"nodes"`
 			} `json:"newest"`
 		} `json:"nodes"`
@@ -2696,6 +2698,7 @@ query($cursor: String, $since: DateTime) {
             newestConversation: comments(last: 1) {
               nodes {
                 createdAt
+                author { login }
               }
             }
             reviewThreads(first: 30) {
@@ -2707,6 +2710,7 @@ query($cursor: String, $since: DateTime) {
                 newest: comments(last: 1) {
                   nodes {
                     createdAt
+                    author { login }
                   }
                 }
               }
@@ -2877,6 +2881,7 @@ const appRepoFieldsTemplate = `
         newestConversation: comments(last: 1) {
           nodes {
             createdAt
+            author { login }
           }
         }
         reviewThreads(first: 30) {
@@ -2888,6 +2893,7 @@ const appRepoFieldsTemplate = `
             newest: comments(last: 1) {
               nodes {
                 createdAt
+                author { login }
               }
             }
           }
@@ -4283,19 +4289,32 @@ func conversationCount(p graphqlPullRequest) int {
 	return p.Comments.TotalCount
 }
 
-// lastCommentAt is when the newest comment was written, conversation or
-// review, or nil when there is none (#4539). Review comments come from the
-// first 30 threads, like their count.
-func lastCommentAt(p graphqlPullRequest) *time.Time {
-	var newest time.Time
-	consider := func(at time.Time) {
-		if at.After(newest) {
-			newest = at
-		}
+// commentStamp is the newest comment seen so far: when, and who wrote it.
+type commentStamp struct {
+	at time.Time
+	by string
+}
+
+// consider keeps the comment when it is newer. The login is empty for a deleted
+// account.
+func (c *commentStamp) consider(at time.Time, author *graphqlActor) {
+	if !at.After(c.at) {
+		return
 	}
+	c.at, c.by = at, ""
+	if author != nil {
+		c.by = author.Login
+	}
+}
+
+// withLastComment adds who wrote the newest comment, conversation or review,
+// and when (#4539), and how many comments there are. Review comments come from
+// the first 30 threads, like their count.
+func withLastComment(pr dashboard.PullRequest, p graphqlPullRequest) dashboard.PullRequest {
+	var newest commentStamp
 	if p.NewestConversation != nil {
 		for _, n := range p.NewestConversation.Nodes {
-			consider(n.CreatedAt)
+			newest.consider(n.CreatedAt, n.Author)
 		}
 	}
 	if p.ReviewThreads != nil {
@@ -4304,15 +4323,18 @@ func lastCommentAt(p graphqlPullRequest) *time.Time {
 				continue
 			}
 			for _, n := range thread.Newest.Nodes {
-				consider(n.CreatedAt)
+				newest.consider(n.CreatedAt, n.Author)
 			}
 		}
 	}
-	if newest.IsZero() {
-		return nil
+	if !newest.at.IsZero() {
+		pr.LastCommentAt, pr.LastCommentBy = &newest.at, newest.by
 	}
+	reviews, _ := reviewThreadCounts(p)
+	total := conversationCount(p) + reviews
+	pr.CommentCount = &total
 
-	return &newest
+	return pr
 }
 
 // graphqlRef is a branch and the commit it points at.
@@ -4348,7 +4370,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		failingOnlyForApproval = false
 	}
 
-	return dashboard.PullRequest{
+	return withLastComment(dashboard.PullRequest{
 		Forge:                    dashboard.ForgeGitHub,
 		Repo:                     fullName,
 		Number:                   p.Number,
@@ -4390,9 +4412,8 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		RefsIssues:              refsIn(p.Title, p.Body, p.URL, p.Number, fullName),
 		ReviewComments:          comments,
 		ConversationComments:    conversationCount(p),
-		LastCommentAt:           lastCommentAt(p),
 		UnresolvedThreads:       &unresolved,
-	}
+	}, p)
 }
 
 // closingIssuesFromGraphQL lists the issues GitHub says p closes on merge.
@@ -4895,6 +4916,7 @@ const pullRequestFields = `        number
         newestConversation: comments(last: 1) {
           nodes {
             createdAt
+            author { login }
           }
         }
         reviewThreads(first: 30) {
@@ -4906,6 +4928,7 @@ const pullRequestFields = `        number
             newest: comments(last: 1) {
               nodes {
                 createdAt
+                author { login }
               }
             }
           }
