@@ -10,7 +10,7 @@ confirm step, since it's reversible. Nothing is sent to the forge. A failed hide
 shows as a line in the pop-up.
 
 A Dependabot or Renovate pull request has no Hide buttons, and the Bots
-page has no **Show hidden**. Close those instead. A forge that's rate limited or
+page has no **N hidden**. Close those instead. A forge that's rate limited or
 unreachable draws no controls on its rows, so Hide is absent there until it
 answers.
 
@@ -19,10 +19,10 @@ answers.
 The status message says `Hid PR #123 'title'.` with an **Undo** button. It stays
 until the next message, and the same restore is in the list below.
 
-Once anything is hidden, a **Show hidden (N)** button by the list header switches
-the hidden pull requests on and off. It says its state: pressed, it's filled and
-carries a tick. Switched on, the hidden pull requests appear as one group above
-the main list under a **Hidden (N)** heading.
+The list header always says **N hidden**, in plain text at 0. Once anything is
+hidden it's a button that switches the hidden pull requests on and off. It says
+its state: pressed, it's filled and carries a tick. Switched on, the hidden pull
+requests appear as one group above the main list under a **Hidden (N)** heading.
 
 - The group follows the page's sort and active filters. Its N counts the pull
   requests they let through, while the button's N counts every hidden one.

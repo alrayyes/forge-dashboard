@@ -177,7 +177,7 @@ for (const width of [390, 768, 1280]) {
       document.getElementById('hidden-prs-heading')?.textContent?.trim(),
     ).toBe('Hidden (2)');
     // The toggle still counts every hidden one.
-    expect(group.toggle().textContent?.trim()).toBe('Show hidden (3)');
+    expect(group.toggle().textContent?.trim()).toBe('3 hidden');
 
     group.filters.shared.title = 'nothing like it';
     group.state.refilter();
@@ -254,7 +254,7 @@ test('the toggle shows only while something is hidden, with the count', () => {
 
   page.state.sync(2);
   expect(page.toggle().hidden).toBe(false);
-  expect(page.toggle().textContent?.trim()).toBe('Show hidden (2)');
+  expect(page.toggle().textContent?.trim()).toBe('2 hidden');
 });
 
 test('opening lists only the hidden ones, and nothing hidden closes it', async () => {
@@ -443,6 +443,40 @@ test('an open list is read again when the tab is shown, a closed one is not', as
   page.toggle().click();
   document.dispatchEvent(new Event('visibilitychange'));
   expect(reads()).toBe(2);
+});
+
+// "N hidden" is always drawn on Pull requests once the count is known (#5896):
+// plain text at 0, the button that opens the list above it. Before the first
+// answer nothing is drawn, so a page still loading doesn't claim 0.
+test('"0 hidden" is plain text, drawn once the count is known', async () => {
+  const page = draw({});
+  expect(document.getElementById('hidden-prs-count')).toBeNull();
+  page.state.sync(0);
+  flushSync();
+  const note = document.getElementById('hidden-prs-count');
+  expect(note?.textContent?.trim()).toBe('0 hidden');
+  expect(note?.closest('button')).toBeNull();
+  expect(page.toggle().hidden).toBe(true);
+  const result = await axe.run(document.body, {
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+  });
+  expect(result.violations).toEqual([]);
+
+  page.state.sync(2);
+  flushSync();
+  expect(document.getElementById('hidden-prs-count')).toBeNull();
+  expect(page.toggle().hidden).toBe(false);
+  expect(page.toggle().textContent?.trim()).toBe('2 hidden');
+});
+
+test('the Bots and Releases views draw no "N hidden" at all', () => {
+  for (const view of ['bots', 'releases'] as const) {
+    const page = draw({}, view);
+    page.state.sync(0);
+    flushSync();
+    expect(document.getElementById('hidden-prs-count')).toBeNull();
+    for (const m of mounted.splice(0)) void unmount(m);
+  }
 });
 
 // A Dependabot or Renovate pull request can't be hidden, so the Bots view

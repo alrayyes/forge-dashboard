@@ -529,7 +529,8 @@ One Go binary serves all of it. `web/` builds to static files that
   both, and `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is
   told apart (`repoKey`) and what a repo group header reads of it.
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
-  header's "Show hidden (N)" toggle button (`HiddenToggle.svelte`, `aria-pressed`),
+  header's "N hidden" (plain text at 0, else a toggle button,
+  `HiddenToggle.svelte`, `aria-pressed`),
   the status line with its Undo and the group of hidden ones above the main
   list under a "Hidden (N)" heading (`HiddenPanel.svelte`), which follows the
   page's sort and filters through `lib/hidden-list-lens.ts` (a feature may not

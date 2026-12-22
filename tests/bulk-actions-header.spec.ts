@@ -163,7 +163,13 @@ for (const scheme of ['light', 'dark'] as const) {
           } else {
             // Desktop: the buttons, then the live control.
             checks.push(
-              ['live not after rerun', m.live.left > m.rerun.right - 1],
+              // At 820px "0 hidden" leaves no room for it on the buttons' line,
+              // so it wraps below them, as in the approved mockups.
+              [
+                'live not after rerun',
+                m.live.left > m.rerun.right - 1 ||
+                  m.live.top >= m.rerun.bottom - 1,
+              ],
               ['rerun not after update', m.rerun.left > m.update.right - 1],
               ['update under 28px', m.update.height >= 28],
             );
