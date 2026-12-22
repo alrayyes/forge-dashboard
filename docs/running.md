@@ -263,7 +263,7 @@ opened after that, or after a restart, does not download and scale the same
 image again. Every request still goes through the memory cache first and the
 disk second.
 
-- **Where.** `IMAGE_CACHE_DIR`. By default `cache/thumbnails` inside the
+- **Where.** `IMAGE_CACHE_DIR`. By default, `cache/thumbnails` inside the
   directory that holds `DB_PATH` (`/data/cache/thumbnails` in the image), so
   the container needs nothing beyond the volume the database already uses. The
   server creates it and only ever writes files it names itself there. It never
