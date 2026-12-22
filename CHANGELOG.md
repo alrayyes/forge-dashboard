@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.12.0](https://github.com/alrayyes/forge-dashboard/compare/v23.11.0...v23.12.0) (2026-12-22)
+
+
+### Features
+
+* show why a request failed as a Response card in the audit event dialog ([#8222](https://github.com/alrayyes/forge-dashboard/issues/8222)) ([90f967a](https://github.com/alrayyes/forge-dashboard/commit/90f967a4cbc9a00cb4f4e4851d99fbc8742a1fe9))
+
 ## [23.11.0](https://github.com/alrayyes/forge-dashboard/compare/v23.10.0...v23.11.0) (2026-12-21)
 
 
