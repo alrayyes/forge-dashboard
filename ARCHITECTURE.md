@@ -1589,7 +1589,7 @@ can't fire a tracking pixel when the dialog opens.
   image can be served stale for up to 5 minutes.
 - A resized thumbnail (`width` set) is also kept on disk by `internal/imagecache`,
   behind the memory cache, so it survives the 5 minutes and a restart. The file
-  name is a SHA-256 hash of the forge, kind, address and width, so a changed address
+  name is an SHA-256 hash of the forge, kind, address and width, so a changed address
   is a new file and no request text reaches a path. The directory is
   `IMAGE_CACHE_DIR` (default `cache/thumbnails` beside `DB_PATH`), set by the
   operator alone. A file is written to a temporary name and renamed, expires
