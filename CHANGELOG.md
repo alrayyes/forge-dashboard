@@ -1,5 +1,15 @@
 # Changelog
 
+## [23.17.0](https://github.com/alrayyes/forge-dashboard/compare/v23.16.0...v23.17.0) (2026-12-22)
+
+
+### Features
+
+* **web:** draw Auto-update left of Merge on a running row ([#8214](https://github.com/alrayyes/forge-dashboard/issues/8214)) ([66f5de4](https://github.com/alrayyes/forge-dashboard/commit/66f5de4a0a9714bfa717c65f232e268a8476e4b3))
+* **web:** draw every Created and Updated range, disabled when nothing is in it ([#8294](https://github.com/alrayyes/forge-dashboard/issues/8294)) ([317aa2b](https://github.com/alrayyes/forge-dashboard/commit/317aa2b2211a49f903a3a1e17b6c715aa55bfd1c))
+* **web:** draw the Refs and From filters as pill groups ([#8288](https://github.com/alrayyes/forge-dashboard/issues/8288)) ([58e85eb](https://github.com/alrayyes/forge-dashboard/commit/58e85eb9e24168f711df0e48560ec7179a2216e4))
+* **web:** turn on notifications from Settings and show a notice ([#8284](https://github.com/alrayyes/forge-dashboard/issues/8284)) ([5481222](https://github.com/alrayyes/forge-dashboard/commit/5481222cbe4878cdeddf31b19438c79a91bb07b3))
+
 ## [23.16.0](https://github.com/alrayyes/forge-dashboard/compare/v23.15.0...v23.16.0) (2026-12-22)
 
 
