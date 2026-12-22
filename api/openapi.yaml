@@ -6159,8 +6159,8 @@ paths:
             a JPEG, PNG or WebP with an EXIF orientation other than upright (or
             a PNG or WebP whose orientation metadata cannot be read), or
             when scaling would not make it smaller. A JPEG stays a JPEG; a PNG
-            or WebP comes back as a PNG. A source over 16 million pixels,
-            judged from its header before anything is decoded, answers 413.
+            or WebP comes back as a PNG. A source over 12.5 million pixels (3 million
+            at 16 bits a channel), judged from its header before anything is decoded, answers 413.
       responses:
         "200":
           description: The image.
@@ -6198,7 +6198,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "413":
-          description: The image is over 8 MiB, or over 512 KiB for `kind=avatar`, or over 16 million pixels when `width` asks for a resize.
+          description: The image is over 8 MiB, or over 512 KiB for `kind=avatar`, or over 12.5 million pixels (3 million at 16 bits a channel) when `width` asks for a resize.
           content:
             application/json:
               schema:
