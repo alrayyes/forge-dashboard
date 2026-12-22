@@ -329,6 +329,8 @@ const EXPECTED: Record<
     // no room for it at this width, so it wraps to a row of its own.
     // A row taller for Clear filters, drawn disabled when nothing is set
     // (#6171).
-    filterBar: 219,
+    // Two pixels taller: Auto-merge is a pill group now, so its row is 32px
+    // high like the others instead of the 30px segment (#5870).
+    filterBar: 221,
   },
 };
