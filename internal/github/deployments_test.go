@@ -28,6 +28,9 @@ type deploymentForge struct {
 	compared      []string
 	// head is the default branch's head when it isn't shaHead.
 	head string
+	// noBranch leaves the repository without a default branch, and noHead
+	// gives the branch no commit id.
+	noBranch, noHead bool
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -115,7 +118,13 @@ func (f *deploymentForge) set(change func()) {
 }
 
 func (f *deploymentForge) branch() map[string]any {
+	if f.noBranch {
+		return nil
+	}
 	ref := branchRef(nil)
+	if f.noHead {
+		ref["target"].(map[string]any)["oid"] = ""
+	}
 	if f.head != "" {
 		ref["target"].(map[string]any)["oid"] = f.head
 	}
@@ -379,6 +388,39 @@ func TestFetch_MainBranch_DeploymentsBehind(t *testing.T) {
 
 		assert.Len(t, f.comparisons(), 1)
 		assert.Equal(t, 5, row.Deployments[0].Behind)
+	})
+
+	t.Run("a refusal is asked again once its memory is over", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+
+		sweptRow(t, c)
+		f.set(func() { f.ahead = map[string]int{shaA: 5} })
+		c.ExpireBehindRefusals()
+		row := sweptRow(t, c)
+
+		assert.Len(t, f.comparisons(), 2)
+		assert.Equal(t, 5, row.Deployments[0].Behind)
+	})
+
+	t.Run("a repository with no default branch or no head commit compares nothing", func(t *testing.T) {
+		t.Parallel()
+		for name, change := range map[string]func(*deploymentForge){
+			"no branch": func(f *deploymentForge) { f.noBranch = true },
+			"no head":   func(f *deploymentForge) { f.noHead = true },
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+				f.set(func() { f.ahead = map[string]int{shaA: 5}; change(f) })
+
+				row := sweptRow(t, c)
+
+				require.Len(t, row.Deployments, 1)
+				assert.Zero(t, row.Deployments[0].Behind)
+				assert.Empty(t, f.comparisons())
+			})
+		}
 	})
 
 	t.Run("a new head is compared again", func(t *testing.T) {
