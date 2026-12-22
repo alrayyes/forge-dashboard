@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { MainBranch } from './main-branches';
-import { deployedLine } from './main-branches-deployed';
+import { deployedLine, failedDeployments } from './main-branches-deployed';
 
 // Where a repository is deployed (#8052).
 
@@ -121,5 +121,54 @@ describe('the log link', () => {
       'https://example.com/run/1',
       null,
     ]);
+  });
+});
+
+describe('failed deployments for Needs you', () => {
+  const failed = (environment: string): Deployment => ({
+    ...prod,
+    environment,
+    state: 'failed',
+    tag: 'v1.12.1',
+    at: '2026-12-21T11:40:00Z',
+    url: 'https://example.com/run/9',
+    live: { tag: 'v1.12.0', sha: 'aaaaaaa' },
+  });
+  const repo = (fullName: string, deployments?: Deployment[]) =>
+    ({ forge: 'github', fullName, deployments }) as unknown as MainBranch;
+
+  test('lists only the failed deployments, one per environment', () => {
+    const list = failedDeployments([
+      repo('demo/ok', [prod, staging]),
+      repo('demo/gadgets', [failed('production'), failed('staging'), prod]),
+      repo('demo/none'),
+    ]);
+
+    expect(list.map((d) => [d.fullName, d.environment])).toEqual([
+      ['demo/gadgets', 'production'],
+      ['demo/gadgets', 'staging'],
+    ]);
+  });
+
+  test('says what failed, what is still live, when and where the log is', () => {
+    const [d] = failedDeployments([
+      repo('demo/gadgets', [failed('production')]),
+    ]);
+
+    expect(d).toEqual({
+      forge: 'github',
+      fullName: 'demo/gadgets',
+      environment: 'production',
+      version: 'v1.12.1',
+      stillOn: 'v1.12.0',
+      at: '2026-12-21T11:40:00Z',
+      url: 'https://example.com/run/9',
+    });
+  });
+
+  test('keeps a log link that is an http(s) address only', () => {
+    const bad = { ...failed('production'), url: 'javascript:alert(1)' };
+
+    expect(failedDeployments([repo('demo/gadgets', [bad])])[0].url).toBeNull();
   });
 });

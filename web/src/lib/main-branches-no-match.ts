@@ -90,14 +90,18 @@ export function branchCauses(
       focus: focus.advisories,
     });
   }
-  if (filter.release !== 'all')
+  if (filter.release !== 'all') {
+    const failed = filter.release === 'failed';
     causes.push({
-      label: 'Unreleased work',
-      nothing: 'Nothing has unreleased work',
+      label: failed ? 'Failed deployment' : 'Unreleased work',
+      nothing: failed
+        ? 'Nothing has a failed deployment'
+        : 'Nothing has unreleased work',
       reset: 'Show any release state',
       clear: clear.release,
       focus: focus.release,
     });
+  }
   if (filter.author !== '')
     causes.push({
       label: `Author ${parsePick(filter.author).map(repoName).join(', ')}`,

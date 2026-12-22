@@ -150,6 +150,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		}
 
 		applyReleaseDelivery(r.Context(), store, service, d.Change)
+		applyMilestoneDelivery(r.Context(), store, service, d.Change)
 		applyAccessDelivery(r.Context(), store, d.Change)
 		applyPackageDelivery(r.Context(), store, d.Change)
 		code := acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)

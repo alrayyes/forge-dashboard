@@ -6,7 +6,7 @@
   // list (place-notes.ts). No text between the elements, as the row's grid and
   // flex cells expect.
   import type { ComponentProps } from "svelte";
-  import type { Authorship } from "#lib/data/outside-contributor.js";
+  import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
@@ -72,7 +72,7 @@
         TimesProps["item"] &
         ReleaseProps["item"] &
         StatusProps["item"] &
-        Authorship & {
+        Waiting & {
           milestone?:
             ({ number: number; title: string } & MilestoneCounts) | null;
         };
@@ -110,7 +110,7 @@
       {...title}
       {item}
       {titleHover}
-    /><OutsideContributorChip {item} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+    /><OutsideContributorChip {item} waiting={waitingDays(item)} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}

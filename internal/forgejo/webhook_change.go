@@ -23,6 +23,10 @@ var issueActions = []string{
 	"assigned", "demilestoned", "edited", "label_cleared", "label_updated", "milestoned", "opened", "unassigned",
 }
 
+// milestoneCountActions are the actions of an issue delivery that move a
+// milestone's open or closed count.
+var milestoneCountActions = []string{"closed", "demilestoned", "milestoned", "opened", "reopened"}
+
 type webhookRelease struct {
 	ID          int64  `json:"id"`
 	TagName     string `json:"tag_name"`
@@ -186,9 +190,18 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
 	p.state(&f)
 	c.Facts = []dashboard.Fact{f}
+	c.MilestonesStale = p.movesMilestoneCounts()
 	c.Facts = append(c.Facts, p.statements(f)...)
 
 	return c, true
+}
+
+// movesMilestoneCounts says whether the delivery is an issue changing state or
+// milestone, which moves a milestone's counts. No event says a milestone itself
+// changed.
+func (p *webhookBody) movesMilestoneCounts() bool {
+	return p.Issue != nil && p.PullRequest == nil && p.Comment == nil && p.Review == nil &&
+		slices.Contains(milestoneCountActions, p.Action)
 }
 
 // fork reads a fork delivery, which moves one count of the forked repository.

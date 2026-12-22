@@ -87,6 +87,11 @@ const words = (el: Element) =>
 
 afterEach(() => {
   window.fetch = realFetch;
+  // A picked filter is saved, and every test file shares the origin.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
   localStorage.clear();
   resetDashboardRead();
 });
@@ -109,9 +114,42 @@ test('a failure says what is still live and links the run', async () => {
   expect(words(lines()[0])).toContain(
     'production v1.12.1 failed 20 min ago, still on v1.12.0',
   );
-  await expect
-    .element(page.getByRole('link', { name: /Open run/ }))
-    .toHaveAttribute('href', 'https://example.com/demo/widgets/actions/runs/9');
+  expect(lines()[0].querySelector('a')?.getAttribute('href')).toBe(
+    'https://example.com/demo/widgets/actions/runs/9',
+  );
+});
+
+const pill = () => page.getByRole('button', { name: /Failed deployment/ });
+
+test('the Failed deployment pick is drawn and disabled with no failure', async () => {
+  await draw([row('demo/quiet', { deployments: deployed })]);
+
+  await expect.element(pill()).toBeDisabled();
+});
+
+test('picking Failed deployment keeps only the rows that failed', async () => {
+  await draw([
+    row('demo/widgets', { deployments: failed }),
+    row('demo/quiet', { deployments: deployed }),
+  ]);
+
+  await pill().click();
+
+  await expect.poll(() => lines()).toHaveLength(1);
+  expect(words(lines()[0])).toContain('production v1.12.1 failed');
+});
+
+test('a failure is also under Needs you, and a success is not', async () => {
+  await draw([
+    row('demo/widgets', { deployments: failed }),
+    row('demo/quiet', { deployments: deployed }),
+  ]);
+
+  const card = document.querySelector('.needs-you');
+  expect(card?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Deployment to production failed for demo/widgets. Still on v1.12.0.',
+  );
+  expect(card?.querySelectorAll('li')).toHaveLength(1);
 });
 
 test('the line stays inside 390px with no axe findings', async () => {

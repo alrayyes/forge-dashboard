@@ -104,7 +104,7 @@ type releaseForge struct {
 	LastReadAt *time.Time      `json:"lastReadAt,omitempty"`
 }
 
-func (f *releaseForge) note(read dashboard.ReleaseRead) {
+func (f *releaseForge) note(read forgeRead) {
 	f.Readable = f.Readable && !read.Failed
 	if !read.ReadAt.IsZero() && (f.LastReadAt == nil || read.ReadAt.After(*f.LastReadAt)) {
 		f.LastReadAt = &read.ReadAt
@@ -197,7 +197,27 @@ func shownRepos(snapshot dashboard.Snapshot, ignored map[string]settings.IgnoreS
 	}
 }
 
+// forgeRead is where the reading of one repository's list stands, whatever
+// the list is.
+type forgeRead struct {
+	Forge  dashboard.Forge
+	Repo   string
+	ReadAt time.Time
+	Failed bool
+}
+
 func releaseForges(snapshot dashboard.Snapshot, reads []dashboard.ReleaseRead, shown func(dashboard.Forge, string) bool) []releaseForge {
+	generic := make([]forgeRead, 0, len(reads))
+	for _, r := range reads {
+		generic = append(generic, forgeRead{Forge: r.Forge, Repo: r.Repo, ReadAt: r.ReadAt, Failed: r.Failed})
+	}
+
+	return readForges(snapshot, generic, shown)
+}
+
+// readForges says, for each forge with a shown repository, whether its list can
+// be read and when it was last known to be right.
+func readForges(snapshot dashboard.Snapshot, reads []forgeRead, shown func(dashboard.Forge, string) bool) []releaseForge {
 	byForge := map[dashboard.Forge]*releaseForge{}
 	entry := func(forge dashboard.Forge) *releaseForge {
 		if byForge[forge] == nil {

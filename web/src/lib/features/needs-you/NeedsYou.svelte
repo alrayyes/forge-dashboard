@@ -10,9 +10,11 @@ nothing where there is nothing to say.
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
+  import type { FailedDeployment } from "#lib/main-branches-deployed.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
-  // then vulnerability reports, offline runners, access changes and failing
+  // then vulnerability reports, offline runners, failed deployments, access
+  // changes and failing
   // push mirrors last. `ondismiss` and `onundo` say whether the server kept the
   // answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
@@ -20,6 +22,7 @@ nothing where there is nothing to say.
     alerts,
     reports = [],
     runners = [],
+    deployments = [],
     access = [],
     mirrors = [],
     ago,
@@ -30,6 +33,7 @@ nothing where there is nothing to say.
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
+    deployments?: FailedDeployment[];
     access?: AccessChange[];
     mirrors?: PushMirror[];
     ago: (iso: string) => string;
@@ -76,6 +80,7 @@ nothing where there is nothing to say.
     | { kind: "secret"; key: string; alert: SecretAlert }
     | { kind: "report"; key: string; report: VulnerabilityReport }
     | { kind: "runner"; key: string; runner: OfflineRunner }
+    | { kind: "deployment"; key: string; deployment: FailedDeployment }
     | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror };
   const lines = $derived<Line[]>([
@@ -93,6 +98,11 @@ nothing where there is nothing to say.
       kind: "runner" as const,
       key: `runner:${runner.fullName}/${runner.name}`,
       runner,
+    })),
+    ...deployments.map((deployment) => ({
+      kind: "deployment" as const,
+      key: `deployment:${deployment.forge}:${deployment.fullName}/${deployment.environment}`,
+      deployment,
     })),
     ...accessRows.map((change) => ({
       kind: "access" as const,
@@ -230,6 +240,9 @@ nothing where there is nothing to say.
                 <path
                   d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.5M2.5 14v-3.5H6"
                 />
+              {:else if line.kind === "deployment"}
+                <circle cx="8" cy="8" r="6" />
+                <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
               {:else if line.kind === "runner"}
                 <rect x="2" y="2.5" width="12" height="4" rx="1" />
                 <rect x="2" y="9.5" width="12" height="4" rx="1" />
@@ -281,6 +294,31 @@ nothing where there is nothing to say.
                 the runners of {line.runner.fullName}
               </span>
             </a>
+          {:else if line.kind === "deployment"}
+            <p>
+              <strong>
+                Deployment to {line.deployment.environment} failed for {line
+                  .deployment.fullName}.
+              </strong>
+              {#if line.deployment.stillOn}Still on {line.deployment
+                  .stillOn}.{/if}
+              {#if line.deployment.at}
+                <span class="needs-you-age">{ago(line.deployment.at)}</span>
+              {/if}
+            </p>
+            {#if line.deployment.url}
+              <a
+                href={line.deployment.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open run
+                <span class="sr-only">
+                  the failed deployment to {line.deployment.environment} of {line
+                    .deployment.fullName}
+                </span>
+              </a>
+            {/if}
           {:else if line.kind === "access" && dismissed[line.change.id]}
             <p>Dismissed: {what(line.change)}.</p>
             <button type="button" onclick={() => undo(line.change)}>

@@ -71,7 +71,7 @@ func TestWebhookChange_ADockerPackage_IsTheContainerType(t *testing.T) {
 func TestWebhookChange_AnIgnoredPackageAction_KeepsNothing(t *testing.T) {
 	t.Parallel()
 
-	for _, action := range []string{"deleted", "created", "edited"} {
+	for _, action := range []string{"created", "edited"} {
 		t.Run(action, func(t *testing.T) {
 			t.Parallel()
 
@@ -82,10 +82,50 @@ func TestWebhookChange_AnIgnoredPackageAction_KeepsNothing(t *testing.T) {
 	}
 }
 
-func TestWebhookChange_AnIgnoredPackageAction_IsStillAPackageDelivery(t *testing.T) {
+func TestWebhookChange_APackageDeleted_NamesTheVersionToDrop(t *testing.T) {
 	t.Parallel()
 
 	got := accessChangeOf(t, npmPackage("deleted"))
+
+	require.NotNil(t, got.Package)
+	assert.True(t, got.PackageGone)
+	assert.Equal(t, "npm", got.Package.Type)
+	assert.Equal(t, "portal", got.Package.Name)
+	assert.Equal(t, "18.3.0", got.Package.Version)
+	assert.Equal(t, "demo-lab/portal", got.Package.Repo)
+}
+
+func TestWebhookChange_APackageDeleted_TellsWatchersWithAFact(t *testing.T) {
+	t.Parallel()
+
+	got := accessChangeOf(t, npmPackage("deleted"))
+
+	assert.Equal(t, []dashboard.FactKind{dashboard.FactPackage}, factKinds(got))
+}
+
+func TestWebhookChange_APackagePublished_IsNotMarkedGone(t *testing.T) {
+	t.Parallel()
+
+	got := accessChangeOf(t, npmPackage("published"))
+
+	assert.False(t, got.PackageGone)
+}
+
+func TestWebhookChange_ADeletedContainerTag_NamesTheTag(t *testing.T) {
+	t.Parallel()
+
+	got := accessChangeOf(t, `{"action":"deleted","package":{"name":"portal","package_type":"CONTAINER","html_url":"https://github.com/x",`+
+		`"package_version":{"version":"sha256:abc","container_metadata":{"tag":{"name":"v18.3.0"}}}},`+packageRepo+`}`)
+
+	require.NotNil(t, got.Package)
+	assert.True(t, got.PackageGone)
+	assert.Equal(t, "v18.3.0", got.Package.Version)
+}
+
+func TestWebhookChange_AnIgnoredPackageAction_IsStillAPackageDelivery(t *testing.T) {
+	t.Parallel()
+
+	got := accessChangeOf(t, npmPackage("edited"))
 
 	assert.Empty(t, factKinds(got))
 }

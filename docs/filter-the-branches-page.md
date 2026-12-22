@@ -13,9 +13,10 @@ own counts, so you can see what switching would show.
 - **Advisories**: Any, Has advisories, No advisories and Unknown. **Unknown**
   keeps the rows whose answer is unknown, so unknown is never counted as none.
   A partly checked Forgejo repo with a count of zero is also under **Unknown**.
-- **Release**: Any and Unreleased work. **Unreleased work** keeps the rows
-  with an **Unreleased** line. It's always shown, and dimmed when no row has
-  one.
+- **Release**: Any, Unreleased work and Failed deployment. **Unreleased work**
+  keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
+  rows whose newest deployment to an environment failed. Both are always
+  shown, and dimmed when no row has one.
 - **Author**: tick one or more people. It filters on who wrote the newest
   commit. A bot shows a **bot** tag. The control appears once the rows have at
   least two authors.
@@ -23,7 +24,8 @@ own counts, so you can see what switching would show.
 
 A pill is offered only when a row would show under it, so none leads to an empty
 list. The one you picked always stays, so you can clear it. **Unknown** under
-Advisories and **Unreleased work** stay in place and can't be picked instead.
+Advisories, **Unreleased work** and **Failed deployment** stay in place and can't
+be picked instead.
 
 ## Search
 

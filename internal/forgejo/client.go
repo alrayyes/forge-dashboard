@@ -138,6 +138,10 @@ type clientState struct {
 	// milestoneClosed keeps each milestone's closed issue count, by repo and
 	// milestone, so the read repeats only when the forge's own count moves.
 	milestoneClosed sync.Map
+	// milestoneCounts keeps each milestone's issue-only counts for the
+	// milestones list, by repo and ID, with the forge's own counts they
+	// were read at.
+	milestoneCounts sync.Map
 }
 
 // cachedReview is one pull request's review state as of updatedAt.

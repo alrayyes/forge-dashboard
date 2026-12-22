@@ -1,0 +1,176 @@
+package dashboard
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/apistats"
+)
+
+const (
+	// milestoneFailureLimit is how many reads in a row may fail before a pass
+	// gives up on a forge: by then the forge itself is the likely cause.
+	milestoneFailureLimit = 3
+	// MilestoneStaleGap is the least time between two reads of one
+	// repository's milestones when events keep marking it stale, so a burst of
+	// issue activity costs one read.
+	MilestoneStaleGap = time.Minute
+	// ForgejoMilestoneRereadAfter is how old a Forgejo repository's milestone
+	// list may get before it is read again. Forgejo sends no webhook for a
+	// milestone being created, edited, closed or deleted, so this bounds how
+	// long such a change goes unseen when no issue event marks the list stale.
+	ForgejoMilestoneRereadAfter = time.Hour
+)
+
+type milestoneRepo struct {
+	forge Forge
+	repo  string
+}
+
+// BackfillMilestones reads the milestones of every repository that is due: one
+// never read, one an event marked stale a gap after its last read, and a
+// Forgejo one whose list is old. It reports how many are still unread, and
+// whether a stale one is waiting out the gap.
+func (a *Aggregator) BackfillMilestones(ctx context.Context, store MilestoneStore) (unread int, waiting bool) {
+	reads, err := store.MilestoneReads(ctx)
+	if err != nil {
+		slog.Warn("milestones backfill: could not list what was read", "error", err)
+
+		return 1, false
+	}
+	state := map[milestoneRepo]MilestoneRead{}
+	for _, r := range reads {
+		state[milestoneRepo{r.Forge, r.Repo}] = r
+	}
+
+	ctx = apistats.WithKind(ctx, apistats.KindDetails)
+	for _, src := range a.sources {
+		lister, ok := src.(MilestoneLister)
+		if !ok || !lister.ReadsMilestones() {
+			continue
+		}
+		n, wait := a.backfillMilestoneForge(ctx, store, src.Forge(), lister, state)
+		unread += n
+		waiting = waiting || wait
+	}
+
+	return unread, waiting
+}
+
+// pendingMilestoneRepos lists a forge's repositories to read, the ones never
+// tried before the ones that failed, so one bad repository can't hold back the
+// rest.
+func pendingMilestoneRepos(repos []Repo, forge Forge, state map[milestoneRepo]MilestoneRead, now time.Time) (pending []string, waiting bool) {
+	for _, repo := range repos {
+		if repo.Forge != forge {
+			continue
+		}
+		read := state[milestoneRepo{forge, repo.FullName}]
+		age := now.Sub(read.ReadAt)
+		switch {
+		case read.ReadAt.IsZero():
+			pending = append(pending, repo.FullName)
+		case read.Stale && age >= MilestoneStaleGap, forge == ForgeForgejo && age >= ForgejoMilestoneRereadAfter:
+			pending = append(pending, repo.FullName)
+		case read.Stale:
+			waiting = true
+		}
+	}
+	slices.SortStableFunc(pending, func(x, y string) int {
+		failed := func(repo string) int {
+			if state[milestoneRepo{forge, repo}].Failed {
+				return 1
+			}
+
+			return 0
+		}
+
+		return failed(x) - failed(y)
+	})
+
+	return pending, waiting
+}
+
+func (a *Aggregator) backfillMilestoneForge(ctx context.Context, store MilestoneStore, forge Forge, lister MilestoneLister, state map[milestoneRepo]MilestoneRead) (unread int, waiting bool) {
+	pending, waiting := pendingMilestoneRepos(a.Get().Repos, forge, state, time.Now())
+	unread, failures := len(pending), 0
+	for _, repo := range pending {
+		owner, name, ok := strings.Cut(repo, "/")
+		if !ok || failures >= milestoneFailureLimit || ctx.Err() != nil {
+			break
+		}
+		if _, held := a.holdFor(a.Get(), forge, owner, name, apistats.KindDetails); held {
+			continue
+		}
+		if a.readMilestones(ctx, store, forge, repo, lister, owner, name) {
+			unread, failures = unread-1, 0
+		} else {
+			failures++
+		}
+	}
+
+	return unread, waiting
+}
+
+func (a *Aggregator) readMilestones(ctx context.Context, store MilestoneStore, forge Forge, repo string, lister MilestoneLister, owner, name string) bool {
+	if err := store.StartMilestoneRead(ctx, forge, repo); err != nil {
+		slog.Warn("milestones backfill: could not start", "forge", forge, "error", err)
+
+		return false
+	}
+	milestones, err := lister.ListMilestones(ctx, owner, name)
+	if err != nil {
+		slog.Warn("milestones backfill: could not read a repository", "forge", forge, "error", err)
+		if err := store.FailMilestoneRead(ctx, forge, repo); err != nil {
+			slog.Warn("milestones backfill: could not note the failure", "forge", forge, "error", err)
+		}
+
+		return false
+	}
+	if err := store.SaveMilestoneRead(ctx, forge, repo, milestones, time.Now()); err != nil {
+		slog.Warn("milestones backfill: could not save", "forge", forge, "error", err)
+
+		return false
+	}
+
+	return true
+}
+
+// RunMilestoneBackfill reads the milestones of each repository that is due:
+// once the first refresh has said which there are, then every interval, and
+// at once when a delivery marks one stale.
+func (a *Aggregator) RunMilestoneBackfill(ctx context.Context, store MilestoneStore, interval time.Duration) {
+	a.WaitFirstRefresh(ctx, 2*time.Minute)
+	wait := time.Minute
+	for ctx.Err() == nil {
+		next := interval
+		if unread, waiting := a.BackfillMilestones(ctx, store); unread > 0 || waiting {
+			next = min(wait, interval)
+			// Capped, or enough failing passes overflow it into no wait.
+			wait = min(next*2, interval)
+			if waiting && unread == 0 {
+				next = min(MilestoneStaleGap, interval)
+			}
+		} else {
+			wait = time.Minute
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-a.milestonesDue:
+		case <-time.After(next):
+		}
+	}
+}
+
+// MilestonesChanged wakes the milestones read, for a delivery that marked a
+// repository's list stale.
+func (a *Aggregator) MilestonesChanged() {
+	select {
+	case a.milestonesDue <- struct{}{}:
+	default:
+	}
+}

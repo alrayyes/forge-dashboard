@@ -398,6 +398,14 @@ type PullRequest struct {
 	// newer comment in a later thread is missed and this can read older than
 	// the truth.
 	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
+	// LastCommentBy is the login of whoever wrote that newest comment (#8177).
+	// Empty when there is none, when the account is deleted, and on a forge that
+	// doesn't say who (Forgejo today).
+	LastCommentBy string `json:"lastCommentBy,omitempty"`
+	// CommentCount is every comment the pull request has, conversation and
+	// review, or nil where the forge doesn't say who wrote the newest one, so a
+	// client can tell "no comments" from "not known" (#8177).
+	CommentCount *int `json:"commentCount,omitempty"`
 	// ClosesIssues lists the issues this pull request will close when it
 	// merges: GitHub's own closing references, or on Forgejo the closing
 	// keywords in the description. Always a list, empty when there are none.

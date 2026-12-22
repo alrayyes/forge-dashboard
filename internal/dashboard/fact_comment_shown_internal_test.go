@@ -47,6 +47,36 @@ func TestApply_AProvenCommentDatesItsPullRequest(t *testing.T) {
 	}
 }
 
+// commentedBy is who wrote the newest comment of pull request o/a#1, "" for none.
+func commentedBy(b board) string {
+	return b.snap.PullRequests[0].LastCommentBy
+}
+
+func TestApply_AProvenCommentNamesItsAuthor(t *testing.T) {
+	stranger := boardCommentedAt(thenUnix - 60)
+	stranger.snap.PullRequests[0].LastCommentBy = "stranger"
+	f := commented(FactComment, thenUnix)
+	f.Comment = CommentFact{Author: "maintainer"}
+
+	b, _ := trustedComment(stranger, f)
+
+	assert.Equal(t, "maintainer", commentedBy(b))
+	assert.Equal(t, "stranger", commentedBy(stranger), "the board it was applied to is left as it was")
+
+	b, _ = apply(b, commentListing(8), applyNow)
+
+	assert.Equal(t, "maintainer", commentedBy(b), "a read begun before it keeps the author with the time")
+}
+
+func TestApply_AProvenCommentWithoutAnAuthorLeavesNoStaleOne(t *testing.T) {
+	stranger := boardCommentedAt(thenUnix - 60)
+	stranger.snap.PullRequests[0].LastCommentBy = "stranger"
+
+	b, _ := trustedComment(stranger, commented(FactComment, thenUnix))
+
+	assert.Empty(t, commentedBy(b))
+}
+
 func TestApply_ACommentThatSaysNothingNewIsNotShown(t *testing.T) {
 	forgejo := commented(FactComment, thenUnix)
 	forgejo.Forge = ForgeForgejo

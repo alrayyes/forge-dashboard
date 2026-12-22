@@ -61,6 +61,11 @@ type Service struct {
 	// is called, and releasesInterval how often.
 	releases         ReleaseStore
 	releasesInterval time.Duration
+	// milestones is the store the milestones read below fills, nil until
+	// SetMilestones is called, and milestonesInterval how often it looks for
+	// a repository due.
+	milestones         MilestoneStore
+	milestonesInterval time.Duration
 	// activity is nil until SetActivity is called; every Aggregator built
 	// before that, or ever, if it's never called, refreshes on its schedule
 	// whether or not anyone is using the dashboard.
@@ -394,6 +399,28 @@ func (s *Service) ReleasesChanged(ctx context.Context) {
 	}
 }
 
+// SetMilestones makes every Aggregator this Service builds from now on read the
+// milestones of each repository into store, once, checking every interval for
+// one due. A nil store or a zero interval leaves the read off. Call before the
+// first Ensure that should carry it.
+func (s *Service) SetMilestones(store MilestoneStore, interval time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.milestones, s.milestonesInterval = store, interval
+}
+
+// MilestonesChanged tells the running Aggregator that a delivery marked a
+// repository's milestones stale, so it reads them again. A no-op if none is
+// running or milestones are off.
+func (s *Service) MilestonesChanged() {
+	s.mu.Lock()
+	on := s.milestones != nil
+	s.mu.Unlock()
+	if agg := s.aggregator(); agg != nil && on {
+		agg.MilestonesChanged()
+	}
+}
+
 // SetCIPollInterval turns on the CI-status poll fallback (#177) for
 // every Aggregator this Service builds from here on — a setter rather
 // than a NewService parameter, the same reason
@@ -606,6 +633,9 @@ func (s *Service) startPollsLocked(runCtx context.Context, agg *Aggregator) {
 	}
 	if s.releases != nil && s.releasesInterval > 0 {
 		agg.work.run(func() { agg.RunReleaseBackfill(runCtx, s.releases, s.releasesInterval) })
+	}
+	if s.milestones != nil && s.milestonesInterval > 0 {
+		agg.work.run(func() { agg.RunMilestoneBackfill(runCtx, s.milestones, s.milestonesInterval) })
 	}
 }
 

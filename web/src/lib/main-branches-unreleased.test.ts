@@ -150,6 +150,7 @@ describe('the Unreleased work filter', () => {
     expect(chipCounts(rows, unreleased).release).toEqual({
       all: 3,
       unreleased: 2,
+      failed: 0,
     });
   });
 

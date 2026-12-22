@@ -4693,6 +4693,80 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/milestones:
+    get:
+      operationId: listMilestones
+      summary: List the milestones of every repository, open and closed
+      description: |
+        Every milestone of the connected repositories, open and closed, with the
+        facts to show it: title, description, state, due date, how many issues
+        are open and closed, and when it last changed. A repository ignored for
+        pull requests, or no longer tracked, is left out. A milestone with no
+        open issues is listed with its closed count. The server states facts
+        only: whether a milestone is overdue or done is for the caller to
+        decide from `dueOn` and the counts.
+
+        The server keeps the list. It reads each repository's milestones from
+        the forge once, then keeps them current, so this request never reads a
+        forge. GitHub sends a webhook for a milestone created, edited, closed,
+        reopened or deleted, which is applied as it arrives, and for the issues
+        in it, which moves the counts after a short delay. Forgejo has no
+        webhook for a milestone itself, only for an issue or pull request
+        gaining or losing one. Any issue or pull request event of a Forgejo
+        repository, and a milestone event, marks its list stale, and the list
+        is read again within a minute or two. A Forgejo milestone edited,
+        closed or deleted with no issue activity near it is picked up by the
+        full read each repository gets about every hour. `forges[].lastReadAt`
+        says how recent the list is.
+
+        `openCount` and `closedCount` count issues only, pull requests not
+        included, as the milestone's issues list does.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: repository
+          in: query
+          required: false
+          schema:
+            type: string
+          description: '"owner/repo". Only that repository''s milestones.'
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, closed]
+          description: Only milestones in this state. Both when absent.
+      responses:
+        "200":
+          description: Every matching milestone, ordered by repository, then number.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MilestoneList"
+        "400":
+          description: A parameter isn't one of the values above.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The stored list could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/releases:
     get:
       operationId: listReleases
@@ -5438,7 +5512,7 @@ paths:
             carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts, GET /api/v1/code-scanning-alerts, GET /api/v1/vulnerability-reports
             GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert or a code scanning alert changed, when a vulnerability report
             arrived or was published, when a deploy key, collaborator or public repository
-            was added or undone, when a package version was published, and when the first GitHub repositories
+            was added or undone, when a package version was published or deleted, and when the first GitHub repositories
             reach a connection that started without any.
           content:
             text/event-stream:
@@ -12701,6 +12775,16 @@ components:
             review threads, so on a pull request with more than 30 a newer
             comment in a later thread is missed and the time can read older
             than the truth.
+        lastCommentBy:
+          type: string
+          description: The login of whoever wrote the newest comment, the one `lastCommentAt` dates. Absent when there is no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+        lastCommentIsMe:
+          type: boolean
+          description: Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
+        commentCount:
+          type: integer
+          minimum: 0
+          description: How many comments the pull request has, conversation and review together (the review ones from the first 30 threads). Absent where the forge doesn't say who wrote the newest one (Forgejo today), so a client must not read it as zero.
         closesIssues:
           type: array
           maxItems: 20
@@ -13928,6 +14012,101 @@ components:
           type: string
           format: uri
           description: The milestone's page on its forge.
+
+    MilestoneList:
+      type: object
+      additionalProperties: false
+      required: [milestones, forges, filling]
+      properties:
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListedMilestone"
+        forges:
+          type: array
+          description: Each forge that has a repository on the list or being read.
+          items:
+            $ref: "#/components/schemas/MilestoneForge"
+        filling:
+          type: boolean
+          description: |
+            True while a repository's first read has neither finished nor
+            failed, so a short list is not mistaken for a repository with no
+            milestones.
+    ListedMilestone:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          forge,
+          repo,
+          number,
+          title,
+          description,
+          state,
+          dueOn,
+          openCount,
+          closedCount,
+          url,
+          updatedAt,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: '"owner/repo".'
+        number:
+          type: integer
+          description: |
+            The number in the milestone's own address, as on `Milestone`.
+        title:
+          type: string
+        description:
+          type: string
+          description: The milestone's description as written, empty when it has none.
+        state:
+          type: string
+          enum: [open, closed]
+        dueOn:
+          type: [string, "null"]
+          format: date
+          description: |
+            The due date as a calendar date, or null when there is none. Show it
+            as it is; don't convert it to another timezone.
+        openCount:
+          type: integer
+          minimum: 0
+          description: Open issues in the milestone, pull requests not counted.
+        closedCount:
+          type: integer
+          minimum: 0
+          description: Closed issues in the milestone, pull requests not counted.
+        url:
+          type: string
+          description: The milestone's page on its forge.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the forge last changed the milestone or its counts.
+    MilestoneForge:
+      type: object
+      additionalProperties: false
+      required: [forge, readable]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        readable:
+          type: boolean
+          description: |
+            False when the dashboard's last refresh couldn't read the forge, or
+            a repository's milestones couldn't be read from it.
+        lastReadAt:
+          type: string
+          format: date-time
+          description: |
+            When the server last got milestones from this forge, by reading
+            them or by webhook. Absent when it never has.
 
     NavPullRequestCount:
       type: object

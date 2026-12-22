@@ -6,6 +6,7 @@
   import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
+  import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // The card above the default branches. Dummy data only.
@@ -49,6 +50,16 @@
     error: "Authentication failed.",
     failingSince: new Date(Date.now() - 6 * 3_600_000).toISOString(),
     mirrors,
+  });
+
+  const failedDeploy = (): FailedDeployment => ({
+    forge: "github",
+    fullName: "octo-demo/gadgets",
+    environment: "production",
+    version: "v1.12.1",
+    stillOn: "v1.12.0",
+    at: new Date(Date.now() - 20 * 60_000).toISOString(),
+    url: "https://example.com/octo-demo/gadgets/actions/runs/9",
   });
 
   const runner = (name: string): OfflineRunner => ({
@@ -127,6 +138,11 @@
 <Story
   name="Offline runner"
   args={{ alerts: [], runners: [runner("demo-runner-1")] }}
+/>
+
+<Story
+  name="Failed deployment"
+  args={{ alerts: [], deployments: [failedDeploy()] }}
 />
 
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />
