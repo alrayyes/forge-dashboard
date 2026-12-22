@@ -79,6 +79,10 @@ type clientState struct {
 	reviewsMu sync.Mutex
 	reviews   map[string]cachedReview
 
+	// comments keeps what each open item's newest comment was as of its update
+	// time, so the comment read only repeats when the item changed (#8177).
+	comments *lastComments
+
 	// retargeted is when this app last moved each pull request's base, by
 	// stackKey. See ReadStackMemberChecks.
 	retargeted sync.Map
@@ -204,6 +208,7 @@ func NewClient(instanceURL, token string, recorder ...requestlog.Recorder) *Clie
 		recorder:       rec,
 		rawTransport:   rawTransport,
 		reviews:        map[string]cachedReview{},
+		comments:       newLastComments(),
 		schedule:       map[string]cachedSchedule{},
 		conflicts:      newConflictTracker(),
 		upToDate:       &dashboard.UpToDateRuleCache{},
@@ -1506,6 +1511,7 @@ func keepReadFacts(row *dashboard.PullRequest, prev *dashboard.PullRequest) {
 	row.PendingChecks, row.LatestStatusID = prev.PendingChecks, prev.LatestStatusID
 	row.RunAwaitingApproval = prev.RunAwaitingApproval
 	row.Review, row.ReviewComments = prev.Review, prev.ReviewComments
+	row.CommentCount, row.LastCommentAt, row.LastCommentBy = prev.CommentCount, prev.LastCommentAt, prev.LastCommentBy
 	row.AutoMergeEnabled, row.AutoMergeHeldBy = prev.AutoMergeEnabled, prev.AutoMergeHeldBy
 }
 
@@ -1544,10 +1550,12 @@ func (c *Client) ListOpenPullRequests(ctx context.Context, owner, name, repo str
 		opt.Page = resp.NextPage
 	}
 	c.pruneReviews(owner, name, open)
+	c.pruneLastComments("pr", owner, name, open)
 	c.pruneSchedules(owner, name, open)
 	c.conflicts.prune(owner, name, unconfirmed)
 	c.applyScheduledMerges(ctx, owner, name, prs)
 	c.annotateUpToDateRule(ctx, owner, name, prs)
+	c.annotateLastComments(ctx, owner, name, prs)
 
 	return prs, nil
 }
@@ -1561,6 +1569,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
 	opt := gitea.ListIssueOption{State: gitea.StateOpen, Type: gitea.IssueTypeIssue, PageSize: pageLimit}
 	seen := map[int64]struct{}{}
+	budget := c.comments.take(owner, name)
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
@@ -1575,6 +1584,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				continue
 			}
 			seen[i.Index] = struct{}{}
+			tail := c.lastCommentTail(ctx, "issue", owner, name, i.Index, i.Updated, i.Comments, &budget)
 			issues = append(issues, dashboard.Issue{
 				Forge:           dashboard.ForgeForgejo,
 				Repo:            repo,
@@ -1588,6 +1598,9 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				UpdatedAt:       i.Updated,
 				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
 				DueOn:           dashboard.DueDate(i.Deadline),
+				CommentCount:    tail.count,
+				LastCommentAt:   tail.at,
+				LastCommentBy:   tail.by,
 			})
 		}
 		if resp.NextPage == 0 {
@@ -1595,6 +1608,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 		}
 		opt.Page = resp.NextPage
 	}
+	c.pruneLastComments("issue", owner, name, openIssueKeys(owner, name, seen))
 	c.issueMilestoneCounts(ctx, owner, name, issues)
 
 	return issues, nil

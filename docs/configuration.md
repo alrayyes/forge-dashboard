@@ -93,8 +93,10 @@ reports 0. Forgejo gives no resolved state without a request per review, so its
 written: its creation time, so an edit doesn't move it. GitHub reads it from the
 same query, the newest conversation comment and the newest comment of each of
 the first 30 review threads, so it costs no request. Forgejo's pull request
-payload has only a count, so a timestamp would cost a request per pull request:
-the field is left out there.
+payload has only a count, so the newest conversation comment is read with one
+request per pull request, at most 10 a refresh across a repository's pull
+requests and issues, and kept until the pull request changes. A pull request
+with line comments, or a draft, leaves the field out there.
 GitHub returns the oldest 30 review threads, so on a pull request with more than
 30 a newer comment in a later thread is missed and the time can read older than
 the truth.
