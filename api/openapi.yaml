@@ -6032,8 +6032,10 @@ paths:
       description: |
         What the "Needs you" card lists after secrets and vulnerability reports:
         a private repository made public, a deploy key added, a collaborator
-        added. Each arrives as a webhook delivery and is kept in the database
-        until the person dismisses it. A deploy key shows its title and whether
+        added. On GitHub each arrives as a webhook delivery. Forgejo sends none,
+        so its repositories' keys, collaborators and visibility are read about
+        once an hour. Each is kept in the database until the person dismisses
+        it. A deploy key shows its title and whether
         it can write, never its key material or fingerprint, and none of that is
         in the dashboard snapshot, the stream or the logs.
 
