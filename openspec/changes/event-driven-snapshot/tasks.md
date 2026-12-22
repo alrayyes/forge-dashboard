@@ -98,7 +98,8 @@ each; their specs are written when the ticket starts.
       too. Once proven, on a count each, a push marks the pull requests with the
       branch as head or as base doubtful. The recorded pushes (#8234) differ
       from the read on the `commit` field, so the kind is not proven and a push
-      still has its rows read. Left: show a tip from a push once proven. A repeated push, or one that follows the push just before the one
+      still has its rows read. Left: show a tip from a push once proven. A
+      repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an
       earlier commit.

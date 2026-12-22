@@ -22,7 +22,7 @@ import (
 // that changed the row.
 func (b *board) showRelease(c factArrived, at time.Time) bool {
 	f := c.fact
-	if !c.trusted || f.Kind != FactRelease || f.Tag == "" || f.URL == "" || f.At == 0 {
+	if !c.trusted || f.Kind != FactRelease || f.URL == "" || f.At == 0 {
 		return false
 	}
 	key := repoKey{f.Forge, f.Repo}

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -269,4 +270,29 @@ func TestBoard_ShownReleaseNeedsNoFetch(t *testing.T) {
 	assert.False(t, shown.moves(f, change), "the row has it")
 	assert.True(t, unproven.moves(f, change), "the record has not proven it")
 	assert.True(t, shown.moves(publishedAs("v3", thenUnix+60), change), "another release is not the one shown")
+}
+
+func TestApply_ShownReleasesAreBounded(t *testing.T) {
+	b := releasedRowBoard()
+	for i := range maxPendingFacts {
+		b.shownReleases[repoKey{ForgeGitHub, fmt.Sprintf("x/%d", i)}] = pendingFact{at: applyNow}
+	}
+
+	b, eff := trustedRelease(b, publishedAs("v2", thenUnix))
+
+	assert.Len(t, b.shownReleases, maxPendingFacts, "no entry is added past the bound")
+	assert.Equal(t, "v1", tagShown(b).Tag)
+	assert.Equal(t, []Item{mainRow}, eff.fetch)
+}
+
+func TestApply_AShownReleaseIsSweptEvenIfItsRepoIsNeverReadAgain(t *testing.T) {
+	b, _ := trustedRelease(releasedRowBoard(), publishedAs("v2", thenUnix))
+	require.Len(t, b.shownReleases, 1)
+
+	// A fact for another repository is no read of this one.
+	other := fact(FactPush)
+	other.Repo = "o/b"
+	b, _ = apply(b, factArrived{fact: other, seq: 9}, applyNow.Add(pendingLife))
+
+	assert.Empty(t, b.shownReleases)
 }
