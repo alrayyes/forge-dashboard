@@ -31,6 +31,26 @@ type AccessState struct {
 	Collaborators []string
 }
 
+// AccessBaseline is what the last read of a repository said about who can reach
+// it: the ids of its deploy keys, the logins of its collaborators and how
+// visible it was. The next read is compared with it, so only what is new draws
+// a line. It has no field for a key's title, material or fingerprint.
+type AccessBaseline struct {
+	// Visibility is empty when the forge didn't say.
+	Visibility    Visibility
+	Keys          []string
+	Collaborators []string
+}
+
+// AccessBaselineStore keeps an AccessBaseline per repository across restarts,
+// so a restart neither raises every key again nor forgets one.
+type AccessBaselineStore interface {
+	// AccessBaseline reports false when the repository has never been read.
+	AccessBaseline(ctx context.Context, forge Forge, repo string) (AccessBaseline, bool, error)
+	// SaveAccessBaseline replaces the repository's baseline.
+	SaveAccessBaseline(ctx context.Context, forge Forge, repo string, b AccessBaseline) error
+}
+
 // AccessReader is a Source that can list a repository's deploy keys and
 // collaborators, for a forge whose webhooks don't report them. A repository
 // whose lists it may not read answers ErrAccessRefused.
