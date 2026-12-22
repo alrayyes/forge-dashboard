@@ -557,3 +557,65 @@ for (const width of [768, 820]) {
     ).toBe(true);
   });
 }
+
+// A divider stands between the page's actions and the live control (#5896),
+// and only while an action is drawn: with none there is nothing to divide. A
+// phone stacks the buttons, so no line hangs there.
+for (const width of [820, 1280]) {
+  test(`a divider sits between the actions and Live at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/pull-requests.html', [pr(1), pr(2)]);
+    await expect(page.locator('#rerun-all-button')).toBeVisible();
+    const divider = () =>
+      page.evaluate(() => {
+        const actions = document.querySelector('.bulk-actions')!;
+        const css = getComputedStyle(actions);
+        return {
+          line: Number.parseFloat(css.borderInlineEndWidth),
+          style: css.borderInlineEndStyle,
+          gapToLive:
+            document.querySelector('.live-control')!.getBoundingClientRect()
+              .left - actions.getBoundingClientRect().right,
+        };
+      });
+    const m = await divider();
+    expect(m.line).toBe(1);
+    expect(m.style).toBe('solid');
+    expect(m.gapToLive).toBeGreaterThanOrEqual(8);
+  });
+
+  test(`no divider hangs when a page has no action at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/pull-requests.html', [
+      pr(1, { ci: 'success', behind: false, allowedActions: [] }),
+    ]);
+    await expect(page.locator('.live-control')).toBeVisible();
+    await expect(page.locator('.bulk-action:not([hidden])')).toHaveCount(0);
+    const line = await page.evaluate(() =>
+      Number.parseFloat(
+        getComputedStyle(document.querySelector('.bulk-actions')!)
+          .borderInlineEndWidth,
+      ),
+    );
+    expect(line).toBe(0);
+  });
+}
+
+test('a phone draws no divider beside its stacked actions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page, '/pull-requests.html', [pr(1), pr(2)]);
+  await expect(page.locator('#rerun-all-button')).toBeVisible();
+  const line = await page.evaluate(() =>
+    Number.parseFloat(
+      getComputedStyle(document.querySelector('.bulk-actions')!)
+        .borderInlineEndWidth,
+    ),
+  );
+  expect(line).toBe(0);
+});
