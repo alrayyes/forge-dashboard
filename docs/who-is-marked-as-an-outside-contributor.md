@@ -20,12 +20,14 @@ replaces it when GitHub says this is the author's first contribution.
 
 ## How long it has waited
 
-On a GitHub issue, the mark adds **no reply for N days** once more than a day
-has passed since its author last spoke, counting from the issue's opening when
-nobody has commented. It says nothing when you wrote the latest comment, when
-the issue is newer than a day, or when the forge doesn't report comments.
-Without a configured account for the forge, it can't tell whether you
-answered, so the wait still shows. Pull requests don't show a wait yet.
+On GitHub, the mark adds **no reply for N days** once more than a day has
+passed since its author last spoke, counting from when the issue or pull request
+was opened when nobody has commented. It says nothing when you wrote the latest
+comment, when the item is newer than a day, or when the forge doesn't report
+comments. On a pull request, a comment is one in the conversation or on a line
+of code. A review that carries no comment doesn't count as a reply. Without a
+configured account for the forge, it can't tell whether you answered, so the
+wait still shows.
 
 ## Show only these
 
