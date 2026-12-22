@@ -24,20 +24,30 @@ const maxAccessPages = 10
 func (c *Client) ReadAccess(ctx context.Context, owner, name string) (dashboard.AccessState, error) {
 	c = c.withContext(ctx)
 	var state dashboard.AccessState
+	var err error
+	if state.Keys, err = c.readDeployKeys(ctx, owner, name); err != nil {
+		return state, err
+	}
+	state.Collaborators, err = c.readCollaborators(ctx, owner, name)
 
-	keysPath := "/repos/" + owner + "/" + name + "/keys"
-	var keyOpt gitea.ListDeployKeysOptions
-	keyOpt.PageSize = pageLimit
+	return state, err
+}
+
+func (c *Client) readDeployKeys(ctx context.Context, owner, name string) ([]dashboard.AccessKey, error) {
+	var keys []dashboard.AccessKey
+	path := "/repos/" + owner + "/" + name + "/keys"
+	var opt gitea.ListDeployKeysOptions
+	opt.PageSize = pageLimit
 	for range maxAccessPages {
-		slog.Debug("forgejo request", "method", http.MethodGet, "url", keysPath)
-		batch, resp, err := c.sdk.ListDeployKeys(owner, name, keyOpt)
+		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
+		batch, resp, err := c.sdk.ListDeployKeys(owner, name, opt)
 		if err != nil {
-			return state, c.accessError(ctx, keysPath, owner, name, resp, err)
+			return keys, c.accessError(ctx, path, owner, name, resp, err)
 		}
-		c.recordRequest(ctx, http.MethodGet, keysPath, resp.StatusCode, requestlog.OutcomeSuccess)
+		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, k := range batch {
 			if k != nil {
-				state.Keys = append(state.Keys, dashboard.AccessKey{
+				keys = append(keys, dashboard.AccessKey{
 					ID: strconv.FormatInt(k.ID, 10), Title: k.Title, CanWrite: !k.ReadOnly, Added: k.Created,
 				})
 			}
@@ -45,31 +55,36 @@ func (c *Client) ReadAccess(ctx context.Context, owner, name string) (dashboard.
 		if resp.NextPage == 0 {
 			break
 		}
-		keyOpt.Page = resp.NextPage
+		opt.Page = resp.NextPage
 	}
 
-	peoplePath := "/repos/" + owner + "/" + name + "/collaborators"
-	var peopleOpt gitea.ListCollaboratorsOptions
-	peopleOpt.PageSize = pageLimit
+	return keys, nil
+}
+
+func (c *Client) readCollaborators(ctx context.Context, owner, name string) ([]string, error) {
+	var logins []string
+	path := "/repos/" + owner + "/" + name + "/collaborators"
+	var opt gitea.ListCollaboratorsOptions
+	opt.PageSize = pageLimit
 	for range maxAccessPages {
-		slog.Debug("forgejo request", "method", http.MethodGet, "url", peoplePath)
-		batch, resp, err := c.sdk.ListCollaborators(owner, name, peopleOpt)
+		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
+		batch, resp, err := c.sdk.ListCollaborators(owner, name, opt)
 		if err != nil {
-			return state, c.accessError(ctx, peoplePath, owner, name, resp, err)
+			return logins, c.accessError(ctx, path, owner, name, resp, err)
 		}
-		c.recordRequest(ctx, http.MethodGet, peoplePath, resp.StatusCode, requestlog.OutcomeSuccess)
+		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, u := range batch {
 			if u != nil {
-				state.Collaborators = append(state.Collaborators, u.UserName)
+				logins = append(logins, u.UserName)
 			}
 		}
 		if resp.NextPage == 0 {
 			break
 		}
-		peopleOpt.Page = resp.NextPage
+		opt.Page = resp.NextPage
 	}
 
-	return state, nil
+	return logins, nil
 }
 
 // accessError is the error of a failed list: ErrAccessRefused where the forge
