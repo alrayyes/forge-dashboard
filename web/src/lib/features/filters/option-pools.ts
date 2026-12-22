@@ -20,7 +20,8 @@ export type PoolPage = {
   withSettings: (extra: Record<string, string>) => Record<string, string>;
 };
 
-type Board = 'apply' | 'applyExceptAutoMerge' | 'applyExceptRefs';
+type Board =
+  'apply' | 'applyExceptAutoMerge' | 'applyExceptRefs' | 'applyExceptBlocked';
 
 export function createOptionPools(page: PoolPage) {
   const { sharedState } = page;
@@ -47,6 +48,7 @@ export function createOptionPools(page: PoolPage) {
   const issueRules = (board: Board) => ({
     ...page.withSettings(sharedState.issue),
     ...(board === 'applyExceptRefs' ? { refBy: '' } : {}),
+    ...(board === 'applyExceptBlocked' ? { blocked: '' } : {}),
   });
 
   // Leave-one-out narrowing (#550): each shared select's own options come

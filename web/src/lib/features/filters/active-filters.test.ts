@@ -154,3 +154,19 @@ test('From outside contributors is a chip on either page that clears its segment
     expect(cleared).toEqual([['segment', 'from-group', 'from']]);
   }
 });
+
+test('a Blocked pick is a chip on the Issues page that clears its segment', () => {
+  for (const [value, label] of [
+    ['can-start', 'Can start'],
+    ['blocked', 'Blocked'],
+  ]) {
+    const { chips, cleared } = draw(
+      { issue: { blocked: value } },
+      { pullsView: false },
+    );
+    expect(chips.map((c) => c.label)).toEqual([label]);
+    chips[0].clear();
+    expect(cleared).toEqual([['segment', 'blocked-group', 'blocked']]);
+  }
+  expect(draw({ issue: { blocked: 'blocked' } }).chips).toEqual([]);
+});

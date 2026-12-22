@@ -34,6 +34,14 @@ lists at least one issue. Each ticked milestone becomes a chip in the active
 filters. The pick applies to Issues only. The Pull requests, Bots and
 Insights pages keep it for when you come back.
 
+## Blocked
+
+The Blocked choice on the Issues page narrows the list by what holds an issue
+up. Pick Can start for issues with nothing open blocking them, or Blocked for
+those with at least one open blocker. Any shows both. It is saved with your
+other filters, shows as a chip, and Clear filters resets it. Issues on Forgejo
+count as Can start, since that forge has no blocker links yet.
+
 ## Hide titles with a pattern
 
 **Hide titles matching (regex)** hides the issues whose title matches a

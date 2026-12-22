@@ -122,6 +122,17 @@ export function matchesFrom(
   return outsideContributor(item) !== null;
 }
 
+// The Blocked choice on the Issues page: 'blocked' keeps the issues something
+// open blocks, 'can-start' the ones nothing does. The chip draws from the same
+// blockedBy, so the two cannot disagree (#8047). Any other pick keeps all.
+export function matchesBlocked(
+  item: FilterableItem,
+  value: string | undefined,
+): boolean {
+  if (value !== 'blocked' && value !== 'can-start') return true;
+  return (item.blockedBy !== undefined) === (value === 'blocked');
+}
+
 // How each refs choice reads, on its button and in the active-filter chip.
 export function refsChoiceLabel(isPR: boolean, value: 'yes' | 'no'): string {
   if (isPR)

@@ -18,11 +18,13 @@ import {
   failingFilters,
   forgeFilterOffered,
   forgeScope,
+  matchesBlocked,
   matchesFilters,
   matchesFrom,
   matchesQuickFilter,
   matchesRefs,
   offerAutoMerge,
+  offerBlocked,
   offerDrafts,
   offerFrom,
   offerPills,
@@ -876,15 +878,14 @@ describe('matchesRefs', () => {
 // in refs-issues-filter.spec.ts, auto-merge-filter.spec.ts and
 // segment-single-choice.spec.ts.
 type FakeButton = FakeChoice;
-function fakeSegment(attr: string, names: [string, string]) {
-  const buttons: Record<string, FakeButton> = {
-    [names[0]]: fakeChoice(),
-    [names[1]]: fakeChoice(),
-  };
+function fakeSegment(attr: string, names: string[]) {
+  const buttons: Record<string, FakeButton> = Object.fromEntries(
+    names.map((name) => [name, fakeChoice()]),
+  );
   const group = {
     hidden: true,
     querySelector: (selector: string) => {
-      const value = new RegExp(`\\[data-${attr}="(\\w+)"\\]`).exec(
+      const value = new RegExp(`\\[data-${attr}="([\\w-]+)"\\]`).exec(
         selector,
       )?.[1];
       return value ? (buttons[value] ?? null) : null;
@@ -1157,5 +1158,61 @@ describe('the From filter', () => {
     expect(dimmed(buttons.outside)).toBe(false);
     offerFrom([group], [mine], 'outside');
     expect(dimmed(buttons.outside)).toBe(false);
+  });
+});
+
+describe('the Blocked filter', () => {
+  const blocked = choiceItem({
+    blockedBy: { open: 2, blockers: [{ repo: 'a/app', number: 46 }] },
+  });
+  const free = choiceItem({});
+
+  test('Blocked keeps the issues something open blocks', () => {
+    expect(matchesBlocked(blocked, 'blocked')).toBe(true);
+    expect(matchesBlocked(free, 'blocked')).toBe(false);
+  });
+
+  test('Can start keeps the issues nothing blocks', () => {
+    expect(matchesBlocked(free, 'can-start')).toBe(true);
+    expect(matchesBlocked(blocked, 'can-start')).toBe(false);
+  });
+
+  test('no pick, or one it does not know, keeps everything', () => {
+    for (const value of [undefined, '', 'bogus']) {
+      expect(matchesBlocked(blocked, value)).toBe(true);
+      expect(matchesBlocked(free, value)).toBe(true);
+    }
+  });
+
+  test('it narrows the Issues page and names itself when it hides a row', () => {
+    expect(failingFilters(free, false, {}, { blocked: 'blocked' })).toEqual([
+      'blocked',
+    ]);
+    expect(
+      failingFilters(blocked, false, {}, { blocked: 'can-start' }),
+    ).toEqual(['blocked']);
+    expect(failingFilters(blocked, false, {}, { blocked: 'blocked' })).toEqual(
+      [],
+    );
+  });
+
+  test('a pull request is never held back by it', () => {
+    expect(failingFilters(free, true, {}, { blocked: 'blocked' })).toEqual([]);
+  });
+
+  test('the choices count what the other filters leave', () => {
+    const { group, buttons } = fakeSegment('blocked', [
+      'any',
+      'can-start',
+      'blocked',
+    ]);
+    offerBlocked([group], [free], '');
+    expect(dimmed(buttons.blocked)).toBe(true);
+    expect(dimmed(buttons['can-start'])).toBe(false);
+    offerBlocked([group], [blocked], '');
+    expect(dimmed(buttons.blocked)).toBe(false);
+    expect(dimmed(buttons['can-start'])).toBe(true);
+    offerBlocked([group], [free], 'blocked');
+    expect(dimmed(buttons.blocked)).toBe(false);
   });
 });

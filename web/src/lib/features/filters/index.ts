@@ -18,6 +18,7 @@ export {
   type FilterChip,
 } from './active-filters.js';
 export { parseAddressFilters } from './address.js';
+export { default as BlockedSegment } from './BlockedSegment.svelte';
 export {
   clearSegment,
   clearSelect,
@@ -71,6 +72,7 @@ export {
   groupOffered,
   milestoneGroupOffered,
   offerAutoMerge,
+  offerBlocked,
   offerDrafts,
   offerFilterBar,
   offerForges,

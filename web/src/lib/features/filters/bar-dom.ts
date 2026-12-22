@@ -52,7 +52,7 @@ export function keepFocusInBar(focused: Element | null) {
   if (
     focused instanceof HTMLElement &&
     focused.closest(
-      '.quick-pills, .sheet-pills, .am-group, .refs-group, .from-group',
+      '.quick-pills, .sheet-pills, .am-group, .refs-group, .blocked-group, .from-group',
     ) &&
     (focused.getClientRects().length === 0 ||
       (focused as HTMLButtonElement).disabled)

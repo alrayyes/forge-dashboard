@@ -239,6 +239,7 @@ export function readCookieState(): SharedFilterState {
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);
@@ -384,6 +385,13 @@ function dropUnknownAutoMerge(state: SharedFilterState): void {
 function dropUnknownFrom(state: SharedFilterState): void {
   const value = state.shared.from;
   if (value !== undefined && value !== 'outside') delete state.shared.from;
+}
+
+// The Blocked choice is only 'can-start' or 'blocked' (#8047).
+function dropUnknownBlocked(state: SharedFilterState): void {
+  const value = state.issue.blocked;
+  if (value !== undefined && value !== 'can-start' && value !== 'blocked')
+    delete state.issue.blocked;
 }
 
 // The refs choice is only 'yes' or 'no'. The closing-link choice that used to
@@ -1035,6 +1043,7 @@ export function applyServerState(
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);

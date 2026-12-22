@@ -76,6 +76,8 @@ type IssueFields = {
   // reference it.
   linkedPullRequests?: unknown[];
   referencedByPullRequests?: unknown[];
+  // What still holds the issue up; only its presence is read here.
+  blockedBy?: unknown;
 };
 
 export type FilterableItem = Retyped<'PullRequest', SharedFields> &

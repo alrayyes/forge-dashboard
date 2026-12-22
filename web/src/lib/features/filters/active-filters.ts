@@ -32,6 +32,16 @@ export type FilterChip = {
   clear: () => void;
 };
 
+function blockedChips(
+  state: SharedFilterState,
+  segment: (groupClass: string, attr: string) => void,
+): FilterChip[] {
+  const value = state.issue.blocked;
+  if (!value) return [];
+  const label = value === 'blocked' ? 'Blocked' : 'Can start';
+  return [{ label, clear: () => segment('blocked-group', 'blocked') }];
+}
+
 export function activeFilterChips({
   state,
   pullsView,
@@ -104,7 +114,11 @@ export function activeFilterChips({
       clear: () =>
         clear.picks('label', toggleLabel(parsePick(state.shared.label), name)),
     });
-  if (!pullsView) chips.push(...milestoneChips(state, clear.picks));
+  if (!pullsView)
+    chips.push(
+      ...milestoneChips(state, clear.picks),
+      ...blockedChips(state, clear.segment),
+    );
   if (shared.created)
     chips.push({
       label: `Created ${selectText('created', shared.created)}`,

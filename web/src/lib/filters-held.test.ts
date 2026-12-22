@@ -171,3 +171,26 @@ describe('applyServerState with a From choice', () => {
     expect(state.shared.from).toBe('outside');
   });
 });
+
+describe('applyServerState with a Blocked choice', () => {
+  const empty = (): SharedFilterState => ({
+    shared: {},
+    pr: {},
+    issue: {},
+    view: {},
+  });
+
+  test('a saved value other than can-start or blocked reads as Any', () => {
+    const state = empty();
+    applyServerState(state, { issue: { blocked: 'maybe' } });
+    expect(state.issue.blocked).toBeUndefined();
+  });
+
+  test('can-start and blocked are kept', () => {
+    for (const value of ['can-start', 'blocked']) {
+      const state = empty();
+      applyServerState(state, { issue: { blocked: value } });
+      expect(state.issue.blocked).toBe(value);
+    }
+  });
+});
