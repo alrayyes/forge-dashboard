@@ -846,6 +846,232 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/settings/notifications:
+    get:
+      operationId: getNotifications
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: The key a browser subscribes with and what to notify about
+      description: |
+        The public half of the server's push key, made on first use, and the
+        five choices every device shares. A device that has never been asked
+        gets the defaults: everything on but the green-again message.
+        A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The key and the choices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: setNotifications
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Save what to be notified about
+      description: |
+        Replaces the five choices. They count for every device that turned
+        notifications on. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationEvents"
+      responses:
+        "200":
+          description: The saved choices, with the key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+        "400":
+          description: The body was not the five choices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/settings/notifications/subscription:
+    put:
+      operationId: saveNotificationSubscription
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Turn notifications on for this device
+      description: |
+        Keeps the push subscription a browser made, replacing one with the
+        same endpoint. The endpoint must be an https address and both keys
+        must be present. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscription"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          description: Not a push subscription.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteNotificationSubscription
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Turn notifications off for this device
+      description: |
+        Forgets the device with this endpoint. One that was never kept is not
+        an error. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDevice"
+      responses:
+        "204":
+          description: Forgotten.
+        "400":
+          description: The body had no endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/settings/notifications/test:
+    post:
+      operationId: sendTestNotification
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Send a test notification to this device
+      description: |
+        Sends one test notification to the device with this endpoint, whatever
+        the choices are. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDevice"
+      responses:
+        "204":
+          description: Sent.
+        "400":
+          description: The body had no endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No device with this endpoint is subscribed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/settings/theme:
     get:
       operationId: getTheme
@@ -8629,6 +8855,69 @@ components:
           format: int64
         showOnBoard:
           type: boolean
+
+    NotificationEvents:
+      type: object
+      description: Which events are worth a notification. One set for every device.
+      required:
+        [branchRed, branchGreen, reviewRequested, securityAlert, runHeld]
+      properties:
+        branchRed:
+          type: boolean
+          description: A default branch stops passing. Sent once, not again while it stays red.
+        branchGreen:
+          type: boolean
+          description: A red default branch passes again. Replaces the red notification.
+        reviewRequested:
+          type: boolean
+          description: Someone requests the owner's review.
+        securityAlert:
+          type: boolean
+          description: A new security alert opens.
+        runHeld:
+          type: boolean
+          description: A workflow run is held until someone approves it.
+
+    NotificationsResponse:
+      type: object
+      description: See GET /api/v1/settings/notifications.
+      required: [vapidPublicKey, events]
+      properties:
+        vapidPublicKey:
+          type: string
+          description: The server's public VAPID key, base64url, for PushManager.subscribe.
+        events:
+          $ref: "#/components/schemas/NotificationEvents"
+
+    PushSubscription:
+      type: object
+      description: A browser's PushSubscription as toJSON() gives it.
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+              maxLength: 256
+            auth:
+              type: string
+              maxLength: 256
+
+    PushDevice:
+      type: object
+      description: One device, named by its push endpoint.
+      required: [endpoint]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
 
     ThemeResponse:
       type: object
