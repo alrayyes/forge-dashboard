@@ -145,7 +145,7 @@ func TestContract_ForgeAPIStats(t *testing.T) {
 func TestForgeAPIStats_RightAfterAStartEveryCounterIsZero(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie, _ := statsServerWithoutCounts(t)
+	srv, cookie := statsServerWithoutCounts(t)
 
 	req, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/forge-api", cookie)
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
@@ -173,15 +173,14 @@ func TestMCP_GetForgeAPIStats_ReturnsTheSamePayloadAsTheHTTPEndpoint(t *testing.
 	assert.Equal(t, httpBody, plainStructured(t, result))
 }
 
-func statsServerWithoutCounts(t *testing.T) (*httptest.Server, *http.Cookie, *apistats.Counters) {
+func statsServerWithoutCounts(t *testing.T) (*httptest.Server, *http.Cookie) {
 	t.Helper()
 
-	counters := apistats.New()
 	srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil },
-		false, 0, func(d *api.Deps) { d.APIStats = counters })
+		false, 0, func(d *api.Deps) { d.APIStats = apistats.New() })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 
-	return srv, cookie, counters
+	return srv, cookie
 }
 
 // A forge with no readable budget lists none: an empty array, never null and

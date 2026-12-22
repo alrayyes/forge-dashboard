@@ -205,6 +205,8 @@ type Aggregator struct {
 	snapCache SnapshotCache
 	// saved is the payload stored for each repo, per forge, so a refresh writes
 	// only what differs. savedMu guards it.
+	// sized caches the measured size of snap for the memory stats.
+	sized    snapshotSize
 	savedMu  sync.Mutex
 	saved    map[Forge]map[string][]byte
 	restored atomic.Bool

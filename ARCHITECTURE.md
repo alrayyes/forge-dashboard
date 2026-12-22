@@ -1126,6 +1126,9 @@ and the cost are in
   tag, under a `version` key). It costs no forge budget.
   `get_forge_api_stats` mirrors `GET /api/v1/stats/forge-api` (the forge request
   counters and budgets). It costs no forge budget.
+  `get_memory_stats` mirrors `GET /api/v1/stats/memory` (the Go runtime's heap
+  and GC figures and the large in-memory stores, biggest first). It costs no
+  forge budget.
   `get_webhook_fact_stats` mirrors `GET /api/v1/stats/webhook-facts` (how
   often reads agreed and differed with webhook facts). It costs no forge
   budget.
