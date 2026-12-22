@@ -13,17 +13,17 @@ import (
 )
 
 // BenchmarkResize_TwoConcurrentAtTheCap measures the extra heap two resizes of
-// a source holding exactly MaxPixels use at the same time, which is the most
-// the proxy lets run at once. The peak is sampled every millisecond, so it is
-// a lower bound on the true peak; the margin under the budget covers that.
+// a source holding exactly its pixel limit use at the same time, which is the
+// most the proxy lets run at once. The peak is sampled every millisecond, so it
+// is a lower bound on the true peak.
 // Run it with: go test ./internal/imageproxy -run '^$' -bench TwoConcurrent
 func BenchmarkResize_TwoConcurrentAtTheCap(b *testing.B) {
-	const w, h = 3000, 2000 // MaxPixels
 	sources := map[string]func() imageproxy.Image{
-		"jpeg": func() imageproxy.Image { return encodeJPEG(b, noisy(w, h)) },
-		"png":  func() imageproxy.Image { return encodePNG(b, noisy(w, h)) },
-		// The costliest decode per pixel: eight bytes a pixel, not four.
-		"png16": func() imageproxy.Image { return encodePNG(b, noisy16(w, h)) },
+		// 8-bit sources at MaxPixels.
+		"jpeg": func() imageproxy.Image { return encodeJPEG(b, noisy(5000, 2500)) },
+		"png":  func() imageproxy.Image { return encodePNG(b, noisy(5000, 2500)) },
+		// The costliest decode per pixel, at its own lower limit MaxPixels16.
+		"png16": func() imageproxy.Image { return encodePNG(b, noisy16(3000, 1000)) },
 	}
 	for name, build := range sources {
 		src := build()
