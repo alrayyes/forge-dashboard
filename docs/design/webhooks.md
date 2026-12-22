@@ -468,6 +468,19 @@ agrees with any read, so it is not compared. A tag made again afterwards counts
 as a difference. The comparison only adds to the record of how often a delivery
 and a read agree, and the row still comes from the read.
 
+### Forgejo run deliveries
+
+Forgejo sends no event per check. It sends `action_run_success` or
+`action_run_failure` once, when a whole run ends, and nothing when a run is
+rerun or a job moves. The dashboard keeps each as a run fact and, when it next
+reads that commit's checks, sets it against what the read says of the run. A run
+that agrees counts once towards the `check` row of `get_webhook_fact_stats` for
+Forgejo. A run the read finds still going, or ended another way, counts as a
+difference. Nothing is shown from these deliveries, and Forgejo's checks are
+still read from the forge: they are not applied to the snapshot and CI polling
+is unchanged. The record exists to show whether those deliveries can be
+believed, including after a rerun, before anything relies on them.
+
 ## Targeted fetches
 
 A delivery that names one pull request, or the default branch, fetches only that:

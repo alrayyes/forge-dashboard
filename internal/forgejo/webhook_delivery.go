@@ -22,6 +22,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 		d.Reopened = d.Action == "reopened"
 	}
 	classify(&d, body)
+	d.Run = readRunFact(body, d.FullName)
 	if change, ok := WebhookChange(body); ok {
 		d.Change = &change
 	}
