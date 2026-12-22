@@ -94,18 +94,16 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// savedOwner is the payload kept for each repo so a refresh writes only what
-// changed: a second copy of the rows, as bytes.
+// savedOwner is the hash kept for each repo so a refresh writes only what
+// changed: eight bytes a repo, never the payload.
 func (a *Aggregator) savedOwner() memstats.Owner {
 	a.savedMu.Lock()
 	defer a.savedMu.Unlock()
 
 	o := memstats.Owner{Name: "snapshot_saved"}
 	for _, byRepo := range a.saved {
-		for _, payload := range byRepo {
-			o.Entries++
-			o.Bytes += int64(len(payload))
-		}
+		o.Entries += len(byRepo)
+		o.Bytes += int64(len(byRepo)) * 8
 	}
 
 	return o

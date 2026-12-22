@@ -1,9 +1,9 @@
 package dashboard
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"hash/maphash"
 	"log/slog"
 	"slices"
 	"strings"
@@ -156,18 +156,28 @@ func (a *Aggregator) fullReadOf(forge Forge) time.Time {
 	return a.fullRead[forge]
 }
 
-// rememberSaved notes the payload stored for each of forge's repos, replacing
-// what was noted before.
+// savedSeed keys the hash of a stored payload. It lives as long as the
+// process, which is as long as the hashes it made.
+var savedSeed = maphash.MakeSeed()
+
+// payloadHash is the 64-bit fingerprint a stored payload is compared by. Two
+// different payloads share one with odds of about 1 in 2^64, and a miss only
+// delays one row's write until the repo next changes.
+func payloadHash(payload []byte) uint64 { return maphash.Bytes(savedSeed, payload) }
+
+// rememberSaved notes a hash of the payload stored for each of forge's repos,
+// replacing what was noted before. The payload itself is not kept: the board
+// already holds the rows, so keeping the bytes would be a second copy.
 func (a *Aggregator) rememberSaved(forge Forge, rows []CachedRepo) {
 	a.savedMu.Lock()
 	defer a.savedMu.Unlock()
 
 	if a.saved == nil {
-		a.saved = make(map[Forge]map[string][]byte)
+		a.saved = make(map[Forge]map[string]uint64)
 	}
-	byRepo := make(map[string][]byte, len(rows))
+	byRepo := make(map[string]uint64, len(rows))
 	for _, r := range rows {
-		byRepo[r.Repo] = r.Payload
+		byRepo[r.Repo] = payloadHash(r.Payload)
 	}
 	a.saved[forge] = byRepo
 }
@@ -182,7 +192,7 @@ func (a *Aggregator) savedDiff(forge Forge, rows []CachedRepo) (changed []Cached
 	now := make(map[string]struct{}, len(rows))
 	for _, r := range rows {
 		now[r.Repo] = struct{}{}
-		if old, ok := stored[r.Repo]; !ok || !bytes.Equal(old, r.Payload) {
+		if old, ok := stored[r.Repo]; !ok || old != payloadHash(r.Payload) {
 			changed = append(changed, r)
 		}
 	}
