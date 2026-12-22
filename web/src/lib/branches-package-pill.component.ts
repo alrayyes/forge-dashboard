@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
@@ -168,3 +168,62 @@ test.each(['light', 'dark'])(
     expect((await axe.run(rows()[0])).violations).toEqual([]);
   },
 );
+
+// The server says a package changed with a `needsYou` notice that carries
+// nothing; the page asks for the list again, so a deleted version loses its pill.
+type Listener = (event: { data?: string }) => void;
+class FakeSource {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSED = 2;
+  static all: FakeSource[] = [];
+  readyState = 1;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  private listeners = new Map<string, Listener[]>();
+  constructor(public url: string) {
+    FakeSource.all.push(this);
+    queueMicrotask(() => this.onopen?.());
+  }
+  addEventListener(type: string, fn: Listener) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
+  }
+  removeEventListener() {}
+  emit(type: string) {
+    for (const fn of this.listeners.get(type) ?? []) fn({ data: '{}' });
+  }
+  close() {
+    this.readyState = 2;
+  }
+}
+
+test('a version the server drops loses its pill after the needsYou notice', async () => {
+  vi.stubGlobal('EventSource', FakeSource);
+  FakeSource.all = [];
+  let published: unknown[] = packages;
+  const branches = [row('demo/widgets', {})];
+  window.fetch = ((input: RequestInfo | URL) => {
+    const at = String(input instanceof Request ? input.url : input);
+    const body = at.includes('/api/v1/main-branches')
+      ? { generatedAt: new Date().toISOString(), forges: [], branches }
+      : at.includes('/api/v1/packages')
+        ? { packages: published }
+        : null;
+    return Promise.resolve(
+      new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 404 }),
+    );
+  }) as typeof fetch;
+  await render(Branches);
+  await expect.element(page.getByTestId('package-pill')).toBeVisible();
+
+  published = [];
+  await expect.poll(() => FakeSource.all.length).toBeGreaterThan(0);
+  for (const source of FakeSource.all) source.emit('needsYou');
+
+  await expect
+    .poll(
+      () => document.querySelectorAll('[data-testid="package-pill"]').length,
+    )
+    .toBe(0);
+  vi.unstubAllGlobals();
+});
