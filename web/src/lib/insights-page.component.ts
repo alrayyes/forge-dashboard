@@ -660,7 +660,9 @@ test('Time to close follows the author filter', async () => {
 const backlogCard = () => document.getElementById('backlog') as HTMLElement;
 const text = (el: Element | null | undefined) =>
   (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-const dayLine = () => text(backlogCard().querySelector('.bl-day'));
+// The day readout is the card's one live region.
+const dayReadout = () => backlogCard().querySelector('[aria-live="polite"]');
+const dayLine = () => text(dayReadout());
 const topFigures = () =>
   Object.fromEntries(
     all('#backlog .bl-figures > div').map((f) => [
@@ -856,7 +858,7 @@ test('each day names itself for a screen reader, with no focusable element hidde
   expect(plot.closest('[aria-hidden]')).toBeNull();
   expect(dayCol(29).getAttribute('role')).toBe('group');
   expect(dayCol(29).getAttribute('aria-label')).toBe(
-    `${text(backlogCard().querySelector('.bl-day b'))}: 1 open, 3 opened, 2 closed`,
+    `${text(dayReadout()?.querySelector('b'))}: 1 open, 3 opened, 2 closed`,
   );
   for (const hidden of backlogCard().querySelectorAll('[aria-hidden]'))
     expect(
