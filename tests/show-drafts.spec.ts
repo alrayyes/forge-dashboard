@@ -219,14 +219,31 @@ test.describe('show drafts (#791)', () => {
   });
 
   test.describe('with no draft to show (#3680)', () => {
-    for (const width of [360, 390, 1280]) {
-      test(`no button, no axe violations, at ${width}px`, async ({ page }) => {
+    for (const [width, scheme] of [
+      [390, 'light'],
+      [390, 'dark'],
+      [768, 'light'],
+      [768, 'dark'],
+      [1280, 'light'],
+      [1280, 'dark'],
+    ] as const) {
+      test(`button drawn but dimmed, no axe violations, at ${width}px, ${scheme}`, async ({
+        page,
+      }) => {
         draftsExist = false;
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: 800 });
         await setup(page);
         await expect(rows(page)).toHaveCount(5);
-        await expect(toggle(page)).toHaveCount(0);
-        await expect(page.locator('#show-drafts-toggle')).toBeHidden();
+        // On a phone the button sits in the Filters sheet.
+        if (width < 700)
+          await page.getByRole('button', { name: /^Filters/ }).click();
+        await expect(toggle(page)).toBeVisible();
+        await expect(toggle(page)).toHaveAttribute('data-no-match', 'true');
+        await expect(toggle(page)).toHaveAttribute(
+          'title',
+          'Nothing matches with the other filters',
+        );
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze();
@@ -234,7 +251,7 @@ test.describe('show drafts (#791)', () => {
       });
     }
 
-    test('a saved "on" choice with no draft left hides the button and no rows', async ({
+    test('a saved "on" choice with no draft left keeps the button and shows no draft rows', async ({
       page,
     }) => {
       await setup(page);
@@ -244,17 +261,20 @@ test.describe('show drafts (#791)', () => {
       draftsExist = false;
       await page.reload();
       await expect(rows(page)).toHaveCount(5);
-      await expect(toggle(page)).toHaveCount(0);
+      await expect(toggle(page)).toHaveCount(1);
+      await expect(toggle(page)).not.toHaveAttribute('data-no-match', 'true');
     });
 
-    test('the button comes back when a draft appears', async ({ page }) => {
+    test('the button is offered again when a draft appears', async ({
+      page,
+    }) => {
       draftsExist = false;
       await setup(page);
-      await expect(toggle(page)).toHaveCount(0);
+      await expect(toggle(page)).toHaveAttribute('data-no-match', 'true');
 
       draftsExist = true;
       await page.reload();
-      await expect(toggle(page)).toHaveCount(1);
+      await expect(toggle(page)).not.toHaveAttribute('data-no-match', 'true');
     });
   });
 });

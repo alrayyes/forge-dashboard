@@ -363,15 +363,23 @@ export function offerAutoMerge(
   );
 }
 
-// The Show drafts button, only while there is a draft to show: one in the
-// loaded pull requests, or one the server left out and counted (#3680).
+// The Show drafts button is always drawn (#6171). It is dimmed, with its
+// reason, while there is no draft to show: none in the loaded pull requests and
+// none the server left out and counted (#3680). It stays offered while it is on,
+// so it can be turned off.
 export function offerDrafts(
   button: HTMLElement | null,
   pool: FilterableItem[],
   hiddenDrafts: number,
 ): void {
   if (!button) return;
-  button.hidden = hiddenDrafts <= 0 && !pool.some((i) => i.draft === true);
+  button.hidden = false;
+  setOffered(
+    button,
+    button.getAttribute('aria-pressed') === 'true' ||
+      hiddenDrafts > 0 ||
+      pool.some((i) => i.draft === true),
+  );
 }
 
 // The filter bar, and the sort controls in it, only while the page has more

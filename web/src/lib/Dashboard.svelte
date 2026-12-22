@@ -1028,7 +1028,6 @@
           class="drafts-toggle"
           id="show-drafts-toggle"
           aria-pressed="false"
-          hidden
         >
           Show drafts<span class="drafts-hidden" id="drafts-hidden-count" hidden
           ></span>

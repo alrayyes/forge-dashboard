@@ -5296,6 +5296,7 @@ button.pipeline-check-link:disabled {
 .segment button[data-no-match="true"]:not([aria-pressed="true"]) {
   color: var(--ink-3);
 }
+.drafts-toggle[data-no-match="true"]:not([aria-pressed="true"]),
 .filter-pill[data-no-match="true"]:not([aria-pressed="true"]) {
   color: var(--ink-3);
   border-style: dashed;

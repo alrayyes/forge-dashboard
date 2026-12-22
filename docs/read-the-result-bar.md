@@ -35,7 +35,8 @@ before the first snapshot arrives. It appears when the list has two rows.
 - The count is the list before any filter, so a filter that narrows a longer list
   to one row keeps the bar and **Clear filters**.
 - A single row also keeps the bar while a filter is picked, and while **Show
-  drafts** has drafts to reveal.
+  drafts** has drafts to reveal. **Show drafts** itself is always drawn, and
+  dimmed when there's no draft to show.
 - With one row or none after filtering, **Sort**, **Group**, **Created** and
   **Updated** go too. A **Created** or **Updated** value that's set stays drawn
   so you can undo it.

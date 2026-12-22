@@ -47,9 +47,9 @@ why.
 
 Draft pull requests are left out by default. Turning on **Show drafts** brings
 them back, marked "Draft", and its muted "N hidden" count says how many are
-left out. The toggle only shows while the page has a draft to show. Each page
-counts its own, so a draft dependency pull request offers the button on Bots
-and not on Releases.
+left out. The button is always drawn, and dimmed while the page has no draft to
+show. Each page counts its own, so a draft dependency pull request offers the
+button on Bots and dims it on Releases.
 
 ## Settings, Repositories
 
