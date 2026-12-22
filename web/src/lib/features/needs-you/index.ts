@@ -5,6 +5,7 @@ export {
   answerAccessChange,
   createAccessChanges,
 } from './access-changes.js';
+export { alertPillText } from './alert-pill.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
 export {
@@ -16,10 +17,10 @@ export {
 export {
   createSecretAlerts,
   type SecretAlert,
-  secretPillText,
   secretsOf,
 } from './secret-alerts.js';
 export {
   createVulnerabilityReports,
+  reportsOf,
   type VulnerabilityReport,
 } from './vulnerability-reports.js';
