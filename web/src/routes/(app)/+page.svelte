@@ -1993,6 +1993,18 @@
             >
               Unreleased work
             </FilterPill>
+            <FilterPill
+              pressed={filter.release === "failed"}
+              count={chips.release.failed}
+              disabled={chips.release.failed === 0 &&
+                filter.release !== "failed"}
+              title={chips.release.failed === 0
+                ? "No branch matching the other filters has a failed deployment"
+                : undefined}
+              onclick={() => setRelease("failed")}
+            >
+              Failed deployment
+            </FilterPill>
           </FilterGroup>
           <div class="mb-picks">
             <div id="mb-author-filter" {@attach wireAuthors}></div>

@@ -295,7 +295,7 @@ export type ForgeFilter = string;
 export type AdvisoryFilter = 'all' | 'has' | 'none' | 'unknown';
 
 // Any row, or only rows with merged work that no release holds (#8046).
-export type ReleaseFilter = 'all' | 'unreleased';
+export type ReleaseFilter = 'all' | 'unreleased' | 'failed';
 
 export type MainBranchFilter = {
   status: StatusPill;
@@ -602,6 +602,10 @@ export function committedOffered(
 const hasUnreleased = (b: MainBranch) =>
   Boolean(b.unreleased && !b.unreleased.unknown);
 
+// A deployment that failed and has not been followed by a success.
+const hasFailedDeployment = (b: MainBranch) =>
+  (b.deployments ?? []).some((d) => d.state === 'failed');
+
 // Whether the row is under the forge, advisory and release picks.
 const matchesChoices = (
   b: MainBranch,
@@ -609,7 +613,8 @@ const matchesChoices = (
 ) =>
   (forge === 'all' || b.forge === forge) &&
   (advisories === 'all' || advisoryChoice(b) === advisories) &&
-  (release === 'all' || hasUnreleased(b));
+  (release === 'all' ||
+    (release === 'unreleased' ? hasUnreleased(b) : hasFailedDeployment(b)));
 
 // The rows a filter keeps, in the order given: the page sorts them first with
 // sortMainBranches, and a sort here would only fight it.
@@ -728,6 +733,7 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
     release: {
       all: forRelease.length,
       unreleased: forRelease.filter(hasUnreleased).length,
+      failed: forRelease.filter(hasFailedDeployment).length,
     },
   };
 }
@@ -785,7 +791,9 @@ export function filterFromState(
     ? (saved?.advisories as AdvisoryFilter)
     : 'all';
   const release: ReleaseFilter =
-    saved?.release === 'unreleased' ? 'unreleased' : 'all';
+    saved?.release === 'unreleased' || saved?.release === 'failed'
+      ? saved.release
+      : 'all';
   const query =
     typeof saved?.query === 'string' ? saved.query.slice(0, 200) : '';
   // Held to the limits the pick control holds them to.

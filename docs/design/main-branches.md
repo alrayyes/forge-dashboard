@@ -268,9 +268,10 @@ a rate limit, or a 404) is remembered for an hour and the row shows nothing
 meanwhile, since a lifted scope or a restored tag should show without a
 restart.
 
-The **Release** group (**Any** and **Unreleased work**) works like the
-Advisories group. It's always drawn, and **Unreleased work** is disabled while
-no row would show under it.
+The **Release** group (**Any**, **Unreleased work** and **Failed deployment**)
+works like the Advisories group. It's always drawn, and each pick is disabled
+while no row would show under it. **Failed deployment** keeps the rows with a
+failed entry in `deployments`.
 
 ### Deployed
 
