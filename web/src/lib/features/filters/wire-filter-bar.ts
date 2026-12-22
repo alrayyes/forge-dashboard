@@ -95,6 +95,15 @@ export function wireFilterBar(page: FilterBarPage) {
     resetBoth,
   );
 
+  // Any, Can start or Blocked, on the Issues board (#8047).
+  const syncBlocked = toggles.wireSegment(
+    'blocked-group',
+    'blocked',
+    () => sharedState.issue.blocked,
+    (v) => setSegment(sharedState, 'issue', 'blocked', v),
+    page.resetIssues,
+  );
+
   // Anyone or Outside contributors, on both pages (#8048).
   const syncFrom = toggles.wireSegment(
     'from-group',
@@ -132,6 +141,7 @@ export function wireFilterBar(page: FilterBarPage) {
     syncRefs: () => {
       syncRefs();
       syncFrom();
+      syncBlocked();
     },
     stopSlashShortcut,
   };

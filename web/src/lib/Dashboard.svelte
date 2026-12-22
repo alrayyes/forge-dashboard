@@ -78,7 +78,7 @@
     EmptyResults,
     FilterSheet,
     AutoMergeSegment,
-    FromSegment,
+    BlockedFromSegments,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -972,7 +972,7 @@
       {Filters.refsChoiceShort(pullsView, "no")}
     </button>
   </div>
-  <FromSegment {sheet} />
+  <BlockedFromSegments {sheet} issues={view === "issues"} />
 {/snippet}
 
 <svelte:head>

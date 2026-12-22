@@ -251,6 +251,47 @@ test(`issue pills have no axe violations in both themes`, async ({ page }) => {
   }
 });
 
+// The Blocked segment on the Issues page, in the bar and in the phone sheet,
+// with a pick pressed so the pressed state is scanned too.
+const BLOCKED_ISSUES = ISSUES.map((issue, i) => ({
+  ...issue,
+  ...(i === 0
+    ? {
+        blockedBy: {
+          open: 1,
+          blockers: [{ repo: 'alrayyes/app', number: 99 }],
+        },
+      }
+    : {}),
+}));
+
+test(`the Blocked segment has no axe violations in the bar and the sheet, in both themes`, async ({
+  page,
+}) => {
+  for (const scheme of THEMES) {
+    await test.step(`${scheme}`, async () => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await routeDashboard(page, { issues: BLOCKED_ISSUES, openIssueCount: 2 });
+      await page.goto('/issues.html');
+
+      await page.setViewportSize(WIDE);
+      const bar = page.locator('.blocked-group:not(.sheet-only)');
+      await bar.locator('[data-blocked="blocked"]').click();
+      await expect(bar.locator('[data-blocked="blocked"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expectAccessible(page, [WIDE], () => expect(bar).toBeVisible());
+
+      await page.setViewportSize(PHONE);
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      await expectAccessible(page, [PHONE], () =>
+        expect(page.locator('.blocked-group.sheet-only')).toBeVisible(),
+      );
+    });
+  }
+});
+
 // ---- Main branches ----
 
 type Status = 'failed' | 'running' | 'passed' | 'cancelled' | 'none';

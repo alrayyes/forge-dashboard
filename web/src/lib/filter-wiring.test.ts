@@ -205,6 +205,14 @@ describe('resetFilters', () => {
     expect(issue).toEqual({ hideDependencyDashboard: '1' });
   });
 
+  test('clears a Blocked pick, and a late saved copy does not bring it back', () => {
+    const s = state({ issue: { blocked: 'blocked' } });
+    resetFilters(s, settings);
+    expect(s.issue.blocked).toBeUndefined();
+    applyServerState(s, { issue: { blocked: 'blocked' } });
+    expect(s.issue.blocked).toBeUndefined();
+  });
+
   test('is not undone by a saved copy that arrives afterwards', () => {
     const s = state({ shared: { label: 'bug' }, pr: { ci: 'failing' } });
     resetFilters(s, settings);

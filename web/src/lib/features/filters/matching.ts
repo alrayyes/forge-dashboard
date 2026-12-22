@@ -4,6 +4,7 @@
 import type { FilterableItem } from '../../data/filterable-item.js';
 import {
   matchesAutoMerge,
+  matchesBlocked,
   matchesFrom,
   matchesQuickFilter,
   matchesRefs,
@@ -117,6 +118,7 @@ function issueFailures(
   if (!carriesMilestone(item.milestone, shared.milestone))
     failing.push('milestone');
   if (!matchesRefs(item, false, extra?.refBy)) failing.push('refBy');
+  if (!matchesBlocked(item, extra?.blocked)) failing.push('blocked');
   // A bot's housekeeping issue (Renovate's Dependency Dashboard): the
   // server says which ones those are (#980), so this only reads the flag.
   if (extra?.hideDependencyDashboard && item.housekeeping)

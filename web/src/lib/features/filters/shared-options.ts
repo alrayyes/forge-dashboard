@@ -7,6 +7,7 @@ import {
   ageChoices,
   distinctValues,
   offerAutoMerge,
+  offerBlocked,
   offerFrom,
   offerPills,
   offerRefs,
@@ -114,6 +115,12 @@ export function createSharedOptions(page: OptionsPage) {
       pulls,
       pickGroup(sharedState, pulls)[refsKey(pulls)] ?? '',
     );
+    if (!pulls)
+      offerBlocked(
+        document.querySelectorAll<HTMLElement>('.blocked-group'),
+        sharedPoolExcluding('', 'applyExceptBlocked'),
+        sharedState.issue.blocked ?? '',
+      );
     offerFrom(
       document.querySelectorAll<HTMLElement>('.from-group'),
       sharedPoolExcluding('from'),

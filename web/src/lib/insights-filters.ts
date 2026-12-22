@@ -5,5 +5,5 @@
 export function insightsIssueFilters(
   issue: Record<string, string>,
 ): Record<string, string> {
-  return { ...issue, refBy: '', hideTitleRegex: '' };
+  return { ...issue, refBy: '', blocked: '', hideTitleRegex: '' };
 }

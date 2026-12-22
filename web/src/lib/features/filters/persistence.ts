@@ -239,6 +239,7 @@ export function readCookieState(): SharedFilterState {
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);
@@ -384,6 +385,13 @@ function dropUnknownAutoMerge(state: SharedFilterState): void {
 function dropUnknownFrom(state: SharedFilterState): void {
   const value = state.shared.from;
   if (value !== undefined && value !== 'outside') delete state.shared.from;
+}
+
+// The Blocked choice is only 'can-start' or 'blocked' (#8047).
+function dropUnknownBlocked(state: SharedFilterState): void {
+  const value = state.issue.blocked;
+  if (value !== undefined && value !== 'can-start' && value !== 'blocked')
+    delete state.issue.blocked;
 }
 
 // The refs choice is only 'yes' or 'no'. The closing-link choice that used to
@@ -1035,6 +1043,7 @@ export function applyServerState(
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);
@@ -1061,6 +1070,7 @@ export function filtersAreDefault(
     !state.pr.autoMerge &&
     (page.pullsView || !state.view.issueGroup) &&
     !pickGroup(state, page.pullsView)[refsKey(page.pullsView)] &&
+    (page.pullsView || !state.issue.blocked) &&
     // A saved pick this page does not offer is still a filter (#1620).
     heldPicks().length === 0 &&
     // A field the Settings page replaced is not drawn, so what the page saved

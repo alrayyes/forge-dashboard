@@ -4,6 +4,7 @@
 import type { FilterableItem } from '../../data/filterable-item.js';
 import { repoKey } from '../../data/repo-ref.js';
 import {
+  matchesBlocked,
   matchesFrom,
   matchesQuickFilter,
   matchesRefs,
@@ -31,6 +32,7 @@ export const FILTER_NAMES: Record<string, string> = {
   refs: 'Referencing issue',
   refBy: 'Referencing pull request',
   from: 'From',
+  blocked: 'Blocked',
   hideTitleRegex: 'Hide titles matching',
 };
 
@@ -484,6 +486,23 @@ export function offerRefs(
     {
       yes: pool.filter((i) => matchesRefs(i, isPR, 'yes')).length,
       no: pool.filter((i) => matchesRefs(i, isPR, 'no')).length,
+    },
+    picked,
+  );
+}
+
+// The Blocked segment's Can start and Blocked, on the Issues page (#8047).
+export function offerBlocked(
+  groups: Iterable<HTMLElement>,
+  pool: FilterableItem[],
+  picked: string,
+): void {
+  offerSegment(
+    groups,
+    'blocked',
+    {
+      'can-start': pool.filter((i) => matchesBlocked(i, 'can-start')).length,
+      blocked: pool.filter((i) => matchesBlocked(i, 'blocked')).length,
     },
     picked,
   );

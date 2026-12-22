@@ -79,7 +79,7 @@ func TestFilterStatePut_ThenGet_RoundTripsEveryGroupAndKey(t *testing.T) {
 		`"author":"forgejo:dana","label":"bug","created":"1440","updated":"1440",` +
 		`"groupBy":"repo","title":"pull"},` +
 		`"pr":{"ci":"failing","merge":"conflicting","review":"ready","autoMerge":"off"},` +
-		`"issue":{"hideDependencyDashboard":"","hideTitleRegex":"^zzz"},` +
+		`"issue":{"hideDependencyDashboard":"","hideTitleRegex":"^zzz","blocked":"blocked"},` +
 		`"view":{"sort":"created","paused":"1","drafts":"1"},` +
 		`"branches":{"status":"failing"},` +
 		`"webhooks":{"forge":"forgejo","repo":"infra","status":"pending","sort":"hasWebhook","dir":"asc"},` +

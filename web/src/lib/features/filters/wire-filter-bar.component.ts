@@ -64,6 +64,11 @@ beforeEach(() => {
       <button data-from="any" type="button">Anyone</button>
       <button data-from="outside" type="button">Outside</button>
     </div>
+    <div class="blocked-group">
+      <button data-blocked="any" type="button">Any</button>
+      <button data-blocked="can-start" type="button">Can start</button>
+      <button data-blocked="blocked" type="button">Blocked</button>
+    </div>
     <div class="am-group">
       <button data-am="any" type="button">Any</button>
       <button data-am="on" type="button">On</button>
@@ -110,6 +115,28 @@ test('the From segment is the shared pick, the same on both pages', () => {
   onPulls = false;
   click('.from-group [data-from="any"]');
   expect(state.shared.from).toBeUndefined();
+});
+
+test('the Blocked segment is the issue board only, and Any clears it', () => {
+  wire();
+  onPulls = false;
+  click('.blocked-group [data-blocked="can-start"]');
+  expect(state.issue.blocked).toBe('can-start');
+  expect(calls).toEqual(['reset issues', 'options', 'render']);
+
+  click('.blocked-group [data-blocked="any"]');
+  expect(state.issue.blocked).toBeUndefined();
+});
+
+test('syncRefs also redraws the Blocked segment', () => {
+  const bar = wire();
+  state.issue.blocked = 'blocked';
+  bar.syncRefs();
+  expect(
+    document
+      .querySelector('.blocked-group [data-blocked="blocked"]')
+      ?.getAttribute('aria-pressed'),
+  ).toBe('true');
 });
 
 test('syncRefs also redraws the From segment', () => {
