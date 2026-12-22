@@ -23,16 +23,20 @@ forge reports. Its label says how much of the budget is left, such as "84%
 left". A screen reader hears the forge, the count, and that share when it reads
 the row.
 
-The **Backlog** card has no label. It draws how many issues were open at the end
-of each day as a line, with the issues that opened each day as bars going up
-and the ones that closed as bars going down from one zero line. **Open now** and
-**Typical age** sit above it: how the open count compares with the start of the
-period, and how old half of the open issues are. Point at a day, tap it, or move
-to it with the arrow keys, and the date and its open, opened and closed counts
-over the chart show that day. The other bars fade. Move away, or press Escape,
-and they go back to the day the Previous day and Next day buttons picked, which
-starts as today. Every close counts, whatever its reason, including not
-planned. The 7, 30 and 90 day buttons are the same ones Time to close uses.
+The **Backlog** card has no hover label. It draws how many issues were open at
+the end of each day as a line, with the issues that opened each day as bars going
+up and the ones that closed as bars going down from one zero line. **Open now**
+and **Typical age** sit above it: how the open count compares with the start of
+the period, and how old half of the open issues are.
+
+A panel above the bars always shows one day: its date and how many issues were
+open, opened and closed. It sits over that day's bar. It starts on today. Point
+at a day, tap it, or move to it with the arrow keys, and the panel shows that
+day while the other bars fade. Move away, or press Escape, and it goes back to
+the day the **Previous day** and **Next day** buttons picked. Those buttons sit
+at the right of the row above the panel, beside the totals for the period.
+Every close counts, whatever its reason, including not planned. The 7, 30 and 90
+day buttons are the same ones Time to close uses.
 
 The two **Busiest repos** lists work like this too, with one difference. Their
 label gives the repo's share of everything open in that list, such as "31% of
