@@ -37,6 +37,7 @@ func (b *board) showComment(c factArrived, at time.Time) bool {
 	}
 	b.snap.PullRequests = slices.Clone(b.snap.PullRequests)
 	b.snap.PullRequests[i].LastCommentAt = f.commentTime()
+	b.snap.PullRequests[i].LastCommentBy = f.Comment.Author
 
 	return true
 }
@@ -60,6 +61,7 @@ func (b *board) keepShownComments(prs []PullRequest, seq uint64, at time.Time) {
 		p, ok := b.shownComments[pullRequestKey(pr.Forge, pr.Repo, pr.Number)]
 		if ok && seq <= p.seq && at.Sub(p.at) < pendingLife && p.fact.newerComment(pr.LastCommentAt) {
 			pr.LastCommentAt = p.fact.commentTime()
+			pr.LastCommentBy = p.fact.Comment.Author
 		}
 	}
 }

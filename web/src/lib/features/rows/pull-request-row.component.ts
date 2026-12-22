@@ -747,3 +747,81 @@ test("someone else's pull request is marked in the title cell", () => {
     row.querySelector('.title-cell .attr-chip.outside')?.textContent?.trim(),
   ).toBe('First-time contributor');
 });
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 3600_000 - 60_000).toISOString();
+
+const mark = (row: HTMLElement) =>
+  row
+    .querySelector('.title-cell .attr-chip.outside')
+    ?.textContent?.replace(/\s+/g, ' ')
+    .trim();
+
+test("an outside contributor's pull request nobody answered says how long it has waited", () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(2),
+    },
+  });
+
+  expect(mark(row)).toBe('Outside contributor · no reply for 2 days');
+});
+
+test('the wait counts from their newest comment when I did not write it', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      firstContribution: true,
+      commentCount: 3,
+      createdAt: daysAgo(30),
+      lastCommentAt: daysAgo(4),
+      lastCommentIsMe: false,
+    },
+  });
+
+  expect(mark(row)).toBe('First-time contributor · no reply for 4 days');
+});
+
+test('a pull request I replied to last says nothing of waiting', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 4,
+      createdAt: daysAgo(30),
+      lastCommentAt: daysAgo(5),
+      lastCommentIsMe: true,
+    },
+  });
+
+  expect(mark(row)).toBe('Outside contributor');
+});
+
+test('a forge that does not report comments says nothing of waiting', () => {
+  const { row } = draw({
+    item: { ...item, authorIsMe: false, createdAt: daysAgo(30) },
+  });
+
+  expect(mark(row)).toBe('Outside contributor');
+});
+
+test('the wait wraps inside the row on a phone', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({
+    item: {
+      ...item,
+      authorIsMe: false,
+      commentCount: 0,
+      createdAt: daysAgo(12),
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.attr-chip.outside');
+
+  expect(mark(row)).toBe('Outside contributor · no reply for 12 days');
+  expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
+  expect(chip?.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+});
