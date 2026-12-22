@@ -974,7 +974,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, covered func(Forge, string, bool) bool, behind, open map[Forge]uint64, at time.Time) ([]PullRequest, []Issue) {
 	b.keepShownTitles(prs, issues, seq, at)
 	b.keepShownLabels(prs, issues, seq, at)
-	b.keepShownComments(prs, seq, at)
+	b.keepShownComments(prs, issues, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
 	}
