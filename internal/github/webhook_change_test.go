@@ -118,7 +118,6 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 		// Other subjects share a repository delivery's action names.
 		`{"action":"deleted","starred_at":null,"sender":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","label":{},"repository":{"full_name":"o/r"}}`,
-		`{"action":"deleted","milestone":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"transferred","discussion":{},"changes":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"deleted","hook_id":1,"hook":{},"repository":{"full_name":"o/r"}}`,
 		`{"ref":"refs/heads/main","before":"1","after":"2"}`,
@@ -177,6 +176,8 @@ func TestWebhookChange_PullRequestsAndIssues(t *testing.T) {
 			// The description rides along; webhook_item_held_test.go covers it.
 			assert.NotNil(t, got.Item)
 			got.Item = nil
+			// An issue moves a milestone's counts; milestone_test covers it.
+			got.MilestonesStale = false
 			assert.Equal(t, tc.want, got)
 		})
 	}
