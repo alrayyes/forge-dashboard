@@ -114,6 +114,24 @@ test('a failed run says Failed in the header', async () => {
   expect(pill()?.textContent).toContain('Failed');
 });
 
+test('a run that no runner can take says so under the pill', async () => {
+  await open([check('a', running)], 'main_branch', {
+    notice: () => 'No runner is online to take this run.',
+  });
+
+  expect(header().textContent).toContain(
+    'No runner is online to take this run.',
+  );
+});
+
+test('a run with a runner to take it says nothing of runners', async () => {
+  await open([check('a', running)], 'main_branch', {
+    notice: () => undefined,
+  });
+
+  expect(header().textContent).not.toContain('No runner');
+});
+
 const live = () =>
   header().querySelector('.pipeline-dialog-live')?.textContent ?? '';
 

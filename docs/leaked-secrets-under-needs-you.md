@@ -15,19 +15,8 @@ description stay on GitHub: this line never draws them. A report you accept,
 publish or close leaves the card within 15 minutes, because GitHub only tells
 the dashboard when a report arrives or is published.
 
-A self-hosted Actions runner that is registered on one of your repositories and
-has been offline on two checks in a row adds a line after the reports, on GitHub
-and on Forgejo. It names the runner and the repository and says how long the
-dashboard has seen it offline, which is not when it stopped. **Open** goes to
-the repository's runners page on the forge. A runner that comes back leaves the
-card on the next check. Runner status has no webhook, so the page asks again
-about once a minute while it is open and visible, and not at all while it is
-hidden. A repository where the forge refuses the read is not asked again for
-about an hour. A Forgejo runner that an administrator disabled counts as
-offline. Runners that remove themselves after one job never
-appear, nor do runners of an organization or the whole instance. On
-Forgejo only the repository's owner may list runners, so for other repositories
-nothing is drawn. The dashboard never asks for a runner registration token.
+A self-hosted Actions runner that is offline adds a line too. See
+[Offline runners under Needs you](offline-runners-under-needs-you.md).
 
 A new deploy key, a new collaborator or a repository made public adds a line
 after the reports. See [Review new access](review-new-access.md).

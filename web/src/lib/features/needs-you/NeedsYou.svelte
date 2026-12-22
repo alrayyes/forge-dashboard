@@ -23,6 +23,7 @@ nothing where there is nothing to say.
     reports = [],
     runners = [],
     deployments = [],
+    waitingRuns = () => 0,
     access = [],
     mirrors = [],
     ago,
@@ -34,6 +35,8 @@ nothing where there is nothing to say.
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    // How many runs wait for a runner that has nothing else online.
+    waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
     mirrors?: PushMirror[];
     ago: (iso: string) => string;
@@ -284,9 +287,15 @@ nothing where there is nothing to say.
               </span>
             </a>
           {:else if line.kind === "runner"}
+            {@const waiting = waitingRuns(line.runner)}
             <p>
               <strong>Runner “{line.runner.name}” is offline.</strong>
-              In {line.runner.fullName}. {seen(line.runner.offlineSince)}
+              {#if waiting > 0}
+                {waiting === 1 ? "1 run is" : `${waiting} runs are`} waiting for it.
+              {:else}
+                In {line.runner.fullName}.
+              {/if}
+              {seen(line.runner.offlineSince)}
             </p>
             <a href={line.runner.url} target="_blank" rel="noopener noreferrer">
               Open

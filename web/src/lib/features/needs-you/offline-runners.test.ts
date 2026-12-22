@@ -5,6 +5,7 @@ const runner = (id: string): OfflineRunner => ({
   forge: 'github',
   fullName: 'o/r',
   name: id,
+  noRunnerOnline: true,
   offlineSince: '2026-12-21T06:00:00Z',
   url: 'https://forge.example/o/r/settings/actions/runners',
 });

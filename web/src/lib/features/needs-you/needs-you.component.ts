@@ -65,6 +65,7 @@ const runner = (
   name,
   offlineSince: new Date(Date.now() - 3 * 3600_000).toISOString(),
   url: 'https://forge.example/acme/widgets/settings/actions/runners',
+  noRunnerOnline: true,
   ...over,
 });
 
@@ -88,6 +89,7 @@ function draw(
   answer: {
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     ondismiss?: (id: string) => Promise<boolean>;
@@ -248,6 +250,27 @@ test('an offline runner line names it, where, and how long it has been seen offl
   expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
     'Open the runners of acme/widgets',
   );
+});
+
+test.each([
+  [1, 'Runner “demo-runner-1” is offline. 1 run is waiting for it.'],
+  [3, 'Runner “demo-runner-1” is offline. 3 runs are waiting for it.'],
+])('an offline runner says how many runs wait for it (%i)', (n, said) => {
+  const el = draw([], [], [], {
+    runners: [runner('demo-runner-1')],
+    waitingRuns: () => n,
+  });
+
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(line).toContain(said);
+  expect(line).toContain('Seen offline for 2h.');
+  expect(line).not.toContain('In acme/widgets');
+});
+
+test('an offline runner nothing waits for still names its repository', () => {
+  const el = draw([], [], [], { runners: [runner('demo-runner-1')] });
+
+  expect(el.querySelector('li')?.textContent).toContain('In acme/widgets.');
 });
 
 test('an offline runner comes after leaked secrets and reports, and is counted', () => {
