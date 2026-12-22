@@ -38,6 +38,9 @@ type Aggregator struct {
 	// secretRevision counts the deliveries that changed a secret alert.
 	secretRevision atomic.Uint64
 
+	// publications counts the snapshots sent to subscribers (Snapshot.Publication).
+	publications atomic.Uint64
+
 	// comparisons is what reads said of the facts set against them.
 	comparisons *comparisonLog
 
@@ -572,6 +575,7 @@ func (a *Aggregator) notifyCurrent() {
 // send puts snap in every subscriber's buffer. The caller holds subsMu.
 func (a *Aggregator) send(snap Snapshot) {
 	snap.SecretAlertsRevision = a.secretRevision.Load()
+	snap.Publication = a.publications.Add(1)
 	a.scheduled.observe(snap, a.Republish)
 	for ch := range a.subs {
 		select {

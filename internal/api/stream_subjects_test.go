@@ -47,11 +47,11 @@ func snapshotAt(day int, title string) dashboard.Snapshot {
 	}
 }
 
-func renderTitles(snap dashboard.Snapshot) dashboardResponse {
+func renderTitles(snap dashboard.Snapshot) *renderedBoard {
 	r := respWith([]pullRequestView{prView(1, snap.PullRequests[0].Title)}, nil)
 	r.GeneratedAt = snap.GeneratedAt
 
-	return r
+	return newRenderedBoard(r)
 }
 
 func streamed(t *testing.T, initial dashboard.Snapshot, queued ...dashboard.Snapshot) string {
