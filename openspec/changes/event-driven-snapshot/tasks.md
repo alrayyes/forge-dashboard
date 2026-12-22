@@ -96,8 +96,9 @@ each; their specs are written when the ticket starts.
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits
       too. Once proven, on a count each, a push marks the pull requests with the
-      branch as head or as base doubtful. Left: evidence from real deliveries,
-      and show a tip from a push once proven. A repeated push, or one that follows the push just before the one
+      branch as head or as base doubtful. The recorded pushes (#8234) differ
+      from the read on the `commit` field, so the kind is not proven and a push
+      still has its rows read. Left: show a tip from a push once proven. A repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an
       earlier commit.
@@ -106,9 +107,11 @@ each; their specs are written when the ticket starts.
       compared with the next complete read and counted, and so is a Dependabot
       alert's severity, and so is a branch protection rule's up-to-date
       requirement. A proven kind of these marks the rows it reaches as
-      rechecking and has them read, and sets nothing else; none is proven yet.
-      Left: evidence from real deliveries, compare rulesets, and show a kind
-      once the record proves it.
+      rechecking and has them read, and sets nothing else. Done (#8234): the
+      GitHub release kind is proven by the record, so a published release is
+      shown on the main branch row from its delivery and not read. Left:
+      evidence from real deliveries of alerts, rules and repositories, compare
+      rulesets, and show each once the record proves it.
 
 ## 8. Fetch and refresh less
 
