@@ -44,7 +44,17 @@ type RepoChange struct {
 	// PackageGone is true when Package was deleted rather than published, so
 	// the store drops that version.
 	PackageGone bool
+	// Milestone is the milestone a milestone delivery carries, as it now is.
+	// Nil for any other delivery.
+	Milestone *MilestoneDelivery
+	// MilestonesStale says the delivery changed a milestone's issue counts
+	// without stating them, so the repository's milestones are read again.
+	MilestonesStale bool
 }
+
+// OnlyMilestone says the change carries a milestone and names no row, so the
+// repository is read as for a delivery that was never translated.
+func (c *RepoChange) OnlyMilestone() bool { return c.Milestone != nil && len(c.Facts) == 0 }
 
 // allRepos is the debouncer's key for a refresh of everything. No repository's
 // key can be the same: those all hold a slash.
@@ -83,7 +93,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 		return false
 	}
 	if len(c.Facts) == 0 {
-		return false
+		return c.OnlyMilestone()
 	}
 	if c.Unfiltered {
 		return true

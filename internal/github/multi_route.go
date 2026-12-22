@@ -500,6 +500,24 @@ type releaseLister interface {
 	ListReleases(ctx context.Context, owner, name string) ([]dashboard.PublishedRelease, error)
 }
 
+// ReadsMilestones says every installation can list milestones.
+func (m *Multi) ReadsMilestones() bool { return true }
+
+// ListMilestones implements dashboard.MilestoneLister.
+func (m *Multi) ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
+	t, err := routeTo[milestoneLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListMilestones(ctx, owner, name)
+}
+
+// milestoneLister is an installation's source that can list milestones.
+type milestoneLister interface {
+	ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error)
+}
+
 // DeletePullRequestBranch implements dashboard.PullRequestBranchDeleter.
 func (m *Multi) DeletePullRequestBranch(ctx context.Context, owner, name string, number int) dashboard.BranchDeletion {
 	t, err := routeWrite[dashboard.PullRequestBranchDeleter](m, owner, name)

@@ -1132,6 +1132,23 @@ func (s *GenericSource) ReadsReleases() bool {
 	return ok
 }
 
+// ReadsMilestones says whether the client can list milestones.
+func (s *GenericSource) ReadsMilestones() bool {
+	_, ok := s.client.(milestoneListingClient)
+
+	return ok
+}
+
+// ListMilestones implements MilestoneLister for a client that does.
+func (s *GenericSource) ListMilestones(ctx context.Context, owner, name string) ([]RepoMilestone, error) {
+	r, ok := s.client.(milestoneListingClient)
+	if !ok {
+		return nil, fmt.Errorf("list milestones on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ListMilestones(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
 // RowsTakeStoredReleases says whether the client's default-branch read brings
 // no latest release, so its rows take it from the releases store.
 func (s *GenericSource) RowsTakeStoredReleases() bool {

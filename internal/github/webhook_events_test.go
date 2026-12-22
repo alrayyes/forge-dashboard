@@ -115,11 +115,11 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"star.created":                           repositories,
 		"star.deleted":                           repositories,
 		"fork.":                                  repositories,
-		"milestone.closed":                       milestoned,
-		"milestone.created":                      milestoned,
-		"milestone.deleted":                      milestoned,
-		"milestone.edited":                       milestoned,
-		"milestone.opened":                       milestoned,
+		"milestone.closed":                       issue,
+		"milestone.created":                      issue,
+		"milestone.deleted":                      issue,
+		"milestone.edited":                       issue,
+		"milestone.opened":                       issue,
 		"pull_request.assigned":                  changed,
 		"pull_request.auto_merge_disabled":       changed,
 		"pull_request.auto_merge_enabled":        changed,
@@ -346,7 +346,7 @@ func assertReadAs(t *testing.T, h dashboard.EventHandling, change *dashboard.Rep
 
 		return
 	}
-	assert.True(t, change.Relisted || len(change.Facts) > 0 || change.Counts != nil)
+	assert.True(t, change.Relisted || len(change.Facts) > 0 || change.Counts != nil || change.Milestone != nil)
 	for _, fact := range change.Facts {
 		assert.Contains(t, h.Reaches, fact.Kind)
 	}

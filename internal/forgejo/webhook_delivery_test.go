@@ -44,8 +44,10 @@ func TestReadDelivery(t *testing.T) {
 	reopened.Change = moved(dashboard.FactPullRequestReopened, 7)
 	closedIssue := named("issues", "closed")
 	closedIssue.Change = moved(dashboard.FactIssueClosed, 3)
+	closedIssue.Change.MilestonesStale = true
 	reopenedIssue := named("issues", "reopened")
 	reopenedIssue.Change = moved(dashboard.FactIssueReopened, 3)
+	reopenedIssue.Change.MilestonesStale = true
 	checked := func(event, action, commit string) dashboard.Delivery {
 		d := named(event, action)
 		d.Class, d.CheckCommit = dashboard.EventClassCheck, commit

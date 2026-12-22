@@ -51,8 +51,10 @@ func TestReadDelivery(t *testing.T) {
 	commented.Change.Unfiltered = true
 	closedIssue := named("issues", "closed")
 	closedIssue.Change = withItem(moved(dashboard.FactIssueClosed, 3), dashboard.ItemIssueRow, 3)
+	closedIssue.Change.MilestonesStale = true
 	reopenedIssue := named("issues", "reopened")
 	reopenedIssue.Change = withItem(moved(dashboard.FactIssueReopened, 3), dashboard.ItemIssueRow, 3)
+	reopenedIssue.Change.MilestonesStale = true
 	run := named("check_run", "completed")
 	run.Class, run.CheckCommit = dashboard.EventClassCheck, sha
 	status := named("status", "")

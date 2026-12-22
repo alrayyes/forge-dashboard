@@ -45,6 +45,7 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		`DELETE FROM oauth_tokens WHERE forge = ?`, `DELETE FROM webhook_fact_counts WHERE forge = ?`,
 		`DELETE FROM details_cache WHERE forge = ?`, `DELETE FROM releases WHERE forge = ?`,
 		`DELETE FROM release_reads WHERE forge = ?`, `DELETE FROM push_mirror_failures WHERE forge = ?`, `DELETE FROM release_delivered WHERE forge = ?`,
+		`DELETE FROM milestones WHERE forge = ?`, `DELETE FROM milestone_reads WHERE forge = ?`, `DELETE FROM milestone_delivered WHERE forge = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, forge); err != nil {
 			return fmt.Errorf("settings: disconnect %s: %w", forge, err)

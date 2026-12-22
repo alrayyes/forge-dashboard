@@ -83,7 +83,8 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "milestone", Actions: []string{"closed", "created", "deleted", "edited", "opened"},
-		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+		Reason: "The milestone is kept for the milestones list. The repository is still read, for the rows that show it.",
 	},
 	// The counts are only in a read of the repository's issues.
 	{

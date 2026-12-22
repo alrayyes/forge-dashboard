@@ -22,6 +22,18 @@ type webhookRelease struct {
 	PublishedAt string `json:"published_at"`
 }
 
+// webhookMilestone is the milestone a milestone delivery names. Its issue counts
+// include pull requests, so they have no field here.
+type webhookMilestone struct {
+	Number      int    `json:"number"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	State       string `json:"state"`
+	DueOn       string `json:"due_on"`
+	HTMLURL     string `json:"html_url"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
 type webhookRun struct {
 	Status         string `json:"status"`
 	Conclusion     string `json:"conclusion"`
@@ -90,6 +102,8 @@ type webhookBody struct {
 	} `json:"member"`
 	// Package is a package delivery's package.
 	Package *webhookPackage `json:"package"`
+	// Milestone is a milestone delivery's milestone.
+	Milestone *webhookMilestone `json:"milestone"`
 
 	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
@@ -145,7 +159,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 		p.addPush(&c)
 	// Access events are told apart by their body keys: the signature covers
 	// the body, not the X-GitHub-Event header, so the header can't be trusted.
-	case p.addAccess(&c), p.addPackage(&c):
+	case p.addAccess(&c), p.addPackage(&c), p.addMilestone(&c):
 	case p.addItem(&c):
 	case p.addRepositoryChange(&c, body), p.addCounts(&c):
 	default:
@@ -153,6 +167,27 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 
 	return c, true
+}
+
+// addMilestone carries a milestone delivery's milestone, for the milestones
+// list to keep. It states no fact: the repository is still read, as the
+// declared handling says, but no row is named. A delivery that names a
+// repository's issue is an issue delivery, whatever else it holds.
+func (p *webhookBody) addMilestone(c *dashboard.RepoChange) bool {
+	if p.Milestone == nil || p.Milestone.Number <= 0 || p.Issue != nil || p.PullRequest != nil {
+		return false
+	}
+	m := p.Milestone
+	var due string
+	if t, err := time.Parse(time.RFC3339, m.DueOn); err == nil {
+		due = t.UTC().Format(time.DateOnly)
+	}
+	c.Milestone = &dashboard.MilestoneDelivery{
+		Number: m.Number, Title: m.Title, Description: m.Description, State: dashboard.MilestoneState(m.State),
+		DueOn: due, URL: m.HTMLURL, UpdatedAt: m.UpdatedAt, Removed: p.Action == "deleted",
+	}
+
+	return true
 }
 
 // addCounts records the counts a star or fork delivery states, and reports
@@ -317,6 +352,10 @@ func (p *webhookBody) addRule(c *dashboard.RepoChange) {
 	}
 }
 
+// milestoneCountActions are the actions of an issues delivery that move a
+// milestone's open or closed count.
+var milestoneCountActions = []string{"closed", "deleted", "demilestoned", "milestoned", "opened", "reopened", "transferred"}
+
 // pullRequestActions are the actions of a pull_request delivery that change the
 // row without ending or restoring it.
 var pullRequestActions = []string{
@@ -364,6 +403,9 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 		return false
 	}
 	addNumbered(c, kind, number)
+	// An issue changing state or milestone moves a milestone's counts, which the
+	// delivery doesn't state.
+	c.MilestonesStale = p.Issue != nil && p.PullRequest == nil && slices.Contains(milestoneCountActions, p.Action)
 	p.addStates(c, number, s)
 	p.carryItem(c)
 

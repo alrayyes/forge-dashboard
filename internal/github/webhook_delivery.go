@@ -36,7 +36,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 
 		return d
 	}
-	d.UnnamedItems = d.Change == nil && dashboard.ReachesItems(handling.Reaches)
+	d.UnnamedItems = (d.Change == nil || d.Change.OnlyMilestone()) && dashboard.ReachesItems(handling.Reaches)
 
 	return d
 }

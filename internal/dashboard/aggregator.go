@@ -144,8 +144,11 @@ type Aggregator struct {
 	// catchUps counts the full passes, and releasesDue wakes the releases read
 	// after one. releasesReadAfter holds, per releaseRepo, the catchUps its
 	// releases were last read after.
-	catchUps          atomic.Uint64
-	releasesDue       chan struct{}
+	catchUps    atomic.Uint64
+	releasesDue chan struct{}
+	// milestonesDue wakes the milestones read after a delivery marked a
+	// repository's list stale.
+	milestonesDue     chan struct{}
 	releasesReadAfter sync.Map
 	// storedReleasesMu keeps ShowStoredReleases calls in order.
 	storedReleasesMu sync.Mutex
@@ -378,6 +381,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		after:              realAfterFunc,
 		boardRead:          make(chan struct{}, 1),
 		releasesDue:        make(chan struct{}, 1),
+		milestonesDue:      make(chan struct{}, 1),
 		newRunTimer:        func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
 		queuedBuffer:       backoffBuffer,
 		fetchDeadline:      defaultFetchDeadline,
