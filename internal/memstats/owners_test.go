@@ -3,9 +3,8 @@ package memstats_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
 	"github.com/alrayyes/forge-dashboard/internal/memstats"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestOwnersAreRankedBiggestFirst(t *testing.T) {

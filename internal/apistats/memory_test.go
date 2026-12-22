@@ -3,9 +3,8 @@ package apistats_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestCounters_MemoryOwnersCountsItsBuckets(t *testing.T) {

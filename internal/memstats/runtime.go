@@ -105,7 +105,7 @@ func ReadRuntime() Runtime {
 		StackBytes:        v[mHeapStacks] + v[mOSStacks],
 		TotalSysBytes:     v[mTotal],
 		GCCycles:          v[mGCCycles],
-		GOGCPercent:       int64(v[mGOGCPercent]),
+		GOGCPercent:       int64(min(v[mGOGCPercent], math.MaxInt64)),
 	}
 	if limit := v[mMemoryLimit]; limit != math.MaxInt64 {
 		r.SoftLimitBytes = limit
