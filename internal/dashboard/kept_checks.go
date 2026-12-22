@@ -114,7 +114,17 @@ func (a *Aggregator) KeptChecks(forge Forge, repo string, number int, basis Chec
 // checks is out of date, but it proves nothing about check deliveries. The
 // caller has already tied sha to the signed body.
 func (a *Aggregator) RecordCommitDelivery(forge Forge, repo, sha string) {
-	a.seen.markRun(commitKey{forge, a.credentialFor(forge), repo, sha}, a.now())
+	a.RecordRunDelivery(forge, repo, sha, 0)
+}
+
+// RecordRunDelivery is RecordCommitDelivery for a delivery that names the
+// workflow run it is about, so a kept list can tell a run it lists from one it
+// has never seen (#8265). A runID of 0 names none.
+func (a *Aggregator) RecordRunDelivery(forge Forge, repo, sha string, runID int64) {
+	key := commitKey{forge, a.credentialFor(forge), repo, sha}
+	at := a.now()
+	a.seen.markRun(key, at)
+	a.seen.markRunNamed(key, runID, at)
 }
 
 // lastDeliveryNaming is the later of the last check delivery and the last

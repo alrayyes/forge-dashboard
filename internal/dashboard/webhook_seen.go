@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 )
@@ -60,6 +61,51 @@ type webhookSeen struct {
 	// kept apart from commits: a run delivery says nothing about check
 	// deliveries arriving, so it must not hold off the CI poll.
 	runs map[commitKey]time.Time
+	// named is the workflow runs each commit's run deliveries named, and when:
+	// 0 stands for a delivery that named none. A kept list can tell from it
+	// whether a run it never listed was delivered since (#8265).
+	named map[commitKey][]namedRun
+}
+
+type namedRun struct {
+	id int64
+	at time.Time
+}
+
+// markRunNamed records that a workflow run delivery named run id (0 for none)
+// of a commit at at, and forgets what is older than commitRetention.
+func (w *webhookSeen) markRunNamed(key commitKey, id int64, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.named == nil {
+		w.named = make(map[commitKey][]namedRun)
+	}
+	for k, runs := range w.named {
+		runs = slices.DeleteFunc(runs, func(r namedRun) bool { return at.Sub(r.at) > commitRetention })
+		if len(runs) == 0 {
+			delete(w.named, k)
+		} else {
+			w.named[k] = runs
+		}
+	}
+	w.named[key] = append(w.named[key], namedRun{id: id, at: at})
+}
+
+// runsNamedSince is the run ids the run deliveries of a commit named at or
+// after since. A delivery in the same instant counts as since.
+func (w *webhookSeen) runsNamedSince(key commitKey, since time.Time) []int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	var ids []int64
+	for _, r := range w.named[key] {
+		if !r.at.Before(since) {
+			ids = append(ids, r.id)
+		}
+	}
+
+	return ids
 }
 
 func (w *webhookSeen) mark(key seenKey, at time.Time) {

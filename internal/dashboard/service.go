@@ -1239,6 +1239,29 @@ func (s *Service) KeepChecks(forge Forge, repo string, number int, basis CheckBa
 	}
 }
 
+// RecordRunDelivery delegates to the Aggregator — see
+// Aggregator.RecordRunDelivery. A no-op if none is running.
+func (s *Service) RecordRunDelivery(forge Forge, repo, sha string, runID int64) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRunDelivery(forge, repo, sha, runID)
+	}
+}
+
+// PatchedChecks delegates to the Aggregator — see Aggregator.PatchedChecks. A
+// miss if none is running.
+func (s *Service) PatchedChecks(forge Forge, repo string, number int, basis CheckBasis) (KeptChecks, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.PatchedChecks(forge, repo, number, basis)
+	}
+
+	return KeptChecks{}, false
+}
+
+// PatchedBranchChecks is PatchedChecks for a repository's default branch.
+func (s *Service) PatchedBranchChecks(forge Forge, repo string, basis CheckBasis) (KeptChecks, bool) {
+	return s.PatchedChecks(forge, repo, branchChecksNumber, basis)
+}
+
 // KeptChecks delegates to the Aggregator — see Aggregator.KeptChecks. A miss if
 // none is running.
 func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBasis) (KeptChecks, bool) {
