@@ -73,6 +73,65 @@ func TestConfigure_CapsOpenConnectionsAndExpiresIdleOnes(t *testing.T) {
 	assert.Equal(t, 5*time.Minute, dbdsn.ConnMaxIdleTime)
 }
 
+func TestConfigure_ClosesConnectionsIdleBeyondTheIdleCap(t *testing.T) {
+	t.Parallel()
+
+	db := openTemp(t)
+	dbdsn.Configure(db)
+
+	ctx := context.Background()
+	conns := make([]*sql.Conn, 0, dbdsn.MaxOpenConns)
+	for range dbdsn.MaxOpenConns {
+		c, err := db.Conn(ctx)
+		require.NoError(t, err)
+		conns = append(conns, c)
+	}
+	for _, c := range conns {
+		require.NoError(t, c.Close())
+	}
+
+	stats := db.Stats()
+	assert.Equal(t, dbdsn.MaxIdleConns, stats.Idle)
+	assert.EqualValues(t, dbdsn.MaxOpenConns-dbdsn.MaxIdleConns, stats.MaxIdleClosed)
+}
+
+func TestConfigure_ClosesAnIdleConnectionAfterTheIdleTime(t *testing.T) {
+	t.Parallel()
+
+	db := openTemp(t)
+	dbdsn.ConfigureWithIdleTime(db, 20*time.Millisecond)
+
+	c, err := db.Conn(context.Background())
+	require.NoError(t, err)
+	require.NoError(t, c.Close())
+
+	assert.Eventually(t, func() bool {
+		return db.Stats().MaxIdleTimeClosed > 0
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestFor_BeginsTransactionsWithTheWriteLock(t *testing.T) {
+	t.Parallel()
+
+	db := openTemp(t)
+	dbdsn.Configure(db)
+
+	first, err := db.BeginTx(context.Background(), nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Rollback() })
+
+	// A deferred BEGIN returns at once. BEGIN IMMEDIATE waits on the first
+	// transaction's write lock, so this one is still waiting when its context ends.
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	second, err := db.BeginTx(ctx, nil)
+	if err == nil {
+		_ = second.Rollback()
+	}
+	require.Error(t, err)
+}
+
 func TestConfigure_PragmasHoldOnEveryConnectionOfTheCappedPool(t *testing.T) {
 	t.Parallel()
 

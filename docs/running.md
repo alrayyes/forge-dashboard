@@ -116,7 +116,8 @@ The Go limit does not cover SQLite. Its library allocates outside the Go heap,
 so the database is bounded in its own settings, fixed in the code and not
 configurable:
 
-- At most **4** open connections, and an idle one closes after 5 minutes.
+- At most **4** open connections. One stays open while idle, and any other
+  closes at once or after 5 minutes.
   Four rather than one: a write transaction holds its connection, and a query
   from inside it needs another, so a cap of one would wait on itself.
 - `cache_size` of **-2048**, a 2 MiB page cache per connection (a negative
