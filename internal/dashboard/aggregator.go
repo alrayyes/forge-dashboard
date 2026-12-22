@@ -209,12 +209,12 @@ type Aggregator struct {
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.
 	snapCache SnapshotCache
-	// saved is the payload stored for each repo, per forge, so a refresh writes
-	// only what differs. savedMu guards it.
+	// saved is a hash of the payload stored for each repo, per forge, so a
+	// refresh writes only what differs. savedMu guards it.
 	// sized caches the measured size of snap for the memory stats.
 	sized    snapshotSize
 	savedMu  sync.Mutex
-	saved    map[Forge]map[string][]byte
+	saved    map[Forge]map[string]uint64
 	restored atomic.Bool
 	// seenStore keeps the webhook_seen record across restarts; nil keeps it
 	// in memory only.
