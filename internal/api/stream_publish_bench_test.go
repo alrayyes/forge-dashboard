@@ -43,7 +43,7 @@ func publishSnapshot(pulls, round int) dashboard.Snapshot {
 
 // renderPublishSnapshot stands in for buildDashboardResponse: it allocates a
 // view for each row as the real one does.
-func renderPublishSnapshot(snap dashboard.Snapshot) dashboardResponse {
+func renderPublishSnapshot(snap dashboard.Snapshot) *renderedBoard {
 	r := dashboardResponse{GeneratedAt: snap.GeneratedAt}
 	for _, p := range snap.PullRequests {
 		r.PullRequests = append(r.PullRequests, pullRequestView{Forge: p.Forge, Repo: p.Repo, Number: p.Number, Title: p.Title})
@@ -52,7 +52,7 @@ func renderPublishSnapshot(snap dashboard.Snapshot) dashboardResponse {
 		r.Issues = append(r.Issues, issueView{Forge: i.Forge, Repo: i.Repo, Number: i.Number, Title: i.Title})
 	}
 
-	return r
+	return newRenderedBoard(r)
 }
 
 // BenchmarkPublishToFiveConnections is one snapshot published to five open
@@ -65,12 +65,18 @@ func BenchmarkPublishToFiveConnections(b *testing.B) {
 		writeSnapshot(w, w, publishSnapshot(pulls, 0), renderPublishSnapshot, nil, &feeds[c])
 	}
 	rounds := [2]dashboard.Snapshot{publishSnapshot(pulls, 1), publishSnapshot(pulls, 0)}
+	cache := newBoardCache()
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := range b.N {
+		snap := rounds[i%2]
+		snap.Publication = uint64(i + 1)
+		render := func(s dashboard.Snapshot) *renderedBoard {
+			return cache.render(s, boardView{}, func() dashboardResponse { return renderPublishSnapshot(s).resp })
+		}
 		for c := range feeds {
-			writeSnapshot(w, w, rounds[i%2], renderPublishSnapshot, nil, &feeds[c])
+			writeSnapshot(w, w, snap, render, nil, &feeds[c])
 		}
 	}
 }

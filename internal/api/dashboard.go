@@ -1343,6 +1343,9 @@ func wantsReread(w http.ResponseWriter, r *http.Request) (bool, error) {
 // browser or proxy that can't hold this connection open just never
 // benefits from it, rather than the dashboard going stale silently.
 func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
+	// The connections on one view build each published board once between them.
+	boards := newBoardCache()
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !ok {
@@ -1396,8 +1399,10 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 		flusher.Flush()
 
 		ended := recordStreamOpened(w, r, deps.ServerEvents)
-		ended(streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, initial, ch, func(snap dashboard.Snapshot) dashboardResponse {
-			return buildDashboardResponse(r.Context(), deps, snap, view)
+		ended(streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, initial, ch, func(snap dashboard.Snapshot) *renderedBoard {
+			return boards.render(snap, view, func() dashboardResponse {
+				return buildDashboardResponse(sharedBuildContext(r.Context()), deps, snap, view)
+			})
 		}, checkEvents, onSnapshot))
 	}
 }
@@ -1410,7 +1415,7 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 // The whole snapshot goes first, once, so a client that connects or reconnects
 // starts from the full board. After that come only the per-subject events that
 // differ from what this connection was last sent (see subjectFeed).
-func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) string {
+func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) *renderedBoard, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) string {
 	var feed subjectFeed
 	// A write to a client that has just left fails too, so ask which it was.
 	failed := func() string {
@@ -1450,7 +1455,7 @@ func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.Respon
 
 // writeSnapshot renders one snapshot and writes it as an event. It reports
 // whether the stream can go on.
-func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, onSnapshot func(dashboard.Snapshot), feed *subjectFeed) bool {
+func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.Snapshot, render func(dashboard.Snapshot) *renderedBoard, onSnapshot func(dashboard.Snapshot), feed *subjectFeed) bool {
 	// Subscribe comes before the initial Get, so a snapshot can already be
 	// queued that is older than the initial one. Writing it would send the
 	// subjects back to an earlier state. An equal time still goes through: a
@@ -1461,22 +1466,21 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 	if onSnapshot != nil {
 		onSnapshot(snap)
 	}
-	resp := render(snap)
-	data, err := json.Marshal(resp)
-	if err != nil {
-		return false
-	}
+	board := render(snap)
 	// The whole snapshot is for a client that has just connected. After it the
 	// stream names what changed, and a snapshot that changed nothing sends
-	// nothing.
-	if !feed.primed && !writeEvent(w, flusher, "", data) {
-		return false
+	// nothing, so it is only marshalled for a connection that is not primed.
+	if !feed.primed {
+		data, err := board.wholeJSON()
+		if err != nil || !writeEvent(w, flusher, "", data) {
+			return false
+		}
 	}
 	hasGitHub := slices.ContainsFunc(snap.Repos, func(r dashboard.Repo) bool { return r.Forge == dashboard.ForgeGitHub })
 	if feed.needsYou(snap.SecretAlertsRevision, hasGitHub) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
 		return false
 	}
-	for _, e := range feed.next(resp) {
+	for _, e := range feed.apply(board.digest()) {
 		if !writeEvent(w, flusher, "event: "+e.name+"\n", e.data) {
 			return false
 		}

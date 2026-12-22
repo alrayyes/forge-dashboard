@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -130,37 +129,19 @@ type sentSubject struct {
 // next returns the events that bring a client holding the previous response up
 // to r. The first call only records r, which the whole snapshot carries.
 func (f *subjectFeed) next(r dashboardResponse) []streamEvent {
-	var events []streamEvent
-	now := make(map[string]sentSubject)
-	add := func(id, full subjectEvent, data any) {
-		raw, _ := json.Marshal(data)
-		key := fmt.Sprintf("%s|%s|%s|%s|%d", id.Kind, id.Forge, id.Repo, id.Branch, numberOf(id))
-		now[key] = sentSubject{id: id, raw: raw}
-		if f.primed && !bytes.Equal(f.known[key].raw, raw) {
-			events = append(events, subjectMessage(full))
-		}
-	}
+	return f.apply(newRenderedBoard(r).digest())
+}
 
-	for i := range r.PullRequests {
-		v := &r.PullRequests[i]
-		id := subjectEvent{Kind: "pullRequest", Forge: v.Forge, Repo: v.Repo, Number: &v.Number}
-		full := id
-		full.PullRequest = v
-		add(id, full, v)
-	}
-	for i := range r.Issues {
-		v := &r.Issues[i]
-		id := subjectEvent{Kind: "issue", Forge: v.Forge, Repo: v.Repo, Number: &v.Number}
-		full := id
-		full.Issue = v
-		add(id, full, v)
-	}
-	for i := range r.MainBranches.Branches {
-		v := &r.MainBranches.Branches[i]
-		id := subjectEvent{Kind: "mainBranch", Forge: v.Forge, Repo: v.FullName, Branch: v.Branch}
-		full := id
-		full.MainBranch = v
-		add(id, full, v)
+// apply is next for a response that other connections read too: the
+// serialised subjects and the events are the digest's, not this connection's.
+func (f *subjectFeed) apply(d *boardDigest) []streamEvent {
+	var events []streamEvent
+	now := make(map[string]sentSubject, len(d.subjects))
+	for _, s := range d.subjects {
+		now[s.key] = sentSubject{id: s.id, raw: s.raw}
+		if f.primed && !bytes.Equal(f.known[s.key].raw, s.raw) {
+			events = append(events, s.message())
+		}
 	}
 	if f.primed {
 		gone := slices.Sorted(maps.Keys(f.known))
@@ -174,21 +155,11 @@ func (f *subjectFeed) next(r dashboardResponse) []streamEvent {
 	}
 	f.known = now
 
-	events = f.boardEvent(r, events)
-	f.primed = true
-
-	return events
-}
-
-// boardEvent appends a board event when the subject-less facts differ from the
-// last ones sent.
-func (f *subjectFeed) boardEvent(r dashboardResponse, events []streamEvent) []streamEvent {
-	board, _ := json.Marshal(boardOf(r.withoutTimestamp()))
-	if f.primed && !bytes.Equal(f.board, board) {
-		data, _ := json.Marshal(boardOf(r))
-		events = append(events, streamEvent{name: "board", data: data})
+	if f.primed && !bytes.Equal(f.board, d.board) {
+		events = append(events, d.boardMessage())
 	}
-	f.board = board
+	f.board = d.board
+	f.primed = true
 
 	return events
 }
