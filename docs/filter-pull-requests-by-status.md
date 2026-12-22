@@ -39,7 +39,8 @@ The choice named **From** has Anyone and **Outside contributors**, which keeps
 the rows marked as
 [outside contributors](who-is-marked-as-an-outside-contributor.md).
 
-All three are saved with your other filters, come back after a reload and are
+All three are drawn as labelled pill groups, like Forge, CI, Merge and Review.
+They are saved with your other filters, come back after a reload and are
 emptied by **Clear filters**. Every choice is drawn, and one no row has is
 disabled with a reason. The active one stays enabled so you can clear it.
 

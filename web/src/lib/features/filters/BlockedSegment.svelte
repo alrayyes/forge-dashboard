@@ -1,8 +1,11 @@
 <script lang="ts">
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill from "#lib/FilterPill.svelte";
+
   // The Blocked choice on the Issues page: Any, Can start or Blocked. It is
-  // drawn in the filter bar and again in the phone Filters sheet, so the two
-  // cannot drift apart. The page finds the buttons by data-blocked and sets
-  // aria-pressed.
+  // drawn as the same labelled pill group as the other choices (#5870), in the
+  // filter bar and again in the phone Filters sheet, so the two cannot drift
+  // apart. The page finds the buttons by data-blocked and sets aria-pressed.
   let {
     sheet = false,
     issues = true,
@@ -15,28 +18,25 @@
 </script>
 
 {#if issues}
-  <div
-    class={["segment", "blocked-group", sheet && "sheet-only"]}
-    role="group"
-    aria-label="Blocked"
+  <FilterGroup
+    class={sheet ? "blocked-group sheet-only" : "blocked-group"}
+    label="Blocked"
+    id="blocked-{sheet ? 'sheet' : 'bar'}"
   >
-    <span class="am-label" aria-hidden="true">Blocked</span>
-    <button type="button" data-blocked="any" aria-pressed="true">Any</button>
-    <button
-      type="button"
+    <FilterPill data-blocked="any" pressed={true}>Any</FilterPill>
+    <FilterPill
       data-blocked="can-start"
+      pressed={false}
       aria-label="Can start, nothing open blocks it"
-      aria-pressed="false"
     >
       Can start
-    </button>
-    <button
-      type="button"
+    </FilterPill>
+    <FilterPill
       data-blocked="blocked"
+      pressed={false}
       aria-label="Blocked, something open blocks it"
-      aria-pressed="false"
     >
       Blocked
-    </button>
-  </div>
+    </FilterPill>
+  </FilterGroup>
 {/if}

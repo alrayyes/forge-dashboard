@@ -20,7 +20,7 @@ export function showChoiceReason(button: HTMLElement): void {
   note.className = 'filter-note';
   note.setAttribute('role', 'status');
   note.textContent = NO_MATCH_REASON;
-  const holder = button.closest('.filter-group, .segment') ?? button;
+  const holder = button.closest('.filter-group') ?? button;
   holder.after(note);
 
   const dismiss = () => {
