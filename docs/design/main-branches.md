@@ -288,6 +288,11 @@ permission to read deployments would otherwise fail the whole read. A refusal is
 remembered for an hour and the row shows nothing meanwhile. The cache is in
 memory. A log link that isn't a web address is dropped.
 
+A failed deployment is also a line in the **Needs you** card. The page builds it
+from the rows it already holds, every row and not only the filtered ones, so it
+costs no request and needs no `needsYou` event. The next success replaces the
+failure in `deployments`, and the line goes with it.
+
 The page shows two environments and "and N more"; a failed one is always shown.
 
 ### Advisories filter

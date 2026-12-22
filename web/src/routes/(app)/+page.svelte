@@ -86,7 +86,10 @@
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
-  import { deployedLine } from "#lib/main-branches-deployed.js";
+  import {
+    deployedLine,
+    failedDeployments,
+  } from "#lib/main-branches-deployed.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -301,6 +304,8 @@
     sortMainBranches(withSnapshotRuns(data?.branches ?? []), sort),
   );
   const branches = $derived(withLiveJobs(refreshed, liveLists));
+  // Every row, not the filtered ones: a failure needs you whatever is picked.
+  const failedDeploys = $derived(failedDeployments(branches));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
   const pollingRepos = $derived(
     (dashboardRead.data?.repos ?? []) as Parameters<typeof isPollingOnly>[0][],
@@ -1790,6 +1795,7 @@
     alerts={secretAlerts}
     reports={vulnerabilityReports}
     runners={offlineRunners}
+    deployments={failedDeploys}
     access={accessChanges}
     mirrors={pushMirrors}
     onSync={syncMirrors}
@@ -1888,7 +1894,7 @@
         <p>No repositories are tracked yet.</p>
       </div>
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

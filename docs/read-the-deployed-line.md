@@ -11,6 +11,11 @@ ago, still on v1.12.0". The version after "still on" is what's live. **Open
 run** goes to the deployment's log. The row keeps its status colour, since the
 branch itself didn't fail.
 
+The failure is also listed under **Needs you** above the rows, as "Deployment to
+production failed for demo/gadgets. Still on v1.12.0." with the same
+**Open run** link. It shows whatever filters are set, and it goes away when the
+next deploy to that environment succeeds.
+
 ## Many environments
 
 The line names two environments and counts the rest, as "and 2 more". A failed
