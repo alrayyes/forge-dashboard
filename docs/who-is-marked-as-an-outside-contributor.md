@@ -20,14 +20,14 @@ replaces it when GitHub says this is the author's first contribution.
 
 ## How long it has waited
 
-On GitHub, the mark adds **no reply for N days** once more than a day has
-passed since its author last spoke, counting from when the issue or pull request
-was opened when nobody has commented. It says nothing when you wrote the latest
-comment, when the item is newer than a day, or when the forge doesn't report
-comments. On a pull request, a comment is one in the conversation or on a line
-of code. A review that carries no comment doesn't count as a reply. Without a
-configured account for the forge, it can't tell whether you answered, so the
-wait still shows.
+On GitHub and Forgejo, the mark adds **no reply for N days** once more than a
+day has passed since its author last spoke, counting from when the issue or pull
+request was opened when nobody has commented. It says nothing when you wrote
+the latest comment, when the item is newer than a day, or when the forge
+doesn't report comments. On a pull request, a comment is one in the
+conversation or on a line of code. A review that carries no comment doesn't
+count as a reply. Without a configured account for the forge, it can't tell
+whether you answered, so the wait still shows.
 
 ## Show only these
 
@@ -41,4 +41,11 @@ reason.
 
 Forgejo doesn't say whether this is someone's first contribution, or whether an
 account is a bot. Its rows say **Outside contributor** only, so add your bots'
-account names in Settings to keep them unmarked. It shows no wait either.
+account names in Settings to keep them unmarked.
+
+Forgejo's lists carry only a comment count, so the wait costs extra requests
+there: one `GET` of the newest comment per issue or pull request, at most 10 in
+a refresh, then none until the item changes. Rows not yet read show no wait for
+a refresh or two. A pull request with comments on lines of code, and a draft,
+shows none: Forgejo gives no time for a line comment, and a guess could
+call an answered pull request unanswered.
