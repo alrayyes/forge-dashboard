@@ -352,9 +352,12 @@ never only a colour, then its type, whether it still works, what to do (revoke
 it where it was issued, then close the alert) and an **Open** link to the alert.
 The secret is never shown. Vulnerability reports sent privately to the
 repository come next, each with a **Reported to you** badge and a shield, its
-severity when the reporter gave one, "Waiting for you" and its age. The pill
-says "1 vulnerability report" after any secrets and before the advisories.
-Secrets and reports come from the page's own lists, which the dialog follows
+severity when the reporter gave one, "Waiting for you" and its age. Open
+code scanning alerts follow, each with its severity, its rule, "Code scanning"
+and its age: the server keeps no code, path or message. The pill says "1
+vulnerability report" after any secrets, then "2 code scanning alerts", then the
+advisories. Secrets, reports and code scanning alerts come from the page's own
+lists, which the dialog follows
 while it is open, so a repository with only those makes no advisory read and
 shows no loading or failure text. The advisories list
 them with the worst first (critical, high, medium,

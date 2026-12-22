@@ -178,6 +178,9 @@
     createPushMirrors,
     createSecretAlerts,
     alertPillText,
+    codeAlertsOf,
+    createCodeScanningAlerts,
+    type CodeScanningAlert,
     reportsOf,
     secretsOf,
     createVulnerabilityReports,
@@ -213,6 +216,10 @@
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
   );
+  let codeAlerts = $state.raw<CodeScanningAlert[]>([]);
+  const readCodeAlerts = createCodeScanningAlerts(
+    (alerts) => (codeAlerts = alerts),
+  );
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
@@ -231,6 +238,7 @@
   const readNeedsYou = () => {
     readSecretAlerts();
     readVulnerabilityReports();
+    readCodeAlerts();
     readPushMirrors();
     readOfflineRunners();
     readAccessChanges();
@@ -257,7 +265,8 @@
     const rows = data?.branches ?? [];
     const alerts = secretAlerts;
     const reports = vulnerabilityReports;
-    untrack(() => advisories?.follow(rows, alerts, reports));
+    const scanning = codeAlerts;
+    untrack(() => advisories?.follow(rows, alerts, reports, scanning));
   });
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
@@ -2115,8 +2124,13 @@
               b.forge,
               b.fullName,
             )}
+            {@const scanned = codeAlertsOf(codeAlerts, b.forge, b.fullName)}
             {@const pillText = alertPillText(
-              { secrets: leaked.length, reports: reported.length },
+              {
+                secrets: leaked.length,
+                reports: reported.length,
+                code: scanned.length,
+              },
               adv?.text,
             )}
             {@const model = branchRowModel(b)}
@@ -2233,7 +2247,7 @@
                       </InfoButton>
                     {/if}
                   {/if}
-                  {#if leaked.length > 0 || reported.length > 0}
+                  {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
                     <!-- One pill for the row: the leaked secrets first, then the
                       reports, then the advisories. The words carry it, not the
                       colour. -->
@@ -2252,6 +2266,7 @@
                           advisories: b.advisories,
                           secrets: leaked,
                           reports: reported,
+                          codeAlerts: scanned,
                           opener: e.currentTarget,
                           onClose: leftList.bind(null, e.currentTarget),
                         });
@@ -2287,6 +2302,7 @@
                             warm: advisoriesReadInFlight(b),
                             secrets: leaked,
                             reports: reported,
+                            codeAlerts: scanned,
                             opener: e.currentTarget,
                             onClose: leftList.bind(null, e.currentTarget),
                           });

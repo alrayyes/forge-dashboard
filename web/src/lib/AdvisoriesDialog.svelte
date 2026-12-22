@@ -16,6 +16,9 @@
     // The vulnerabilities reported privately to the repository, after the
     // secrets and before the advisories.
     reports?: VulnerabilityReport[];
+    // The open code scanning alerts, after the reports and before the
+    // advisories.
+    codeAlerts?: CodeScanningAlert[];
     // A read of the list already out, started when the pill was hovered: the
     // dialog waits on it rather than make a second.
     warm?: Promise<AdvisoryRead>;
@@ -36,6 +39,10 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
+  import {
+    type CodeScanningAlert,
+    codeAlertsOf,
+  } from "#lib/features/needs-you/code-scanning-alerts.js";
   import {
     type SecretAlert,
     SECRET_WORKS,
@@ -114,10 +121,13 @@
   // A repository with a leaked secret and no advisories to show: the dialog
   // holds only the secrets the page already has, so it reads nothing.
   const onlySecrets = (row: AdvisoriesTarget | null) =>
-    (row?.secrets?.length ?? 0) + (row?.reports?.length ?? 0) > 0 &&
-    advisoryPill(row?.advisories) === null;
+    (row?.secrets?.length ?? 0) +
+      (row?.reports?.length ?? 0) +
+      (row?.codeAlerts?.length ?? 0) >
+      0 && advisoryPill(row?.advisories) === null;
   const secretsOnly = $derived(onlySecrets(target));
   const reports = $derived(target?.reports ?? []);
+  const codeAlerts = $derived(target?.codeAlerts ?? []);
   const items = $derived(list?.advisories ?? []);
   const counts = $derived(severityCounts(items));
   const shown = $derived(filterBySeverity(items, filter));
@@ -226,6 +236,7 @@
     }[],
     alerts?: readonly SecretAlert[],
     vulnerabilityReports?: readonly VulnerabilityReport[],
+    scanning?: readonly CodeScanningAlert[],
   ) {
     const open = target;
     if (!open) return;
@@ -239,6 +250,11 @@
       const now = reportsOf(vulnerabilityReports, open.forge, open.fullName);
       if (JSON.stringify(now) !== JSON.stringify(open.reports ?? []))
         next = { ...next, reports: now };
+    }
+    if (scanning) {
+      const now = codeAlertsOf(scanning, open.forge, open.fullName);
+      if (JSON.stringify(now) !== JSON.stringify(open.codeAlerts ?? []))
+        next = { ...next, codeAlerts: now };
     }
     const now = rows.find(
       (r) => r.forge === open.forge && r.fullName === open.fullName,
@@ -459,6 +475,9 @@
     {/if}
     {#if !inDetail && reports.length > 0}
       {@render reported(reports)}
+    {/if}
+    {#if !inDetail && codeAlerts.length > 0}
+      {@render scanned(codeAlerts)}
     {/if}
     {#if reportOpen}
       {@render reportDetail(reportOpen)}
@@ -741,6 +760,37 @@
       </div>
     </dl>
   </div>
+{/snippet}
+
+<!-- A finding of the code scanner. Only its rule, severity and age reach the
+     page: the server keeps no code, path or message. -->
+{#snippet scanned(items: CodeScanningAlert[])}
+  <ul class="adv-secrets" aria-label="Code scanning alerts">
+    {#each items as item (item.number)}
+      <li class="adv-secret" data-testid="code-alert-row">
+        {#if item.severity}{@render sev(item.severity)}{/if}
+        <span class="adv-row-main">
+          <span class="adv-row-title">{item.rule}</span>
+          <span class="adv-row-meta">
+            Code scanning. Opened {ago(item.createdAt)}.
+          </span>
+        </span>
+        {#if httpHref(item.url)}
+          <a
+            class="adv-ghost"
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open<span class="sr-only">
+              {" "}the code scanning alert {item.rule} on {forgeName} (opens in a
+              new tab)
+            </span>
+          </a>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 {/snippet}
 
 {#snippet sev(severity: string | undefined)}
