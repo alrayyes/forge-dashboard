@@ -27,7 +27,9 @@ func (c *Client) ReadsMilestones() bool { return true }
 func (c *Client) ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
 	c = c.withContext(ctx)
 	path := fmt.Sprintf("/repos/%s/%s/milestones", owner, name)
-	opt := gitea.ListMilestoneOption{ListOptions: gitea.ListOptions{PageSize: pageLimit}, State: gitea.StateAll}
+	var opt gitea.ListMilestoneOption
+	opt.State = gitea.StateAll
+	opt.PageSize = pageLimit
 	var out []dashboard.RepoMilestone
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)

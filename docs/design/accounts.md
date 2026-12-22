@@ -237,6 +237,7 @@ The endpoint offers these tools:
 | `get_issue_details`               | An issue's description, comments and reactions.                              |
 | `get_release_details`             | A published release's title and notes.                                       |
 | `list_releases`                   | Every published release and pre-release, filtered, sorted and paged.         |
+| `list_milestones`                 | Every milestone, open and closed, with its due date and issue counts.        |
 | `get_pull_request_checks`         | A pull request's individual CI checks.                                       |
 | `get_main_branch_checks`          | The jobs of a default branch's newest pipeline.                              |
 | `get_repository_advisories`       | A GitHub repository's open dependency advisories in full.                    |

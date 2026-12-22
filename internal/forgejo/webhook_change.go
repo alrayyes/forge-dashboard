@@ -190,13 +190,18 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	f := dashboard.Fact{Kind: kind, Forge: c.Forge, Repo: c.Repo, Number: number}
 	p.state(&f)
 	c.Facts = []dashboard.Fact{f}
-	// An issue changing state or milestone moves a milestone's counts, and no
-	// event says a milestone itself changed.
-	c.MilestonesStale = p.Issue != nil && p.PullRequest == nil && p.Comment == nil && p.Review == nil &&
-		slices.Contains(milestoneCountActions, p.Action)
+	c.MilestonesStale = p.movesMilestoneCounts()
 	c.Facts = append(c.Facts, p.statements(f)...)
 
 	return c, true
+}
+
+// movesMilestoneCounts says whether the delivery is an issue changing state or
+// milestone, which moves a milestone's counts. No event says a milestone itself
+// changed.
+func (p *webhookBody) movesMilestoneCounts() bool {
+	return p.Issue != nil && p.PullRequest == nil && p.Comment == nil && p.Review == nil &&
+		slices.Contains(milestoneCountActions, p.Action)
 }
 
 // fork reads a fork delivery, which moves one count of the forked repository.

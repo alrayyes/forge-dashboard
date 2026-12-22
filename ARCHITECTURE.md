@@ -1099,7 +1099,12 @@ and the cost are in
   each repository is read once, and release deliveries keep the list after
   that. A Forgejo repository is also read again after each full catch-up, since
   its Branches row takes the latest release from the same store
-  (`internal/dashboard/release_rows.go`). A further tool is
+  (`internal/dashboard/release_rows.go`). `list_milestones` mirrors
+  `GET /api/v1/milestones` (every milestone, open and closed) the same way:
+  the server keeps the list in SQLite, reads each repository once, applies a
+  GitHub `milestone` delivery with no forge read, and re-reads a repository an
+  issue event marked stale within a minute or two. Forgejo sends no milestone
+  event, so each of its repositories is also read hourly. A further tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST

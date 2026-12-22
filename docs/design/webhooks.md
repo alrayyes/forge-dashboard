@@ -90,7 +90,7 @@ request or a comment but never to that pull request's checks finishing.
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | A pull request opening, closing, or its labels/reviewers changing                               | Pull requests                                      | Pull Request                                                                            |
 | An issue opening or closing                                                                     | Issues                                             | Issue                                                                                   |
-| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: waits for the next poll                                                           |
+| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: an issue event marks the list stale, and the hourly read catches the rest         |
 | A sub-issue being added to or removed from an issue                                             | Sub-issues                                         | none: Forgejo has no sub-issues                                                         |
 | A blocker being added or removed                                                                | Issue dependencies                                 | none: Forgejo's are not read yet                                                        |
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                     |
@@ -140,7 +140,12 @@ takes the release from the delivery, and the Branches row takes its latest
 release from that list. A repository event isn't added there.
 
 Forgejo has no event for editing a milestone. Its events only cover putting
-an issue in one or taking it out, so an edit there shows at the next poll.
+an issue in one or taking it out. The milestones list takes a GitHub milestone
+delivery as it arrives and reads nothing for it. An issue event marks that
+repository's list stale on either forge, and the list is read again within a
+minute or two, which moves the counts. A Forgejo milestone edited, closed or
+deleted with no issue activity near it shows at the full read each Forgejo
+repository gets about every hour.
 
 ## Deliveries that fetch nothing
 

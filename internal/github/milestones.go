@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -61,6 +62,8 @@ type milestonesResponse struct {
 	} `json:"repository"`
 }
 
+var errMilestonesRepoMissing = errors.New("github: repository not found")
+
 // ReadsMilestones says the milestones list can read a repository here.
 func (c *Client) ReadsMilestones() bool { return true }
 
@@ -75,7 +78,7 @@ func (c *Client) ListMilestones(ctx context.Context, owner, name string) ([]dash
 			return nil, asClientError(err)
 		}
 		if resp.Repository == nil {
-			return nil, asClientError(fmt.Errorf("repository %s/%s not found", owner, name))
+			return nil, asClientError(fmt.Errorf("%w: %s/%s", errMilestonesRepoMissing, owner, name))
 		}
 		page := resp.Repository.Milestones
 		for _, m := range page.Nodes {

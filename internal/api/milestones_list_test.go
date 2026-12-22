@@ -1,0 +1,228 @@
+package api_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// milestoneListSource is a forge with one repository holding one finished
+// milestone, whose reads it counts.
+type milestoneListSource struct {
+	releaseListSource
+
+	milestoneReads atomic.Int64
+}
+
+func (s *milestoneListSource) ReadsMilestones() bool { return true }
+
+func (s *milestoneListSource) ListMilestones(context.Context, string, string) ([]dashboard.RepoMilestone, error) {
+	s.milestoneReads.Add(1)
+
+	return []dashboard.RepoMilestone{{
+		Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 1, Title: "v1", Description: "The first.",
+		State: dashboard.MilestoneOpen, DueOn: "2026-12-31", OpenCount: 0, ClosedCount: 3,
+		URL: "https://x/milestone/1", UpdatedAt: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
+	}}, nil
+}
+
+type listedMilestone struct {
+	Forge       string  `json:"forge"`
+	Repo        string  `json:"repo"`
+	Number      int     `json:"number"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	State       string  `json:"state"`
+	DueOn       *string `json:"dueOn"`
+	OpenCount   int     `json:"openCount"`
+	ClosedCount int     `json:"closedCount"`
+}
+
+type listedMilestones struct {
+	Milestones []listedMilestone `json:"milestones"`
+	Filling    bool              `json:"filling"`
+	Forges     []struct {
+		Forge      string     `json:"forge"`
+		Readable   bool       `json:"readable"`
+		LastReadAt *time.Time `json:"lastReadAt"`
+	} `json:"forges"`
+}
+
+func listMilestonesOver(t *testing.T, srvURL string, cookie *http.Cookie, query string) listedMilestones {
+	t.Helper()
+
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones"+query, cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	var list listedMilestones
+	require.NoError(t, json.Unmarshal(got.body, &list))
+
+	return list
+}
+
+func milestoneListServer(t *testing.T) (string, *http.Cookie, *milestoneListSource) {
+	t.Helper()
+
+	source := &milestoneListSource{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, func(d *api.Deps) {
+		d.Service.SetMilestones(d.SettingsStore, time.Hour)
+	})
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	require.Eventually(t, func() bool {
+		return len(listMilestonesOver(t, srvURL, cookie, "").Milestones) == 1
+	}, 10*time.Second, 10*time.Millisecond)
+
+	return srvURL, cookie, source
+}
+
+func milestoneEvent(t *testing.T, srvURL, action, state string) {
+	t.Helper()
+
+	stored, ok := testSettingsStores.Load(srvURL)
+	require.True(t, ok)
+	store, ok := stored.(*settingspkg.Store)
+	require.True(t, ok)
+	token, secret, err := store.EnsureWebhookCredentials(t.Context())
+	require.NoError(t, err)
+	deliverEvent(t, srvURL, token, secret, "milestone",
+		`{"action":"`+action+`","milestone":{"number":2,"title":"v2","description":"The second.","state":"`+state+
+			`","due_on":"2027-01-31T00:00:00Z","html_url":"https://x/milestone/2","updated_at":"2026-12-01T10:00:00Z",`+
+			`"open_issues":4,"closed_issues":9},"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"}}}`)
+}
+
+func milestoneNumbers(l listedMilestones) []int {
+	out := []int{}
+	for _, m := range l.Milestones {
+		out = append(out, m.Number)
+	}
+
+	return out
+}
+
+func TestMilestonesList_ShowsAMilestoneWithNoOpenIssuesAndItsClosedCount(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+
+	list := listMilestonesOver(t, srvURL, cookie, "")
+
+	require.Len(t, list.Milestones, 1)
+	got := list.Milestones[0]
+	assert.Equal(t, 0, got.OpenCount)
+	assert.Equal(t, 3, got.ClosedCount)
+	require.NotNil(t, got.DueOn)
+	assert.Equal(t, "2026-12-31", *got.DueOn)
+	assert.Equal(t, "The first.", got.Description)
+	require.Len(t, list.Forges, 1)
+	assert.True(t, list.Forges[0].Readable)
+	assert.NotNil(t, list.Forges[0].LastReadAt)
+	assert.False(t, list.Filling)
+}
+
+func TestMilestonesList_FollowsDeliveriesWithoutAForgeRead(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, source := milestoneListServer(t)
+
+	milestoneEvent(t, srvURL, "created", "open")
+	created := listMilestonesOver(t, srvURL, cookie, "")
+	milestoneEvent(t, srvURL, "edited", "open")
+	edited := listMilestonesOver(t, srvURL, cookie, "?state=open")
+	milestoneEvent(t, srvURL, "closed", "closed")
+	closed := listMilestonesOver(t, srvURL, cookie, "?state=closed")
+	milestoneEvent(t, srvURL, "deleted", "closed")
+	deleted := listMilestonesOver(t, srvURL, cookie, "")
+
+	assert.Equal(t, []int{1, 2}, milestoneNumbers(created))
+	assert.Equal(t, []int{1, 2}, milestoneNumbers(edited))
+	assert.Equal(t, []int{2}, milestoneNumbers(closed))
+	assert.Equal(t, "closed", closed.Milestones[0].State)
+	assert.Equal(t, []int{1}, milestoneNumbers(deleted))
+	assert.Equal(t, int64(1), source.milestoneReads.Load())
+}
+
+func TestMilestonesList_NarrowsToARepository(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+
+	assert.Len(t, listMilestonesOver(t, srvURL, cookie, "?forge=github&repository=o/r").Milestones, 1)
+	assert.Empty(t, listMilestonesOver(t, srvURL, cookie, "?repository=o/other").Milestones)
+}
+
+func TestMilestonesList_IsFillingWhileATrackedRepositoryIsUnread(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, &milestoneListSource{})
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+
+	require.Eventually(t, func() bool {
+		list := listMilestonesOver(t, srvURL, cookie, "")
+
+		return len(list.Forges) == 1 && list.Filling
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestMilestonesList_LeavesOutARepositoryIgnoredForPullRequests(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+	stored, _ := testSettingsStores.Load(srvURL)
+	require.NoError(t, stored.(*settingspkg.Store).IgnoreRepo(t.Context(), "github", "o/r", true, false))
+
+	assert.Empty(t, listMilestonesOver(t, srvURL, cookie, "").Milestones)
+}
+
+func TestContract_MilestonesListMatchesTheSpec(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+
+	for name, query := range map[string]string{
+		"all":       "",
+		"filtered":  "?forge=github&repository=o/r&state=open",
+		"bad state": "?state=done",
+		"bad forge": "?forge=gitlab",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			req, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones"+query, cookie)
+
+			validateAgainstSpec(t, req, got)
+			if name == "all" || name == "filtered" {
+				assert.Equal(t, http.StatusOK, got.status, string(got.body))
+			} else {
+				assert.Equal(t, http.StatusBadRequest, got.status, string(got.body))
+			}
+		})
+	}
+}
+
+func TestMCP_ListMilestones_AnswersTheSameAsTheHTTPEndpoint(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
+
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_milestones", Arguments: map[string]any{"state": "open"}})
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	got, err := json.Marshal(plainStructured(t, result))
+	require.NoError(t, err)
+	_, want := record(t, http.MethodGet, srvURL+"/api/v1/milestones?state=open", cookie)
+	assert.JSONEq(t, string(want.body), string(got))
+}
