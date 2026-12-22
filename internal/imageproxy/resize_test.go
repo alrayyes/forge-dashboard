@@ -197,19 +197,21 @@ func headerOnlyPNG(w, h uint32) imageproxy.Image {
 
 func TestResize_PixelLimitBoundary(t *testing.T) {
 	t.Parallel()
-	require.Equal(t, 16_000_000, imageproxy.MaxPixels)
+	require.Equal(t, 6_000_000, imageproxy.MaxPixels)
 
-	atLimit, err := imageproxy.Resize(t.Context(), headerOnlyPNG(4000, 4000), 320)
+	atLimit, err := imageproxy.Resize(t.Context(), headerOnlyPNG(3000, 2000), 320)
 	require.NoError(t, err, "exactly MaxPixels is accepted")
 	assert.NotEmpty(t, atLimit.Data)
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(16_000_000, 1), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(6_000_000, 1), 320)
 	require.NoError(t, err, "a wide, short image at the limit is accepted")
 
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(16_000_001, 1), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(6_000_001, 1), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge, "one pixel over is refused")
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(4001, 4000), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(3001, 2000), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge)
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(1, 16_000_001), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(4000, 4000), 320)
+	require.ErrorIs(t, err, imageproxy.ErrTooLarge, "the old 16 million pixel limit no longer passes")
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(1, 6_000_001), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge)
 }
 

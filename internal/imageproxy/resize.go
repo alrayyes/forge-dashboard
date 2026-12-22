@@ -16,9 +16,11 @@ import (
 
 // MaxPixels is the most a source may hold before the proxy refuses to resize
 // it, read from the header before anything is allocated. Decoding costs up to
-// about ten bytes a pixel (a 16-bit PNG measured 232 MB at 24 million pixels),
-// so one resize stays near 160 MB at this limit.
-const MaxPixels = 16_000_000
+// about ten bytes a pixel (a 16-bit PNG measured 232 MB at 24 million pixels).
+// At this limit two resizes of an 8-bit JPEG or PNG add under 100 MiB of heap
+// (BenchmarkResize_TwoConcurrentAtTheCap); a 16-bit PNG, the costliest source,
+// adds about 135 MiB.
+const MaxPixels = 6_000_000
 
 // maxConcurrentResizes bounds how many decodes are in memory at once, below the
 // fetch concurrency, so the worst case is a few hundred megabytes, not the

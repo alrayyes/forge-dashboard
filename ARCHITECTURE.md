@@ -1574,11 +1574,12 @@ can't fire a tracking pixel when the dialog opens.
   `+320` is a 400, as is anything else) scales the image down in-process with
   `golang.org/x/image/draw`, keeping the aspect ratio. It runs after the type
   and size checks, inside the same fetch slot. The pixel count is read from the
-  header first, and a source over 16 million pixels is refused with a 413
+  header first, and a source over 6 million pixels is refused with a 413
   before anything is decoded. Decoding costs up to about ten bytes a pixel (a
-  16-bit PNG measured 232 MB at 24 million pixels), so one resize stays near
-  160 MB, and at most 2 run at once, which holds the worst case near 320 MB
-  however many fetch slots are busy. A request waiting for one of those two
+  16-bit PNG measured 232 MB at 24 million pixels). At most 2 resizes run at
+  once, however many fetch slots are busy, and at the limit two 8-bit JPEG or
+  PNG resizes add under 100 MiB of heap (a 16-bit PNG, the costliest source,
+  about 135 MiB). A request waiting for one of those two
   slots gives up when its own context ends. The original comes back unchanged
   when it is already narrow enough, is a GIF (it may be animated), fails to
   decode (an animated WebP), or would not get smaller. It also comes back
