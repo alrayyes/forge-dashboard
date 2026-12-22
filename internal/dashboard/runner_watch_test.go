@@ -251,6 +251,24 @@ func TestRunnerWatch_AnotherRunnerOnlineMeansARunCanStillBeTaken(t *testing.T) {
 	assert.False(t, got[0].NoRunnerOnline)
 }
 
+func TestRunnerWatch_ARunnerSeenOnlineOnceDoesNotHideTheNextReadFindingNone(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	off := dashboard.Runner{ID: "1", Name: "demo-runner-1"}
+	r.put(off, dashboard.Runner{ID: "2", Name: "demo-runner-2", Online: true})
+	readRunners(w, r)
+	*now = runnerT0.Add(2 * time.Minute)
+	require.False(t, readRunners(w, r)[0].NoRunnerOnline)
+
+	r.put(off)
+	*now = runnerT0.Add(4 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.True(t, got[0].NoRunnerOnline, "the flag is the last read's, never an earlier one's")
+}
+
 func TestRunnerWatch_AnOrganizationRunnerOnlineMeansARunCanStillBeTaken(t *testing.T) {
 	t.Parallel()
 	w, now := newWatch(runnerT0)
