@@ -1,5 +1,15 @@
 # Changelog
 
+## [23.18.0](https://github.com/alrayyes/forge-dashboard/compare/v23.17.0...v23.18.0) (2026-12-22)
+
+
+### Features
+
+* **dashboard:** show a proven GitHub release from its delivery ([#8298](https://github.com/alrayyes/forge-dashboard/issues/8298)) ([a398499](https://github.com/alrayyes/forge-dashboard/commit/a398499c5b2150a5294ac45accabf642432a733d))
+* **forgejo:** compare run deliveries with later reads of the run ([#8299](https://github.com/alrayyes/forge-dashboard/issues/8299)) ([1c4d87d](https://github.com/alrayyes/forge-dashboard/commit/1c4d87dab851b1c1c7719398098f82d87ecba1a9))
+* **forgejo:** show how long an outside contributor has waited ([#8296](https://github.com/alrayyes/forge-dashboard/issues/8296)) ([b49c2de](https://github.com/alrayyes/forge-dashboard/commit/b49c2de264488004c669567384b99c660f4f269a))
+* **web:** draw "N hidden" as a 44px target on a phone ([#8300](https://github.com/alrayyes/forge-dashboard/issues/8300)) ([4cc3246](https://github.com/alrayyes/forge-dashboard/commit/4cc3246f82df3f24797c054745bffddf6c6966a8))
+
 ## [23.17.0](https://github.com/alrayyes/forge-dashboard/compare/v23.16.0...v23.17.0) (2026-12-22)
 
 
