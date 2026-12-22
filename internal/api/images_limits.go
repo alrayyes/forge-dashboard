@@ -104,7 +104,10 @@ func newImageLimits(deps Deps) *imageLimits {
 		ttl = defaultImageCacheTTL
 	}
 
-	return &imageLimits{slots: make(chan struct{}, n), wait: wait, ttl: ttl, items: map[imageKey]cachedImage{}}
+	l := &imageLimits{slots: make(chan struct{}, n), wait: wait, ttl: ttl, items: map[imageKey]cachedImage{}}
+	deps.memory.Add(l)
+
+	return l
 }
 
 // acquire waits for a fetch slot, at most the queue wait. It reports false when

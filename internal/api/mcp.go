@@ -191,6 +191,8 @@ func addStoreTools(server *mcp.Server, deps Deps) {
 		return nil, body, err
 	})
 
+	addMemoryStatsTool(server, deps)
+
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_webhook_fact_stats",
 		Description: "Report how often reads of the forges agreed and differed with what " +
@@ -478,5 +480,20 @@ func addMergeStateTool(server *mcp.Server, deps Deps) {
 		}
 
 		return nil, facts, nil
+	})
+}
+
+// addMemoryStatsTool registers get_memory_stats, the MCP twin of GET /api/v1/stats/memory.
+func addMemoryStatsTool(server *mcp.Server, deps Deps) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_memory_stats",
+		Description: "Report the server's memory: live heap, heap objects, GC cycles, the last GC " +
+			"pause, the soft limit and the gap between the heap in use and the live heap, plus " +
+			"the large in-memory stores (snapshot, check data, event buffer, job logs, images " +
+			"and others) with entry counts and bytes, biggest first. Owner sizes are " +
+			"estimates unless marked exact. Read-only, served from memory, and it costs no " +
+			"forge budget.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, memoryStatsResponse, error) {
+		return nil, resolveMemoryStats(deps), nil
 	})
 }
