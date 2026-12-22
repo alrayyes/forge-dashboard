@@ -1024,6 +1024,7 @@ func openDatabase() (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
+	dbdsn.Configure(db)
 
 	return db, nil
 }
