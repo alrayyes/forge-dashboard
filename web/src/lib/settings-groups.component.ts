@@ -21,6 +21,12 @@ const GROUPS = [
     absent: ['GitHub', 'Webhooks'],
   },
   {
+    id: 'notifications',
+    label: 'Notifications',
+    cards: ['Notifications'],
+    absent: ['GitHub', 'Appearance'],
+  },
+  {
     id: 'connections',
     label: 'Connections',
     cards: ['GitHub', 'Forgejo'],
