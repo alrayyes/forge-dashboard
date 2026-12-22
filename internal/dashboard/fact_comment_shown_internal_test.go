@@ -181,7 +181,7 @@ func TestKeepShownComments_IgnoresOneADayOld(t *testing.T) {
 	b, _ := trustedComment(factBoard(), commented(FactComment, thenUnix))
 	prs := []PullRequest{{Forge: ForgeGitHub, Repo: "o/a", Number: 1}}
 
-	b.keepShownComments(prs, 8, applyNow.Add(pendingLife))
+	b.keepShownComments(prs, nil, 8, applyNow.Add(pendingLife))
 
 	assert.Nil(t, prs[0].LastCommentAt)
 }

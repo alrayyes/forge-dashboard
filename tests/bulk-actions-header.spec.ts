@@ -558,6 +558,34 @@ for (const width of [768, 820]) {
   });
 }
 
+// On a phone every control in the header is a 44px target (#5896), "N hidden"
+// among them. It stays the 30px control it is from 761px up, and axe is clean
+// at each width with the hidden list closed and then open.
+for (const [width, min] of [
+  [390, 44],
+  [768, 30],
+  [1280, 30],
+] as const) {
+  test(`"N hidden" is ${min}px tall or more and axe is clean at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/pull-requests.html', [pr(1), pr(2)], undefined, 2);
+    const toggle = page.locator('#hidden-prs-toggle');
+    await expect(toggle).toBeVisible();
+    const size = await toggle.boundingBox();
+    expect(size?.height ?? 0).toBeGreaterThanOrEqual(min);
+    if (width > 760) expect(size?.height ?? 0).toBeLessThan(44);
+    for (const state of ['closed', 'open']) {
+      if (state === 'open') await toggle.click();
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+    }
+  });
+}
+
 // A divider stands between the page's actions and the live control (#5896),
 // and only while an action is drawn: with none there is nothing to divide. A
 // phone stacks the buttons, so no line hangs there.
