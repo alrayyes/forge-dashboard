@@ -21,6 +21,9 @@ type accessSource struct {
 	read  dashboard.RepoAccess
 	err   error
 	reads int
+
+	down  bool          // the forge answers its fetch as unreachable
+	block chan struct{} // when set, a read waits for it to close
 }
 
 func (s *accessSource) Forge() dashboard.Forge { return s.forge }
@@ -30,15 +33,21 @@ func (s *accessSource) Fetch(context.Context) dashboard.Result {
 	defer s.mu.Unlock()
 
 	return dashboard.Result{
-		Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: true},
+		Health: dashboard.ForgeHealth{Forge: s.forge, Reachable: !s.down},
 		Repos:  []dashboard.Repo{{Forge: s.forge, FullName: "o/r", URL: "https://git.example/o/r", Visibility: s.vis}},
 	}
 }
 
 func (s *accessSource) ReadRepoAccess(_ context.Context, owner, name string) (dashboard.RepoAccess, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.reads++
+	block := s.block
+	s.mu.Unlock()
+	if block != nil {
+		<-block
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if owner != "o" || name != "r" {
 		return dashboard.RepoAccess{}, errors.New("asked for the wrong repository")
 	}
@@ -341,4 +350,35 @@ func TestAccessWatch_OnlyForgejoIsPolled(t *testing.T) {
 
 	assert.Zero(t, src.readCount(), "GitHub sends events instead")
 	assert.Zero(t, store.saves)
+}
+
+func TestAccessWatch_AForgeThatIsNotServingIsNotRead(t *testing.T) {
+	t.Parallel()
+	src := &accessSource{forge: dashboard.ForgeForgejo, vis: dashboard.VisibilityPrivate, down: true}
+	store := &memAccessWatch{}
+	clock := accessNow
+
+	watched(t, src, store, &clock)
+
+	assert.Zero(t, src.readCount(), "a forge that can't answer is left alone")
+	assert.Zero(t, store.saves)
+}
+
+func TestAccessWatch_APassStillRunningIsNotStartedAgain(t *testing.T) {
+	t.Parallel()
+	src := &accessSource{forge: dashboard.ForgeForgejo, vis: dashboard.VisibilityPrivate, block: make(chan struct{})}
+	store := &memAccessWatch{}
+	clock := accessNow
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithAccessWatch(store), dashboard.WithClock(func() time.Time { return clock }))
+	agg.Refresh(t.Context())
+	require.Eventually(t, func() bool { return src.readCount() == 1 }, 5*time.Second, 5*time.Millisecond)
+
+	clock = clock.Add(2 * time.Hour)
+	agg.Refresh(t.Context())
+	assert.Equal(t, 1, src.readCount(), "one pass at a time, even once the hour is up")
+
+	close(src.block)
+	agg.WaitAccessWatch()
+	assert.Equal(t, 1, src.readCount())
 }
