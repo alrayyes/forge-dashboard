@@ -111,7 +111,11 @@ describe('the filter cookie round trip', () => {
       },
       pr: { autoMerge: 'off' },
       // Off is an empty string, and must not fall back to the default of on.
-      issue: { hideDependencyDashboard: '', hideTitleRegex: '^zzz' },
+      issue: {
+        hideDependencyDashboard: '',
+        hideTitleRegex: '^zzz',
+        blocked: 'can-start',
+      },
       view: { sort: 'created', drafts: '1' },
       branches: {},
     };

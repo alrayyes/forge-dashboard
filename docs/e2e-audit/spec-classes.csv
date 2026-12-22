@@ -235,7 +235,7 @@ pick-row-mouse.spec.ts,57.798,1,1,A,,0.0
 pill-groups-combine.spec.ts,6.527,5,2,C,,3.9
 pill-prefetch.spec.ts,4.35,9,8,A,web/src/lib/pill-prefetch.test.ts,0.5
 pill-titles.spec.ts,3.227,8,4,A,,1.6
-pills-axe.spec.ts,15.727,4,4,A,,0.0
+pills-axe.spec.ts,15.727,5,5,A,,0.0
 pipeline-check-states.spec.ts,7.193,9,5,A,,3.2
 pipeline-controls-follow-row.spec.ts,7.774,4,2,A,,3.9
 pipeline-kept-checks.spec.ts,3.722,4,1,C,web/src/lib/pipeline-kept.test.ts,2.8

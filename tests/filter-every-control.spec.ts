@@ -168,6 +168,10 @@ const ISSUES = Array.from({ length: 32 }, (_, i) => ({
   ],
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
+  // Row 1 survives the combined narrowing, so the Blocked choice is offered.
+  ...(i === 1
+    ? { blockedBy: { open: 1, blockers: [{ repo: 'acme/infra', number: 99 }] } }
+    : {}),
 }));
 
 // The result bar's count line shows a number once the first snapshot is drawn, even when
@@ -363,6 +367,20 @@ function combined(board: Board): Control[] {
       set: (page) => page.locator('#issue-hide-title-regex').fill('^zzz'),
       show: (page) =>
         expect(page.locator('#issue-hide-title-regex')).toHaveValue('^zzz'),
+    },
+    {
+      name: 'Blocked',
+      stored: [{ group: 'issue', key: 'blocked', value: 'blocked' }],
+      set: (page) =>
+        page
+          .locator('.blocked-group:not(.sheet-only) [data-blocked="blocked"]')
+          .click(),
+      show: (page) =>
+        expect(
+          page.locator(
+            '.blocked-group:not(.sheet-only) [data-blocked="blocked"]',
+          ),
+        ).toHaveAttribute('aria-pressed', 'true'),
     },
   ];
   // The title goes first: the picks after it can leave one row, and the box
