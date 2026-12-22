@@ -35,6 +35,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/memlimit"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/osv"
+	"github.com/alrayyes/forge-dashboard/internal/push"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -433,7 +434,8 @@ func run() error {
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetHeldRefreshRecorder(heldRefreshEvents{serverEvents})
-	service.SetBranchStatusRecorder(branchStatusEvents{serverEvents})
+	pushService := push.NewService(settingsStore, push.WebPush{Subject: envOr("RP_ORIGIN", "http://localhost:8080")}, push.GenerateVAPID)
+	service.SetBranchStatusRecorder(newBranchStatusNotify(branchStatusEvents{serverEvents}, pushService))
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()
@@ -452,6 +454,7 @@ func run() error {
 	var drain api.Drain
 	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
+		Push:           pushService,
 		Drain:          &drain,
 		Version:        version,
 		AuthService:    authService,

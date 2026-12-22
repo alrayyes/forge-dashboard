@@ -54,6 +54,9 @@ const (
 	// FactVulnerabilityReport is a privately reported vulnerability that was
 	// reported or published. Like FactSecretAlert, no row holds one.
 	FactVulnerabilityReport FactKind = "vulnerabilityReport"
+	// FactCodeScanningAlert is a code scanning alert that changed. Like
+	// FactSecretAlert, no row holds one.
+	FactCodeScanningAlert FactKind = "codeScanningAlert"
 	// FactAccessChange is a deploy key or collaborator added, or a repository
 	// made public, or one of those undone. The board holds no row for it: the
 	// settings store keeps the list, and the fact tells whoever is watching.

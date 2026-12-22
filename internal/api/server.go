@@ -17,7 +17,9 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
+	"github.com/alrayyes/forge-dashboard/internal/memstats"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	"github.com/alrayyes/forge-dashboard/internal/push"
 	"github.com/alrayyes/forge-dashboard/internal/ratelimit"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
@@ -106,6 +108,9 @@ type Deps struct {
 	skipped *skippedAvatars
 	// degraded records the parts a dashboard answer went without.
 	degraded *degradedEvents
+	// memory is what the memory stats ask, set by NewMux; the stores built
+	// after it add themselves.
+	memory *memstats.Registry
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
@@ -156,6 +161,10 @@ type Deps struct {
 	MirrorSyncWait time.Duration
 	// BuildSources makes the forge sources from the saved Credentials.
 	BuildSources func(c settings.Credentials) []dashboard.Source
+
+	// Push sends the notifications of #8043 and keeps their devices. Nil
+	// answers the notification routes 503.
+	Push *push.Service
 
 	// PublicOrigin is this instance's own externally-reachable origin
 	// (RP_ORIGIN — the same value WebAuthn's relying-party config
@@ -351,6 +360,8 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
+	deps.memory = memorySources(deps)
+	deps.memory.Add(deps.jobLogs)
 	deps.installationsPending = &atomic.Bool{}
 	if deps.MergesInFlight == nil {
 		deps.MergesInFlight = &dashboard.MergesInFlight{}
@@ -383,6 +394,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.
 	mux.Handle("GET /api/v1/vulnerability-reports", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleVulnerabilityReports(deps))))
+	// A session only: an API token or MCP never sees a code scanning alert.
+	mux.Handle("GET /api/v1/code-scanning-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleCodeScanningAlerts(deps))))
 	// A session only, and a read of the forge on each call (at most one a minute
 	// per repository).
 	mux.Handle("GET /api/v1/offline-runners", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleOfflineRunners(deps))))
@@ -403,9 +416,11 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/images", auth.RequireAuth(deps.AuthStore)(handleImage(deps)))
 	mux.Handle("GET /api/v1/stats/forge-api", auth.RequireAuth(deps.AuthStore)(handleForgeAPIStats(deps)))
 	mux.Handle("GET /api/v1/stats/webhook-facts", auth.RequireAuth(deps.AuthStore)(handleWebhookFactStats(deps)))
+	mux.Handle("GET /api/v1/stats/memory", auth.RequireAuth(deps.AuthStore)(handleMemoryStats(deps)))
 	mux.Handle(serverEventsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEvents(deps)))
 	mux.Handle(serverEventFacetsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEventFacets(deps)))
 	watches := newCheckWatches()
+	deps.memory.Add(watches)
 	mux.Handle("GET /api/v1/dashboard/stream", auth.RequireAuth(deps.AuthStore)(handleDashboardStream(deps, watches)))
 	mux.Handle("POST "+streamWatchPath, auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))
 	mux.Handle("POST /api/v1/presence", auth.RequireSession(deps.AuthStore)(handleDashboardPresence(deps)))
@@ -442,6 +457,11 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("PUT /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsPut(deps)))
 	mux.Handle("GET /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemeGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemePut(deps.SettingsStore)))
+	mux.Handle("GET /api/v1/settings/notifications", auth.RequireSession(deps.AuthStore)(handleNotificationsGet(deps)))
+	mux.Handle("PUT /api/v1/settings/notifications", auth.RequireSession(deps.AuthStore)(handleNotificationsPut(deps)))
+	mux.Handle("PUT /api/v1/settings/notifications/subscription", auth.RequireSession(deps.AuthStore)(handleNotificationSubscriptionPut(deps)))
+	mux.Handle("DELETE /api/v1/settings/notifications/subscription", auth.RequireSession(deps.AuthStore)(handleNotificationSubscriptionDelete(deps)))
+	mux.Handle("POST /api/v1/settings/notifications/test", auth.RequireSession(deps.AuthStore)(handleNotificationTest(deps)))
 	mux.Handle("GET /api/v1/settings/timezone", auth.RequireAuth(deps.AuthStore)(handleTimezoneGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/timezone", auth.RequireAuth(deps.AuthStore)(handleTimezonePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStateGet(deps.SettingsStore)))

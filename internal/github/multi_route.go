@@ -132,6 +132,17 @@ func (m *Multi) ReadVulnerabilityReports(ctx context.Context, owner, name string
 	return t.ReadVulnerabilityReports(ctx, owner, name)
 }
 
+// ReadCodeScanningAlerts implements dashboard.CodeScanningAlertReader with the
+// repository's installation.
+func (m *Multi) ReadCodeScanningAlerts(ctx context.Context, owner, name string) ([]dashboard.CodeScanningAlert, error) {
+	t, err := routeTo[dashboard.CodeScanningAlertReader](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ReadCodeScanningAlerts(ctx, owner, name)
+}
+
 // ReadRunners implements dashboard.RunnerReader with the repository's
 // installation.
 func (m *Multi) ReadRunners(ctx context.Context, owner, name string) ([]dashboard.Runner, error) {

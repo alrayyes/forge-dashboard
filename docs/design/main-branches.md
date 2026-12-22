@@ -137,6 +137,17 @@ reported or published, so a report that is accepted or closed leaves the list
 when the answer expires, within 15 minutes, or on a refresh. It is no longer in
 `triage`, so its new state is never shown.
 
+Code scanning alerts follow the same shape through
+`GET /api/v1/code-scanning-alerts`: session only, `no-store`, no MCP tool or SDK
+method, and the same `needsYou` event. The server lists each repository's open
+alerts and keeps the number, rule, severity, time and link. It never reads the
+code, the path or the message of a finding. A rule with no security severity
+counts as high for an error, medium for a warning and low for a note. A
+`code_scanning_alert` delivery drops that repository's answer. A repository
+where code scanning isn't set up, or where the `security_events` permission
+isn't accepted, has no alerts. Nothing draws these yet: the Security alerts
+dialog reads them in a later change.
+
 Push mirrors follow the same shape for Forgejo through `GET /api/v1/push-mirrors`:
 session only, `no-store`, no MCP tool or SDK method. Forgejo sends no
 webhook for a failing mirror, so no `needsYou` event is sent for it: the page

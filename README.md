@@ -167,7 +167,8 @@ pull request state, so the app needs the server to be reachable.
 - **256 MiB of memory** for the container (`--memory=256m`). A 64 MiB limit can
   be too little for an instance tracking many repos. See
   [Memory](docs/running.md#memory) for why this is a recommendation and how to
-  measure your own peak.
+  measure your own peak, and `GET /api/v1/stats/memory` to see what the
+  process holds.
 - **A passkey-capable browser** to sign in at all — any current Chrome,
   Safari, Firefox or Edge; a phone counts too. Nothing else to install.
 - **Somewhere writable for the database** (`DB_PATH`, default
@@ -195,6 +196,10 @@ Read-only`**, a vulnerability someone reported to you privately and that
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: code scanning alerts.** With **`Code scanning alerts:
+  Read-only`**, the server can read a repository's open code scanning alerts.
+  It keeps the rule, severity and link, never the code or the message. The
+  Branches page doesn't draw them yet.
 - **Optional: failing push mirrors.** A Forgejo repository whose push mirror
   fails shows under **Needs you** with the mirror's host, the reason and how
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to
