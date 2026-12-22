@@ -92,6 +92,7 @@ func branchSourceOf(ctx context.Context) string {
 type branchStatusNews struct {
 	changes  []BranchStatusChange
 	discards []BranchStatusDiscard
+	requests []ReviewRequest
 }
 
 // noteBranchOutcomes works out, under a.mu, what the log should hear of a read
@@ -160,5 +161,8 @@ func (a *Aggregator) sayBranchStatus(ctx context.Context, news branchStatusNews)
 	}
 	for _, d := range news.discards {
 		a.branchStatus.to.RecordBranchStatusDiscard(ctx, d)
+	}
+	for _, r := range news.requests {
+		a.reviewRequests.RecordReviewRequest(ctx, r)
 	}
 }

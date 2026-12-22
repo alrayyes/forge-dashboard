@@ -122,6 +122,8 @@ type Service struct {
 	heldRefreshes HeldRefreshRecorder
 	// branchStatus is nil until SetBranchStatusRecorder is called.
 	branchStatus BranchStatusRecorder
+	// reviewRequests is nil until SetReviewRequestRecorder is called.
+	reviewRequests ReviewRequestRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
 	automationWrites AutomationWriteRecorder
 	// scheduled follows the merges forges hold, across every Aggregator.
@@ -243,6 +245,15 @@ func (s *Service) SetBranchStatusRecorder(r BranchStatusRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.branchStatus = r
+}
+
+// SetReviewRequestRecorder makes every Aggregator this Service builds from here
+// on hand r each reviewer newly asked on a pull request (#8043). Call once,
+// before the first Ensure.
+func (s *Service) SetReviewRequestRecorder(r ReviewRequestRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reviewRequests = r
 }
 
 // SetScheduledMergeRecorder makes the Service hand r each change to a merge a
@@ -592,6 +603,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	// A nil recorder leaves the option a no-op.
 	opts = append(opts, WithBranchStatusRecorder(s.branchStatus))
+	if s.reviewRequests != nil {
+		opts = append(opts, WithReviewRequestRecorder(s.reviewRequests))
+	}
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}

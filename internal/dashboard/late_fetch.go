@@ -205,6 +205,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	// Handed back, not said here: the recorder writes to storage, which mu
 	// must not wait for.
 	news = a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at)
+	a.noteReviewRequests(&news, previous, next.snap, at)
 	a.board = next
 	a.recordComparisons(eff.compared)
 	a.recordFailedRefresh(ctx, sr, forge, next.snap)
