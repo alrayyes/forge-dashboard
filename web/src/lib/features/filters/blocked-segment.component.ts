@@ -28,8 +28,13 @@ test('is a labelled group of three buttons, Any pressed', () => {
   const { group, buttons } = draw();
 
   expect(group.getAttribute('role')).toBe('group');
-  expect(group.getAttribute('aria-label')).toBe('Blocked');
-  expect(group.classList.contains('segment')).toBe(true);
+  expect(group.classList.contains('filter-group')).toBe(true);
+  expect(group.classList.contains('segment')).toBe(false);
+  expect(group.querySelector('.am-label')).toBeNull();
+  const label = document.getElementById(
+    group.getAttribute('aria-labelledby') ?? '',
+  );
+  expect(label?.textContent?.trim()).toBe('Blocked');
   expect(buttons().map((b) => b.dataset.blocked)).toEqual([
     'any',
     'can-start',
@@ -59,4 +64,11 @@ test('another page than Issues draws nothing', () => {
   mounted.push(mount(BlockedSegment, { target: el, props: { issues: false } }));
   flushSync();
   expect(el.querySelector('.blocked-group')).toBeNull();
+});
+
+test('the bar and the sheet copies get distinct label ids', () => {
+  const bar = draw().group.getAttribute('aria-labelledby');
+  const sheet = draw({ sheet: true }).group.getAttribute('aria-labelledby');
+  expect(bar).not.toBeNull();
+  expect(sheet).not.toBe(bar);
 });
