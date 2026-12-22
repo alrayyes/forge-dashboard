@@ -10,6 +10,14 @@ type Row = Pick<MainBranch, 'forge' | 'fullName' | 'status' | 'queuedOnly'> & {
   commit?: { committedAt?: string | null } | null;
 };
 
+// A timestamp as an instant. Times with different UTC offsets sort by text in
+// the wrong order, so they are compared as instants. A value that is not a date
+// sorts last.
+const instant = (iso: string) => {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+};
+
 const sameRepo = (row: Row, runner: OfflineRunner) =>
   row.forge === runner.forge && row.fullName === runner.fullName;
 
@@ -21,7 +29,7 @@ export function runnerHolding(
   if (row.status !== 'running' || row.queuedOnly !== true) return undefined;
   return runners
     .filter((r) => r.noRunnerOnline && sameRepo(row, r))
-    .sort((a, b) => a.offlineSince.localeCompare(b.offlineSince))[0];
+    .sort((a, b) => instant(a.offlineSince) - instant(b.offlineSince))[0];
 }
 
 export const isWaitingForRunner = (
@@ -42,7 +50,7 @@ export function waitingRunCount(
 // than the commit it is for has existed: the later of the two.
 export function waitingSince(row: Row, runner: OfflineRunner): string {
   const committed = row.commit?.committedAt;
-  return committed && committed > runner.offlineSince
+  return committed && Date.parse(committed) > Date.parse(runner.offlineSince)
     ? committed
     : runner.offlineSince;
 }
