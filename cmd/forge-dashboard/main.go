@@ -437,6 +437,7 @@ func run() error {
 	service.SetHeldRefreshRecorder(heldRefreshEvents{serverEvents})
 	pushService := push.NewService(settingsStore, push.WebPush{Subject: envOr("RP_ORIGIN", "http://localhost:8080")}, push.GenerateVAPID)
 	service.SetBranchStatusRecorder(newBranchStatusNotify(branchStatusEvents{serverEvents}, pushService))
+	service.SetReviewRequestRecorder(newReviewRequestNotify(pushService))
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()
@@ -497,6 +498,10 @@ func run() error {
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
 	deps.ForgejoOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	deps.GitHubOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
+	// Read at the time of each request, so a login saved later is seen.
+	pushService.SetOwnLogins(func(ctx context.Context, forge dashboard.Forge) string {
+		return api.OwnLogin(ctx, deps, forge)
+	})
 	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
