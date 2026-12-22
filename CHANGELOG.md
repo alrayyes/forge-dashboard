@@ -1,5 +1,13 @@
 # Changelog
 
+## [23.14.0](https://github.com/alrayyes/forge-dashboard/compare/v23.13.1...v23.14.0) (2026-12-22)
+
+
+### Features
+
+* show the runs an offline runner holds up ([#8263](https://github.com/alrayyes/forge-dashboard/issues/8263)) ([ae096b8](https://github.com/alrayyes/forge-dashboard/commit/ae096b8d49011ba84dcf37d7219e4bd683f73d08))
+* **web:** open a vulnerability report's own page ([#8267](https://github.com/alrayyes/forge-dashboard/issues/8267)) ([1ed02ae](https://github.com/alrayyes/forge-dashboard/commit/1ed02ae60ab9e92ad505547945119eb539dee896))
+
 ## [23.13.1](https://github.com/alrayyes/forge-dashboard/compare/v23.13.0...v23.13.1) (2026-12-22)
 
 
