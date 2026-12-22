@@ -17,6 +17,11 @@ pipeline dialog says the same under its pill.
 
 The dashboard can't tell which runner a run needs. A repository with any runner
 online says nothing of the kind, even if the run needs the one that is offline.
+An online runner of the organization that owns the repository counts too. Where
+the organization's runners can't be listed, the line says nothing about runners
+being offline for the whole repository rather than guess. Only the repository's
+own runners and those of its organization are read, never a person's or the
+whole instance's.
 
 ## What it needs
 
@@ -27,5 +32,6 @@ permission, which the App already asks for. On Forgejo only the repository's
 owner may list runners.
 
 A disabled Forgejo runner counts as offline. Runners that remove themselves
-after one job never appear, nor do runners of an organization or the whole
-instance. The dashboard never asks for a runner registration token.
+after one job never appear. An organization's offline runners aren't named,
+since they may belong to another repository, and runners of the whole instance
+aren't read at all. The dashboard never asks for a runner registration token.

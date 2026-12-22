@@ -18,12 +18,18 @@ type scriptedRunners struct {
 	set   map[string][]dashboard.Runner
 	err   error
 	calls int
+	// orgUnknown makes a read answer its runners with the error a reader gives
+	// where it could not list the organization's.
+	orgUnknown bool
 }
 
 func (s *scriptedRunners) ReadRunners(_ context.Context, owner, name string) ([]dashboard.Runner, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls++
+	if s.orgUnknown {
+		return s.set[owner+"/"+name], dashboard.ErrOrgRunnersUnknown
+	}
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -243,4 +249,68 @@ func TestRunnerWatch_AnotherRunnerOnlineMeansARunCanStillBeTaken(t *testing.T) {
 
 	require.Len(t, got, 1)
 	assert.False(t, got[0].NoRunnerOnline)
+}
+
+func TestRunnerWatch_ARunnerSeenOnlineOnceDoesNotHideTheNextReadFindingNone(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	off := dashboard.Runner{ID: "1", Name: "demo-runner-1"}
+	r.put(off, dashboard.Runner{ID: "2", Name: "demo-runner-2", Online: true})
+	readRunners(w, r)
+	*now = runnerT0.Add(2 * time.Minute)
+	require.False(t, readRunners(w, r)[0].NoRunnerOnline)
+
+	r.put(off)
+	*now = runnerT0.Add(4 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.True(t, got[0].NoRunnerOnline, "the flag is the last read's, never an earlier one's")
+}
+
+func TestRunnerWatch_AnOrganizationRunnerOnlineMeansARunCanStillBeTaken(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{}
+	r.put(dashboard.Runner{ID: "1", Name: "demo-runner-1"}, dashboard.Runner{ID: "9", Name: "org-runner", Online: true})
+	readRunners(w, r)
+
+	*now = runnerT0.Add(2 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.Equal(t, "demo-runner-1", got[0].Name, "only the repository's own offline runner is named")
+	assert.False(t, got[0].NoRunnerOnline)
+}
+
+func TestRunnerWatch_SaysNothingOfRunnersWhereTheOrganizationsCannotBeListed(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{orgUnknown: true}
+	r.put(dashboard.Runner{ID: "1", Name: "demo-runner-1"})
+	readRunners(w, r)
+
+	*now = runnerT0.Add(2 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1, "the repository's own offline runner is still named")
+	assert.False(t, got[0].NoRunnerOnline, "no guess that nothing else could take a run")
+}
+
+func TestRunnerWatch_AnOrganizationListedAgainStopsBeingUnknown(t *testing.T) {
+	t.Parallel()
+	w, now := newWatch(runnerT0)
+	r := &scriptedRunners{orgUnknown: true}
+	r.put(dashboard.Runner{ID: "1", Name: "demo-runner-1"})
+	readRunners(w, r)
+	*now = runnerT0.Add(2 * time.Minute)
+	readRunners(w, r)
+
+	r.orgUnknown = false
+	*now = runnerT0.Add(4 * time.Minute)
+	got := readRunners(w, r)
+
+	require.Len(t, got, 1)
+	assert.True(t, got[0].NoRunnerOnline)
 }
