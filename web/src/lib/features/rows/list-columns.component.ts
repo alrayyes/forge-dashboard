@@ -74,10 +74,14 @@ interface Spec {
   labels?: typeof LABELS;
   ci?: 'success' | 'pending' | 'failure';
   counts?: Counts;
-  comments?: boolean;
+  comments?: boolean | 'count';
   conflicting?: boolean;
   actions?: 'merge' | 'none' | 'close' | 'update' | 'dependabot' | 'renovate';
   wait?: 'armed' | 'offered';
+  /** The row draws the Auto-update switch (#7714). */
+  autoUpdate?: boolean;
+  /** Merge alone in the bar: the board adds no Close beside it. */
+  bare?: boolean;
   release?: boolean;
   fields?: RowFields;
 }
@@ -180,6 +184,12 @@ function actionOffers(
   };
 }
 
+// A count alone makes a short pill, open threads a wide one.
+function reviewItem(comments: Spec['comments']) {
+  if (comments === 'count') return { reviewComments: 3, unresolvedThreads: 0 };
+  return comments ? COMMENTS : { reviewComments: 0 };
+}
+
 function pr(number: number, title: string, spec: Spec = {}): One {
   const {
     ci = 'success',
@@ -216,6 +226,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
     conflict: spec.conflicting ? { confirmed: true } : {},
     earlier: '',
   };
+  if (spec.bare || spec.autoUpdate) built.actions = [];
   return {
     kind: 'row',
     row: {
@@ -232,6 +243,7 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       queue: null,
       mergeAction: null,
       autoMerge: null,
+      autoUpdate: null,
       close: null,
       renovate: null,
       renovateFix: null,
@@ -253,12 +265,15 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       },
       merge,
       review: {
-        item: spec.comments ? COMMENTS : { reviewComments: 0 },
+        item: reviewItem(spec.comments),
         triggerId: `review-pill-${number}`,
         onOpen: () => {},
       },
       onOpen: () => {},
       onOpenLinked: () => {},
+      ...(spec.autoUpdate
+        ? { autoUpdate: { on: false, title: 'Auto-update', press: () => {} } }
+        : {}),
       ...offers,
     },
     built: { wait: null, leading: [], fix: null, ...built } as Built,
@@ -732,5 +747,71 @@ for (const width of [1200, 1280, 1920]) {
       list.querySelector<HTMLElement>('.activity')?.getBoundingClientRect()
         .width,
     ).toBeCloseTo(138, 0);
+  });
+}
+
+// A running row with a live Merge draws the Auto-update switch in the left
+// slot, where Auto-merge sits on other running rows (#7714). Merge keeps its x
+// and width, no row is taller, and nothing overflows or overlaps.
+const MERGE_ROWS = [
+  pr(90, 'Ready with Merge', { bare: true }),
+  pr(91, 'Running with Merge', { ci: 'pending', bare: true }),
+  pr(92, 'Running with Merge and Auto-update', {
+    ci: 'pending',
+    autoUpdate: true,
+  }),
+  pr(93, 'Running with Merge and a comment count', {
+    ci: 'pending',
+    autoUpdate: true,
+    comments: 'count',
+  }),
+  pr(94, 'Running with Merge and a comment count, no switch', {
+    ci: 'pending',
+    bare: true,
+    comments: 'count',
+  }),
+];
+
+for (const width of [1280, 768, 390]) {
+  test(`Auto-update beside Merge, ${width}px: Merge keeps its place, no row grows`, async () => {
+    const list = await open(width, MERGE_ROWS);
+    const rows = [...list.querySelectorAll<HTMLElement>('.row')];
+    const mergeOf = (row: HTMLElement) => {
+      const found = [...row.querySelectorAll('.row-action-bar button')].find(
+        (b) => b.textContent?.trim() === 'Merge',
+      );
+      if (!found) throw new Error('the row has no Merge');
+      return found.getBoundingClientRect();
+    };
+    const base = mergeOf(rows[0]);
+    for (const row of rows.slice(1)) {
+      const box = mergeOf(row);
+      expect(Math.abs(box.left - base.left)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(box.width - base.width)).toBeLessThanOrEqual(0.5);
+    }
+    // Only the rows with the offer draw the switch, left of Merge on its line.
+    const switchOf = (row: HTMLElement) =>
+      row.querySelector('.row-action-bar [role="switch"]');
+    expect(switchOf(rows[0])).toBeNull();
+    expect(switchOf(rows[1])).toBeNull();
+    expect(switchOf(rows[4])).toBeNull();
+    for (const row of [rows[2], rows[3]]) {
+      const toggle = switchOf(row)?.getBoundingClientRect();
+      expect(toggle, 'the switch is drawn').toBeDefined();
+      const box = mergeOf(row);
+      expect(
+        toggle?.right,
+        `row ${rows.indexOf(row)} at ${width}: switch ${toggle?.left}-${toggle?.right}, merge ${box.left}-${box.right}`,
+      ).toBeLessThanOrEqual(box.left + 0.5);
+      expect(Math.abs((toggle?.top ?? 0) - box.top)).toBeLessThan(16);
+    }
+    // No row is taller than the same row without the switch.
+    const heights = rows.map((r) => r.getBoundingClientRect().height);
+    expect(heights[2]).toBeLessThanOrEqual(
+      Math.max(heights[0], heights[1]) + 1,
+    );
+    expect(heights[3]).toBeLessThanOrEqual(heights[4] + 1);
+    expect(sideways(list).every((n) => n <= 0)).toBe(true);
+    expect(await clean()).toEqual([]);
   });
 }

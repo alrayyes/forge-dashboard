@@ -171,6 +171,8 @@ export function createRowChips(page: RowChipsPage) {
     const { status, model } = ciModel(item);
     const open = status !== 'none' && interactive;
     return {
+      // What a reader of "is it running" asks, the same read as the pill (#7714).
+      status,
       model,
       earlier: earlierWords(item, onRow),
       id: `${page.idScope()}pipeline-trigger-${domSafeId(prKey(item))}`,
