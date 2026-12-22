@@ -172,7 +172,6 @@ for (const size of sizes) {
                   name: b.getAttribute('aria-label') ?? '',
                   title: b.title,
                 })),
-              label: rect(seg.querySelector('.am-label') as Element),
             }
           : null;
         const foot = ['filter-sheet-show', 'filter-sheet-clear'].map((id) => {
@@ -197,23 +196,23 @@ for (const size of sizes) {
       // Bots and Releases hide the segment when nothing there references an
       // issue (#3669), so only a drawn one is measured.
       if (m.segInfo && m.segInfo.box.w > 0) {
-        // Every choice sits inside the outline, and none shares a line with
-        // another unless the whole segment fits on one line.
+        // Every choice sits inside the group. The pills are the shared 32px
+        // pill, whose 44px target is the hit area around it (#1753, #5870).
         const { box, buttons } = m.segInfo;
         for (const b of buttons) {
           expect(b.w).toBeGreaterThan(0);
           expect(b.x).toBeGreaterThanOrEqual(box.x);
           expect(b.right).toBeLessThanOrEqual(box.right + 0.5);
-          expect(b.h).toBeGreaterThanOrEqual(44);
+          expect(b.h).toBe(32);
         }
         // Compact: Any and both choices share one row, with short visible
         // text and the full wording in the name (label in name).
         expect(buttons.length).toBeGreaterThanOrEqual(2);
         expect(new Set(buttons.map((b) => Math.round(b.y))).size).toBe(1);
-        expect(box.h).toBeLessThanOrEqual(52);
         for (const b of buttons.slice(1)) {
-          expect(b.name.toLowerCase()).toContain(b.text.toLowerCase());
-          expect(b.title.length).toBeGreaterThan(b.text.length);
+          const text = b.text.trim();
+          expect(b.name.toLowerCase()).toContain(text.toLowerCase());
+          expect(b.title.length).toBeGreaterThan(text.length);
         }
         expect(box.right).toBeLessThanOrEqual(size.width);
       }
@@ -246,9 +245,8 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
   expect([...boxes.map((b) => b.x)].sort((a, b) => a - b)).toEqual(
     boxes.map((b) => b.x),
   );
-  // The segment spans the sheet like the pickers, and its three choices share
-  // it equally. The old wrapped pill sat right-aligned at the width of its
-  // text, with uneven choices.
+  // The group lines up with the pickers on the sheet's left edge. Its pills
+  // are content-sized like every other pill group's (#5870).
   const picker = (await page
     .locator('dialog#filter-sheet select.col-filter')
     .first()
@@ -257,8 +255,6 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
     .locator('dialog#filter-sheet .refs-group')
     .boundingBox())!;
   expect(Math.abs(segment.x - picker.x)).toBeLessThan(1);
-  expect(Math.abs(segment.width - picker.width)).toBeLessThan(1);
-  for (const b of boxes) expect(Math.abs(b.w - boxes[0].w)).toBeLessThan(1);
   for (let i = 0; i < count; i++) {
     await refs.nth(i).focus();
     if (i < count - 1) {
