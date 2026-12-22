@@ -846,6 +846,238 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/settings/notifications:
+    get:
+      operationId: getNotifications
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: The key a browser subscribes with and what to notify about
+      description: |
+        The public half of the server's push key, made on first use, and the
+        five choices every device shares. A device that has never been asked
+        gets the defaults: everything on but the green-again message.
+        A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The key and the choices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: setNotifications
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Save what to be notified about
+      description: |
+        Replaces the five choices. They count for every device that turned
+        notifications on. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationEvents"
+      responses:
+        "200":
+          description: The saved choices, with the key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+        "400":
+          description: The body was not the five choices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/settings/notifications/subscription:
+    put:
+      operationId: saveNotificationSubscription
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Turn notifications on for this device
+      description: |
+        Keeps the push subscription a browser made, replacing one with the
+        same endpoint. The endpoint must be an https address and both keys
+        must be present. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscription"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          description: Not a push subscription, or its address is not a public one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Twenty devices are already subscribed. Turn one off first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteNotificationSubscription
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Turn notifications off for this device
+      description: |
+        Forgets the device with this endpoint. One that was never kept is not
+        an error. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDevice"
+      responses:
+        "204":
+          description: Forgotten.
+        "400":
+          description: The body had no endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/settings/notifications/test:
+    post:
+      operationId: sendTestNotification
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
+      summary: Send a test notification to this device
+      description: |
+        Sends one test notification to the device with this endpoint, whatever
+        the choices are. A signed-in browser session only.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDevice"
+      responses:
+        "204":
+          description: Sent.
+        "400":
+          description: The body had no endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No device with this endpoint is subscribed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Notifications are not available on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/settings/theme:
     get:
       operationId: getTheme
@@ -1457,7 +1689,7 @@ paths:
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
         Optional ones (`workflows`, `vulnerability_alerts`,
-        `secret_scanning_alerts`, `repository_advisories`, `deployments`) are listed with
+        `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -1683,7 +1915,7 @@ paths:
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
         `vulnerability_alerts`, `secret_scanning_alerts`,
-        `repository_advisories`, `deployments` and `metadata`. The
+        `repository_advisories`, `security_events`, `deployments` and `metadata`. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -5203,8 +5435,8 @@ paths:
             `RunEvent` instead. A named `restarting` event carries a
             `RestartingEvent`: the server is shutting down, it is sent once,
             and the stream ends right after it. A named `needsYou` event
-            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts, GET /api/v1/vulnerability-reports
-            GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert changed, when a vulnerability report
+            carries an empty `NeedsYouEvent`: ask GET /api/v1/secret-alerts, GET /api/v1/code-scanning-alerts, GET /api/v1/vulnerability-reports
+            GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert or a code scanning alert changed, when a vulnerability report
             arrived or was published, when a deploy key, collaborator or public repository
             was added or undone, when a package version was published, and when the first GitHub repositories
             reach a connection that started without any.
@@ -6155,6 +6387,68 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The restore could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/code-scanning-alerts:
+    get:
+      operationId: listCodeScanningAlerts
+      x-mcp-excluded: "Cookie-session only: an alert is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The open code scanning alerts of the followed repositories
+      description: |
+        What the "Security alerts" dialog lists beside Dependabot alerts: each
+        open code scanning alert of a GitHub repository the board follows. A
+        repository ignored for pull requests is left out, as on that page. A
+        Forgejo repository has no code scanning.
+
+        The server keeps the alert's number, rule, severity, time and link, and
+        nothing of the code, the path or the message. It stores nothing and
+        keeps the answers out of the cache of GitHub responses that the
+        database holds. An answer is kept in memory for 15 minutes, and a
+        `code_scanning_alert` delivery or a manual refresh ends that early. An
+        alert that is fixed or dismissed leaves the list. A repository where
+        the app has no `security_events` permission, or where code scanning
+        isn't set up, has no alerts. One whose read fails keeps its last ones.
+
+        The severity is the rule's security severity where it has one. A rule
+        without one counts as `high` for a GitHub error, `medium` for a
+        warning and `low` for a note.
+
+        The list is never in the dashboard snapshot, the stream or the
+        database. A `needsYou` event on the stream says to ask again. A
+        signed-in browser session only: a personal API token is refused with
+        403, and the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: |
+            The alerts, most severe first, one without a severity last, the
+            oldest first within a level. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeScanningAlerts"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings or snapshot could not be read.
           content:
             application/json:
               schema:
@@ -8668,6 +8962,69 @@ components:
           format: int64
         showOnBoard:
           type: boolean
+
+    NotificationEvents:
+      type: object
+      description: Which events are worth a notification. One set for every device.
+      required:
+        [branchRed, branchGreen, reviewRequested, securityAlert, runHeld]
+      properties:
+        branchRed:
+          type: boolean
+          description: A default branch stops passing. Sent once, not again while it stays red.
+        branchGreen:
+          type: boolean
+          description: A red default branch passes again. Replaces the red notification.
+        reviewRequested:
+          type: boolean
+          description: Someone requests the owner's review.
+        securityAlert:
+          type: boolean
+          description: A new security alert opens.
+        runHeld:
+          type: boolean
+          description: A workflow run is held until someone approves it.
+
+    NotificationsResponse:
+      type: object
+      description: See GET /api/v1/settings/notifications.
+      required: [vapidPublicKey, events]
+      properties:
+        vapidPublicKey:
+          type: string
+          description: The server's public VAPID key, base64url, for PushManager.subscribe.
+        events:
+          $ref: "#/components/schemas/NotificationEvents"
+
+    PushSubscription:
+      type: object
+      description: A browser's PushSubscription as toJSON() gives it.
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+              maxLength: 256
+            auth:
+              type: string
+              maxLength: 256
+
+    PushDevice:
+      type: object
+      description: One device, named by its push endpoint.
+      required: [endpoint]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
 
     ThemeResponse:
       type: object
@@ -14351,6 +14708,43 @@ components:
         url:
           type: string
           description: The forge's page for the repository's keys, collaborators or visibility.
+
+    CodeScanningAlerts:
+      type: object
+      required: [alerts]
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodeScanningAlert"
+
+    CodeScanningAlert:
+      type: object
+      description: |
+        One open code scanning alert. It never holds the code, the path or the
+        message of the finding.
+      required: [forge, fullName, number, rule, createdAt, url]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        number:
+          type: integer
+          description: The alert's number in its repository.
+        rule:
+          type: string
+          description: The rule's description, or its id where it has none.
+        severity:
+          $ref: "#/components/schemas/AdvisorySeverity"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the alert was first raised.
+        url:
+          type: string
+          description: The alert's page on the forge.
 
     VulnerabilityReports:
       type: object

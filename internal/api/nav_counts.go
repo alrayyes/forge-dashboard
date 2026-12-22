@@ -71,7 +71,7 @@ func (c countsByKind) byPage() navCounts {
 // buildCountsByKind counts what the board shows by default. Pull requests leave
 // out ignored repos, drafts and hidden ones, and are split by kind; issues
 // leave out the housekeeping ones and what the user's own settings hide
-// (#1630). Show drafts and Show hidden change the list a request gets, not the
+// (#1630). Show drafts and the hidden list change what a request gets, not the
 // counts, so a badge doesn't jump when a toggle flips. A pull request is
 // running when its CI is pending, or queued when nothing of it runs yet,
 // failed when it is failing and passed when it succeeded; one whose only

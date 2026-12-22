@@ -1,8 +1,7 @@
 # Which events the webhook listens for
 
-The dashboard subscribes its hook to every event below and edits the hook back
-if one goes missing. A hook missing an event leaves part of the board on the
-slower path.
+The dashboard subscribes its hook to every event below and restores it
+if one goes missing. A missing event slows part of the board.
 
 | What changes                                      | GitHub events                                      | Forgejo events                                     |
 | ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
@@ -22,6 +21,7 @@ slower path.
 | A repo is renamed, archived or deleted            | Repositories                                       | not tracked                                        |
 | A dependency advisory opens or closes             | Dependabot alerts                                  | not tracked                                        |
 | A leaked secret alert opens or closes             | Secret scanning alerts                             | not tracked                                        |
+| A code scanning alert changes                     | Code scanning alerts                               | not tracked                                        |
 | A vulnerability report arrives or is published    | Repository security advisories                     | not tracked                                        |
 | Access changes                                    | Deployments, Members, Repositories                 | not tracked                                        |
 | Package pills                                     | Packages                                           | Package                                            |
@@ -34,7 +34,7 @@ slower path.
 **Statuses** is the older commit-status API, which most third-party CI still
 posts to. **Check runs** cover GitHub Actions and any App-based check. Without
 one, a pull request whose checks come from the other won't update its CI colour
-until the next poll. Everything else about it still updates live.
+until the next poll. Everything else still updates live.
 
 A workflow run held for approval creates no check run, so the hook also
 subscribes to **Workflow runs**. Check suites and workflow jobs are left out,

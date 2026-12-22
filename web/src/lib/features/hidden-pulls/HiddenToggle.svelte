@@ -1,5 +1,6 @@
 <!--
-  The switch for the hidden pull requests, in the board's header (#841). The
+  The "N hidden" of the hidden pull requests, in the board's header (#841,
+  #5896): a switch above 0, plain text at 0. The
   label stays fixed and `aria-pressed` says whether the group is shown, with a
   filled button and a tick as the visible cue (#6513). The page places it
   there; its list is HiddenPanel.
@@ -26,8 +27,12 @@
     hidden={hidden.count === 0}
     onclick={() => hidden.setOpen(!hidden.open)}
   >
-    Show hidden ({hidden.count})
+    {hidden.count} hidden
   </button>
+  <!-- At 0 it is plain text, and not before the first answer (#5896). -->
+  {#if hidden.known && hidden.count === 0}
+    <span class="hidden-count" id="hidden-prs-count">0 hidden</span>
+  {/if}
 {/if}
 
 <style>

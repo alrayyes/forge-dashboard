@@ -739,16 +739,17 @@ menu beside the pop-up's close button has **Hide this pull request** and
 pop-up closes it, so the
 status message and its **Undo** below are within reach.
 A Dependabot or Renovate pull request has no Hide buttons, and the Bots view
-has no **Show hidden**: close those instead. A failed hide shows as a
+has no **N hidden**: close those instead. A failed hide shows as a
 line in the pop-up instead. It leaves the list, the quick-filter counts and
 Insights at once, with no confirm step, since it is reversible. Nothing is sent
 to the forge.
 
 A status message says `Hid PR #123 ‘title’.` with an **Undo** button. It stays
 until the next message, and the same restore is in the list below, so it isn't
-lost to a timeout. Once anything is hidden, a **Show hidden (N)** button by the
-list header switches the hidden ones on and off. It keeps its label and says
-its state: pressed (`aria-pressed`) it is filled and carries a tick, with the
+lost to a timeout. The list header always says **N hidden**, in plain text at
+0 and nothing before the first answer. Once anything is hidden it is a button
+that switches the hidden ones on and off. It keeps its label and says its
+state: pressed (`aria-pressed`) it is filled and carries a tick, with the
 dashed outline of the off state gone. Switched on, the hidden pull requests
 appear as one group above the main list, under a **Hidden (N)** heading that
 labels the region. The group follows the page's sort and active filters, and

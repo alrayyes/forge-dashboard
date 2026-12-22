@@ -443,7 +443,9 @@ To use it:
    **Needs you** (optional),
    plus **Repository security advisories (Read-only)** for vulnerability
    reports under **Needs you** (optional),
-   plus **Deployments (Read-only)** for the **Deployed** line (optional),
+   plus **Code scanning alerts (Read-only)** for code scanning findings
+   (optional), plus **Deployments (Read-only)** for the **Deployed** line
+   (optional),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
@@ -474,7 +476,8 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
    `push`, `release` and `fork`, Metadata for `repository` and `star`,
    Dependabot alerts for `dependabot_alert`, Secret scanning alerts for
    `secret_scanning_alert`, Repository security advisories for
-   `repository_advisory`, Administration for
+   `repository_advisory`, Code scanning alerts for
+   `code_scanning_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
    `workflow_run`. An installation made without one of these, Administration
    say, has to add and approve it, as in step 1.

@@ -96,8 +96,8 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
 }
 
-// announceSecretAlerts tells subscribers that a secret alert, a vulnerability
-// report, an access change or a published package (accessChanged is set for
+// announceSecretAlerts tells subscribers that a secret alert, a code scanning
+// alert, a vulnerability report, an access change or a published package (accessChanged is set for
 // those last two) moved, and reports
 // whether facts say nothing else: nothing on the board holds one, so a fetch
 // would move nothing. The stream's needsYou event is how the page learns to
@@ -105,7 +105,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 // as an access change does.
 func (a *Aggregator) announceSecretAlerts(facts []Fact, accessChanged bool) bool {
 	isSecret := func(f Fact) bool {
-		return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport || f.Kind == FactAccessChange || f.Kind == FactPackage
+		return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport || f.Kind == FactCodeScanningAlert || f.Kind == FactAccessChange || f.Kind == FactPackage
 	}
 	if !accessChanged && !slices.ContainsFunc(facts, isSecret) {
 		return false
