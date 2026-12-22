@@ -230,6 +230,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"repository.unarchived":                  unarchived,
 		"deploy_key.created":                     accessChange,
 		"deploy_key.deleted":                     accessChange,
+		"package.deleted":                        packagePill,
 		"package.published":                      packagePill,
 		"package.updated":                        packagePill,
 		"member.added":                           accessChange,
