@@ -129,10 +129,10 @@ func (s *Store) SaveMilestoneRead(ctx context.Context, forge dashboard.Forge, re
 }
 
 // FailMilestoneRead notes that a repository's milestones couldn't be read.
-// What was stored before stays.
+// What was stored before stays, and the repository is read again.
 func (s *Store) FailMilestoneRead(ctx context.Context, forge dashboard.Forge, repo string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE milestone_reads SET failed = 1 WHERE forge = ? AND repo_full_name = ?`, string(forge), repo)
+		`UPDATE milestone_reads SET failed = 1, stale = 1 WHERE forge = ? AND repo_full_name = ?`, string(forge), repo)
 	if err != nil {
 		return fmt.Errorf("fail milestone read: %w", err)
 	}
