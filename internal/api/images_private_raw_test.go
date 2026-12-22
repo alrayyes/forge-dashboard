@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -51,6 +52,9 @@ type privateRaw struct {
 	// base is the raw-file host's address; links are built on it.
 	base string
 
+	// denied makes the API host refuse every read, as a revoked token would.
+	denied atomic.Bool
+
 	mu       sync.Mutex
 	rawCalls []rawCall
 	apiCalls []rawCall
@@ -63,15 +67,15 @@ func (p *privateRaw) api() []rawCall {
 	return append([]rawCall(nil), p.apiCalls...)
 }
 
-func newPrivateRaw(t *testing.T, public bool, apiBody []byte, apiStatus int) *privateRaw {
+func newPrivateRaw(t *testing.T, public bool, apiBody []byte, apiStatus int, opts ...func(*api.Deps)) *privateRaw {
 	t.Helper()
 
-	return newPrivateRawAnswering(t, public, 0, apiBody, apiStatus)
+	return newPrivateRawAnswering(t, public, 0, apiBody, apiStatus, opts...)
 }
 
 // newPrivateRawAnswering is newPrivateRaw with the raw host answering every
 // request with rawStatus when it is not zero.
-func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []byte, apiStatus int) *privateRaw {
+func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []byte, apiStatus int, opts ...func(*api.Deps)) *privateRaw {
 	t.Helper()
 	p := &privateRaw{}
 	note := func(r *http.Request) rawCall {
@@ -100,6 +104,11 @@ func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []
 		p.mu.Lock()
 		p.apiCalls = append(p.apiCalls, note(r))
 		p.mu.Unlock()
+		if p.denied.Load() {
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
 		if apiStatus != 0 {
 			w.WriteHeader(apiStatus)
 
@@ -118,6 +127,9 @@ func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []
 		func(d *api.Deps) {
 			d.ImageProxies = map[string]*imageproxy.Proxy{"github": proxy}
 			d.ImageOrigins = map[string]string{"github": raw.URL}
+			for _, opt := range opts {
+				opt(d)
+			}
 		})
 	p.srv = testSrv.URL
 	p.cookie, _, _ = registerViaRealCeremony(t, testSrv)
