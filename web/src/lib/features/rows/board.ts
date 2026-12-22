@@ -231,7 +231,7 @@ export function createBoardFactory(page: BoardPage) {
       const groupBy = groupByFor(visible, isPR);
       page.setFields(
         isPR,
-        rowFields(visible, sharedState.shared, groupBy, page.view()),
+        rowFields(visible, sharedState.shared, groupBy, page.view(), isPR),
       );
       drawList(visible, groupBy);
       settle();

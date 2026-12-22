@@ -20,7 +20,7 @@ would become text there.
     logoUrl: string | undefined;
     titleHover: TitleHover;
     /** Which of the cell's parts the list leaves out (#5857). */
-    fields?: Pick<RowFields, "forge" | "repo">;
+    fields?: Pick<RowFields, "forge" | "repo" | "logo">;
   }
 
   let { item, logoUrl, titleHover, fields = ALL_FIELDS }: Props = $props();
@@ -89,16 +89,20 @@ would become text there.
             <ForgeBadge forge={item.forge} />
           </span>{/snippet}
       </ForgeMark><span class="sr-only">{forgeLabelOf(item.forge)}</span>
-    </span>{/if}{#if fields.repo}{#if src && !failed}<img
-        class="repo-logo"
-        {src}
-        alt=""
-        width="16"
-        height="16"
-        loading="lazy"
-        referrerpolicy="no-referrer"
-        onerror={dropLogo}
-      />{/if}<span class="repo-name" {@attach hoverText} {@attach passClick}>
+    </span>{/if}{#if fields.logo && src && !failed}<img
+      class="repo-logo"
+      {src}
+      alt=""
+      width="16"
+      height="16"
+      loading="lazy"
+      referrerpolicy="no-referrer"
+      onerror={dropLogo}
+    />{/if}{#if fields.repo}<span
+      class="repo-name"
+      {@attach hoverText}
+      {@attach passClick}
+    >
       {item.repo}
     </span>{/if}
 </div>

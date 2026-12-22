@@ -665,6 +665,7 @@ for (const width of [1280, 1920]) {
 const NO_AUTHOR: RowFields = {
   forge: false,
   repo: true,
+  logo: true,
   author: false,
   milestone: true,
 };
