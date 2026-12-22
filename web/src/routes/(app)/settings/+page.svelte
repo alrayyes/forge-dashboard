@@ -10,6 +10,7 @@
   import IssuesSection from "#lib/IssuesSection.svelte";
   import PullRequestBehaviorSection from "#lib/PullRequestBehaviorSection.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
+  import { NotificationsSection } from "#lib/features/notifications/index.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
   import {
@@ -955,6 +956,10 @@
       <div class="group" id="display" hidden={group !== "display"}>
         <DisplaySection bind:theme />
         <InstallHelp />
+      </div>
+
+      <div class="group" id="notifications" hidden={group !== "notifications"}>
+        <NotificationsSection />
       </div>
 
       <form id="settings-form" onsubmit={(e) => connections.save(e)}>

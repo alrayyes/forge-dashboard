@@ -79,6 +79,7 @@
     FilterSheet,
     AutoMergeSegment,
     BlockedFromSegments,
+    RefsSegment,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -935,43 +936,7 @@
 
 <!-- Refs and From, in the bar and the phone sheet, so they cannot drift. -->
 {#snippet refsSegment(sheet: boolean)}
-  <div
-    class="segment refs-group"
-    class:sheet-only={sheet}
-    role="group"
-    aria-label={view === "issues"
-      ? "Referencing pull request"
-      : "Referencing issue"}
-  >
-    <span class="am-label" aria-hidden="true">
-      {view === "issues" ? "Refs PR" : "Refs issue"}
-    </span>
-    <button type="button" data-ref="any" aria-pressed="true">Any</button>
-    <button
-      type="button"
-      data-ref="yes"
-      aria-pressed="false"
-      title={Filters.refsChoiceLabel(pullsView, "yes")}
-      aria-label="{Filters.refsChoiceShort(
-        pullsView,
-        'yes',
-      )}, {Filters.refsChoiceLabel(pullsView, 'yes').toLowerCase()}"
-    >
-      {Filters.refsChoiceShort(pullsView, "yes")}
-    </button>
-    <button
-      type="button"
-      data-ref="no"
-      aria-pressed="false"
-      title={Filters.refsChoiceLabel(pullsView, "no")}
-      aria-label="{Filters.refsChoiceShort(
-        pullsView,
-        'no',
-      )}, {Filters.refsChoiceLabel(pullsView, 'no').toLowerCase()}"
-    >
-      {Filters.refsChoiceShort(pullsView, "no")}
-    </button>
-  </div>
+  <RefsSegment pulls={pullsView} {sheet} />
   <BlockedFromSegments {sheet} issues={view === "issues"} />
 {/snippet}
 

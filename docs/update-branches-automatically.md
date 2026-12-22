@@ -28,6 +28,12 @@ line under it says whether that is the repository's setting or a choice made
 for this pull request. Changing it saves at once and applies to this pull
 request only.
 
+On a running row where **Merge** is live, the same switch is drawn on the row,
+left of **Merge**, and saves the same per-pull-request choice. It replaces the
+**Auto-update on** marker there. A row with open review threads keeps the marker
+and has no switch on the row, as its comments pill leaves no room on a narrow
+window. The switch is in the details pop-up.
+
 **Use the repo's setting** appears while the pull request has a choice of its
 own. A row carries an **Auto-update on** or **Auto-update off** marker only
 where the choice is its own.

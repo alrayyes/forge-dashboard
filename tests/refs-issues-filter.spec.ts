@@ -4,6 +4,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
+import { hitAreaAround, PILL_HIT_AREA } from './pill-hit-area-helper';
 import { test } from './server-fixture';
 
 // The Issues page shows the pull requests that only reference an issue as
@@ -524,9 +525,10 @@ test.describe('Pull requests: references an issue', () => {
     await page.getByRole('button', { name: /^Filters/ }).click();
     const sheet = page.locator('dialog#filter-sheet .refs-group');
     for (const value of ['any', 'yes', 'no']) {
-      const box = await sheet.locator(`[data-ref="${value}"]`).boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-      expect(box?.width).toBeGreaterThanOrEqual(44);
+      // The shared 32px pill with its 44px target around it (#1753, #5870).
+      const pill = sheet.locator(`[data-ref="${value}"]`);
+      expect((await pill.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+      expect(await hitAreaAround(pill)).toEqual(PILL_HIT_AREA);
     }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -642,10 +644,10 @@ test('the pull request and issue filter bars have no axe violations in light and
           const sheet = page.locator('dialog#filter-sheet .refs-group');
           await sheet.locator('[data-ref="yes"]').click();
           for (const value of ['any', 'yes', 'no']) {
-            const box = await sheet
-              .locator(`[data-ref="${value}"]`)
-              .boundingBox();
-            expect(box?.height, where).toBeGreaterThanOrEqual(44);
+            expect(
+              await hitAreaAround(sheet.locator(`[data-ref="${value}"]`)),
+              where,
+            ).toEqual(PILL_HIT_AREA);
           }
         } else {
           await choice(page, 'yes').click();

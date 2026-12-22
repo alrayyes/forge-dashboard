@@ -154,8 +154,10 @@ installed iOS app keeps its own sign-in, so you sign in there once even if
 Safari already has a session. Settings, under Display, shows the steps for
 your browser, with an Install button where the browser offers one.
 
-There is no offline mode and no service worker: a cached page would show stale
-pull request state, so the app needs the server to be reachable.
+There is no offline mode: a cached page would show stale pull request state, so
+the app needs the server to be reachable. The one service worker only shows
+notifications; it caches nothing. To turn them on, see
+[Turn on notifications](docs/turn-on-notifications.md).
 
 ## Requirements
 
@@ -208,8 +210,10 @@ Read-only`**, a vulnerability someone reported to you privately and that
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under
   **Needs you**. GitHub needs **Administration: Read-only**, which the App
-  already asks for. When no runner of the repository or its organization is
-  online, the line also
+  already asks for. For an organization's runners, add the optional
+  **Self-hosted runners: Read-only** organization permission, as
+  [Which runners it checks](docs/running.md#which-runners-it-checks) explains.
+  When no runner of the repository or its organization is online, the line also
   counts the runs waiting for it, and those rows say so. See
   [Offline runners under Needs you](docs/offline-runners-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a

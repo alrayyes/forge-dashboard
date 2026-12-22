@@ -1,7 +1,11 @@
 <script lang="ts">
-  // The From choice on Pull requests and Issues: Anyone or Outside contributors.
-  // It is drawn in the filter bar and again in the phone Filters sheet, so the
-  // two cannot drift apart. The page finds the buttons by data-from and sets
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill from "#lib/FilterPill.svelte";
+
+  // The From choice on Pull requests and Issues: Anyone or Outside contributors,
+  // drawn as the same labelled pill group as the other choices (#5870). It is
+  // drawn in the filter bar and again in the phone Filters sheet, so the two
+  // cannot drift apart. The page finds the buttons by data-from and sets
   // aria-pressed.
   let {
     sheet = false,
@@ -11,19 +15,17 @@
   } = $props();
 </script>
 
-<div
-  class={["segment", "from-group", sheet && "sheet-only"]}
-  role="group"
-  aria-label="From"
+<FilterGroup
+  class={sheet ? "from-group sheet-only" : "from-group"}
+  label="From"
+  id="from-{sheet ? 'sheet' : 'bar'}"
 >
-  <span class="am-label" aria-hidden="true">From</span>
-  <button type="button" data-from="any" aria-pressed="true">Anyone</button>
-  <button
-    type="button"
+  <FilterPill data-from="any" pressed={true}>Anyone</FilterPill>
+  <FilterPill
     data-from="outside"
     aria-label="From outside contributors"
-    aria-pressed="false"
+    pressed={false}
   >
     Outside contributors
-  </button>
-</div>
+  </FilterPill>
+</FilterGroup>
