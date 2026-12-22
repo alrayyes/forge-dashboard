@@ -163,6 +163,7 @@ a test passes in.
   <h2>Notifications</h2>
   <p class="field-hint">
     Hear about the things that need you while the board is closed.
+    <a href="/help/turn-on-notifications">How it works</a>
   </p>
 
   {#if facts && view}

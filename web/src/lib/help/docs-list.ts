@@ -197,6 +197,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
+    slug: 'turn-on-notifications',
+    title: 'Turn on notifications',
+    description: 'Get a notice on this device, and choose what it is for.',
+    group: 'connect',
+  },
+  {
     slug: 'set-up-your-board',
     title: 'Set up your board',
     description: 'Link GitHub or Forgejo the first time you sign in.',
