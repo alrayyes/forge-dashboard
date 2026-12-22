@@ -21,9 +21,13 @@ takes its permissions from the App.
 | Repository, Code scanning alerts           | Read-only      | Optional. Code scanning findings, for the Security alerts.                   |
 | Repository, Deployments                    | Read-only      | Optional. The **Deployed** line on the Branches page.                        |
 | Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |
+| Organization, Self-hosted runners          | Read-only      | Optional. Tells a waiting run's row when no runner is online.                |
 
 Use the **Repository permissions** list for Webhooks. GitHub also has an
 organization Webhooks permission, and that is not the one.
+
+The organization's runners permission matters only for repositories an
+organization owns.
 
 ## After you change a permission
 
