@@ -312,7 +312,8 @@ const EXPECTED: Record<
     // Shorter by the count and sort row, now in the list header (#5896).
     // A row taller for Clear filters, drawn disabled when nothing is set
     // (#6171).
-    filterBar: 281,
+    // Two pixels taller: Refs and From are pill groups, 32px high (#5870).
+    filterBar: 283,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -331,6 +332,7 @@ const EXPECTED: Record<
     // (#6171).
     // Two pixels taller: Auto-merge is a pill group now, so its row is 32px
     // high like the others instead of the 30px segment (#5870).
-    filterBar: 221,
+    // Two more: Refs and From are pill groups too (#5870).
+    filterBar: 223,
   },
 };

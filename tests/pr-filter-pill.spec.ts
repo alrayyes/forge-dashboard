@@ -96,10 +96,13 @@ for (const width of [1280, 390, 320]) {
   }) => {
     await open(page, width);
     const scope = await openFilters(page, width);
-    // The Auto-merge choices are the same pill but never carried a count (they
-    // are a three-way choice, not a tally), so they are measured in
-    // auto-merge-filter.spec.ts and the sheet layout spec instead (#5870).
-    const pills = scope.locator('.filter-pill:visible:not([data-am])');
+    // The Auto-merge, Refs, From and Blocked choices are the same pill but never
+    // carry a count (they are choices, not tallies), so they are measured in
+    // auto-merge-filter.spec.ts, refs-issues-filter.spec.ts, the sheet layout
+    // spec and pills-axe.spec.ts instead (#5870).
+    const pills = scope.locator(
+      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked])',
+    );
     expect(await pills.count()).toBeGreaterThanOrEqual(7);
     const drawn = await pills.evaluateAll((ps) =>
       ps.map((p) => ({
