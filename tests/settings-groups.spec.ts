@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
 
-// Settings is five groups, one shown at a time, the choice in the URL hash.
+// Settings is six groups, one shown at a time, the choice in the URL hash.
 // https://github.com/alrayyes/forge-dashboard/issues/1680
 
 const GROUPS = [
