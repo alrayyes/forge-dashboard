@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import type { FailedDeployment } from '../../main-branches-deployed.js';
 import {
   type AccessChange,
   NeedsYou,
@@ -86,6 +87,7 @@ function draw(
   changes: AccessChange[] = [],
   answer: {
     runners?: OfflineRunner[];
+    deployments?: FailedDeployment[];
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     ondismiss?: (id: string) => Promise<boolean>;
@@ -100,6 +102,7 @@ function draw(
         alerts,
         reports,
         runners: [],
+        deployments: [],
         access: changes,
         ago: () => '2h ago',
         ondismiss: async () => true,
@@ -606,3 +609,56 @@ for (const theme of ['light', 'dark'])
 
     expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
+
+const deployment = (
+  over: Partial<FailedDeployment> = {},
+): FailedDeployment => ({
+  forge: 'github',
+  fullName: 'octo-demo/gadgets',
+  environment: 'production',
+  version: 'v1.12.1',
+  stillOn: 'v1.12.0',
+  at: new Date(Date.now() - 20 * 60_000).toISOString(),
+  url: 'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  ...over,
+});
+
+test('a failed deployment says where, what is still live and links the run', () => {
+  const el = draw([], [], [], { deployments: [deployment()] });
+
+  expect(titles(el)).toEqual([
+    'Deployment to production failed for octo-demo/gadgets.',
+  ]);
+  expect(el.querySelector('li')?.textContent?.replace(/\s+/g, ' ')).toContain(
+    'Still on v1.12.0. 2h ago',
+  );
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  );
+  expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open run the failed deployment to production of octo-demo/gadgets',
+  );
+});
+
+test('a failed deployment with nothing earlier live or no log draws neither', () => {
+  const el = draw([], [], [], {
+    deployments: [deployment({ stillOn: null, url: null, at: null })],
+  });
+
+  expect(el.querySelector('li')?.textContent).not.toContain('Still on');
+  expect(el.querySelector('a')).toBeNull();
+});
+
+test('a failed deployment alone draws the card, after the runners', () => {
+  const el = draw([], [], [], {
+    runners: [runner('r1')],
+    deployments: [deployment()],
+  });
+
+  expect(titles(el)).toEqual([
+    'Runner “r1” is offline.',
+    'Deployment to production failed for octo-demo/gadgets.',
+  ]);
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('2');
+});

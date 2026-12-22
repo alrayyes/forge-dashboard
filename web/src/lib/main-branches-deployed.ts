@@ -42,3 +42,32 @@ export function deployedLine(
     more: all.length - shown.length,
   };
 }
+
+// A failed deployment as the Needs you card lists it. It clears by itself: the
+// server sends the newest finished deployment of each environment, so the next
+// success replaces the failure.
+export type FailedDeployment = {
+  forge: string;
+  fullName: string;
+  environment: string;
+  version: string;
+  stillOn: string | null;
+  at: string | null;
+  url: string | null;
+};
+
+export function failedDeployments(branches: MainBranch[]): FailedDeployment[] {
+  return branches.flatMap((b) =>
+    (b.deployments ?? [])
+      .filter((d) => d.state === 'failed')
+      .map((d) => ({
+        forge: b.forge,
+        fullName: b.fullName,
+        environment: d.environment,
+        version: d.tag || d.sha,
+        stillOn: d.live ? d.live.tag || d.live.sha : null,
+        at: d.at,
+        url: d.url ? httpHref(d.url) : null,
+      })),
+  );
+}
