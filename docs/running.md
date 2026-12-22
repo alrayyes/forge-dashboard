@@ -124,8 +124,9 @@ the page words a forge that has not answered as "starting up", not
 
 A signed-in session (or an API token, or the `get_memory_stats` MCP tool) can
 read `GET /api/v1/stats/memory`. It answers from memory the process already
-has: no forge call, and no forced garbage collection, so it is cheap to read
-as often as you like. A forced collection would pause the process to give a
+has: no forge call, and no forced garbage collection. The one costly step is
+measuring the snapshot, which encodes it once and then reuses that figure until
+the snapshot changes. A forced collection would pause the process to give a
 figure `heapLiveBytes` already gives, the heap the last collection found
 reachable.
 

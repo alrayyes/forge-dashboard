@@ -3,6 +3,8 @@ package dashboard
 import (
 	"encoding/json"
 	"io"
+	"sync"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/memstats"
 )
@@ -23,12 +25,13 @@ const (
 // MemoryOwners reports the big in-memory stores of the current Aggregator, for
 // the memory stats (#8240): the snapshot and what is kept beside it, and the
 // stores webhook deliveries fill. Its cost is a pass over each store and one
-// encoding of the snapshot, so it is for a person's request, not a hot path.
+// encoding of the snapshot when it has changed since the last reading, so it
+// is for a person's request, not a hot path.
 func (a *Aggregator) MemoryOwners() []memstats.Owner {
 	snap := a.Get()
 
 	return []memstats.Owner{
-		snapshotOwner(snap),
+		a.sized.owner(snap),
 		a.savedOwner(),
 		a.subscribersOwner(),
 		a.checkFactsOwner(),
@@ -51,19 +54,34 @@ func (s *Service) MemoryOwners() []memstats.Owner {
 	return agg.MemoryOwners()
 }
 
-// snapshotOwner is the board the page reads. Its bytes are the length of its
-// JSON, which is less than what it takes on the heap (strings and slice
-// headers cost more) but moves with it.
-func snapshotOwner(snap Snapshot) memstats.Owner {
-	var n countingWriter
-	_ = json.NewEncoder(&n).Encode(snap)
+// snapshotSize remembers the measured size of the snapshot. Encoding it
+// allocates the whole JSON for a moment, which a process near its memory limit
+// should not do on every read, so the encoding is repeated only once the
+// snapshot has a new generation time or a different number of rows.
+type snapshotSize struct {
+	mu      sync.Mutex
+	at      time.Time
+	entries int
+	bytes   int64
+	known   bool
+}
 
-	return memstats.Owner{
-		Name:        "snapshot",
-		Entries:     len(snap.PullRequests) + len(snap.Issues) + len(snap.Repos) + len(snap.MainBranches),
-		Bytes:       int64(n),
-		Approximate: true,
+// owner is the board the page reads. Its bytes are the length of its JSON,
+// which is less than what it takes on the heap (strings and slice headers cost
+// more) but moves with it.
+func (c *snapshotSize) owner(snap Snapshot) memstats.Owner {
+	entries := len(snap.PullRequests) + len(snap.Issues) + len(snap.Repos) + len(snap.MainBranches)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if !c.known || !c.at.Equal(snap.GeneratedAt) || c.entries != entries {
+		var n countingWriter
+		_ = json.NewEncoder(&n).Encode(snap)
+		c.at, c.entries, c.bytes, c.known = snap.GeneratedAt, entries, int64(n), true
 	}
+
+	return memstats.Owner{Name: "snapshot", Entries: entries, Bytes: c.bytes, Approximate: true}
 }
 
 type countingWriter int64

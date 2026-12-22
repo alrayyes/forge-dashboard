@@ -5,6 +5,12 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/serverevent"
+	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -95,4 +101,40 @@ func TestMCP_GetMemoryStats_ReturnsTheRuntimeAndTheOwners(t *testing.T) {
 	assert.Contains(t, got, "runtime")
 	assert.Contains(t, got, "owners")
 	assert.Contains(t, got, "ownersBytes")
+}
+
+// The snapshot and the event buffer reach the report through the wiring NewMux
+// does, not through a stub: a real Service with a configured source, and the
+// real serverevent buffer as the recorder.
+func TestMemoryStats_TheSnapshotAndTheEventBufferAreOwners(t *testing.T) {
+	t.Parallel()
+
+	buf := serverevent.NewBuffer(t.Context(), &eventSink{}, 16)
+	src := &fakeConfiguredSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(c settingspkg.Credentials) []dashboard.Source {
+		if c.ForgejoURL != "https://"+statsToken+".test" {
+			return nil
+		}
+
+		return []dashboard.Source{src}
+	}, false, 0, func(d *api.Deps) { d.ServerEvents = buf })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://`+statsToken+`.test"}`, cookie)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var names []string
+	require.Eventually(t, func() bool {
+		_, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/memory", cookie)
+		var body memoryStatsBody
+		if json.Unmarshal(got.body, &body) != nil {
+			return false
+		}
+		names = names[:0]
+		for _, o := range body.Owners {
+			names = append(names, o.Name)
+		}
+
+		return slices.Contains(names, "snapshot") && slices.Contains(names, "event_buffer")
+	}, 5*time.Second, 20*time.Millisecond, "owners %v", names)
 }

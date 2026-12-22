@@ -40,6 +40,34 @@ func TestMemoryOwners_CountWhatTheWebhookStoresHold(t *testing.T) {
 	}
 }
 
+func snapshotBytes(a *Aggregator) int64 {
+	for _, o := range a.MemoryOwners() {
+		if o.Name == "snapshot" {
+			return o.Bytes
+		}
+	}
+
+	return -1
+}
+
+func TestMemoryOwners_TheSnapshotIsMeasuredAgainOnlyWhenItChanges(t *testing.T) {
+	t.Parallel()
+
+	a := NewAggregator(nil)
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	a.snap = Snapshot{GeneratedAt: at, PullRequests: []PullRequest{{Title: "a"}}}
+	first := snapshotBytes(a)
+	assert.Positive(t, first)
+
+	// Same generation and entry count: the cached figure answers, so a
+	// request doesn't encode the whole snapshot again.
+	a.snap.PullRequests[0].Title = string(make([]byte, 5000))
+	assert.Equal(t, first, snapshotBytes(a), "unchanged snapshot is not measured again")
+
+	a.snap.GeneratedAt = at.Add(time.Minute)
+	assert.Greater(t, snapshotBytes(a), first+4000, "a newer snapshot is measured again")
+}
+
 func TestMemoryOwners_HeldItemsAddUpTheirBodies(t *testing.T) {
 	t.Parallel()
 
