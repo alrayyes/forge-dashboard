@@ -35,18 +35,18 @@ func noisy(w, h int) *image.RGBA {
 	return img
 }
 
-func encodePNG(t *testing.T, img image.Image) imageproxy.Image {
-	t.Helper()
+func encodePNG(tb testing.TB, img image.Image) imageproxy.Image {
+	tb.Helper()
 	var b bytes.Buffer
-	require.NoError(t, imgpng.Encode(&b, img))
+	require.NoError(tb, imgpng.Encode(&b, img))
 
 	return imageproxy.Image{ContentType: "image/png", Data: b.Bytes()}
 }
 
-func encodeJPEG(t *testing.T, img image.Image) imageproxy.Image {
-	t.Helper()
+func encodeJPEG(tb testing.TB, img image.Image) imageproxy.Image {
+	tb.Helper()
 	var b bytes.Buffer
-	require.NoError(t, jpeg.Encode(&b, img, &jpeg.Options{Quality: 90}))
+	require.NoError(tb, jpeg.Encode(&b, img, &jpeg.Options{Quality: 90}))
 
 	return imageproxy.Image{ContentType: "image/jpeg", Data: b.Bytes()}
 }
