@@ -24,7 +24,8 @@ func (c *Client) ReadRepoAccess(ctx context.Context, owner, name string) (dashbo
 	var access dashboard.RepoAccess
 
 	keysPath := fmt.Sprintf("/repos/%s/%s/keys", owner, name)
-	opt := gitea.ListDeployKeysOptions{ListOptions: gitea.ListOptions{PageSize: pageLimit}}
+	var opt gitea.ListDeployKeysOptions
+	opt.PageSize = pageLimit
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", keysPath)
 		keys, resp, err := c.sdk.ListDeployKeys(owner, name, opt)
@@ -44,7 +45,8 @@ func (c *Client) ReadRepoAccess(ctx context.Context, owner, name string) (dashbo
 	}
 
 	collabPath := fmt.Sprintf("/repos/%s/%s/collaborators", owner, name)
-	copt := gitea.ListCollaboratorsOptions{ListOptions: gitea.ListOptions{PageSize: pageLimit}}
+	var copt gitea.ListCollaboratorsOptions
+	copt.PageSize = pageLimit
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", collabPath)
 		users, resp, err := c.sdk.ListCollaborators(owner, name, copt)

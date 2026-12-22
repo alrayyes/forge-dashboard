@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	code.gitea.io/sdk/gitea v0.25.1
 	github.com/CAFxX/httpcompression v0.0.9
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/bradleyfalzon/ghinstallation/v2 v2.19.0
 	github.com/descope/virtualwebauthn v1.0.5
 	github.com/getkin/kin-openapi v0.154.0

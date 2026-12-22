@@ -13,56 +13,42 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// accessServer serves one repository's deploy keys and collaborators, a page
-// at a time the way Forgejo does, and answers keysStatus or collabStatus when
-// they aren't 200.
-func accessServer(t *testing.T, keys []map[string]any, logins []string, keysStatus, collabStatus int) *httptest.Server {
+// pagedList answers path with items a page at a time, the way Forgejo does,
+// or with status when it isn't 0.
+func pagedList(t *testing.T, mux *http.ServeMux, path string, status int, items []any) {
 	t.Helper()
-	page := func(r *http.Request, n int) (from, to int, next string) {
+	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		if status != 0 {
+			w.WriteHeader(status)
+
+			return
+		}
 		p, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		size, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-		if p < 1 {
-			p = 1
+		p, size = max(p, 1), max(size, 1)
+		from, to := min((p-1)*size, len(items)), min(p*size, len(items))
+		if to < len(items) {
+			w.Header().Set("Link", fmt.Sprintf("<%s?page=%d&limit=%d>; rel=\"next\"", r.URL.Path, p+1, size))
 		}
-		if size < 1 {
-			size = 50
-		}
-		from, to = min((p-1)*size, n), min(p*size, n)
-		if to < n {
-			next = fmt.Sprintf("<%s?page=%d&limit=%d>; rel=\"next\"", r.URL.Path, p+1, size)
-		}
+		writeJSON(t, w, items[from:to])
+	})
+}
 
-		return from, to, next
-	}
+// accessServer serves one repository's deploy keys and collaborators, and
+// answers keysStatus or collabStatus instead when they aren't 0.
+func accessServer(t *testing.T, keys []map[string]any, logins []string, keysStatus, collabStatus int) *httptest.Server {
+	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/repos/demo-lab/infra/keys", func(w http.ResponseWriter, r *http.Request) {
-		if keysStatus != 0 {
-			w.WriteHeader(keysStatus)
-
-			return
-		}
-		from, to, next := page(r, len(keys))
-		if next != "" {
-			w.Header().Set("Link", next)
-		}
-		writeJSON(t, w, keys[from:to])
-	})
-	mux.HandleFunc("/api/v1/repos/demo-lab/infra/collaborators", func(w http.ResponseWriter, r *http.Request) {
-		if collabStatus != 0 {
-			w.WriteHeader(collabStatus)
-
-			return
-		}
-		from, to, next := page(r, len(logins))
-		if next != "" {
-			w.Header().Set("Link", next)
-		}
-		users := make([]map[string]any, 0, to-from)
-		for _, l := range logins[from:to] {
-			users = append(users, map[string]any{"login": l, "id": 1})
-		}
-		writeJSON(t, w, users)
-	})
+	keyItems := make([]any, 0, len(keys))
+	for _, k := range keys {
+		keyItems = append(keyItems, k)
+	}
+	users := make([]any, 0, len(logins))
+	for _, l := range logins {
+		users = append(users, map[string]any{"login": l, "id": 1})
+	}
+	pagedList(t, mux, "/api/v1/repos/demo-lab/infra/keys", keysStatus, keyItems)
+	pagedList(t, mux, "/api/v1/repos/demo-lab/infra/collaborators", collabStatus, users)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

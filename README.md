@@ -196,6 +196,10 @@ Read-only`**, a vulnerability someone reported to you privately and that
   awaits your answer shows under **Needs you** with its repository, severity
   and age, never its title or description. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: code scanning alerts.** With **`Code scanning alerts:
+  Read-only`**, the server can read a repository's open code scanning alerts.
+  It keeps the rule, severity and link, never the code or the message. The
+  Branches page doesn't draw them yet.
 - **Optional: failing push mirrors.** A Forgejo repository whose push mirror
   fails shows under **Needs you** with the mirror's host, the reason and how
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to

@@ -529,7 +529,8 @@ One Go binary serves all of it. `web/` builds to static files that
   both, and `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is
   told apart (`repoKey`) and what a repo group header reads of it.
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
-  header's "Show hidden (N)" toggle button (`HiddenToggle.svelte`, `aria-pressed`),
+  header's "N hidden" (plain text at 0, else a toggle button,
+  `HiddenToggle.svelte`, `aria-pressed`),
   the status line with its Undo and the group of hidden ones above the main
   list under a "Hidden (N)" heading (`HiddenPanel.svelte`), which follows the
   page's sort and filters through `lib/hidden-list-lens.ts` (a feature may not
@@ -634,6 +635,30 @@ One Go binary serves all of it. `web/` builds to static files that
   `app_creation_failed`, `apply_failed` and `app_save_failed`, which only the
   app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
   the sign-in. `app_invalid_state` lands on the setup page, not here.
+
+### Push notifications
+
+`internal/push` tells the owner's devices about what needs them. A browser
+subscribes with the server's VAPID public key and `PUT`s the subscription to
+`/api/v1/settings/notifications/subscription`. The five choices (a main branch
+goes red, it is green again, a review is requested, a security alert opens, a
+run waits for approval) apply to every device alike. `GET` and
+`PUT` on `/api/v1/settings/notifications` read and save them. The routes take
+a browser session only. `internal/settings` keeps the devices, the choices and
+the key pair, with the private key sealed with `ENCRYPTION_KEY`. The pair is
+made on first use.
+
+Triggers hang off the recorder the default-branch tracking already has:
+`cmd/forge-dashboard` records each status change as a server event, then hands
+it to the service on its own goroutine, so a slow push service never holds up a
+refresh. The service sends once when a branch stops passing and not again while
+it stays red. Green-again carries the same tag, so it replaces the red
+notification. That memory lives in the process: a branch already red when the
+server comes up isn't announced. A notification holds a repository name and a
+fixed sentence, never a commit, pull request or alert title. A push service
+that answers 404 or 410 has dropped the subscription, so the board forgets it.
+`RP_ORIGIN` is the VAPID subject. Review requests and security alerts have
+choices but no trigger yet.
 
 ### Server events
 

@@ -89,6 +89,40 @@ func (a *Aggregator) WaitAccessWatch() {
 	}
 }
 
+// accessReader is the Forgejo source that can list access, when its forge is
+// serving reads.
+func (a *Aggregator) accessReader(snap Snapshot) (AccessReader, bool) {
+	if !healthyForges(snap)[ForgeForgejo] {
+		return nil, false
+	}
+	for _, src := range a.sources {
+		if r, ok := src.(AccessReader); ok && src.Forge() == ForgeForgejo {
+			return r, true
+		}
+	}
+
+	return nil, false
+}
+
+// claim reports whether a pass may start at now, and marks it started if so:
+// one at a time, and not within accessWatchEvery of the last.
+func (w *accessWatch) claim(now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.running || (w.last != 0 && now.Sub(time.Unix(0, w.last)) < accessWatchEvery) {
+		return false
+	}
+	w.running, w.last = true, now.UnixNano()
+
+	return true
+}
+
+func (w *accessWatch) release() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.running = false
+}
+
 // startAccessWatch hands the pass to its own goroutine, so a refresh never
 // waits on a forge's access lists, and runs one at a time.
 func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
@@ -96,25 +130,14 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 	if w == nil || len(snap.Repos) == 0 {
 		return
 	}
-	healthy := healthyForges(snap)
-	var readers []AccessReader
-	for _, src := range a.sources {
-		if r, ok := src.(AccessReader); ok && src.Forge() == ForgeForgejo && healthy[src.Forge()] {
-			readers = append(readers, r)
-		}
-	}
-	if len(readers) == 0 {
+	reader, ok := a.accessReader(snap)
+	if !ok {
 		return
 	}
 	now := a.now()
-	w.mu.Lock()
-	if w.running || (w.last != 0 && now.Sub(time.Unix(0, w.last)) < accessWatchEvery) {
-		w.mu.Unlock()
-
+	if !w.claim(now) {
 		return
 	}
-	w.running, w.last = true, now.UnixNano()
-	w.mu.Unlock()
 
 	end := a.work.begin()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accessWatchTimeout)
@@ -123,39 +146,31 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 		defer end()
 		defer stop()
 		defer cancel()
-		defer func() {
-			w.mu.Lock()
-			w.running = false
-			w.mu.Unlock()
-		}()
+		defer w.release()
 		ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 		for _, repo := range snap.Repos {
 			if repo.Forge != ForgeForgejo || ctx.Err() != nil {
 				continue
 			}
-			owner, name, ok := strings.Cut(repo.FullName, "/")
-			if !ok {
-				continue
-			}
-			for _, r := range readers {
-				if a.watchRepoAccess(ctx, r, repo, owner, name, now) {
-					break
-				}
-			}
+			a.watchRepoAccess(ctx, reader, repo, now)
 		}
 	})
 }
 
-// watchRepoAccess reads one repository and stores what changed. It reports
-// whether the repository was dealt with, so the next reader isn't asked. It
+// watchRepoAccess reads one repository and stores what changed. A failed read
+// or store leaves the baseline as it was, so the next pass looks again. It
 // logs counts and the error, never a title or an account name.
-func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo Repo, owner, name string, now time.Time) bool {
+func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo Repo, now time.Time) {
+	owner, name, ok := strings.Cut(repo.FullName, "/")
+	if !ok {
+		return
+	}
 	store := a.accessWatch.store
 	prev, seen, err := store.AccessBaseline(ctx, repo.Forge, repo.FullName)
 	if err != nil {
 		slog.Warn("could not load an access baseline", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 
-		return true
+		return
 	}
 	access, err := r.ReadRepoAccess(ctx, owner, name)
 	if err != nil {
@@ -163,29 +178,33 @@ func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo R
 			slog.Warn("could not read a repository's access", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 		}
 
-		return true
+		return
 	}
 
 	diff := DiffAccess(repo, prev, seen, access, now)
-	for _, id := range diff.Gone {
-		if err := store.RemoveAccessChange(ctx, id); err != nil {
-			slog.Warn("forgetting an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)
+	if err := applyAccessDiff(ctx, store, diff); err != nil {
+		slog.Warn("storing an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 
-			return true
-		}
-	}
-	for _, c := range diff.New {
-		if err := store.RecordAccessChange(ctx, c); err != nil {
-			slog.Warn("storing an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)
-
-			return true
-		}
+		return
 	}
 	if err := store.SaveAccessBaseline(ctx, repo.Forge, repo.FullName, diff.Next); err != nil {
 		slog.Warn("could not save an access baseline", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 	}
+}
 
-	return true
+func applyAccessDiff(ctx context.Context, store AccessWatchStore, diff AccessDiff) error {
+	for _, id := range diff.Gone {
+		if err := store.RemoveAccessChange(ctx, id); err != nil {
+			return err //nolint:wrapcheck // the caller logs it with the repository
+		}
+	}
+	for _, c := range diff.New {
+		if err := store.RecordAccessChange(ctx, c); err != nil {
+			return err //nolint:wrapcheck // the caller logs it with the repository
+		}
+	}
+
+	return nil
 }
 
 // AccessDiff is what one read changes: the lines to raise, the IDs of the
@@ -208,52 +227,66 @@ func DiffAccess(repo Repo, prev AccessBaseline, seen bool, access RepoAccess, at
 	for _, k := range access.Keys {
 		next.KeyIDs = append(next.KeyIDs, k.ID)
 	}
-	var out AccessDiff
-	out.Next = next
+	out := AccessDiff{Next: next}
 	if !seen {
 		return out
 	}
 
-	base := strings.TrimRight(repo.URL, "/")
+	d := accessDiffer{repo: repo, at: at, base: strings.TrimRight(repo.URL, "/")}
 	for _, k := range access.Keys {
 		if !slices.Contains(prev.KeyIDs, k.ID) {
-			out.New = append(out.New, AccessChange{
-				ID: AccessChangeID(repo.Forge, repo.FullName, AccessDeployKey, k.ID), Forge: repo.Forge,
-				Repo: repo.FullName, Kind: AccessDeployKey, Subject: k.Title, CanWrite: k.CanWrite,
-				At: at, URL: base + "/settings/keys",
-			})
-		}
-	}
-	for _, id := range prev.KeyIDs {
-		if !slices.Contains(next.KeyIDs, id) {
-			out.Gone = append(out.Gone, AccessChangeID(repo.Forge, repo.FullName, AccessDeployKey, id))
+			c := d.change(AccessDeployKey, k.ID, "/settings/keys")
+			c.Subject, c.CanWrite = k.Title, k.CanWrite
+			out.New = append(out.New, c)
 		}
 	}
 	for _, login := range access.Collaborators {
 		if !slices.Contains(prev.Collaborators, login) {
-			out.New = append(out.New, AccessChange{
-				ID: AccessChangeID(repo.Forge, repo.FullName, AccessCollaborator, login), Forge: repo.Forge,
-				Repo: repo.FullName, Kind: AccessCollaborator, Subject: login,
-				At: at, URL: base + "/settings/collaboration",
-			})
+			c := d.change(AccessCollaborator, login, "/settings/collaboration")
+			c.Subject = login
+			out.New = append(out.New, c)
 		}
 	}
-	for _, login := range prev.Collaborators {
-		if !slices.Contains(access.Collaborators, login) {
-			out.Gone = append(out.Gone, AccessChangeID(repo.Forge, repo.FullName, AccessCollaborator, login))
-		}
-	}
+	out.Gone = append(out.Gone, d.gone(AccessDeployKey, prev.KeyIDs, next.KeyIDs)...)
+	out.Gone = append(out.Gone, d.gone(AccessCollaborator, prev.Collaborators, access.Collaborators)...)
 
-	publicID := AccessChangeID(repo.Forge, repo.FullName, AccessPublic, "")
+	public := d.change(AccessPublic, "", "/settings")
 	switch {
-	case next.Visibility == VisibilityPublic && (prev.Visibility == VisibilityPrivate || prev.Visibility == VisibilityInternal):
-		out.New = append(out.New, AccessChange{
-			ID: publicID, Forge: repo.Forge, Repo: repo.FullName, Kind: AccessPublic, At: at, URL: base + "/settings",
-		})
-	case prev.Visibility == VisibilityPublic && (next.Visibility == VisibilityPrivate || next.Visibility == VisibilityInternal):
-		out.Gone = append(out.Gone, publicID)
+	case next.Visibility == VisibilityPublic && narrower(prev.Visibility):
+		out.New = append(out.New, public)
+	case prev.Visibility == VisibilityPublic && narrower(next.Visibility):
+		out.Gone = append(out.Gone, public.ID)
 	}
 	SortAccessChanges(out.New)
 
 	return out
 }
+
+// accessDiffer builds the lines of one repository's diff.
+type accessDiffer struct {
+	repo Repo
+	at   time.Time
+	base string
+}
+
+func (d accessDiffer) change(kind AccessChangeKind, ref, page string) AccessChange {
+	return AccessChange{
+		ID: AccessChangeID(d.repo.Forge, d.repo.FullName, kind, ref), Forge: d.repo.Forge,
+		Repo: d.repo.FullName, Kind: kind, At: d.at, URL: d.base + page,
+	}
+}
+
+// gone is the IDs of the lines for refs that were listed before and aren't now.
+func (d accessDiffer) gone(kind AccessChangeKind, before, now []string) []string {
+	var ids []string
+	for _, ref := range before {
+		if !slices.Contains(now, ref) {
+			ids = append(ids, d.change(kind, ref, "").ID)
+		}
+	}
+
+	return ids
+}
+
+// narrower is a visibility that isn't open to everyone.
+func narrower(v Visibility) bool { return v == VisibilityPrivate || v == VisibilityInternal }

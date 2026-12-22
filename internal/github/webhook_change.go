@@ -63,6 +63,9 @@ type webhookBody struct {
 		// SecretType marks a secret scanning alert. The secret itself is in no
 		// delivery and has no field here.
 		SecretType string `json:"secret_type"`
+		// Rule marks a code scanning alert. It has no fields: the rule, the
+		// code and the message of the finding are never kept.
+		Rule *struct{} `json:"rule"`
 	} `json:"alert"`
 	Rule *struct {
 		Name        string `json:"name"`
@@ -173,6 +176,8 @@ func (p *webhookBody) addAnyAlert(c *dashboard.RepoChange) bool {
 		p.addAlert(c)
 	case p.Alert.SecretType != "":
 		p.addSecretAlert(c)
+	case p.Alert.Rule != nil:
+		addFact(c, dashboard.FactCodeScanningAlert, "", "")
 	default:
 		return false
 	}
@@ -705,6 +710,9 @@ func (c *Client) Forget(f dashboard.Fact) {
 	case dashboard.FactVulnerabilityReport:
 		owner, name, _ := strings.Cut(f.Repo, "/")
 		c.forgetVulnerabilityReports(owner, name)
+	case dashboard.FactCodeScanningAlert:
+		owner, name, _ := strings.Cut(f.Repo, "/")
+		c.forgetCodeScanningAlerts(owner, name)
 	case dashboard.FactBranchRule:
 		c.requiredChecks.forgetRules(f.Repo + "@")
 		c.upToDate.Forget(f.Repo + "@")
@@ -733,6 +741,7 @@ func (c *Client) ExpireCached() {
 	c.advisories.lists.ExpireWhere(mine)
 	c.advisories.secrets.ExpireWhere(mine)
 	c.advisories.reports.ExpireWhere(mine)
+	c.advisories.codeScanning.ExpireWhere(mine)
 	c.requiredChecks.expireRules()
 	c.upToDate.Expire("")
 	c.linearHistory.Expire("")

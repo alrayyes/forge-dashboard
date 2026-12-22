@@ -60,6 +60,11 @@ export const REPOSITORY_PERMISSIONS: readonly Permission[] = [
     use: 'optional: vulnerability reports under Needs you',
   },
   {
+    name: 'Code scanning alerts',
+    level: 'Read-only',
+    use: 'optional: code scanning findings for the Security alerts',
+  },
+  {
     name: 'Deployments',
     level: 'Read-only',
     use: 'optional: the Deployed line on the Branches page',

@@ -6719,6 +6719,31 @@ footer a[aria-current="page"] {
     animation: nav-spin 0.8s linear infinite;
   }
 }
+/* Between a phone and a wide desktop the Pull requests header has "N hidden"
+   as well, and the buttons that come and go don't fit on one line with it.
+   The controls sit beside the heading, and the bulk actions and Live always
+   take the second line of them, so a button appearing doesn't change the
+   header's height. */
+@media (761px <= width < 1000px) {
+  .board-head-controls:has(#hidden-prs-toggle) {
+    /* Beside the heading, as in the mockups, and not wrapping under it. The
+       break below is a line of its own, so the gap under the first line
+       comes from the second line's margin instead. */
+    flex: 1 1 0;
+    row-gap: 0;
+  }
+  .board-head-controls:has(#hidden-prs-toggle)::after {
+    content: "";
+    order: 1;
+    flex: 1 1 100%;
+    height: 0;
+  }
+  .board-head-controls:has(#hidden-prs-toggle) > .bulk-actions,
+  .board-head-controls:has(#hidden-prs-toggle) > .live-control {
+    order: 2;
+    margin-top: 12px;
+  }
+}
 /* A phone or small screen (760px and narrower): Sort and Group take a row of
    their own, and each action is a full-width 44px button, one per line. */
 @media (width <= 760px) {
@@ -6791,6 +6816,13 @@ footer a[aria-current="page"] {
   }
   .bulk-action > button {
     min-height: 30px;
+  }
+  /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
+     Sort, Group and the buttons, so Live doesn't take a line of its own and
+     push the first row under the bottom nav. */
+  .board-head:has([id^="hidden-prs-"]) .board-sorting,
+  .board-head:has([id^="hidden-prs-"]) .bulk-actions {
+    order: 1;
   }
 }
 /* The count chips of the Rebase all strip (#3276).
