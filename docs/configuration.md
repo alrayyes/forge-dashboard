@@ -443,6 +443,7 @@ To use it:
    **Needs you** (optional),
    plus **Repository security advisories (Read-only)** for vulnerability
    reports under **Needs you** (optional),
+   plus **Deployments (Read-only)** for the **Deployed** line (optional),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;
    plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI

@@ -221,9 +221,9 @@ Read-only`**, a vulnerability someone reported to you privately and that
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and
   how long ago, and a failed deploy shows what is still live. Without the
-  permission nothing is drawn. See [Read the Branches
-page](docs/read-the-branches-page.md) and [Read the Deployed
-line](docs/read-the-deployed-line.md).
+  permission nothing is drawn. An App created from Settings asks for it. See
+  [Read the Branches page](docs/read-the-branches-page.md) and [Read the
+Deployed line](docs/read-the-deployed-line.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App
   reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
   Alerts must also be switched on for the repo. Without access the page shows
