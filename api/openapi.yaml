@@ -14954,6 +14954,9 @@ components:
         title:
           type: string
           description: The reporter's own summary. For the signed-in person only.
+        reporter:
+          type: string
+          description: The login of the person who made the report. Absent where the forge names none. For the signed-in person only.
         severity:
           $ref: "#/components/schemas/AdvisorySeverity"
         createdAt:

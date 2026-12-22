@@ -91,6 +91,8 @@
   let cold = $state(true);
   let filter = $state<SeverityFilter>("all");
   let selected = $state<string | null>(null);
+  // The vulnerability report whose own page is open, by id.
+  let openedReport = $state<string | null>(null);
   let html = $state<Record<string, string>>({});
   // The list's scroll position, put back when the way back from a detail lands.
   let scrolled = 0;
@@ -124,6 +126,13 @@
       ? null
       : (items.find((i) => keyOf(i) === selected) ?? null),
   );
+  // Gone from the list (answered meanwhile), the page closes with it.
+  const reportOpen = $derived(
+    openedReport === null
+      ? null
+      : (reports.find((r) => r.id === openedReport) ?? null),
+  );
+  const inDetail = $derived(current !== null || reportOpen !== null);
   const summary = $derived(summaryOf(target?.advisories, list));
   // The alerts page: the list's own once it is here, the row's before that, so
   // the header holds the same controls while it loads.
@@ -310,6 +319,7 @@
     const done = target;
     target = null;
     selected = null;
+    openedReport = null;
     done?.opener?.focus();
     done?.onClose?.();
   }
@@ -337,9 +347,18 @@
     }
   }
 
+  async function showReport(item: VulnerabilityReport) {
+    scrolled = body?.scrollTop ?? 0;
+    openedReport = item.id;
+    await tick();
+    if (body) body.scrollTop = 0;
+    dialog.querySelector<HTMLElement>(".adv-back")?.focus();
+  }
+
   async function back() {
-    const key = selected;
+    const key = selected ?? openedReport;
     selected = null;
+    openedReport = null;
     await tick();
     if (body) body.scrollTop = scrolled;
     dialog
@@ -366,7 +385,7 @@
 >
   <div class="adv-header" data-testid="advisories-header">
     <div class="adv-heading">
-      {#if current}
+      {#if inDetail}
         <button
           type="button"
           class="adv-back"
@@ -390,7 +409,7 @@
           </svg>Back to alerts
         </button>
       {/if}
-      {#if !current}
+      {#if !inDetail}
         <h2 class="adv-title" id="adv-title">Security alerts</h2>
         <p class="adv-subtitle">
           {target?.fullName ?? ""}{target?.branch ? ` · ${target.branch}` : ""}
@@ -400,7 +419,7 @@
       {/if}
     </div>
     <div class="adv-header-actions">
-      {#if !current && forgeUrl && httpHref(forgeUrl)}
+      {#if !inDetail && forgeUrl && httpHref(forgeUrl)}
         {@render openLink(forgeUrl)}
       {/if}
       <button
@@ -430,18 +449,20 @@
   <!-- Outside the scrolling body, so Refresh and the older line stay in view
        however far the list is scrolled, and their room is held while the list
        loads so nothing below them moves when it arrives. -->
-  {#if !current && !secretsOnly}
+  {#if !inDetail && !secretsOnly}
     {@render meta()}
   {/if}
 
   <div class="adv-body" bind:this={body} aria-busy={phase === "loading"}>
-    {#if !current && secrets.length > 0}
+    {#if !inDetail && secrets.length > 0}
       {@render leaked(secrets)}
     {/if}
-    {#if !current && reports.length > 0}
+    {#if !inDetail && reports.length > 0}
       {@render reported(reports)}
     {/if}
-    {#if secretsOnly}
+    {#if reportOpen}
+      {@render reportDetail(reportOpen)}
+    {:else if secretsOnly}
       <!-- Only the secrets above: there is no advisory list to wait on. -->
     {:else if phase === "loading"}
       {#if cold}
@@ -550,7 +571,7 @@
 
   <!-- The detail view has Back and Close in its header, so it needs no footer
        repeating them (#3390). -->
-  {#if !current}
+  {#if !inDetail}
     <div class="adv-footer">
       <button type="button" class="adv-ghost" onclick={() => dialog.close()}>
         Close
@@ -652,13 +673,21 @@
           </svg>
           Reported to you
         </span>
-        <span class="adv-row-main">
-          <span class="adv-row-title">{item.title}</span>
-          <span class="adv-row-meta">
-            {#if item.severity}{@render sev(item.severity)}{" "}{/if}Waiting for
-            you. Reported {ago(item.createdAt)}.
+        <button
+          type="button"
+          class="adv-report-open"
+          data-testid="report-open"
+          data-key={item.id}
+          onclick={() => showReport(item)}
+        >
+          <span class="adv-row-main">
+            <span class="adv-row-title">{item.title}</span>
+            <span class="adv-row-meta">
+              {#if item.severity}{@render sev(item.severity)}{" "}{/if}Waiting
+              for you. Reported {ago(item.createdAt)}.
+            </span>
           </span>
-        </span>
+        </button>
         {#if httpHref(item.url)}
           <a
             class="adv-ghost"
@@ -674,6 +703,44 @@
       </li>
     {/each}
   </ul>
+{/snippet}
+
+<!-- A report's own page. Only what the list already holds shows: the
+     reporter's description is never read, and answering is done on GitHub. -->
+{#snippet reportDetail(item: VulnerabilityReport)}
+  <div data-testid="report-detail">
+    <div class="adv-detail-head">
+      <h2 class="adv-title" id="adv-title">{item.title}</h2>
+      <p class="adv-subtitle">
+        {target?.fullName ?? ""}{target?.branch ? ` · ${target.branch}` : ""}
+      </p>
+      {#if httpHref(item.url)}{@render openLink(item.url)}{/if}
+    </div>
+    <div class="adv-badges">
+      <span class="adv-chip">Open</span>
+      {#if item.severity}{@render sev(item.severity)}{/if}
+    </div>
+    <p class="adv-report-note">
+      Someone reported this privately against your own code. Only you can read
+      it here. Answer, accept or close it on {forgeName}.
+    </p>
+    <dl class="adv-fields">
+      <div>
+        <dt>State</dt>
+        <dd>Waiting for you</dd>
+      </div>
+      {#if item.reporter}
+        <div>
+          <dt>Reported by</dt>
+          <dd>{item.reporter}</dd>
+        </div>
+      {/if}
+      <div>
+        <dt>Opened</dt>
+        <dd>{formatDateTime(item.createdAt)} ({ago(item.createdAt)})</dd>
+      </div>
+    </dl>
+  </div>
 {/snippet}
 
 {#snippet sev(severity: string | undefined)}
@@ -936,6 +1003,27 @@
     white-space: nowrap;
     border: 1px solid var(--ink);
     color: var(--ink);
+  }
+  .adv-report-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .adv-report-open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .adv-report-note {
+    margin: 0 0 12px;
+    color: var(--ink-2);
+    font-size: 0.84375rem;
   }
   .adv-secret-badge {
     display: inline-flex;
