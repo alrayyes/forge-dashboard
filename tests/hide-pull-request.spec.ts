@@ -509,7 +509,9 @@ test.describe('hiding is accessible (#841)', () => {
         const footer = await footerOf(page, 'Pull request 2');
         await chooseFromMenu(footer.page(), 'Hide this pull request');
         const toggle = page.locator('#hidden-prs-toggle');
-        await expect(toggle).toHaveText('1 hidden');
+        // Pull request 1 was hidden already, so the settled count is 2. "1 hidden"
+        // is only the count before the Hide has been answered.
+        await expect(toggle).toHaveText('2 hidden');
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');
         expect(
           (await new AxeBuilder({ page }).withTags(tags).analyze()).violations,
