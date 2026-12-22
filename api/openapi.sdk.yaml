@@ -701,7 +701,7 @@ paths:
         The server's app is checked too when the server has its key. Its list
         is read with its name, so it is kept as long as the name is.
         Optional ones (`workflows`, `vulnerability_alerts`,
-        `secret_scanning_alerts`, `repository_advisories`, `security_events`) are listed with
+        `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked: the server has no key for its app, or GitHub could not be
@@ -927,7 +927,7 @@ paths:
         `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
         and `workflows`; read for `checks`, `statuses`, `administration`,
         `vulnerability_alerts`, `secret_scanning_alerts`,
-        `repository_advisories`, `security_events` and `metadata`. The
+        `repository_advisories`, `security_events`, `deployments` and `metadata`. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -7859,7 +7859,6 @@ components:
             blocker blocks nothing and is left out. Left out when nothing open
             blocks the issue, for a pull request, and on a forge without issue
             dependencies (Forgejo, for now).
-
     IssueLink:
       type: object
       description: |
@@ -7880,7 +7879,6 @@ components:
           enum: [open, closed]
         blockedBy:
           $ref: "#/components/schemas/BlockedBy"
-
     ItemReference:
       type: object
       required:

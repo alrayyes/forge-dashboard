@@ -10,6 +10,8 @@ type GroupBy = '' | 'repo' | 'forge' | 'milestone';
 export interface RowFields {
   forge: boolean;
   repo: boolean;
+  /** The repository's logo, which a pull request row keeps when the name goes. */
+  logo: boolean;
   author: boolean;
   milestone: boolean;
 }
@@ -45,12 +47,18 @@ export function rowFields(
   picks: { repo?: string; author?: string },
   groupBy: GroupBy = '',
   page = '',
+  pulls = false,
 ): RowFields {
+  const repo = showRepo(picks.repo, groupBy);
   return {
     // The Bots page always names the forge: its pull requests are often all on
     // one while others are connected (#6285).
     forge: page === 'bots' || showForgePill(rows),
-    repo: showRepo(picks.repo, groupBy),
+    repo,
+    // The logo is a mark of the row, not a fact the filters settle: a pull
+    // request row keeps it when one repo is picked. A heading by repo names the
+    // repo with its logo, so the rows leave both.
+    logo: repo || (pulls && groupBy !== 'repo'),
     author: showAuthor(picks.author),
     milestone: showMilestone(groupBy),
   };
@@ -60,6 +68,7 @@ export function rowFields(
 export const ALL_FIELDS: RowFields = {
   forge: true,
   repo: true,
+  logo: true,
   author: true,
   milestone: true,
 };

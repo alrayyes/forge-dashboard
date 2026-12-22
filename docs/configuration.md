@@ -444,6 +444,7 @@ To use it:
    plus **Repository security advisories (Read-only)** for vulnerability
    reports under **Needs you** (optional),
    plus **Code scanning alerts (Read-only)** for code scanning findings
+   (optional), plus **Deployments (Read-only)** for the **Deployed** line
    (optional),
    plus **Actions (Read and write)** for "Rerun failed
    checks", "Cancel run" and for listing workflow runs held for approval;

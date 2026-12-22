@@ -1077,7 +1077,13 @@ test('no id is used twice while the dialog is open on an issue the page lists to
       row: {
         rowKey: key,
         item: item as never,
-        fields: { forge: true, repo: true, author: true, milestone: true },
+        fields: {
+          forge: true,
+          repo: true,
+          logo: true,
+          author: true,
+          milestone: true,
+        },
         logoUrl: undefined,
         triggerId: `details-trigger-${domSafeId(key)}`,
         onOpen: () => {},

@@ -51,6 +51,7 @@ func TestGitHubApp_NamesEachMissingPermissionWithItsLevel(t *testing.T) {
 		{Name: "secret_scanning_alerts", Required: "read", Granted: "none", Optional: true},
 		{Name: "repository_advisories", Required: "read", Granted: "none", Optional: true},
 		{Name: "security_events", Required: "read", Granted: "none", Optional: true},
+		{Name: "deployments", Required: "read", Granted: "none", Optional: true},
 	}, got.App.MissingPermissions)
 }
 
@@ -60,7 +61,7 @@ func TestGitHubApp_AFullyPermittedAppHasAnEmptyMissingList(t *testing.T) {
 	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "write", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
 	}}}
 	srv, cookie := permissionsFixture(t, verifier)
 
@@ -260,7 +261,7 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 	all := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
 	}
 	held := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write",
@@ -289,6 +290,7 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 		{Name: "secret_scanning_alerts", Required: "read", Granted: "none", Optional: true},
 		{Name: "repository_advisories", Required: "read", Granted: "none", Optional: true},
 		{Name: "security_events", Required: "read", Granted: "none", Optional: true},
+		{Name: "deployments", Required: "read", Granted: "none", Optional: true},
 	}, got.App.Installations[1].MissingPermissions)
 }
 

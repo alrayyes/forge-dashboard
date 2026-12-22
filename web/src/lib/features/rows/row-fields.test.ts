@@ -45,13 +45,34 @@ describe('showAuthor', () => {
   });
 });
 
-test('rowFields reads all four decisions at once', () => {
+test('rowFields reads all the decisions at once', () => {
   expect(rowFields(rows('a', 'b'), { repo: 'x', author: '' })).toEqual({
     forge: true,
     repo: false,
+    logo: false,
     author: true,
     milestone: true,
   });
+});
+
+// The name is the redundant part when one repo is picked; the logo is a mark
+// of the row, so a pull request row keeps it whatever the filters settle.
+test('a pull request row keeps its logo when the name is left off', () => {
+  const picked = { repo: 'a:acme/one' };
+  expect(rowFields(rows('a'), picked, '', 'pulls', true).logo).toBe(true);
+  expect(rowFields(rows('a'), picked, '', 'pulls', true).repo).toBe(false);
+});
+
+// A heading already names the repo, with its logo, so the rows leave both.
+test('a pull request list grouped by repo leaves the logo to the heading', () => {
+  expect(rowFields(rows('a'), {}, 'repo', 'pulls', true).logo).toBe(false);
+  expect(rowFields(rows('a'), {}, 'forge', 'pulls', true).logo).toBe(true);
+});
+
+test('an issue row leaves its logo off with its name', () => {
+  const picked = { repo: 'a:acme/one' };
+  expect(rowFields(rows('a'), picked).logo).toBe(false);
+  expect(rowFields(rows('a'), {}).logo).toBe(true);
 });
 
 test('a list grouped by repo leaves the repo name to the heading', () => {
