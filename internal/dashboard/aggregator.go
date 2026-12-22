@@ -218,6 +218,9 @@ type Aggregator struct {
 	// pass, so it runs once an hour, not once a refresh.
 	accessPruner   AccessChangePruner
 	accessPrunedAt atomic.Int64
+	// accessWatch reads Forgejo's deploy keys and collaborators hourly; nil
+	// reads nothing.
+	accessWatch *accessWatch
 
 	// ciBase is the CI poll's base interval in nanoseconds (RunCIPoll sets it,
 	// WithCIPollInterval presets it); zero polls every pending pull request on
@@ -1438,6 +1441,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 // housekeeping and the writes that follow from it.
 func (a *Aggregator) afterPublish(ctx context.Context, snap Snapshot) {
 	a.pruneAccessChanges(ctx, snap)
+	a.startAccessWatch(ctx, snap)
 	a.runWrites(ctx, snap)
 	a.startWebhookUpgrade(snap)
 }
