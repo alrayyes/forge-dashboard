@@ -44,6 +44,9 @@ type OfflineRunner struct {
 	OfflineSince time.Time
 	// URL is the repository's runners page on the forge.
 	URL string
+	// NoRunnerOnline is whether the repository's last read found no runner
+	// online at all, so a run queued there has nothing to take it.
+	NoRunnerOnline bool
 }
 
 const (
@@ -70,6 +73,8 @@ type watchedRepo struct {
 	// hour after a refusal.
 	nextAt time.Time
 	seen   map[string]*seenRunner
+	// anyOnline is whether the last read listed a runner that was online.
+	anyOnline bool
 }
 
 // RunnerWatch remembers, in memory, which runners the last reads saw offline.
@@ -187,7 +192,9 @@ func (w *RunnerWatch) record(key string, runners []Runner) {
 	}
 	now := w.now()
 	seen := map[string]*seenRunner{}
+	r.anyOnline = false
 	for _, runner := range runners {
+		r.anyOnline = r.anyOnline || runner.Online
 		if runner.Online || runner.Ephemeral {
 			continue
 		}
@@ -213,7 +220,7 @@ func (w *RunnerWatch) offline(forge Forge, repos []string, page func(string) str
 		}
 		for id, s := range r.seen {
 			if s.reads >= offlineReads {
-				out = append(out, OfflineRunner{Forge: forge, Repo: repo, ID: id, Name: s.name, OfflineSince: s.since, URL: page(repo)})
+				out = append(out, OfflineRunner{Forge: forge, Repo: repo, ID: id, Name: s.name, OfflineSince: s.since, URL: page(repo), NoRunnerOnline: !r.anyOnline})
 			}
 		}
 	}

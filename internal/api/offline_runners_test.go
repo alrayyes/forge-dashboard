@@ -62,6 +62,8 @@ type offlineRunnersBody struct {
 		Name         string    `json:"name"`
 		OfflineSince time.Time `json:"offlineSince"`
 		URL          string    `json:"url"`
+		// NoRunnerOnline is a pointer so a missing field fails the test.
+		NoRunnerOnline *bool `json:"noRunnerOnline"`
 	} `json:"runners"`
 }
 
@@ -85,6 +87,8 @@ func TestOfflineRunners_NamedOnlyOnTheSecondReadAndNothingKeepsThem(t *testing.T
 	assert.Equal(t, "o/r", got.Runners[0].Repo)
 	assert.Equal(t, "github", got.Runners[0].Forge)
 	assert.Equal(t, "https://github.com/o/r/settings/actions/runners", got.Runners[0].URL)
+	require.NotNil(t, got.Runners[0].NoRunnerOnline)
+	assert.True(t, *got.Runners[0].NoRunnerOnline)
 }
 
 func TestContract_OfflineRunners(t *testing.T) {

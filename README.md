@@ -208,8 +208,9 @@ Read-only`**, a vulnerability someone reported to you privately and that
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under
   **Needs you**. GitHub needs **Administration: Read-only**, which the App
-  already asks for. See
-  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+  already asks for. When no runner of the repository is online, the line also
+  counts the runs waiting for it, and those rows say so. See
+  [Offline runners under Needs you](docs/offline-runners-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
   repository made public shows under **Needs you** with an **Open** link and a
   **Dismiss** button. On GitHub these come from the webhook and need the

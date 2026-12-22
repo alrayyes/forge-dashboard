@@ -21,6 +21,9 @@
     // footerRunLink.
     failureUrl?: () => string | undefined;
     forgeName?: string;
+    // A line under the header's pill, read as the row stands: why a run that
+    // is not going yet is not (no runner is online to take it).
+    notice?: () => string | undefined;
     // The branch a main-branch dialog follows, named in a failed load's copy.
     branch?: string;
     // Live updates are paused: a new list waits until they are back.
@@ -1106,6 +1109,9 @@
             </span>
           {:else if !staleNote}<span>Updates live</span>{/if}
         </p>
+      {/if}
+      {#if target?.notice?.()}
+        <p class="pipeline-dialog-notice">{target.notice()}</p>
       {/if}
     </div>
     <button

@@ -22,6 +22,8 @@ type OfflineRunner struct {
 	Name         string          `json:"name"`
 	OfflineSince time.Time       `json:"offlineSince"`
 	URL          string          `json:"url"`
+	// NoRunnerOnline is true when the repository has no runner online at all.
+	NoRunnerOnline bool `json:"noRunnerOnline"`
 }
 
 // handleOfflineRunners serves the repository runners seen offline on two reads
@@ -60,6 +62,7 @@ func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, *statu
 	for _, o := range all {
 		out = append(out, OfflineRunner{
 			Forge: o.Forge, Repo: o.Repo, Name: o.Name, URL: o.URL, OfflineSince: o.OfflineSince.UTC(),
+			NoRunnerOnline: o.NoRunnerOnline,
 		})
 	}
 

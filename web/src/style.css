@@ -4735,6 +4735,11 @@ button.bottom-nav-link {
   font-size: 0.78125rem;
   color: var(--ink-3);
 }
+.pipeline-dialog-notice {
+  margin: 8px 0 0;
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+}
 .pipeline-dialog-close {
   flex: none;
   display: inline-flex;

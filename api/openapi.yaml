@@ -14995,6 +14995,9 @@ components:
         title:
           type: string
           description: The reporter's own summary. For the signed-in person only.
+        reporter:
+          type: string
+          description: The login of the person who made the report. Absent where the forge names none. For the signed-in person only.
         severity:
           $ref: "#/components/schemas/AdvisorySeverity"
         createdAt:
@@ -15078,7 +15081,7 @@ components:
     OfflineRunner:
       type: object
       description: A repository runner seen offline on two reads in a row.
-      required: [forge, fullName, name, offlineSince, url]
+      required: [forge, fullName, name, offlineSince, url, noRunnerOnline]
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
@@ -15088,6 +15091,14 @@ components:
         name:
           type: string
           description: The runner's name on the forge.
+        noRunnerOnline:
+          type: boolean
+          description: |
+            True when the repository's last read listed no runner online at
+            all, so a run queued there has nothing to take it. False when
+            another runner is online: it may take the run, and the client
+            says nothing about runs waiting. The server doesn't match a run's
+            labels to a runner.
         offlineSince:
           type: string
           format: date-time

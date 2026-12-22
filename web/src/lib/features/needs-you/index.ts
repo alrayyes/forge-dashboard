@@ -24,3 +24,9 @@ export {
   reportsOf,
   type VulnerabilityReport,
 } from './vulnerability-reports.js';
+export {
+  isWaitingForRunner,
+  runnerHolding,
+  waitingRunCount,
+  waitingSince,
+} from './waiting-runs.js';
