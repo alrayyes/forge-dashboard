@@ -25,12 +25,21 @@ the change it reports.
 
 ## What it needs
 
-These lines come from GitHub's webhook, so a change made while the webhook wasn't
-delivering isn't shown. Deploy key events need the **Deployments** repository
-permission and collaborator events the **Members** organization permission, both
-Read-only. Without one, that kind of line isn't drawn and nothing else changes.
+On GitHub these lines come from the webhook, so a change made while the
+webhook wasn't delivering isn't shown. Deploy key events need the
+**Deployments** repository permission and collaborator events the **Members**
+organization permission, both Read-only. Without one, that kind of line isn't
+drawn and nothing else changes.
 See [Set the GitHub App's permissions](set-the-github-app-permissions.md).
 
 The dashboard keeps a deploy key's title and whether it can write, and nothing of
-the key. Forgejo repositories don't raise these lines yet. The list is for a
-signed-in browser only: API tokens and AI clients can't read it.
+the key.
+
+Forgejo sends no event for any of this, so the dashboard reads each repository's
+deploy keys, collaborators and visibility about once an hour and raises the same
+lines for what is new. The first read of a repository only records what is
+already there, so it raises nothing. The token's account must be the
+repository's owner or an admin: where Forgejo refuses the read, nothing is
+drawn for that repository. A change is seen within the hour, not at once.
+
+The list is for a signed-in browser only: API tokens and AI clients can't read it.

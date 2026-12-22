@@ -947,6 +947,19 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
 }
 
+// ReadRepoAccess implements AccessReader at the Source level. A client with no
+// access lists to read (GitHub's, which sends events instead) has nothing to
+// draw, which is ErrAccessUnavailable.
+func (s *GenericSource) ReadRepoAccess(ctx context.Context, owner, name string) (RepoAccess, error) {
+	reader, ok := s.client.(AccessReader)
+	if !ok {
+		return RepoAccess{}, ErrAccessUnavailable
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadRepoAccess(ctx, owner, name) //nolint:wrapcheck // see above
+}
+
 // SyncPushMirrors implements PushMirrorSyncer at the Source level.
 func (s *GenericSource) SyncPushMirrors(ctx context.Context, owner, name string) error {
 	syncer, ok := s.client.(PushMirrorSyncer)
