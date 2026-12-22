@@ -20,6 +20,14 @@ type deploymentForge struct {
 	nodes   []map[string]any
 	refuse  bool
 	queries []graphqlRequestBody
+	// ahead is how far the head is ahead of each deployed commit, by the
+	// commit's id. A commit it doesn't hold answers 404, and compareStatus
+	// overrides the answer.
+	ahead         map[string]int
+	compareStatus int
+	compared      []string
+	// head is the default branch's head when it isn't shaHead.
+	head string
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -43,7 +51,7 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 			"owner":            map[string]any{"login": "alrayyes"},
 			"pullRequests":     map[string]any{"nodes": []map[string]any{}},
 			"issues":           map[string]any{"nodes": []map[string]any{}},
-			"defaultBranchRef": branchRef(nil),
+			"defaultBranchRef": f.branch(),
 		}
 		writeJSON(t, w, map[string]any{"data": map[string]any{
 			"rateLimit":  map[string]any{"limit": 5000, "remaining": 5000, "resetAt": "2026-09-14T16:00:00Z"},
@@ -53,6 +61,26 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 				"nodes":    []map[string]any{node},
 			}},
 		}})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/compare/", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.compared = append(f.compared, strings.TrimPrefix(r.URL.Path, "/repos/alrayyes/a/compare/"))
+		base, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/repos/alrayyes/a/compare/"), "...")
+		if f.compareStatus != 0 {
+			w.WriteHeader(f.compareStatus)
+			writeJSON(t, w, map[string]any{"message": "no"})
+
+			return
+		}
+		n, known := f.ahead[base]
+		if !known {
+			w.WriteHeader(http.StatusNotFound)
+			writeJSON(t, w, map[string]any{"message": "Not Found"})
+
+			return
+		}
+		writeJSON(t, w, map[string]any{"ahead_by": n, "commits": []map[string]any{}})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -86,6 +114,22 @@ func (f *deploymentForge) set(change func()) {
 	change()
 }
 
+func (f *deploymentForge) branch() map[string]any {
+	ref := branchRef(nil)
+	if f.head != "" {
+		ref["target"].(map[string]any)["oid"] = f.head
+	}
+
+	return ref
+}
+
+func (f *deploymentForge) comparisons() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]string(nil), f.compared...)
+}
+
 func (f *deploymentForge) reads() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -114,6 +158,8 @@ func branchNamed(name string) map[string]any {
 const (
 	shaA = "d98f3c2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	shaB = "1234567bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	// shaHead is the head of the fixture repository's default branch.
+	shaHead = "0123456789abcdef0123456789abcdef01234567"
 )
 
 func TestFetch_MainBranch_Deployments(t *testing.T) {
@@ -266,5 +312,125 @@ func TestFetch_MainBranch_DeploymentsCostFewRequests(t *testing.T) {
 		assert.NotContains(t, f.queries[0].Query, "alrayyes")
 		assert.Equal(t, "alrayyes", f.queries[0].Variables["owner0"])
 		assert.Equal(t, "a", f.queries[0].Variables["name0"])
+	})
+}
+
+func TestFetch_MainBranch_DeploymentsBehind(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a deployment counts the commits the branch holds beyond it", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+		f.set(func() { f.ahead = map[string]int{shaA: 5} })
+
+		row := sweptRow(t, c)
+
+		require.Len(t, row.Deployments, 1)
+		assert.Equal(t, 5, row.Deployments[0].Behind)
+		assert.Equal(t, []string{shaA + "..." + shaHead}, f.comparisons())
+	})
+
+	t.Run("a failed deployment counts from what is still live", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t,
+			deployed("production", "FAILURE", shaB, tagRef("v1.12.1"), "2026-12-21T10:00:00Z"),
+			deployed("production", "ACTIVE", shaA, tagRef("v1.12.0"), "2026-12-18T10:00:00Z"),
+		)
+		f.set(func() { f.ahead = map[string]int{shaA: 3, shaB: 1} })
+
+		row := sweptRow(t, c)
+
+		require.Len(t, row.Deployments, 1)
+		assert.Equal(t, 3, row.Deployments[0].Behind)
+		assert.Equal(t, []string{shaA + "..." + shaHead}, f.comparisons())
+	})
+
+	t.Run("a failed deployment with nothing live before it counts nothing", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "FAILURE", shaB, tagRef("v1.0.0"), "2026-12-21T10:00:00Z"))
+		f.set(func() { f.ahead = map[string]int{shaB: 1} })
+
+		row := sweptRow(t, c)
+
+		require.Len(t, row.Deployments, 1)
+		assert.Zero(t, row.Deployments[0].Behind)
+		assert.Empty(t, f.comparisons())
+	})
+
+	t.Run("an environment on the head asks nothing", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaHead, branchNamed("main"), "2026-12-19T10:00:00Z"))
+
+		row := sweptRow(t, c)
+
+		require.Len(t, row.Deployments, 1)
+		assert.Zero(t, row.Deployments[0].Behind)
+		assert.Empty(t, f.comparisons())
+	})
+
+	t.Run("the count is kept while neither commit moved", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+		f.set(func() { f.ahead = map[string]int{shaA: 5} })
+
+		sweptRow(t, c)
+		c.ExpireDeployments()
+		row := sweptRow(t, c)
+
+		assert.Len(t, f.comparisons(), 1)
+		assert.Equal(t, 5, row.Deployments[0].Behind)
+	})
+
+	t.Run("a new head is compared again", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+		f.set(func() { f.ahead = map[string]int{shaA: 5} })
+
+		sweptRow(t, c)
+		f.set(func() { f.ahead = map[string]int{shaA: 6}; f.head = shaB })
+		row := sweptRow(t, c)
+
+		assert.Equal(t, 6, row.Deployments[0].Behind)
+		assert.Equal(t, []string{shaA + "..." + shaHead, shaA + "..." + shaB}, f.comparisons())
+	})
+
+	t.Run("a new deployed commit is compared again", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+		f.set(func() { f.ahead = map[string]int{shaA: 5, shaB: 2} })
+
+		sweptRow(t, c)
+		f.set(func() {
+			f.nodes = []map[string]any{deployed("production", "ACTIVE", shaB, tagRef("v2.4.2"), "2026-12-20T10:00:00Z")}
+		})
+		c.ExpireDeployments()
+		row := sweptRow(t, c)
+
+		assert.Equal(t, 2, row.Deployments[0].Behind)
+		assert.Equal(t, []string{shaA + "..." + shaHead, shaB + "..." + shaHead}, f.comparisons())
+	})
+
+	t.Run("a comparison the forge fails shows no count and keeps the deployment", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+		f.set(func() { f.compareStatus = http.StatusInternalServerError })
+
+		row := sweptRow(t, c)
+
+		require.Len(t, row.Deployments, 1)
+		assert.Zero(t, row.Deployments[0].Behind)
+	})
+
+	t.Run("a comparison the forge refuses isn't asked again", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v2.4.1"), "2026-12-19T10:00:00Z"))
+
+		sweptRow(t, c)
+		c.ExpireDeployments()
+		f.set(func() { f.ahead = map[string]int{shaA: 5} })
+		row := sweptRow(t, c)
+
+		assert.Len(t, f.comparisons(), 1, "a 404 stays unasked for a while")
+		assert.Zero(t, row.Deployments[0].Behind)
 	})
 }

@@ -109,6 +109,9 @@ type Client struct {
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).
 	deployments sync.Map
+	// deployedBehind keeps the last count of commits an environment is behind
+	// the default branch, so a refresh asks only when either commit moved.
+	deployedBehind sync.Map
 	// readDeployments is set by ReadDeployments.
 	readDeployments bool
 
@@ -4044,7 +4047,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	unreleased := c.unreleasedForAll(ctx, fetched)
 	var deployments map[string][]dashboard.MainBranchDeployment
 	if c.readDeployments {
-		deployments = c.deploymentsForAll(ctx, fetched)
+		deployments = c.withBehindForAll(ctx, fetched, c.deploymentsForAll(ctx, fetched))
 	}
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name

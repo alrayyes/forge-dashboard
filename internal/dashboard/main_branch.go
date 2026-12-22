@@ -121,6 +121,14 @@ type MainBranchDeployment struct {
 	// Live is what the environment still runs after a failure, nil when
 	// nothing earlier is known. Only set on a failed deployment.
 	Live *MainBranchDeploymentLive `json:"live,omitempty"`
+	// Behind is how many commits the default branch holds beyond what the
+	// environment runs: the deployed commit, or for a failed deployment the
+	// one still live. Zero when it is on the head, when nothing is known to be
+	// live and when the forge couldn't compare, which a client doesn't show.
+	Behind int `json:"behind,omitempty"`
+	// LiveOID is the full id of the commit the environment runs, for the
+	// comparison behind Behind. Never sent.
+	LiveOID string `json:"-"`
 }
 
 // MainBranchDeploymentLive is the deployment an environment still runs.

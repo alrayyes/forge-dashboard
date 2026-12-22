@@ -186,6 +186,7 @@ func deploymentsFrom(nodes []deploymentNode) []dashboard.MainBranchDeployment {
 			live[n.Environment] = true
 			stillOn := deploymentFrom(n, state)
 			out[i].Live = &dashboard.MainBranchDeploymentLive{Tag: stillOn.Tag, SHA: stillOn.SHA}
+			out[i].LiveOID = stillOn.LiveOID
 		}
 	}
 
@@ -212,6 +213,9 @@ func deploymentFrom(n deploymentNode, state dashboard.DeploymentState) dashboard
 	out := dashboard.MainBranchDeployment{Environment: n.Environment, State: state}
 	if n.Commit != nil {
 		out.SHA = dashboard.ShortSHA(n.Commit.OID)
+		if state == dashboard.DeploymentSucceeded {
+			out.LiveOID = n.Commit.OID
+		}
 	}
 	if n.Ref != nil && n.Ref.Prefix == "refs/tags/" {
 		out.Tag = n.Ref.Name
