@@ -190,7 +190,7 @@ var webhookHandlings = dashboard.EventHandlings{
 		Reason: "A collaborator added is listed under Needs you. A removed one drops that line.",
 	},
 	{
-		Event: "package", Actions: []string{"published", "updated"},
+		Event: "package", Actions: []string{"published", "updated", "deleted"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactPackage},
 		Reason: "A package version is shown as a pill beside the release tag of the same version, by its type and name.",
 	},

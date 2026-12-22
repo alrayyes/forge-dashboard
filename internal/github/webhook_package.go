@@ -25,8 +25,9 @@ type webhookPackage struct {
 	} `json:"package_version"`
 }
 
-// addPackage records a package version that was published or updated, and
-// reports whether the delivery was a package one. A container image counts
+// addPackage records a package version that was published, updated or deleted,
+// and reports whether the delivery was a package one. A deleted one is marked
+// gone, so the store drops that version. A container image counts
 // by its tag, since a digest names no release, and one with no tag is not
 // kept. A link that is not a web address is dropped.
 func (p *webhookBody) addPackage(c *dashboard.RepoChange) bool {
@@ -34,7 +35,7 @@ func (p *webhookBody) addPackage(c *dashboard.RepoChange) bool {
 	if pkg == nil {
 		return false
 	}
-	if p.Action != "published" && p.Action != "updated" {
+	if p.Action != "published" && p.Action != "updated" && p.Action != "deleted" {
 		return true
 	}
 	kind := strings.ToLower(pkg.PackageType)
@@ -66,6 +67,7 @@ func (p *webhookBody) addPackage(c *dashboard.RepoChange) bool {
 		Forge: dashboard.ForgeGitHub, Repo: c.Repo, Type: kind, Name: pkg.Name,
 		Version: version, URL: webURL(link), At: at,
 	}
+	c.PackageGone = p.Action == "deleted"
 	addFact(c, dashboard.FactPackage, "", "")
 
 	return true
