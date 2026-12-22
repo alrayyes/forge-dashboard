@@ -1587,6 +1587,24 @@ can't fire a tracking pixel when the dialog opens.
   32 MiB), so a repeat request costs no upstream fetch. Failures aren't
   cached. The cache is keyed by address, not token, so after a token change an
   image can be served stale for up to 5 minutes.
+- A resized thumbnail (`width` set) is also kept on disk by `internal/imagecache`,
+  behind the memory cache, so it survives the 5 minutes and a restart. The file
+  name is an SHA-256 hash of the forge, kind, address and width, so a changed address
+  is a new file and no request text reaches a path. The directory is
+  `IMAGE_CACHE_DIR` (default `cache/thumbnails` beside `DB_PATH`), set by the
+  operator alone. A file is written to a temporary name and renamed, expires
+  after `IMAGE_CACHE_TTL` (24 hours), and the total is capped at
+  `IMAGE_CACHE_MAX_MB` (256), deleting the least recently used first. Access is
+  decided by what is written, not checked on a read: an image read with
+  credentials (the API with the account's token, an address that token's lookup
+  signed, or a proxy that carries a token) is marked `Credentialed` and never
+  written, so a disk hit is always one a fetch without a token would have
+  returned, and a caller the forge refuses gets the same refusal as without
+  the cache. A
+  disk hit is served before a fetch slot is taken: no fetch, no resize. A
+  missing, read-only or full directory logs one warning and the request goes
+  on without it. `GET /api/v1/stats/memory` lists it under `diskCaches` with its
+  size, cap, hits and misses.
 - An optional `width` (320, 640, 960 or 1280, written plainly: `0320` or
   `+320` is a 400, as is anything else) scales the image down in-process with
   `golang.org/x/image/draw`, keeping the aspect ratio. It runs after the type

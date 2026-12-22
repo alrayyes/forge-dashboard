@@ -12244,7 +12244,7 @@ components:
 
     MemoryStats:
       type: object
-      required: [generatedAt, runtime, owners, ownersBytes]
+      required: [generatedAt, runtime, owners, ownersBytes, diskCaches]
       properties:
         generatedAt:
           type: string
@@ -12261,6 +12261,47 @@ components:
           format: int64
           minimum: 0
           description: The sum of `bytes` over `owners`.
+        diskCaches:
+          type: array
+          description: >-
+            The caches kept on disk, such as the resized thumbnails. Their bytes
+            are not memory and are not in `ownersBytes`. Empty when none is
+            configured.
+          items:
+            $ref: "#/components/schemas/DiskCache"
+
+    DiskCache:
+      type: object
+      required: [name, enabled, entries, bytes, maxBytes, hits, misses]
+      properties:
+        name:
+          type: string
+          description: Which cache, such as `thumbnails`.
+        enabled:
+          type: boolean
+          description: False when the cache is off or its directory could not be used, so requests go without it.
+        entries:
+          type: integer
+          minimum: 0
+          description: How many files it holds.
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: What those files take on disk.
+        maxBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The cap it evicts down to, least recently used first.
+        hits:
+          type: integer
+          minimum: 0
+          description: Lookups it answered since the server started.
+        misses:
+          type: integer
+          minimum: 0
+          description: Lookups it could not answer since the server started.
 
     ForgeApiStats:
       type: object

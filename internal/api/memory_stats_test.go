@@ -9,6 +9,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/imagecache"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -84,6 +85,61 @@ func TestContract_MemoryStats(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, got.status, string(got.body))
 		validateAgainstSpec(t, req, got)
 	})
+}
+
+func TestMemoryStats_ReportsTheThumbnailDiskCacheApartFromTheOwners(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	disk := imagecache.Open(imagecache.Config{Dir: dir, MaxBytes: 1 << 20, TTL: time.Hour})
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil },
+		false, 0, func(d *api.Deps) { d.ImageDiskCache = disk })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	disk.Put(imagecache.Key{Forge: "github", URL: "https://x/a", Width: "320"}, "image/png", []byte("thumb"))
+	_, _, _ = disk.Get(imagecache.Key{Forge: "github", URL: "https://x/a", Width: "320"})
+	_, _, _ = disk.Get(imagecache.Key{Forge: "github", URL: "https://x/none", Width: "320"})
+
+	req, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/memory", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	var body struct {
+		DiskCaches []struct {
+			Name     string `json:"name"`
+			Enabled  bool   `json:"enabled"`
+			Entries  int    `json:"entries"`
+			Bytes    int64  `json:"bytes"`
+			MaxBytes int64  `json:"maxBytes"`
+			Hits     uint64 `json:"hits"`
+			Misses   uint64 `json:"misses"`
+		} `json:"diskCaches"`
+		Owners []struct {
+			Name string `json:"name"`
+		} `json:"owners"`
+	}
+	require.NoError(t, json.Unmarshal(got.body, &body))
+
+	require.Len(t, body.DiskCaches, 1)
+	c := body.DiskCaches[0]
+	assert.Equal(t, "thumbnails", c.Name)
+	assert.True(t, c.Enabled)
+	assert.Equal(t, 1, c.Entries)
+	assert.Positive(t, c.Bytes)
+	assert.EqualValues(t, 1<<20, c.MaxBytes)
+	assert.EqualValues(t, 1, c.Hits)
+	assert.EqualValues(t, 1, c.Misses)
+	for _, o := range body.Owners {
+		assert.NotEqual(t, "thumbnails", o.Name, "disk bytes are not memory")
+	}
+}
+
+func TestMemoryStats_WithNoDiskCacheListsNone(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie := statsServerWithoutCounts(t)
+
+	_, got := record(t, http.MethodGet, srv.URL+"/api/v1/stats/memory", cookie)
+
+	assert.Contains(t, string(got.body), `"diskCaches":[]`)
 }
 
 func TestMCP_GetMemoryStats_ReturnsTheRuntimeAndTheOwners(t *testing.T) {

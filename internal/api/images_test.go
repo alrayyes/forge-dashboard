@@ -280,7 +280,7 @@ func newGitHubImages(t *testing.T, signedPath string, apiStatus int, failImage m
 
 // newGitHubImagesWith, with freshClients, builds a new client on every
 // BuildSources call, as production does, all sharing one rendered-body cache.
-func newGitHubImagesWith(t *testing.T, signedPath string, apiStatus int, failImage map[string]bool, freshClients bool) *githubImages {
+func newGitHubImagesWith(t *testing.T, signedPath string, apiStatus int, failImage map[string]bool, freshClients bool, opts ...func(*api.Deps)) *githubImages {
 	t.Helper()
 	g := &githubImages{}
 	images := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -339,6 +339,9 @@ func newGitHubImagesWith(t *testing.T, signedPath string, apiStatus int, failIma
 		func(d *api.Deps) {
 			d.ImageProxies = map[string]*imageproxy.Proxy{"github": proxy}
 			d.ImageOrigins = map[string]string{"github": images.URL}
+			for _, opt := range opts {
+				opt(d)
+			}
 		})
 	g.srv = testSrv.URL
 	g.cookie, _, _ = registerViaRealCeremony(t, testSrv)

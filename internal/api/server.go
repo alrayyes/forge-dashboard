@@ -16,6 +16,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/imagecache"
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
 	"github.com/alrayyes/forge-dashboard/internal/memstats"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
@@ -97,6 +98,9 @@ type Deps struct {
 	ImageConcurrency int
 	ImageQueueWait   time.Duration
 	ImageCacheTTL    time.Duration
+	// ImageDiskCache keeps resized thumbnails on disk behind the memory cache.
+	// Nil means no disk tier.
+	ImageDiskCache *imagecache.Cache
 	// SkippedAvatarTTL is how long a host a Forgejo avatar was refused for
 	// stays in the settings payload after the last refusal. Zero means 10m.
 	SkippedAvatarTTL time.Duration

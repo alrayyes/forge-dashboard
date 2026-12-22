@@ -32,6 +32,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/alrayyes/forge-dashboard/internal/githubstatus"
+	"github.com/alrayyes/forge-dashboard/internal/imagecache"
 	"github.com/alrayyes/forge-dashboard/internal/memlimit"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/osv"
@@ -477,6 +478,10 @@ func run() error {
 		// The env var buildAuth already requires for WebAuthn's RPOrigins; see
 		// Deps.PublicOrigin.
 		PublicOrigin: envOr("RP_ORIGIN", "http://localhost:8080"),
+		// Resized thumbnails kept on disk behind the memory cache. It never
+		// fails the start: an unusable directory leaves it off, after a warning.
+		ImageDiskCache: imagecache.Open(resolveImageCache(
+			os.Getenv("IMAGE_CACHE_DIR"), os.Getenv("IMAGE_CACHE_MAX_MB"), os.Getenv("IMAGE_CACHE_TTL"), databasePath())),
 	}
 	// Forgejo links with a public client the owner names on the setup page.
 	// A server-wide client from the environment still works and wins when the

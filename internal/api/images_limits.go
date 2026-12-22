@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/imagecache"
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
 )
 
@@ -43,6 +44,8 @@ type imageLimits struct {
 	slots chan struct{}
 	wait  time.Duration
 	ttl   time.Duration
+	// disk is the second tier behind the memory cache; nil means none.
+	disk *imagecache.Cache
 
 	mu    sync.Mutex
 	items map[imageKey]cachedImage
@@ -75,6 +78,12 @@ func (l *imageLimits) load(ctx context.Context, q url.Values, raw string, fetch 
 	if img, ok := l.get(key); ok {
 		return img, nil
 	}
+	// A disk hit costs no upstream fetch and no resize, so it needs no slot.
+	if img, ok := l.fromDisk(key); ok {
+		l.put(key, img)
+
+		return img, nil
+	}
 	if !l.acquire(ctx) {
 		return imageproxy.Image{}, errImageBusy
 	}
@@ -88,8 +97,41 @@ func (l *imageLimits) load(ctx context.Context, q url.Values, raw string, fetch 
 		return imageproxy.Image{}, err
 	}
 	l.put(key, img)
+	l.toDisk(key, img)
 
 	return img, nil
+}
+
+// diskKey is the on-disk name of key's thumbnail.
+func diskKey(k imageKey) imagecache.Key {
+	return imagecache.Key{Forge: k.forge, Kind: string(k.kind), URL: k.url, Width: k.width}
+}
+
+// fromDisk reads a thumbnail the disk tier kept. Whatever is there was
+// fetched without the account's credentials (see toDisk), so serving it asks
+// nothing the same request would not have been allowed anyway.
+func (l *imageLimits) fromDisk(k imageKey) (imageproxy.Image, bool) {
+	if k.width == "" {
+		return imageproxy.Image{}, false
+	}
+	contentType, data, ok := l.disk.Get(diskKey(k))
+	if !ok {
+		return imageproxy.Image{}, false
+	}
+
+	return imageproxy.Image{ContentType: contentType, Data: data}, true
+}
+
+// toDisk keeps a resized thumbnail on disk, with two exceptions. An original
+// (no width) is as large as the source allows and is not what the tier is for.
+// And an image read with the linked account's credentials is never written:
+// whether another caller may see it is the forge's answer to that account on
+// each request, and a file on disk would answer for it for a day.
+func (l *imageLimits) toDisk(k imageKey, img imageproxy.Image) {
+	if k.width == "" || img.Credentialed {
+		return
+	}
+	l.disk.Put(diskKey(k), img.ContentType, img.Data)
 }
 
 func newImageLimits(deps Deps) *imageLimits {
@@ -104,8 +146,11 @@ func newImageLimits(deps Deps) *imageLimits {
 		ttl = defaultImageCacheTTL
 	}
 
-	l := &imageLimits{slots: make(chan struct{}, n), wait: wait, ttl: ttl, items: map[imageKey]cachedImage{}}
+	l := &imageLimits{slots: make(chan struct{}, n), wait: wait, ttl: ttl, items: map[imageKey]cachedImage{}, disk: deps.ImageDiskCache}
 	deps.memory.Add(l)
+	if deps.ImageDiskCache != nil {
+		deps.memory.AddDisk(deps.ImageDiskCache)
+	}
 
 	return l
 }

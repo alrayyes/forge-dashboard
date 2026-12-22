@@ -333,7 +333,10 @@ func fetchSized(ctx context.Context, width int, fetch func() (imageproxy.Image, 
 		return img, err
 	}
 
-	return imageproxy.Resize(ctx, img, width) //nolint:wrapcheck // the kinds are mapped by imageFailure
+	out, err := imageproxy.Resize(ctx, img, width)
+	out.Credentialed = img.Credentialed
+
+	return out, err //nolint:wrapcheck // the kinds are mapped by imageFailure
 }
 
 // imageOptionsOf checks the optional kind and width, returning the width (0
@@ -371,34 +374,47 @@ func imageWidthOf(q url.Values) (int, bool) {
 // private repository serves; if that can't be found, isn't an allowed host or
 // fails to load, the link as written is fetched, so nothing that loaded before
 // stops loading (#3469).
+//
+// The image says whether it was read with credentials (Image.Credentialed): by
+// the API with the account's token, through an address that token's lookup
+// signed, or by a proxy that carries a token. Only an image fetched as the
+// public would fetch it is left unmarked.
 func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, proxy *imageproxy.Proxy, q url.Values, raw string, limit int) (imageproxy.Image, error) {
+	img, credentialed, err := fetchImageAs(ctx, deps, creds, proxy, q, raw, limit)
+	img.Credentialed = credentialed
+
+	return img, err
+}
+
+func fetchImageAs(ctx context.Context, deps Deps, creds settings.Credentials, proxy *imageproxy.Proxy, q url.Values, raw string, limit int) (img imageproxy.Image, credentialed bool, err error) {
 	forge := q.Get("forge")
 	if img, tried, err := repoFileAddress(ctx, deps, creds, forge, q.Get("fullName"), raw, limit); tried {
-		return img, err
+		return img, true, err
 	}
 	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.SignedAttachmentPrefix != "" {
 		if signed := signedImage(ctx, deps, creds, forge, caps.SignedAttachmentPrefix, q, raw); signed != "" {
 			img, err := proxy.FetchMax(ctx, signed, limit)
 			if err == nil {
-				return img, nil
+				return img, true, nil
 			}
 			slog.Warn("signed image fetch failed, trying the link as written", "forge", forge, "kind", err)
 		}
 	}
 
-	img, err := proxy.FetchMax(ctx, raw, limit)
+	withToken := proxy.Config().Token != ""
+	img, err = proxy.FetchMax(ctx, raw, limit)
 	if err == nil || (!errors.Is(err, imageproxy.ErrNotFound) && !errors.Is(err, imageproxy.ErrForbidden)) {
-		return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
+		return img, withToken, err //nolint:wrapcheck // the kinds are mapped by imageFailure
 	}
 	// A private repository's raw link refuses a request with no session. Only
 	// then is the file read through the API with the account's token.
 	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.RawFileURL != "" {
 		if viaAPI, tried, aerr := privateRawImage(ctx, deps, creds, forge, caps, raw, limit); tried {
-			return viaAPI, aerr
+			return viaAPI, true, aerr
 		}
 	}
 
-	return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
+	return img, withToken, err //nolint:wrapcheck // the kinds are mapped by imageFailure
 }
 
 // signedImage returns the signed address the item's rendered HTML uses for an
