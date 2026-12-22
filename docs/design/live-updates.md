@@ -1035,10 +1035,9 @@ rule on the pull request (`navBehind` and `navConflict`), so a live CI update
 moves the count without a copy of the rule, and the mocked dashboard in the
 e2e specs takes the same rules from a table the Go tests generate. The pill
 draws each as a marker with no number, and the link's name and tooltip say the
-count. They count
-what each page shows when it opens. Pull requests leave out ignored repos,
-drafts and hidden ones (even while Show drafts or Show hidden is on). They
-are always present, zero when nothing is there.
+count. They count what each page shows when it opens. Pull requests leave out
+ignored repos, drafts and hidden ones (even while Show drafts is on or the
+hidden list is open). They are always present, zero when nothing is there.
 
 The API also still sends `navCounts` and `hiddenDraftsByPage`, the same numbers
 grouped by page, and `mainBranchPage`, the same rows as `mainBranches`. The web

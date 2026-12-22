@@ -248,7 +248,7 @@ test('a hidden pull request that is only queued says Queued', async () => {
   );
 });
 
-test('the toggle shows only while something is hidden, with the count', () => {
+test('the toggle button shows only while something is hidden, with the count', () => {
   const page = draw();
   expect(page.toggle().hidden).toBe(true);
 
@@ -481,7 +481,7 @@ test('the Bots and Releases views draw no "N hidden" at all', () => {
 
 // A Dependabot or Renovate pull request can't be hidden, so the Bots view
 // has nothing to show (#7345).
-test('the Bots view has no Show hidden toggle', () => {
+test('the Bots view has no hidden toggle', () => {
   const { toggleExists } = draw({}, 'bots');
   expect(toggleExists()).toBe(false);
 });
@@ -490,7 +490,7 @@ test('the Bots view has no Show hidden toggle', () => {
 // toggle stays off it however many pull requests are hidden (#8131), and the
 // Pull requests view keeps it.
 for (const view of ['releases', 'pulls'] as const) {
-  test(`the ${view} view ${view === 'pulls' ? 'keeps' : 'has no'} Show hidden toggle and passes axe`, async () => {
+  test(`the ${view} view ${view === 'pulls' ? 'keeps' : 'has no'} hidden toggle and passes axe`, async () => {
     const page = draw({ hidden: [pr] }, view);
     page.state.sync(1);
     flushSync();

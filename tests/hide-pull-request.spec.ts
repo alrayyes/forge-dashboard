@@ -498,6 +498,26 @@ test.describe('hiding is accessible (#841)', () => {
     }
   });
 
+  test('the "N hidden" switch has no axe violations at 768px (light and dark)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    for (const scheme of ['light', 'dark'] as const) {
+      await test.step(scheme, async () => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await open(page, { 1: { until: null } });
+        const footer = await footerOf(page, 'Pull request 2');
+        await chooseFromMenu(footer.page(), 'Hide this pull request');
+        const toggle = page.locator('#hidden-prs-toggle');
+        await expect(toggle).toHaveText('1 hidden');
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        expect(
+          (await new AxeBuilder({ page }).withTags(tags).analyze()).violations,
+        ).toEqual([]);
+      });
+    }
+  });
+
   test('the Undo, toggle and Restore targets are at least 24px', async ({
     page,
   }) => {
