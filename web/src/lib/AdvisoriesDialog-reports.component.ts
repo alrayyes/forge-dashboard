@@ -109,7 +109,8 @@ test('a report shows its badge, title, severity, age and a link', async () => {
 
   const row = page.getByTestId('report-row');
   await expect.element(row).toBeVisible();
-  const text = () => row.element().textContent ?? '';
+  // Markup line breaks render as one space, so compare collapsed text.
+  const text = () => (row.element().textContent ?? '').replace(/\s+/g, ' ');
   await expect.poll(text).toContain('Reported to you');
   await expect.poll(text).toContain('Crafted file name escapes');
   await expect.poll(text).toContain('High');
