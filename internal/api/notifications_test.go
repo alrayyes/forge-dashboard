@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -138,12 +139,32 @@ func TestNotificationsSubscription_RefusesWhatIsNotASubscription(t *testing.T) {
 		"plain http": `{"endpoint":"http://push.example/x","keys":{"p256dh":"k","auth":"a"}}`,
 		"no keys":    `{"endpoint":"https://push.example/x"}`,
 		"not json":   "nope",
+		"loopback":   `{"endpoint":"https://127.0.0.1/x","keys":{"p256dh":"k","auth":"a"}}`,
+		"metadata":   `{"endpoint":"https://169.254.169.254/x","keys":{"p256dh":"k","auth":"a"}}`,
 		"endless":    `{"endpoint":"https://push.example/` + strings.Repeat("x", 3000) + `","keys":{"p256dh":"k","auth":"a"}}`,
 	} {
 		resp := doJSON(t, http.MethodPut, srv.URL+notificationsURL+"/subscription", body, cookie)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, name)
 		_ = resp.Body.Close()
 	}
+}
+
+func TestNotificationsSubscription_TooManyDevicesIsAConflict(t *testing.T) {
+	t.Parallel()
+	srv, _ := newNotificationsServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	put := func(i int) int {
+		body := fmt.Sprintf(`{"endpoint":"https://push.example/%d","keys":{"p256dh":"k","auth":"a"}}`, i)
+		resp := doJSON(t, http.MethodPut, srv.URL+notificationsURL+"/subscription", body, cookie)
+		defer func() { _ = resp.Body.Close() }()
+
+		return resp.StatusCode
+	}
+	for i := range push.MaxDevices {
+		require.Equal(t, http.StatusNoContent, put(i))
+	}
+
+	assert.Equal(t, http.StatusConflict, put(push.MaxDevices))
 }
 
 func TestNotifications_WithoutAServiceAnswerUnavailable(t *testing.T) {

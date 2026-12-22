@@ -100,6 +100,11 @@ func handleNotificationSubscriptionPut(deps Deps) http.HandlerFunc {
 
 			return
 		}
+		if errors.Is(err, push.ErrTooManyDevices) {
+			writeJSON(w, http.StatusConflict, errorBody("too many devices: turn one off first"))
+
+			return
+		}
 		if err != nil {
 			serverError(w, r, err, "could not save this device")
 

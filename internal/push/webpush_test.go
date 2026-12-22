@@ -4,8 +4,10 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/push"
@@ -46,7 +48,7 @@ func TestWebPush_Send(t *testing.T) {
 	t.Parallel()
 	keys, err := push.GenerateVAPID()
 	require.NoError(t, err)
-	sender := push.WebPush{Subject: "https://board.example"}
+	sender := push.WebPush{Subject: "https://board.example", Client: push.NewClient(func(net.IP) bool { return true })}
 
 	t.Run("a created answer is a delivery, signed with our key and encrypted", func(t *testing.T) {
 		t.Parallel()
@@ -80,4 +82,70 @@ func TestWebPush_Send(t *testing.T) {
 		require.Error(t, err)
 		assert.NotErrorIs(t, err, push.ErrGone)
 	})
+}
+
+func TestWebPush_DefaultClientNeverReachesAnInternalAddress(t *testing.T) {
+	t.Parallel()
+	keys, err := push.GenerateVAPID()
+	require.NoError(t, err)
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(srv.Close)
+
+	err = push.WebPush{Subject: "https://board.example"}.Send(t.Context(), device(t, srv.URL), []byte("{}"), keys)
+
+	require.Error(t, err)
+	assert.Zero(t, hits.Load(), "the loopback server must not be dialled")
+}
+
+func TestWebPush_ARedirectIsNotFollowed(t *testing.T) {
+	t.Parallel()
+	keys, err := push.GenerateVAPID()
+	require.NoError(t, err)
+	var inner atomic.Int32
+	internal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		inner.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(internal.Close)
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, internal.URL, http.StatusFound)
+	}))
+	t.Cleanup(redirector.Close)
+	sender := push.WebPush{Subject: "https://board.example", Client: push.NewClient(func(net.IP) bool { return true })}
+
+	err = sender.Send(t.Context(), device(t, redirector.URL), []byte("{}"), keys)
+
+	require.Error(t, err)
+	require.NotErrorIs(t, err, push.ErrGone)
+	assert.Zero(t, inner.Load())
+}
+
+func TestWebPush_AFailedSendNamesTheHostNotTheDevice(t *testing.T) {
+	t.Parallel()
+	keys, err := push.GenerateVAPID()
+	require.NoError(t, err)
+	sender := push.WebPush{Subject: "https://board.example", Client: push.NewClient(func(net.IP) bool { return false })}
+	sub := device(t, "https://localhost:1/secret-device-token")
+
+	err = sender.Send(t.Context(), sub, []byte("{}"), keys)
+
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "secret-device-token")
+	assert.Contains(t, err.Error(), "localhost")
+}
+
+func TestPublicOnly(t *testing.T) {
+	t.Parallel()
+	for addr, want := range map[string]bool{
+		"8.8.8.8": true, "2606:4700:4700::1111": true,
+		"127.0.0.1": false, "::1": false, "10.1.2.3": false, "172.16.0.1": false, "192.168.1.1": false,
+		"169.254.169.254": false, "fe80::1": false, "fd00::1": false, "100.64.0.1": false,
+		"0.0.0.0": false, "224.0.0.1": false, "::ffff:127.0.0.1": false, "::ffff:10.0.0.1": false,
+	} {
+		assert.Equal(t, want, push.PublicOnly(net.ParseIP(addr)), addr)
+	}
 }

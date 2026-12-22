@@ -954,7 +954,7 @@ paths:
         "204":
           description: Saved.
         "400":
-          description: Not a push subscription.
+          description: Not a push subscription, or its address is not a public one.
           content:
             application/json:
               schema:
@@ -967,6 +967,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Twenty devices are already subscribed. Turn one off first.
           content:
             application/json:
               schema:

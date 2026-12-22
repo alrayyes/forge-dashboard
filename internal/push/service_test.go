@@ -372,3 +372,29 @@ func TestBranchStatusChanged_RedAfterARunThatFollowedAPassIsAnnounced(t *testing
 
 	assert.Equal(t, 1, sender.count())
 }
+
+func TestService_SubscribeRefusesAnAddressLiteralThatIsNotPublic(t *testing.T) {
+	t.Parallel()
+	svc, _, _ := newService(t)
+
+	for _, host := range []string{"127.0.0.1", "10.0.0.5", "169.254.169.254", "[::1]", "[fd00::1]"} {
+		err := svc.Subscribe(t.Context(), push.Subscription{Endpoint: "https://" + host + "/x", P256dh: "k", Auth: "a"})
+		require.ErrorIs(t, err, push.ErrInvalidSubscription, host)
+	}
+}
+
+func TestService_SubscribeStopsAtTheDeviceCap(t *testing.T) {
+	t.Parallel()
+	svc, _, _ := newService(t)
+	for i := range push.MaxDevices {
+		require.NoError(t, svc.Subscribe(t.Context(), push.Subscription{
+			Endpoint: fmt.Sprintf("https://push.example/%d", i), P256dh: "k", Auth: "a",
+		}))
+	}
+
+	err := svc.Subscribe(t.Context(), push.Subscription{Endpoint: "https://push.example/one-more", P256dh: "k", Auth: "a"})
+	require.ErrorIs(t, err, push.ErrTooManyDevices)
+
+	renewed := push.Subscription{Endpoint: "https://push.example/0", P256dh: "k2", Auth: "a2"}
+	require.NoError(t, svc.Subscribe(t.Context(), renewed), "a known device can renew its keys at the cap")
+}

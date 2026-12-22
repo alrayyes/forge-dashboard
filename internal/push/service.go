@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"strings"
 	"sync"
@@ -181,6 +182,13 @@ func (s *Service) SetPreferences(ctx context.Context, p Preferences) error {
 	return nil
 }
 
+// MaxDevices is how many devices may be subscribed at once. One owner has a
+// handful, so more is a sign of abuse.
+const MaxDevices = 20
+
+// ErrTooManyDevices means MaxDevices are already subscribed.
+var ErrTooManyDevices = errors.New("push: too many devices")
+
 // The API spec's maxLength for a subscription's parts.
 const (
 	maxEndpoint = 2048
@@ -190,15 +198,45 @@ const (
 // Subscribe turns notifications on for one device.
 func (s *Service) Subscribe(ctx context.Context, sub Subscription) error {
 	u, err := url.Parse(sub.Endpoint)
-	if err != nil || u.Scheme != "https" || u.Host == "" || sub.P256dh == "" || sub.Auth == "" ||
+	if err != nil || u.Scheme != "https" || u.Host == "" || sub.P256dh == "" || sub.Auth == "" || privateLiteral(u.Hostname()) ||
 		len(sub.Endpoint) > maxEndpoint || len(sub.P256dh) > maxKey || len(sub.Auth) > maxKey {
 		return ErrInvalidSubscription
+	}
+	if err := s.checkRoom(ctx, sub.Endpoint); err != nil {
+		return err
 	}
 	if err := s.store.SavePushSubscription(ctx, sub); err != nil {
 		return fmt.Errorf("push: save subscription: %w", err)
 	}
 
 	return nil
+}
+
+// checkRoom refuses a new device once MaxDevices are kept. A device already
+// kept can always renew its keys.
+func (s *Service) checkRoom(ctx context.Context, endpoint string) error {
+	subs, err := s.store.PushSubscriptions(ctx)
+	if err != nil {
+		return fmt.Errorf("push: read subscriptions: %w", err)
+	}
+	if len(subs) < MaxDevices {
+		return nil
+	}
+	for _, kept := range subs {
+		if kept.Endpoint == endpoint {
+			return nil
+		}
+	}
+
+	return ErrTooManyDevices
+}
+
+// privateLiteral is a host written as an address that isn't a public one. A
+// name is checked when it is dialled, since only then is its address known.
+func privateLiteral(host string) bool {
+	ip := net.ParseIP(host)
+
+	return ip != nil && !PublicOnly(ip)
 }
 
 // Unsubscribe turns notifications off for one device. A device that isn't
@@ -277,16 +315,28 @@ func (s *Service) notify(ctx context.Context, wanted func(Preferences) bool, p P
 
 		return
 	}
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, sendParallelism)
 	for _, sub := range subs {
-		switch err := s.sender.Send(ctx, sub, body, keys); {
-		case err == nil:
-		case errors.Is(err, ErrGone):
-			_ = s.store.DeletePushSubscription(ctx, sub.Endpoint)
-		default:
-			slog.Warn("push: a device could not be reached", "host", hostOf(sub.Endpoint), "error", err)
-		}
+		slots <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			switch err := s.sender.Send(ctx, sub, body, keys); {
+			case err == nil:
+			case errors.Is(err, ErrGone):
+				_ = s.store.DeletePushSubscription(ctx, sub.Endpoint)
+			default:
+				// The sender's error names the host and no device.
+				slog.Warn("push: a device could not be reached", "host", hostOf(sub.Endpoint), "error", err)
+			}
+		}()
 	}
+	wg.Wait()
 }
+
+// sendParallelism bounds how many devices one notification is sent to at once.
+const sendParallelism = 4
 
 // hostOf is the push service's host, which is all a log needs: the rest of an
 // endpoint identifies the device.
