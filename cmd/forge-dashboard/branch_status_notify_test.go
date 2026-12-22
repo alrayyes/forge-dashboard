@@ -11,14 +11,26 @@ import (
 )
 
 type notifierSpy struct {
-	got chan dashboard.BranchStatusChange
-	err chan error
+	got      chan dashboard.BranchStatusChange
+	err      chan error
+	observed chan dashboard.BranchStatusChange
+	release  chan struct{}
 }
 
-func (s notifierSpy) BranchStatusChanged(ctx context.Context, c dashboard.BranchStatusChange) {
-	time.Sleep(50 * time.Millisecond) // the caller cancels meanwhile
-	s.err <- ctx.Err()
-	s.got <- c
+func (s notifierSpy) Observe(c dashboard.BranchStatusChange) func(context.Context) {
+	if s.observed != nil {
+		s.observed <- c
+	}
+
+	return func(ctx context.Context) {
+		if s.release != nil {
+			<-s.release
+		} else {
+			time.Sleep(50 * time.Millisecond) // the caller cancels meanwhile
+		}
+		s.err <- ctx.Err()
+		s.got <- c
+	}
 }
 
 func TestBranchStatusNotify_ChangeIsRecordedAndHandedToTheNotifierAfterTheCallerIsDone(t *testing.T) {
@@ -31,7 +43,7 @@ func TestBranchStatusNotify_ChangeIsRecordedAndHandedToTheNotifierAfterTheCaller
 		From: dashboard.MainBranchPassed, To: dashboard.MainBranchFailed,
 	}
 
-	branchStatusNotify{events: branchStatusEvents{events}, notifier: spy}.RecordBranchStatusChange(callerCtx, change)
+	newBranchStatusNotify(branchStatusEvents{events}, spy).RecordBranchStatusChange(callerCtx, change)
 	cancel()
 
 	select {
@@ -53,4 +65,43 @@ func TestBranchStatusNotify_WithoutANotifierOnlyRecords(t *testing.T) {
 	})
 
 	assert.Len(t, events.events, 1)
+}
+
+func TestBranchStatusNotify_ChangesAreObservedInOrderBeforeAnySendRuns(t *testing.T) {
+	t.Parallel()
+	events := &captured{}
+	spy := notifierSpy{
+		got: make(chan dashboard.BranchStatusChange, 2), err: make(chan error, 2),
+		observed: make(chan dashboard.BranchStatusChange, 2), release: make(chan struct{}),
+	}
+	r := newBranchStatusNotify(branchStatusEvents{events}, spy)
+	red := dashboard.BranchStatusChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: "main", From: dashboard.MainBranchPassed, To: dashboard.MainBranchFailed}
+	green := red
+	green.From, green.To = dashboard.MainBranchFailed, dashboard.MainBranchPassed
+
+	r.RecordBranchStatusChange(t.Context(), red)
+	r.RecordBranchStatusChange(t.Context(), green)
+
+	assert.Equal(t, red, <-spy.observed, "seen by the time the call returns, in order")
+	assert.Equal(t, green, <-spy.observed)
+	close(spy.release)
+}
+
+func TestBranchStatusNotify_DropsARoundWhenTooManyAreInFlight(t *testing.T) {
+	t.Parallel()
+	spy := notifierSpy{
+		got: make(chan dashboard.BranchStatusChange, 2*maxNotifySends), err: make(chan error, 2*maxNotifySends),
+		release: make(chan struct{}),
+	}
+	r := newBranchStatusNotify(branchStatusEvents{&captured{}}, spy)
+	c := dashboard.BranchStatusChange{Forge: dashboard.ForgeGitHub, Repo: "o/r", Branch: "main", From: dashboard.MainBranchPassed, To: dashboard.MainBranchFailed}
+
+	for range maxNotifySends + 3 {
+		r.RecordBranchStatusChange(t.Context(), c)
+	}
+	close(spy.release)
+
+	require.Eventually(t, func() bool { return len(spy.got) == maxNotifySends }, 5*time.Second, 10*time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
+	assert.Len(t, spy.got, maxNotifySends)
 }

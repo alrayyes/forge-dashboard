@@ -109,7 +109,19 @@ func (w *branchWatch) passed(k branchKey, prior dashboard.MainBranchStatus, at t
 // sends what is news and wanted: a branch that went red, one that passes
 // again, a run that waits for approval.
 func (s *Service) BranchStatusChanged(ctx context.Context, c dashboard.BranchStatusChange) {
+	s.Observe(c)(ctx)
+}
+
+// Observe notes c in the order it arrives and gives back what to send for it,
+// which can wait for a goroutine. Observing is quick and in memory, so a caller
+// that has to keep changes in order does it inline, and sends later.
+func (s *Service) Observe(c dashboard.BranchStatusChange) func(context.Context) {
 	event, red := s.branches.observe(c)
+
+	return func(ctx context.Context) { s.send(ctx, c, event, red) }
+}
+
+func (s *Service) send(ctx context.Context, c dashboard.BranchStatusChange, event branchEvent, red time.Duration) {
 	switch event {
 	case branchWentRed:
 		s.notify(ctx, func(p Preferences) bool { return p.BranchRed }, Payload{

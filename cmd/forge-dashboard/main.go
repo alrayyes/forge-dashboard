@@ -430,7 +430,7 @@ func run() error {
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetHeldRefreshRecorder(heldRefreshEvents{serverEvents})
 	pushService := push.NewService(settingsStore, push.WebPush{Subject: envOr("RP_ORIGIN", "http://localhost:8080")}, push.GenerateVAPID)
-	service.SetBranchStatusRecorder(branchStatusNotify{events: branchStatusEvents{serverEvents}, notifier: pushService})
+	service.SetBranchStatusRecorder(newBranchStatusNotify(branchStatusEvents{serverEvents}, pushService))
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()
