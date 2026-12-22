@@ -1,0 +1,101 @@
+package dashboard
+
+import (
+	"log/slog"
+	"slices"
+	"time"
+)
+
+// A forge that sends no check deliveries, only one when a whole run ends
+// (Forgejo's action_run_success and action_run_failure), has no check facts to
+// set against a read of its jobs. What it says of a run is set against the
+// run's own state in the read instead, and counted as a check comparison, so
+// the comparison record shows whether those deliveries can be believed before
+// anything is shown from one (#8233). Nothing here marks a pull request: that
+// rests on check facts, which such a forge never sends.
+
+// runVerdict is how one read of a run compared with what its delivery said.
+type runVerdict struct {
+	runID      int64
+	differs    bool
+	field      string
+	fact, read string
+}
+
+// compareWhole sets the run each of read's checks belongs to against the run
+// held for the commit, and says what differed. A run held less than finished
+// says nothing to compare, a run delivered since the read began may be newer
+// than what it saw, and a read that gives no state for its run proves nothing.
+// A run that agrees is counted once, however many reads meet it again.
+func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check, began, at time.Time) []runVerdict {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.expire(at)
+	c := l.commits[newRunCommitKey(forge, repo, commit)]
+	if c == nil {
+		return nil
+	}
+	seen := map[int64]bool{}
+	var out []runVerdict
+	for _, chk := range read {
+		if chk.Run == nil || seen[chk.RunID] || !chk.Run.Status.known() {
+			continue
+		}
+		held, ok := c.runs[chk.RunID]
+		if !ok || held.Status != CheckStatusCompleted || !held.at.Before(began) {
+			continue
+		}
+		seen[chk.RunID] = true
+		v := runVerdict{runID: chk.RunID}
+		switch {
+		case chk.Run.Status.rank() < held.Status.rank():
+			v.differs, v.field, v.fact, v.read = true, "status", string(held.Status), string(chk.Run.Status)
+		case held.Conclusion != "" && chk.Run.Conclusion != "" && held.Conclusion != chk.Run.Conclusion:
+			v.differs, v.field, v.fact, v.read = true, "conclusion", string(held.Conclusion), string(chk.Run.Conclusion)
+		case held.Conclusion == "" || chk.Run.Conclusion == "" || held.agreed:
+			continue
+		default:
+			held.agreed = true
+			c.runs[chk.RunID] = held
+		}
+		out = append(out, v)
+	}
+	slices.SortFunc(out, func(a, b runVerdict) int { return int(a.runID - b.runID) })
+
+	return out
+}
+
+// recordRunLevel counts what compareWhole found as check comparisons of forge,
+// and keeps each difference with the others.
+func (l *checkLedger) recordRunLevel(forge Forge, repo, commit string, found []runVerdict, at time.Time) {
+	if len(found) == 0 {
+		return
+	}
+	// Deferred first, so it saves after mu is released.
+	defer l.comparisons().flush()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	for _, v := range found {
+		l.add(forge, v.field, v.differs)
+		if !v.differs {
+			continue
+		}
+		slog.Info("run delivery disagrees with a read", "forge", forge, "repo", repo, "run", v.runID,
+			"field", v.field, "fact", v.fact, "read", v.read)
+		l.found = append(l.found, CheckDisagreement{
+			Kind: FactCheck, Forge: forge, Repo: repo, Commit: commit, Name: "run " + numberWord(v.runID),
+			Field: v.field, Fact: v.fact, Read: v.read, SameVersion: true, At: at,
+		})
+	}
+	if over := len(l.found) - maxCheckDisagreements; over > 0 {
+		l.found = slices.Clone(l.found[over:])
+	}
+}
+
+// compareRunLevel is CompareChecks for a forge whose runs are delivered whole.
+func (a *Aggregator) compareRunLevel(forge Forge, repo, commit string, read []Check, began time.Time) {
+	at := a.now()
+	a.checkFacts.recordRunLevel(forge, repo, commit, a.runLedger.compareWhole(forge, repo, commit, read, began, at), at)
+}

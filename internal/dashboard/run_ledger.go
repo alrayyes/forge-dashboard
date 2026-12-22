@@ -86,6 +86,10 @@ type runCommitKey struct {
 type storedRun struct {
 	RunFact
 	at time.Time
+	// agreed is set once a read was counted as agreeing with this run, so that a
+	// run every later read of the commit meets again is one piece of evidence.
+	// See compareWhole.
+	agreed bool
 }
 
 type runCommit struct {
@@ -142,7 +146,8 @@ func (l *runLedger) record(f RunFact, at time.Time) {
 	}
 	c.touched = at
 	if held, ok := c.runs[f.RunID]; !ok || f.supersedes(held.RunFact) {
-		c.runs[f.RunID] = storedRun{RunFact: f, at: at}
+		// A delivery again of what is held is no new evidence.
+		c.runs[f.RunID] = storedRun{RunFact: f, at: at, agreed: ok && held.RunFact == f && held.agreed}
 	}
 	if len(c.runs) > maxRunsPerCommit {
 		c.dropOldest()

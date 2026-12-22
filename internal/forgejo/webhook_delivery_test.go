@@ -63,6 +63,15 @@ func TestReadDelivery(t *testing.T) {
 	run := func(extra string) string {
 		return `"run":{"id":9,"index_in_repo":4,"status":"success","commit_sha":"` + sha + `",` + extra + `}`
 	}
+	// What such a delivery says of its run is read from the body alone.
+	ran := func(d dashboard.Delivery, conclusion dashboard.CheckConclusion) dashboard.Delivery {
+		d.Run = &dashboard.RunFact{
+			Forge: dashboard.ForgeForgejo, Repo: "o/r", Commit: sha, RunID: 9,
+			Status: dashboard.CheckStatusCompleted, Conclusion: conclusion,
+		}
+
+		return d
+	}
 	finished := func(action string) string {
 		return `{"action":"` + action + `",` + run(repo) + `,"prior_status":"running","last_run":{` + other + `}}`
 	}
@@ -97,13 +106,13 @@ func TestReadDelivery(t *testing.T) {
 		"longest commit id":           {"X-Forgejo-", "status", `{"sha":"` + longest + `",` + repo + `}`, checked("status", "", longest)},
 		"commit id too long":          {"X-Forgejo-", "status", `{"sha":"` + longest + `a",` + repo + `}`, named("status", "")},
 
-		"action run succeeded":      {"X-Forgejo-", "action_run_success", finished("success"), named("action_run_success", "success")},
-		"action run failed":         {"X-Gitea-", "action_run_failure", finished("failure"), named("action_run_failure", "failure")},
-		"action run, other header":  {"X-Forgejo-", "push", finished("success"), named("push", "success")},
-		"action run, status header": {"X-Forgejo-", "status", finished("success"), named("status", "success")},
+		"action run succeeded":      {"X-Forgejo-", "action_run_success", finished("success"), ran(named("action_run_success", "success"), dashboard.CheckConclusionSuccess)},
+		"action run failed":         {"X-Gitea-", "action_run_failure", finished("failure"), ran(named("action_run_failure", "failure"), dashboard.CheckConclusionFailure)},
+		"action run, other header":  {"X-Forgejo-", "push", finished("success"), ran(named("push", "success"), dashboard.CheckConclusionSuccess)},
+		"action run, status header": {"X-Forgejo-", "status", finished("success"), ran(named("status", "success"), dashboard.CheckConclusionSuccess)},
 		"repository beats the run's": {
 			"X-Forgejo-", "action_run_success", `{"action":"success","prior_status":"running",` + run(other) + `,` + repo + `}`,
-			named("action_run_success", "success"),
+			ran(named("action_run_success", "success"), dashboard.CheckConclusionSuccess),
 		},
 		"null repository beside a run":  {"X-Forgejo-", "push", `{"repository":null,"prior_status":"running",` + run(repo) + `}`, unnamed("push")},
 		"empty repository beside a run": {"X-Forgejo-", "push", `{"repository":{},"prior_status":"running",` + run(repo) + `}`, unnamed("push")},
