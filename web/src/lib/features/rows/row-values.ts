@@ -128,6 +128,34 @@ export function autoUpdateHasRoom(bar: {
   );
 }
 
+// A running row whose Merge is live (the forge allows merging while checks
+// run) has no Auto-merge in the left slot, so Auto-update takes it and Merge
+// keeps the right-hand one (#7714). Where Auto-merge is there too, three
+// controls do not fit the 216px column, and Auto-update stays in the dialog.
+// The same goes for a row with open review threads: at 768px its "N open"
+// pill, the switch and Merge are 30px more than the 232px cell, so the row
+// would grow. The chip keeps saying the choice there.
+export function autoUpdateBesideMerge(bar: {
+  autoMerge: unknown;
+  /** The row's Merge, when it is the live solid button. */
+  merge: unknown;
+  running: boolean;
+  /** Open review threads: the "N open" pill is too wide for the 232px cell. */
+  openThreads?: boolean;
+  conflictAlone: boolean;
+  /** Every other control the bar draws after the switch. */
+  following: readonly unknown[];
+}): boolean {
+  return (
+    bar.running &&
+    !bar.openThreads &&
+    !bar.autoMerge &&
+    !!bar.merge &&
+    !bar.conflictAlone &&
+    bar.following.every((x) => x === null || x === undefined || x === false)
+  );
+}
+
 // The row's Auto-update switch says the choice, so the chip is dropped where
 // the switch is drawn and kept where it is not (#5886).
 export function withoutAutoUpdateChip(

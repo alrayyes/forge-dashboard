@@ -15,7 +15,12 @@ function parts() {
   const openDetailsDialog = vi.fn();
   const openIssueDialog = vi.fn();
   const page = new Proxy(
-    { openDetailsDialog, openIssueDialog, view: () => 'pulls' },
+    {
+      openDetailsDialog,
+      openIssueDialog,
+      view: () => 'pulls',
+      ciPillProps: () => ({ status: 'none' }),
+    },
     {
       get: (target, name) =>
         (target as Record<string, unknown>)[name as string] ?? nothing,
@@ -44,6 +49,70 @@ const issue = {
   linkedPullRequests: [],
   referencedByPullRequests: [],
 } as unknown as IssueItem;
+
+// Auto-update beside a live Merge asks the pill's own read whether the row is
+// running (#7714), never the snapshot: a row whose jobs have passed is not.
+function mergeRow(
+  status: string,
+  over: Record<string, unknown> = {},
+  itemOver: Record<string, unknown> = {},
+) {
+  const switchOffer = { on: false };
+  const page = new Proxy(
+    {
+      view: () => 'pulls',
+      isSettled: () => false,
+      mergeOffer: () => ({ kind: 'merge' }),
+      rowActionCell: (_pr: unknown, _settled: boolean, merge: unknown) => merge,
+      rebaseBesideMerge: () => null,
+      conflictWarnsAlone: () => false,
+      rowCancelOffer: () => null,
+      rowEnableOffer: () => null,
+      rowAutoUpdateOffer: () => switchOffer,
+      rowCloseOffer: () => null,
+      rowUpdateBranchOffer: () => null,
+      ciPillProps: () => ({ status }),
+      attributeChips: () => [],
+      mergeState: {},
+      closeState: {},
+      ...over,
+    },
+    {
+      get: (target, name) =>
+        (target as Record<string, unknown>)[name as string] ?? nothing,
+    },
+  );
+  const p = createRowParts(
+    page as unknown as Parameters<typeof createRowParts>[0],
+  );
+  const item = {
+    ...(pr as object),
+    ci: 'pending',
+    allowedActions: [],
+    ...itemOver,
+  } as unknown as PullRequestItem;
+  return { offer: p.pullPart(item).row.autoUpdate, switchOffer };
+}
+
+test('a running row with a live Merge draws the Auto-update switch', () => {
+  const { offer, switchOffer } = mergeRow('pending');
+  expect(offer).toBe(switchOffer);
+});
+
+test('a row the jobs say has passed draws none, whatever the snapshot says', () => {
+  expect(mergeRow('success').offer).toBeNull();
+});
+
+test('a running row with open threads draws none: its pill leaves no room', () => {
+  expect(mergeRow('pending', {}, { unresolvedThreads: 2 }).offer).toBeNull();
+  expect(
+    mergeRow('pending', {}, { unresolvedThreads: 0 }).offer,
+  ).not.toBeNull();
+});
+
+test('a row with no pipeline draws none', () => {
+  expect(mergeRow('none').offer).toBeNull();
+});
 
 test("a pull request row's +N opens its dialog at the Related band", () => {
   const { parts: p, openDetailsDialog } = parts();

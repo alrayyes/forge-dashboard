@@ -13,9 +13,10 @@ describe('settings groups', () => {
     });
   });
 
-  test('five groups in the agreed order, Repositories last', () => {
+  test('six groups in the agreed order, Repositories last', () => {
     expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual([
       'Display',
+      'Notifications',
       'Connections',
       'Behaviour',
       'Integrations and security',

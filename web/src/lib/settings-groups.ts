@@ -1,4 +1,4 @@
-// The five Settings groups and the URL hash that picks one. A hash is either
+// The six Settings groups and the URL hash that picks one. A hash is either
 // a group id ("#behaviour") or the id of a card that older links point at
 // ("#api-tokens"); the second opens the card's group and names the card so
 // the page can scroll it into view.
@@ -6,7 +6,12 @@
 import { connectionsCaption } from './forge-copy';
 
 export type SettingsGroupId =
-  'display' | 'connections' | 'behaviour' | 'integrations' | 'repositories';
+  | 'display'
+  | 'notifications'
+  | 'connections'
+  | 'behaviour'
+  | 'integrations'
+  | 'repositories';
 
 export const SETTINGS_GROUPS: {
   id: SettingsGroupId;
@@ -15,6 +20,11 @@ export const SETTINGS_GROUPS: {
   caption: () => string;
 }[] = [
   { id: 'display', label: 'Display', caption: () => 'Theme, time zone' },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    caption: () => 'On this device, what for',
+  },
   { id: 'connections', label: 'Connections', caption: connectionsCaption },
   {
     id: 'behaviour',
