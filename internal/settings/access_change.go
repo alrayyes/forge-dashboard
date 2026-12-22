@@ -83,6 +83,9 @@ func (s *Store) PruneAccessChanges(ctx context.Context, tracked []dashboard.Repo
 		}
 	}
 	out.Gone = len(gone)
+	if err := pruneAccessBaselines(ctx, tx, tracked); err != nil {
+		return out, err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return out, fmt.Errorf("settings: commit prune access changes: %w", err)

@@ -23,7 +23,7 @@ if one goes missing. A missing event slows part of the board.
 | A leaked secret alert opens or closes             | Secret scanning alerts                             | not tracked                                        |
 | A code scanning alert changes                     | Code scanning alerts                               | not tracked                                        |
 | A vulnerability report arrives or is published    | Repository security advisories                     | not tracked                                        |
-| Access changes                                    | Deployments, Members, Repositories                 | not tracked                                        |
+| Access changes                                    | Deployments, Members, Repositories                 | none: read hourly                                  |
 | Package pills                                     | Packages                                           | Package                                            |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
 | A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |

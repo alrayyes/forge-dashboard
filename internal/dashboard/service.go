@@ -109,6 +109,8 @@ type Service struct {
 	seenStore WebhookSeenStore
 	// accessPruner is nil until SetAccessChangePruner is called.
 	accessPruner AccessChangePruner
+	// accessWatch is nil until SetAccessWatch is called.
+	accessWatch AccessWatchStore
 	// hidden is nil until SetHiddenPullRequests is called; the refresh then
 	// reads every pull request.
 	hidden HiddenPullRequestLister
@@ -277,6 +279,9 @@ func (s *Service) recordOptions() []AggregatorOption {
 	if s.accessPruner != nil {
 		opts = append(opts, WithAccessChangePruner(s.accessPruner))
 	}
+	if s.accessWatch != nil {
+		opts = append(opts, WithAccessWatch(s.accessWatch))
+	}
 
 	return opts
 }
@@ -288,6 +293,15 @@ func (s *Service) SetAccessChangePruner(p AccessChangePruner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.accessPruner = p
+}
+
+// SetAccessWatch has every Aggregator this Service builds from here on read
+// Forgejo's deploy keys, collaborators and visibility once an hour and raise
+// a line for what is new. Call once, before the first Ensure.
+func (s *Service) SetAccessWatch(store AccessWatchStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.accessWatch = store
 }
 
 // SetAutoMergeStore turns on the Forgejo auto-merge hook for every Aggregator

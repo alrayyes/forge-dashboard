@@ -552,6 +552,9 @@ func newService(settingsStore *settings.Store, refreshInterval, ciPollInterval t
 	service.SetWebhookSeenStore(settingsStore)
 	// Access changes of a repo the board no longer follows are dropped (#8166).
 	service.SetAccessChangePruner(settingsStore)
+	// Forgejo sends no event for a key, a collaborator or a visibility change,
+	// so they are read hourly (#8053).
+	service.SetAccessWatch(settingsStore)
 	// A hidden pull request is left out of the periodic refresh's reads (#6484).
 	service.SetHiddenPullRequests(settingsStore)
 	// So does the record of webhook facts, which trust is decided from.

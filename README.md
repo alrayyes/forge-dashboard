@@ -212,9 +212,10 @@ Read-only`**, a vulnerability someone reported to you privately and that
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
   repository made public shows under **Needs you** with an **Open** link and a
-  **Dismiss** button. These come from GitHub's webhook and need the
+  **Dismiss** button. On GitHub these come from the webhook and need the
   **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
-  permissions for the first two. Nothing of a key is stored. See
+  permissions for the first two. On Forgejo they come from an hourly read of
+  repositories the account owns or administers. Nothing of a key is stored. See
   [Review new access](docs/review-new-access.md).
 - **Optional: package pills.** A repo's row shows a small pill beside its
   release tag for each kind of package (npm, container, …) published for that
