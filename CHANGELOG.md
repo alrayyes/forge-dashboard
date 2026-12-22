@@ -1,5 +1,23 @@
 # Changelog
 
+## [23.16.0](https://github.com/alrayyes/forge-dashboard/compare/v23.15.0...v23.16.0) (2026-12-22)
+
+
+### Features
+
+* **web:** draw a divider between a page's actions and Live ([#8287](https://github.com/alrayyes/forge-dashboard/issues/8287)) ([ede2af5](https://github.com/alrayyes/forge-dashboard/commit/ede2af576b9749200c2e6b3f04ad70a0670fa5b9))
+* **web:** filter issues by what blocks them ([#8283](https://github.com/alrayyes/forge-dashboard/issues/8283)) ([b709f81](https://github.com/alrayyes/forge-dashboard/commit/b709f816a53e7c1994b55fb5d74fc58de9057da5))
+
+
+### Bug Fixes
+
+* **runners:** count organization runners before saying none is online ([#8290](https://github.com/alrayyes/forge-dashboard/issues/8290)) ([020f0b4](https://github.com/alrayyes/forge-dashboard/commit/020f0b4f7cb29d067f43603e41af4e397a18c75c))
+
+
+### Performance Improvements
+
+* **api:** keep resized thumbnails on disk behind the memory cache ([#8285](https://github.com/alrayyes/forge-dashboard/issues/8285)) ([ed19c7e](https://github.com/alrayyes/forge-dashboard/commit/ed19c7e3ab45b35385c6490342d1a451ebe9559c))
+
 ## [23.15.0](https://github.com/alrayyes/forge-dashboard/compare/v23.14.0...v23.15.0) (2026-12-22)
 
 
