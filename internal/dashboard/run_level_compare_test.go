@@ -208,6 +208,26 @@ func TestCompareChecks_AReadThatSaysNothingOfItsRunProvesNothing(t *testing.T) {
 	assert.Equal(t, dashboard.FactComparisonCount{}, f.counted(dashboard.ForgeForgejo))
 }
 
+func TestCompareChecks_ACompletedReadWithNoConclusionProvesNothing(t *testing.T) {
+	t.Parallel()
+	f := newFjRunFixture(t, dashboard.ForgeForgejo)
+	f.delivered(dashboard.ForgeForgejo, 9, dashboard.CheckStatusCompleted, dashboard.CheckConclusionSuccess)
+
+	f.compare(dashboard.ForgeForgejo, jobOfRun(9, dashboard.CheckStatusCompleted, ""))
+
+	assert.Equal(t, dashboard.FactComparisonCount{}, f.counted(dashboard.ForgeForgejo))
+}
+
+func TestCompareChecks_ACompletedDeliveryWithNoConclusionProvesNothing(t *testing.T) {
+	t.Parallel()
+	f := newFjRunFixture(t, dashboard.ForgeForgejo)
+	f.delivered(dashboard.ForgeForgejo, 9, dashboard.CheckStatusCompleted, "")
+
+	f.compare(dashboard.ForgeForgejo, jobOfRun(9, dashboard.CheckStatusCompleted, dashboard.CheckConclusionSuccess))
+
+	assert.Equal(t, dashboard.FactComparisonCount{}, f.counted(dashboard.ForgeForgejo))
+}
+
 func TestCompareChecks_ARunStillGoingProvesNothing(t *testing.T) {
 	t.Parallel()
 	f := newFjRunFixture(t, dashboard.ForgeForgejo)
