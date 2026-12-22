@@ -83,7 +83,7 @@ type requiredPermission struct {
 }
 
 // requiredAppPermissions are what the board asks of an app, in the order the
-// manifest lists them. Workflows and Dependabot alerts are optional.
+// manifest lists them. Workflows and the alert, advisory and deployment reads are optional.
 var requiredAppPermissions = []requiredPermission{
 	{"contents", "write", false},
 	{"issues", "write", false},
@@ -97,6 +97,7 @@ var requiredAppPermissions = []requiredPermission{
 	{"vulnerability_alerts", "read", true},
 	{"secret_scanning_alerts", "read", true},
 	{"repository_advisories", "read", true},
+	{"deployments", "read", true},
 	{"metadata", "read", false},
 }
 
