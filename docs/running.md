@@ -112,6 +112,21 @@ docker inspect --format '{{.RestartCount}}' <container>
 journalctl -k | grep -i 'oom'
 ```
 
+The Go limit does not cover SQLite. Its library allocates outside the Go heap,
+so the database is bounded in its own settings, fixed in the code and not
+configurable:
+
+- At most **4** open connections, and an idle one closes after 5 minutes.
+  Four rather than one: a write transaction holds its connection, and a query
+  from inside it needs another, so a cap of one would wait on itself.
+- `cache_size` of **-2048**, a 2 MiB page cache per connection (a negative
+  value counts KiB).
+- `mmap_size` of **0**, so the database file is never memory-mapped.
+- `journal_size_limit` of **64 MiB**, so the write-ahead log shrinks back
+  after a checkpoint.
+
+Together that is under 10 MiB of cache however large the database grows.
+
 A restart empties the in-memory state, and a first refresh that reads
 everything is the heaviest moment. A GitHub account restarted soon after its
 last refresh can
