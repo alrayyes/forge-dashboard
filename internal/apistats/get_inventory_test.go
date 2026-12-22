@@ -261,6 +261,9 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		// bodies in the database.
 		"internal/github/secret_alerts.go:readSecretAlertPages:NewRequest": true,
 		"internal/github/secret_alerts.go:readSecretAlertPages:Do":         true,
+		// Open code scanning alerts, kept out of the ETag cache the same way.
+		"internal/github/code_scanning_alerts.go:readCodeScanningPages:NewRequest": true,
+		"internal/github/code_scanning_alerts.go:readCodeScanningPages:Do":         true,
 		// Reports awaiting triage: titles are the reporter's words, so they
 		// stay out of the ETag cache too.
 		"internal/github/vulnerability_reports.go:readReportPages:NewRequest": true,

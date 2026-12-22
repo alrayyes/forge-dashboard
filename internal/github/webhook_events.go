@@ -145,6 +145,11 @@ var webhookHandlings = dashboard.EventHandlings{
 		Handling: dashboard.HandlingIgnored, Reason: "An alert's assignees show on no row.",
 	},
 	{
+		Event:    "code_scanning_alert",
+		Actions:  []string{"appeared_in_branch", "closed_by_user", "created", "fixed", "reopened", "reopened_by_user"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactCodeScanningAlert},
+	},
+	{
 		Event: "repository_advisory", Actions: []string{"reported", "published"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactVulnerabilityReport},
 	},

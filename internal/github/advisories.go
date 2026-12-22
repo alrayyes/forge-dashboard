@@ -35,6 +35,8 @@ type advisoryCache struct {
 	secrets advisorycache.Cache[liveEntry[dashboard.SecretAlert]]
 	// reports keeps each repo's reports awaiting triage, in memory only.
 	reports advisorycache.Cache[liveEntry[dashboard.VulnerabilityReport]]
+	// codeScanning keeps each repo's open code scanning alerts, in memory only.
+	codeScanning advisorycache.Cache[liveEntry[dashboard.CodeScanningAlert]]
 }
 
 // AdvisoryCache remembers each repo's advisory answer and list. Share one
