@@ -1713,6 +1713,16 @@ server runs it in the background, see below.
 It covers passkey registration and login gating the dashboard, GitHub/Forgejo
 connections (made on the setup page or in Settings).
 
+### Memory limit
+
+`internal/memlimit` reads the container's cgroup memory limit at start and,
+unless the operator set `GOMEMLIMIT`, sets the Go soft limit to 50% of it (a
+256 MiB container gets 128 MiB). The first log line reports the source as
+`cgroup-50pct`. At 90% the heap grew to about twice its live data before each
+collection; half starts the collector sooner and leaves room for what the soft
+limit does not count, such as SQLite pages. [docs/running.md](docs/running.md)
+has the operator's view.
+
 ## Where to look next
 
 - A change in flight: `openspec/changes/`. A shipped capability:

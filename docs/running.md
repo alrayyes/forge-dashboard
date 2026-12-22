@@ -91,16 +91,20 @@ spare (see [Measuring the peak](#measuring-the-peak)).
 
 The process reads the container's limit at start (cgroup `memory.max`, or the
 v1 equivalent) and, unless you set `GOMEMLIMIT` yourself, tells the Go runtime
-to collect garbage hard once the heap nears 90% of it. That soft limit makes a
-tight container survive a heavy moment by working harder. It does not
-create memory: below what the first refresh really needs the process still
+to start collecting garbage once the heap nears 50% of it, so a 256 MiB
+container gets a 128 MiB soft limit. Without a limit near the live data, the heap
+grows to about twice what the process really holds before each collection. Half
+the container keeps it closer to that, and leaves room for what the soft limit
+does not count (SQLite, below). The soft limit also makes a tight container
+survive a heavy moment by working harder. It does not create memory: below
+what the first refresh really needs the process still
 gets OOM-killed. The first log line says what it found:
 
 ```text
-level=INFO msg=memory cgroupMemoryLimit=256MiB goMemoryLimit=230MiB goMemoryLimitSource=cgroup-90pct
+level=INFO msg=memory cgroupMemoryLimit=256MiB goMemoryLimit=128MiB goMemoryLimitSource=cgroup-50pct
 ```
 
-`goMemoryLimitSource` is `cgroup-90pct` when the process set the limit,
+`goMemoryLimitSource` is `cgroup-50pct` when the process set the limit,
 `GOMEMLIMIT` when you did, and `default` when nothing limits the heap. A
 container that restarts over and over shows this line again and again in
 `docker logs`. The `State.OOMKilled` field in Docker can read false when the memory

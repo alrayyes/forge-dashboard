@@ -48,7 +48,7 @@ func TestCgroupLimit(t *testing.T) {
 }
 
 // The rule from #3554: with a cgroup limit and no GOMEMLIMIT, the Go soft
-// limit is 90% of the cgroup limit.
+// limit is 50% of the cgroup limit (#8274).
 func TestSoftLimit(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -58,8 +58,9 @@ func TestSoftLimit(t *testing.T) {
 		want        int64
 		wantApplied bool
 	}{
-		{"90 percent of 64 MiB", 64 << 20, true, "", 60397977, true},
-		{"90 percent of 1 GiB", 1 << 30, true, "", 966367641, true},
+		{"50 percent of 512 MiB", 512 << 20, true, "", 256 << 20, true},
+		{"50 percent of 64 MiB", 64 << 20, true, "", 32 << 20, true},
+		{"50 percent of 1 GiB", 1 << 30, true, "", 512 << 20, true},
 		{"GOMEMLIMIT set wins", 64 << 20, true, "40MiB", 0, false},
 		{"no cgroup limit", 0, false, "", 0, false},
 	}
@@ -87,10 +88,10 @@ func TestApplySetsAndReports(t *testing.T) {
 
 		return math.MaxInt64
 	})
-	if set != 60397977 {
-		t.Fatalf("soft limit set = %d, want 60397977", set)
+	if set != 33554432 {
+		t.Fatalf("soft limit set = %d, want 33554432", set)
 	}
-	if r.CgroupBytes != 67108864 || r.GoBytes != 60397977 || !r.AutoSet {
+	if r.CgroupBytes != 67108864 || r.GoBytes != 33554432 || !r.AutoSet {
 		t.Fatalf("report = %+v", r)
 	}
 }
@@ -118,9 +119,9 @@ func TestApplyLeavesGOMEMLIMITAlone(t *testing.T) {
 }
 
 func TestReportAttrs(t *testing.T) {
-	r := Report{CgroupBytes: 67108864, GoBytes: 60397977, AutoSet: true}
+	r := Report{CgroupBytes: 67108864, GoBytes: 33554432, AutoSet: true}
 	got := r.Attrs()
-	want := []any{"cgroupMemoryLimit", "64MiB", "goMemoryLimit", "57MiB", "goMemoryLimitSource", "cgroup-90pct"}
+	want := []any{"cgroupMemoryLimit", "64MiB", "goMemoryLimit", "32MiB", "goMemoryLimitSource", "cgroup-50pct"}
 	if len(got) != len(want) {
 		t.Fatalf("attrs = %v", got)
 	}

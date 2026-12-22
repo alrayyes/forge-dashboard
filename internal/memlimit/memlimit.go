@@ -2,7 +2,7 @@
 // operator has not set GOMEMLIMIT, gives the Go runtime a soft limit just under
 // it. Without one the garbage collector only runs when the heap doubles, which
 // is how a 64 MiB container ends up OOM-killed during the first full refresh
-// (#3554).
+// (#3554). Half the limit keeps the process near its live data (#8274).
 package memlimit
 
 import (
@@ -15,10 +15,11 @@ import (
 	"strings"
 )
 
-// softLimitPercent is how much of the cgroup limit the Go heap may use. The
-// rest is headroom for stacks, cgo-free runtime overhead and the SQLite pages
-// the soft limit does not count.
-const softLimitPercent = 90
+// softLimitPercent is how much of the cgroup limit the Go heap may use before
+// the collector works harder. At 90% the heap grew to about twice its live data
+// before each collection; half leaves room for stacks, runtime overhead and the
+// SQLite pages the soft limit does not count (#8274).
+const softLimitPercent = 50
 
 // cgroupRoot is where a container sees its own cgroup.
 const cgroupRoot = "/sys/fs/cgroup"
@@ -56,7 +57,7 @@ func CgroupLimit(root string) (int64, bool) {
 	return 0, false
 }
 
-// SoftLimit is the Go soft limit to set: 90% of the cgroup limit, when there is
+// SoftLimit is the Go soft limit to set: 50% of the cgroup limit, when there is
 // one and GOMEMLIMIT (goMemLimitEnv) is unset. An operator's own value wins.
 func SoftLimit(cgroup int64, hasCgroup bool, goMemLimitEnv string) (int64, bool) {
 	if !hasCgroup || goMemLimitEnv != "" {
@@ -90,7 +91,7 @@ func (r Report) Attrs() []any {
 	source := "default"
 	switch {
 	case r.AutoSet:
-		source = "cgroup-90pct"
+		source = fmt.Sprintf("cgroup-%dpct", softLimitPercent)
 	case r.GoBytes != math.MaxInt64:
 		source = "GOMEMLIMIT"
 	}
