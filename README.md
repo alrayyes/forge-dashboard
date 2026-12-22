@@ -154,8 +154,10 @@ installed iOS app keeps its own sign-in, so you sign in there once even if
 Safari already has a session. Settings, under Display, shows the steps for
 your browser, with an Install button where the browser offers one.
 
-There is no offline mode and no service worker: a cached page would show stale
-pull request state, so the app needs the server to be reachable.
+There is no offline mode: a cached page would show stale pull request state, so
+the app needs the server to be reachable. The one service worker only shows
+notifications; it caches nothing. To turn them on, see
+[Turn on notifications](docs/turn-on-notifications.md).
 
 ## Requirements
 

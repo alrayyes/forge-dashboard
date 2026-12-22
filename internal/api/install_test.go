@@ -3,6 +3,7 @@ package api_test
 import (
 	"encoding/json"
 	"image/png"
+	"io"
 	"net/http"
 	"testing"
 
@@ -111,6 +112,24 @@ func TestInstall_ManifestIsPublicAndDescribesTheApp(t *testing.T) {
 		"Branches":      "/",
 		"Issues":        "/issues.html",
 	}, shortcuts)
+}
+
+// The notifications worker (#8043). A browser refuses a worker script with a
+// non-JavaScript type, and checks it for a new version on its own, so it must
+// be revalidated rather than kept.
+func TestInstall_ServiceWorkerIsPublicJavaScriptAndRevalidated(t *testing.T) {
+	t.Parallel()
+
+	resp := anonymous(t, newTestServer(t).URL+"/sw.js")
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.Header.Get("Content-Type"), "javascript")
+	assert.Equal(t, "no-cache", resp.Header.Get("Cache-Control"))
+	assert.NotEmpty(t, resp.Header.Get("ETag"))
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "notificationclick")
 }
 
 func TestInstall_IconsAndScreenshotsArePublic(t *testing.T) {
