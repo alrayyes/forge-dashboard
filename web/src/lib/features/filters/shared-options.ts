@@ -4,7 +4,7 @@ import { type PickKey, savePick } from '#lib/shared-picks.js';
 import { keptRows } from '../../kept-snapshot.js';
 import { keepFocusInBar, populateEvery } from './bar-dom.js';
 import {
-  ageChoices,
+  ageRanges,
   distinctValues,
   offerAutoMerge,
   offerBlocked,
@@ -84,7 +84,7 @@ export function createSharedOptions(page: OptionsPage) {
   function offerAges(key: 'created' | 'updated', holdPicks: boolean) {
     const stale = populateEvery(
       `select[data-col="${key}"]`,
-      ageChoices(sharedPoolExcluding(key), `${key}At`),
+      ageRanges(sharedPoolExcluding(key), `${key}At`, sharedState.shared[key]),
       sharedState.shared[key],
     );
     return () => {

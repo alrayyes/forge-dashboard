@@ -12,6 +12,7 @@ import {
 import {
   activePill,
   ageChoices,
+  ageRanges,
   ciBucket,
   effectivePill,
   type FilterableItem,
@@ -117,6 +118,37 @@ describe('ageChoices', () => {
 
   test('an invalid date is never counted in a range', () => {
     expect(offered([choiceItem({ createdAt: 'not a date' })])).toEqual([]);
+  });
+});
+
+// Every range is drawn; one nothing falls in is disabled, the picked one
+// excepted (#6171).
+describe('ageRanges', () => {
+  const disabled = (items: FilterableItem[], picked = '') =>
+    ageRanges(items, 'createdAt', picked)
+      .filter((c) => c.disabled)
+      .map((c) => c.value);
+
+  test('draws all four ranges and disables the ones nothing falls in', () => {
+    const items = [choiceItem({ createdAt: minutesOld(2000) })];
+
+    expect(ageRanges(items, 'createdAt', '').map((c) => c.value)).toEqual([
+      '60',
+      '1440',
+      '10080',
+      '43200',
+    ]);
+    expect(disabled(items)).toEqual(['60', '1440']);
+  });
+
+  test('draws every range, all disabled, over no items', () => {
+    expect(disabled([])).toEqual(['60', '1440', '10080', '43200']);
+  });
+
+  test('the picked range stays enabled although nothing falls in it', () => {
+    const items = [choiceItem({ createdAt: minutesOld(2000) })];
+
+    expect(disabled(items, '60')).toEqual(['1440']);
   });
 });
 

@@ -98,6 +98,7 @@ export {
 // callers of this file are unchanged.
 export {
   ageChoices,
+  ageRanges,
   applyServerState,
   authorChoices,
   type Choice,

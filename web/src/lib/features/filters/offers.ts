@@ -57,6 +57,8 @@ export function distinctValues(
 export interface Choice {
   value: string;
   label: string;
+  /** Drawn but not offered: nothing would match (#6171). */
+  disabled?: boolean;
 }
 
 // populateSelect for options whose label isn't their value (the
@@ -71,7 +73,11 @@ export function populateChoices(
   for (const c of choices) {
     const option = document.createElement('option');
     option.value = c.value;
-    option.textContent = c.label;
+    option.textContent = c.disabled ? `${c.label} (none)` : c.label;
+    if (c.disabled) {
+      option.disabled = true;
+      option.title = NO_MATCH_REASON;
+    }
     select.appendChild(option);
   }
   // Saved picks are lowercase (the filter compares lowercase) while the page
@@ -126,6 +132,19 @@ export function ageChoices(
 ): Choice[] {
   return AGE_RANGES.filter((r) =>
     items.some((i) => minutesAgo(i[field]) <= Number(r.value)),
+  );
+}
+
+// Every range is drawn (#6171). One no item falls in is disabled and says why,
+// unless it is the pick, which stays enabled so it can be taken off.
+export function ageRanges(
+  items: FilterableItem[],
+  field: 'createdAt' | 'updatedAt',
+  picked: string,
+): Choice[] {
+  const matching = new Set(ageChoices(items, field).map((c) => c.value));
+  return AGE_RANGES.map((r) =>
+    matching.has(r.value) || r.value === picked ? r : { ...r, disabled: true },
   );
 }
 

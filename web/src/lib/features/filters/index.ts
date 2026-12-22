@@ -58,6 +58,7 @@ export { MILESTONE_CONFIG, milestoneChoices } from './milestone-pick.js';
 export {
   AGE_RANGES,
   ageChoices,
+  ageRanges,
   authorChoices,
   type Choice,
   dateFilterOffered,
