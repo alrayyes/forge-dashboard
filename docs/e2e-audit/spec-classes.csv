@@ -40,7 +40,7 @@ branch-pipeline-panel-live.spec.ts,12.997,13,7,A,,6.0
 branch-rerun-checks.spec.ts,15.18,23,9,C,,9.2
 branches-insights-from-snapshot.spec.ts,1.81,1,1,A,,0.0
 branches-load-failure.spec.ts,2.311,3,1,C,,1.5
-bulk-actions-header.spec.ts,15.563,13,13,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
+bulk-actions-header.spec.ts,15.563,14,14,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancelled-only-row.spec.ts,8.228,5,1,C,,6.6
 changelog-reference-dialogs.spec.ts,11.072,8,7,A,,1.4
 changelog.spec.ts,33.305,21,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,17.4

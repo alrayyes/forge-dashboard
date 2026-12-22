@@ -6753,6 +6753,10 @@ footer a[aria-current="page"] {
     min-height: 44px;
     font-size: 0.8125rem;
   }
+  /* "N hidden" is a control like the rest of the header (#5896). */
+  .board-head-controls .hidden-prs-toggle {
+    min-height: 44px;
+  }
 }
 /* A phone held sideways is about 375px tall, and stacked buttons would push
    the first list row off the screen (#3406). The buttons sit on the controls'
@@ -6785,7 +6789,8 @@ footer a[aria-current="page"] {
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .bulk-action > button {
+  .bulk-action > button,
+  .board-head-controls .hidden-prs-toggle {
     min-height: 30px;
   }
   /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
