@@ -78,8 +78,7 @@
     EmptyResults,
     FilterSheet,
     AutoMergeSegment,
-    BlockedSegment,
-    FromSegment,
+    BlockedFromSegments,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -149,10 +148,12 @@
   import { QUEUE_VERBS } from "#lib/features/queue/index.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
-  // header (brand link, .app-nav, logout-button) — its own duplicate copies
-  // of that chrome, and the nav.js injection that used to drive them, were
-  // removed when it moved here (alrayyes/forge-dashboard#645). Its own
-  // page-specific content (forge health, the refresh button) used to be injected into the layout's <header>
+  // header (brand link, .app-nav, logout-button) —
+  // its own duplicate copies of that chrome, and the nav.js injection
+  // that used to drive them, were removed when it moved here
+  // (alrayyes/forge-dashboard#645). Its own genuinely page-specific
+  // content (forge health,
+  // the refresh button) used to be injected into the layout's <header>
   // via a Svelte context the layout exposed — that approach didn't work:
   // SvelteKit's SSR renders a layout's own template (everything before
   // {@render children()}) in one synchronous top-down pass, before this
@@ -932,7 +933,7 @@
   {/each}
 {/snippet}
 
-<!-- Refs, Blocked and From, in the bar and the sheet. -->
+<!-- Refs and From, in the bar and the phone sheet, so they cannot drift. -->
 {#snippet refsSegment(sheet: boolean)}
   <div
     class="segment refs-group"
@@ -971,8 +972,7 @@
       {Filters.refsChoiceShort(pullsView, "no")}
     </button>
   </div>
-  <BlockedSegment {sheet} issues={view === "issues"} />
-  <FromSegment {sheet} />
+  <BlockedFromSegments {sheet} issues={view === "issues"} />
 {/snippet}
 
 <svelte:head>

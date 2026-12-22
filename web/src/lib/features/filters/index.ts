@@ -18,7 +18,7 @@ export {
   type FilterChip,
 } from './active-filters.js';
 export { parseAddressFilters } from './address.js';
-export { default as BlockedSegment } from './BlockedSegment.svelte';
+export { default as BlockedFromSegments } from './BlockedFromSegments.svelte';
 export {
   clearSegment,
   clearSelect,
@@ -40,7 +40,6 @@ export {
   pillCause,
 } from './empty-results.js';
 export { default as FilterSheet } from './FilterSheet.svelte';
-export { default as FromSegment } from './FromSegment.svelte';
 export { createFilterBar } from './filter-bar.js';
 export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
