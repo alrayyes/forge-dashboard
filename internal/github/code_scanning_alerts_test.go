@@ -61,6 +61,30 @@ func TestReadCodeScanningAlerts_AsksForOpenAlertsAndKeepsRuleSeverityAndLink(t *
 	assert.Equal(t, "open", sent[0].URL.Query().Get("state"))
 }
 
+func TestReadCodeScanningAlerts_ASecuritySeverityBeatsTheRuleSeverity(t *testing.T) {
+	t.Parallel()
+
+	client := codeScanningClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{
+			codeAlert(1, map[string]any{"id": "a", "description": "A", "severity": "error", "security_severity_level": "critical"}),
+			codeAlert(2, map[string]any{"id": "b", "description": "B", "severity": "warning", "security_severity_level": "high"}),
+			codeAlert(3, map[string]any{"id": "c", "description": "C", "severity": "note", "security_severity_level": "critical"}),
+			codeAlert(4, map[string]any{"id": "d", "description": "D", "severity": "error", "security_severity_level": "low"}),
+		})
+	})
+
+	got, err := client.ReadCodeScanningAlerts(t.Context(), "alrayyes", "a")
+
+	require.NoError(t, err)
+	severities := make([]dashboard.AdvisorySeverity, 0, len(got))
+	for _, a := range got {
+		severities = append(severities, a.Severity)
+	}
+	assert.Equal(t, []dashboard.AdvisorySeverity{
+		dashboard.SeverityCritical, dashboard.SeverityHigh, dashboard.SeverityCritical, dashboard.SeverityLow,
+	}, severities)
+}
+
 func TestReadCodeScanningAlerts_AFallsBackToTheRuleIDWithoutADescription(t *testing.T) {
 	t.Parallel()
 
