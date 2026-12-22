@@ -34,6 +34,7 @@ export type TurnOnOutcome =
   | { kind: 'blocked' }
   | { kind: 'dismissed' }
   | { kind: 'signin' }
+  | { kind: 'full' }
   | { kind: 'failed' };
 
 export async function turnOn(d: Deps): Promise<TurnOnOutcome> {
@@ -51,6 +52,11 @@ export async function turnOn(d: Deps): Promise<TurnOnOutcome> {
     subscribed = true;
     const saved = await d.request('PUT', BASE + '/subscription', sub);
     if (saved.status === 401) return { kind: 'signin' };
+    if (saved.status === 409) {
+      // The server holds its limit of devices. Say so, rather than "failed".
+      await d.unsubscribe().catch(() => {});
+      return { kind: 'full' };
+    }
     if (!saved.ok) throw new Error('not saved');
     return { kind: 'on', endpoint: sub.endpoint, choices: body.events };
   } catch {

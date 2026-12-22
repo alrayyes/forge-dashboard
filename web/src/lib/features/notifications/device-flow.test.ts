@@ -105,6 +105,15 @@ describe('turnOn', () => {
     expect(log).toContain('unsubscribe');
   });
 
+  test('a server that is full of devices says so and drops the browser subscription', async () => {
+    const { deps, log } = device(
+      {},
+      { 'PUT /api/v1/settings/notifications/subscription': 409 },
+    );
+    expect(await turnOn(deps)).toEqual({ kind: 'full' });
+    expect(log).toContain('unsubscribe');
+  });
+
   test('a server that cannot be reached fails the same way', async () => {
     const { deps } = device({
       request: async () => {

@@ -199,6 +199,22 @@ test('a server that does not save the device keeps the switch off and says so', 
   await clean();
 });
 
+test('a server holding twenty devices tells you to turn one off first', async () => {
+  const { d } = deps(
+    {},
+    { 'PUT /api/v1/settings/notifications/subscription': 409 },
+  );
+  await show(d);
+
+  master().click();
+  await vi.waitFor(() => expect(text()).toContain('Turn one off first'));
+
+  expect(text()).not.toContain('Couldn’t turn notifications on.');
+  expect(master().getAttribute('aria-checked')).toBe('false');
+  expect(d.unsubscribe).toHaveBeenCalled();
+  await clean();
+});
+
 test('a device that is on loads the shared choices and turning one off saves all five', async () => {
   const { d, requests } = deps();
   await show(d, { subscribed: true });

@@ -46,6 +46,7 @@ a test passes in.
   let touch = $state(false);
   let choices = $state<Choices | null>(null);
   let choiceNote = $state("");
+  let deviceLimit = $state(false);
   let savingKey = $state<EventKey | null>(null);
   let working = $state(false);
   let testNote = $state("");
@@ -116,6 +117,7 @@ a test passes in.
         choiceNote = "";
       } else choiceNote = "Couldn’t turn notifications off. Try again.";
     } else {
+      deviceLimit = false;
       change({ asking: true, saveFailed: false });
       const out = await turnOn(browser());
       change({ asking: false });
@@ -125,7 +127,10 @@ a test passes in.
         choiceNote = "";
       } else if (out.kind === "blocked") change({ permission: "denied" });
       else if (out.kind === "signin") goToSignIn();
-      else if (out.kind === "failed") change({ saveFailed: true });
+      else if (out.kind === "full") {
+        deviceLimit = true;
+        change({ saveFailed: true });
+      } else if (out.kind === "failed") change({ saveFailed: true });
     }
     working = false;
   }
@@ -246,7 +251,13 @@ a test passes in.
           </button>
         {/if}
       {:else}
-        {#if view === "failed"}
+        {#if view === "failed" && deviceLimit}
+          <p class="status error" role="alert">
+            Twenty devices already have notifications on, the most the board
+            keeps. Turn one off first, on a device you no longer use, then try
+            this switch again.
+          </p>
+        {:else if view === "failed"}
           <p class="status error" role="alert">
             Couldn’t turn notifications on. The server didn’t save this device.
             Try the switch again.
