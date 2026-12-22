@@ -181,14 +181,21 @@ func TestResize_KeepsTheOriginalWhenScalingWouldNotMakeItSmaller(t *testing.T) {
 
 // headerOnlyPNG is a PNG signature and IHDR declaring w by h and nothing
 // after, so a decode would fail and only the header can have been judged.
-func headerOnlyPNG(w, h uint32) imageproxy.Image {
+func headerOnlyPNG(w, h uint32) imageproxy.Image { return headerOnlyPNGOf(w, h, 8, 2) }
+
+// headerOnlyPNG16 is headerOnlyPNG with 16 bits a channel and the given colour type.
+func headerOnlyPNG16(w, h uint32, colorType byte) imageproxy.Image {
+	return headerOnlyPNGOf(w, h, 16, colorType)
+}
+
+func headerOnlyPNGOf(w, h uint32, depth, colorType byte) imageproxy.Image {
 	var b bytes.Buffer
 	b.WriteString("\x89PNG\r\n\x1a\n")
 	b.Write([]byte{0, 0, 0, 13})
 	hdr := []byte("IHDR")
 	hdr = binary.BigEndian.AppendUint32(hdr, w)
 	hdr = binary.BigEndian.AppendUint32(hdr, h)
-	hdr = append(hdr, 8, 2, 0, 0, 0)
+	hdr = append(hdr, depth, colorType, 0, 0, 0)
 	b.Write(hdr)
 	b.Write(pngCRC(hdr))
 
@@ -197,22 +204,67 @@ func headerOnlyPNG(w, h uint32) imageproxy.Image {
 
 func TestResize_PixelLimitBoundary(t *testing.T) {
 	t.Parallel()
-	require.Equal(t, 6_000_000, imageproxy.MaxPixels)
+	require.Equal(t, 12_500_000, imageproxy.MaxPixels)
 
-	atLimit, err := imageproxy.Resize(t.Context(), headerOnlyPNG(3000, 2000), 320)
+	atLimit, err := imageproxy.Resize(t.Context(), headerOnlyPNG(5000, 2500), 320)
 	require.NoError(t, err, "exactly MaxPixels is accepted")
 	assert.NotEmpty(t, atLimit.Data)
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(6_000_000, 1), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(12_500_000, 1), 320)
 	require.NoError(t, err, "a wide, short image at the limit is accepted")
 
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(6_000_001, 1), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(12_500_001, 1), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge, "one pixel over is refused")
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(3001, 2000), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(5001, 2500), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge)
 	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(4000, 4000), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge, "the old 16 million pixel limit no longer passes")
-	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(1, 6_000_001), 320)
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG(1, 12_500_001), 320)
 	require.ErrorIs(t, err, imageproxy.ErrTooLarge)
+}
+
+func TestResize_CommonPhotosAndScreenshotsAreUnderTheLimit(t *testing.T) {
+	t.Parallel()
+	for name, size := range map[string][2]uint32{
+		"4K screenshot":      {3840, 2160},
+		"16-inch laptop":     {3456, 2234},
+		"12 megapixel phone": {4032, 3024},
+	} {
+		_, err := imageproxy.Resize(t.Context(), headerOnlyPNG(size[0], size[1]), 320)
+		require.NoError(t, err, name)
+	}
+}
+
+// A 16-bit source decodes to eight bytes a pixel, twice an 8-bit one, so it gets
+// a lower limit. Every 16-bit colour type the PNG decoder reports is checked.
+func TestResize_SixteenBitPixelLimitBoundary(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, 3_000_000, imageproxy.MaxPixels16)
+
+	for name, colorType := range map[string]byte{"gray": 0, "rgb": 2, "rgba": 6} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			atLimit, err := imageproxy.Resize(t.Context(), headerOnlyPNG16(3000, 1000, colorType), 320)
+			require.NoError(t, err, "exactly MaxPixels16 is accepted")
+			assert.NotEmpty(t, atLimit.Data)
+			_, err = imageproxy.Resize(t.Context(), headerOnlyPNG16(3_000_000, 1, colorType), 320)
+			require.NoError(t, err, "a wide, short image at the limit is accepted")
+
+			_, err = imageproxy.Resize(t.Context(), headerOnlyPNG16(3_000_001, 1, colorType), 320)
+			require.ErrorIs(t, err, imageproxy.ErrTooLarge, "one pixel over is refused")
+			_, err = imageproxy.Resize(t.Context(), headerOnlyPNG16(3001, 1000, colorType), 320)
+			require.ErrorIs(t, err, imageproxy.ErrTooLarge)
+			_, err = imageproxy.Resize(t.Context(), headerOnlyPNG16(1, 3_000_001, colorType), 320)
+			require.ErrorIs(t, err, imageproxy.ErrTooLarge)
+		})
+	}
+}
+
+func TestResize_AnEightBitSourceKeepsTheHigherLimitBesideASixteenBitOne(t *testing.T) {
+	t.Parallel()
+	_, err := imageproxy.Resize(t.Context(), headerOnlyPNG(3001, 1000), 320)
+	require.NoError(t, err, "3 million and one pixels at 8 bits")
+	_, err = imageproxy.Resize(t.Context(), headerOnlyPNG16(3001, 1000, 2), 320)
+	require.ErrorIs(t, err, imageproxy.ErrTooLarge, "the same size at 16 bits")
 }
 
 func TestResize_AZeroSizedHeaderIsPassedOnNotRefusedOrCrashed(t *testing.T) {
