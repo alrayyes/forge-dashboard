@@ -120,6 +120,43 @@ after a start with an empty database. For the first five minutes after a start
 the page words a forge that has not answered as "starting up", not
 "unreachable". A wrong token or instance URL keeps its own wording.
 
+### Reading what the process holds
+
+A signed-in session (or an API token, or the `get_memory_stats` MCP tool) can
+read `GET /api/v1/stats/memory`. It answers from memory the process already
+has: no forge call, and no forced garbage collection, so it is cheap to read
+as often as you like. A forced collection would pause the process to give a
+figure `heapLiveBytes` already gives, the heap the last collection found
+reachable.
+
+`runtime` comes from Go's `runtime/metrics`:
+
+- `heapLiveBytes`, `heapObjects`, `heapInUseBytes`, `heapFreeBytes`,
+  `heapReleasedBytes` and `heapGoalBytes` describe the heap.
+- `stackBytes`, `otherSysBytes` and `totalSysBytes` cover the rest of what
+  the runtime mapped.
+- `gcCycles`, `lastGcPauseSeconds` and `lastGcAt` describe collection. The
+  pause comes from `runtime/debug`, since `runtime/metrics` only keeps a
+  histogram of them.
+- `softLimitBytes` is the limit from the section above (0 when none).
+- `headroomBytes` is `heapInUseBytes` less `heapLiveBytes`: garbage waiting
+  for a collection plus span slack. A container that sits near its limit with a
+  small `heapLiveBytes` is holding headroom, not data.
+- `residentBytes` is `totalSysBytes` less `heapReleasedBytes`, an upper bound
+  on what the runtime keeps in physical memory. Set it beside the container's
+  own reading (`memory.current`, or `docker stats`): a gap that stays means
+  memory outside the Go heap, such as the page cache or SQLite's own.
+
+`owners` lists the large in-memory stores, the biggest first, with `entries` and
+`bytes`, and `ownersBytes` is their sum. Job logs and images are counted
+exactly (`approximate: false`). The others (the snapshot, which is measured
+by encoding it as JSON, the check and webhook caches, the closed-issue ledger,
+the API counters, the event buffer and open check streams) are estimates from a
+size per entry, so read them to rank the stores, not to the byte. If
+`ownersBytes` is far below `heapLiveBytes`, the difference is in a store this
+list doesn't cover yet: the vulnerability-record client and the advisory
+caches of the forge clients.
+
 ### Measuring the peak
 
 The peak resident set of a fresh start is the high-water mark the memory

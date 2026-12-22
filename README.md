@@ -167,7 +167,8 @@ pull request state, so the app needs the server to be reachable.
 - **256 MiB of memory** for the container (`--memory=256m`). A 64 MiB limit can
   be too little for an instance tracking many repos. See
   [Memory](docs/running.md#memory) for why this is a recommendation and how to
-  measure your own peak.
+  measure your own peak, and `GET /api/v1/stats/memory` to see what the
+  process holds.
 - **A passkey-capable browser** to sign in at all — any current Chrome,
   Safari, Firefox or Edge; a phone counts too. Nothing else to install.
 - **Somewhere writable for the database** (`DB_PATH`, default
