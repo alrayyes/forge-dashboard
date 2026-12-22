@@ -89,6 +89,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 		recordRequestEvent(r.Context(), events, requestOutcome{
 			pattern: *patternSlot, method: r.Method, status: rec.status,
 			duration: duration, username: *usernameSlot, level: level, ownEvent: *ownEventSlot, subject: *subjectSlot,
+			response: rec.response(),
 		})
 	})
 }
@@ -179,11 +180,27 @@ func accessLogLevel(path string, status int, draining bool) slog.Level {
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	// failed holds the start of the body of a 4xx or 5xx answer, which the
+	// request event reads its reason from (#8220).
+	failed bodyTail
 }
 
 func (s *statusRecorder) WriteHeader(status int) {
 	s.status = status
 	s.ResponseWriter.WriteHeader(status)
+}
+
+func (s *statusRecorder) Write(p []byte) (int, error) {
+	if s.status >= http.StatusBadRequest {
+		s.failed.add(p)
+	}
+
+	return s.ResponseWriter.Write(p) //nolint:wrapcheck // io.Writer callers compare the writer's own error
+}
+
+// response is the reason a failed answer gave, as event attributes.
+func (s *statusRecorder) response() map[string]string {
+	return responseAttrs(s.status, s.Header(), s.failed.buf.Bytes(), s.failed.tooBig)
 }
 
 // Flush implements http.Flusher by delegating to the wrapped

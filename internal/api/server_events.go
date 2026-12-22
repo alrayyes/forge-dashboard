@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -57,6 +58,8 @@ type requestOutcome struct {
 	ownEvent bool
 	// subject is the repository the request named, as event attributes.
 	subject map[string]string
+	// response is the message and code of a failed answer's JSON body.
+	response map[string]string
 }
 
 type ownEventKey struct{}
@@ -122,6 +125,13 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 	actor, attrs := o.username, o.subject
 	if actor == "" {
 		actor, attrs = "anonymous", nil
+	}
+
+	if len(o.response) > 0 {
+		merged := make(map[string]string, len(attrs)+len(o.response))
+		maps.Copy(merged, attrs)
+		maps.Copy(merged, o.response)
+		attrs = merged
 	}
 
 	severity, code := serverevent.SeverityInfo, ""

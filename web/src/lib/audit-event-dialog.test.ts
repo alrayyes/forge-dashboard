@@ -83,6 +83,84 @@ describe('eventSections', () => {
   });
 });
 
+describe('the Response card (#8220)', () => {
+  const refused = {
+    id: 8,
+    at: '2026-12-12T09:12:40.000Z',
+    type: 'request' as const,
+    severity: 'warn' as const,
+    subject: 'POST /api/v1/pull-requests/rerun-checks',
+    method: 'POST',
+    status: 409,
+    code: 'client_error',
+    actor: 'demo-owner',
+    attrs: {
+      forge: 'github',
+      repo: 'octo-demo/widgets',
+      number: '42',
+      response_message: 'Checks are already running',
+      response_code: 'already_running',
+    },
+  };
+
+  test('it sits after What with a labelled row for each kept field', () => {
+    expect(eventSections(refused, fmt).map((s) => s.title)).toEqual([
+      'When',
+      'What',
+      'Response',
+      'Target',
+      'Who',
+    ]);
+    expect(rows(refused, 'Response')).toEqual([
+      {
+        label: 'Message',
+        value: 'Checks are already running',
+        code: undefined,
+      },
+      {
+        label: 'Reason code',
+        value: 'already_running',
+        code: undefined,
+      },
+    ]);
+  });
+
+  test('the kept fields are not listed again under Target', () => {
+    expect(rows(refused, 'Target').map((r) => r.label)).toEqual([
+      'Forge',
+      'Repository',
+      'Number',
+    ]);
+  });
+
+  test('a message with no code draws one row', () => {
+    const { response_code: _c, ...attrs } = refused.attrs;
+    expect(rows({ ...refused, attrs }, 'Response').map((r) => r.label)).toEqual(
+      ['Message'],
+    );
+  });
+
+  test('an event with no stored response draws no card', () => {
+    const { response_message: _m, response_code: _c, ...attrs } = refused.attrs;
+    expect(
+      eventSections({ ...refused, attrs }, fmt).map((s) => s.title),
+    ).not.toContain('Response');
+    expect(eventSections(merge, fmt).map((s) => s.title)).not.toContain(
+      'Response',
+    );
+  });
+
+  test('copy as JSON keeps the stored attributes', () => {
+    const out = JSON.parse(
+      resultsJson(new URLSearchParams(), { cut: false }, [refused]),
+    );
+    expect(out.events[0].attrs.response_message).toBe(
+      'Checks are already running',
+    );
+    expect(out.events[0].attrs.response_code).toBe('already_running');
+  });
+});
+
 describe('severity', () => {
   const severity = (value: string) =>
     rows({ ...merge, severity: value as never }, 'What').find(
