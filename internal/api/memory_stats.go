@@ -13,6 +13,9 @@ type memoryStatsResponse struct {
 	Runtime     memstats.Runtime `json:"runtime"`
 	Owners      []memstats.Owner `json:"owners"`
 	OwnersBytes int64            `json:"ownersBytes"`
+	// DiskCaches are the caches kept on disk. Their bytes are not memory and
+	// are not in OwnersBytes.
+	DiskCaches []memstats.DiskCache `json:"diskCaches"`
 }
 
 // handleMemoryStats serves what the process holds in memory (#8240): the Go
@@ -34,6 +37,7 @@ func resolveMemoryStats(deps Deps) memoryStatsResponse {
 		Runtime:     memstats.ReadRuntime(),
 		Owners:      owners,
 		OwnersBytes: memstats.Total(owners),
+		DiskCaches:  deps.memory.DiskCaches(),
 	}
 }
 

@@ -78,6 +78,10 @@ type Config struct {
 type Image struct {
 	ContentType string
 	Data        []byte
+	// Credentialed says the caller read these bytes with an account's
+	// credentials, or through an address that account's lookup produced. The
+	// proxy never sets it; whoever holds the credentials does.
+	Credentialed bool
 }
 
 // Proxy fetches images under a Config.

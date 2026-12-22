@@ -178,6 +178,11 @@ size per entry, so read them to rank the stores, not to the byte. If
 list doesn't cover yet: the vulnerability-record client and the advisory
 caches of the forge clients.
 
+`diskCaches` lists the caches kept on disk, which are not memory and are not in
+`ownersBytes`. The thumbnail cache (below) reports `enabled`, `entries`,
+`bytes`, `maxBytes`, and `hits` and `misses` since the start. `enabled: false`
+means it is off or its directory could not be used.
+
 ### Measuring the peak
 
 The peak resident set of a fresh start is the high-water mark the memory
@@ -249,6 +254,38 @@ as soft. The 256 MiB recommendation is about 1.4
 times the 180 MiB peak of the largest synthetic account here (2000 repos) and
 twice its 128 MiB floor, and leaves the room real bodies and check lists need,
 so it stands.
+
+## Thumbnail cache
+
+Resized images are kept in memory for five minutes. Behind that, the server
+keeps the resized thumbnails of public images in a directory on disk, so a page
+opened after that, or after a restart, does not download and scale the same
+image again. Every request still goes through the memory cache first and the
+disk second.
+
+- **Where.** `IMAGE_CACHE_DIR`. By default `cache/thumbnails` inside the
+  directory that holds `DB_PATH` (`/data/cache/thumbnails` in the image), so
+  the container needs nothing beyond the volume the database already uses. The
+  server creates it and only ever writes files it names itself there. It never
+  takes a path from a request.
+- **How big.** `IMAGE_CACHE_MAX_MB`, default 256. When a new thumbnail would go
+  over it, the least recently used files are deleted first.
+- **How long.** `IMAGE_CACHE_TTL`, default `24h`. A file is not served past it,
+  so a replaced image shows its new version within that time. A changed
+  address is a different file at once.
+- **Turn it off.** `IMAGE_CACHE_DIR=off`. Memory caching is unaffected.
+- **What is kept.** Only a resized thumbnail of an image fetched the way
+  a browser would fetch it, with no account credential. An image read with the
+  linked account's token, such as one in a private repository or any image on a
+  Forgejo instance you linked, is never written to disk, so a file there can't
+  show it to someone the forge would refuse. The full-size original is not kept
+  either.
+- **If the directory can't be used.** A missing, read-only or full directory
+  never fails an image request. The server logs one warning and goes on without
+  the disk tier. On a container with `--read-only`, make sure the volume at
+  `/data` is writable (it must be for the database) or set `IMAGE_CACHE_DIR` to
+  another writable mount. Without a volume, the cache lives and dies with the
+  container, which is safe but saves nothing across a restart.
 
 ## Before you upgrade
 

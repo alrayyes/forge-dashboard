@@ -36,6 +36,7 @@ func (f SourceFunc) MemoryOwners() []Owner { return f() }
 type Registry struct {
 	mu      sync.Mutex
 	sources []Source
+	disks   []DiskSource
 }
 
 // Add registers a source. A nil source is ignored.
