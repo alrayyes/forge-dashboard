@@ -6815,6 +6815,13 @@ footer a[aria-current="page"] {
   .bulk-action > button {
     min-height: 30px;
   }
+  /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
+     Sort, Group and the buttons, so Live doesn't take a line of its own and
+     push the first row under the bottom nav. */
+  .board-head:has([id^="hidden-prs-"]) .board-sorting,
+  .board-head:has([id^="hidden-prs-"]) .bulk-actions {
+    order: 1;
+  }
 }
 /* The count chips of the Rebase all strip (#3276).
    Neutral by default, which is also the state of a zero count; a tint says
