@@ -82,3 +82,30 @@ func TestReadDelivery_ADeletedReleaseStatesItsTagAndWhenItWasPublished(t *testin
 		})
 	}
 }
+
+// A published release says where it can be read, which is what the row of the
+// latest release shows beside its tag. Nothing else a release delivery states
+// carries it, since nothing else is shown.
+func TestReadDelivery_AReleaseStatesWhereItCanBeRead(t *testing.T) {
+	t.Parallel()
+
+	const repo = `"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"},"default_branch":"main"}`
+	const url = "https://github.com/o/r/releases/tag/v2"
+	for name, tc := range map[string]struct {
+		action, release, want string
+	}{
+		"published":   {"published", `"tag_name":"v2","html_url":"` + url + `","published_at":"` + when + `"`, url},
+		"pre-release": {"published", `"tag_name":"v2","prerelease":true,"html_url":"` + url + `","published_at":"` + when + `"`, ""},
+		"edited":      {"edited", `"tag_name":"v2","html_url":"` + url + `","published_at":"` + when + `"`, ""},
+		"deleted":     {"deleted", `"tag_name":"v2","html_url":"` + url + `","published_at":"` + when + `"`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := delivery("release", `{"action":"`+tc.action+`","release":{`+tc.release+`},`+repo+`}`)
+
+			require.NotNil(t, d.Change)
+			require.Len(t, d.Change.Facts, 1)
+			assert.Equal(t, tc.want, d.Change.Facts[0].URL)
+		})
+	}
+}

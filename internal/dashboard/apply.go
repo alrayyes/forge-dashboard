@@ -116,6 +116,9 @@ type board struct {
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
+	// shownReleases is the release a proven delivery put on each repository's
+	// row, kept for the same reason.
+	shownReleases map[repoKey]pendingFact
 	// rechecking is the pull requests and main branches a trusted fact made
 	// doubtful, keyed by pullRequestKey (number 0 for a main branch), until a
 	// later read replaces them. A check, a push to a pull request's head or base
@@ -149,6 +152,7 @@ func newBoard() board {
 		shownTitles:   make(map[titleSubject]pendingFact),
 		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
+		shownReleases: make(map[repoKey]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
 		statedCounts:     make(map[repoKey]statedCounts),
@@ -173,6 +177,7 @@ func (b board) clone() board {
 	b.shownTitles = maps.Clone(b.shownTitles)
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
+	b.shownReleases = maps.Clone(b.shownReleases)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 	b.statedCounts = maps.Clone(b.statedCounts)
 
@@ -420,6 +425,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(next.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(next.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(next.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
@@ -533,6 +539,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	// so only now can what no open pull request reaches be forgotten.
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 	b.keepStatedVisibilities(c.seq, readForges)
+	b.keepShownReleases(c.seq, readForges, at)
 	b.keepStatedCounts(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	for _, r := range c.forges {
@@ -599,6 +606,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
 	b.keepStatedVisibilities(c.seq, readForges)
+	b.keepShownReleases(c.seq, readForges, at)
 	b.keepStatedCounts(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.noteSkipped(c.read, readForges)
@@ -775,6 +783,7 @@ func (b *board) applyRepo(c repoRead, at time.Time) effects {
 	b.scopedSeq[key] = c.seq
 	if c.branch != nil {
 		b.branchSeq[key] = c.seq
+		b.keepShownRelease(key, c.seq, at)
 	}
 	// The repo's rows are this read's now, not an earlier poll's.
 	maps.DeleteFunc(b.polled, func(_ string, a pollAnswer) bool { return a.repo == key && a.seq < c.seq })
@@ -808,6 +817,7 @@ func (b *board) applyBranch(c branchRead, at time.Time) effects {
 	b.snap.MainBranches = withMainBranch(b.snap.MainBranches, c.forge, c.fullName, &c.branch)
 	b.snap.GeneratedAt = at.UTC()
 	b.branchSeq[key] = c.seq
+	b.keepShownRelease(key, c.seq, at)
 
 	return effects{wrote: true, branches: []branchOutcome{{key: key}}}
 }
