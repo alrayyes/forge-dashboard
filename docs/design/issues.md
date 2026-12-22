@@ -310,7 +310,26 @@ repository again. So does closing, deleting or transferring any issue, while
 that repository holds a blocked issue, since the closed one may have been its
 blocker. A blocker in another repository can close without the chip moving until
 the next full refresh. The chip is only drawn: it opens nothing, and there is no
-filter yet. Forgejo's dependencies are not read yet, so its issues show no chip.
+filter yet. The issue's dialog lists the blockers (see below). Forgejo's
+dependencies are not read yet, so its issues show no chip.
+
+## Sub-issues and blockers in the dialog
+
+A GitHub issue's dialog lists its blockers above the description under
+"Blocked by", and its sub-issues after the description under "Sub-issues". A
+blocker is named by number, in full from another repository, with its title.
+Sub-issues show "3 of 7 done", a bar, and the open ones as rows. A blocked
+sub-issue names its blocker on a second line. Finished sub-issues sit
+behind "Show 3 done", crossed out. Each row opens that issue in the same
+dialog. An issue with none shows neither section, and a pull request never
+does. Only open blockers are listed, as on the chip.
+
+The lists come with the one read the dialog already makes when it opens
+(`GET /api/v1/issues/details`): the first 50 of each, with the total in
+`subIssueProgress`. They cost no extra request. A copy the server kept without
+a live read carries no lists, so they show once the live read answers.
+Forgejo's issues carry neither list yet. A row's state is drawn as open or
+done only: GitHub's in-progress state has no glyph.
 
 ## Milestone
 

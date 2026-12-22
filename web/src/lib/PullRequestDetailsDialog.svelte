@@ -94,10 +94,12 @@
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import {
     AutomationCard,
+    DetailsBlockers,
     DetailsComments,
     DetailsDescription,
     DetailsHeader,
     DetailsStatusPill,
+    DetailsSubIssues,
     ImageViewer,
     imageOpener,
     STATE_WORDS,
@@ -178,6 +180,11 @@
         // row for, so the header can say them. The server says the facts, the
         // dialog words them.
         pullRequest?: Schema<"IssuePullRequest">;
+        // Only an issue's details say these: its sub-issues (#8047) and the open
+        // issues blocking it.
+        subIssueProgress?: Schema<"SubIssueProgress">;
+        subIssues?: Schema<"IssueLink">[];
+        blockers?: Schema<"IssueLink">[];
       }
     >;
 
@@ -1332,6 +1339,13 @@
                 bind:shown={shownReaction}
               />
             {:else}
+              {#if details.kind !== "pullRequest"}
+                <DetailsBlockers
+                  blockers={details.blockers ?? []}
+                  forge={forgeId}
+                  repo={target.repo}
+                />
+              {/if}
               <DetailsDescription
                 heading="Description"
                 emptyNote="No description."
@@ -1341,6 +1355,15 @@
                 collapsed={isBot}
                 {forgeLabel}
                 bind:shown={shownReaction}
+              />
+            {/if}
+
+            {#if !releaseTarget && details.kind !== "pullRequest"}
+              <DetailsSubIssues
+                progress={details.subIssueProgress}
+                subIssues={details.subIssues ?? []}
+                forge={forgeId}
+                repo={target.repo}
               />
             {/if}
 

@@ -142,6 +142,7 @@
   "issue-dialog-closing-pr.spec.ts": 10.23,
   "issue-dialog-live.spec.ts": 17.072,
   "issue-dialog-refresh-subject.spec.ts": 14.034,
+  "issue-dialog-sub-issues.spec.ts": 9,
   "issue-dialog.spec.ts": 8.158,
   "issue-hide-title-regex.spec.ts": 9.858,
   "issue-milestone-chip.spec.ts": 16.595,

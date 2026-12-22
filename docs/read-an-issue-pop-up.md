@@ -8,6 +8,10 @@ The header shows whether the issue is open or closed, who filed it with their
 avatar, and its labels. The footer links to the issue on its forge. Escape or
 **Close details** returns you to the issue's row.
 
+A GitHub issue also lists its open blockers under **Blocked by**, above the
+description, and its sub-issues after it, with a progress bar. Finished ones
+sit behind **Show N done**. Press a row to open that issue.
+
 If the forge can't be read, the pop-up says why and offers **Try again**
 instead of an empty thread.
 

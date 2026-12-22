@@ -144,6 +144,7 @@ issue-close.spec.ts,22.711,22,12,A,,10.3
 issue-dialog-closing-pr.spec.ts,10.23,11,8,A,,2.8
 issue-dialog-live.spec.ts,17.072,24,12,A,,8.5
 issue-dialog-refresh-subject.spec.ts,14.034,3,3,A,,0.0
+issue-dialog-sub-issues.spec.ts,9,5,2,C,,5.4
 issue-dialog.spec.ts,8.158,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.2
 issue-hide-title-regex.spec.ts,9.858,13,4,C,,6.8
 issue-milestone-chip.spec.ts,16.595,10,8,A,,3.3
