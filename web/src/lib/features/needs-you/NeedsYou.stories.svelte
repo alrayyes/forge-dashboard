@@ -66,6 +66,7 @@
     forge: "github",
     fullName: "acme/widgets",
     name,
+    noRunnerOnline: true,
     offlineSince: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     url: "https://example.com/acme/widgets/settings/actions/runners",
   });

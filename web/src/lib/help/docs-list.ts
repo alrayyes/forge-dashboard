@@ -371,6 +371,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'offline-runners-under-needs-you',
+    title: 'Offline runners under Needs you',
+    description:
+      'Spot a self-hosted runner that is offline, and the runs it holds up.',
+    group: 'understand',
+  },
+  {
     slug: 'failing-push-mirrors-under-needs-you',
     title: 'Failing push mirrors under Needs you',
     description: 'Spot a Forgejo push mirror that fails, and sync it now.',

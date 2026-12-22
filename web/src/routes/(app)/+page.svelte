@@ -182,6 +182,10 @@
     secretsOf,
     createVulnerabilityReports,
     NeedsYou,
+    isWaitingForRunner,
+    runnerHolding,
+    waitingRunCount,
+    waitingSince,
     type AccessChange,
     type OfflineRunner,
     type PushMirror,
@@ -583,6 +587,10 @@
         branch: b.branch,
         runUrl: b.runUrl,
       }),
+      notice: () =>
+        isWaitingForRunner(latest(b), offlineRunners)
+          ? "No runner is online to take this run."
+          : undefined,
       failureUrl: () => {
         const row = latest(b);
         return row.status === "failed" ? row.runUrl : undefined;
@@ -1103,6 +1111,11 @@
   // the age in a <time>, and a tip with the exact times. A branch with checks
   // still going is dated by its commit, a finished one by when the run
   // finished. Null where there is no time to show.
+  // "3h" from "3h ago"; a minute or less has no age to give.
+  const waitedFor = (iso: string) => {
+    const since = ago(iso)?.replace(/ ago$/, "");
+    return !since || since === "just now" ? "under a minute" : since;
+  };
   function whenLine(b: MainBranch) {
     const { unfinished, committed, finished } = branchTimes(b);
     const exact = (label: string, iso: string | null) =>
@@ -1115,7 +1128,9 @@
       const since = ago(committed);
       return since && committed
         ? {
-            word: "Running, commit made",
+            word: isWaitingForRunner(b, offlineRunners)
+              ? "Waiting, commit made"
+              : "Running, commit made",
             iso: committed,
             age: since,
             tip,
@@ -1515,6 +1530,7 @@
     }
     .mb-meta,
     .mb-when,
+    .mb-waiting,
     .mb-unreleased,
     .mb-deployed,
     .mb-failing,
@@ -1796,6 +1812,7 @@
     reports={vulnerabilityReports}
     runners={offlineRunners}
     deployments={failedDeploys}
+    waitingRuns={(runner) => waitingRunCount(runner, branches)}
     access={accessChanges}
     mirrors={pushMirrors}
     onSync={syncMirrors}
@@ -2334,6 +2351,14 @@
                       !line && !branchTimes(b).unfinished,
                     )}
                   </p>
+                  {@const holder = runnerHolding(b, offlineRunners)}
+                  {#if holder}
+                    <p class="mb-waiting">
+                      No runner is online to take this run. Waiting for {waitedFor(
+                        waitingSince(b, holder),
+                      )}.
+                    </p>
+                  {/if}
                 {/if}
                 {@render unreleasedNote(b)}
                 {@render deployedNote(b)}

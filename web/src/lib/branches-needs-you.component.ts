@@ -55,11 +55,13 @@ const offlineRunner = {
   forge: 'github',
   fullName: 'acme/target',
   name: 'demo-runner-1',
+  noRunnerOnline: true,
   offlineSince: new Date().toISOString(),
   url: 'https://example.test/acme/target/settings/actions/runners',
 };
 
 let runners: (typeof offlineRunner)[] = [];
+let rows: (typeof branch)[] = [branch];
 let alerts: (typeof alert)[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
 let mirrors: unknown[] = [];
@@ -71,6 +73,7 @@ beforeEach(async () => {
   reports = [];
   mirrors = [];
   runners = [];
+  rows = [branch];
   window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/secret-alerts'))
@@ -86,7 +89,7 @@ beforeEach(async () => {
         Response.json({
           generatedAt: new Date().toISOString(),
           forges: [],
-          branches: [branch],
+          branches: rows,
         }),
       );
     return Promise.resolve(new Response('{}', { status: 404 }));
@@ -155,6 +158,56 @@ test('an offline runner alone is above the branches, and nothing says all is wel
     .poll(() => page.getByTestId('main-branch-row').query())
     .not.toBeNull();
   expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+test('a queued run says it waits when no runner is online, in the line and the row', async () => {
+  alerts = [];
+  runners = [offlineRunner];
+  rows = [
+    {
+      ...branch,
+      status: 'running',
+      queuedOnly: true,
+      checks: { passed: 0, running: 0, waiting: 2, failed: 0 },
+    } as typeof branch,
+  ];
+  await render(Branches);
+
+  await expect
+    .poll(() => document.body.textContent?.replace(/\s+/g, ' '))
+    .toContain('is offline. 1 run is waiting for it. Seen offline');
+  await expect
+    .element(
+      page.getByText('No runner is online to take this run.', { exact: false }),
+    )
+    .toBeVisible();
+  const row = page.getByTestId('main-branch-row');
+  await expect
+    .poll(() => row.element().textContent?.replace(/\s+/g, ' '))
+    .toContain('Waiting, commit made');
+  expect(row.element().textContent).not.toContain('Running');
+});
+
+test('a running branch is not said to wait while a runner is online', async () => {
+  alerts = [];
+  runners = [{ ...offlineRunner, noRunnerOnline: false }];
+  rows = [
+    {
+      ...branch,
+      status: 'running',
+      queuedOnly: true,
+      checks: { passed: 0, running: 0, waiting: 2, failed: 0 },
+    } as typeof branch,
+  ];
+  await render(Branches);
+
+  await expect
+    .element(page.getByText('Runner “demo-runner-1” is offline.'))
+    .toBeVisible();
+  expect(page.getByText('waiting for it').query()).toBeNull();
+  expect(
+    page.getByText('No runner is online to take this run.').query(),
+  ).toBeNull();
 });
 
 test('an offline runner shows up on a page left open, and goes when it returns', async () => {
