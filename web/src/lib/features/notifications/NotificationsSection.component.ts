@@ -1,6 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import './../../../../.storybook/app-styles.ts';
 import { AXE_TAGS } from '../../dialog-axe';
 import type { Deps } from './device-flow';
@@ -214,11 +215,34 @@ test('a browser that cannot register the device says so, not that the server fai
 
   expect(text()).toContain('NotAllowedError');
   expect(text()).toContain('push service');
-  expect(text()).toContain('Google Play services');
+  expect(text()).toContain('Google Play Services');
   expect(text()).toContain('Firefox on Android');
   expect(text()).not.toContain('The server didn’t save this device');
   expect(master().getAttribute('aria-checked')).toBe('false');
   await clean();
+});
+
+test('the browser failure text fits a 390px phone without sideways scrolling', async () => {
+  await page.viewport(390, 900);
+  try {
+    const { d } = deps({
+      subscribe: vi.fn(async () => {
+        throw new DOMException('refused', 'NotReadableError');
+      }),
+    });
+    await show(d);
+
+    master().click();
+    await vi.waitFor(() => expect(text()).toContain('NotReadableError'));
+
+    const card = root.querySelector('#notifications-card') as HTMLElement;
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+  } finally {
+    await page.viewport(1920, 900);
+  }
 });
 
 test('a server holding twenty devices tells you to turn one off first', async () => {

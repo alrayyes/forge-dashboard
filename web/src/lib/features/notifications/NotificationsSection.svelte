@@ -270,7 +270,7 @@ a test passes in.
           </p>
           <p class="field-hint">
             Chromium browsers need Google’s push service, which isn’t available
-            without Google Play services. Firefox on Android uses its own.
+            without Google Play Services. Firefox on Android uses its own.
           </p>
           <p class="field-hint">Error: {browserError}</p>
         {:else if view === "failed"}
