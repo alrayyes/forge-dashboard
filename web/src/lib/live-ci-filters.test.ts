@@ -83,6 +83,20 @@ describe('the quick filters read the effective CI', () => {
     expect(says(row({ ci: 'failure', failingCi: true }))).toEqual(['running']);
   });
 
+  test('a failed row stays under Failing while its jobs say failed', () => {
+    const failed = row({ ci: 'failure' });
+    watch(fold('failure', { counts: { ...jobs, passed: 4, failed: 1 } }));
+    expect(says(failed)).toEqual(['failing']);
+    watch(null);
+    expect(says(failed)).toEqual(['failing']);
+  });
+
+  test('a failed snapshot leaves Failing when its watched jobs all say cancelled', () => {
+    const failed = row({ ci: 'failure' });
+    watch(fold('cancelled', { counts: { ...jobs, cancelled: 1 } }));
+    expect(says(failed)).toEqual(['cancelled']);
+  });
+
   test('a fold that says cancelled lists the row under Cancelled', () => {
     watch(fold('cancelled'));
     expect(says(row({ ci: 'success' }))).toEqual(['cancelled']);
