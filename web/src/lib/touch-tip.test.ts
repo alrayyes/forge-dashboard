@@ -37,7 +37,9 @@ g.document = {
   },
   removeEventListener: () => {},
 };
-const { TOUCH_TIP_MS, tipTimer, touchTip } = await import('./touch-tip');
+const { TOUCH_TIP_MS, cssTouchTip, tipTimer, touchTip } = await import(
+  './touch-tip'
+);
 
 class FakeClock {
   now = 0;
@@ -241,5 +243,89 @@ describe('touchTip', () => {
     expect(docListeners.get('pointerdown')?.length).toBe(1);
     expect(docListeners.get('scroll')?.length).toBe(1);
     expect(docListeners.get('keydown')?.length).toBe(1);
+  });
+});
+
+// The CSS families: data-tip-touch shows the tip, and a tip the timer closes
+// under a stuck :hover stays hidden only until the pointer and focus leave.
+class CssHost extends FakeHost {
+  attrs = new Set<string>();
+  hovered = false;
+  focused = false;
+  isConnected = true;
+  setAttribute(name: string) {
+    this.attrs.add(name);
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name);
+  }
+  hasAttribute(name: string) {
+    return this.attrs.has(name);
+  }
+  matches() {
+    return this.hovered || this.focused;
+  }
+}
+
+describe('cssTouchTip', () => {
+  const mountCss = () => {
+    const host = new CssHost();
+    const stop = cssTouchTip(host as unknown as HTMLElement, clock);
+    return { host, stop };
+  };
+
+  test('a touch sets data-tip-touch and the timer removes it', () => {
+    const { host } = mountCss();
+    host.fire('pointerover');
+    expect(host.hasAttribute('data-tip-touch')).toBe(true);
+    clock.advance(TOUCH_TIP_MS);
+    expect(host.hasAttribute('data-tip-touch')).toBe(false);
+    expect(host.hasAttribute('data-tip-dismissed')).toBe(false);
+  });
+
+  test('a stuck :hover is dismissed, then freed once the pointer leaves', () => {
+    const { host } = mountCss();
+    host.fire('pointerover');
+    host.hovered = true;
+    clock.advance(TOUCH_TIP_MS);
+    expect(host.hasAttribute('data-tip-dismissed')).toBe(true);
+    host.hovered = false;
+    host.fire('pointerleave', 'mouse');
+    expect(host.hasAttribute('data-tip-dismissed')).toBe(false);
+  });
+
+  test('it stays dismissed while focus remains, and frees on focusout', async () => {
+    const { host } = mountCss();
+    host.fire('pointerover');
+    host.hovered = true;
+    host.focused = true;
+    clock.advance(TOUCH_TIP_MS);
+    host.hovered = false;
+    host.fire('pointerleave', 'mouse');
+    expect(host.hasAttribute('data-tip-dismissed')).toBe(true);
+    host.focused = false;
+    host.fire('focusout');
+    await Promise.resolve();
+    expect(host.hasAttribute('data-tip-dismissed')).toBe(false);
+  });
+
+  test('destroy removes every listener', () => {
+    const { host, stop } = mountCss();
+    stop();
+    host.fire('pointerover');
+    expect(host.hasAttribute('data-tip-touch')).toBe(false);
+    for (const type of ['pointerleave', 'focusout']) {
+      expect(host.listeners.get(type)).toEqual([]);
+    }
+  });
+
+  test('a host removed from the page while open is forgotten', () => {
+    const gone = mountCss();
+    gone.host.fire('pointerover');
+    gone.host.isConnected = false;
+    const next = mountCss();
+    next.host.fire('pointerover');
+    expect(gone.host.hasAttribute('data-tip-touch')).toBe(false);
+    expect(next.host.hasAttribute('data-tip-touch')).toBe(true);
   });
 });

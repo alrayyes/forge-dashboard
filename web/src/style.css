@@ -7222,7 +7222,10 @@ footer a[aria-current="page"] {
    browser keeps :hover after a tap. The tip stays when the finger lifts and
    closes four seconds after the last touch, on a tap outside, a scroll or
    Escape; closing sets data-tip-dismissed while a stuck :hover or focus is
-   still on the host, and the next touch clears it. */
+   still on the host, and the pointer or focus leaving clears it. On a hybrid
+   device (a touch screen as the primary pointer, with a mouse attached) the
+   browser reports (hover: none), so a mouse shows no tip there; the keyboard
+   still does, through :focus-within. */
 :root {
   --tip-gap: 6px;
 }

@@ -24,21 +24,8 @@ function bindEscape(): void {
 
 export function tipDismiss(host: HTMLElement) {
   host.setAttribute('data-tip-host', '');
-  const reopen = () => {
-    if (!host.matches(':hover, :focus-within')) {
-      host.removeAttribute('data-tip-dismissed');
-    }
-  };
-  const onFocusOut = () => queueMicrotask(reopen);
   bindEscape();
+  // cssTouchTip also frees the tip again once the pointer and focus leave.
   const stopTouch = cssTouchTip(host);
-  host.addEventListener('pointerleave', reopen);
-  host.addEventListener('focusout', onFocusOut);
-  return {
-    destroy() {
-      stopTouch();
-      host.removeEventListener('pointerleave', reopen);
-      host.removeEventListener('focusout', onFocusOut);
-    },
-  };
+  return { destroy: stopTouch };
 }

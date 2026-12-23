@@ -55,6 +55,12 @@ const isTouch = (e: PointerEvent) =>
 
 // Only one tip is open by touch at a time.
 let open: { host: HTMLElement; close: () => void } | null = null;
+
+// A host removed from the page while its tip is open (a row re-rendered) can
+// never get its own close, so drop the reference rather than keep it alive.
+function forgetDetached(): void {
+  if (open && open.host.isConnected === false) open.close();
+}
 let docBound = false;
 
 function bindDocument(): void {
@@ -63,6 +69,7 @@ function bindDocument(): void {
   document.addEventListener(
     'pointerdown',
     (e: PointerEvent) => {
+      forgetDetached();
       if (open && !open.host.contains(e.target as Node | null)) open.close();
     },
     true,
@@ -100,6 +107,7 @@ export function touchTip(
   const timer = tipTimer(close, TOUCH_TIP_MS, timers);
   const touch = (arm: boolean) => (e: Event) => {
     if (!isTouch(e as PointerEvent)) return;
+    forgetDetached();
     if (open && open.host !== host) open.close();
     open = { host, close };
     view.show();
@@ -132,17 +140,42 @@ export function touchTip(
 
 // For tips CSS shows: data-tip-touch opens it, and closing marks it dismissed
 // only while a stuck :hover or focus would otherwise keep it open.
-export function cssTouchTip(host: HTMLElement): () => void {
-  return touchTip(host, {
-    show() {
+//
+// It also frees a dismissed tip for later mouse and keyboard use: once the
+// pointer and focus have both left the host, data-tip-dismissed goes (the same
+// reopen tip-dismiss.ts does after Escape), or a tip the timer closed under a
+// stuck :hover would stay hidden for good (WCAG 1.4.13, persistent).
+export function cssTouchTip(
+  host: HTMLElement,
+  timers: TipTimers = realTimers,
+): () => void {
+  const reopen = () => {
+    if (!host.matches(':hover, :focus-within')) {
       host.removeAttribute('data-tip-dismissed');
-      host.setAttribute('data-tip-touch', '');
+    }
+  };
+  const onFocusOut = () => queueMicrotask(reopen);
+  host.addEventListener('pointerleave', reopen);
+  host.addEventListener('focusout', onFocusOut);
+  const stop = touchTip(
+    host,
+    {
+      show() {
+        host.removeAttribute('data-tip-dismissed');
+        host.setAttribute('data-tip-touch', '');
+      },
+      hide() {
+        host.removeAttribute('data-tip-touch');
+        if (host.matches(':hover, :focus-within')) {
+          host.setAttribute('data-tip-dismissed', '');
+        }
+      },
     },
-    hide() {
-      host.removeAttribute('data-tip-touch');
-      if (host.matches(':hover, :focus-within')) {
-        host.setAttribute('data-tip-dismissed', '');
-      }
-    },
-  });
+    timers,
+  );
+  return () => {
+    stop();
+    host.removeEventListener('pointerleave', reopen);
+    host.removeEventListener('focusout', onFocusOut);
+  };
 }

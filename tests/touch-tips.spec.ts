@@ -18,7 +18,14 @@ import { test } from './server-fixture';
 // four seconds cost no wait.
 // https://github.com/alrayyes/forge-dashboard/issues/8308
 
-test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+// A phone: isMobile makes the browser answer (hover: none), so the
+// `@media (hover: hover)` gating in style.css is really exercised, and
+// `hybrid` below drops it for a laptop with a touch screen.
+test.use({
+  hasTouch: true,
+  isMobile: true,
+  viewport: { width: 390, height: 844 },
+});
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -321,6 +328,10 @@ for (const family of families) {
   });
 }
 
+const tappable = families.filter(
+  (f) => f.name.startsWith('repo control') || f.name === 'wait chip',
+);
+
 test.describe('a real tap', () => {
   test('on a date opens its tip, and the browser keeping :hover does not keep it open', async ({
     page,
@@ -333,4 +344,49 @@ test.describe('a real tap', () => {
     await page.clock.fastForward(4100);
     await expect(host).not.toHaveAttribute('data-tip-shown');
   });
+
+  for (const family of tappable) {
+    test(`on the ${family.name} opens its tip and the stuck :hover does not keep it open`, async ({
+      page,
+    }) => {
+      await family.open(page);
+      const host = family.host(page);
+      await host.tap();
+      await expect.poll(() => family.shown(host)).toBe(true);
+      await page.clock.fastForward(4100);
+      await expect.poll(() => family.shown(host)).toBe(false);
+    });
+  }
+});
+
+// A laptop with a touch screen and a mouse: (hover: hover) holds and the mouse
+// leaves :hover on the host, as a browser's stuck :hover does after a tap. The
+// timer still closes the tip, and the mouse gets it back once it has left and
+// comes again.
+test.describe('hybrid device', () => {
+  test.use({ isMobile: false, hasTouch: false });
+
+  for (const family of tappable) {
+    test(`the ${family.name} tip is there again for a mouse once the timer closed it`, async ({
+      page,
+    }) => {
+      await family.open(page);
+      const host = family.host(page);
+      const box = await host.boundingBox();
+      if (!box) throw new Error('no box');
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+      await page.mouse.move(x, y);
+      await expect.poll(() => family.shown(host)).toBe(true);
+      await touch(host, 'pointerover');
+      await touch(host, 'pointerup');
+      await page.clock.fastForward(4100);
+      // The mouse is still on it, and the tip is closed all the same.
+      await expect.poll(() => family.shown(host)).toBe(false);
+
+      await page.mouse.move(2, 2);
+      await page.mouse.move(x, y);
+      await expect.poll(() => family.shown(host)).toBe(true);
+    });
+  }
 });
