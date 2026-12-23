@@ -37,16 +37,22 @@ for (const file of files) {
     const src = [file, ...(parts[file] ?? [])]
       .map((f) => readFileSync(root + f, 'utf8'))
       .join('\n');
-    const markup = src.replace(/<style[\s\S]*?<\/style>/g, '');
+    const markup = src
+      .replace(/<(style|script)[\s\S]*?<\/\1>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
     expect(markup, 'no h2 heading').toMatch(/<h2[\s>]/);
     if (confirms.has(file)) {
       expect(markup, 'a confirm needs Cancel').toMatch(/Cancel/);
       expect(markup, 'a confirm has no X').not.toContain('dialog-close');
       return;
     }
-    expect(markup, 'close X not on the shared class').toMatch(
-      /class="[^"]*\bdialog-close\b[^"]*"/,
-    );
+    const dialogs = markup.match(/<dialog[\s>]/g)?.length ?? 0;
+    const closes =
+      markup.match(/class="[^"]*\bdialog-close\b[^"]*"/g)?.length ?? 0;
+    expect(
+      closes,
+      'one shared close X for each <dialog>',
+    ).toBeGreaterThanOrEqual(dialogs);
     expect(markup, 'close X drawn as a glyph').not.toContain('&times;');
   });
 }

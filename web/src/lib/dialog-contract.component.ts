@@ -253,17 +253,12 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
 });
 
-function xProblems(
-  x: HTMLElement,
-  frame: DOMRect,
-  width: number,
-  entry: Entry,
-): string[] {
+function xProblems(x: HTMLElement, frame: DOMRect, entry: Entry): string[] {
   const problems: string[] = [];
   const box = x.getBoundingClientRect();
   const right = Math.round(frame.right - box.right);
   const top = Math.round(box.top - frame.top);
-  const side = width <= 760 ? 44 : 32;
+  const side = 44;
   const look = getComputedStyle(x);
   if (right > 24) problems.push(`X is ${right}px from the right edge`);
   if (top > (entry.closeBelowTitle ? 80 : 40))
@@ -284,18 +279,14 @@ function xProblems(
   return problems;
 }
 
-function chromeProblems(
-  d: HTMLDialogElement,
-  entry: Entry,
-  width: number,
-): string[] {
+function chromeProblems(d: HTMLDialogElement, entry: Entry): string[] {
   const problems: string[] = [];
   const close = closers(d);
   if (!nameOf(d)) problems.push('has no accessible name');
   if (!d.querySelector('h2')) problems.push('has no h2 heading');
   const x = close.find((b) => b.querySelector('svg'));
   if (!x) problems.push('has no close X (a button named Close with an icon)');
-  else problems.push(...xProblems(x, d.getBoundingClientRect(), width, entry));
+  else problems.push(...xProblems(x, d.getBoundingClientRect(), entry));
   return problems;
 }
 
@@ -322,11 +313,7 @@ for (const width of [390, 768, 1280]) {
       await entry.open(opener);
       await expect.poll(openDialog).not.toBeNull();
       await document.fonts.ready;
-      const problems = chromeProblems(
-        openDialog() as HTMLDialogElement,
-        entry,
-        width,
-      );
+      const problems = chromeProblems(openDialog() as HTMLDialogElement, entry);
 
       // Escape, then focus back on the opener.
       const home = focusHome(entry, opener);

@@ -4635,17 +4635,17 @@ button.bottom-nav-link {
   justify-content: space-between;
   padding: 0 4px 0 16px;
 }
-/* The close X every dialog draws in its header's top-right corner (#8315): 32px
-   on desktop, the --tap floor on a phone, one look. A dialog adds its own class
-   only to place it. */
+/* The close X every dialog draws in its header's top-right corner (#8315): a
+   44px target everywhere, one look. A dialog adds its own class only to place
+   it. */
 .dialog-close {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 32px;
-  height: 32px;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
   padding: 0;
   border: 1px solid var(--control-border);
   border-radius: 8px;
@@ -4668,12 +4668,6 @@ button.bottom-nav-link {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-@media (width <= 760px) {
-  .dialog-close {
-    width: var(--tap, 44px);
-    height: var(--tap, 44px);
-  }
 }
 .more-head h2 {
   margin: 0;

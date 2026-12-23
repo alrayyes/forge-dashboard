@@ -282,8 +282,8 @@ it, the page behind it is inert, and focus goes back to what opened it.
 - **Panels** (Security alerts, Milestone, Pipeline checks, Pull request
   details, Audit event, Forge status, More, the log and image viewers, the
   Filters sheets) put a close X in the top-right corner of the header. Give the
-  button the `dialog-close` class from `web/src/style.css`: 32px square on
-  desktop, 44px at 760px and under, a rounded corner of 8px, the control
+  button the `dialog-close` class from `web/src/style.css`: a 44px square
+  at every width, a rounded corner of 8px, the control
   border and a sunken surface, with a 16px stroke icon. Name it "Close", or
   "Close" plus what it closes where the page has more than one. A panel closes
   on the X, on Escape and on a click on the backdrop.
