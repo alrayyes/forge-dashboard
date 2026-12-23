@@ -1,10 +1,12 @@
 /// <reference types="bun" />
 
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { markFreshRead } from '../../forge-starting';
 
 const { healthAnnouncement } = await import('./health-announcement');
-const { registerForgeCapabilities } = await import('../../forges');
+const { registerForgeCapabilities, resetForgeCapabilities } = await import(
+  '../../forges'
+);
 
 const inAnHour = new Date(Date.now() + 3_600_000).toISOString();
 const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
@@ -15,12 +17,14 @@ const budget = (remaining: number, resetsAt = inAnHour) => ({
 });
 const github = { forge: 'github', reachable: true };
 
-beforeAll(() => {
+beforeEach(() => {
   registerForgeCapabilities([
     { forge: 'github', capabilities: { label: 'GitHub' } },
     { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
   ]);
 });
+
+afterEach(resetForgeCapabilities);
 
 describe('what the forge health live region says', () => {
   test('nothing before a forge has reported', () => {

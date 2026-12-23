@@ -1,8 +1,8 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { parseAddressFilters } from './features/filters';
 import type { FilterableItem } from './filters';
-import { registerForgeCapabilities } from './forges';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import {
   AGE_BUCKETS,
   bucketAges,
@@ -35,6 +35,8 @@ function item(overrides: Partial<FilterableItem> = {}): FilterableItem {
 }
 
 const hoursAgo = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
+
+afterEach(resetForgeCapabilities);
 
 describe('bucketForAge', () => {
   test.each([
