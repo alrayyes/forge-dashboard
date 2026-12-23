@@ -1,5 +1,6 @@
-import { afterEach, expect, test } from 'vitest';
-import { cdp } from 'vitest/browser';
+import axe from 'axe-core';
+import { afterEach, expect, test, vi } from 'vitest';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import CiTally from './CiTally.svelte';
 import { ciPillModel } from './ci-pill-model.js';
@@ -72,3 +73,69 @@ test('keeps each glyph and number visible under forced colours', async () => {
     });
   }
 });
+// The counts open the pipeline like the pill beside them (#8351). The pill
+// stays the keyboard's control, so the counts take no focus.
+const mixed = ciPillModel({
+  cls: 'failure',
+  glyph: 'failure',
+  word: 'Failed',
+  counts: { passed: 8, running: 0, waiting: 0, failed: 3 },
+}).tally;
+
+test('a click on the counts opens the pipeline once', async () => {
+  const onopen = vi.fn();
+  const { container } = await render(CiTally, { tally: mixed, onopen });
+
+  await userEvent.click(container.querySelector('.ci-tally') as HTMLElement);
+
+  expect(onopen).toHaveBeenCalledTimes(1);
+  expect(onopen.mock.calls[0][0]).toBe(container.querySelector('.ci-tally'));
+});
+
+test('the counts are no second tab stop and keep their words', async () => {
+  const { container } = await render(CiTally, {
+    tally: mixed,
+    onopen: vi.fn(),
+  });
+  const counts = container.querySelector('.ci-tally') as HTMLElement;
+
+  expect(counts.tagName).toBe('SPAN');
+  expect(counts.hasAttribute('tabindex')).toBe(false);
+  expect(getComputedStyle(counts).cursor).toBe('pointer');
+  expect(counts.querySelector('.sr-only')?.textContent).toBe(
+    'Checks: 3 failed, 8 passed',
+  );
+});
+
+test('without an opener a click does nothing and the cursor stays', async () => {
+  const { container } = await render(CiTally, { tally: mixed });
+  const counts = container.querySelector('.ci-tally') as HTMLElement;
+
+  expect(getComputedStyle(counts).cursor).not.toBe('pointer');
+});
+
+test('on a phone the counts are a 44px target', async () => {
+  await page.viewport(390, 800);
+  const { container } = await render(CiTally, {
+    tally: mixed,
+    onopen: vi.fn(),
+  });
+  const box = (
+    container.querySelector('.ci-tally') as HTMLElement
+  ).getBoundingClientRect();
+
+  expect(box.height).toBeGreaterThanOrEqual(44);
+});
+
+test.each([390, 1280])(
+  'at %ipx the counts have no axe violations',
+  async (width) => {
+    await page.viewport(width, 800);
+    const { container } = await render(CiTally, {
+      tally: mixed,
+      onopen: vi.fn(),
+    });
+
+    expect((await axe.run(container)).violations).toEqual([]);
+  },
+);

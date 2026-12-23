@@ -191,7 +191,7 @@
   function focusAfterRemoval(typing = true) {
     const next =
       filterBar?.querySelector<HTMLElement>(
-        '.filter-pill[aria-pressed="true"]',
+        '.filter-pill:is([aria-pressed="true"], [aria-checked="true"])',
       ) ??
       (typing ? document.getElementById("repositories-search") : null) ??
       document.querySelector<HTMLElement>(

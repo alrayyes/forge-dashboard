@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
   DEFAULT_FILTER,
@@ -8,6 +9,7 @@ import {
 } from './main-branches';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // A forge pill that only repeats "All" with a smaller count means nothing, so
 // the Forge group offers a forge only while the rows show more than one.

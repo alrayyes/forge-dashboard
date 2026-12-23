@@ -134,7 +134,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
 
     await failing.click();
 
-    await expect(failing).toHaveAttribute('aria-pressed', 'true');
+    await expect(failing).toHaveAttribute('aria-checked', 'true');
     await expect(failing).not.toHaveAttribute('data-no-match', 'true');
     await expect(page.locator('#pr-rows > .row')).toHaveCount(0);
     await expect(
@@ -160,7 +160,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     await expect(page.locator('#filter-no-match-note')).toHaveText(
       'Nothing matches with the other filters',
     );
-    await expect(forgejo).toHaveAttribute('aria-pressed', 'false');
+    await expect(forgejo).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   });
 
@@ -201,7 +201,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     await page.reload();
 
     await expect(pill(page, 'Failing')).toBeEnabled();
-    await expect(pill(page, 'Failing')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, 'Failing')).toHaveAttribute('aria-checked', 'true');
     await expect(pill(page, 'All', 'ci')).toBeVisible();
   });
 
@@ -239,8 +239,8 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     const sheet = page.locator('dialog#filter-sheet');
 
     // Every row is on GitHub: Forgejo matches nothing.
-    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeEnabled();
-    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeDisabled();
+    await expect(sheet.getByRole('radio', { name: 'GitHub' })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: 'Forgejo' })).toBeDisabled();
 
     await page.keyboard.press('Escape');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -250,8 +250,8 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     ]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeEnabled();
-    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: 'GitHub' })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: 'Forgejo' })).toBeEnabled();
   });
 
   test('a pill that becomes useful once a pick clears is offered at once', async ({
@@ -295,7 +295,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
         width === 390
           ? page
               .locator('dialog#filter-sheet')
-              .getByRole('button', { name: /^Running/ })
+              .getByRole('radio', { name: /^Running/ })
           : pill(page, 'Running');
       await expect(running).toHaveAttribute('data-no-match', 'true');
 

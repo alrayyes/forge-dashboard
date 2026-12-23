@@ -10,10 +10,6 @@ import { readFileSync } from 'node:fs';
 // https://github.com/alrayyes/forge-dashboard/issues/3193
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-const branches = readFileSync(
-  new URL('../routes/(app)/+page.svelte', import.meta.url),
-  'utf8',
-);
 
 const display = readFileSync(
   new URL('./DisplaySection.svelte', import.meta.url),
@@ -113,6 +109,7 @@ describe('--control-border', () => {
   for (const selector of [
     '.col-filter',
     '.group-select',
+    '.mb-search',
     '.pagination-size select',
   ]) {
     test(`${selector} draws its border from the token`, () => {
@@ -122,10 +119,6 @@ describe('--control-border', () => {
 
   test('#timezone-select on the Settings page draws its border from the token', () => {
     expect(usesToken(display, '#timezone-select')).toBe(true);
-  });
-
-  test('.mb-search on the Branches page draws its border from the token', () => {
-    expect(usesToken(branches, '.mb-search')).toBe(true);
   });
 
   for (const [selector, source] of [

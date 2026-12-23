@@ -317,7 +317,9 @@ const EXPECTED: Record<
     // column (#5870).
     // 39px taller: the title search is the first row, in the label column
     // with the dropdowns' "Narrow to" row after the pill groups (#5870).
-    filterBar: 424,
+    // Eight more: every filter control is one 32px size (#8331), where the
+    // title box and the selects were 29 and 30px, over the bar's rows.
+    filterBar: 432,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -341,7 +343,9 @@ const EXPECTED: Record<
     // column (#5870).
     // 39px taller: the title search is the first row, in the label column
     // with the dropdowns' "Narrow to" row after the pill groups (#5870).
-    filterBar: 386,
+    // Eight more: every filter control is one 32px size (#8331), where the
+    // title box and the selects were 29 and 30px.
+    filterBar: 394,
   },
 };
 

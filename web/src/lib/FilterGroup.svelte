@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
+  import { provideGroupKind, radioGroup } from "#lib/pill-radio.js";
 
   // A labelled group of filter pills (#4279): the label is visible and names
-  // the group, and the pills are `aria-pressed` buttons, one choice at a time.
-  // Other attributes land on the group itself, so a page can mark it (the pull
+  // the group. One choice at a time is a radio group (#8335); `multiple` is a
+  // group of `aria-pressed` toggles. Other attributes land on the group itself, so a page can mark it (the pull
   // request page's `data-group`, `hidden`, and the class its sheet copy uses).
   let {
     label,
     id,
     hint,
     chosen = 0,
+    multiple = false,
     class: className = "",
     children,
     ...rest
@@ -21,17 +23,26 @@
     // and how many pills are chosen, for a group that takes several (#7611).
     hint?: string;
     chosen?: number;
+    // The group takes several choices: its pills are toggles, not radios.
+    multiple?: boolean;
     children: Snippet;
   } & Omit<
     HTMLAttributes<HTMLDivElement>,
     "role" | "aria-labelledby"
   > = $props();
+
+  provideGroupKind({
+    get radio() {
+      return !multiple;
+    },
+  });
 </script>
 
 <div
   {...rest}
   class="filter-group {className}"
-  role="group"
+  role={multiple ? "group" : "radiogroup"}
+  {@attach multiple ? undefined : radioGroup}
   aria-labelledby="{id}-label"
   aria-describedby={hint
     ? chosen > 0

@@ -5,7 +5,7 @@
   // The Blocked choice on the Issues page: Any, Can start or Blocked. It is
   // drawn as the same labelled pill group as the other choices (#5870), in the
   // filter bar and again in the phone Filters sheet, so the two cannot drift
-  // apart. The page finds the buttons by data-blocked and sets aria-pressed.
+  // apart. The page finds the buttons by data-blocked and sets aria-checked.
   let {
     sheet = false,
     issues = true,

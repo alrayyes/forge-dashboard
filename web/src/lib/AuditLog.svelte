@@ -945,6 +945,7 @@
     <FilterGroup
       label="Event"
       id="audit-action"
+      multiple
       hint="Choose one or more"
       chosen={f.groups.length}
     >
@@ -1270,7 +1271,12 @@
   /* Chosen, and ruled out by the other filters: still pressed, with the dashed
      edge every choice that matches nothing has, and the words. */
   .filter-card
-    :global(.filter-pill[data-no-match="true"][aria-pressed="true"]) {
+    :global(
+      .filter-pill[data-no-match="true"]:is(
+          [aria-pressed="true"],
+          [aria-checked="true"]
+        )
+    ) {
     border-style: dashed;
   }
   .nothing {

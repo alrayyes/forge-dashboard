@@ -61,8 +61,8 @@ const clearButton = (page: Page) =>
 // Leaves two rows, so the search box and the button are both drawn.
 const filterToTwo = (page: Page) =>
   page
-    .getByRole('group', { name: 'Auto-update', exact: true })
-    .getByRole('button', { name: 'Off', exact: true })
+    .getByRole('radiogroup', { name: 'Auto-update', exact: true })
+    .getByRole('radio', { name: 'Off', exact: true })
     .click();
 
 const look = (button: Locator) =>

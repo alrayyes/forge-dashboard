@@ -85,7 +85,7 @@ async function open(
 const visible = (page: Page, label: string) =>
   page
     .locator('.quick-pills[data-group="ci"], .sheet-pills[data-group="ci"]')
-    .getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) })
+    .getByRole('radio', { name: new RegExp(`^${label}( \\d+)?$`) })
     .and(page.locator(':visible'));
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -104,7 +104,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, scheme, width);
       await visible(page, 'Cancelled').click();
       await expect(visible(page, 'Cancelled')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       await expectAxeClean(page);
@@ -120,7 +120,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, scheme, width);
       await visible(page, 'Queued').click();
       await expect(visible(page, 'Queued')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       await expectAxeClean(page);
@@ -183,7 +183,7 @@ test('a state with no pull request is disabled and keeps its glyph (#6171)', asy
   await page.goto('/pull-requests.html');
   const group = page.locator('.filter-bar .quick-pills[data-group="ci"]');
   await expect(
-    group.getByRole('button', { name: /^Failing( \d+)?$/ }),
+    group.getByRole('radio', { name: /^Failing( \d+)?$/ }),
   ).toBeVisible();
   await expect(group.locator('[data-pill="no-checks"]')).toHaveAttribute(
     'data-no-match',
@@ -192,7 +192,7 @@ test('a state with no pull request is disabled and keeps its glyph (#6171)', asy
   await expect(group.locator('svg[data-glyph="slash"]')).toBeVisible();
 });
 
-test('every CI filter pill ships with aria-pressed, before any script runs', async ({
+test('every CI filter pill ships with aria-checked, before any script runs', async ({
   page,
 }) => {
   // syncQuickPills sets the attribute on load, so a page that is read before
@@ -205,7 +205,7 @@ test('every CI filter pill ships with aria-pressed, before any script runs', asy
   // Every state, in the bar and again in the phone sheet.
   expect(pills.length).toBe(STATES.length * 2);
   for (const pill of pills) {
-    expect(pill).toMatch(/\baria-pressed="false"/);
+    expect(pill).toMatch(/\baria-checked="false"/);
   }
 });
 
@@ -232,9 +232,9 @@ test('the Cancelled pill is named by its word and shows only cancelled rows', as
 }) => {
   await open(page, 'light', 1280, MIXED);
   const pill = visible(page, 'Cancelled');
-  await expect(pill).toHaveAttribute('aria-pressed', 'false');
+  await expect(pill).toHaveAttribute('aria-checked', 'false');
   await pill.click();
-  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   const titles = await rowTitles(page);
   expect(titles.join('|')).toContain('Stopped run one');
@@ -250,7 +250,7 @@ test('the Cancelled pill combines with a pill of another group', async ({
   await visible(page, 'Cancelled').click();
   await page
     .locator('.quick-pills[data-group="merge"]')
-    .getByRole('button', { name: /^Conflicting( \d+)?$/ })
+    .getByRole('radio', { name: /^Conflicting( \d+)?$/ })
     .and(page.locator(':visible'))
     .click();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
@@ -263,7 +263,7 @@ test('the Cancelled pick is kept across a reload', async ({ page }) => {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   await page.reload();
   await expect(visible(page, 'Cancelled')).toHaveAttribute(
-    'aria-pressed',
+    'aria-checked',
     'true',
   );
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
@@ -273,7 +273,7 @@ test('the Cancelled pill works in the phone sheet too', async ({ page }) => {
   await open(page, 'light', 390, MIXED);
   const pill = visible(page, 'Cancelled');
   await pill.click();
-  await expect(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect(pill).toHaveAttribute('aria-checked', 'true');
   await expect(visible(page, 'Cancelled')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#pr-rows > .row:visible')).toHaveCount(2);
@@ -308,7 +308,7 @@ test('Queued keeps only the queued-only row and Running leaves it out', async ({
   expect((await rowTitles(page)).join('|')).toContain('Waiting for a runner');
   await expect(page.locator('#active-filters')).toContainText('Queued');
   await page.reload();
-  await expect(visible(page, 'Queued')).toHaveAttribute('aria-pressed', 'true');
+  await expect(visible(page, 'Queued')).toHaveAttribute('aria-checked', 'true');
   await visible(page, 'Running').click();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   expect((await rowTitles(page)).join('|')).not.toContain(

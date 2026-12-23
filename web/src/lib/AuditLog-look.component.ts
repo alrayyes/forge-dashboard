@@ -84,8 +84,8 @@ for (const width of SIZES) {
       }
       await userEvent.click(
         page
-          .getByRole('group', { name: 'When' })
-          .getByRole('button', { name: 'Custom…' }),
+          .getByRole('radiogroup', { name: 'When' })
+          .getByRole('radio', { name: 'Custom…' }),
       );
       await expect.element(page.getByLabelText('From')).toBeVisible();
       expect(await violations()).toEqual([]);

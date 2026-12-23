@@ -160,8 +160,8 @@ for (const width of [390, 1280]) {
         await page.getByRole('button', { name: /^Filters/ }).click();
       const pills = page.locator(`${c.pill}:visible`);
       await expect(pills.first()).toBeVisible();
-      const pressed = pills.and(page.locator('[aria-pressed="true"]')).first();
-      const open = pills.and(page.locator('[aria-pressed="false"]')).first();
+      const pressed = pills.and(page.locator('[aria-checked="true"]')).first();
+      const open = pills.and(page.locator('[aria-checked="false"]')).first();
       await expect(pressed).toBeVisible();
       await expect(open).toBeVisible();
       await expect
@@ -231,7 +231,7 @@ for (const c of CI_CASES) {
     await page.goto(c.path);
     const failing = page.locator(c.pill, { hasText: 'Failing' }).first();
     await failing.click();
-    await expect(failing).toHaveAttribute('aria-pressed', 'true');
+    await expect(failing).toHaveAttribute('aria-checked', 'true');
     const [border, highlight] = await failing.evaluate((el) => {
       const probe = document.createElement('span');
       probe.style.color = 'Highlight';

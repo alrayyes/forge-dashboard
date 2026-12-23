@@ -185,7 +185,7 @@ for (const { name, path, kind } of PAGES) {
       const group = page.locator('.filter-bar > .refs-group');
       await expect(group.locator('[data-ref="no"]')).toBeEnabled();
       await expect(group.locator('[data-ref="no"]')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       await expect(group.locator('[data-ref="any"]')).toBeVisible();
@@ -244,7 +244,7 @@ for (const { name, path, kind } of PAGES) {
       );
       await expect(group.locator('[data-am="on"]')).toBeEnabled();
       await expect(group.locator('[data-am="on"]')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
     });
@@ -307,7 +307,7 @@ for (const { name, path, kind } of PAGES) {
         '.filter-bar .quick-pills [data-pill="running"]',
       );
       await expect(running).toBeEnabled();
-      await expect(running).toHaveAttribute('aria-pressed', 'true');
+      await expect(running).toHaveAttribute('aria-checked', 'true');
     });
   });
 }
@@ -350,7 +350,7 @@ test.describe('Issues: a choice that matches nothing', () => {
     ).toBeEnabled();
     await expect(
       page.locator('.filter-bar > .refs-group [data-ref="no"]'),
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   test('the Forgejo pill is disabled when every issue is on GitHub', async ({

@@ -1,19 +1,18 @@
 # Read a pull request row
 
-Each row says what its checks did without a hover, so colour is never the only
-cue.
+Each row shows its check results without a hover.
 
 ## Checks
 
 Under the CI pill (beside it on a phone) a row shows a glyph and a number for
 each state that has checks, most urgent first: failed, running, waiting, passed
 and skipped. Waiting covers queued jobs and checks nothing has reported yet.
-Held, cancelled, unknown and not started checks have no count. The pill's name
-and the pipeline dialog say those.
+Held, cancelled, unknown and not started checks have no count; the pill says those.
 
-The counts don't name checks. The pipeline dialog the pill opens has the full
-list. A screen reader hears one label, such as "Checks: 3 failed, 8 passed". The
-Main branches page and the bot rows draw the same counts.
+The counts don't name checks. Click them to open the pipeline dialog, as the pill
+does. They're a pointer shortcut: the pill stays the keyboard stop. A screen
+reader hears "Checks: 3 failed, 8 passed". Main branches and bot rows draw them
+too.
 
 ## Open the row
 
@@ -41,8 +40,8 @@ link never opens the pop-up. The Issues and Bots lists work the same way.
 
 ## Avatars
 
-The avatar is the forge's own HTTPS image. This server fetches it, so your
-browser never contacts the forge. On Forgejo it works only for an image on the
+This server fetches the forge's HTTPS avatar, so your browser never contacts the
+forge. On Forgejo it works only for an image on the
 same host and scheme as the saved instance, or on Gravatar or Libravatar. Any
 other host, a missing image or one that can't load shows the author's initial
 on a neutral circle. A screen reader hears the name once.

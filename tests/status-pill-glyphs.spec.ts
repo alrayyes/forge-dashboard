@@ -78,9 +78,9 @@ async function seed(page: Page) {
 }
 
 const statusGroup = (page: Page) =>
-  page.getByRole('group', { name: 'Status', exact: true });
+  page.getByRole('radiogroup', { name: 'Status', exact: true });
 const pill = (page: Page, label: string) =>
-  statusGroup(page).getByRole('button', { name: new RegExp(`^${label} \\d`) });
+  statusGroup(page).getByRole('radio', { name: new RegExp(`^${label} \\d`) });
 
 async function open(
   page: Page,
@@ -124,7 +124,7 @@ test('each status pill shows its glyph before the word, and nothing else does', 
   }
   await expect(pill(page, 'All').locator('svg')).toHaveCount(0);
   await expect(
-    page.getByRole('group', { name: 'Forge', exact: true }).locator('svg'),
+    page.getByRole('radiogroup', { name: 'Forge', exact: true }).locator('svg'),
   ).toHaveCount(0);
 });
 
@@ -133,7 +133,7 @@ test('the button is named by its word and count, not by the glyph', async ({
 }) => {
   await open(page);
   await expect(
-    statusGroup(page).getByRole('button', { name: 'Failing 1', exact: true }),
+    statusGroup(page).getByRole('radio', { name: 'Failing 1', exact: true }),
   ).toBeVisible();
 });
 
@@ -187,7 +187,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     await open(page, scheme);
     await pill(page, 'Failing').click();
-    await expect(pill(page, 'Failing')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, 'Failing')).toHaveAttribute('aria-checked', 'true');
     const read = () =>
       statusGroup(page)
         .locator('.filter-pill[data-status]')
@@ -394,7 +394,7 @@ test('pressing a pill does not change its width', async ({ page }) => {
   for (const { label } of STATUSES) {
     const jumps = await widthJumpsWhile(pills, before, async () => {
       await pill(page, label).click();
-      await expect(pill(page, label)).toHaveAttribute('aria-pressed', 'true');
+      await expect(pill(page, label)).toHaveAttribute('aria-checked', 'true');
     });
     expect(jumps, `${label} pressed`).toEqual([]);
   }
@@ -407,14 +407,14 @@ test('a pill that animates its padding while pressed is caught', async ({
   // The mutant: a press plays a 0.4 s padding animation that ends where it began.
   await page.addStyleTag({
     content: `@keyframes jump { 50% { padding-inline: 40px; } }
-      .filter-pill[aria-pressed="true"] { animation: jump 0.4s; }`,
+      .filter-pill[aria-checked="true"] { animation: jump 0.4s; }`,
   });
   const pills = statusGroup(page).locator('.filter-pill');
   const before = await laidOutWidths(pills);
   const { label } = STATUSES[0];
   const jumps = await widthJumpsWhile(pills, before, async () => {
     await pill(page, label).click();
-    await expect(pill(page, label)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, label)).toHaveAttribute('aria-checked', 'true');
   });
   expect(jumps.length).toBeGreaterThan(0);
 });

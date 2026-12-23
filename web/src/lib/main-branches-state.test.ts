@@ -11,6 +11,7 @@ import {
   saveState,
   touchKey,
 } from './filters';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
   DEFAULT_FILTER,
@@ -20,6 +21,7 @@ import {
 } from './main-branches';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // The Branches filter rides in the same saved copy as the other pages' filters
 // (#1620): the cookie for the first paint, the server copy for a second

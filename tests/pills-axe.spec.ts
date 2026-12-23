@@ -277,10 +277,12 @@ test(`the Blocked segment has no axe violations in the bar and the sheet, in bot
       await page.setViewportSize(WIDE);
       const bar = page.locator('.blocked-group:not(.sheet-only)');
       // The visible label names the group, as it does for every pill group.
-      await expect(page.getByRole('group', { name: 'Blocked' })).toHaveCount(1);
+      await expect(
+        page.getByRole('radiogroup', { name: 'Blocked' }),
+      ).toHaveCount(1);
       await bar.locator('[data-blocked="blocked"]').click();
       await expect(bar.locator('[data-blocked="blocked"]')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       await expectAccessible(page, [WIDE], () => expect(bar).toBeVisible());

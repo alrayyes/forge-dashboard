@@ -41,13 +41,15 @@ function mediaBlocks(query: RegExp): string[] {
 const forcedColourBlocks = () => mediaBlocks(/forced-colors:\s*active/);
 
 describe('the shared filter pill', () => {
-  test('is 32px high', () => {
-    expect(rule('.filter-pill')).toMatch(/min-height:\s*32px/);
+  test('is --filter-h high', () => {
+    expect(rule('.filter-pill')).toMatch(/min-height:\s*var\(--filter-h\)/);
   });
 
   test('marks the pressed pill in forced colours from one rule', () => {
     const marks = forcedColourBlocks().filter((b) =>
-      /\.filter-pill\[aria-pressed="true"\]/.test(b),
+      /\.filter-pill:is\(\[aria-pressed="true"\], \[aria-checked="true"\]\)/.test(
+        b,
+      ),
     );
     expect(marks).toHaveLength(1);
     expect(marks[0]).toMatch(/Highlight/);
@@ -61,7 +63,9 @@ describe('the shared filter pill', () => {
     const phone = mediaBlocks(/\(width\s*<=\s*760px\)/);
     expect(
       phone.some((b) =>
-        /\.filter-pill::after\s*\{[^}]*inset:\s*-7px -1px/.test(b),
+        /\.filter-pill::after\s*\{[^}]*inset:\s*calc\(\(var\(--filter-h\) - var\(--filter-hit\)\) \/ 2 - 1px\) -1px/.test(
+          b,
+        ),
       ),
     ).toBe(true);
     // Outside the phone blocks no rule gives the pill a pseudo-element.
@@ -72,7 +76,9 @@ describe('the shared filter pill', () => {
 
   test('keeps a pressed CI pill border on Highlight, past the tone rule', () => {
     const blocks = forcedColourBlocks().filter((b) =>
-      /\.ci-filter-pill\[data-status\]\[aria-pressed="true"\]/.test(b),
+      /\.ci-filter-pill\[data-status\]:is\(\s*\[aria-pressed="true"\],\s*\[aria-checked="true"\]/.test(
+        b,
+      ),
     );
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toMatch(/border-color:\s*Highlight/);

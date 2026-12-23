@@ -117,7 +117,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await pickOnly(page, 'repo', '');
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     await expect(quickPill(page, 'GitHub')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -126,7 +126,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     page,
   }) => {
     await open(page, '/insights.html');
-    const forge = page.getByRole('group', { name: 'Forge', exact: true });
+    const forge = page.getByRole('radiogroup', { name: 'Forge', exact: true });
     await expect(forge).toBeVisible();
     expect((await axe(page)).violations).toEqual([]);
 
@@ -181,7 +181,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
       release = resolve;
     });
     await open(page, '/insights.html', { gate });
-    const forge = page.getByRole('group', { name: 'Forge', exact: true });
+    const forge = page.getByRole('radiogroup', { name: 'Forge', exact: true });
     await expect(forge).toBeHidden();
     await expect(page.locator('.filter-bar .filter-group')).toHaveAttribute(
       'hidden',
@@ -203,7 +203,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
       gate,
       rows: [pr(1, 'github', 'alrayyes/app'), pr(2, 'github', 'alrayyes/lib')],
     });
-    const forge = page.getByRole('group', { name: 'Forge', exact: true });
+    const forge = page.getByRole('radiogroup', { name: 'Forge', exact: true });
     await expect(forge).toBeHidden();
     release();
     await expect(page.locator('input[data-col="title"]')).toBeVisible();

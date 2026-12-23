@@ -108,7 +108,7 @@ test.describe('the CI status pulldown is gone (2084)', () => {
     await expect(rows(page)).toHaveCount(3);
     await pill(page, 'No checks').click();
     await expect(pill(page, 'No checks')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(1);
@@ -126,7 +126,7 @@ test.describe('the CI status pulldown is gone (2084)', () => {
 
     await expect(rows(page)).toHaveCount(3);
     await expect(pill(page, 'Failing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'false',
     );
     await expect(page.locator('#held-picks .held-pick-clear')).toHaveCount(0);

@@ -1055,6 +1055,54 @@ html:has(section.board) {
   }
 }
 
+/* One size scale for every filter control (#8331). A choice (pill), a field
+   (text box, select, picker button, Clear filters) and an on/off toggle share
+   the height, the text size, the 1px edge, the hover edge and the focus ring;
+   only the radius tells a choice from a field. A phone raises the field to the
+   44px primary-target size and gives the pill the same size as a hit area, so
+   its drawn height does not move. Change a number here and every control
+   follows; no rule below types one. */
+:root {
+  --filter-h: 32px;
+  --filter-hit: var(--tap);
+  --filter-font: 0.8125rem;
+  --filter-radius-pill: 999px;
+  --filter-radius-field: 6px;
+  --filter-hover-border: var(--ink-2);
+}
+/* :where() keeps the specificity at zero, so a control's own rule only says
+   where it differs (its width, its padding). The focus ring is the one for
+   every control, above (#3262). */
+:where(
+  .col-filter:not([type="radio"], [type="checkbox"]),
+  .group-select,
+  .text-filter input[type="text"],
+  .mb-search,
+  .clear-filters,
+  .filters-trigger
+) {
+  box-sizing: border-box;
+  min-height: var(--filter-h);
+  font-size: var(--filter-font);
+  border: 1px solid var(--control-border);
+  border-radius: var(--filter-radius-field);
+}
+/* A phone widens a field to --filter-hit through the 44px rule that every
+   control gets at 760px and below (--tap, further down). */
+/* Hover darkens the edge of every control the same way. A pressed, invalid or
+   disabled one keeps the edge its state gave it. */
+:is(
+  .col-filter:not([type="radio"], [type="checkbox"]),
+  .group-select,
+  .text-filter input[type="text"],
+  .mb-search,
+  .clear-filters,
+  .filters-trigger,
+  .drafts-toggle
+):hover:not(:disabled, [aria-invalid="true"], [aria-pressed="true"]) {
+  border-color: var(--filter-hover-border);
+}
+
 /* The forge filter doesn't correspond to one of .row's own grid columns
    (forge shows as a badge inside the repo cell, not a column of its
    own), so it lives here rather than fighting the row's grid for space. */
@@ -1073,11 +1121,10 @@ html:has(section.board) {
 }
 .board-head-controls select.col-filter {
   width: auto;
-  font-size: 0.75rem;
   padding: 5px 7px;
 }
-/* Sort and Group sit in the header's line, 32px like the controls beside
-   them. On a phone the wrapper is a row of its own (#5896). */
+/* Sort and Group sit in the header's line, as high as the controls beside
+   them (--filter-h). On a phone the wrapper is a row of its own (#5896). */
 .board-sorting {
   display: contents;
 }
@@ -1085,9 +1132,6 @@ html:has(section.board) {
   width: auto;
   max-width: 100%;
   min-width: 0;
-  height: 32px;
-  padding-block: 0;
-  line-height: 30px;
 }
 
 .checkbox-filter {
@@ -1116,17 +1160,14 @@ html:has(section.board) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: var(--filter-font);
   color: var(--ink-2);
 }
 .text-filter input[type="text"] {
   width: 160px;
   max-width: 100%;
   font-family: inherit;
-  font-size: 0.75rem;
   padding: 5px 7px;
-  border-radius: 6px;
-  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--ink);
 }
@@ -1138,8 +1179,12 @@ html:has(section.board) {
     flex-wrap: wrap;
   }
   .text-filter input[type="text"] {
-    min-height: 44px;
     width: 100%;
+  }
+  /* Below 16px iOS Safari zooms the page when a text box takes focus. */
+  .text-filter input[type="text"],
+  input.col-filter[type="text"],
+  .mb-search {
     font-size: 1rem;
   }
 }
@@ -1206,8 +1251,6 @@ html:has(section.board) {
 
 .group-select {
   font-family: inherit;
-  border-radius: 6px;
-  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
@@ -2067,9 +2110,7 @@ html:has(section.board) {
 .col-filter {
   width: 100%;
   font-family: inherit;
-  font-size: 0.75rem;
   padding: 6px 8px;
-  border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
@@ -2090,10 +2131,6 @@ html:has(section.board) {
    order here doesn't affect which value wins for anything. */
 select.col-filter {
   cursor: pointer;
-}
-.col-filter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* One shared bar above both boards, driving them from the same values —
@@ -2142,7 +2179,6 @@ select.col-filter {
 .filter-sheet select.group-select,
 .filter-sheet .label-filter-button {
   box-sizing: border-box;
-  font-size: 0.75rem;
   line-height: 1.5;
   padding: 5px 22px 5px 8px;
   appearance: none;
@@ -2485,10 +2521,7 @@ select.col-filter {
 .clear-filters {
   flex: none;
   font-family: inherit;
-  font-size: 0.75rem;
   padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
@@ -2496,10 +2529,6 @@ select.col-filter {
 .clear-filters:disabled {
   color: var(--ink-3);
   cursor: default;
-}
-.clear-filters:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* The one live control in a list card header (#3699): status, the time of
@@ -5354,7 +5383,10 @@ button.pipeline-check-link:disabled {
    text and a dashed edge, never in opacity, so the words keep their contrast.
    It can still be pressed, except a locked one (#7341). */
 .drafts-toggle[data-no-match="true"]:not([aria-pressed="true"]),
-.filter-pill[data-no-match="true"]:not([aria-pressed="true"]) {
+.filter-pill[data-no-match="true"]:not(
+  [aria-pressed="true"],
+  [aria-checked="true"]
+) {
   color: var(--ink-3);
   border-style: dashed;
 }
@@ -5372,11 +5404,13 @@ button.pipeline-check-link:disabled {
    separate on/off choice rather than one of their exclusive set. Dashed
    when off, solid accent outline when on, and the label says which. */
 .drafts-toggle {
+  box-sizing: border-box;
+  min-height: var(--filter-h);
   font-family: inherit;
-  font-size: 0.75rem;
-  padding: 5px 12px;
+  font-size: var(--filter-font);
+  padding: 0 12px;
   border: 1px dashed var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--filter-radius-pill);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
@@ -5583,19 +5617,12 @@ button.pipeline-check-link:disabled {
     display: inline-flex;
     align-items: center;
     flex: none;
-    min-height: 44px;
+    min-height: var(--filter-hit);
     padding: 0 14px;
     font-family: inherit;
-    font-size: 0.8125rem;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
     background: var(--surface);
     color: var(--ink);
     cursor: pointer;
-  }
-  .filters-trigger:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
   /* Every pill group is in the Filters sheet on a phone; the bar keeps the
      search, the Filters button with its count, and the chips (#3734). */
@@ -6060,9 +6087,7 @@ footer a[aria-current="page"] {
   inset: -4px -2px -5px;
 }
 
-:root
-  body
-  :is(footer a, .group-select, .release-head h2 a, .sort-button, .repo-link) {
+:root body :is(footer a, .release-head h2 a, .sort-button, .repo-link) {
   box-sizing: border-box;
   min-height: var(--tap-floor);
 }
@@ -6829,6 +6854,28 @@ footer a[aria-current="page"] {
   .board-head-controls .board-sorting select.group-select {
     flex: 1 1 auto;
     min-height: 44px;
+    /* The longest label, "Sorted by Last activity", no longer fits two to a row
+       at 13px, so the header's pair steps down 8% (about 12px) on phones. */
+    font-size: calc(var(--filter-font) * 0.92);
+  }
+  /* At the shared 13px type the two selects were 5px too wide for one row at
+     390px; a little less padding keeps them side by side. Narrower screens
+     stack them, and forced colors keep the native arrow's padding. */
+  @media (width >= 380px) and (not (forced-colors: active)) {
+    .board-head-controls .board-sorting select.group-select {
+      padding-inline: 6px 20px;
+    }
+  }
+  /* At 320px with enlarged text the 13px label ran 8px under its arrow, so
+     the header's selects and the clear button step down 8% there (#4849). */
+  @media (width < 380px) {
+    .board-head-controls .board-sorting select.group-select {
+      font-size: calc(var(--filter-font) * 0.92);
+    }
+    .clear-filters {
+      max-width: 100%;
+      font-size: calc(var(--filter-font) * 0.92);
+    }
   }
   .bulk-actions {
     flex: 1 1 100%;
@@ -7028,14 +7075,14 @@ footer a[aria-current="page"] {
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 32px;
+  min-height: var(--filter-h);
   padding: 0 12px;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--filter-font);
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: var(--filter-radius-pill);
   cursor: pointer;
 }
 /* display above would beat the hidden attribute a filter sets on a pill that
@@ -7044,14 +7091,17 @@ footer a[aria-current="page"] {
   display: none;
 }
 .filter-pill:hover {
-  border-color: var(--ink-3);
+  border-color: var(--filter-hover-border);
 }
-.filter-pill[aria-pressed="true"] {
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--accent-tint);
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.filter-pill[data-pill="behind-base"][aria-pressed="true"] {
+.filter-pill[data-pill="behind-base"]:is(
+  [aria-pressed="true"],
+  [aria-checked="true"]
+) {
   background: var(--warning-bg);
   border-color: var(--warning);
   color: var(--warning);
@@ -7061,7 +7111,8 @@ footer a[aria-current="page"] {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
-.filter-pill[aria-pressed="true"] .filter-pill-count {
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"])
+  .filter-pill-count {
   opacity: var(--pill-active-count-opacity);
 }
 /* A disabled pill is already in the faintest ink; fading its count too drops
@@ -7069,23 +7120,20 @@ footer a[aria-current="page"] {
 .filter-pill:disabled .filter-pill-count {
   opacity: 1;
 }
-.filter-pill:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 /* Forced colors drops the accent fill (#3377): a thicker system-colour border
    marks the pressed pill, padding cut to match so nothing moves. The one rule
    for every page that draws the pill. */
 @media (forced-colors: active) {
-  .filter-pill[aria-pressed="true"] {
+  .filter-pill:is([aria-pressed="true"], [aria-checked="true"]) {
     border: 3px solid Highlight;
     padding: 0 10px;
   }
 }
-/* The 44px phone policy (#1753): the pill stays 32px, and the room above and
-   below it is part of the target. The inset is measured from the padding box,
-   inside the 1px border, so 7px reaches 6px past the drawn edge. The rows are
-   12px apart, so two targets never overlap. The label sits above its pills. */
+/* The 44px phone policy (#1753): the pill stays --filter-h, and the room above
+   and below it is part of the target (--filter-hit). The inset is measured from
+   the padding box, inside the 1px border, so it reaches 1px less than the
+   difference past the drawn edge. The rows are 12px apart, so two targets never
+   overlap. The label sits above its pills. */
 @media (width <= 760px) {
   .filter-group {
     flex-direction: column;
@@ -7099,13 +7147,13 @@ footer a[aria-current="page"] {
     flex-basis: auto;
   }
   .filter-pill {
-    min-width: 44px;
+    min-width: var(--filter-hit);
     justify-content: center;
   }
   .filter-pill::after {
     content: "";
     position: absolute;
-    inset: -7px -1px;
+    inset: calc((var(--filter-h) - var(--filter-hit)) / 2 - 1px) -1px;
   }
 }
 /* CI filter pills (#4221, #4246) wear the CI pill's glyphs, on the Main
@@ -7152,12 +7200,12 @@ footer a[aria-current="page"] {
   border-color: var(--control-border);
 }
 .ci-filter-pill[data-status]:hover {
-  border-color: var(--ink-3);
+  border-color: var(--filter-hover-border);
 }
 .ci-filter-pill[data-status] .check-glyph {
   color: var(--mb-tone);
 }
-.ci-filter-pill[data-status][aria-pressed="true"] {
+.ci-filter-pill[data-status]:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--mb-tone-bg);
   border-color: var(--mb-tone-bg);
   color: var(--mb-tone);
@@ -7168,7 +7216,10 @@ footer a[aria-current="page"] {
    colour is stated here too: Highlight, not whatever
    the browser forces a tone to. The ring is a shadow forced colours drop. */
 @media (forced-colors: active) {
-  .ci-filter-pill[data-status][aria-pressed="true"] {
+  .ci-filter-pill[data-status]:is(
+    [aria-pressed="true"],
+    [aria-checked="true"]
+  ) {
     border-color: Highlight;
     box-shadow: none;
   }

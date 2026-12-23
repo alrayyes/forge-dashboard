@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   type ClosingIssue,
   closingDialogName,
@@ -15,9 +15,11 @@ import {
   missingIssueNote,
   parseIssueAddress,
 } from './closing-issues';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // The pull request row's pills and the address that opens an issue's pop-up.
 // The server decides which issues a pull request closes and builds each

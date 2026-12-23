@@ -157,7 +157,7 @@ test.describe('settings, repositories: polling only', () => {
     await pill.click();
     await expect(pill).toHaveAttribute('aria-pressed', 'true');
     await expect(rows).toHaveCount(3);
-    await page.getByRole('button', { name: /^Forgejo/ }).click();
+    await page.getByRole('radio', { name: /^Forgejo/ }).click();
     await expect(rows).toHaveCount(2);
     await page.locator('#repositories-search').fill('live');
     await expect(page.locator('#repositories-no-results')).toContainText(
@@ -361,8 +361,8 @@ test.describe('branches: polling only', () => {
     await expect(rows).toHaveCount(3);
     const chip = (group: string, name: RegExp) =>
       page
-        .getByRole('group', { name: group, exact: true })
-        .getByRole('button', { name });
+        .getByRole('radiogroup', { name: group, exact: true })
+        .getByRole('radio', { name });
     await expect(chip('Status', /^All 3$/)).toBeVisible();
     await expect(chip('Status', /^Running 1$/)).toBeVisible();
     await expect(chip('Forge', /^GitHub 2$/)).toBeVisible();

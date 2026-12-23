@@ -279,7 +279,7 @@ async function resetPills(page: Page, except = '') {
     );
     if (
       (await all.isVisible()) &&
-      (await all.getAttribute('aria-pressed')) === 'false'
+      (await all.getAttribute('aria-checked')) === 'false'
     )
       await all.click();
   }
@@ -309,7 +309,7 @@ function pill(name: string, id: string): Control {
     },
     show: (page) =>
       expect(page.locator(`.quick-pills [data-pill="${id}"]`)).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       ),
   };
@@ -328,7 +328,7 @@ function autoMerge(value: 'on' | 'off'): Control {
       await button(page).click();
     },
     show: (page) =>
-      expect(button(page)).toHaveAttribute('aria-pressed', 'true'),
+      expect(button(page)).toHaveAttribute('aria-checked', 'true'),
   };
 }
 
@@ -380,7 +380,7 @@ function combined(board: Board): Control[] {
           page.locator(
             '.blocked-group:not(.sheet-only) [data-blocked="blocked"]',
           ),
-        ).toHaveAttribute('aria-pressed', 'true'),
+        ).toHaveAttribute('aria-checked', 'true'),
     },
   ];
   // The title goes first: the picks after it can leave one row, and the box

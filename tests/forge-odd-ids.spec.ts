@@ -178,7 +178,7 @@ test.describe('a forge named like an inherited key (#4179)', () => {
     await expect(
       page.locator('[data-testid="main-branch-row"] .forge-badge'),
     ).toHaveCount(0);
-    await expect(page.locator('.filter-pill[aria-pressed]')).toContainText([
+    await expect(page.locator('.filter-pill[aria-checked]')).toContainText([
       'constructor',
       '__proto__',
     ]);

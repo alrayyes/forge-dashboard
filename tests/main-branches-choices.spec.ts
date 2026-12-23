@@ -87,12 +87,12 @@ async function serve(page: Page) {
 }
 
 const pill = (page: Page, name: RegExp) =>
-  page.locator('.mb-bar').getByRole('button', { name });
+  page.locator('.mb-bar').getByRole('radio', { name });
 
 const forgePill = (page: Page, name: RegExp) =>
   page
-    .getByRole('group', { name: 'Forge', exact: true })
-    .getByRole('button', { name });
+    .getByRole('radiogroup', { name: 'Forge', exact: true })
+    .getByRole('radio', { name });
 
 const MIXED = [
   row('acme/ingress', 'failed'),
@@ -230,8 +230,11 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     await serve(page);
     await page.goto('/');
     await expect(page.getByTestId('main-branch-row')).toHaveCount(6);
-    const statuses = page.getByRole('group', { name: 'Status', exact: true });
-    const status = (name: RegExp) => statuses.getByRole('button', { name });
+    const statuses = page.getByRole('radiogroup', {
+      name: 'Status',
+      exact: true,
+    });
+    const status = (name: RegExp) => statuses.getByRole('radio', { name });
     const navFailed = page.locator('header nav a[href="/"] .nav-failed');
     await expect(status(/^Failing 2$/)).toBeVisible();
 
@@ -276,7 +279,7 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
 
     await expect(pill(page, /^Failing/)).toBeVisible();
     await expect(pill(page, /^Failing/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.getByTestId('no-match')).toBeVisible();

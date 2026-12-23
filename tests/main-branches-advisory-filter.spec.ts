@@ -81,9 +81,9 @@ async function open(page: Page, branches: object[] = BRANCHES) {
 }
 
 const group = (page: Page) =>
-  page.getByRole('group', { name: 'Advisories', exact: true });
+  page.getByRole('radiogroup', { name: 'Advisories', exact: true });
 const choice = (page: Page, name: RegExp) =>
-  group(page).getByRole('button', { name });
+  group(page).getByRole('radio', { name });
 const names = async (page: Page) =>
   (await page.getByTestId('main-branch-row').allTextContents()).map(
     (t) => t.match(/(acme|infra)\/[\w-]+/)?.[0],
@@ -96,7 +96,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await open(page);
 
     await expect(choice(page, /^Any \d+$/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(choice(page, /^Has advisories 2$/)).toBeVisible();
@@ -151,7 +151,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await choice(page, /^Has advisories/).click();
     await page
       .locator('.mb-bar')
-      .getByRole('button', { name: /^Failing/ })
+      .getByRole('radio', { name: /^Failing/ })
       .click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
     await expect(page.getByTestId('main-branch-row')).toContainText(
@@ -165,7 +165,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(5);
     await expect(choice(page, /^Any \d+$/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -177,7 +177,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await page.reload();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
     await expect(choice(page, /^No advisories/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -187,7 +187,7 @@ test.describe('Branches advisories filter (#2588)', () => {
   }) => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
-    await expect(group(page).getByRole('button')).toHaveText([
+    await expect(group(page).getByRole('radio')).toHaveText([
       /^Any\s+2$/,
       /^Unknown\s+2$/,
     ]);
@@ -199,7 +199,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await choice(page, /^Has advisories/).focus();
     await page.keyboard.press('Enter');
     await expect(choice(page, /^Has advisories/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     for (const theme of ['light', 'dark']) {

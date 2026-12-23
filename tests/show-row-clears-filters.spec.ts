@@ -116,7 +116,7 @@ test.describe('Show row clears the filter that hides the row', () => {
 
     await expect(
       page.locator('.quick-pills[data-group="ci"] [data-pill="all"]'),
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toHaveAttribute('aria-checked', 'true');
     await expect(titles(page)).toHaveCount(2);
     // Only what hid the row is cleared.
     await expect
@@ -144,7 +144,7 @@ test.describe('Show row clears the filter that hides the row', () => {
     await expect(titles(page)).toHaveCount(2);
     await expect(
       page.locator('.filter-bar > .am-group [data-am="any"]'),
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toHaveAttribute('aria-checked', 'true');
     await expect
       .poll(() => pickedValues(page, 'author'))
       .toEqual(['github:claude']);
