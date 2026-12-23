@@ -23,7 +23,10 @@ Under **Tell me when**, each switch saves as you press it:
 - **It's green again.** Off by default. When on, the green notice replaces the
   red one.
 - **Someone requests your review.**
-- **A new security alert opens.** Not for alerts that are already open.
+- **A new security alert opens.** Not for alerts that are already open, and
+  not for the ones open when the board starts. Today it covers only dependency
+  alerts. The notice gives the repository, how many opened and the severity
+  when the board can tell.
 - **A run waits for approval.**
 
 These choices count for every device you turn on. A notice names the
@@ -51,6 +54,12 @@ browser.
 - **Send a test** fails: turn the switch off and on again.
 - The card says **Couldn't turn notifications on**: the server didn't save the
   device. Press the switch again.
+- The card says **Your browser couldn't register this device with its push
+  service**: the browser refused the push registration, not the server. The line
+  under it names the error. Chromium browsers need Google's push service, which
+  isn't available without Google Play Services; Firefox on Android uses its own.
+  Press the switch again, check the browser allows notifications for the board,
+  or try another browser. On an iPhone, open the board from the Home Screen.
 - The card says **Twenty devices already have notifications on**: that is the
   most the board keeps. Turn the switch off on a device you no longer use, then
   try again.
