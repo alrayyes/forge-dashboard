@@ -252,6 +252,7 @@ const singleUserSpecs = [
   '**/focus-ring-consistent.spec.ts',
   '**/placeholder-contrast.spec.ts',
   '**/audit-log.spec.ts',
+  '**/milestones-page.spec.ts',
   '**/changelog.spec.ts',
   '**/changelog-reference-dialogs.spec.ts',
   '**/struck-reference-numbers.spec.ts',

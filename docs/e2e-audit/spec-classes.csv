@@ -198,6 +198,7 @@ main-branches-stream.spec.ts,1.36,4,0,C,,1.4
 mentioned-tickets.spec.ts,28.031,20,13,A,,9.8
 merge-wait-chip.spec.ts,21.512,25,12,C,web/src/lib/wait-chip.component.ts (proven),11.2
 merged-pr-pill.spec.ts,15.794,12,7,A,,6.6
+milestones-page.spec.ts,,8,2,C,,0.0
 mobile-filters.spec.ts,20.647,13,9,A,,6.4
 mock-spec-guard.spec.ts,0.299,2,0,C,,0.3
 mono-figures.spec.ts,1.626,4,0,A,,1.6
