@@ -146,6 +146,13 @@ test('on a phone every field is 44px high and every pill has a 44px hit area', a
   }
 });
 
+test('on a phone the text boxes are 16px, so iOS Safari does not zoom on focus', async () => {
+  await mount(390);
+  for (const name of ['title box', 'hide-titles box', 'Branches search']) {
+    expect(getComputedStyle(box(name)).fontSize, name).toBe('16px');
+  }
+});
+
 describe.each(['light', 'dark'])('in the %s theme', (theme) => {
   test('hover darkens every border the same way', async () => {
     document.documentElement.dataset.theme = theme;

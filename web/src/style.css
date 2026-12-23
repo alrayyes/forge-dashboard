@@ -1181,6 +1181,12 @@ html:has(section.board) {
   .text-filter input[type="text"] {
     width: 100%;
   }
+  /* Below 16px iOS Safari zooms the page when a text box takes focus. */
+  .text-filter input[type="text"],
+  input.col-filter[type="text"],
+  .mb-search {
+    font-size: 1rem;
+  }
 }
 .text-filter input[aria-invalid="true"] {
   border-color: var(--critical);

@@ -5,6 +5,10 @@ import { readFileSync } from 'node:fs';
 // No filter control types its own height, radius or text size (#8331): each
 // reads a --filter-* token, so one value changes in one place. The measured
 // result is in filter-control-spec.component.ts.
+//
+// The literal lists below hold the sizes the controls used to type. When a new
+// size shows up (a 34px height, a 14px type size), add it to SIZE, FONT or
+// RADIUS, or the guard misses the next one.
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 
