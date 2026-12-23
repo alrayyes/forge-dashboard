@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -46,19 +45,7 @@ func (r branchStatusNotify) RecordBranchStatusChange(ctx context.Context, c dash
 	}
 	// Observe inline: two changes of one branch must be seen in the order they
 	// happened, which a goroutine each would not keep.
-	send := r.notifier.Observe(c)
-	select {
-	case r.slots <- struct{}{}:
-	default:
-		slog.Warn("push: too many notifications in flight, one dropped", "repo", c.Repo)
-
-		return
-	}
-	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifySendTimeout)
-	go func() {
-		defer func() { cancel(); <-r.slots }()
-		send(detached)
-	}()
+	runDetached(ctx, r.slots, c.Repo, r.notifier.Observe(c))
 }
 
 // RecordBranchStatusDiscard records d.

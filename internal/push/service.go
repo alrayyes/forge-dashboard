@@ -110,6 +110,7 @@ type Service struct {
 	keys  *VAPID
 
 	branches *branchWatch
+	own      OwnLogins
 }
 
 // NewService builds a Service. generate makes a fresh VAPID pair, called once

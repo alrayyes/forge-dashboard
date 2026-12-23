@@ -1517,6 +1517,15 @@ func ownLogins(ctx context.Context, deps Deps) (map[dashboard.Forge]string, []st
 	return logins, renovateAuthors
 }
 
+// OwnLogin is the signed-in user's own login on forge, or "" when it isn't known
+// yet. The push service uses it to tell a review request for the user from one
+// for someone else (#8043).
+func OwnLogin(ctx context.Context, deps Deps, forge dashboard.Forge) string {
+	logins, _ := ownLogins(ctx, deps)
+
+	return logins[forge]
+}
+
 // linkedGitHubLogin is the linked account's login when it is already known, or
 // "" with no account linked, a link that needs signing in again, or no answer
 // from GitHub yet. It never waits for GitHub: every board read passes here.
