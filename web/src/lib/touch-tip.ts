@@ -65,9 +65,13 @@ function forgetDetached(): void {
 // its document (a test, an iframe) never keeps listeners on the old one.
 let boundDoc: Document | null = null;
 let unbindDoc: (() => void) | null = null;
+// How many live touchTips share the document listeners. The last one to be
+// cleaned up takes them off, so unmounting a page leaves nothing on document.
+let users = 0;
 
 function bindDocument(): void {
-  if (typeof document === 'undefined' || boundDoc === document) return;
+  if (typeof document === 'undefined') return;
+  if (boundDoc === document) return;
   unbindDoc?.();
   const doc = document;
   const onDown = (e: PointerEvent) => {
@@ -101,6 +105,15 @@ export function resetTouchTips(): void {
   unbindDoc?.();
   unbindDoc = null;
   boundDoc = null;
+  users = 0;
+}
+
+function releaseDocument(): void {
+  users = Math.max(0, users - 1);
+  if (users > 0) return;
+  unbindDoc?.();
+  unbindDoc = null;
+  boundDoc = null;
 }
 
 export function touchTip(
@@ -109,6 +122,8 @@ export function touchTip(
   timers: TipTimers = realTimers,
 ): () => void {
   bindDocument();
+  users += 1;
+  let released = false;
   let pressed = false;
   const close = () => {
     timer.cancel();
@@ -147,6 +162,9 @@ export function touchTip(
   return () => {
     for (const [type, fn] of events) host.removeEventListener(type, fn);
     if (open?.host === host) close();
+    if (released) return;
+    released = true;
+    releaseDocument();
   };
 }
 

@@ -267,6 +267,24 @@ describe('touchTip', () => {
     expect(docListeners.get('keydown')?.length).toBe(0);
   });
 
+  test('the last tip taken down unbinds the document listeners', () => {
+    const a = mount();
+    const b = mount();
+    a.destroy();
+    expect(docListeners.get('pointerdown')?.length).toBe(1);
+    b.destroy();
+    b.destroy();
+    expect(docListeners.get('pointerdown')?.length).toBe(0);
+    expect(docListeners.get('scroll')?.length).toBe(0);
+    expect(docListeners.get('keydown')?.length).toBe(0);
+  });
+
+  test('a tip made after the last one went binds again', () => {
+    mount().destroy();
+    mount();
+    expect(docListeners.get('pointerdown')?.length).toBe(1);
+  });
+
   test('a new document gets its own listeners', () => {
     mount();
     installDocument();
