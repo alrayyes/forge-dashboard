@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { expectOff, turnOff } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, pickOnly } from './label-filter-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
@@ -74,7 +75,7 @@ async function standIn(page: Page, init: Partial<Stand> = {}) {
 }
 
 const dependencyBox = (page: Page) =>
-  page.getByRole('checkbox', { name: 'Hide Dependency Dashboard' });
+  page.getByRole('button', { name: 'Hide Dependency Dashboard' });
 const patternBox = (page: Page) =>
   page.getByRole('textbox', { name: 'Hide titles matching (regex)' });
 const note = (page: Page) => page.locator('#issue-hidden-count');
@@ -195,7 +196,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
         r.url().endsWith('/api/v1/settings/filter-state') &&
         r.request().method() === 'PUT',
     );
-    await dependencyBox(page).uncheck();
+    await turnOff(dependencyBox(page));
     await savedAgain;
 
     stand.hideDependencyDashboard = true;
@@ -212,7 +213,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
     stand.ignoredTitles = [];
     await page.reload();
     await expect(patternBox(page)).toHaveValue('^Add');
-    await expect(dependencyBox(page)).not.toBeChecked();
+    await expectOff(dependencyBox(page));
   });
 
   test('Clear filters leaves the settings alone', async ({ page }) => {
@@ -271,7 +272,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
     await patternBox(page).fill('^Add');
     await saved;
     saved = savedFilters();
-    await dependencyBox(page).uncheck();
+    await turnOff(dependencyBox(page));
     await saved;
 
     // Settings on: hold an author pick that Issues does not offer.
@@ -295,7 +296,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
     stand.hideDependencyDashboard = false;
     stand.ignoredTitles = [];
     await page.goto('/issues.html');
-    await expect(dependencyBox(page)).not.toBeChecked();
+    await expectOff(dependencyBox(page));
     await expect(patternBox(page)).toHaveValue('^Add');
     await nav('pull-requests').click();
     await page.waitForLoadState('networkidle');
@@ -323,7 +324,7 @@ test.describe('Issues page follows the settings (#1630)', () => {
         r.url().endsWith('/api/v1/settings/filter-state') &&
         r.request().method() === 'PUT',
     );
-    await dependencyBox(page).uncheck();
+    await turnOff(dependencyBox(page));
     await saved;
     await expect(page.locator('#clear-filters-button')).toBeEnabled();
     stand.hideDependencyDashboard = true;

@@ -566,16 +566,35 @@ for (const [width, min] of [
   [768, 30],
   [1280, 30],
 ] as const) {
-  test(`"N hidden" is ${min}px tall or more and axe is clean at ${width}px`, async ({
+  test(`"N hidden" has a ${min}px hit area and axe is clean at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, '/pull-requests.html', [pr(1), pr(2)], undefined, 2);
     const toggle = page.locator('#hidden-prs-toggle');
     await expect(toggle).toBeVisible();
+    // A filter pill is 32px tall and reaches 44px on a phone through its
+    // ::after, so measure what a finger hits, not the drawn box.
     const size = await toggle.boundingBox();
-    expect(size?.height ?? 0).toBeGreaterThanOrEqual(min);
-    if (width > 760) expect(size?.height ?? 0).toBeLessThan(44);
+    const reach = await toggle.evaluate(
+      (el, box) => {
+        const hit = (y: number) =>
+          document.elementFromPoint(box.x + box.width / 2, y) === el;
+        let up = 0;
+        while (hit(box.y - up - 1)) up++;
+        let down = 0;
+        while (hit(box.y + box.height + down)) down++;
+        return box.height + up + down;
+      },
+      {
+        x: size?.x ?? 0,
+        y: size?.y ?? 0,
+        width: size?.width ?? 0,
+        height: size?.height ?? 0,
+      },
+    );
+    expect(reach).toBeGreaterThanOrEqual(min);
+    if (width > 760) expect(reach).toBeLessThan(44);
     for (const state of ['closed', 'open']) {
       if (state === 'open') await toggle.click();
       const { violations } = await new AxeBuilder({ page })

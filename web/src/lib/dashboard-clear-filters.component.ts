@@ -9,7 +9,7 @@ import { teachShippedForges } from './forges-fixture';
 
 // The "Clear filters" button: always drawn, disabled with nothing active,
 // enabled once a shared filter or a CI pill is, and one click
-// resets the title box, group-by and CI pill (and re-checks Hide Dependency
+// resets the title box, group-by and CI pill (and turns Hide Dependency
 // Dashboard on the issues board). The real Dashboard is mounted over a
 // stand-in answer from /api/v1/dashboard, with the app's styles. Moved from
 // tests/dashboard.spec.ts, "Clear filters button (#354)" (#5931). The reload
@@ -156,9 +156,7 @@ const groupSelect = () =>
 const prRows = () => document.querySelectorAll('#pr-rows > .row').length;
 const issueRows = () => document.querySelectorAll('#issue-rows > .row').length;
 const hideToggle = () =>
-  document.querySelector(
-    '#issue-hide-dependency-dashboard',
-  ) as HTMLInputElement;
+  document.querySelector('#issue-hide-dependency-dashboard') as HTMLElement;
 
 test('is drawn but disabled with no filters active, so it never moves (#6171)', async () => {
   await mountWith('pulls', [PR_ONE, PR_TWO]);
@@ -220,11 +218,11 @@ test('clicking resets every shared filter, group-by and the CI pill in one actio
 test('on the issues page, clicking it also re-checks Hide Dependency Dashboard', async () => {
   await mountWith('issues', [PR_ONE, PR_TWO]);
   await page.elementLocator(hideToggle()).click();
-  await expect.element(hideToggle()).not.toBeChecked();
+  await expect.element(hideToggle()).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(issueRows).toBe(1);
 
   await page.getByRole('button', { name: 'Clear filters' }).click();
 
-  await expect.element(hideToggle()).toBeChecked();
+  await expect.element(hideToggle()).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(issueRows).toBe(0);
 });

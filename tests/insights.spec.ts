@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { expectOff, expectOn, turnOff } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import { pickedValues, pickOnly, pickTexts } from './label-filter-helper';
 import { landOnPullRequests, test } from './server-fixture';
@@ -303,7 +304,9 @@ test.describe('insights page', () => {
         await mock(page);
         await page.goto('/insights.html');
         if (path === 'issues')
-          await page.getByLabel('Hide Dependency Dashboard').uncheck();
+          await turnOff(
+            page.getByRole('button', { name: 'Hide Dependency Dashboard' }),
+          );
 
         await page.getByRole('link', { name }).click();
 
@@ -653,7 +656,7 @@ test.describe('insights page', () => {
 
       await page.goto('/insights.html');
       const toggle = page.locator('#issue-hide-dependency-dashboard');
-      await expect(toggle).toBeChecked();
+      await expectOn(toggle);
       await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
         1,
       );
@@ -663,7 +666,7 @@ test.describe('insights page', () => {
           .locator('[data-age-bucket="lt1"] .age-count'),
       ).toHaveText('1');
 
-      await toggle.uncheck();
+      await turnOff(toggle);
       await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
         1,
       );
@@ -673,7 +676,7 @@ test.describe('insights page', () => {
       ).toHaveText('2');
 
       await page.reload();
-      await expect(toggle).not.toBeChecked();
+      await expectOff(toggle);
       await expect(
         page.locator('#repo-issue-ranking .rank-row .rank-count'),
       ).toHaveText('2');

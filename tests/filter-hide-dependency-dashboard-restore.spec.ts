@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { expectOff, expectOn, turnOff, turnOn } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -109,9 +110,9 @@ for (const [label, path] of [
   test.describe(`${label}: Hide Dependency Dashboard is restored`, () => {
     test.beforeEach(async ({ page }) => {
       await open(page, path);
-      await expect(checkbox(page)).toBeChecked();
+      await expectOn(checkbox(page));
       await expectList(page, label, true);
-      await checkbox(page).uncheck();
+      await turnOff(checkbox(page));
       await expect.poll(() => savedValue(page)).toBe('');
     });
 
@@ -120,7 +121,7 @@ for (const [label, path] of [
     }) => {
       await nav(page, 'pull-requests').click();
       await nav(page, label === 'Issues' ? 'issues' : 'insights').click();
-      await expect(checkbox(page)).not.toBeChecked();
+      await expectOff(checkbox(page));
     });
 
     test('is still off on a browser with the server copy only', async ({
@@ -128,9 +129,9 @@ for (const [label, path] of [
     }) => {
       await dropFilterCookie(page);
       await page.reload();
-      await expect(checkbox(page)).not.toBeChecked();
+      await expectOff(checkbox(page));
       await expectList(page, label, false);
-      await checkbox(page).check();
+      await turnOn(checkbox(page));
       await expectList(page, label, true);
     });
   });

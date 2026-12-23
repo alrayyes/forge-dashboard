@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { expectOff } from './filter-toggle-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { quickPill } from './quick-pills-helper';
 import { fullDashboard } from './server-fields-helper';
@@ -344,9 +345,7 @@ for (const width of [1280, 390]) {
         .getByRole('button', { name: 'Show dependency dashboards' })
         .click();
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-      await expect(
-        page.locator('#issue-hide-dependency-dashboard'),
-      ).not.toBeChecked();
+      await expectOff(page.locator('#issue-hide-dependency-dashboard'));
     });
 
     test(`a hidden-title pattern is named and cleared (${width}px)`, async ({

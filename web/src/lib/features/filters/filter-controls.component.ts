@@ -25,7 +25,7 @@ function setup(
     <div class="filter-bar"><input class="col-filter" data-col="author" value="a"></div>
     <select id="shared-group-select"><option value=""></option><option value="repo">r</option></select>
     <select id="pr-sort-select"><option value=""></option><option value="created">c</option></select>
-    <input id="issue-hide-dependency-dashboard" type="checkbox">
+    <button id="issue-hide-dependency-dashboard" aria-pressed="false"></button>
     <input id="issue-hide-title-regex" value="x">
     <button id="clear-filters-button">Clear</button>`;
   const calls: string[] = [];
@@ -73,9 +73,9 @@ test('Clear filters empties the state and every control, then redraws', () => {
     (document.querySelector('.col-filter') as HTMLInputElement).value,
   ).toBe('');
   expect($<HTMLSelectElement>('shared-group-select').value).toBe('');
-  expect($<HTMLInputElement>('issue-hide-dependency-dashboard').checked).toBe(
-    true,
-  );
+  expect(
+    $('issue-hide-dependency-dashboard').getAttribute('aria-pressed'),
+  ).toBe('true');
   expect($<HTMLInputElement>('issue-hide-title-regex').value).toBe('');
   expect(calls).toEqual([
     'syncPills',
@@ -90,9 +90,9 @@ test('Clear filters keeps what Settings holds', () => {
   const { s } = setup({ hideDependencyDashboard: true, ignoreTitles: true });
   s.issue.hideTitleRegex = 'keep';
   $('clear-filters-button').click();
-  expect($<HTMLInputElement>('issue-hide-dependency-dashboard').checked).toBe(
-    false,
-  );
+  expect(
+    $('issue-hide-dependency-dashboard').getAttribute('aria-pressed'),
+  ).toBe('false');
   expect($<HTMLInputElement>('issue-hide-title-regex').value).toBe('x');
   expect(s.issue.hideTitleRegex).toBe('keep');
 });

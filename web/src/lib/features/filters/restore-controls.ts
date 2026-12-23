@@ -3,6 +3,7 @@
 // selects populated from what's on screen. Runs after the first item set: a
 // later refresh must never repeat it, or it would stomp the title filter back
 // to its lowercase canonical form over whatever case is being typed.
+import { setOn } from '#lib/ui/toggle-state.js';
 import { FILTER_CONTROLS } from './bar-dom.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
@@ -34,9 +35,9 @@ export function restoreSharedControls(sharedState: SharedFilterState) {
     restore(control, sharedState.shared[control.dataset.col ?? '']);
   setValue('shared-group-select', sharedState.shared.groupBy);
   setValue('issue-hide-title-regex', sharedState.issue.hideTitleRegex);
-  const hide = document.getElementById(
-    'issue-hide-dependency-dashboard',
-  ) as HTMLInputElement | null;
-  if (hide) hide.checked = sharedState.issue.hideDependencyDashboard === '1';
+  setOn(
+    document.getElementById('issue-hide-dependency-dashboard'),
+    sharedState.issue.hideDependencyDashboard === '1',
+  );
   setValue('pr-sort-select', sharedState.view.sort);
 }

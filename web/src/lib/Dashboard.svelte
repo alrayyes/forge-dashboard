@@ -137,6 +137,7 @@
   } from "#lib/data/wire.js";
   import { prKey } from "#lib/data/pull-key.js";
   import { drawNow, onPhone } from "#lib/ui/dom.js";
+  import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import {
     actionRef,
     detailsContext,
@@ -990,15 +991,10 @@
       {@render pillGroups(true)}
       {#if pullsView}
         <AutoMergeSegment sheet />
-        <button
-          type="button"
-          class="drafts-toggle"
-          id="show-drafts-toggle"
-          aria-pressed="false"
-        >
+        <FilterToggle id="show-drafts-toggle" pressed={false}>
           Show drafts<span class="drafts-hidden" id="drafts-hidden-count" hidden
           ></span>
-        </button>
+        </FilterToggle>
       {/if}
       {@render refsSegment(true)}
       <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
@@ -1120,18 +1116,14 @@
               <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
             {/if}
           </ListHeaderControls>
-          <label
-            class="checkbox-filter"
+          <FilterToggle
+            id="issue-hide-dependency-dashboard"
+            pressed
             hidden={!dashboard.issueSettingsKnown ||
               dashboard.settingsHideDependencyDashboard}
           >
-            <input
-              type="checkbox"
-              id="issue-hide-dependency-dashboard"
-              checked
-            />
             Hide Dependency Dashboard
-          </label>
+          </FilterToggle>
           <label
             class="text-filter"
             hidden={!dashboard.issueSettingsKnown ||

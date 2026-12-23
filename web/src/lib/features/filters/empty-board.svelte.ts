@@ -2,6 +2,7 @@
 // kept apart from Dashboard.svelte (#5182): whether each list is empty, what
 // is set, and the props EmptyResults draws from them.
 
+import { isOn } from '#lib/ui/toggle-state.js';
 import { ISSUE_SETTINGS_HREF } from '../../settings-links.js';
 import type { FilterChip } from './active-filters.js';
 import {
@@ -78,9 +79,13 @@ function issueCauses(r: IssueRules): EmptyCause[] {
         : {
             label: 'Hide Dependency Dashboard',
             reset: 'Show dependency dashboards',
-            clear: fire('issue-hide-dependency-dashboard', 'change', (el) => {
-              el.checked = false;
-            }),
+            // A press turns it off, and the page's own click handler redraws.
+            clear: () => {
+              const el = document.getElementById(
+                'issue-hide-dependency-dashboard',
+              );
+              if (isOn(el)) el?.click();
+            },
             focus: () =>
               document.getElementById('issue-hide-dependency-dashboard'),
           },
