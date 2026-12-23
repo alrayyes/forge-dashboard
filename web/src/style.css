@@ -1078,6 +1078,7 @@ html:has(section.board) {
   .group-select,
   .text-filter input[type="text"],
   .mb-search,
+  .filter-field,
   .clear-filters,
   .filters-trigger
 ) {
@@ -1096,6 +1097,7 @@ html:has(section.board) {
   .group-select,
   .text-filter input[type="text"],
   .mb-search,
+  .filter-field,
   .clear-filters,
   .filters-trigger,
   .drafts-toggle
@@ -1184,6 +1186,7 @@ html:has(section.board) {
   /* Below 16px iOS Safari zooms the page when a text box takes focus. */
   .text-filter input[type="text"],
   input.col-filter[type="text"],
+  .filter-field,
   .mb-search {
     font-size: 1rem;
   }
@@ -2131,6 +2134,19 @@ html:has(section.board) {
    order here doesn't affect which value wins for anything. */
 select.col-filter {
   cursor: pointer;
+}
+
+/* The fill, colour and padding of a filter's text field (#8332): the title
+   search, the Branches search, the Target box. Height, radius, type size,
+   edge, hover and focus come from the shared :where() and :is() rules above.
+   After .col-filter so it wins the same-specificity padding and background. */
+.filter-field {
+  padding: 0 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.filter-field::placeholder {
+  color: var(--ink-3);
 }
 
 /* One shared bar above both boards, driving them from the same values —
@@ -5478,6 +5494,14 @@ button.pipeline-check-link:disabled {
 .search-clear:hover {
   color: var(--ink);
 }
+/* A 44px target on a phone, flush with the box's edge (WCAG 2.5.5). */
+@media (width <= 760px) {
+  .search-clear {
+    width: 44px;
+    height: 44px;
+    right: 0;
+  }
+}
 .search-wrap:has(input:placeholder-shown) .search-clear {
   display: none;
 }
@@ -5610,11 +5634,6 @@ button.pipeline-check-link:disabled {
   .filter-bar .search-wrap .col-filter {
     min-height: 44px;
     padding-right: 44px;
-  }
-  .filter-bar .search-clear {
-    width: 44px;
-    height: 44px;
-    right: 0;
   }
   .filters-trigger {
     display: inline-flex;

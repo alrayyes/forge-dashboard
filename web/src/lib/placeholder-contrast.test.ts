@@ -10,10 +10,6 @@ import { readFileSync } from 'node:fs';
 // https://github.com/alrayyes/forge-dashboard/issues/3201
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-const branches = readFileSync(
-  new URL('../routes/(app)/+page.svelte', import.meta.url),
-  'utf8',
-);
 
 const CHROME_DEFAULT_PLACEHOLDER = '#757575';
 
@@ -72,16 +68,18 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
-// The body of the first rule whose selector list contains `selector`. The
-// shared :where() and :is() filter rules (#8331) list it for size and hover only.
+// The bodies of every rule whose selector list contains `selector`, joined: a
+// field's size and its colours sit in different rules. The shared :where() and
+// :is() filter rules (#8331) list it for size and hover only, so they are skipped.
 function ruleFor(source: string, selector: string): string {
+  let bodies = '';
   for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const text = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
     if (/^\s*:(where|is)\(/.test(text)) continue;
     const list = text.split(',').map((x) => x.trim());
-    if (list.includes(selector)) return m[2];
+    if (list.includes(selector)) bodies += m[2];
   }
-  return '';
+  return bodies;
 }
 
 const FIELDS = [
@@ -93,9 +91,9 @@ const FIELDS = [
   },
   {
     name: 'Branches search',
-    source: branches,
-    field: '.mb-search',
-    placeholder: '.mb-search::placeholder',
+    source: css,
+    field: '.filter-field',
+    placeholder: '.filter-field::placeholder',
   },
 ];
 

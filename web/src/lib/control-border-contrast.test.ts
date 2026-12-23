@@ -110,6 +110,7 @@ describe('--control-border', () => {
     '.col-filter',
     '.group-select',
     '.mb-search',
+    '.filter-field',
     '.pagination-size select',
   ]) {
     test(`${selector} draws its border from the token`, () => {
