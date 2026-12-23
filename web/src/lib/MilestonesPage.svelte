@@ -1,0 +1,494 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    ClearFiltersButton,
+    EmptyResults,
+    SortSelect,
+  } from "#lib/features/filters/index.js";
+  import { dueChip, ListPager } from "#lib/features/rows/index.js";
+  import FilterGroup from "./FilterGroup.svelte";
+  import FilterPill from "./FilterPill.svelte";
+  import ForgeMark from "./ForgeMark.svelte";
+  import SectionHeader from "./SectionHeader.svelte";
+  import { forgeLabelOf } from "./forges";
+  import {
+    type DueFilter,
+    type ListedMilestone,
+    type MilestoneFilters,
+    type MilestoneSort,
+    type StateFilter,
+    countsFor,
+    defaultFilters,
+    edgeOf,
+    emptyText,
+    filterMilestones,
+    isDefault,
+    pageOf,
+    progressNote,
+    sortMilestones,
+  } from "./milestones-view";
+  import { type MilestonesRead, readMilestones } from "./milestones-read";
+  import { dayKey, effectiveZone, tickingNow } from "./time.svelte";
+  import AttrChip from "./ui/AttrChip.svelte";
+  import { domSafeId } from "./data/pull-key";
+  import MilestoneChip from "./ui/MilestoneChip.svelte";
+
+  // The Milestones page (#8259): every milestone of every tracked repository,
+  // open and closed, read once from /api/v1/milestones. The server states
+  // facts; this page decides which are overdue or done, and filters, sorts and
+  // pages them itself, 25 to a page as the other overviews do.
+
+  type Ready = Extract<MilestonesRead, { kind: "ready" }>;
+
+  let phase = $state<"loading" | "ready" | "error" | "signed-out">("loading");
+  let message = $state("");
+  let data = $state.raw<Ready | null>(null);
+  let filters = $state<MilestoneFilters>(defaultFilters());
+  let sort = $state<MilestoneSort>("due");
+  let page = $state(1);
+
+  async function load() {
+    const read = await readMilestones();
+    if (read.kind === "ready") {
+      data = read;
+      phase = "ready";
+    } else if (read.kind === "signed-out") {
+      phase = "signed-out";
+    } else if (!data) {
+      // A failed refresh keeps the list it had.
+      phase = "error";
+      message = read.message;
+    }
+  }
+
+  onMount(() => {
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    const onVisible = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
+
+  const now = $derived(tickingNow());
+  const zone = $derived(effectiveZone());
+  const today = $derived(dayKey(new Date(now), zone));
+  const all = $derived<ListedMilestone[]>(data?.milestones ?? []);
+  const counts = $derived(countsFor(all, filters, today));
+  const shown = $derived(
+    sortMilestones(filterMilestones(all, filters, today), sort),
+  );
+  const paged = $derived(pageOf(shown, page));
+  const forgeIds = $derived(Object.keys(counts.forge).filter((id) => id));
+  const unreadable = $derived(
+    (data?.forges ?? []).filter((f) => !f.readable).map((f) => f.forge),
+  );
+
+  const SORTS = [
+    { value: "due", label: "Sorted by Due date" },
+    { value: "progress", label: "Sorted by Progress" },
+    { value: "updated", label: "Sorted by Recently updated" },
+    { value: "repo", label: "Sorted by Repository" },
+  ] as const;
+
+  const STATES: { value: StateFilter; label: string }[] = [
+    { value: "open", label: "Open" },
+    { value: "closed", label: "Closed" },
+    { value: "all", label: "All" },
+  ];
+  const DUES: { value: DueFilter; label: string }[] = [
+    { value: "any", label: "Any" },
+    { value: "overdue", label: "Overdue" },
+    { value: "soon", label: "Next 14 days" },
+    { value: "none", label: "No due date" },
+  ];
+
+  function pick(change: Partial<MilestoneFilters>) {
+    filters = { ...filters, ...change };
+    page = 1;
+  }
+  function clearFilters() {
+    filters = defaultFilters();
+    page = 1;
+  }
+
+  const stateWord = $derived(
+    filters.state === "all" ? "" : `${filters.state} `,
+  );
+  const noun = $derived(
+    `${stateWord}milestone${shown.length === 1 ? "" : "s"}`,
+  );
+  const emptyView = $derived({
+    text: emptyText(filters),
+    resets: [
+      {
+        label: "Filters",
+        reset: "Clear filters",
+        clear: clearFilters,
+      },
+    ],
+  });
+  const filtered = $derived(!isDefault(filters));
+
+  const key = (m: ListedMilestone) => `${m.forge}/${m.repo}/${m.number}`;
+
+  // The dialog's issues and pull requests open on their own pages from here:
+  // this page has no pop-ups of its own.
+  const onOpenIssue = (item: { forge: string; repo: string; number: number }) =>
+    location.assign(
+      `/issues.html?issue=${encodeURIComponent(item.forge)}/${item.repo}/${item.number}`,
+    );
+  const onOpenLinked = (pr: { pageUrl: string }) => location.assign(pr.pageUrl);
+</script>
+
+<div class="milestones">
+  {#if phase === "loading"}
+    <p class="note" role="status">Reading milestones…</p>
+  {:else if phase === "signed-out"}
+    <p class="note">
+      Sign in to read the milestones. <a
+        href="/login.html?next=%2Fmilestones.html"
+      >
+        Sign in
+      </a>
+    </p>
+  {:else if phase === "error"}
+    <p class="note error" role="alert">{message}</p>
+  {:else}
+    <section class="board">
+      <SectionHeader heading="Milestones" class="milestones-head">
+        {#snippet controls()}
+          <p class="result-count" id="milestones-count">
+            <strong>{shown.length}</strong>
+            {noun}
+          </p>
+          <div class="board-sorting">
+            <SortSelect
+              id="milestones-sort"
+              noun="milestones"
+              options={SORTS}
+              value={sort}
+              onchange={(event) => {
+                sort = event.currentTarget.value as MilestoneSort;
+                page = 1;
+              }}
+            />
+          </div>
+        {/snippet}
+      </SectionHeader>
+
+      <div class="filters">
+        <FilterGroup label="State" id="milestones-state">
+          {#each STATES as option (option.value)}
+            <FilterPill
+              pressed={filters.state === option.value}
+              count={counts.state[option.value]}
+              onclick={() => pick({ state: option.value })}
+            >
+              {option.label}
+            </FilterPill>
+          {/each}
+        </FilterGroup>
+        <FilterGroup label="Due" id="milestones-due">
+          {#each DUES as option (option.value)}
+            <FilterPill
+              pressed={filters.due === option.value}
+              count={counts.due[option.value]}
+              onclick={() => pick({ due: option.value })}
+            >
+              {option.label}
+            </FilterPill>
+          {/each}
+        </FilterGroup>
+        {#if forgeIds.length > 1}
+          <FilterGroup label="Forge" id="milestones-forge">
+            <FilterPill
+              pressed={filters.forge === ""}
+              count={counts.forge[""]}
+              onclick={() => pick({ forge: "" })}
+            >
+              All
+            </FilterPill>
+            {#each forgeIds as id (id)}
+              <FilterPill
+                pressed={filters.forge === id}
+                count={counts.forge[id]}
+                onclick={() => pick({ forge: id })}
+              >
+                {forgeLabelOf(id)}
+              </FilterPill>
+            {/each}
+          </FilterGroup>
+        {/if}
+        <span class="search-wrap">
+          <input
+            type="search"
+            class="col-filter"
+            id="milestones-search"
+            aria-label="Search milestones"
+            placeholder="Search milestones, repos, descriptions"
+            autocomplete="off"
+            value={filters.search}
+            oninput={(event) => pick({ search: event.currentTarget.value })}
+          />
+          <button
+            type="button"
+            class="search-clear"
+            aria-label="Clear search"
+            onclick={() => {
+              pick({ search: "" });
+              document.getElementById("milestones-search")?.focus();
+            }}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </span>
+        {#if filtered}
+          <ClearFiltersButton class="clear-filters" onclick={clearFilters} />
+        {/if}
+      </div>
+
+      {#if unreadable.length > 0}
+        <p class="note" role="status">
+          Couldn’t read milestones from {unreadable
+            .map(forgeLabelOf)
+            .join(", ")}. The rest are shown.
+        </p>
+      {/if}
+      {#if data?.filling}
+        <p class="note" role="status">
+          Still reading milestones from your repositories. More may appear.
+        </p>
+      {/if}
+
+      {#if all.length === 0}
+        <p class="blank">
+          No milestones yet. They appear here once a tracked repository has one.
+        </p>
+      {:else}
+        <EmptyResults empty={shown.length === 0} view={emptyView} />
+        {#if shown.length > 0}
+          <ul class="mile-list">
+            {#each paged.rows as m (key(m))}
+              {@const due =
+                m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
+              {@const note = progressNote(m)}
+              <li class="mile-row" data-edge={edgeOf(m, today)}>
+                <div class="mile-line">
+                  <MilestoneChip
+                    title={m.title}
+                    openCount={m.openCount}
+                    closedCount={m.closedCount}
+                    id="milestone-chip-{domSafeId(key(m))}"
+                    targets={[
+                      { forge: m.forge, repo: m.repo, number: m.number },
+                    ]}
+                    {onOpenIssue}
+                    {onOpenLinked}
+                  />
+                  <span class="mile-repo">
+                    <ForgeMark forge={m.forge} label={forgeLabelOf(m.forge)} />
+                    <a href={m.url} class="repo-link">{m.repo}</a>
+                  </span>
+                </div>
+                <div class="mile-line mile-facts">
+                  {#if due}
+                    <AttrChip
+                      name={due.overdue ? "due overdue" : "due"}
+                      label={due.label}
+                      icon="calendar"
+                    />
+                  {:else if !m.dueOn}
+                    <span class="no-due">No due date</span>
+                  {/if}
+                  <span class="mile-note" class:done={note.done}>
+                    {note.text}
+                  </span>
+                </div>
+                {#if m.description}
+                  <p class="mile-desc">{m.description}</p>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          <div class="pagination mb-pagination">
+            <ListPager
+              page={paged.page}
+              pages={paged.pages}
+              onpage={(next) => (page = next)}
+            />
+          </div>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+</div>
+
+<style>
+  .milestones {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 1rem;
+  }
+  .note,
+  .blank {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    color: var(--ink-2);
+  }
+  .note.error {
+    color: var(--warning);
+    background: var(--warning-bg);
+  }
+  .filters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .filters :global(.clear-filters) {
+    align-self: flex-start;
+    min-height: var(--tap, 44px);
+  }
+  .search-wrap {
+    position: relative;
+    display: flex;
+    max-width: 28rem;
+  }
+  .search-wrap .col-filter {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 32px;
+    padding-right: 32px;
+  }
+  @media (width > 760px) {
+    .filters :global(.filter-group) {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+    .filters :global(.filter-group > .filter-group-label) {
+      flex: none;
+      box-sizing: border-box;
+      width: 118px;
+      align-self: center;
+    }
+    .filters :global(.filter-pills) {
+      flex: 1;
+    }
+  }
+  .mile-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* The left edge says what to look at first: amber when overdue, green when
+     done, teal while open. The words carry it too, so colour is never alone. */
+  .mile-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 16px 12px 13px;
+    border-left: 3px solid var(--accent);
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+  }
+  .mile-row[data-edge="overdue"] {
+    border-left-color: var(--warning);
+  }
+  .mile-row[data-edge="done"] {
+    border-left-color: var(--good);
+  }
+  .mile-row[data-edge="closed"] {
+    border-left-color: var(--border-strong);
+  }
+  .mile-row:last-child {
+    border-bottom: 0;
+  }
+  .mile-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-width: 0;
+  }
+  .mile-repo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .repo-link {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .no-due {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+  .mile-note {
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+  }
+  .mile-note.done {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .mile-desc {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (width <= 760px) {
+    .milestones {
+      padding: 0.5rem;
+    }
+    .search-wrap {
+      max-width: none;
+    }
+    .search-wrap .col-filter {
+      min-height: var(--tap, 44px);
+      padding-right: 44px;
+    }
+    .search-wrap :global(.search-clear) {
+      width: 44px;
+      height: 44px;
+      right: 0;
+    }
+    .filters :global(.filter-pill),
+    .mile-row :global(.milestone-chip) {
+      min-height: var(--tap, 44px);
+    }
+    .repo-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap, 44px);
+    }
+    .mile-desc {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+  }
+</style>

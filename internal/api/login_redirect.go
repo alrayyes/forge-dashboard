@@ -18,6 +18,7 @@ var signedInPages = []string{
 	"/bots.html",
 	"/issues.html",
 	"/insights.html",
+	"/milestones.html",
 	"/audit-log.html",
 	settingsPath,
 	"/changelog.html",

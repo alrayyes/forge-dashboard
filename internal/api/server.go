@@ -551,6 +551,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /settings.js", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
+	// Every repository's milestones, open and closed (#8259).
+	mux.Handle("GET /milestones.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.js", requireAuthPage(deps.AuthStore, privateFiles))
 	// The audit log: what the server did, from its own record (#7072).
 	mux.Handle("GET /audit-log.html", requireAuthPage(deps.AuthStore, privateFiles))
