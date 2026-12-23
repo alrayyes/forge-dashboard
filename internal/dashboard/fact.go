@@ -221,7 +221,9 @@ func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
 	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f), baseTrusted: a.provesBases(f)}, time.Now())
 	a.board = next
+	a.retractComparisons(eff.withdrawn)
 	a.mu.Unlock()
+	a.comparisons.flush()
 
 	over := f.Kind == FactPullRequestMerged || f.Kind == FactPullRequestClosed
 	// Before notify, or the watch takes the missing row for one that left
@@ -294,6 +296,18 @@ func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
 func (c factArrived) whileOpen(map[Forge]uint64) change   { return c }
 
 func (b *board) applyFact(c factArrived, at time.Time) effects {
+	var withdrawn []Comparison
+	if !c.noteOnly {
+		withdrawn = b.notePush(c, at)
+	}
+	eff := b.applyKnownFact(c, at)
+	eff.withdrawn = withdrawn
+
+	return eff
+}
+
+// applyKnownFact is applyFact for a fact whose push, if it is one, is noted.
+func (b *board) applyKnownFact(c factArrived, at time.Time) effects {
 	f := c.fact
 	if c.noteOnly {
 		b.noteState(c, at)
@@ -303,7 +317,6 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	reached := b.reach(f)
 	matched := len(reached) > 0
 
-	b.notePush(c, at)
 	b.noteConversation(c, at)
 	b.noteRelease(c, at)
 	b.noteReleaseRemoved(c, at)

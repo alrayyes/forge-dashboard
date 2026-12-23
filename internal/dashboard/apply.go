@@ -371,6 +371,9 @@ type effects struct {
 	fetch []Item
 	// compared is what a read says of the facts it was set against.
 	compared []Comparison
+	// withdrawn is the differences a delivery explains, which were counted
+	// already and are to be taken back.
+	withdrawn []Comparison
 	// branches is what a read did to a default branch row it carried.
 	branches []branchOutcome
 }
