@@ -276,7 +276,7 @@ A test fails if the mark appears in the web source outside the component.
 
 ## Hover on buttons and filters
 
-A control that does something reacts when the pointer is over it. Rest looks
+Controls that act on a pull request react to the pointer. Their rest looks
 don't change.
 
 - A filled action (Merge, Resolve, or the primary action in a dialog) moves
@@ -286,8 +286,8 @@ don't change.
   `--accent-text`. A selected filter pill deepens its tint to 24%.
 - ↻ Update, next to the Behind chip, gets a 6% wash of its own colour. It has no
   fill to darken.
-- A CI pill that is a button underlines, as a link pill does, and changes no
-  colour.
+- A CI pill that works as a button gets an underline, as a link pill does, and
+  changes no colour.
 - Every change fades in 120 ms, ease-out, and is instant under
   `prefers-reduced-motion: reduce`.
 - A control that is switched off or locked, the confirm and cancel step, and
