@@ -1,0 +1,41 @@
+# Milestones: how the page works
+
+This is the long reference for the Milestones page. To use it, start with
+[Read the Milestones page](../read-the-milestones-page.md) and [Read a
+milestone dialog](../read-a-milestone-dialog.md).
+
+The page lives at `/milestones.html`, behind sign-in like the other pages. The
+header shows it as a flag icon, with no count, and the phone's More sheet lists
+it above Insights.
+
+## Where the data comes from
+
+One read, `GET /api/v1/milestones?state=all`, answers with every milestone of
+every tracked repository, the forges it could and couldn't read, and `filling`
+while the server is still reading. The server emits facts: a state, a due date
+and the open and closed counts. The page decides what is overdue or done, and
+filters, sorts and pages them itself. It reads again every minute and when the
+tab comes back to the front.
+
+A forge that can't be read is named above the list. The filters, counts and
+list stay as they were for the forges that answered.
+
+## What the page decides
+
+- **Overdue** is an open milestone whose due date is before today. **Done** is
+  an open milestone with no open issue left. **Next 14 days** is today through
+  14 days on, inclusive. A closed milestone is never overdue.
+- The left edge is one of four, first match wins: done, closed, overdue, open.
+  Amber, green, grey and teal. The words carry the same meaning.
+- The default view is Open, any due date, any forge, by due date: dated
+  milestones soonest first, then the undated. A page holds 25.
+- Each filter button counts what it would leave with the other filters kept.
+  The Forge group shows only when more than one forge is tracked.
+
+## Where it differs from the ticket’s drawings
+
+- The drawings' "Showing all 5. Pages of 25" footer was an annotation, so the
+  page uses the shared pager, which draws nothing for a single page.
+- A milestone dialog opened from this page sends an issue or pull request to
+  its own page (`/issues.html?issue=…` or the forge), as this page has no
+  pop-ups of its own.
