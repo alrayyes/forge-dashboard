@@ -25,8 +25,10 @@
     endNavCountsSession,
     navCounts,
     seedNavCounts,
+    setLeakedSecrets,
     setNavCounts,
   } from "#lib/nav-counts.svelte.js";
+  import { createSecretAlerts } from "#lib/features/needs-you/index.js";
   import { currentFooterLink } from "#lib/footer-links.js";
   import HeaderHelpLink from "#lib/HeaderHelpLink.svelte";
   import { navLinkShown, releasesLinkShown } from "#lib/nav-link-shown.js";
@@ -285,8 +287,15 @@
       }, navReadMs);
     }
 
+    // The key on the Branches link (#8044) needs the open leaked secrets on
+    // every page, and they are not in the snapshot.
+    const readLeaked = createSecretAlerts((alerts) =>
+      setLeakedSecrets(alerts.length),
+    );
+
     function loadNavCounts() {
       if (navReadInFlight || gone) return;
+      if (!isCurrentRoute("/")) void readLeaked();
       if (
         isCurrentRoute("/pull-requests") ||
         isCurrentRoute("/issues") ||
