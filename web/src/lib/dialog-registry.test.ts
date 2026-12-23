@@ -28,8 +28,26 @@ const parts: Record<string, string[]> = {
   ],
 };
 
+// The dialogs the app ships, by file. A count floor let one go missing
+// unnoticed, so the list is exact: a dialog added or removed is a line here.
+// The audit log left it when #8395 moved it onto the shared FilterSheet (#8398).
+const shipped = [
+  'lib/AdvisoriesDialog.svelte',
+  'lib/AuditEventDialog.svelte',
+  'lib/BottomNav.svelte',
+  'lib/CheckRunOutput.svelte',
+  'lib/LiveDetails.svelte',
+  'lib/MilestoneDialog.svelte',
+  'lib/PipelineDialog.svelte',
+  'lib/PullRequestDetailsDialog.svelte',
+  'lib/features/bulk-actions/ConfirmDialog.svelte',
+  'lib/features/bulk-actions/UpdateAllDialog.svelte',
+  'lib/features/details/ImageViewer.svelte',
+  'lib/features/filters/FilterSheet.svelte',
+];
+
 test('the walk finds the dialogs this app ships', () => {
-  expect(files.length).toBeGreaterThanOrEqual(12);
+  expect([...files].sort()).toEqual([...shipped].sort());
 });
 
 for (const file of files) {
