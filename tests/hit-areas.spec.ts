@@ -697,11 +697,11 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
             const box = await closeButton.boundingBox();
             return (
               box !== null &&
-              Math.abs(box.width - 30) < 0.5 &&
-              Math.abs(box.height - 30) < 0.5
+              Math.abs(box.width - 44) < 0.5 &&
+              Math.abs(box.height - 44) < 0.5
             );
           },
-          { message: `close @${size.width} is 30 by 30` },
+          { message: `close @${size.width} is 44 by 44` },
         )
         .toBe(true);
       const copyLink = dialog.getByRole('button', {

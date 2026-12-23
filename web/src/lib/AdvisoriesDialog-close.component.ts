@@ -93,7 +93,7 @@ const inDialog = (sel: string) => {
 
 // The X sits inside the dialog's top-right corner and no lower than the title
 // row: its top is above the title's bottom, so nothing wrapped under it.
-function expectTopRight(label: string, width: number) {
+function expectTopRight(label: string) {
   const frame = box(dialog());
   const x = box(inDialog('.adv-close'));
   const title = box(inDialog('.adv-title'));
@@ -101,9 +101,7 @@ function expectTopRight(label: string, width: number) {
   expect(frame.right - x.right, `${label} right`).toBeLessThan(24);
   expect(x.y - header.y, `${label} top`).toBeLessThan(20);
   expect(x.y, `${label} level with title`).toBeLessThan(title.bottom);
-  expect(x.width, `${label} target`).toBeGreaterThanOrEqual(
-    width <= 760 ? 44 : 32,
-  );
+  expect(x.width, `${label} target`).toBeGreaterThanOrEqual(44);
 }
 
 // axe skips colour contrast inside an open modal dialog, so the shared helper
@@ -120,7 +118,7 @@ for (const width of [320, 390, 820, 1280]) {
     serve(never);
     await open(width);
     await expect.element(page.getByTestId('advisories-loading')).toBeVisible();
-    expectTopRight('loading', width);
+    expectTopRight('loading');
   });
 
   test(`advisories dialog at ${width}px: the X is top-right on the list and the detail, and the rest holds`, async () => {
@@ -129,7 +127,7 @@ for (const width of [320, 390, 820, 1280]) {
     await expect
       .poll(() => page.getByTestId('advisory-row').elements().length)
       .toBe(2);
-    expectTopRight('list', width);
+    expectTopRight('list');
     expect(await clean(), 'list').toEqual([]);
 
     // Focus order is unchanged: the open-on-forge link, then the X.
