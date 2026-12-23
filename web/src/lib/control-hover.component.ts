@@ -10,8 +10,9 @@ import MergeState from './ui/MergeState.svelte';
 // Every filled and outlined control reacts to the pointer (#8251): a filled
 // action moves 18% toward --ink, the bulk buttons take a 22% accent tint, ↻
 // Update gets a 6% wash of its own colour and a CI pill button underlines. A
-// selected filter pill keeps its state tint. Each fades over 120ms and, with reduced motion,
-// changes at once. Computed styles on the real stylesheet, in both themes.
+// selected filter pill keeps its state tint. Each fades over 120ms and, with
+// reduced motion, changes at once. Computed styles on the real stylesheet, in
+// both themes.
 
 const FADE = 120;
 
