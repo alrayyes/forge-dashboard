@@ -1101,13 +1101,13 @@ const drawnMerge = (facts: Parameters<typeof parts.drawMerge>[1]) => {
 
 test('draws the merge pill at once, its nodes touching', () => {
   expect(drawnMerge(merge)).toBe(
-    `<span class="merge-pill conflicting">${dot}Conflict</span>`,
+    `<span class="merge-pill conflicting">${dot}<span class="merge-label">Conflict</span></span>`,
   );
   expect(drawnMerge({ ...merge, status: 'checking' })).toBe(
-    `<span class="merge-pill checking">${dot}Checking for conflicts</span>`,
+    `<span class="merge-pill checking">${dot}<span class="merge-label">Checking for conflicts</span></span>`,
   );
   expect(drawnMerge({ ...merge, status: 'blocked' })).toBe(
-    `<span class="merge-pill blocked">${dot}Blocked</span>`,
+    `<span class="merge-pill blocked">${dot}<span class="merge-label">Blocked</span></span>`,
   );
 });
 
@@ -1129,7 +1129,7 @@ test('names where the conflict is, three files and a count', () => {
   const where = '<span class="merge-where">In a, b, c and 2 more</span>';
 
   expect(drawnMerge({ ...merge, conflict })).toBe(
-    `<span class="merge-state"><span class="merge-pill conflicting">${dot}Conflict</span>${where}</span>`,
+    `<span class="merge-state"><span class="merge-pill conflicting">${dot}<span class="merge-label">Conflict</span></span>${where}</span>`,
   );
   // The block already says the conflict, so only the files stay.
   expect(drawnMerge({ ...merge, conflict, blockSaysConflict: true })).toBe(
@@ -1141,13 +1141,13 @@ test('prints why a conflict is not confirmed, and claims nothing', () => {
   const conflict = { confirmed: false, reason: 'Why.', reasonId: 'why-7' };
 
   expect(drawnMerge({ ...merge, conflict, earlier: 'Earlier.' })).toBe(
-    `<span class="merge-state"><span class="merge-pill unconfirmed">${dot}Conflict not confirmed</span><span class="merge-where" id="why-7">Why.</span></span>`,
+    `<span class="merge-state"><span class="merge-pill unconfirmed">${dot}<span class="merge-label">Conflict not confirmed</span></span><span class="merge-where" id="why-7">Why.</span></span>`,
   );
 });
 
 test('marks a pill that is an earlier answer, for eyes and ears', () => {
   expect(drawnMerge({ ...merge, earlier: 'Earlier.' })).toBe(
-    `<span class="merge-pill conflicting" data-claim="carried_over" title="Earlier.">${dot}Conflict<span class="sr-only"> Earlier.</span></span>`,
+    `<span class="merge-pill conflicting" data-claim="carried_over" title="Earlier.">${dot}<span class="merge-label">Conflict</span><span class="sr-only"> Earlier.</span></span>`,
   );
 });
 

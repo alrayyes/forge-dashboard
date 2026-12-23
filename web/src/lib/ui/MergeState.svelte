@@ -17,11 +17,12 @@ text for a screen reader. mergeParts() says what to draw.
 {#snippet pill()}{#if merge.pill}<span
       class={`merge-pill ${merge.pill.status}`}
       data-claim={merge.pill.earlier ? "carried_over" : undefined}
-      title={merge.pill.earlier || undefined}
+      title={merge.pill.earlier ||
+        (merge.pill.status === "behind" ? merge.pill.label : undefined)}
     >
-      <span class="dot"></span>{merge.pill.label}{#if merge.pill.earlier}<span
-          class="sr-only"
-        >
+      <span class="dot"></span><span class="merge-label">
+        {merge.pill.label}
+      </span>{#if merge.pill.earlier}<span class="sr-only">
           {` ${merge.pill.earlier}`}
         </span>{/if}
     </span>{/if}{/snippet}
@@ -138,13 +139,19 @@ text for a screen reader. mergeParts() says what to draw.
     max-width: 100%;
   }
 
-  /* At 200% text on a phone the pair is wider than the card: the label
-     wraps and the button keeps its width. */
+  /* A long base branch name makes the pair wider than the card: the label
+     gives up its tail with an ellipsis (the full words are the title and the
+     hidden text) and the button keeps its width (#8383). */
   :global(.behind-widget .merge-pill) {
     background: transparent;
     min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  }
+
+  :global(.merge-pill .merge-label) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   :global(.row-action.behind-update) {

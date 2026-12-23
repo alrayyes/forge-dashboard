@@ -188,7 +188,7 @@ test('a stopped auto-merge is the merge-state chip, its reason as text', () => {
 
   expect(markup(flags)).toBe(
     '<div class="status-flags"><span class="merge-state">' +
-      '<span class="merge-pill stopped"><span class="dot"></span>Stopped</span>' +
+      '<span class="merge-pill stopped"><span class="dot"></span><span class="merge-label">Stopped</span></span>' +
       '<span class="merge-where" id="stopped-why">The forge turned it off.</span>' +
       '</span></div>',
   );
@@ -214,7 +214,7 @@ test('a behind pull request is the Behind chip, its words hidden', () => {
 
   expect(markup(flags)).toBe(
     '<div class="status-flags">' +
-      '<span class="merge-pill behind"><span class="dot"></span>Behind main</span>' +
+      '<span class="merge-pill behind" title="Behind main"><span class="dot"></span><span class="merge-label">Behind main</span></span>' +
       '<span class="sr-only" id="behind-why">' +
       'Behind main. Bring it up to date to unlock Merge.</span></div>',
   );
