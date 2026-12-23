@@ -279,6 +279,28 @@ describe('touchTip', () => {
     expect(docListeners.get('keydown')?.length).toBe(0);
   });
 
+  test('taking one tip down twice does not unbind for the others', () => {
+    const a = mount();
+    const b = mount();
+    a.destroy();
+    a.destroy();
+    for (const type of ['pointerdown', 'scroll', 'keydown']) {
+      expect(docListeners.get(type)?.length).toBe(1);
+    }
+    b.destroy();
+    for (const type of ['pointerdown', 'scroll', 'keydown']) {
+      expect(docListeners.get(type)?.length).toBe(0);
+    }
+  });
+
+  test('a tip from before the reset does not release a newer one', () => {
+    const old = mount();
+    resetTouchTips();
+    mount();
+    old.destroy();
+    expect(docListeners.get('pointerdown')?.length).toBe(1);
+  });
+
   test('a tip made after the last one went binds again', () => {
     mount().destroy();
     mount();

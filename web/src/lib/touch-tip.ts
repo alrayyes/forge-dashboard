@@ -68,6 +68,8 @@ let unbindDoc: (() => void) | null = null;
 // How many live touchTips share the document listeners. The last one to be
 // cleaned up takes them off, so unmounting a page leaves nothing on document.
 let users = 0;
+// Bumped by the reset, so a tip from before it can't release a newer count.
+let epoch = 0;
 
 function bindDocument(): void {
   if (typeof document === 'undefined') return;
@@ -106,6 +108,7 @@ export function resetTouchTips(): void {
   unbindDoc = null;
   boundDoc = null;
   users = 0;
+  epoch += 1;
 }
 
 function releaseDocument(): void {
@@ -123,6 +126,7 @@ export function touchTip(
 ): () => void {
   bindDocument();
   users += 1;
+  const born = epoch;
   let released = false;
   let pressed = false;
   const close = () => {
@@ -164,7 +168,7 @@ export function touchTip(
     if (open?.host === host) close();
     if (released) return;
     released = true;
-    releaseDocument();
+    if (born === epoch) releaseDocument();
   };
 }
 
