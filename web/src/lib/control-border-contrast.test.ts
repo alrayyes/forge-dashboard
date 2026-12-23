@@ -101,6 +101,20 @@ describe('--control-border', () => {
     expect(darkAttr.get('--control-border')).toBe('#5f6d82');
   });
 
+  // A dashed choice (#8336) is dimmed to --ink-3, so the words need 4.5:1.
+  for (const [name, theme] of themes) {
+    test(`--ink-3 reads at 4.5:1 on --surface in the ${name} theme`, () => {
+      const ink = theme.get('--ink-3');
+      const surface = theme.get('--surface');
+      if (!ink || !surface) throw new Error('token missing');
+      expect(ratio(ink, surface)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  test('a dashed Show drafts toggle draws from the token, not --border-strong', () => {
+    expect(usesToken(css, '.drafts-toggle')).toBe(true);
+  });
+
   test('--border-strong stays a divider colour', () => {
     expect(light.get('--border-strong')).toBe('#c3ccd6');
     expect(darkAttr.get('--border-strong')).toBe('#2e3947');

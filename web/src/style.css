@@ -2453,6 +2453,7 @@ select.col-filter {
 }
 .label-filter-clear:disabled {
   color: var(--ink-3);
+  border-color: var(--control-border);
   cursor: default;
 }
 
@@ -2528,6 +2529,7 @@ select.col-filter {
 }
 .clear-filters:disabled {
   color: var(--ink-3);
+  border-color: var(--control-border);
   cursor: default;
 }
 
@@ -5393,6 +5395,33 @@ button.pipeline-check-link:disabled {
   color: var(--ink-3);
   border-style: dashed;
 }
+/* The reason shows as text on hover and focus, not only as the title tooltip
+   (#8336). It floats under the choice, so the bar does not change height. */
+.drafts-toggle[data-no-match="true"],
+.filter-pill[data-no-match="true"] {
+  position: relative;
+}
+.drafts-toggle[data-no-match="true"]:is(:hover, :focus-visible)::before,
+.filter-pill[data-no-match="true"]:is(:hover, :focus-visible)::before {
+  /* The empty alt text keeps the sentence out of the button's name; the
+     aria-describedby already says it. */
+  content: "Nothing matches with the other filters" / "";
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 14rem;
+  padding: 4px 8px;
+  font-size: var(--filter-font);
+  line-height: 1.3;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--filter-radius-field);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
 .filter-pill[data-no-match="true"][aria-disabled="true"] {
   cursor: not-allowed;
 }
@@ -5404,15 +5433,16 @@ button.pipeline-check-link:disabled {
   color: var(--ink-2);
 }
 /* The Show drafts toggle (#791): quieter than the quick pills, since it is a
-   separate on/off choice rather than one of their exclusive set. Dashed
-   when off, solid accent outline when on, and the label says which. */
+   separate on/off choice rather than one of their exclusive set. Solid when
+   off like an unselected pill, solid accent outline when on, and the label
+   says which. Dashed is for "nothing matches" alone (#8336). */
 .drafts-toggle {
   box-sizing: border-box;
   min-height: var(--filter-h);
   font-family: inherit;
   font-size: var(--filter-font);
   padding: 0 12px;
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--filter-radius-pill);
   background: transparent;
   color: var(--ink-2);
@@ -5772,7 +5802,8 @@ button.pipeline-check-link:disabled {
     color: var(--ink);
   }
   .filter-sheet-clear:disabled {
-    opacity: 0.5;
+    color: var(--ink-3);
+    border-color: var(--control-border);
     cursor: default;
   }
   .filter-sheet-show {
