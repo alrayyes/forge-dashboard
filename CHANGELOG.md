@@ -1,5 +1,14 @@
 # Changelog
 
+## [23.19.0](https://github.com/alrayyes/forge-dashboard/compare/v23.18.0...v23.19.0) (2026-12-23)
+
+
+### Features
+
+* **api:** say how many commits a deployed environment is behind ([#8303](https://github.com/alrayyes/forge-dashboard/issues/8303)) ([a0cd230](https://github.com/alrayyes/forge-dashboard/commit/a0cd230b391c293acbd2e66a6eae1ba24b9f9d86))
+* notify the owner when their review is requested ([#8304](https://github.com/alrayyes/forge-dashboard/issues/8304)) ([27a39ab](https://github.com/alrayyes/forge-dashboard/commit/27a39ab4a5ea1828da0d018232cdf3e6f42cb17a))
+* **web:** one label column and no repeated All count in the filter panel ([#8301](https://github.com/alrayyes/forge-dashboard/issues/8301)) ([87a7e2b](https://github.com/alrayyes/forge-dashboard/commit/87a7e2b4d3052f03fa89d180b3b55951a737f39f))
+
 ## [23.18.0](https://github.com/alrayyes/forge-dashboard/compare/v23.17.0...v23.18.0) (2026-12-22)
 
 
