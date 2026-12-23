@@ -440,7 +440,7 @@
       {/if}
       <button
         type="button"
-        class="adv-close"
+        class="adv-close dialog-close"
         aria-label="Close"
         onclick={() => dialog.close()}
       >
@@ -1129,22 +1129,10 @@
     font-size: 0.8125rem;
     cursor: pointer;
   }
-  .adv-close,
   .adv-ghost,
   .adv-back,
   .adv-row {
     cursor: pointer;
-  }
-  .adv-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--control-border);
-    background: var(--surface-sunken);
-    color: var(--ink-2);
   }
   .adv-ghost {
     display: inline-flex;
@@ -1159,7 +1147,6 @@
     font-size: 0.8125rem;
     text-decoration: none;
   }
-  .adv-close:focus-visible,
   .adv-ghost:focus-visible,
   .adv-back:focus-visible,
   .adv-row:focus-visible,
@@ -1395,12 +1382,8 @@
     }
     .adv-row,
     .adv-ghost,
-    .adv-back,
-    .adv-close {
+    .adv-back {
       min-height: 44px;
-    }
-    .adv-close {
-      width: 44px;
     }
     /* The title and the X share the first row; Open on GitHub, when there is
        one, takes the row under them. The grid places the controls without

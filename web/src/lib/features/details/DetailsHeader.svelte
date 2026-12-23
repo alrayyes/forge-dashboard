@@ -162,7 +162,7 @@
     {/if}
     <button
       type="button"
-      class="details-close"
+      class="details-close dialog-close"
       aria-label="Close details"
       onclick={onClose}
     >
@@ -291,26 +291,6 @@
     background: var(--avatar-backing);
     object-fit: cover;
   }
-  .details-close {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface-sunken);
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-  .details-close:hover {
-    color: var(--ink);
-  }
-  .details-close:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
   .details-attributes {
     margin-top: 8px;
   }
@@ -337,10 +317,6 @@
     white-space: nowrap;
   }
   @media (width <= 760px) {
-    .details-close {
-      width: 44px;
-      height: 44px;
-    }
     .ref-link {
       min-height: 44px;
       min-width: 44px;

@@ -126,18 +126,21 @@
         <span class="ae-kind">{kind}</span>
         <button
           type="button"
-          class="ae-close"
+          class="ae-close dialog-close"
           aria-label="Close"
           onclick={() => dialog.close()}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="m4 4 8 8M12 4l-8 8"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M18 6 6 18" /><path d="M6 6l12 12" />
           </svg>
         </button>
       </div>
@@ -267,20 +270,13 @@
     color: var(--ink-2);
     background: var(--surface-2, transparent);
   }
-  .ae-close {
-    min-width: 44px;
-    min-height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: transparent;
-    color: inherit;
-  }
   h2 {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     margin: 0.4rem 0 0.2rem;
-    font-size: 1.15rem;
+    font-size: 1rem;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
   h3 {

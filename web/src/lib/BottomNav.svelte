@@ -309,7 +309,7 @@
   <div class="more-head">
     <h2 id="more-sheet-title">More</h2>
     <button
-      class="more-close"
+      class="more-close dialog-close"
       type="button"
       aria-label="Close"
       onclick={() => sheet?.close()}
