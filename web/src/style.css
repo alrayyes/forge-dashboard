@@ -2237,17 +2237,6 @@ select.group-select,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding-right: 22px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    calc(100% - 13px) 55%,
-    calc(100% - 8px) 55%;
-  background-size:
-    5px 5px,
-    5px 5px;
-  background-repeat: no-repeat;
 }
 /* The button is a plain child of its host, not a flex item, so the bar's
    \`.col-filter { width: auto }\` would size it to its text and a long pick

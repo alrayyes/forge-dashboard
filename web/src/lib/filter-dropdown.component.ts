@@ -32,6 +32,11 @@ const PLACES = [
     wrap: (h: string) => `<div class="filter-bar">${h}</div>`,
   },
   {
+    name: 'the filter bar on a tablet',
+    width: 768,
+    wrap: (h: string) => `<div class="filter-bar">${h}</div>`,
+  },
+  {
     name: 'the card header',
     width: 1280,
     wrap: (h: string) =>
@@ -46,7 +51,10 @@ const PLACES = [
 ] as const;
 
 let host: HTMLElement;
-afterEach(() => host?.remove());
+afterEach(() => {
+  host?.remove();
+  document.documentElement.removeAttribute('data-theme');
+});
 
 async function mount(place: (typeof PLACES)[number]) {
   await page.viewport(place.width, 900);
@@ -88,6 +96,9 @@ describe.each(PLACES)('in $name', (place) => {
     await mount(place);
     const first = look(box(DROPDOWNS[0].name));
     expect(first.backgroundImage).toContain('linear-gradient');
+    // The room the drawn chevron sits in, so text never runs under it.
+    expect(first.paddingRight).toBe('22px');
+    expect(first.paddingLeft).toBe('8px');
     for (const d of DROPDOWNS.slice(1)) {
       expect(look(box(d.name)), d.name).toEqual(first);
     }
@@ -102,11 +113,15 @@ describe.each(PLACES)('in $name', (place) => {
     expect(heights[0]).toBe(place.width <= 760 ? 44 : 32);
   });
 
-  test('axe finds nothing on them', async () => {
-    await mount(place);
-    const r = await axe.run(host, {
-      runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'],
-    });
-    expect(r.violations.map((v) => v.id)).toEqual([]);
-  });
+  test.each(['light', 'dark'])(
+    'axe finds nothing on them in the %s theme',
+    async (theme) => {
+      document.documentElement.dataset.theme = theme;
+      await mount(place);
+      const r = await axe.run(host, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'],
+      });
+      expect(r.violations.map((v) => v.id)).toEqual([]);
+    },
+  );
 });
