@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { dialogAxe } from './dialog-axe';
 import LiveDetails from './LiveDetails.svelte';
 
@@ -65,7 +65,7 @@ async function openDetails(width = 1280) {
 
 afterEach(() => {
   checks.reset();
-  document.body.replaceChildren();
+  cleanup();
 });
 
 test('a gauge in the dialog is a row of a named chart, like Insights', async () => {

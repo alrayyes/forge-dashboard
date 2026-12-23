@@ -25,7 +25,10 @@
       // A row's background eases over 120ms (#7422); axe would read a colour
       // part-way between the two themes.
       await Promise.all(
-        document.getAnimations().map((a) => a.finished.catch(() => {})),
+        document
+          .getAnimations()
+          .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+          .map((a) => a.finished.catch(() => {})),
       );
       const { violations } = await axe.run(el);
       await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);

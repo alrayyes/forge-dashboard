@@ -167,7 +167,12 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
         // a colour part-way between the two schemes.
         await page.evaluate(() =>
           Promise.all(
-            document.getAnimations().map((a) => a.finished.catch(() => {})),
+            document
+              .getAnimations()
+              .filter((a) =>
+                Number.isFinite(a.effect?.getComputedTiming().endTime),
+              )
+              .map((a) => a.finished.catch(() => {})),
           ),
         );
         const found = await new AxeBuilder({ page })
