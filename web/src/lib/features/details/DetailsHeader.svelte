@@ -1,7 +1,7 @@
 <script lang="ts">
   // The details dialog's header (#5182): the forge, the repository and the
-  // number as one link to the forge (#7277), the title, the status the row
-  // drew, who opened it, and Close. The dialog hands over what it worked out
+  // number as plain text, the title, the status the row drew, who opened it,
+  // one "Open on <forge>" button to the item on the forge (#8250), and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
@@ -69,27 +69,7 @@
           <ForgeMark forge={target.forge} size={14} alone />{forgeLabel}
         </span>
       </p>
-      <!-- One link to the item on the forge (#7277), so the footer needs no
-      "Open on <forge>" button. The pill above stays outside it. An address
-      that is not a web address leaves the reference as plain text. -->
-      <p class="details-reference mono">
-        {#if /^https?:\/\//i.test(target.url)}
-          <a
-            class="ref-link"
-            href={target.url}
-            data-forge-link
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {target.repo}
-            {refText}<ExternalLinkIcon /><span class="visually-hidden">
-              {" (opens in a new tab)"}
-            </span>
-          </a>
-        {:else}
-          {target.repo} {refText}
-        {/if}
-      </p>
+      <p class="details-reference mono">{target.repo} {refText}</p>
     </div>
     <h2 class="details-title">
       {#each titleSegments(title) as seg}{#if seg.code}<code class="title-code">
@@ -156,6 +136,24 @@
       ></div>
     {/if}
   </div>
+  <!-- The one link to the item on the forge (#7205, #8250), so the footer needs
+  no "Open on <forge>" button. An address that is not a web address draws
+  none. On a phone it sits under the title; the grid places it. -->
+  {#if /^https?:\/\//i.test(target.url)}
+    <a
+      class="open-on-forge"
+      href={target.url}
+      data-forge-link
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <ForgeMark forge={target.forge} size={16} alone />
+      <span>Open on {forgeLabel}</span>
+      <ExternalLinkIcon /><span class="visually-hidden">
+        {" (opens in a new tab)"}
+      </span>
+    </a>
+  {/if}
   <div class="details-buttons">
     {#if actionsMenu.length > 0}
       <ActionsMenuButton groups={actionsMenu} />
@@ -184,22 +182,56 @@
 </div>
 
 <style>
-  .details-buttons {
-    flex: none;
-    display: flex;
-    gap: 8px;
-  }
+  /* The heading's parts, the button to the forge and ⋯ with Close share one
+     grid: the button is beside Close on a desktop and under the title on a
+     phone (#8250), and it is one element in the DOM either way. */
   .details-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: start;
     padding: 18px 18px 14px;
     border-bottom: 1px solid var(--border);
     flex: none;
   }
   .details-heading {
+    display: contents;
+  }
+  .details-heading > * {
+    grid-column: 1;
     min-width: 0;
+    padding-inline-end: 12px;
+  }
+  .details-buttons {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    gap: 8px;
+  }
+  .open-on-forge {
+    grid-column: 2;
+    grid-row: 1;
+    margin-inline-end: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .open-on-forge:hover {
+    border-color: var(--ink-2);
+  }
+  .open-on-forge:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   .details-ref {
     display: flex;
@@ -294,20 +326,6 @@
   .details-attributes {
     margin-top: 8px;
   }
-  .ref-link {
-    color: var(--accent);
-    overflow-wrap: anywhere;
-  }
-  /* The header links are small text where colour alone would be the cue. */
-  .ref-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 24px;
-    min-width: 24px;
-    max-width: 100%;
-    text-decoration: underline;
-  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -316,10 +334,90 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* On a phone the button sits under the title, a full 44px tall, and the
+     grid rows hold the order: reference, title, button, status. */
   @media (width <= 760px) {
-    .ref-link {
+    .details-header {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .details-refs {
+      grid-row: 1;
+    }
+    .details-title {
+      grid-row: 2;
+    }
+    .details-meta {
+      grid-column: 1 / -1;
+      grid-row: 4;
+    }
+    .details-attributes {
+      grid-column: 1 / -1;
+      grid-row: 5;
+    }
+    .details-buttons {
+      grid-column: 2;
+    }
+    .open-on-forge {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      justify-self: start;
+      max-width: 100%;
       min-height: 44px;
-      min-width: 44px;
+      height: auto;
+      margin: 10px 0 0;
+    }
+  }
+  /* A short window on a phone cannot spare a row for the button: it goes
+     beside Close, which is 44px tall there, so the header costs nothing more. */
+  @media (max-height: 500px) and (width <= 760px) {
+    .details-header {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .details-buttons {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+    .open-on-forge {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: auto;
+      margin: 0 8px 0 0;
+    }
+  }
+  /* Too narrow to share the row with the title and its label: only the
+     icons show, and the label stays as its accessible name. */
+  @media (max-height: 500px) and (width <= 560px) {
+    .details-header {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .details-buttons {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+    .details-refs {
+      padding-inline-end: 40px;
+    }
+    .open-on-forge {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: end;
+      min-width: 36px;
+      min-height: 44px;
+      padding-inline: 0;
+      justify-content: center;
+      margin: 0 4px 0 0;
+    }
+    .open-on-forge > span:not(.visually-hidden) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   @media (max-height: 500px) {
@@ -337,19 +435,6 @@
     }
     .details-refs p {
       margin: 0;
-    }
-  }
-  /* The same short window on a phone: the link keeps its 44px target but
-     lends 10px above and below to the layout, over the header's padding and
-     the title's line, so the row costs what a plain line costs. Positioned,
-     it paints over the title and takes the taps there. */
-  @media (max-height: 500px) and (width <= 760px) {
-    .details-refs {
-      margin-bottom: 2px;
-    }
-    .details-refs .ref-link {
-      position: relative;
-      margin-block: -10px;
     }
   }
 </style>
