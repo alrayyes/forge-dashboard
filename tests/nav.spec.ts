@@ -104,6 +104,9 @@ async function serveEveryPage(page: Page) {
 }
 
 test.describe('persistent top nav', () => {
+  // The Milestones icon waits for 1440px, where the header has room (#8259).
+  test.use({ viewport: { width: 1440, height: 900 } });
+
   for (const { path, label } of NAV_PAGES) {
     test(`on ${path}, every nav icon is present and ${label} is marked current`, async ({
       page,

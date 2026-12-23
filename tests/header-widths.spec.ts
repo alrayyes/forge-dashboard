@@ -127,6 +127,23 @@ for (const [width, shown] of [
   });
 }
 
+// The Milestones icon waits for 1440px: the header is full up to there, and
+// at 1280px the labels make it wrap (#8259). A phone uses the More sheet.
+for (const [width, shown] of [
+  [1439, false],
+  [1440, true],
+] as const) {
+  test(`at ${width}px the Milestones icon is ${shown ? 'shown' : 'left out'}`, async ({
+    page,
+  }) => {
+    await open(page, width);
+
+    await expect(page.locator('.app-nav .milestones-link')).toBeVisible({
+      visible: shown,
+    });
+  });
+}
+
 // Up to 760px the tab bar carries the navigation (#6170), so the header holds
 // only the mark.
 for (const width of [421, 430, 600, 760]) {
@@ -205,7 +222,11 @@ for (const scheme of ['light', 'dark'] as const) {
 // https://github.com/alrayyes/forge-dashboard/issues/6134
 const sizes = (page: Page) =>
   page.evaluate(() => {
-    const all = (selector: string) => [...document.querySelectorAll(selector)];
+    // What is drawn: an icon that waits for a wider header has no box here.
+    const all = (selector: string) =>
+      [...document.querySelectorAll(selector)].filter(
+        (e) => e.getBoundingClientRect().width > 0,
+      );
     const size = (e: Element) => {
       const { width, height } = e.getBoundingClientRect();
       return { width: Math.round(width), height: Math.round(height) };

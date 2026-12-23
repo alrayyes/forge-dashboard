@@ -775,6 +775,16 @@ header,
   }
 }
 
+/* The Milestones icon is one more in a header that is full from 768px up to
+   the labelled header at 1280px, where the nav wraps to a second row. It waits
+   for 1440px, where the labels have room. A phone has the page in the More
+   sheet (#8259). */
+@media (width < 1440px) {
+  .app-nav .milestones-link {
+    display: none;
+  }
+}
+
 /* A wide screen is read from further off, so the numbers and icons grow
    (#6134). The pill's height follows its text once that outgrows 24px, so
    large text is not cut off. */

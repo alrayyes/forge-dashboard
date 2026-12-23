@@ -1,8 +1,8 @@
 # Read the Milestones page
 
 **Milestones** lists every milestone of the repositories you track, on GitHub
-and Forgejo, in one place. Press the flag icon in the header, or find it under
-More on a phone.
+and Forgejo, in one place. Press the flag icon in the header on a screen 1440px
+wide or more, or find it under More on a phone.
 
 The page shows the open milestones, the soonest due first, 25 to a page. The count
 under the title follows your filters.

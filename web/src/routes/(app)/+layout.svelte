@@ -700,7 +700,7 @@
             </a>
           {/if}
           <a
-            class="theme-toggle"
+            class="theme-toggle milestones-link"
             href="/milestones.html"
             aria-label="Milestones"
             title="Milestones"
