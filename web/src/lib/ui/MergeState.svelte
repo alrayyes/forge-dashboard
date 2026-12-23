@@ -164,12 +164,20 @@ text for a screen reader. mergeParts() says what to draw.
 
   /* A faint wash of its own colour (#8251), kept while the button is locked:
      the capsule is the Behind chip's, so there is no fill to darken. */
-  :global(.row-action.behind-update:hover) {
+  :global(
+    .row-action.behind-update:not(
+        .row-action-locked .row-action:not([aria-disabled])
+      ):hover
+  ) {
     background: color-mix(in srgb, var(--warning) 6%, transparent);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    :global(.row-action.behind-update) {
+    :global(
+      .row-action.behind-update:not(
+          .row-action-locked .row-action:not([aria-disabled])
+        ):hover
+    ) {
       transition: background-color 120ms ease-out;
     }
   }

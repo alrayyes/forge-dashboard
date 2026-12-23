@@ -288,8 +288,9 @@ don't change.
   fill to darken.
 - A CI pill that works as a button gets an underline, as a link pill does, and
   changes no colour.
-- Every change fades in 120 ms, ease-out, and is instant under
-  `prefers-reduced-motion: reduce`.
+- A hover fades in over 120 ms, ease-out. Letting go is instant, so a state
+  change under a resting pointer never shows a half-faded colour. Under
+  `prefers-reduced-motion: reduce` the hover is instant too.
 - A control that is switched off or locked, the confirm and cancel step, and
   the Auto-merge and Auto-update switches (which keep their own wash) don't
   take these.

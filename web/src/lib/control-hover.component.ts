@@ -221,11 +221,32 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
   });
 });
 
-test('every change fades over 120ms ease-out', async () => {
-  await mount(
-    1280,
-    `${FILLED}${BULK}<div class="filter-pills"><button class="filter-pill" id="selected" aria-pressed="true">All</button></div>`,
-  );
+test('a Retry beside the Behind chip is a filled action and darkens like one', async () => {
+  for (const theme of ['light', 'dark']) {
+    document.documentElement.dataset.theme = theme;
+    await mount(
+      1280,
+      '<main><span class="merge-state behind-widget"><span class="row-action-locked"><button class="row-action behind-update" id="retry">Retry</button></span></span></main>',
+    );
+    const b = el('#retry');
+    await userEvent.hover(b);
+    await wait();
+    expect(
+      same(bg(b), 'color-mix(in srgb, var(--accent) 82%, var(--ink))'),
+      theme,
+    ).toBe(true);
+    expect(contrast(fg(b), bg(b)), theme).toBeGreaterThanOrEqual(4.5);
+    const r = await axe.run(host, { runOnly: ['wcag2aa'] });
+    expect(
+      r.violations.map((v) => v.id),
+      theme,
+    ).toEqual([]);
+    await userEvent.unhover(b);
+  }
+});
+
+test('a hover fades in over 120ms ease-out', async () => {
+  await mount(1280, `${FILLED}${BULK}`);
   await render(MergeState, { props: BEHIND, target: host });
   for (const sel of [
     '#merge',
@@ -233,9 +254,9 @@ test('every change fades over 120ms ease-out', async () => {
     '.update-all-button',
     '.rerun-all-button',
     '.rebase-all-button',
-    '#selected',
     '.behind-update',
   ]) {
+    await userEvent.hover(el(sel));
     const s = getComputedStyle(el(sel));
     expect(
       s.transitionDuration.split(', ').every((d) => d === '0.12s'),
@@ -245,7 +266,26 @@ test('every change fades over 120ms ease-out', async () => {
       s.transitionTimingFunction.split(', ').every((f) => f === 'ease-out'),
       sel,
     ).toBe(true);
+    await userEvent.unhover(el(sel));
   }
+});
+
+test('a state change under a resting pointer snaps, so a scan never sees a half-faded colour', async () => {
+  await mount(
+    1280,
+    `${FILLED}${PILLS}<button class="filter-pill" id="plain" aria-pressed="false">Failing</button>`,
+  );
+  const pill = el('#selected');
+  await userEvent.hover(pill);
+  expect(getComputedStyle(pill).transitionDuration).toBe('0s');
+  pill.setAttribute('aria-pressed', 'false');
+  expect(getComputedStyle(pill).backgroundColor).toBe(
+    getComputedStyle(el('#plain')).backgroundColor,
+  );
+  const merge = el('#merge');
+  await userEvent.hover(merge);
+  merge.setAttribute('aria-disabled', 'true');
+  expect(getComputedStyle(merge).transitionDuration).toBe('0s');
 });
 
 test('with reduced motion the change is instant', async () => {
