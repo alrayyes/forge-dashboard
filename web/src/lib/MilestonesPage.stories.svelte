@@ -12,7 +12,8 @@
     parameters: { layout: "fullscreen" },
   });
 
-  const LIST_URL = /\/api\/v1\/milestones\?/;
+  // The list is asked for with no state; a query would not match.
+  const LIST_URL = /\/api\/v1\/milestones$/;
 
   // Dates move with the day the story runs, so overdue stays overdue.
   const day = (offset: number) => {

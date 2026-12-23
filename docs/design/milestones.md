@@ -10,7 +10,8 @@ phone. A phone lists it in the More sheet, above Insights.
 
 ## Where the data comes from
 
-One read, `GET /api/v1/milestones?state=all`, answers with every milestone of
+One read, `GET /api/v1/milestones`, sent with no state (the API returns open
+and closed when state is empty), answers with every milestone of
 every tracked repository, the forges it could and couldn't read, and `filling`
 while the server is still reading. The server emits facts: a state, a due date
 and the open and closed counts. The page decides what is overdue or done, and
