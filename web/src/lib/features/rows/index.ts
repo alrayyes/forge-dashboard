@@ -43,7 +43,6 @@ export {
   ALL_FIELDS,
   type RowFields,
   rowFields,
-  showForgePill,
 } from './row-fields.js';
 export { holderNote } from './row-values.js';
 export { createRowWaits } from './row-waits.js';

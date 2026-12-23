@@ -56,7 +56,6 @@
   import ForgeBadge from "./ui/ForgeBadge.svelte";
   import ForgeMark from "./ForgeMark.svelte";
   import { forgeLabelOf } from "./forges";
-  import { showForgePill } from "./features/rows";
 
   type ServerEvent = Schema<"ServerEvent">;
 
@@ -468,16 +467,6 @@
   }
 
   const groups = $derived(dayGroups(events, zone));
-  // The forge's mark, while the events that name a repository come from more
-  // than one forge: with one, it says nothing (#5857).
-  const manyForges = $derived(
-    showForgePill(
-      events.flatMap((e) => {
-        const forge = targetOf(e).forge;
-        return forge && e.attrs?.repo ? [{ forge }] : [];
-      }),
-    ),
-  );
   const showBy = $derived(events.some((e) => byOf(e).text !== ""));
   const footer = $derived(footerRange(events, now, zone));
   const oldestKept = $derived(
@@ -1102,7 +1091,7 @@
 {/snippet}
 
 {#snippet targetCell(e: ServerEvent, target: ReturnType<typeof targetOf>)}
-  {#if target.forge && e.attrs?.repo && manyForges}
+  {#if target.forge && e.attrs?.repo}
     <!-- The forge's mark leads the name; its word is hidden text. A forge
       with no drawing keeps its badge, in the same place. -->
     <span class="target-mark">

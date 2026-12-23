@@ -38,13 +38,13 @@ Clicking it opens the pull request.
 
 ## Fields the filters have settled
 
-A row leaves out a field the filters have already made the same on every row.
-This holds on Pull requests, Issues and a group's heading. Releases and Bots
-follow it, except that a Bots row always has its forge mark, because the mark
-says where a merge goes. The Audit log follows it too.
+A row leaves out a field the filters have already made the same on every row,
+except the forge mark. This holds on Pull requests, Issues and a group's heading,
+and Releases and Bots follow it.
 
-- **Forge mark:** shown while the rows in the list come from more than one forge.
-  With one forge in the rows, or the Forge filter on one, the rows have no mark.
+- **Forge mark:** always shown, on Pull requests, Issues, Releases, Bots and the
+  Audit log, as on Main branches. It is the row's one forge cue, so a filter that
+  leaves one forge doesn't take it away.
 - **Repository name:** left off when the repo filter has exactly one repo ticked,
   and when the list is grouped by repo. The logo goes too, except on a pull
   request row with one repo ticked.
