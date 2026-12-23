@@ -9,7 +9,7 @@
   // the bar while something waits, or while it is the page; otherwise Issues
   // keeps the slot and Releases is the first row of the sheet (#7380, #8066).
   // More opens a modal sheet with Releases or Issues (whichever is off the
-  // bar), Insights, Help (#6852), Settings and Sign out last.
+  // bar), Milestones, Insights, Help (#6852), Settings and Sign out last.
   let {
     branches,
     pulls,
@@ -60,6 +60,7 @@
   // The pages the sheet holds: More is the tab for them.
   const inSheet = $derived(
     (issuesInSheet && isCurrent("/issues")) ||
+      isCurrent("/milestones") ||
       isCurrent("/insights") ||
       isCurrent("/audit-log") ||
       isCurrent("/settings"),
@@ -114,6 +115,7 @@
   const sheetOpening = $derived(
     (issuesInSheet && isOpening("/issues")) ||
       (releasesInSheet && isOpening("/releases")) ||
+      isOpening("/milestones") ||
       isOpening("/insights") ||
       isOpening("/audit-log") ||
       isOpening("/help") ||
@@ -386,6 +388,32 @@
         </a>
       </li>
     {/if}
+    <li>
+      <a
+        class="more-row"
+        href="/milestones.html"
+        aria-current={isCurrent("/milestones") ? "page" : undefined}
+        aria-busy={isOpening("/milestones") || undefined}
+        onclick={follow}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"
+          /><path d="M4 22v-7" />
+        </svg>
+        <span class="more-word">Milestones</span>
+      </a>
+    </li>
     <li>
       <a
         class="more-row"

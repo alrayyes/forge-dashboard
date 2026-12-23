@@ -701,6 +701,29 @@
           {/if}
           <a
             class="theme-toggle"
+            href="/milestones.html"
+            aria-label="Milestones"
+            title="Milestones"
+            aria-current={isCurrentRoute("/milestones") ? "page" : undefined}
+            style="text-decoration:none;"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"
+              /><path d="M4 22v-7" />
+            </svg>
+          </a>
+          <a
+            class="theme-toggle"
             href="/insights.html"
             aria-label="Insights"
             title="Insights"
