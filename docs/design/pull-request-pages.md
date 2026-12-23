@@ -316,7 +316,8 @@ When the filters narrow a longer list to one row or none, the **Sort** and
 **Group** selects and the **Created** and **Updated** filters are not drawn,
 since there is nothing to reorder, group or tell apart. A **Created** or
 **Updated** value that is set stays drawn so you can undo it. Each option is
-offered only where it changes something over the rows in view: **Group by
+always drawn, and disabled with "(none)" and a reason where it would change
+nothing over the rows in view: **Group by
 repository** needs rows from two repositories, **Group by forge** rows from two
 forges, and **Sorted by Repository** two repositories. When no grouping qualifies,
 the **Group** select goes too. Your chosen sort and grouping are kept and apply
