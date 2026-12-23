@@ -564,7 +564,7 @@
     </div>
     <button
       type="button"
-      class="ms-close-x"
+      class="ms-close-x dialog-close"
       aria-label="Close"
       onclick={() => dialog.close()}
     >
@@ -837,8 +837,7 @@
   }
   .ms-due svg,
   .ms-read svg,
-  .ms-dates svg,
-  .ms-close-x svg {
+  .ms-dates svg {
     flex: none;
     width: 14px;
     height: 14px;
@@ -878,24 +877,6 @@
     height: 100%;
     background: var(--good);
     border-radius: 999px;
-  }
-  .ms-close-x {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--control-border);
-    background: var(--surface-sunken);
-    color: var(--ink-2);
-    flex: none;
-    cursor: pointer;
-  }
-  .ms-close-x svg {
-    width: 16px;
-    height: 16px;
-    stroke-width: 2;
   }
   .ms-body {
     padding: 0 0 8px;

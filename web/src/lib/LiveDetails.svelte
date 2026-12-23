@@ -83,7 +83,7 @@
     <div class="live-details-head">
       <h2 id="live-details-title-{uid}">Forge status</h2>
       <button
-        class="live-details-close"
+        class="live-details-close dialog-close"
         type="button"
         aria-label="Close"
         onclick={() => dialog.close()}
@@ -285,14 +285,6 @@
     align-items: center;
     justify-content: space-between;
   }
-  .live-details-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
   .live-details-forge {
     display: flex;
     flex-direction: column;
@@ -358,7 +350,11 @@
     background: transparent;
     color: var(--ink);
   }
-  .live-details-head h2,
+  .live-details-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
   .live-details-forge h3 {
     margin: 0;
     font-size: 0.9375rem;

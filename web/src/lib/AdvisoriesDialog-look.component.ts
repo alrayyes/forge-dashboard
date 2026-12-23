@@ -356,7 +356,8 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(box.height, sel).toBeGreaterThanOrEqual(min);
         expect(box.width, sel).toBeGreaterThan(0);
       }
-      expect(inDialog('.adv-close').getBoundingClientRect().width).toBe(min);
+      // The shared close X is 44px at every width.
+      expect(inDialog('.adv-close').getBoundingClientRect().width).toBe(44);
       await expect.element(page.getByTestId('advisory-back')).toHaveFocus();
       await userEvent.tab();
       expect(document.activeElement).toBe(inDialog('.adv-close'));

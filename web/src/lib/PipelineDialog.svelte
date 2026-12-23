@@ -1116,7 +1116,7 @@
     </div>
     <button
       type="button"
-      class="pipeline-dialog-close"
+      class="pipeline-dialog-close dialog-close"
       aria-label="Close pipeline checks"
       onclick={() => dialog.close()}
     >

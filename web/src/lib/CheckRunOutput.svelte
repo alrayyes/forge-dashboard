@@ -707,14 +707,12 @@
       <h2 class="run-wide-title">{name}</h2>
       <button
         type="button"
-        class="run-wide-x"
+        class="run-wide-x dialog-close"
         aria-label="Close log dialog"
         onclick={() => wideDialog?.close()}
       >
         <svg
           viewBox="0 0 24 24"
-          width="18"
-          height="18"
           aria-hidden="true"
           focusable="false"
           fill="none"

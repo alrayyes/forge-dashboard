@@ -1,0 +1,58 @@
+// The walk in dialog-contract.component.ts mounts the dialogs it can. This one
+// reads the source, so a dialog nobody mounted still has to follow the same
+// chrome (#8315): every <dialog> in the app has a heading and a close control,
+// and a panel's X is the shared .dialog-close, not a hand-rolled button.
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { Glob } from 'bun';
+
+const root = new URL('..', import.meta.url).pathname;
+const files = [...new Glob('**/*.svelte').scanSync(root)]
+  .filter((f) => !/\.(stories|test)\./.test(f))
+  .filter((f) => readFileSync(root + f, 'utf8').includes('<dialog'));
+
+// A confirm closes through its Cancel button, by design: no X, no backdrop.
+const confirms = new Set([
+  'lib/features/bulk-actions/ConfirmDialog.svelte',
+  'lib/features/bulk-actions/UpdateAllDialog.svelte',
+]);
+
+// A dialog that hands its header or body to another component is read with it.
+const parts: Record<string, string[]> = {
+  'lib/PullRequestDetailsDialog.svelte': [
+    'lib/features/details/DetailsHeader.svelte',
+  ],
+  'lib/features/bulk-actions/ConfirmDialog.svelte': [
+    'lib/features/bulk-actions/RebaseAllDialog.svelte',
+    'lib/features/bulk-actions/RerunAllDialog.svelte',
+  ],
+};
+
+test('the walk finds the dialogs this app ships', () => {
+  expect(files.length).toBeGreaterThanOrEqual(13);
+});
+
+for (const file of files) {
+  test(`${file} has a heading and the shared close control`, () => {
+    const src = [file, ...(parts[file] ?? [])]
+      .map((f) => readFileSync(root + f, 'utf8'))
+      .join('\n');
+    const markup = src
+      .replace(/<(style|script)[\s\S]*?<\/\1>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+    expect(markup, 'no h2 heading').toMatch(/<h2[\s>]/);
+    if (confirms.has(file)) {
+      expect(markup, 'a confirm needs Cancel').toMatch(/Cancel/);
+      expect(markup, 'a confirm has no X').not.toContain('dialog-close');
+      return;
+    }
+    const dialogs = markup.match(/<dialog[\s>]/g)?.length ?? 0;
+    const closes =
+      markup.match(/class="[^"]*\bdialog-close\b[^"]*"/g)?.length ?? 0;
+    expect(
+      closes,
+      'one shared close X for each <dialog>',
+    ).toBeGreaterThanOrEqual(dialogs);
+    expect(markup, 'close X drawn as a glyph').not.toContain('&times;');
+  });
+}

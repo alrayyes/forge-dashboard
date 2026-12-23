@@ -273,3 +273,26 @@ what the reader is looking at. `InfoButton` draws it, and nothing else may.
 - Its target is 24px, and 44px on a phone.
 
 A test fails if the mark appears in the web source outside the component.
+
+## Dialog chrome
+
+Every dialog is a native `<dialog>` opened with `showModal()`. Escape closes
+it, the page behind it is inert, and focus goes back to what opened it.
+
+- **Panels** (Security alerts, Milestone, Pipeline checks, Pull request
+  details, Audit event, Forge status, More, the log and image viewers, the
+  Filters sheets) put a close X in the top-right corner of the header. Give the
+  button the `dialog-close` class from `web/src/style.css`: a 44px square
+  at every width, a rounded corner of 8px, the control
+  border and a sunken surface, with a 16px stroke icon. Name it "Close", or
+  "Close" plus what it closes where the page has more than one. A panel closes
+  on the X, on Escape and on a click on the backdrop.
+- **Headings** are one `h2` at 1rem and weight 600, and name the dialog.
+- **Confirms** (Rebase all, Rerun failed checks, Update all) ask a question and
+  have no X. They close through Cancel or Escape, and a click outside does
+  nothing, so a stray click can't answer for you.
+
+`web/src/lib/dialog-contract.component.ts` opens the panels at 390px, 768px and
+1280px and checks the above. `web/src/lib/dialog-registry.test.ts` reads the
+source of every dialog, confirms and sheets included, so a new dialog that skips
+the shared close control fails it too.

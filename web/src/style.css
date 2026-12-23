@@ -4664,20 +4664,44 @@ button.bottom-nav-link {
   justify-content: space-between;
   padding: 0 4px 0 16px;
 }
+/* The close X every dialog draws in its header's top-right corner (#8315): a
+   44px target everywhere, one look. A dialog adds its own class only to place
+   it. */
+.dialog-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.dialog-close:hover {
+  color: var(--ink);
+}
+.dialog-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dialog-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .more-head h2 {
   margin: 0;
-  font-size: 0.9375rem;
-}
-.more-close {
-  min-width: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 600;
 }
 .more-list {
   list-style: none;
@@ -4719,8 +4743,7 @@ button.bottom-nav-link {
 .more-signout {
   color: var(--critical);
 }
-.more-row:focus-visible,
-.more-close:focus-visible {
+.more-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -4785,7 +4808,7 @@ button.bottom-nav-link {
 }
 .pipeline-dialog-title {
   margin: 0;
-  font-size: 0.96875rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 .pipeline-dialog-subtitle {
@@ -4808,26 +4831,6 @@ button.bottom-nav-link {
   margin: 8px 0 0;
   font-size: 0.78125rem;
   color: var(--ink-2);
-}
-.pipeline-dialog-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-sunken);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.pipeline-dialog-close:hover {
-  color: var(--ink);
-}
-.pipeline-dialog-close:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 .pipeline-dialog-body {
   padding: 16px 18px 20px;
@@ -5115,12 +5118,8 @@ button.pipeline-check-link:disabled {
   }
 }
 
-/* The phone floor (--tap): Close and the row links were 30px and 16px. */
+/* The phone floor (--tap): the row links were 16px. */
 @media (width <= 760px) {
-  .pipeline-dialog-close {
-    width: var(--tap);
-    height: var(--tap);
-  }
   .pipeline-check-link {
     display: inline-flex;
     align-items: center;
@@ -5207,22 +5206,6 @@ button.pipeline-check-link:disabled {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.run-wide-x {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-sunken);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.run-wide-x:hover {
-  color: var(--ink);
-}
 .run-wide-bar {
   justify-content: space-between;
   background: var(--surface-sunken);
@@ -5288,7 +5271,6 @@ button.pipeline-check-link:disabled {
   width: 14px;
   height: 14px;
 }
-.run-wide-x:focus-visible,
 .run-wide-btn:focus-visible,
 .run-expand:focus-visible {
   outline: 2px solid var(--accent);
@@ -5586,17 +5568,8 @@ button.pipeline-check-link:disabled {
   }
   .filter-sheet-head h2 {
     margin: 0;
-    font-size: 0.9375rem;
-  }
-  .filter-sheet-close {
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 1.375rem;
-    line-height: 1;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 600;
   }
   .filter-sheet-body {
     flex: 1 1 auto;

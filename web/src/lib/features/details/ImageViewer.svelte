@@ -80,10 +80,22 @@
     </a>
     <button
       type="button"
-      class="lightbox-close"
+      class="lightbox-close dialog-close"
+      aria-label="Close"
       onclick={() => dialogEl?.close()}
     >
-      Close
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M18 6 6 18" /><path d="M6 6l12 12" />
+      </svg>
     </button>
     <div class="lightbox-stage">
       <img
@@ -131,21 +143,9 @@
   }
   .lightbox-close {
     grid-area: close;
-    min-width: 48px;
-    min-height: 48px;
-    margin: 4px 12px 8px 0;
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    cursor: pointer;
+    align-self: center;
+    margin: 0 12px 0 0;
   }
-  .lightbox-close:hover {
-    background: var(--surface-2, var(--border));
-  }
-  .lightbox-close:focus-visible,
   .lightbox-original:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;

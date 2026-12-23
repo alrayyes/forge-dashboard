@@ -15,11 +15,22 @@
     <h2 id="filter-sheet-title">Filters</h2>
     <button
       type="button"
-      class="filter-sheet-close"
+      class="filter-sheet-close dialog-close"
       id="filter-sheet-close"
       aria-label="Close filters"
     >
-      &times;
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M18 6 6 18" /><path d="M6 6l12 12" />
+      </svg>
     </button>
   </div>
   <div class="filter-sheet-body" id="filter-sheet-body"></div>
