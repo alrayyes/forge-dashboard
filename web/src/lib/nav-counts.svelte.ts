@@ -80,23 +80,31 @@ let countedFrom: readonly CountedPullRequest[] = [];
 // What the rows read from their live jobs, by pullRequestKey.
 let liveFolds: ReadonlyMap<string, PullRequestFold> = new Map();
 
-// Open leaked secrets (#8044): the secret-alerts read is not in the snapshot,
-// so every page asks for it and says the count here. Kept apart from the
-// server's counts, so it is never stored as a hint for the next page.
-let leakedSecrets = 0;
+// Open leaked secrets (#8044, #8321): the snapshot carries the count on
+// Branches (nextNavCounts), so no page asks for it. The Branches page reads its
+// own list for the card and says that count here while it is open, so the key
+// and the card never disagree; null once the page is left.
+let pageLeaked: number | null = null;
 
-export function setLeakedSecrets(n: number) {
-  if (n === leakedSecrets) return;
-  leakedSecrets = n;
+export function setLeakedSecrets(n: number | null) {
+  if (n === pageLeaked) return;
+  pageLeaked = n;
   publish();
 }
 
 function publish() {
   const live = applyLiveCi(counted, countedFrom, liveFolds);
-  navCounts.value =
-    live && leakedSecrets > 0 && !sessionEnded
-      ? { ...live, branches: { ...live.branches, leakedSecrets } }
-      : live;
+  if (!live) {
+    navCounts.value = live;
+    return;
+  }
+  const leaked = pageLeaked ?? live.branches.leakedSecrets ?? 0;
+  const { leakedSecrets: _kept, ...rest } = live.branches;
+  navCounts.value = {
+    ...live,
+    branches:
+      leaked > 0 && !sessionEnded ? { ...rest, leakedSecrets: leaked } : rest,
+  };
 }
 
 // Every page is a full page load, so the counts start null on each one. The
@@ -175,7 +183,12 @@ let pageBranches: NavCount | null = null;
 export function setBranchNavCount(branches: NavCount | null) {
   pageBranches = branches;
   if (branches && counted && !sessionEnded) {
-    counted = { ...counted, branches };
+    // The page counts the rows; the key is the snapshot's.
+    const leaked = counted.branches.leakedSecrets;
+    counted = {
+      ...counted,
+      branches: leaked ? { ...branches, leakedSecrets: leaked } : branches,
+    };
     remember();
     publish();
   }

@@ -385,6 +385,7 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
       issues: { total: expect.any(Number) },
       release: checkedCount,
       dependency: checkedCount,
+      leakedSecrets: 0,
     });
   });
 

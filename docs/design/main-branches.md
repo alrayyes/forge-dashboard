@@ -140,6 +140,16 @@ answer and sends `needsYou`. It fetches nothing else, since no row holds an
 alert. A repository whose read is refused or not found has no alerts. Any other
 failed read keeps the last answer and is tried again after five minutes.
 
+The key on the Branches link in the navigation does not read that
+endpoint. The snapshot's `countsByKind.leakedSecrets` carries the number of open
+alerts as a fact, and the web draws the key from it on every page. Rendering a
+snapshot never waits on GitHub: the server holds the last count, reads the
+followed repositories in the background when a `secret_scanning_alert`
+delivery moves the revision (or after the fifteen minutes above), and
+republishes the board when the number changes. A resolved secret clears the key
+on the next snapshot, with no timer in the page. A forge without secret
+scanning counts 0. MCP never sees the count.
+
 Vulnerability reports follow the same shape through
 `GET /api/v1/vulnerability-reports`: session only, `no-store`, no MCP tool or SDK
 method, and the same `needsYou` event. The server lists each repository's

@@ -634,6 +634,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
+	counts.LeakedSecrets = deps.leaked.current(deps, snap.SecretAlertsRevision)
 	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{

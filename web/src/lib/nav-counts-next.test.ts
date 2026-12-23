@@ -28,6 +28,7 @@ const raw: ServerCounts = {
   issues: { total: 5 },
   release: count(1),
   dependency: count(2),
+  leakedSecrets: 0,
 };
 
 const known: NavCounts = {
@@ -59,6 +60,38 @@ describe('nextNavCounts', () => {
     const next = nextNavCounts(null, raw, true, [failedRow], null);
     expect(next?.branches.total).toBe(1);
     expect(next?.branches.failed).toBe(1);
+  });
+
+  // #8321: the key comes with the snapshot, so it appears and clears with it.
+  test('the snapshot leaked-secret count rides on Branches', () => {
+    const next = nextNavCounts(
+      null,
+      { ...raw, leakedSecrets: 2 },
+      true,
+      [],
+      null,
+    );
+    expect(next?.branches.leakedSecrets).toBe(2);
+  });
+
+  test('a snapshot with none leaves no key on Branches', () => {
+    const before = nextNavCounts(
+      null,
+      { ...raw, leakedSecrets: 2 },
+      true,
+      [],
+      null,
+    );
+    const next = nextNavCounts(before, raw, true, [], null);
+    expect(next?.branches.leakedSecrets).toBeUndefined();
+  });
+
+  test('the page count keeps the snapshot leaked-secret count', () => {
+    const next = nextNavCounts(null, { ...raw, leakedSecrets: 1 }, true, [], {
+      total: 7,
+      failed: 0,
+    });
+    expect(next?.branches).toEqual({ total: 7, failed: 0, leakedSecrets: 1 });
   });
 
   test('a snapshot without countsByKind keeps the known counts', () => {
@@ -102,6 +135,7 @@ describe('nextNavCounts', () => {
       issues: { total: 2 },
       release: count(3),
       dependency: count(4),
+      leakedSecrets: 0,
     };
     const next = nextNavCounts(older, incoming, true, [failedRow], null);
     expect(next?.branches.total).toBe(1);

@@ -13,8 +13,8 @@ import { test } from './server-fixture';
 
 // #8044: a leaked secret puts a key on the Branches link, on every page, and
 // the link's name says it. The pill's markup is in the NavPills stories and
-// the wording in nav-labels.test.ts; a browser is only here for the layout's
-// own read of the secret list on a page that isn't Branches.
+// the wording in nav-labels.test.ts; a browser is only here to show the count
+// comes with the snapshot (#8321), so a page other than Branches asks for no list.
 
 const alerts = {
   alerts: [
@@ -83,7 +83,7 @@ const dashboard = dashboardBody({
   ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
   autoMerged: [],
   queuedActions: [],
-  ...countFields(navCountsFor([], 0)),
+  ...countFields(navCountsFor([], 0), 1),
 });
 
 const json = (body: unknown) => (route: Route) =>
@@ -93,7 +93,7 @@ const json = (body: unknown) => (route: Route) =>
     body: JSON.stringify(body),
   });
 
-// Settings reads the list through the layout, Branches through its own page.
+// Settings draws the key from the snapshot, Branches from its own page's list.
 for (const [path, width] of [
   ['/settings.html', 390],
   ['/settings.html', 768],
@@ -105,7 +105,11 @@ for (const [path, width] of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.route('**/api/v1/secret-alerts*', json(alerts));
+    const alertReads: string[] = [];
+    await page.route('**/api/v1/secret-alerts*', (route) => {
+      alertReads.push(route.request().url());
+      return json(alerts)(route);
+    });
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
     await page.route('**/api/v1/dashboard', json(dashboard));
     await page.route('**/api/v1/main-branches*', json(branches));
@@ -116,6 +120,9 @@ for (const [path, width] of [
     );
     await expect(link.locator('.nav-marker-secret')).toBeVisible();
     await expect(link).toHaveAttribute('aria-label', /1 leaked secret/);
+
+    // Only the Branches page keeps its own read, for its card.
+    if (path !== '/') expect(alertReads).toEqual([]);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

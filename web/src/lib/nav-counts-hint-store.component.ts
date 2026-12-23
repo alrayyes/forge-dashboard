@@ -33,6 +33,7 @@ const raw: ServerCounts = {
   issues: { total: 5 },
   release: part(1),
   dependency: part(2),
+  leakedSecrets: 0,
 };
 
 beforeEach(() => {

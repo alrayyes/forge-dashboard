@@ -854,6 +854,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
               dependency: none,
               release: none,
               issues: { total: 0 },
+              leakedSecrets: 0,
             },
             mainBranches: branchPage,
             mainBranchPage: branchPage,

@@ -50,6 +50,11 @@ type countsByKind struct {
 	Dependency kindCount  `json:"dependency"`
 	Release    kindCount  `json:"release"`
 	Issues     issueCount `json:"issues"`
+	// LeakedSecrets is how many open leaked secrets the followed repositories
+	// have (#8321), a fact beside the pull request counts that the client draws
+	// as the key on its Branches link. Zero where the forge has no secret
+	// scanning. It is only a number: the alerts are served to a session alone.
+	LeakedSecrets int `json:"leakedSecrets"`
 }
 
 // navCounts is countsByKind under the names of the web app's pages, kept while

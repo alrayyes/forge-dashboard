@@ -54,13 +54,16 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 
 	const secretToken = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	wantHealth := dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 3}
+	// The source is built again when the board's background reads look up a
+	// forge, so it holds its own copy, which the assertions below don't touch.
+	sourceHealth := wantHealth
 
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
 		if c.ForgejoURL != "https://"+secretToken+".test" {
 			return nil
 		}
 
-		return []dashboard.Source{&fakeConfiguredSource{health: wantHealth}}
+		return []dashboard.Source{&fakeConfiguredSource{health: sourceHealth}}
 	}
 
 	srv, service, _ := newTestServerWithSourcesAndService(t, buildSources)
