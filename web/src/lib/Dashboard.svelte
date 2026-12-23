@@ -919,7 +919,6 @@
           {#each Filters.PILL_GROUPS[group] as pill (pill)}
             <FilterPill
               class="quick-pill"
-              countFirst={pill === "behind-base"}
               data-pill={pill}
               pressed={false}
               count={0}

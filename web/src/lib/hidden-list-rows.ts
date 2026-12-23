@@ -87,9 +87,7 @@ function hiddenParts(
   list: readonly HiddenPull[],
   act: Act,
 ): PullPart<unknown>[] {
-  // A hidden row always names its forge: counting only the hidden rows would
-  // drop it when they share one forge while the board shows two (#7403).
-  const fields = { ...rowFields(list, {}), forge: true };
+  const fields = rowFields({});
   return list.map((pr): PullPart<unknown> => {
     const key = prKey(pr);
     const status = pr.ci ?? 'none';

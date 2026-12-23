@@ -29,6 +29,7 @@ export function fullMilestoneIssue<T extends Over>(issue: T) {
     milestone: null,
     housekeeping: false,
     linked: [],
+    shippedIn: [],
     createdAt: minutesAgo(60 * 24 * 10),
     updatedAt: minutesAgo(90),
     state: 'open',

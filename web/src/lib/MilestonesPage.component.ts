@@ -79,8 +79,8 @@ test('Overdue shows only the open milestones past their due date', async () => {
   await open();
   await userEvent.click(
     page
-      .getByRole('group', { name: 'Due' })
-      .getByRole('button', { name: /^Overdue/ }),
+      .getByRole('radiogroup', { name: 'Due' })
+      .getByRole('radio', { name: /^Overdue/ }),
   );
   expect(titles()).toEqual(['Overdue one']);
 });
@@ -89,14 +89,14 @@ test('Closed and All widen the state', async () => {
   await open();
   await userEvent.click(
     page
-      .getByRole('group', { name: 'State' })
-      .getByRole('button', { name: /^Closed/ }),
+      .getByRole('radiogroup', { name: 'State' })
+      .getByRole('radio', { name: /^Closed/ }),
   );
   expect(titles()).toEqual(['Shipped long ago']);
   await userEvent.click(
     page
-      .getByRole('group', { name: 'State' })
-      .getByRole('button', { name: /^All/ }),
+      .getByRole('radiogroup', { name: 'State' })
+      .getByRole('radio', { name: /^All/ }),
   );
   expect(rows()).toHaveLength(5);
 });
@@ -105,8 +105,8 @@ test('the forge pills choose a forge, and show with two forges only', async () =
   await open();
   await userEvent.click(
     page
-      .getByRole('group', { name: 'Forge' })
-      .getByRole('button', { name: /^Forgejo/ }),
+      .getByRole('radiogroup', { name: 'Forge' })
+      .getByRole('radio', { name: /^Forgejo/ }),
   );
   expect(titles()).toEqual(['Done and dusted']);
   document.body.replaceChildren();

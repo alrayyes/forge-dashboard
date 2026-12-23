@@ -277,6 +277,7 @@ func applyReleaseDelivery(ctx context.Context, store *settings.Store, service *d
 	err = store.ApplyReleaseDelivery(ctx, dashboard.PublishedRelease{
 		Forge: c.Forge, Repo: c.Repo, ID: r.ID, Tag: r.Tag, Name: r.Name, URL: r.URL,
 		PublishedAt: published.UTC(), Prerelease: r.Prerelease, Summary: dashboard.ReleaseSummary(r.Notes),
+		Refs: dashboard.ReleaseReferences(c.Forge, c.Repo, r.URL, r.Notes),
 	}, r.Removed, time.Now())
 	if err != nil {
 		slog.Warn("storing a release delivery failed", "forge", c.Forge, "repo", c.Repo, "error", err)

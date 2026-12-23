@@ -232,7 +232,7 @@ test.describe('the Branches page drops its summary line (#1325)', () => {
     await expect(page.locator('#mb-summary')).toHaveCount(0);
     await expect(page.getByText(/\d+ tracked/)).toHaveCount(0);
     // Status and Forge each have an All pill with the total.
-    await expect(page.getByRole('radio', { name: /^All 2$/ })).toHaveCount(2);
+    await expect(page.getByRole('radio', { name: /^All$/ })).toHaveCount(2);
     await expect(
       page.getByRole('radio', { name: /^Failing 1$/ }),
     ).toBeVisible();

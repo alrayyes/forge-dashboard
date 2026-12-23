@@ -155,7 +155,10 @@ type Aggregator struct {
 	releasesReadAfter sync.Map
 	// storedReleasesMu keeps ShowStoredReleases calls in order.
 	storedReleasesMu sync.Mutex
-	now              func() time.Time
+	// shipped is which releases name which items, rebuilt with each read of the
+	// stored releases.
+	shipped atomic.Pointer[ShippedIndex]
+	now     func() time.Time
 	// after and debounce hold back the scoped refresh a webhook delivery
 	// asks for until its burst is over (RefreshRepoDebounced).
 	after AfterFunc

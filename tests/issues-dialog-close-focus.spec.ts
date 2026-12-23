@@ -73,6 +73,7 @@ const issue = (
   updatedAt: ago(number),
   linkedPullRequests,
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 // Issue 5 links pull request 1, which closes issue 7; issue 7 links pull

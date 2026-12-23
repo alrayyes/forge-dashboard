@@ -80,7 +80,9 @@ async function seed(page: Page) {
 const statusGroup = (page: Page) =>
   page.getByRole('radiogroup', { name: 'Status', exact: true });
 const pill = (page: Page, label: string) =>
-  statusGroup(page).getByRole('radio', { name: new RegExp(`^${label} \\d`) });
+  statusGroup(page).getByRole('radio', {
+    name: new RegExp(`^${label}( \\d|$)`),
+  });
 
 async function open(
   page: Page,

@@ -23,6 +23,9 @@ type PublishedRelease struct {
 	Latest bool `json:"latest"`
 	// Summary is the first line of the release's notes, as plain text.
 	Summary string `json:"summary"`
+	// Refs are the items the notes link or name, read when the notes were. Not
+	// part of the releases list; the shipped index is built from them.
+	Refs []IssueRef `json:"-"`
 }
 
 // The values of ReleaseQuery's Status and Sort, and its page sizes.

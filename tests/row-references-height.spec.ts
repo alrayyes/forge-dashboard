@@ -46,6 +46,7 @@ const issue = (count: number) => ({
   updatedAt: ago(5),
   linkedPullRequests: Array.from({ length: count }, (_, i) => linked(100 + i)),
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 async function open(page: Page, count: number) {

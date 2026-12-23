@@ -101,8 +101,8 @@ test.describe('Milestones page', () => {
     await serve(page);
     await page.goto('/milestones.html');
     await page
-      .getByRole('group', { name: 'Due' })
-      .getByRole('button', { name: /^Overdue/ })
+      .getByRole('radiogroup', { name: 'Due' })
+      .getByRole('radio', { name: /^Overdue/ })
       .click();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toContainText('Overdue one');

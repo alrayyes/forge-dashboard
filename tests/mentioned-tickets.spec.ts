@@ -627,6 +627,7 @@ test.describe('the pull request dialog', () => {
               url: `https://example.com/${REPO}/pull/1`,
               closesIssues: [mention(5)],
               refsIssues: [mention(6, { relation: 'refs' })],
+              shippedIn: [],
             },
           ],
         });

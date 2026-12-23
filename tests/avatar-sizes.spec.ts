@@ -64,6 +64,7 @@ const PRS = who.map((author, i) => ({
   conversationComments: 0,
   closesIssues: [],
   refsIssues: [],
+  shippedIn: [],
   mentionsIssues: [],
   unresolvedThreads: null,
   awaitingWorkflowApproval: false,
@@ -98,6 +99,7 @@ const ISSUES = who.map((author, i) => ({
   linkedPullRequests: [],
   mentionedByPullRequests: [],
   referencedByPullRequests: [],
+  shippedIn: [],
   createdAt: stamp(100),
   updatedAt: stamp(i),
 }));

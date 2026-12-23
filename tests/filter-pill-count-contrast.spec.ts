@@ -132,7 +132,7 @@ async function countContrasts(page: Page) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const width of [390, 820, 1280]) {
+  for (const width of [390, 768, 1280]) {
     test(`pill counts are 4.5:1 in ${scheme} at ${width}px`, async ({
       page,
     }) => {
@@ -144,6 +144,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(
         page.locator('#filter-controls .filter-pill').first(),
       ).toBeVisible();
+      // All has no count (#8337), so press one that does.
+      await page
+        .locator('#filter-controls')
+        .getByRole('radio', { name: /^Failing/ })
+        .click();
 
       await expect
         .poll(async () => {
@@ -161,12 +166,10 @@ for (const scheme of ['light', 'dark'] as const) {
         })
         .toEqual({ hasPressed: true, hasUnpressed: true, low: [] });
 
-      if (width === 390) {
-        const results = await new AxeBuilder({ page })
-          .withRules(['color-contrast'])
-          .analyze();
-        expect(results.violations).toEqual([]);
-      }
+      const results = await new AxeBuilder({ page })
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(results.violations).toEqual([]);
     });
   }
 }

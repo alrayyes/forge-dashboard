@@ -31,6 +31,7 @@ export function fullPullRequest<T extends Row>(pr: T) {
     unresolvedThreads: null,
     closesIssues: [],
     refsIssues: [],
+    shippedIn: [],
     mentionsIssues: [],
     stack: null,
     stackedOn: null,
@@ -74,6 +75,7 @@ export function fullIssue<T extends object>(issue: T) {
     linkedPullRequests: [],
     mentionedByPullRequests: [],
     referencedByPullRequests: [],
+    shippedIn: [],
     ...issue,
   };
 }

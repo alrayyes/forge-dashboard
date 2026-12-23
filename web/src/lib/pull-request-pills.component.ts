@@ -163,7 +163,11 @@ for (const ci of ['success', 'pending'] as const) {
     expect(count('#pr-rows .merge-pill')).toBe(1);
     expect(text('#pr-rows .merge-pill')).toBe('Conflict');
     expect(count('#pr-rows .status-area')).toBe(0);
-    expect(text('#pr-rows .sr-only')).toContain('Merge conflict');
+    // The forge mark's label comes first in the row (#8382), so read them all.
+    const hidden = [...document.querySelectorAll('#pr-rows .sr-only')].map(
+      (el) => el.textContent?.trim(),
+    );
+    expect(hidden.join(' ')).toContain('Merge conflict');
   });
 }
 

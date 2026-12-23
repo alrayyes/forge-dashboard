@@ -552,10 +552,8 @@ test.describe('bot rebase pickup with another row still queued', () => {
       ...pr,
       botRequest: botRequest('dependabot', phase),
     });
-    const both = (prs: MockPR[]) => ({
-      ...snapshot(prs[0]),
-      pullRequests: prs,
-    });
+    const both = (prs: MockPR[]) =>
+      dashboardBody({ ...snapshot(prs[0]), pullRequests: prs });
     await page.route('**/api/v1/dashboard*', (route: Route) =>
       route.fulfill({
         status: 200,

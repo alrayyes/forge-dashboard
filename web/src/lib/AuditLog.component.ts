@@ -326,7 +326,7 @@ const markOf = (forge: string, repo: string) =>
     .find((t) => t.textContent?.includes(repo))
     ?.querySelector(`svg.forge-mark[data-mark="${forge}"]`);
 
-test('a target leads with its forge mark while the events come from more than one forge (#7860)', async () => {
+test('a target leads with its forge mark when the events come from two forges (#7860)', async () => {
   registerForgeCapabilities([
     { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
     {
@@ -361,7 +361,7 @@ test('a target leads with its forge mark while the events come from more than on
   expect(document.querySelector('.event-row .forge-badge')).toBeNull();
 });
 
-test('a target draws no forge mark once the events come from one forge (#7860)', async () => {
+test('a target keeps its forge mark when the events come from one forge (#8382)', async () => {
   registerForgeCapabilities([
     { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
   ]);
@@ -377,7 +377,8 @@ test('a target draws no forge mark once the events come from one forge (#7860)',
   render(AuditLog);
   await expect.element(page.getByText('acme/widgets#1')).toBeVisible();
 
-  expect(document.querySelector('.event-row svg.forge-mark')).toBeNull();
+  expect(markOf('github', 'acme/widgets')).not.toBeNull();
+  expect(markOf('github', 'acme/tools')).not.toBeNull();
   expect(document.querySelector('.event-row .forge-badge')).toBeNull();
 });
 
@@ -1169,11 +1170,11 @@ test('Outcome, Event, By and When each show their count', async () => {
   facetsBody = narrowed();
   serve({ events: [], cut: false });
   render(AuditLog);
-  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  await expect.element(pill('Outcome', 'Any')).toBeVisible();
   await expect.element(pill('Outcome', 'Warnings and errors 10')).toBeVisible();
   await expect.element(pill('Event', 'Merging 6')).toBeVisible();
-  await expect.element(pill('Event', 'Any 17')).toBeVisible();
-  await expect.element(pill('By', 'Anyone 10')).toBeVisible();
+  await expect.element(pill('Event', 'Any')).toBeVisible();
+  await expect.element(pill('By', 'Anyone')).toBeVisible();
   await expect.element(pill('By', 'You 5')).toBeVisible();
   await expect.element(pill('By', 'Automation 4')).toBeVisible();
   await expect.element(pill('When', 'Last hour 2')).toBeVisible();
@@ -1214,6 +1215,8 @@ test('a choice that matches nothing is dimmed, titled, and still pressable', asy
     .element(none)
     .toHaveAttribute('title', 'Nothing matches with the other filters');
   await userEvent.click(none);
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   await expect.element(none).toHaveAttribute('aria-pressed', 'true');
   await expect
     .poll(() => subjectsOf(urls.at(-1)))
@@ -1225,6 +1228,8 @@ test('a chosen value the others rule out stays pressed and says so', async () =>
   serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(pick('Event', 'Close and reopen'));
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   const chosen = pick('Event', 'Close and reopen');
   await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
@@ -1244,6 +1249,33 @@ test('a choice with events carries no dimming', async () => {
   expect(
     pill('Event', 'Merging 6').element().hasAttribute('data-no-match'),
   ).toBe(false);
+});
+
+test('Any, Event Any and Anyone carry no count, as All does on every page (#8337)', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  for (const [group, name] of [
+    ['Outcome', 'Any'],
+    ['Event', 'Any'],
+    ['By', 'Anyone'],
+  ])
+    expect(
+      pill(group, name).element().querySelector('.filter-pill-count'),
+    ).toBeNull();
+});
+
+test('no 0s while nothing is counted yet (#8337)', async () => {
+  facetsBody = lists();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.poll(() => facetUrls.length).toBeGreaterThan(0);
+  await expect.element(pill('Event', 'Merging')).toBeVisible();
+  // Let the answer land before looking for what it might draw.
+  await new Promise((r) => setTimeout(r, 100));
+  expect(document.querySelector('.filter-pill-count')).toBeNull();
+  expect(document.querySelector('[data-no-match]')).toBeNull();
 });
 
 test('without counts the pills are as they were', async () => {
@@ -1372,6 +1404,8 @@ test('a chosen When that matches nothing says so instead of 0', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(pick('When', 'Last hour'));
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   const chosen = pick('When', 'Last hour');
   await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
@@ -1410,7 +1444,7 @@ test('the sheet counts follow its draft, not the list behind it', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(filtersButton());
-  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  await expect.element(pill('Outcome', 'Any')).toBeVisible();
   const before = urls.length;
   await userEvent.click(pick('Outcome', 'Warnings and errors'));
   await expect.element(pill('Outcome', 'Warnings and errors 6')).toBeVisible();

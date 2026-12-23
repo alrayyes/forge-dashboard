@@ -50,6 +50,7 @@ const ISSUE = {
     linked(27, 'failure', { passed: 3, failed: 1 }),
   ],
   referencedByPullRequests: [linked(26, 'pending', { running: 2, passed: 1 })],
+  shippedIn: [],
 };
 
 async function open(page: Page) {

@@ -99,7 +99,7 @@
   beforeEach={() => mockFetch(answer(MILESTONES))}
   play={async ({ canvas }) => {
     await waitFor(() => expect(rows().length).toBe(3));
-    await userEvent.click(canvas.getByRole("button", { name: /^Overdue/ }));
+    await userEvent.click(canvas.getByRole("radio", { name: /^Overdue/ }));
     await waitFor(() => expect(rows().length).toBe(1));
   }}
 />

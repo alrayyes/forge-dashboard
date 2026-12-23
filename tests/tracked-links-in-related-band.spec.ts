@@ -86,6 +86,7 @@ const pulls = [
   pull(42, {
     closesIssues: [closing(12, 'closes')],
     refsIssues: [closing(13, 'refs')],
+    shippedIn: [],
     // A tracked item, and one in a repository the dashboard does not track.
     mentionsIssues: [mention(14, REPO, true), mention(5, 'other/repo', false)],
   }),
@@ -97,6 +98,7 @@ const issues = [
     ...item(12, 'issues', 'Issue 12'),
     linkedPullRequests: [linked(42)],
     referencedByPullRequests: [linked(43)],
+    shippedIn: [],
     mentionedByPullRequests: [linked(44)],
   },
   item(13, 'issues', 'Issue 13'),

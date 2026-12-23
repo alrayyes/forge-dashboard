@@ -100,6 +100,7 @@ function pr(overrides: Record<string, unknown> = {}) {
     conversationComments: 0,
     closesIssues: [],
     refsIssues: [],
+    shippedIn: [],
     mentionsIssues: [],
     unresolvedThreads: null,
     awaitingWorkflowApproval: false,

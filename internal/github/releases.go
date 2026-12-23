@@ -30,6 +30,7 @@ func (c *Client) ListReleases(ctx context.Context, owner, name string) ([]dashbo
 				Tag: r.GetTagName(), Name: r.GetName(), URL: r.GetHTMLURL(),
 				PublishedAt: r.PublishedAt.UTC(), Prerelease: r.GetPrerelease(),
 				Summary: dashboard.ReleaseSummary(r.GetBody()),
+				Refs:    dashboard.ReleaseReferences(dashboard.ForgeGitHub, owner+"/"+name, r.GetHTMLURL(), r.GetBody()),
 			})
 		}
 		if resp.NextPage == 0 {

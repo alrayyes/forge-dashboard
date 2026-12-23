@@ -88,6 +88,9 @@ type PullRequestDetails struct {
 	// counted, so ReviewCommentCount is a lower bound.
 	ReviewCommentsTruncated bool         `json:"reviewCommentsTruncated"`
 	ReleaseNotes            *DetailsBody `json:"releaseNotes"`
+	// ShippedIn lists the releases whose notes name this pull request, oldest
+	// first. The API sets it on every answer, from the stored releases.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
 }
 
 // PullRequestDetailer is implemented by a Source that can read one of its own

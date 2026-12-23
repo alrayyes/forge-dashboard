@@ -7370,6 +7370,7 @@ components:
           labels,
           milestone,
           housekeeping,
+          shippedIn,
           linked,
           createdAt,
           updatedAt,
@@ -7398,6 +7399,13 @@ components:
         url:
           type: string
           format: uri
+        shippedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippedRelease"
+          description: |
+            The releases whose notes name this issue, oldest first, as on `Issue`.
+            Always present, and empty when none does.
         housekeeping:
           type: boolean
         author:
@@ -7595,6 +7603,7 @@ components:
           reviewCommentCount,
           reviewCommentsTruncated,
           releaseNotes,
+          shippedIn,
         ]
       description: What the pull request dialog shows.
       properties:
@@ -7679,6 +7688,37 @@ components:
             release-please pull request's description is its changelog). Null
             for any other pull request, and for a release pull request this
             app can't identify. Never an empty string.
+        shippedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippedRelease"
+          description: |
+            The releases whose notes name this pull request, oldest first, so the
+            first is the one that shipped it and the rest are backports. A
+            reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+            on the same forge. Always present, and empty when no release names
+            it yet. Read from the releases the server already holds, never from
+            a forge read of its own.
+    ShippedRelease:
+      type: object
+      additionalProperties: false
+      required: [tag, name, url, publishedAt, prerelease]
+      description: A release that names an issue or pull request in its notes.
+      properties:
+        tag:
+          type: string
+        name:
+          type: string
+          description: The release title. Empty when the forge has none.
+        url:
+          type: string
+          format: uri
+          description: The release page on the forge.
+        publishedAt:
+          type: string
+          format: date-time
+        prerelease:
+          type: boolean
     Releases:
       type: object
       additionalProperties: false
@@ -7843,6 +7883,7 @@ components:
           commentsTruncated,
           references,
           closeReasonSupported,
+          shippedIn,
         ]
       description: What the issue dialog shows.
       properties:
@@ -7907,6 +7948,17 @@ components:
             `not_planned`, see `POST /api/v1/issues/close`). False when the
             forge has no such thing, and always false when `kind` is
             `pullRequest`.
+        shippedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippedRelease"
+          description: |
+            The releases whose notes name this item, oldest first, so the
+            first is the one that shipped it and the rest are backports. A
+            reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+            on the same forge. Always present, and empty when no release names
+            it yet. Read from the releases the server already holds, never from
+            a forge read of its own.
         pullRequest:
           $ref: "#/components/schemas/IssuePullRequest"
         description:
@@ -9079,6 +9131,7 @@ components:
           conversationComments,
           closesIssues,
           refsIssues,
+          shippedIn,
           mentionsIssues,
           unresolvedThreads,
           awaitingWorkflowApproval,
@@ -9435,6 +9488,16 @@ components:
             Forgejo's source and has not been tried on a live instance. Only a
             pull request aimed at its repo's default branch closes anything,
             so one aimed elsewhere always lists none.
+        shippedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippedRelease"
+          description: |
+            The releases whose notes name this pull request, oldest first, so the
+            first is the one that shipped it and the rest are backports. Always
+            present, and empty when no release names it yet. Read from the
+            releases the server already holds, never from a forge read of its
+            own.
         refsIssues:
           type: array
           maxItems: 20
@@ -10405,6 +10468,7 @@ components:
           linkedPullRequests,
           mentionedByPullRequests,
           referencedByPullRequests,
+          shippedIn,
           createdAt,
           updatedAt,
         ]
@@ -10459,6 +10523,16 @@ components:
             the issue is only in `linkedPullRequests`. Always present, and
             empty when there are none. The pull requests counted are the same
             as in `linkedPullRequests`.
+        shippedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippedRelease"
+          description: |
+            The releases whose notes name this issue, oldest first, so the
+            first is the one that shipped it and the rest are backports. Always
+            present, and empty when no release names it yet. Read from the
+            releases the server already holds, never from a forge read of its
+            own.
         housekeeping:
           type: boolean
           description: |
