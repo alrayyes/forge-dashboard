@@ -110,6 +110,7 @@ describe('--control-border', () => {
     '.col-filter',
     '.group-select',
     '.mb-search',
+    '.filter-field',
     '.pagination-size select',
   ]) {
     test(`${selector} draws its border from the token`, () => {
@@ -134,5 +135,79 @@ describe('--control-border', () => {
 
   test('the Issues regex field draws its border from the token', () => {
     expect(usesToken(css, '.text-filter input[type="text"]')).toBe(true);
+  });
+});
+
+// The hover colours of #8251, from the same tokens the stylesheet mixes them
+// from. color-mix(in srgb) of two opaque colours is a per-channel blend, so the
+// ratio can be worked out here: 4.5:1 for the text on each (WCAG 1.4.3).
+// https://www.w3.org/TR/WCAG22/#contrast-minimum
+type Theme = Map<string, string>;
+function colour(theme: Theme, value: string): number[] {
+  const ref = value.match(/^var\((--[\w-]+)\)$/);
+  if (ref) {
+    const next = theme.get(ref[1]);
+    if (!next) throw new Error(`${ref[1]} is not defined`);
+    return colour(theme, next);
+  }
+  const hex =
+    value.length === 4
+      ? [...value.slice(1)].map((c) => c + c).join('')
+      : value.slice(1);
+  if (!/^[0-9a-f]{6}$/i.test(hex))
+    throw new Error(`not a hex colour: ${value}`);
+  const n = Number.parseInt(hex, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+const hexOf = (rgb: number[]) =>
+  `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+// `pct` of a, the rest b.
+const mix = (a: number[], pct: number, b: number[]) =>
+  a.map((v, i) => (v * pct) / 100 + (b[i] * (100 - pct)) / 100);
+
+describe('hover colours (#8251)', () => {
+  test('the stylesheet mixes them as the ticket says', () => {
+    expect(css).toMatch(
+      /--row-action-fill:\s*color-mix\(in srgb, var\(--accent\) 82%, var\(--ink\)\)/,
+    );
+    expect(css).toMatch(
+      /background:\s*color-mix\(in srgb, var\(--accent\) 22%, var\(--surface\)\)/,
+    );
+  });
+
+  for (const [name, theme] of themes) {
+    const t = (token: string) => colour(theme, `var(${token})`);
+    const read = (label: string, fg: number[], bg: number[]) =>
+      expect(ratio(hexOf(fg), hexOf(bg)), label).toBeGreaterThanOrEqual(4.5);
+
+    test(`a filled action keeps 4.5:1 once darkened toward --ink in the ${name} theme`, () => {
+      read('Merge', t('--accent-ink'), mix(t('--accent'), 82, t('--ink')));
+    });
+
+    test(`the bulk buttons keep 4.5:1 on their 22% tint in the ${name} theme`, () => {
+      read(
+        'Update all',
+        t('--accent-text'),
+        mix(t('--accent'), 22, t('--surface')),
+      );
+    });
+
+    test(`↻ Update keeps 4.5:1 on its 6% wash in the ${name} theme`, () => {
+      const chip = t('--warning-bg');
+      read('↻ Update', t('--warning'), mix(t('--warning'), 6, chip));
+    });
+  }
+
+  test('fails when the text is unreadable on a hover colour', () => {
+    const bad = new Map(light).set('--accent-text', '#ffffff');
+
+    expect(
+      ratio(
+        hexOf(colour(bad, 'var(--accent-text)')),
+        hexOf(
+          mix(colour(bad, 'var(--accent)'), 22, colour(bad, 'var(--surface)')),
+        ),
+      ),
+    ).toBeLessThan(4.5);
   });
 });

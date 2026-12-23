@@ -1094,7 +1094,7 @@
         <div id="shared-repo-filter" bind:this={repoHost}></div>
         <span class="search-wrap">
           <input
-            class="col-filter"
+            class="col-filter filter-field"
             id="insights-title-filter"
             data-col="title"
             type="text"

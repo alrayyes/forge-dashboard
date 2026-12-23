@@ -101,16 +101,6 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function dim(hex: string, factor: number): string {
-  const mix = rgb(hex).map((v) =>
-    Math.round(v * factor)
-      .toString(16)
-      .padStart(2, '0'),
-  );
-
-  return `#${mix.join('')}`;
-}
-
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
@@ -132,28 +122,13 @@ function pair(source: string, selector: string, theme: Map<string, string>) {
   };
 }
 
-// Nothing Merged dims on hover today: the badge, the chip and the band word
-// aren't buttons. `button.ci-pill:hover .ci-track` (#2004) is the dim the check pills
-// get, a brightness filter that scales text and background alike. It is read
-// here as a guard for a future hover rule on a Merged pill: if one reuses that
-// dim, the pair has to survive it. Dropping it from this check is fine the day
-// that can't happen.
-function factor(source: string): number {
-  const f = declared(
-    block(source, 'button.ci-pill:hover .ci-track {'),
-    'filter',
-  );
-  const n = f?.match(/^brightness\(([\d.]+)\)$/)?.[1];
-  if (!n) throw new Error(`the hover filter is not a brightness: ${f}`);
-
-  return Number(n);
-}
-
+// Nothing Merged changes on hover: the badge, the chip and the band word aren't
+// buttons, and a CI pill button no longer dims on hover either (#8251), it
+// underlines.
 function failures(source: string, theme: Map<string, string>): string[] {
   const out: string[] = [];
   const surface = resolve('var(--surface)', theme);
   const sunken = resolve('var(--surface-sunken)', theme);
-  const dimmed = factor(source);
   for (const selector of [ROW, CHIP]) {
     const { fg, bg } = pair(source, selector, theme);
     if (!bg) {
@@ -162,12 +137,6 @@ function failures(source: string, theme: Map<string, string>): string[] {
     }
     const word = ratio(fg, bg);
     if (word < 4.5) out.push(`${selector} word is ${word.toFixed(2)}:1`);
-    // What a pill would read like if it took the check pills' hover dim.
-    const hovered = ratio(dim(fg, dimmed), dim(bg, dimmed));
-    if (hovered < 4.5)
-      out.push(
-        `${selector} word under the check pills' hover dim is ${hovered.toFixed(2)}:1`,
-      );
     const glyph = ratio(fg, surface);
     if (glyph < 3) out.push(`${selector} glyph is ${glyph.toFixed(2)}:1`);
   }
@@ -187,7 +156,7 @@ function failures(source: string, theme: Map<string, string>): string[] {
 
 describe('Merged pill colours', () => {
   for (const [name, theme] of themes) {
-    test(`the word, glyph, edge and a dimmed pair read in the ${name} theme`, () => {
+    test(`the word, glyph and edge read in the ${name} theme`, () => {
       expect(failures(css, theme)).toEqual([]);
     });
   }
@@ -224,13 +193,5 @@ describe('Merged pill colours', () => {
     expect(failures(bad, tokens(block(bad, ':root {'))).length).toBeGreaterThan(
       0,
     );
-  });
-
-  test("fails when the check pills' hover dim is made too strong", () => {
-    const bad = css.replace(
-      /(button\.ci-pill:hover \.ci-track \{[^}]*filter:)\s*[^;]+;/,
-      '$1 brightness(0.5);',
-    );
-    expect(failures(bad, light).length).toBeGreaterThan(0);
   });
 });

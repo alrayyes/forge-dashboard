@@ -156,9 +156,9 @@ function pairs(source: string, theme: Map<string, string>): Pair[] {
   return list;
 }
 
-const below = (list: Pair[], min: number, scale = (c: string) => c) =>
+const below = (list: Pair[], min: number) =>
   list.flatMap(([label, fg, bg]) => {
-    const n = ratio(scale(fg), scale(bg));
+    const n = ratio(fg, bg);
 
     return n >= min ? [] : [`${label} is ${n.toFixed(2)}:1`];
   });
@@ -186,62 +186,28 @@ describe('CI pill colours', () => {
   });
 });
 
-// The track dims on hover with a brightness filter, which scales the word, the
-// fill and the track alike. A filter takes a ratio down a little, so the
-// hovered pairs are measured too (#2004).
-function hoverFactor(source: string): number {
-  const rule = declared(
-    block(source, 'button.ci-pill:hover .ci-track {'),
-    'filter',
-  );
-  const factor = rule?.match(/^brightness\(([\d.]+)\)$/)?.[1];
-  if (!factor) throw new Error(`the hover filter is not a brightness: ${rule}`);
+// A pill button underlines on hover and changes no colour (#8251), so the
+// hovered pairs are the resting ones, already measured above. A brightness
+// filter would scale the word, the fill and the track alike and take a ratio
+// down (#2004): nothing on hover may set one.
+const dims = (source: string) =>
+  /ci-pill[^{]*:hover[^{]*\{[^}]*filter:/.test(source);
 
-  return Number(factor);
-}
-
-function dim(hex: string, factor: number): string {
-  const digits =
-    hex.length === 4
-      ? [...hex.slice(1)].map((c) => c + c).join('')
-      : hex.slice(1);
-  const n = Number.parseInt(digits, 16);
-  const parts = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) =>
-    Math.round(v * factor)
-      .toString(16)
-      .padStart(2, '0'),
-  );
-
-  return `#${parts.join('')}`;
-}
-
-// The count sits beside the track, outside the filter, and the No checks pill
-// is a badge, which opens nothing and so never dims.
-const hoverable = (list: Pair[]) =>
-  list.filter(
-    ([l]) => !l.startsWith('the count') && !l.startsWith('.ci-pill.none'),
-  );
-
-describe('CI pill colours on hover', () => {
-  for (const [name, theme] of themes) {
-    test(`every word still reads at 4.5:1 while hovered in the ${name} theme`, () => {
-      const factor = hoverFactor(css);
-      const inTrack = hoverable(pairs(css, theme));
-
-      expect(below(inTrack, 4.5, (c) => dim(c, factor))).toEqual([]);
-    });
-  }
-
-  test('fails when the hover dims the pill too far', () => {
-    const bad = css.replace(
-      /(button\.ci-pill:hover \.ci-track \{[^}]*filter:)\s*[^;]+;/,
-      '$1 brightness(0.5);',
+describe('CI pill hover', () => {
+  test('underlines a button as it does a link, and sets no filter', () => {
+    expect(css).toMatch(
+      /a\.ci-pill:hover,\s*button\.ci-pill:not\(:disabled\):hover\s*\{[^}]*text-decoration:\s*underline/,
     );
-    const inTrack = hoverable(pairs(bad, light));
+    expect(dims(css)).toBe(false);
+  });
 
-    expect(
-      below(inTrack, 4.5, (c) => dim(c, hoverFactor(bad))).length,
-    ).toBeGreaterThan(0);
+  test('fails when the hover dims the pill again', () => {
+    const bad = css.replace(
+      /(button\.ci-pill:not\(:disabled\):hover\s*\{)/,
+      '$1 filter: brightness(0.5);',
+    );
+
+    expect(dims(bad)).toBe(true);
   });
 });
 
