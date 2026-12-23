@@ -1242,6 +1242,7 @@
             class="ci-bar-row"
             data-ci-status={state.key}
             data-chart-row
+            data-empty={count === 0 ? "" : undefined}
             role="group"
             aria-label={`${state.label}: ${share}`}
           >

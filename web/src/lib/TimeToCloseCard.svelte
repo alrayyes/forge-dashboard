@@ -160,6 +160,7 @@
             class="age-bar-row ttc-row"
             data-age-bucket={row.key}
             data-chart-row
+            data-empty={row.count === 0 ? "" : undefined}
             role="img"
             aria-label={`${row.label}: ${row.count} closed, ${row.share}%`}
           >
