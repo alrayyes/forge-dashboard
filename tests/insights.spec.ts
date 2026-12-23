@@ -739,14 +739,15 @@ test.describe('insights page', () => {
       }
     });
 
-    test('the Title input keeps its compact height at 820px', async ({
+    test('the Title input is the shared 32px filter control at 820px', async ({
       page,
     }) => {
       await open(page, 820);
       const box = await page
         .locator('.filter-bar input[data-col="title"]')
         .boundingBox();
-      expect(Math.round(box?.height ?? 0)).toBe(29);
+      // --filter-h: every filter control is one 32px size (#8331); was 29.
+      expect(Math.round(box?.height ?? 0)).toBe(32);
     });
   });
 
