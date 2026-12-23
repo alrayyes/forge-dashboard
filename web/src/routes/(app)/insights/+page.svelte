@@ -14,6 +14,8 @@
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
   import {
     ClearFiltersButton,
+    createFilterSheet,
+    FilterSheet,
     HeldPicks,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -53,7 +55,6 @@
     type Counted,
     countByCi,
     filteredOutNote,
-    filterSummary,
     linkName,
     type ListPage,
     listHref,
@@ -199,39 +200,39 @@
     else filterBarEl?.focus();
   }
 
-  // On a phone the controls live behind a Filters button and move into a
-  // sheet while it is open, as on the list pages (#6213).
+  // On a phone the controls live behind a Filters button and move into the
+  // shared Filters sheet while it is open, as on the list pages (#6213, #8339).
   const PHONE =
     "(width <= 760px), (max-height: 440px) and (orientation: landscape)";
   // A function, since there is no window while the page is prerendered.
   const phoneQuery = () => window.matchMedia(PHONE);
-  let filtersCard: HTMLDivElement | undefined = $state();
-  let filtersFields: HTMLDivElement | undefined = $state();
+  let forgePick = $state("");
   let filtersButton: HTMLButtonElement | undefined = $state();
-  let filterSheet: HTMLDialogElement | undefined = $state();
-  let filterSheetBody: HTMLDivElement | undefined = $state();
-  let sheetOpen = $state(false);
-  function openFilterSheet() {
-    if (!filterSheet || !filtersFields) return;
-    filterSheetBody?.appendChild(filtersFields);
-    filterSheet.showModal();
-    sheetOpen = true;
-  }
-
-  // Escape, the buttons and the backdrop all end here.
-  function filterSheetClosed() {
-    if (filtersFields) filtersCard?.appendChild(filtersFields);
-    sheetOpen = false;
-    filtersButton?.focus();
-  }
+  let sheet: ReturnType<typeof createFilterSheet> | undefined = $state();
 
   onMount(() => {
-    const query = phoneQuery();
-    const widened = () => {
-      if (!query.matches && filterSheet?.open) filterSheet.close();
+    const made = createFilterSheet();
+    sheet = made;
+    return () => {
+      made.destroy();
+      sheet = undefined;
     };
-    query.addEventListener("change", widened);
-    return () => query.removeEventListener("change", widened);
+  });
+
+  // How many picks scope the charts, as the Filters button says.
+  const filterCount = $derived(
+    (forgePick ? 1 : 0) +
+      parsePick(sharedState.shared.repo).length +
+      parsePick(sharedState.shared.author).length +
+      parsePick(sharedState.shared.label).length +
+      (sharedState.shared.title ? 1 : 0),
+  );
+  $effect(() => {
+    sheet?.render({
+      filters: filterCount,
+      results: prItems.length + issueItems.length,
+      unfiltered: filterCount === 0,
+    });
   });
 
   const ciCounts = $derived(countByCi(prItems));
@@ -347,27 +348,10 @@
 
   // What the Forge group draws, kept from the saved pick and the forges in
   // scope (#4273, #4615).
-  let forgePick = $state("");
   let forgeOffer = $state<{ hidden: boolean; forges: Set<string> }>({
     hidden: true,
     forges: new Set(),
   });
-
-  // What the controls offer, kept here so the summary follows it.
-  let offered = $state.raw<Parameters<typeof filterSummary>[1]>({});
-
-  const summary = $derived(
-    filterSummary(
-      {
-        forge: forgePick ? forgeLabelOf(forgePick) : "",
-        repo: parsePick(sharedState.shared.repo),
-        author: parsePick(sharedState.shared.author),
-        label: parsePick(sharedState.shared.label),
-        title: sharedState.shared.title ?? "",
-      },
-      offered,
-    ),
-  );
 
   function pickForge(value: string) {
     setSharedControl(sharedState, "forge", value);
@@ -393,11 +377,6 @@
       (key) => optionPool(key),
       holdPicks,
     );
-    offered = {
-      repo: picks.repoChoices,
-      author: picks.authorChoices,
-      label: picks.labelChoices,
-    };
     if (!skipTitleSuggestions)
       Filters.populateDatalist(
         sharedTitleDatalist ?? null,
@@ -729,31 +708,9 @@
       font-size: 0.8125rem;
       color: var(--ink);
     }
-    .filtered-note:has(button) {
-      margin-bottom: 18px;
-    }
-    .insights-phone-filters {
-      display: none;
-    }
-    @media (width <= 760px), (max-height: 440px) and (orientation: landscape) {
-      .insights-phone-filters {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 14px;
-      }
-      .insights-filter-summary {
-        margin: 0;
-        min-width: 0;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        font-size: 0.8125rem;
-        color: var(--ink-2);
-      }
-      .filters-card {
-        display: none;
-      }
+    .filter-controls > .hint {
+      flex: 1 1 100%;
+      margin: 0;
     }
     .empty-state {
       font-size: 0.78125rem;
@@ -1023,7 +980,8 @@
        come from style.css, shared with the main dashboard's own filter
        bar. ---- */
     .issue-only-filter {
-      margin: 10px 0 0;
+      flex: 1 1 100%;
+      margin: 0;
     }
   </style>
 </svelte:head>
@@ -1038,97 +996,74 @@
   <ReadFailureAlert />
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
 
-  <div class="insights-phone-filters">
-    <button
-      type="button"
-      class="filters-trigger"
-      aria-haspopup="dialog"
-      aria-expanded={sheetOpen}
-      aria-controls="insights-filter-sheet"
-      bind:this={filtersButton}
-      onclick={openFilterSheet}
-    >
-      Filters
-    </button>
-    <p class="insights-filter-summary">{summary}</p>
-  </div>
-
-  <div class="card filters-card" bind:this={filtersCard}>
-    <h2>Filters</h2>
-    <div bind:this={filtersFields}>
+  <div
+    class="filter-bar"
+    role="search"
+    aria-label="Filter Insights charts"
+    tabindex="-1"
+    bind:this={filterBarEl}
+  >
+    <div class="filter-controls" id="filter-controls">
       <p class="hint">
         Scopes every chart below. Shared with the list pages' filters. The pills
         show no counts: each chart counts its own data.
       </p>
-
-      <div
-        class="filter-bar"
-        role="search"
-        aria-label="Filter Insights charts"
-        tabindex="-1"
-        bind:this={filterBarEl}
-      >
-        <!-- Hidden until the snapshot says more than one forge is in scope, so a
-             single-forge view never draws it and then takes it away (#4273). -->
-        <FilterGroup
-          label="Forge"
-          id="insights-forge"
-          hidden={forgeOffer.hidden}
+      <!-- Hidden until the snapshot says more than one forge is in scope, so a
+           single-forge view never draws it and then takes it away (#4273). -->
+      <FilterGroup label="Forge" id="insights-forge" hidden={forgeOffer.hidden}>
+        <FilterPill
+          data-forge-pill=""
+          pressed={forgePick === ""}
+          onclick={() => pickForge("")}
         >
+          All
+        </FilterPill>
+        {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
           <FilterPill
-            data-forge-pill=""
-            pressed={forgePick === ""}
-            onclick={() => pickForge("")}
+            data-forge-pill={forge.id}
+            pressed={forgePick === forge.id}
+            onclick={() => pickForge(forge.id)}
           >
-            All
+            {forge.label}
           </FilterPill>
-          {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
-            <FilterPill
-              data-forge-pill={forge.id}
-              pressed={forgePick === forge.id}
-              onclick={() => pickForge(forge.id)}
-            >
-              {forge.label}
-            </FilterPill>
-          {/each}
-        </FilterGroup>
-        <div id="shared-repo-filter" bind:this={repoHost}></div>
-        <span class="search-wrap">
-          <input
-            class="col-filter filter-field"
-            id="insights-title-filter"
-            data-col="title"
-            type="text"
-            maxlength={Filters.MAX_TITLE}
-            placeholder="Title"
-            aria-label="Filter by title"
-            list="shared-title-options"
-            autocomplete="off"
-            bind:this={titleBox}
-          />
-          <button
-            type="button"
-            class="search-clear"
-            aria-label="Clear title filter"
-            aria-controls="insights-title-filter"
-            bind:this={titleClear}
-          >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-              />
-            </svg>
-          </button>
-        </span>
-        <datalist id="shared-title-options" bind:this={sharedTitleDatalist}
-        ></datalist>
-        <div id="shared-author-filter" bind:this={authorHost}></div>
-        <div id="shared-label-filter" bind:this={labelHost}></div>
-      </div>
+        {/each}
+      </FilterGroup>
+      <div id="shared-repo-filter" bind:this={repoHost}></div>
+      <span class="search-wrap">
+        <input
+          class="col-filter filter-field"
+          id="insights-title-filter"
+          data-col="title"
+          type="text"
+          maxlength={Filters.MAX_TITLE}
+          placeholder="Title"
+          aria-label="Filter by title"
+          list="shared-title-options"
+          autocomplete="off"
+          bind:this={titleBox}
+        />
+        <button
+          type="button"
+          class="search-clear"
+          aria-label="Clear title filter"
+          aria-controls="insights-title-filter"
+          bind:this={titleClear}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path
+              d="M4 4l8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </span>
+      <datalist id="shared-title-options" bind:this={sharedTitleDatalist}
+      ></datalist>
+      <div id="shared-author-filter" bind:this={authorHost}></div>
+      <div id="shared-label-filter" bind:this={labelHost}></div>
 
       <HeldPicks picks={heldList} onclear={releaseHeldPick} />
 
@@ -1151,69 +1086,31 @@
         </p>
       {/if}
     </div>
+    <div class="result-bar" id="result-bar">
+      <button
+        type="button"
+        class="filters-trigger"
+        id="filters-button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="filter-sheet"
+        bind:this={filtersButton}
+      >
+        Filters
+      </button>
+      <ClearFiltersButton
+        id="clear-filters-button"
+        disabled={filterCount === 0}
+        onclick={clearFilters}
+      />
+    </div>
   </div>
 
-  <!-- A click on the backdrop closes it; Escape is the dialog's own. -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <dialog
-    id="insights-filter-sheet"
-    class="filter-sheet"
-    aria-labelledby="insights-filter-sheet-title"
-    bind:this={filterSheet}
-    onclose={filterSheetClosed}
-    onclick={(e) => {
-      if (e.target === filterSheet) filterSheet?.close();
-    }}
-  >
-    <div class="filter-sheet-head">
-      <h2 id="insights-filter-sheet-title">Filters</h2>
-      <button
-        type="button"
-        class="filter-sheet-close dialog-close"
-        aria-label="Close filters"
-        onclick={() => filterSheet?.close()}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-    <div class="filter-sheet-body" bind:this={filterSheetBody}></div>
-    <div class="filter-sheet-foot">
-      <button
-        type="button"
-        class="filter-sheet-show"
-        onclick={() => filterSheet?.close()}
-      >
-        Done
-      </button>
-      <!-- The note below is inert while the sheet is open, so say it here. -->
-      <span
-        class="sr-only"
-        id="insights-filter-sheet-status"
-        role="status"
-        aria-live="polite"
-      >
-        {sheetOpen ? filteredNote : ""}
-      </span>
-    </div>
-  </dialog>
+  <FilterSheet />
 
   <!-- Always in the page, so a screen reader hears the note arrive. -->
   <div class="filtered-note">
     <p role="status">{awaiting ? "" : filteredNote}</p>
-    {#if !awaiting && filteredNote}
-      <ClearFiltersButton onclick={clearFilters} />
-    {/if}
   </div>
 
   <div class="card half" aria-busy={awaiting ? "true" : undefined}>

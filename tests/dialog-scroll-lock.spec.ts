@@ -115,7 +115,7 @@ const expected: Record<string, string[]> = {
     'rerun-all-dialog',
     'update-all-dialog',
   ],
-  '/insights.html': ['insights-filter-sheet', 'more-sheet'],
+  '/insights.html': ['filter-sheet', 'more-sheet'],
 };
 
 for (const path of ['/pull-requests.html', '/insights.html']) {

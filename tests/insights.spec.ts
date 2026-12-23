@@ -714,11 +714,11 @@ test.describe('insights page', () => {
           .click();
     }
 
-    test('the Title input is 44px tall and the gap above it is the bar gap', async ({
+    test('the Title input is 44px tall and the gap above it is the sheet gap', async ({
       page,
     }) => {
       await open(page, 390);
-      const title = page.locator('.filter-bar input[data-col="title"]');
+      const title = page.locator('#filter-controls input[data-col="title"]');
       const box = await title.boundingBox();
       expect(box?.height).toBe(44);
       const previous = await title.evaluate((el) => {
@@ -727,23 +727,24 @@ test.describe('insights page', () => {
         const prev = wrap.previousElementSibling as HTMLElement;
         return prev.getBoundingClientRect().bottom;
       });
-      expect((box?.y ?? 0) - previous).toBe(8);
+      expect((box?.y ?? 0) - previous).toBe(12);
     });
 
-    test('every control sits the bar gap below the one before it', async ({
+    test('every control sits the sheet gap below the one before it', async ({
       page,
     }) => {
       await open(page, 390);
       const rects = await page.evaluate(() =>
-        Array.from(document.querySelector('.filter-bar')?.children ?? [])
+        Array.from(document.querySelector('#filter-controls')?.children ?? [])
           .filter((el) => el.tagName !== 'DATALIST')
+          .filter((el) => getComputedStyle(el).display !== 'none')
           .map((el) => {
             const r = el.getBoundingClientRect();
             return { top: r.top, bottom: r.bottom };
           }),
       );
       for (let i = 1; i < rects.length; i++) {
-        expect(rects[i].top - rects[i - 1].bottom).toBe(8);
+        expect(rects[i].top - rects[i - 1].bottom).toBe(12);
       }
     });
 

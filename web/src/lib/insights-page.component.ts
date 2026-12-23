@@ -214,7 +214,9 @@ test('a wide screen pairs the charts and spans Filters and Busiest repos', async
 
   const wrap = document.querySelector('.insights-wrap') as HTMLElement;
   expect(wrap.getBoundingClientRect().width).toBe(1400);
-  expect(card('Filters').width).toBe(1400);
+  expect(
+    document.querySelector('.filter-bar')?.getBoundingClientRect().width,
+  ).toBe(1400);
   expect(card('Busiest repos').width).toBe(1400);
   for (const [left, right] of [
     ['CI status', 'Pull request age'],
@@ -244,10 +246,9 @@ test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
   expect(await axeViolations()).toEqual([]);
 });
 
-const sheet = () =>
-  document.querySelector<HTMLDialogElement>('#insights-filter-sheet');
+const sheet = () => document.querySelector<HTMLDialogElement>('#filter-sheet');
 
-test('a phone folds the filters behind a button with a summary', async () => {
+test('a phone folds the filters behind the shared Filters sheet', async () => {
   await open({ pullRequests: [pull('foundry', 1)], width: 390 });
   await expect.poll(() => all('#ci-status-chart').length).toBe(1);
 
@@ -256,7 +257,7 @@ test('a phone folds the filters behind a button with a summary', async () => {
   await expect
     .element(page.getByLabelText('Filter by title'))
     .not.toBeVisible();
-  expect(document.body.textContent).toContain('No filters');
+  expect(document.body.textContent).not.toContain('No filters');
   expect(
     document.getElementById('ci-status-chart')?.getBoundingClientRect().bottom,
   ).toBeLessThan(700);
@@ -275,26 +276,46 @@ test('a phone folds the filters behind a button with a summary', async () => {
       'wcag21aa',
     ]),
   ).toEqual([]);
-  await page.getByRole('button', { name: 'Done' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Show 0 results' }))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Show 0 results' }).click();
 
   expect(sheet()?.open).toBe(false);
-  expect(document.querySelector('.insights-filter-summary')?.textContent).toBe(
-    'Title "nothing like it"',
+  expect(document.getElementById('filters-button')?.textContent).toBe(
+    'Filters (1)',
   );
   await expect
     .poll(() => document.activeElement?.textContent?.trim())
-    .toBe('Filters');
+    .toBe('Filters (1)');
   expect(noOverflow()).toBe(true);
   expect(await axeViolations()).toEqual([]);
 
   await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect
+    .poll(
+      () =>
+        (document.getElementById('clear-filters-button') as HTMLButtonElement)
+          .disabled,
+    )
+    .toBe(true);
   await expect
     .poll(() => document.activeElement?.textContent?.trim())
     .toBe('Filters');
   expect(await sheetAxe.contrastClean(), 'contrast').toEqual([]);
 });
 
-test('the phone summary names picks as their controls write them', async () => {
+test('Escape closes the sheet and returns focus to the Filters button', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  expect(sheet()?.open).toBe(true);
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(() => sheet()?.open).toBe(false);
+  await expect.poll(() => document.activeElement?.id).toBe('filters-button');
+});
+
+test('the Filters button counts the picks the sheet holds', async () => {
   await open({
     pullRequests: [
       pull('foundry', 1, {
@@ -325,24 +346,21 @@ test('the phone summary names picks as their controls write them', async () => {
     await page.getByRole('checkbox', { name: choice, exact: true }).click();
     button().click();
   }
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: /^Show \d+ results?$/ }).click();
 
   await expect
-    .poll(() => document.querySelector('.insights-filter-summary')?.textContent)
-    .toBe('Repo Somebody/App, Author Somebody, Label Bug');
+    .poll(() => document.getElementById('filters-button')?.textContent)
+    .toBe('Filters (3)');
 });
 
-test('the phone sheet announces that the filters match nothing', async () => {
+test('the phone sheet announces how many results the filters leave', async () => {
   await open({ pullRequests: [pull('foundry', 1)], width: 390 });
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByLabelText('Filter by title').fill('nothing like it');
 
   await expect
-    .poll(
-      () =>
-        sheet()?.querySelector('#insights-filter-sheet-status')?.textContent,
-    )
-    .toBe('Your filters match no open pull requests.');
+    .poll(() => sheet()?.querySelector('#filter-sheet-count')?.textContent)
+    .toBe('0 results');
 });
 
 test.each([768, 1280])('at %ipx the filters stay open', async (width) => {
