@@ -29,7 +29,8 @@ An issue's title opens a pop-up with its description and comments, laid out
 like a pull request's. It loads when it opens, from `GET
 /api/v1/issues/details`, and nothing about it is part of the snapshot. The
 header shows whether the issue is open or closed, who filed it with their
-avatar, and its labels, and the footer links to the issue on its forge. The
+avatar, and its labels, and one "Open on" button in the header links to
+the issue on its forge (the footer has none). The
 status follows the forge while the pop-up is open: when a refresh no longer
 lists the issue, lists it again, or shows it changed, the pop-up reads the forge
 again, so closing or reopening the issue there turns the badge to Closed or back
