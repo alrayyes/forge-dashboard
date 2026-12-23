@@ -127,20 +127,21 @@ for (const [width, shown] of [
   });
 }
 
-// The Milestones icon waits for 1440px: the header is full up to there, and
-// at 1280px the labels make it wrap (#8259). A phone uses the More sheet.
-for (const [width, shown] of [
-  [1439, false],
-  [1440, true],
-] as const) {
-  test(`at ${width}px the Milestones icon is ${shown ? 'shown' : 'left out'}`, async ({
+// The Milestones icon is in the header at every width from 761px, with the
+// navigation still on one row beside the mark (#8259). A phone has it in the
+// More sheet.
+for (const width of [761, 768, 820, 900, 1024, 1139, 1280, 1439, 1440]) {
+  test(`at ${width}px the Milestones icon is shown and the navigation is one row`, async ({
     page,
   }) => {
     await open(page, width);
 
-    await expect(page.locator('.app-nav .milestones-link')).toBeVisible({
-      visible: shown,
-    });
+    await expect(page.locator('.app-nav .milestones-link')).toBeVisible();
+    const brand = await box(page, 'header .brand');
+    const nav = await box(page, '.app-nav');
+    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
+    expect(nav.height).toBeLessThanOrEqual(44);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
 
@@ -222,11 +223,7 @@ for (const scheme of ['light', 'dark'] as const) {
 // https://github.com/alrayyes/forge-dashboard/issues/6134
 const sizes = (page: Page) =>
   page.evaluate(() => {
-    // What is drawn: an icon that waits for a wider header has no box here.
-    const all = (selector: string) =>
-      [...document.querySelectorAll(selector)].filter(
-        (e) => e.getBoundingClientRect().width > 0,
-      );
+    const all = (selector: string) => [...document.querySelectorAll(selector)];
     const size = (e: Element) => {
       const { width, height } = e.getBoundingClientRect();
       return { width: Math.round(width), height: Math.round(height) };

@@ -5,8 +5,8 @@ This is the long reference for the Milestones page. To use it, start with
 milestone dialog](../read-a-milestone-dialog.md).
 
 The page lives at `/milestones.html`, behind sign-in like the other pages. The
-header shows it as a flag icon, with no count, from 1440px wide. The header
-is full below that, so a phone finds it in the More sheet, above Insights.
+header shows it as a flag icon, with no count, on every window wider than a
+phone. A phone lists it in the More sheet, above Insights.
 
 ## Where the data comes from
 
