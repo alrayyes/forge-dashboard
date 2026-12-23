@@ -2,7 +2,8 @@
 
 You can close an issue from its pop-up, without leaving the page. The menu is
 on the **Open** pill at the top of the pop-up, so it takes no room in the
-footer. The menu is headed **Change state**. There's no merge or rebase on an issue.
+footer. The menu is headed **Change state**. Each choice has a small icon before
+its words. There's no merge or rebase on an issue.
 
 An issue the board doesn't list may already be closed, or may be a pull
 request. Its pop-up offers no close until the forge has answered, and none at

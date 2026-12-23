@@ -57,7 +57,8 @@ pull request at once, with no confirm step, and the pop-up stays open on the
 **Closed** state with an **Undo** in the notice. [Close a pull
 request](../close-a-pull-request.md) has the steps. A Close the forge refused
 has no menu item: its reason is a note at the top of the body, as it is for
-any locked button. The buttons
+any locked button. The issue pop-up's menu draws an icon before each item, so
+Close as completed and Not planned differ at a glance; this menu has none. The buttons
 have the same states on the row and in the footer: locked with the reason,
 queued, in flight and the two-step confirm for Merge. A locked button stays
 on screen, greyed, with the reason printed as text beside it or in the
