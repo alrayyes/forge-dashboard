@@ -97,11 +97,12 @@ for (const width of [1280, 390, 320]) {
     await open(page, width);
     const scope = await openFilters(page, width);
     // The Auto-merge, Refs, From and Blocked choices are the same pill but never
-    // carry a count (they are choices, not tallies), so they are measured in
+    // carry a count (they are choices, not tallies), nor does an All pill (the
+    // list header says the total once, #5870), so they are measured in
     // auto-merge-filter.spec.ts, refs-issues-filter.spec.ts, the sheet layout
     // spec and pills-axe.spec.ts instead (#5870).
     const pills = scope.locator(
-      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked])',
+      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked]):not([data-pill="all"])',
     );
     expect(await pills.count()).toBeGreaterThanOrEqual(7);
     const drawn = await pills.evaluateAll((ps) =>
@@ -152,10 +153,8 @@ test('each pill counts the pull requests it would show', async ({ page }) => {
     )
       .replace(name, '')
       .trim();
-  expect(await count('Forge', 'All')).toBe('5');
   expect(await count('Forge', 'GitHub')).toBe('3');
   expect(await count('Forge', 'Forgejo')).toBe('2');
-  expect(await count('CI', 'All')).toBe('5');
   expect(await count('CI', 'Passing')).toBe('3');
   expect(await count('CI', 'Failing')).toBe('1');
   expect(await count('CI', 'Running')).toBe('1');
@@ -165,7 +164,6 @@ test('each pill counts the pull requests it would show', async ({ page }) => {
   await barGroup(page, 'Forge')
     .getByRole('button', { name: /^GitHub/ })
     .click();
-  expect(await count('CI', 'All')).toBe('3');
   expect(await count('CI', 'Passing')).toBe('2');
   expect(await count('CI', 'Failing')).toBe('1');
   expect(await count('Forge', 'GitHub')).toBe('3');
@@ -192,10 +190,8 @@ test('the Forge counts follow an Author pick like every other group', async ({
     .all())
     await box.check();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-  expect(await count('Forge', 'All')).toBe('2');
   expect(await count('Forge', 'GitHub')).toBe('1');
   expect(await count('Forge', 'Forgejo')).toBe('1');
-  expect(await count('CI', 'All')).toBe('2');
 });
 
 test('a pressed pill is tinted and an unpressed one is not', async ({

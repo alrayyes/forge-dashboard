@@ -313,7 +313,9 @@ const EXPECTED: Record<
     // A row taller for Clear filters, drawn disabled when nothing is set
     // (#6171).
     // Two pixels taller: Refs and From are pill groups, 32px high (#5870).
-    filterBar: 283,
+    // Taller again: each filter has its own row, so the labels line up in one
+    // column (#5870).
+    filterBar: 385,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -333,6 +335,8 @@ const EXPECTED: Record<
     // Two pixels taller: Auto-merge is a pill group now, so its row is 32px
     // high like the others instead of the 30px segment (#5870).
     // Two more: Refs and From are pill groups too (#5870).
-    filterBar: 223,
+    // Taller again: each filter has its own row, so the labels line up in one
+    // column (#5870).
+    filterBar: 347,
   },
 };

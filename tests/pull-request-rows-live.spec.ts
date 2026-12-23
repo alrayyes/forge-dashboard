@@ -16,6 +16,18 @@ import { test } from './server-fixture';
 const ROWS = 9;
 const CAP = 8;
 
+// These specs prove the watch follows the viewport, so they need a short
+// window with the first rows on screen at the top and no more than the cap in
+// view at the bottom. The filter panel is 347px tall at this width (one filter
+// to a row, #5870) and would push the first row out of a 500px window, so they
+// take its pill groups away and keep the title box: nothing here is about the
+// pills.
+async function hideFilterGroups(page: Page) {
+  await page.addStyleTag({
+    content: '.filter-bar .filter-group { display: none !important; }',
+  });
+}
+
 const FAILED = [
   {
     name: 'build',
@@ -135,6 +147,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await serveBoard(page, 25);
     await page.goto('/pull-requests.html');
+    await hideFilterGroups(page);
     const rows = page.locator('#pr-rows .row');
     await expect(rows.first()).toContainText('Passed');
     await feed.idle();
@@ -212,6 +225,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await serveBoard(page, 25);
     await page.goto('/pull-requests.html');
+    await hideFilterGroups(page);
     const rows = page.locator('#pr-rows .row');
     await expect(rows.first()).toContainText('Passed');
     await feed.idle();
@@ -248,6 +262,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await serveBoard(page, 25);
     await page.goto('/pull-requests.html');
+    await hideFilterGroups(page);
     const rows = page.locator('#pr-rows .row');
     await expect(rows.first()).toContainText('Passed');
     await feed.idle();
@@ -306,6 +321,7 @@ test.describe('pull request rows follow their jobs', () => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await serveBoard(page, 25);
     await page.goto('/pull-requests.html');
+    await hideFilterGroups(page);
     const rows = page.locator('#pr-rows .row');
     await expect(rows.first()).toContainText('Passed');
     await feed.idle();

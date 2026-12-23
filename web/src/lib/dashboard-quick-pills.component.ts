@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -263,6 +264,47 @@ test('draws every pill in a labelled group with exactly one active', async () =>
     document.querySelectorAll('.filter-bar .quick-pills [aria-pressed="true"]'),
   ).toHaveLength(4);
 });
+
+test('an All pill carries no count, the list header says the total once (#5870)', () => {
+  for (const name of ['forge', 'ci', 'merge', 'review']) {
+    expect(pill(name, 'all').querySelector('.filter-pill-count')).toBeNull();
+    // The other pills in the group still tally.
+    const other = group(name)?.querySelector(
+      'button[data-pill]:not([data-pill="all"]) .filter-pill-count',
+    );
+    expect(other).not.toBeNull();
+  }
+});
+
+// Every filter's label sits in one column and its choices start in another,
+// one filter to a row (#5870). Measured on what is drawn, at the two widths
+// that keep the bar in the page; a phone has the sheet, which stacks them.
+for (const width of [768, 1280]) {
+  test(`at ${width}px every filter label lines up in one column`, async () => {
+    await page.viewport(width, 900);
+    const groups = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.filter-bar .filter-group:not(.sheet-only)',
+      ),
+    ].filter((g) => g.checkVisibility());
+    expect(groups.length).toBeGreaterThanOrEqual(5);
+    const box = (el: Element | null) => el?.getBoundingClientRect();
+    const labels = groups.map((g) =>
+      box(g.querySelector('.filter-group-label')),
+    );
+    const pills = groups.map((g) => box(g.querySelector('.filter-pills')));
+    expect(new Set(labels.map((b) => Math.round(b?.left ?? -1))).size).toBe(1);
+    expect(new Set(pills.map((b) => Math.round(b?.left ?? -1))).size).toBe(1);
+    // The labels end before the choices begin, and no two filters share a row.
+    expect(Math.max(...labels.map((b) => b?.right ?? 0))).toBeLessThanOrEqual(
+      Math.min(...pills.map((b) => b?.left ?? 0)),
+    );
+    const tops = groups.map((g) => Math.round(g.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(groups.length);
+    const bar = document.querySelector('.filter-bar') as Element;
+    expect((await axe.run(bar)).violations).toEqual([]);
+  });
+}
 
 test('Failing CI keeps only ci=failure pull requests', async () => {
   await page.elementLocator(pill('ci', 'failing')).click();
