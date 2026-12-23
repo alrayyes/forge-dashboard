@@ -72,13 +72,13 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
-// The body of the first rule whose selector list contains `selector`.
+// The body of the first rule whose selector list contains `selector`. The
+// shared :where() and :is() filter rules (#8331) list it for size and hover only.
 function ruleFor(source: string, selector: string): string {
   for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const list = m[1]
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .split(',')
-      .map((x) => x.trim());
+    const text = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    if (/^\s*:(where|is)\(/.test(text)) continue;
+    const list = text.split(',').map((x) => x.trim());
     if (list.includes(selector)) return m[2];
   }
   return '';
