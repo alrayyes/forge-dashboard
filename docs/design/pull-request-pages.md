@@ -181,6 +181,10 @@ and text already inside a link stay as written.
 
 ### The comment pill
 
+The pill is drawn at the filter pills' size. Its text is 13px, its icon 14px
+and its dot 8px across. It stays 28px tall, with a 44px tap area on a phone.
+With no thread open, the count is in the secondary ink, not the faintest grey.
+
 The comment pill on a row opens the pull request's pop-up, not the forge, at
 the newest comment it lists: that comment is scrolled into view without
 animation, outlined and focused, and Escape puts focus back on the pill. On a

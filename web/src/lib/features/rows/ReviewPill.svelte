@@ -80,8 +80,8 @@ them is. The caller draws none at zero.
     onkeydown={dismiss}
   >
     <svg
-      width="12"
-      height="12"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -108,9 +108,10 @@ them is. The caller draws none at zero.
      /style.css. The one-line row's own rules for the pill stay there. */
 
   /* A button, not a plain badge, since it opens the pull request's dialog.
-     Quiet (a faint icon and the total, no fill or border) while no thread is
+     Quiet (the icon and the total in --ink-2, no fill or border) while no thread is
      known to be open; outlined, with an amber dot and "N open", when some are,
-     so the state is never colour alone (#1335). 28px drawn, with a transparent
+     so the state is never colour alone (#1335). Text, icon and dot are the size of
+     the filter pills' (#8254). 28px drawn, with a transparent
      border so the outline moves nothing (#5892). */
   :global(.review-pill) {
     display: inline-flex;
@@ -118,7 +119,7 @@ them is. The caller draws none at zero.
     gap: 6px;
     box-sizing: border-box;
     min-height: 28px;
-    font-size: 0.71875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     /* 8px and the 1px border make the 9px it always took. */
     padding: 0 8px;
@@ -126,7 +127,7 @@ them is. The caller draws none at zero.
     border-radius: 999px;
     white-space: nowrap;
     background: transparent;
-    color: var(--ink-3);
+    color: var(--ink-2);
     text-decoration: none;
     font-family: inherit;
     cursor: pointer;
@@ -142,8 +143,8 @@ them is. The caller draws none at zero.
   }
 
   :global(.review-pill .dot) {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     flex: none;
     background: var(--warning);
