@@ -333,10 +333,17 @@
               void slots;
               // Later, since a focused column that goes with the card reports
               // its focus lost while Svelte is tearing the card down.
-              return chartHover(bars, (row) => {
-                const day = row?.dataset.day ?? null;
-                queueMicrotask(() => (shown = day));
-              });
+              return chartHover(
+                bars,
+                (row) => {
+                  const day = row?.dataset.day ?? null;
+                  queueMicrotask(() => (shown = day));
+                },
+                // The line is the same days in the same slots.
+                bars
+                  .closest<HTMLElement>("#backlog")
+                  ?.querySelector<HTMLElement>("#backlog-line .bl-plot"),
+              );
             }}
           >
             {#each result.days as d, i (d.key)}
@@ -517,6 +524,7 @@
   }
   .bl-plot {
     position: relative;
+    touch-action: pan-y;
   }
   .bl-grid {
     position: absolute;
