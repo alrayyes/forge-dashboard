@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFeed, type FeedAnswer } from "../../.storybook/mock-feed";
+  import { branchPill, branchPillModel } from "./main-branches.js";
   import type { Check } from "./pipeline-checks.js";
   import type { PipelineTarget } from "./PipelineDialog.svelte";
   import PipelineDialog from "./PipelineDialog.svelte";
@@ -69,6 +70,21 @@
     }),
     check({ name: "lint", required: true, jobId: 4801 }),
   ];
+
+  // The run's pill for the header, drawn as the board's row draws it.
+  const rowPill = (checks: Check[]) =>
+    branchPillModel(
+      branchPill(
+        {
+          status: "none",
+          checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+          failingJobs: [],
+          runs: [],
+        } as never,
+        checks,
+      ),
+      false,
+    );
 
   const PULL_REQUEST: PipelineTarget = {
     subtitle: "alrayyes/forge-dashboard#3238",
@@ -207,10 +223,23 @@
     mockFeed(
       answer({ checks: RUNNING }, [{ runId: 9917, status: "in_progress" }]),
     )}
-  play={async ({ canvasElement }) => listed(canvasElement)}
+  play={async ({ canvasElement }) => {
+    await listed(canvasElement);
+    // The header's read-only twin of the list header's Live control (#8255).
+    const find = () =>
+      document.querySelector(".pipeline-dialog-live .live-note");
+    await waitFor(() => expect(find()).not.toBeNull(), { timeout: 10_000 });
+    await expect(find()?.getAttribute("title")).toBe(
+      "This list updates as the checks change",
+    );
+    await expect(find()?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Live updating",
+    );
+  }}
 >
   {@render opener({
     ...PULL_REQUEST,
+    pill: rowPill,
     cancel: {
       forge: "github",
       fullName: "alrayyes/forge-dashboard",

@@ -94,7 +94,7 @@ for (const kind of ['pull_request', 'main_branch'] as const) {
     expect(pill()?.textContent).toContain('Running');
     expect(pill()?.textContent).toContain('2/4');
     expect(pill()?.closest('button, a')).toBeNull();
-    expect(header().textContent).toContain('Updates live');
+    expect(header().textContent).toContain('Live updating');
   });
 }
 
@@ -135,34 +135,63 @@ test('a run with a runner to take it says nothing of runners', async () => {
 const live = () =>
   header().querySelector('.pipeline-dialog-live')?.textContent ?? '';
 
-test('says Updates live while it follows the run', async () => {
+const note = () => header().querySelector('.live-note') as HTMLElement | null;
+
+test('says Live updating while it follows the run', async () => {
   await open([check('a', running)], 'pull_request');
 
-  expect(live()).toContain('Updates live');
+  expect(live()).toContain('Live updating');
 });
 
-test('does not say Updates live while updates are paused', async () => {
+test('draws the note as a read-only pill in the Live control shape', async () => {
+  await open([check('a', running)], 'pull_request');
+
+  const el = note() as HTMLElement;
+  const style = getComputedStyle(el);
+  expect(el.title).toBe('This list updates as the checks change');
+  expect(el.querySelector('.live-status')?.textContent).toBe('Live');
+  expect(el.querySelector('.live-updated')?.textContent).toBe('updating');
+  expect(style.borderTopWidth).toBe('1px');
+  expect(style.borderTopLeftRadius).toBe('999px');
+  expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+  expect(style.cursor).not.toBe('pointer');
+  expect(el.tabIndex).toBe(-1);
+  expect(el.closest('button, a')).toBeNull();
+  expect(
+    getComputedStyle(el.querySelector('.live-status') as Element).fontWeight,
+  ).toBe('600');
+});
+
+test('the note does not overflow at 320px', async () => {
+  await page.viewport(320, 640);
+  await open([check('a', running)], 'pull_request');
+
+  const box = dialog().querySelector('.pipeline-dialog-header') as HTMLElement;
+  expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+});
+
+test('does not say Live updating while updates are paused', async () => {
   await open([check('a', running)], 'pull_request', { paused: () => true });
   void checkFeed.refresh(target('pull_request').subject);
   await expect
     .poll(() => dialog().querySelector('.pipeline-paused-note')?.textContent)
     .toContain('paused');
 
-  expect(live()).not.toContain('Updates live');
+  expect(note()).toBeNull();
 });
 
-test('does not say Updates live once a refresh failed', async () => {
+test('does not say Live updating once a refresh failed', async () => {
   let asked = 0;
   await open([], 'pull_request', {}, () =>
     asked++ === 0 ? { checks: [check('a', running)] } : { error: 'no answer' },
   );
-  expect(live()).toContain('Updates live');
+  expect(live()).toContain('Live updating');
   void checkFeed.refresh(target('pull_request').subject);
   await expect
     .poll(() => dialog().querySelector('.pipeline-paused-note')?.textContent)
     .toContain("Couldn't refresh");
 
-  expect(live()).not.toContain('Updates live');
+  expect(note()).toBeNull();
 });
 
 test('passes axe at 390px with the pill', async () => {
@@ -173,12 +202,30 @@ test('passes axe at 390px with the pill', async () => {
   expect(await axeFor.contrastClean()).toEqual([]);
 });
 
-test('a settled pill reserves no count room before Updates live', async () => {
+for (const width of [1280, 768, 390]) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`passes axe with the Live note at ${width}px, ${scheme}`, async () => {
+      document.documentElement.setAttribute('data-theme', scheme);
+      try {
+        await page.viewport(width, 780);
+        await open([check('a', running)], 'pull_request');
+        expect(note()).not.toBeNull();
+
+        expect(await axeFor.clean()).toEqual([]);
+        expect(await axeFor.contrastClean()).toEqual([]);
+      } finally {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    });
+  }
+}
+
+test('a settled pill reserves no count room before the Live note', async () => {
   await page.viewport(390, 780);
   await open([check('a')], 'pull_request');
 
   const note = header().querySelector(
-    '.pipeline-dialog-live > span:not(.ci-pill)',
+    '.pipeline-dialog-live > .live-note',
   ) as HTMLElement;
   const track = header().querySelector(
     '.pipeline-dialog-live .ci-track',
