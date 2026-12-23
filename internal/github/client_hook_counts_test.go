@@ -18,7 +18,7 @@ import (
 func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 	t.Parallel()
 
-	for _, lacking := range []string{"star", "fork", "package"} {
+	for _, lacking := range []string{"star", "fork", "package", "deployment_status"} {
 		t.Run(lacking, func(t *testing.T) {
 			t.Parallel()
 			have := slices.DeleteFunc([]string{
@@ -27,7 +27,7 @@ func TestUpgradeWebhook_HookLacksOnlyACountEvent_AddsIt(t *testing.T) {
 				"pull_request_review_thread",
 				"status", "check_run",
 				"push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run",
-				"star", "fork", "sub_issues", "issue_dependencies", "deploy_key", "member", "package",
+				"star", "fork", "sub_issues", "issue_dependencies", "deploy_key", "member", "package", "deployment_status",
 			}, func(e string) bool { return e == lacking })
 			var patched []string
 			mux := http.NewServeMux()

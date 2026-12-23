@@ -105,6 +105,12 @@ type webhookBody struct {
 	// Milestone is a milestone delivery's milestone.
 	Milestone *webhookMilestone `json:"milestone"`
 
+	// DeploymentStatus is a deployment status delivery's status. Its log link,
+	// description and the rest have no field, so the decoder drops them.
+	DeploymentStatus *struct {
+		State string `json:"state"`
+	} `json:"deployment_status"`
+
 	WorkflowRun *webhookRun `json:"workflow_run"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
@@ -144,8 +150,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 	c := dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, DefaultBranch: p.Repository.DefaultBranch}
 	switch {
-	case p.WorkflowRun != nil:
-		p.WorkflowRun.addTo(&c)
+	case p.addRunOrDeployment(&c):
 	case p.Release != nil:
 		p.Release.addTo(&c, p.Action)
 	case p.addAnyAlert(&c):
@@ -167,6 +172,34 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 
 	return c, true
+}
+
+// addRunOrDeployment records a workflow run or a deployment status, and reports
+// whether the delivery was one. A deployment status names the run that made the
+// deployment too, so it is told apart first.
+func (p *webhookBody) addRunOrDeployment(c *dashboard.RepoChange) bool {
+	switch {
+	case p.DeploymentStatus != nil:
+		p.addDeployment(c)
+	case p.WorkflowRun != nil:
+		p.WorkflowRun.addTo(c)
+	default:
+		return false
+	}
+
+	return true
+}
+
+// addDeployment records a deployment that finished. One that is queued, pending
+// or running is skipped by the Deployed line, so it says nothing the line could
+// show. A state not listed here counts as finished: one read too many costs
+// less than a stale line.
+func (p *webhookBody) addDeployment(c *dashboard.RepoChange) {
+	switch p.DeploymentStatus.State {
+	case "pending", "queued", "in_progress":
+		return
+	}
+	addFact(c, dashboard.FactDeployment, "", "")
 }
 
 // addMilestone carries a milestone delivery's milestone, for the milestones
@@ -761,6 +794,11 @@ func (c *Client) Forget(f dashboard.Fact) {
 		c.linearHistory.Forget(f.Repo + "@")
 	case dashboard.FactCheck:
 		c.requiredChecks.forgetHeld(f.Commit)
+	case dashboard.FactDeployment:
+		// The Deployed line is read again on the next fetch, whatever the answer
+		// was, so a refusal is dropped as well. How far behind an environment is
+		// is kept with the commits it compared, so a new deployment is compared again.
+		c.deployments.Delete(f.Repo)
 	default:
 	}
 }
