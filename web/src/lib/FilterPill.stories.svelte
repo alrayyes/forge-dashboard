@@ -88,6 +88,12 @@
         "Nothing matches with the other filters",
       );
       await expect(getComputedStyle(b).borderStyle).toBe("dashed");
+      // The hover reason (#8336) needs a real pointer: the e2e spec checks it.
+    }
+    // A pill that has events keeps a solid edge: dashed means no match only.
+    const solid = pills(el).filter((b) => b.dataset.noMatch !== "true");
+    for (const b of solid) {
+      await expect(getComputedStyle(b).borderStyle).toBe("solid");
     }
     await expect(dim.map((b) => b.getAttribute("aria-disabled"))).toEqual([
       null,

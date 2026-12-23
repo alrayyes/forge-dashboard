@@ -114,19 +114,21 @@ test.describe('dashed means no match (#8336)', () => {
     }
   });
 
-  test('has no axe violations with a dashed choice in view', async ({
-    page,
-  }) => {
-    await open(page, 1280, 0);
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate(
-        (t) => document.documentElement.setAttribute('data-theme', t),
-        theme,
-      );
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
-    }
-  });
+  for (const width of [390, 768, 1280]) {
+    test(`has no axe violations with a dashed choice in view, at ${width}px`, async ({
+      page,
+    }) => {
+      await open(page, width, 0);
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(
+          (t) => document.documentElement.setAttribute('data-theme', t),
+          theme,
+        );
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations, theme).toEqual([]);
+      }
+    });
+  }
 });
