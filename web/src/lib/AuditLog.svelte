@@ -155,7 +155,9 @@
       auditQuery($state.snapshot(f), new Date()),
     );
     if (mine !== (slot === "live" ? liveRead : draftRead)) return;
-    const counts = read.kind === "ready" ? auditCounts(read.facets) : null;
+    let counts = read.kind === "ready" ? auditCounts(read.facets) : null;
+    // Nothing counted at all under no filter: no events yet, so no 0s (#8337).
+    if (counts && counts.outcome.any === 0 && isDefault(f)) counts = null;
     if (slot === "live") liveCounts = counts;
     else draftCounts = counts;
   }
@@ -352,10 +354,11 @@
 
   // A choice's count and how it is drawn (#7363's rule): nothing matching is
   // dimmed and still pressable, and a chosen one says so in words instead of
-  // a 0. `all` is a choice that is every event, which always shows its count.
+  // a 0. `all` is a choice that is every event: it shows no count, as on every
+  // page (#8337).
   function tally(n: number | undefined, pressed: boolean, all = false) {
-    if (n === undefined) return {};
-    if (n > 0 || all) return { count: n };
+    if (n === undefined || all) return {};
+    if (n > 0) return { count: n };
     return {
       count: pressed ? undefined : 0,
       "data-no-match": true,

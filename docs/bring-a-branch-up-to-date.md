@@ -50,4 +50,4 @@ A repository can require a branch to be current before it merges. A pull
 request on auto-merge then shows **Waiting for update** until you update it.
 
 The Bots page counts the green bot pull requests that are behind in a chip
-reading "behind the base branch". Press it to list them.
+reading "Behind the base branch" and the count. Press it to list them.

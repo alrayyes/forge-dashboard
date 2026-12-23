@@ -8,7 +8,8 @@
   import FilterPill from "#lib/FilterPill.svelte";
 
   // The status group of the Main branches filter (#1224): one pill per status
-  // that some row has, in this order, with its count.
+  // that some row has, in this order, with its count. All has none (#8337): the
+  // list says the total.
   const STATUS_PILLS: { key: StatusPill; label: string }[] = [
     { key: "all", label: "All" },
     { key: "failed", label: "Failing" },
@@ -39,7 +40,7 @@
     <FilterPill
       status={key === "all" ? undefined : key}
       pressed={status === key}
-      count={statusCount(counts, key)}
+      count={key === "all" ? undefined : statusCount(counts, key)}
       onclick={() => onselect(key)}
     >
       {label}

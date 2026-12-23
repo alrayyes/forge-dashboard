@@ -113,8 +113,8 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
 
     await expect(pill(page, /^Passing/)).toBeVisible();
-    await expect(pill(page, /^All \d+$/)).toHaveCount(2);
-    await expect(forgePill(page, /^All \d+$/)).toBeVisible();
+    await expect(pill(page, /^All$/)).toHaveCount(2);
+    await expect(forgePill(page, /^All$/)).toBeVisible();
     // One forge in the list: its pill would only repeat All (#7724).
     for (const name of [
       /^Failing/,
@@ -170,7 +170,7 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
       '.mb-bar .filter-group:has(> [id="mb-forge-label"]) .filter-pill',
     );
     await expect(pills).toHaveText([
-      /^All \d+$/,
+      /^All\s*$/,
       /^GitHub/,
       /^Forgejo/,
       /^Gitea 2$/,
@@ -195,7 +195,7 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     await expect(pill(page, /^Running/)).toBeHidden();
     await expect(pill(page, /^Passing/)).toBeHidden();
 
-    await forgePill(page, /^All \d+$/).click();
+    await forgePill(page, /^All$/).click();
     await page.getByRole('searchbox').fill('billing');
     await expect(pill(page, /^Passing/)).toBeVisible();
     await expect(pill(page, /^Failing/)).toBeHidden();
@@ -240,14 +240,14 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
 
     await forgePill(page, /^Forgejo 2$/).click();
 
-    await expect(status(/^All 2$/)).toBeVisible();
-    await expect(forgePill(page, /^All 6$/)).toBeVisible();
+    await expect(status(/^All$/)).toBeVisible();
+    await expect(forgePill(page, /^All$/)).toBeVisible();
     // The header counts every branch, whatever the filter.
     await expect(navFailed).toHaveText('2');
     for (const [name, rows] of [
       [/^Failing 1$/, 1],
       [/^No pipeline 1$/, 1],
-      [/^All 2$/, 2],
+      [/^All$/, 2],
     ] as const) {
       await status(name).click();
       await expect(page.getByTestId('main-branch-row')).toHaveCount(rows);
@@ -255,7 +255,7 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
 
     await status(/^Failing 1$/).click();
     // One failing branch on each forge, and the choice made leaves it so.
-    await expect(forgePill(page, /^All 2$/)).toBeVisible();
+    await expect(forgePill(page, /^All$/)).toBeVisible();
     await expect(forgePill(page, /^GitHub 1$/)).toBeVisible();
     await expect(forgePill(page, /^Forgejo 1$/)).toBeVisible();
 

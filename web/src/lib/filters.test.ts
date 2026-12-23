@@ -772,7 +772,7 @@ describe('the behind-base quick filter', () => {
   test('is a merge pill labelled for the chip', () => {
     expect(QUICK_FILTERS).toContain('behind-base');
     expect(pillGroupOf('behind-base')).toBe('merge');
-    expect(pillLabel('behind-base')).toBe('behind the base branch');
+    expect(pillLabel('behind-base')).toBe('Behind the base branch');
   });
 
   test('matches what the server flags and nothing else', () => {

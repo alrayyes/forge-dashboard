@@ -95,10 +95,7 @@ test.describe('Branches advisories filter (#2588)', () => {
   }) => {
     await open(page);
 
-    await expect(choice(page, /^Any \d+$/)).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expect(choice(page, /^Any$/)).toHaveAttribute('aria-checked', 'true');
     await expect(choice(page, /^Has advisories 2$/)).toBeVisible();
     await expect(choice(page, /^No advisories 1$/)).toBeVisible();
     await expect(choice(page, /^Unknown 2$/)).toBeVisible();
@@ -164,10 +161,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(5);
-    await expect(choice(page, /^Any \d+$/)).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expect(choice(page, /^Any$/)).toHaveAttribute('aria-checked', 'true');
   });
 
   test('the choice is saved and survives a reload', async ({ page }) => {
@@ -188,7 +182,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
     await expect(group(page).getByRole('radio')).toHaveText([
-      /^Any\s+2$/,
+      /^Any\s*$/,
       /^Unknown\s+2$/,
     ]);
   });
