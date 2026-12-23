@@ -374,6 +374,7 @@
   "tip-in-viewport.spec.ts": 13.057,
   "title-filter-clear.spec.ts": 19.969,
   "title-hover-text.spec.ts": 4.077,
+  "touch-tips.spec.ts": 30,
   "tracked-links-in-popups.spec.ts": 4.089,
   "tracked-links-in-related-band.spec.ts": 2.192,
   "tracked-links-open-here.spec.ts": 2.926,

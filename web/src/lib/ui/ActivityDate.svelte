@@ -10,6 +10,8 @@ visible words stay the whole accessible name (WCAG 2.5.3). The tip has no
 look for a row's tooltip mean the pills' own.
 -->
 <script lang="ts">
+  import { touchTip } from "../touch-tip.js";
+
   interface Props {
     /** "updated", "opened", "finished": what the time is. */
     word: string;
@@ -30,8 +32,13 @@ look for a row's tooltip mean the pills' own.
 
   let hovered = $state(false);
   let focused = $state(false);
+  // Opened by a finger: touch-tip.ts closes it after a few seconds (#8308).
+  let touched = $state(false);
   let dismissed = $state(false);
-  const shown = $derived((hovered || focused) && !dismissed);
+  const shown = $derived((hovered || focused || touched) && !dismissed);
+  // A tap is followed by emulated mouse events that no mouseleave undoes, so a
+  // hover only counts when the last pointer was not a finger.
+  let finger = false;
 
   function leave() {
     // A new visit asks for the tip again.
@@ -63,7 +70,19 @@ look for a row's tooltip mean the pills' own.
   tabindex="0"
   aria-describedby={tipId}
   data-tip-shown={shown ? "" : undefined}
-  onmouseenter={() => (hovered = true)}
+  onpointerover={(e) => (finger = e.pointerType !== "mouse")}
+  onpointerdown={(e) => (finger = e.pointerType !== "mouse")}
+  onmouseenter={() => (hovered = !finger)}
+  {@attach (host) =>
+    touchTip(host, {
+      show() {
+        dismissed = false;
+        touched = true;
+      },
+      hide() {
+        touched = false;
+      },
+    })}
   onmouseleave={() => {
     hovered = false;
     leave();

@@ -1,0 +1,148 @@
+// One mechanism for every tooltip a finger opens (#8308). Touch browsers
+// stick :hover after a tap, so a CSS tooltip stays open until the next tap. A
+// tip opened by touch or pen now stays after the finger lifts, closes four
+// seconds after the last touch, and closes at once on a tap outside it, a
+// scroll or Escape. Mouse and keyboard never reach it: they keep :hover,
+// :focus-within and tip-dismiss.ts (WCAG 1.4.13). pointerleave and touchend do
+// not close it: the finger lifting is how a tip is read, so closing there
+// would hide it as it appears.
+//
+// A family says how its tip shows and hides; this module decides when.
+// Families driven by CSS use cssTouchTip (data-tip-touch, see "Shared tooltip
+// rules" in style.css); the others pass their own show and hide.
+
+export const TOUCH_TIP_MS = 4000;
+
+export interface TipTimers {
+  set(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
+  clear(id: ReturnType<typeof setTimeout>): void;
+}
+
+const realTimers: TipTimers = {
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (id) => clearTimeout(id),
+};
+
+export function tipTimer(
+  hide: () => void,
+  ms = TOUCH_TIP_MS,
+  timers: TipTimers = realTimers,
+) {
+  let id: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    if (id !== undefined) timers.clear(id);
+    id = undefined;
+  };
+  return {
+    arm() {
+      cancel();
+      id = timers.set(() => {
+        id = undefined;
+        hide();
+      }, ms);
+    },
+    cancel,
+  };
+}
+
+export interface TipView {
+  show(): void;
+  hide(): void;
+}
+
+const isTouch = (e: PointerEvent) =>
+  e.pointerType === 'touch' || e.pointerType === 'pen';
+
+// Only one tip is open by touch at a time.
+let open: { host: HTMLElement; close: () => void } | null = null;
+let docBound = false;
+
+function bindDocument(): void {
+  if (docBound || typeof document === 'undefined') return;
+  docBound = true;
+  document.addEventListener(
+    'pointerdown',
+    (e: PointerEvent) => {
+      if (open && !open.host.contains(e.target as Node | null)) open.close();
+    },
+    true,
+  );
+  document.addEventListener('scroll', () => open?.close(), {
+    capture: true,
+    passive: true,
+  });
+  document.addEventListener(
+    'keydown',
+    (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !open) return;
+      open.close();
+      // The tip took this Escape, so a dialog behind it stays open.
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
+}
+
+export function touchTip(
+  host: HTMLElement,
+  view: TipView,
+  timers: TipTimers = realTimers,
+): () => void {
+  bindDocument();
+  let pressed = false;
+  const close = () => {
+    timer.cancel();
+    pressed = false;
+    if (open?.host === host) open = null;
+    view.hide();
+  };
+  const timer = tipTimer(close, TOUCH_TIP_MS, timers);
+  const touch = (arm: boolean) => (e: Event) => {
+    if (!isTouch(e as PointerEvent)) return;
+    if (open && open.host !== host) open.close();
+    open = { host, close };
+    view.show();
+    if (arm) timer.arm();
+    else timer.cancel();
+  };
+  const onOver = touch(true);
+  const onDown = (e: Event) => {
+    pressed = true;
+    touch(false)(e);
+  };
+  const onUp = (e: Event) => {
+    pressed = false;
+    touch(true)(e);
+  };
+  const onMove = (e: Event) => (pressed ? touch(false)(e) : onOver(e));
+  const events: [string, (e: Event) => void][] = [
+    ['pointerover', onOver],
+    ['pointerdown', onDown],
+    ['pointermove', onMove],
+    ['pointerup', onUp],
+    ['pointercancel', onUp],
+  ];
+  for (const [type, fn] of events) host.addEventListener(type, fn);
+  return () => {
+    for (const [type, fn] of events) host.removeEventListener(type, fn);
+    if (open?.host === host) close();
+  };
+}
+
+// For tips CSS shows: data-tip-touch opens it, and closing marks it dismissed
+// only while a stuck :hover or focus would otherwise keep it open.
+export function cssTouchTip(host: HTMLElement): () => void {
+  return touchTip(host, {
+    show() {
+      host.removeAttribute('data-tip-dismissed');
+      host.setAttribute('data-tip-touch', '');
+    },
+    hide() {
+      host.removeAttribute('data-tip-touch');
+      if (host.matches(':hover, :focus-within')) {
+        host.setAttribute('data-tip-dismissed', '');
+      }
+    },
+  });
+}

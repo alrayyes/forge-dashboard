@@ -1,7 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import { dismissPillTip, hidePillTip, showPillTip } from "../pill-tip.js";
+  import {
+    dismissPillTip,
+    hidePillTip,
+    showPillTip,
+    touchPillTip,
+  } from "../pill-tip.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import CiPill from "./CiPill.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
@@ -130,6 +135,7 @@
 {#if first.tipped}<span
     class="pill-tip-host"
     class:ref-host={"ref" in first && first.ref}
+    {@attach touchPillTip}
   >
     {@render control()}<span class="pill-tip" id={tipId} role="tooltip">
       {first.title}

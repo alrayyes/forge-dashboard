@@ -9,6 +9,8 @@
 // comes back on the next focus.
 // https://github.com/alrayyes/forge-dashboard/issues/3999
 
+import { touchTip } from './touch-tip';
+
 /** True when a pill has a title to show: not missing, and not only blanks. */
 export const hasPillTitle = (title: string | undefined) => !!title?.trim();
 
@@ -48,6 +50,16 @@ export function dismissPillTip(host: Element, event: KeyboardEvent) {
   event.preventDefault();
   event.stopPropagation();
 }
+
+/**
+ * Touch opens the tip too, and closes it by itself (touch-tip.ts, #8308):
+ * `{@attach touchPillTip}` on the host. Keyboard focus keeps its own path above.
+ */
+export const touchPillTip = (host: HTMLElement) =>
+  touchTip(host, {
+    show: () => host.setAttribute(TIP_SHOWN, ''),
+    hide: () => host.removeAttribute(TIP_SHOWN),
+  });
 
 /** Focuses the pill itself, whether or not a tip's host wraps it. */
 export function focusPill(node: HTMLElement | undefined) {
