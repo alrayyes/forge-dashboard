@@ -985,17 +985,21 @@ section.board {
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
 section.board:has(
-  .row-action-locked:is(:hover, :focus-within),
+  .row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
   .row-action-locked .info-button[aria-expanded="true"]
 ) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(.row-action-locked:is(:hover, :focus-within))
+section.board:has(
+    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
+  )
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(.row-action-locked:is(:hover, :focus-within))
+section.board:has(
+    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
+  )
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
@@ -2767,9 +2771,11 @@ select.col-filter {
 }
 /* The tip of a number answers the pointer as well as the keyboard, and stays
    while the pointer is over it (WCAG 1.4.13): a bridge covers the gap. */
-.pill-tip-host.ref-host:hover > .pill-tip {
-  display: block;
-  pointer-events: auto;
+@media (hover: hover) {
+  .pill-tip-host.ref-host:hover > .pill-tip {
+    display: block;
+    pointer-events: auto;
+  }
 }
 .ref-host > .pill-tip::before {
   content: "";
@@ -3227,8 +3233,10 @@ select.col-filter {
 /* Every locked control is its own layer, so the reason can't rise above the
    next row's by itself: the control it belongs to rises, with the group
    around it, and stays under the sticky banner (#6408). */
-.row-action-locked:is(:hover, :focus-within),
-.row-action-group:has(.row-action-locked:is(:hover, :focus-within)) {
+.row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
+.row-action-group:has(
+  .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
+) {
   z-index: 4;
 }
 .row-action-locked .row-action {
@@ -3306,10 +3314,21 @@ select.col-filter {
     opacity 0.12s ease,
     transform 0.12s ease;
 }
-.row-action-locked:hover .row-action-reason,
-.row-action-locked:focus-within .row-action-reason {
+.row-action-locked:focus-within .row-action-reason,
+.row-action-locked[data-tip-touch] .row-action-reason {
   opacity: 1;
   transform: translateY(0);
+}
+@media (hover: hover) {
+  .row-action-locked:hover .row-action-reason {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* Escape, or a finger's four seconds, with the pointer or focus still there. */
+.row-action-locked[data-tip-dismissed] .row-action-reason {
+  opacity: 0;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .row-action-reason {
@@ -3846,10 +3865,16 @@ select.col-filter {
 }
 /* Hoverable (WCAG 1.4.13): the tip takes the pointer only while it is open.
    Its bridge over the gap to the chip is in "Shared tooltip rules" below. */
-.wait-chip:hover .wait-chip-tip,
-.wait-chip:focus-within .wait-chip-tip {
+.wait-chip:focus-within .wait-chip-tip,
+.wait-chip[data-tip-touch] .wait-chip-tip {
   opacity: 1;
   pointer-events: auto;
+}
+@media (hover: hover) {
+  .wait-chip:hover .wait-chip-tip {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* #4596: on a desktop the chip is a compact status, not a banner. It is as
@@ -7150,10 +7175,16 @@ footer a[aria-current="page"] {
   opacity: 0;
   visibility: hidden;
 }
-.repo-control:hover::after,
-.repo-control:has(:focus-visible)::after {
+.repo-control:has(:focus-visible)::after,
+.repo-control[data-tip-touch]::after {
   opacity: 1;
   visibility: visible;
+}
+@media (hover: hover) {
+  .repo-control:hover::after {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 /* ---- Shared tooltip rules (.repo-control and .wait-chip-tip) ----
    Hoverable (WCAG 1.4.13): a transparent bridge fills the --tip-gap between
@@ -7162,7 +7193,16 @@ footer a[aria-current="page"] {
    (.wait-chip-tip::after), so the control stays :hover over it. It takes the
    pointer only while the tip is open. Dismissible: tip-dismiss.ts sets
    data-tip-dismissed on the host after Escape, and the tip and bridge both
-   stand down until the pointer and focus have left. */
+   stand down until the pointer and focus have left.
+   Touch (#8308): a finger opens a tip with data-tip-touch, set by
+   touch-tip.ts, and the :hover rules sit behind (hover: hover) because a touch
+   browser keeps :hover after a tap. The tip stays when the finger lifts and
+   closes four seconds after the last touch, on a tap outside, a scroll or
+   Escape; closing sets data-tip-dismissed while a stuck :hover or focus is
+   still on the host, and the pointer or focus leaving clears it. On a hybrid
+   device (a touch screen as the primary pointer, with a mouse attached) the
+   browser reports (hover: none), so a mouse shows no tip there; the keyboard
+   still does, through :focus-within. */
 :root {
   --tip-gap: 6px;
 }
@@ -7181,11 +7221,17 @@ footer a[aria-current="page"] {
 .wait-chip-tip::after {
   top: 100%;
 }
-.repo-control:hover::before,
-.repo-control:hover::after,
 .repo-control:has(:focus-visible)::before,
-.repo-control:has(:focus-visible)::after {
+.repo-control:has(:focus-visible)::after,
+.repo-control[data-tip-touch]::before,
+.repo-control[data-tip-touch]::after {
   pointer-events: auto;
+}
+@media (hover: hover) {
+  .repo-control:hover::before,
+  .repo-control:hover::after {
+    pointer-events: auto;
+  }
 }
 [data-tip-dismissed].repo-control::before,
 [data-tip-dismissed].repo-control::after {

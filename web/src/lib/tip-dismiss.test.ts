@@ -52,8 +52,9 @@ const saved = g.document;
 // The module binds one document listener the first time a host mounts, so the
 // fake document is installed once, before it is imported.
 g.document = {
-  addEventListener: (type: string, fn: Handler) => {
-    if (type === 'keydown') keydown.push(fn);
+  // touch-tip.ts binds its own capturing listeners; only this module's count.
+  addEventListener: (type: string, fn: Handler, options?: unknown) => {
+    if (type === 'keydown' && options === undefined) keydown.push(fn);
   },
   removeEventListener: () => {},
   querySelectorAll: (selector: string) =>

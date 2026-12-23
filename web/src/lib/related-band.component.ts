@@ -416,6 +416,35 @@ test('a patched pill keeps its tip and drops a description it has no more', asyn
   expect(bare.parentElement?.getAttribute('class')).toBe('linked-prs');
 });
 
+// A finger opens the same tip, and a touch elsewhere closes it again; the
+// four seconds and the scroll are in touch-tip.test.ts (#8308).
+test('a touch opens a pill tip and a touch elsewhere closes it', async () => {
+  const list: MentionedIssue[] = [
+    { ...ticket(9, { title: 'First' }), tracked: true },
+  ];
+  await render(RelatedBand, {
+    band: relatedBandData(
+      'pull-request',
+      { mentions: list },
+      { mentions: mentionFold('tip', REPO, list) },
+    ) as NonNullable<ReturnType<typeof relatedBandData>>,
+  });
+  const host = pills()[0].parentElement as HTMLElement;
+  const touch = (target: Element, type: string) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: 'touch',
+        bubbles: true,
+        isPrimary: true,
+      }),
+    );
+  touch(host, 'pointerover');
+  touch(host, 'pointerup');
+  expect(host.hasAttribute('data-tip-shown')).toBe(true);
+  touch(document.body, 'pointerdown');
+  expect(host.hasAttribute('data-tip-shown')).toBe(false);
+});
+
 test('a tip lost behind the fold stays lost when the fold opens', async () => {
   const draw = (title: string | undefined) => {
     const list: MentionedIssue[] = Array.from({ length: 8 }, (_, i) => ({

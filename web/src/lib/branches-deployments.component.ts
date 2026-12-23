@@ -42,6 +42,7 @@ const deployed = [
     tag: 'v2.4.1',
     sha: '1234567',
     at: ago(2 * 86_400_000),
+    url: 'https://example.com/demo/widgets/actions/runs/7',
   },
   {
     environment: 'staging',
@@ -106,6 +107,8 @@ test('a row with deployments names each environment, and only that row', async (
   expect(words(lines()[0])).toBe(
     'Deployed production v2.4.1 2 d ago staging d98f3c2 1 h ago',
   );
+  // #8257: a healthy line carries no run link, even when the server sent one.
+  expect(lines()[0].querySelector('a')).toBeNull();
 });
 
 test('a failure says what is still live and links the run', async () => {

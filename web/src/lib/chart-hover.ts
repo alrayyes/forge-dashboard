@@ -11,6 +11,8 @@
 const AFTER_GAP = 8;
 const END_SHOWING = 12;
 
+import { touchTip } from './touch-tip';
+
 // Where a label starts, from the track's left edge: after the bar if it fits,
 // else inside the bar, else ending at the track's right edge. That last one is
 // negative for a label wider than the track, which then covers the row's name.
@@ -182,8 +184,19 @@ export function chartHover(
       if (element) resized.observe(element);
     }
 
+  // A label a finger opened closes by itself (touch-tip.ts, #8308).
+  const stopTouch = touchTip(chart, {
+    show() {},
+    hide() {
+      pointed = null;
+      focused = null;
+      draw();
+    },
+  });
+
   if (rows[0]) tabStop(rows[0]);
   return () => {
+    stopTouch();
     listening.abort();
     resized.disconnect();
   };
