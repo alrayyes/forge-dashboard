@@ -54,7 +54,7 @@ browser.
 - The card says **Your browser couldn't register this device with its push
   service**: the browser refused the push registration, not the server. The line
   under it names the error. Chromium browsers need Google's push service, which
-  isn't available without Google Play services; Firefox on Android uses its own.
+  isn't available without Google Play Services; Firefox on Android uses its own.
   Press the switch again, check the browser allows notifications for the board,
   or try another browser. On an iPhone, open the board from the Home Screen.
 - The card says **Twenty devices already have notifications on**: that is the
