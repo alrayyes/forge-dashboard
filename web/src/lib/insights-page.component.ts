@@ -2434,3 +2434,80 @@ test('with reduced motion the four charts show their final values at once', asyn
     await motion('no-preference');
   }
 });
+
+// ---- Empty buckets (#8352) ----
+
+const countOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('.age-count, .ci-count') as HTMLElement;
+const fillOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('[data-chart-bar]') as HTMLElement;
+
+test('an empty age bucket stays in its slot with a muted 0 and no bar', async () => {
+  await openAged();
+  const empty = ageRow('30plus');
+  const full = ageRow('lt1');
+
+  expect(all('#pr-age-chart [data-chart-row]').length).toBe(5);
+  expect(countOf(empty).textContent?.trim()).toBe('0');
+  expect(getComputedStyle(countOf(empty)).color).not.toBe(
+    getComputedStyle(countOf(full)).color,
+  );
+  // A sliver would read as a small count.
+  await expect.poll(() => fillOf(empty).getBoundingClientRect().width).toBe(0);
+  expect(fillOf(full).getBoundingClientRect().width).toBeGreaterThan(0);
+  // The row is the hit area, as tall as any other.
+  expect(empty.getBoundingClientRect().height).toBe(
+    full.getBoundingClientRect().height,
+  );
+});
+
+test('an empty age bucket opens its label on hover and on the keyboard, and names its 0', async () => {
+  await openAged();
+  const empty = ageRow('30plus');
+  expect(empty.getAttribute('aria-label')).toBe('30+ days: 0 of 8 · 0%');
+
+  await userEvent.hover(empty);
+  await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
+  await expect.poll(() => barOpacity('lt1')).toBe('0.4');
+  await userEvent.unhover(empty);
+  await expect.poll(shownLabels).toEqual([]);
+
+  ageRow('lt1').focus();
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(empty);
+  await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
+  expect(await axeViolations()).toEqual([]);
+});
+
+test('an empty CI status row and an empty Time to close row keep their slot and a muted 0', async () => {
+  await open({
+    pullRequests: ciRows,
+    issues: [pull('foundry', 9)],
+    closed: closedMix,
+  });
+  await expect
+    .poll(() => all('#time-to-close-chart [data-chart-row]').length)
+    .toBe(5);
+
+  const ci = ciRow('queued');
+  expect(all('#ci-status-chart [data-chart-row]').length).toBe(6);
+  expect(countOf(ci).textContent?.trim()).toBe('0');
+  expect(ci.getAttribute('aria-label')).toBe('Queued: 0 of 8 · 0%');
+  expect(getComputedStyle(countOf(ci)).color).not.toBe(
+    getComputedStyle(countOf(ciRow('success'))).color,
+  );
+  await expect.poll(() => fillOf(ci).getBoundingClientRect().width).toBe(0);
+
+  const close = closeRow('3to7');
+  expect(close.querySelector('.age-count')?.textContent?.trim()).toBe('0');
+  expect(close.getAttribute('aria-label')).toBe('3-7 days: 0 closed, 0%');
+  await expect.poll(() => fillOf(close).getBoundingClientRect().width).toBe(0);
+  expect(
+    getComputedStyle(close.querySelector('.age-count') as Element).color,
+  ).not.toBe(
+    getComputedStyle(closeRow('lt1').querySelector('.age-count') as Element)
+      .color,
+  );
+  await userEvent.hover(close);
+  await expect.poll(shownLabels).toEqual(['75% within 7 days']);
+});
