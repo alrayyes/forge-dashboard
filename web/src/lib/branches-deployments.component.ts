@@ -122,7 +122,7 @@ test('a failure says what is still live and links the run', async () => {
   );
 });
 
-const pill = () => page.getByRole('button', { name: /Failed deployment/ });
+const pill = () => page.getByRole('radio', { name: /Failed deployment/ });
 
 test('the Failed deployment pick is drawn and disabled with no failure', async () => {
   await draw([row('demo/quiet', { deployments: deployed })]);

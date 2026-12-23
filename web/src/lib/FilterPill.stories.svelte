@@ -72,7 +72,7 @@
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
 
-  // A choice that matches nothing (#7363, #7341): dimmed, reachable by Tab,
+  // A choice that matches nothing (#7363, #7341): dimmed, reachable by the arrow keys (roving tab stop),
   // described by the reason, and still contrast-clean. The CI choice can be
   // pressed; the Forge one is locked (aria-disabled).
   async function expectNoMatch(el: HTMLElement) {
@@ -80,7 +80,7 @@
     await expect(dim).toHaveLength(2);
     for (const b of dim) {
       await expect(b.matches(":disabled")).toBe(false);
-      await expect(b.tabIndex).toBe(0);
+      await expect(b.tabIndex).toBe(-1);
       const reason = document.getElementById(
         b.getAttribute("aria-describedby") ?? "",
       );

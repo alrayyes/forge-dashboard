@@ -259,12 +259,12 @@ for (const width of [390, 320]) {
       const show = page.locator('#filter-sheet-show');
       await expect(show).toHaveText('Show 5 results');
       await sheet(page)
-        .getByRole('group', { name: 'Forge', exact: true })
+        .getByRole('radiogroup', { name: 'Forge', exact: true })
         .getByRole('radio', { name: /^GitHub/ })
         .click();
       await expect(show).toHaveText('Show 3 results');
       await sheet(page)
-        .getByRole('group', { name: 'CI', exact: true })
+        .getByRole('radiogroup', { name: 'CI', exact: true })
         .getByRole('radio', { name: /^Passing/ })
         .click();
       await expect(show).toHaveText('Show 2 results');

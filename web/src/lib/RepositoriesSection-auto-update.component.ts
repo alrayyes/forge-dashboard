@@ -264,7 +264,7 @@ const on = (name: string) =>
       `[aria-label="Auto-update on example/${name}"]`,
     ),
   ]
-    .map((el) => el.getAttribute('aria-checked'))
+    .map((el) => el.getAttribute('aria-pressed'))
     .find((v) => v !== null);
 
 for (const width of [390, 768, 1280]) {

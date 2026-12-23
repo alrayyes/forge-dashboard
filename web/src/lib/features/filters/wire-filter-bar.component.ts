@@ -57,21 +57,21 @@ beforeEach(() => {
       <button id="title-filter-clear" type="button">x</button>
     </div>
     <div class="refs-group">
-      <button data-ref="any" type="button">Any</button>
-      <button data-ref="on" type="button">On</button>
+      <button role="radio" data-ref="any" type="button">Any</button>
+      <button role="radio" data-ref="on" type="button">On</button>
     </div>
     <div class="from-group">
-      <button data-from="any" type="button">Anyone</button>
-      <button data-from="outside" type="button">Outside</button>
+      <button role="radio" data-from="any" type="button">Anyone</button>
+      <button role="radio" data-from="outside" type="button">Outside</button>
     </div>
     <div class="blocked-group">
-      <button data-blocked="any" type="button">Any</button>
-      <button data-blocked="can-start" type="button">Can start</button>
-      <button data-blocked="blocked" type="button">Blocked</button>
+      <button role="radio" data-blocked="any" type="button">Any</button>
+      <button role="radio" data-blocked="can-start" type="button">Can start</button>
+      <button role="radio" data-blocked="blocked" type="button">Blocked</button>
     </div>
     <div class="am-group">
-      <button data-am="any" type="button">Any</button>
-      <button data-am="on" type="button">On</button>
+      <button role="radio" data-am="any" type="button">Any</button>
+      <button role="radio" data-am="on" type="button">On</button>
     </div>`;
 });
 

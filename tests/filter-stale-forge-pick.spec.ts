@@ -169,7 +169,7 @@ test.describe('a saved forge pick nothing reports, on Insights (#4171)', () => {
     await expect(page.locator('#repo-pr-ranking .rank-row')).not.toHaveCount(0);
     await expect(
       page
-        .getByRole('group', { name: 'Forge', exact: true })
+        .getByRole('radiogroup', { name: 'Forge', exact: true })
         .getByRole('radio', { name: 'All', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
   });
