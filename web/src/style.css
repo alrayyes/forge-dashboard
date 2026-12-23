@@ -666,6 +666,10 @@ header,
   padding: 0 4px;
   border-left: 1px solid var(--border-strong);
 }
+.nav-marker-secret {
+  background: var(--critical);
+  color: var(--bg);
+}
 .nav-marker-conflict {
   background: var(--critical-bg);
   color: var(--critical);

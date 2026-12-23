@@ -48,7 +48,10 @@
   } from "#lib/first-refresh.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
-  import { setBranchNavCount } from "#lib/nav-counts.svelte.js";
+  import {
+    setBranchNavCount,
+    setLeakedSecrets,
+  } from "#lib/nav-counts.svelte.js";
   import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
@@ -503,6 +506,12 @@
     if (!data || firstRefreshPending(firstRefresh.done)) return;
     const nav = branchNavCount(counts);
     untrack(() => setBranchNavCount(nav));
+  });
+
+  // The key beside the Branches link counts the same list the page draws.
+  $effect(() => {
+    const n = secretAlerts.length;
+    untrack(() => setLeakedSecrets(n));
   });
 
   const rowKey = branchKey;

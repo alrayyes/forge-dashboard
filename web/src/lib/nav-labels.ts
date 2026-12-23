@@ -63,18 +63,26 @@ export function showTotal(count: NonNullable<Count>): boolean {
   return !(parts.length === 1 && parts[0].n === count.total);
 }
 
-export type MarkerKind = 'conflict' | 'behind';
+export type MarkerKind = 'secret' | 'conflict' | 'behind';
 
 // The two markers on a pill's corner (#4656): a red conflict glyph and an
 // amber up arrow, drawn without numbers. They are facts beside the parts, so
 // the drawn numbers still add up to the total. The conflict marker comes
-// first, since fixing a conflict by hand is the heavier job. The words carry
-// the counts, and the name and the tooltip speak them in this order too.
+// first, since fixing a conflict by hand is the heavier job. A leaked secret
+// (#8044) goes before both: Branches only, and the one that can't wait. The
+// words carry the counts, and the name and the tooltip speak them in this
+// order too.
 // Zero is never listed.
 export function pillMarkers(
   count: NonNullable<Count>,
 ): { kind: MarkerKind; n: number; words: string }[] {
+  const secrets = count.leakedSecrets ?? 0;
   return [
+    {
+      kind: 'secret' as const,
+      n: secrets,
+      words: secrets === 1 ? 'leaked secret' : 'leaked secrets',
+    },
     {
       kind: 'conflict' as const,
       n: count.inConflict ?? 0,
