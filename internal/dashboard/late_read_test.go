@@ -25,6 +25,9 @@ type ctxSource struct {
 	entered   chan struct{}
 	answer    chan dashboard.Result
 	cancelled chan struct{}
+	// mains are the default branch rows every read carries, set before the
+	// first read.
+	mains []dashboard.MainBranch
 }
 
 func newCtxSource() *ctxSource {
@@ -43,6 +46,7 @@ func (s *ctxSource) rows(prs ...int) dashboard.Result {
 		res.PullRequests = append(res.PullRequests, dashboard.PullRequest{Forge: s.Forge(), Repo: "o/r", Number: n})
 	}
 	res.Repos = []dashboard.Repo{{Forge: s.Forge(), FullName: "o/r"}}
+	res.MainBranches = slices.Clone(s.mains)
 
 	return res
 }

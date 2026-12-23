@@ -23,7 +23,10 @@ Under **Tell me when**, each switch saves as you press it:
 - **It's green again.** Off by default. When on, the green notice replaces the
   red one.
 - **Someone requests your review.**
-- **A new security alert opens.** Not for alerts that are already open.
+- **A new security alert opens.** Not for alerts that are already open, and
+  not for the ones open when the board starts. Today it covers only dependency
+  alerts. The notice gives the repository, how many opened and the severity
+  when the board can tell.
 - **A run waits for approval.**
 
 These choices count for every device you turn on. A notice names the

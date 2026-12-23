@@ -93,6 +93,7 @@ type branchStatusNews struct {
 	changes  []BranchStatusChange
 	discards []BranchStatusDiscard
 	requests []ReviewRequest
+	alerts   []SecurityAlert
 }
 
 // noteBranchOutcomes works out, under a.mu, what the log should hear of a read
@@ -155,6 +156,13 @@ func discardOf(k repoKey, now *MainBranch, kept branchKept, source string, at ti
 	return d
 }
 
+// noteRecorders puts into news what going from before to after tells the
+// recorders other than the branch status one. It runs under a.mu.
+func (a *Aggregator) noteRecorders(news *branchStatusNews, before, after Snapshot, at time.Time) {
+	a.noteReviewRequests(news, before, after, at)
+	a.noteSecurityAlerts(news, before, after, at)
+}
+
 func (a *Aggregator) sayBranchStatus(ctx context.Context, news branchStatusNews) {
 	for _, c := range news.changes {
 		a.branchStatus.to.RecordBranchStatusChange(ctx, c)
@@ -164,5 +172,8 @@ func (a *Aggregator) sayBranchStatus(ctx context.Context, news branchStatusNews)
 	}
 	for _, r := range news.requests {
 		a.reviewRequests.RecordReviewRequest(ctx, r)
+	}
+	for _, s := range news.alerts {
+		a.securityAlerts.RecordSecurityAlert(ctx, s)
 	}
 }
