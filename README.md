@@ -234,6 +234,9 @@ Read-only`**, a vulnerability someone reported to you privately and that
   extra permission. A package published before the webhook was set up shows
   after the next release. See
   [Read the package pill](docs/read-the-package-pill.md).
+- **Shipped in.** An issue or pull request that a release's notes name shows a
+  **Shipped in v1.4.0** pill that opens the release. See
+  [Read the shipped-in pill](docs/read-the-shipped-in-pill.md).
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and
   how long ago, and a failed deploy shows what is still live, also under

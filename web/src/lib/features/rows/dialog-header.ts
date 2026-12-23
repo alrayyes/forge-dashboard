@@ -3,6 +3,7 @@
 // two cannot drift: the CI slot and the merge state first, the attributes (the
 // row's cluster, then labels and the release version) below the title.
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
 import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
@@ -84,7 +85,12 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
       if (version) chips.push({ name: 'mono', label: `v${version}` });
     }
     chips.push(...labelChips(item.labels));
-    const attributes = page.parts.cluster('Attributes', chips);
+    const attributes = page.parts.cluster(
+      'Attributes',
+      chips,
+      null,
+      shippedModel(item.shippedIn),
+    );
     return { state, attributes, related: page.related(item) };
   }
 

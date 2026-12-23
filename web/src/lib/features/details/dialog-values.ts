@@ -46,6 +46,7 @@ export function attributesSignature(
     item.linkedPullRequests,
     item.referencedByPullRequests,
     item.mentionedByPullRequests,
+    item.shippedIn ?? [],
   ]);
 }
 

@@ -403,6 +403,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-shipped-in-pill',
+    title: 'Read the shipped-in pill',
+    description: 'Which release carried an issue or pull request.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-advisory-dialog',
     title: 'Read the advisory dialog',
     description: 'The advisories behind a count, and how fresh they are.',

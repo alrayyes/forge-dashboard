@@ -9,6 +9,8 @@
   import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
+  import ShippedPill from "#lib/ui/ShippedPill.svelte";
+  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
@@ -73,6 +75,7 @@
         ReleaseProps["item"] &
         StatusProps["item"] &
         Waiting & {
+          shippedIn?: readonly ShippedRelease[];
           milestone?:
             ({ number: number; title: string } & MilestoneCounts) | null;
         };
@@ -129,7 +132,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      />{#if release}<ReleaseDetails {item} />{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn)} />{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}

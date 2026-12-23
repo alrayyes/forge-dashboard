@@ -9,6 +9,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import type { DetailsStatus } from '#lib/PullRequestDetailsDialog.svelte';
 import { relatedBandData } from '#lib/related-band.js';
+import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
 import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
@@ -60,6 +61,7 @@ export function createIssueHeader(page: IssueHeaderPage) {
       'Labels',
       labelChips(item.labels),
       popUpMilestone(item, popUpOpens),
+      shippedModel(item.shippedIn),
     );
     // The pull requests that close, reference or mention it sit in the
     // Related band. Links, so a modified click still opens the page in a new

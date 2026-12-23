@@ -58,6 +58,7 @@ export type PullRequestItem = FilterableItem &
       | 'stackedOn'
       | 'stackChildren'
       | 'botRequest'
+      | 'shippedIn'
       | 'updateRequest'
       | 'autoMerge'
       | 'mergeMethod'
@@ -116,6 +117,7 @@ export type IssueItem = FilterableItem &
       | 'dueOn'
       | 'subIssues'
       | 'blockedBy'
+      | 'shippedIn'
     >
   > &
   Retyped<
