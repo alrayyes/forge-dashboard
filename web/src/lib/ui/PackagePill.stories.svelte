@@ -74,6 +74,58 @@
   }}
 />
 
+<!-- A type with a logo shows it beside the type name, hidden from a screen
+     reader because the name is text. -->
+<Story
+  name="Docker mark for a container"
+  args={{ packages: { pills: [link("container")], more: 0 } }}
+  play={async ({ canvasElement }) => {
+    const pill = within(canvasElement).getByTestId("package-pill");
+    const icon = pill.querySelector("svg");
+    await expect(icon).toHaveAttribute("data-mark", "container");
+    await expect(icon).toHaveAttribute("aria-hidden", "true");
+    await expect(pill).toHaveTextContent("container");
+  }}
+/>
+
+<!-- Generic, and a type a forge adds later, keep the box. -->
+<Story
+  name="Box for generic and unknown types"
+  args={{
+    packages: { pills: [link("generic"), link("brand-new")], more: 0 },
+  }}
+  play={async ({ canvasElement }) => {
+    const icons = canvasElement.querySelectorAll(".pkg-pill svg");
+    await expect(icons).toHaveLength(2);
+    for (const icon of icons) {
+      await expect(icon).toHaveAttribute("data-mark", "box");
+      await expect(icon).toHaveAttribute("aria-hidden", "true");
+    }
+  }}
+/>
+
+<!-- The sheet: every type, one pill each, to check each mark against the
+     theme's pill background. -->
+<Story
+  name="Every type"
+  args={{ packages: { pills: [], more: 0 } }}
+  play={async ({ canvasElement }) => {
+    const pills = canvasElement.querySelectorAll(".pkg-pill");
+    await expect(pills).toHaveLength(22);
+    await expect(
+      canvasElement.querySelectorAll("svg[data-mark='box']"),
+    ).toHaveLength(1);
+  }}
+>
+  {#snippet template()}
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; max-width: 320px">
+      {#each ["container", "npm", "composer", "pypi", "maven", "nuget", "rubygems", "cargo", "go", "debian", "rpm", "alpine", "arch", "helm", "conda", "conan", "swift", "pub", "vagrant", "cran", "chef", "generic"] as type (type)}
+        <PackagePill packages={{ pills: [link(type)], more: 0 }} />
+      {/each}
+    </div>
+  {/snippet}
+</Story>
+
 <!-- A version with no package draws nothing. -->
 <Story
   name="Nothing"

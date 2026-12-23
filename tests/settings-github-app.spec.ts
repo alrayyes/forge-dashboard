@@ -342,8 +342,16 @@ for (const [width, scheme] of [
     await expect(
       section.getByText(/globex-demo: its permissions couldn't be checked/),
     ).toBeVisible();
-    // Optional permissions are not warned about.
-    await expect(section.getByText(/Workflows/)).toHaveCount(0);
+    // Optional permissions are not warned about: not in the warning, nor in an
+    // installation's list. They have their own quiet note.
+    await expect(
+      section
+        .locator('#github-app-missing, .note:not(#github-app-optional)')
+        .getByText(/Workflows/),
+    ).toHaveCount(0);
+    await expect(
+      section.locator('#github-app-optional').getByText(/Workflows/),
+    ).toBeVisible();
     await expect(
       section.getByText(/The webhook could not be set/),
     ).toBeVisible();

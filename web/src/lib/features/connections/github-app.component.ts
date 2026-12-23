@@ -720,7 +720,7 @@ test('a webhook not set on a private address offers no retry', async () => {
     .not.toBeInTheDocument();
 });
 
-test('missing permissions are named, optional ones are not', async () => {
+test('missing permissions are named, optional ones are kept out of the warning', async () => {
   server(
     status({
       app: {
@@ -748,7 +748,41 @@ test('missing permissions are named, optional ones are not', async () => {
       screen.getByText('Pull requests: needs write access, has read access'),
     )
     .toBeVisible();
-  await expect.element(screen.getByText(/Workflows/)).not.toBeInTheDocument();
+  await expect
+    .element(
+      screen
+        .getByRole('group', { name: /Permissions missing/ })
+        .getByText(/Workflows/),
+    )
+    .not.toBeInTheDocument();
+});
+
+test('optional permissions not granted are a quiet note, not a warning', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [
+          {
+            name: 'security_events',
+            required: 'read',
+            granted: 'none',
+            optional: true,
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByText('Optional permissions not granted'))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText('Security events: code scanning alerts'))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .not.toBeInTheDocument();
 });
 
 test('permissions that were not checked, or none missing, say nothing', async () => {
