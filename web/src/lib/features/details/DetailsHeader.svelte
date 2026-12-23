@@ -12,6 +12,8 @@
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
   import { titleSegments } from "#lib/title-code.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ShippedPill from "#lib/ui/ShippedPill.svelte";
+  import type { ShippedModel } from "#lib/shipped-in.js";
   import { adopt, type Byline } from "./header.js";
   import DetailsStatusPill from "./DetailsStatusPill.svelte";
   import ActionsMenuButton from "./ActionsMenu.svelte";
@@ -29,6 +31,7 @@
     stateMenu,
     actionsMenu = [],
     controls,
+    shipped = null,
     statusInHeader = true,
     onClose,
   }: {
@@ -52,6 +55,9 @@
     actionsMenu?: ActionsMenu;
     // The pull request's own settings, beside its status (#6183).
     controls?: Snippet;
+    // The release that shipped an item with no row behind it, so no status
+    // block of its own (#8393).
+    shipped?: ShippedModel | null;
     // False on two columns (#6179): the state pill sits in the right column.
     statusInHeader?: boolean;
     onClose: () => void;
@@ -134,6 +140,10 @@
         class="details-attributes"
         {@attach adopt(target.status.attributes)}
       ></div>
+    {:else if shipped}
+      <div class="details-attributes">
+        <ShippedPill model={shipped} all />
+      </div>
     {/if}
   </div>
   <!-- The one link to the item on the forge (#7205, #8250), so the footer needs

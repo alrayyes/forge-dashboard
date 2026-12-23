@@ -560,27 +560,37 @@ export function createFollowing(page: Following) {
   // item in both is drawn once, under the strongest relation. Only the
   // referring item's description is read, not the issue's comments. What
   // the issue itself refers to is only in the details (#4272).
-  function referencesRead(references: References) {
+  function referencesRead(
+    references: References,
+    shippedIn?: IssueDialogItem['shippedIn'],
+  ) {
     const open = issueDialog;
     if (!open || !page.dialog()) return;
     const outgoing = outgoingRows(references);
     const found = incomingRows(references);
     const listed = listedIssue(open.forge, open.repo, open.number);
+    // A listed issue's releases follow the snapshot, like its pills. One the
+    // board does not list has only its details to say them (#8393).
     const item = {
       ...open.item,
       ...mergeRows(rowsOf(listed ?? open.item), found),
+      ...(listed ? {} : { shippedIn: shippedIn ?? [] }),
     };
+    const shipped = (i: IssueDialogItem) => JSON.stringify(i.shippedIn ?? []);
+    const redraw = shipped(open.item) !== shipped(item);
     open.found = found;
     const shown = attributesSignature(item, outgoing);
     if (shown === open.shown) return;
     open.item = item;
     open.outgoing = outgoing;
     open.shown = shown;
-    // Only the three rows were merged in: the labels are what they were, so
-    // the chips stay and the band is brought up to date (#4328).
+    // The three rows were merged in: the labels are what they were, so the
+    // chips stay and the band is brought up to date (#4328). The attributes
+    // are drawn again only when the releases changed (#8393).
+    const status = issueStatus(item, outgoing);
     page
       .dialog()
-      ?.setAttributes(undefined, issueStatus(item, outgoing).related);
+      ?.setAttributes(redraw ? status.attributes : undefined, status.related);
   }
 
   // The Related band of a merged or closed pull request the board doesn't

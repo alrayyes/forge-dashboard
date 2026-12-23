@@ -15,7 +15,7 @@ test('before the board exists every hook does nothing and says no', () => {
     hooks.detailsClosed();
     hooks.issueStateShown(true, false);
     hooks.pullRequestFound();
-    hooks.issueReferencesRead([]);
+    hooks.issueReferencesRead([], []);
     hooks.foundReferencesRead(ref, []);
     hooks.referenceWarmed(ref);
   }).not.toThrow();
@@ -42,7 +42,7 @@ test('once connected each hook calls the board and returns its answer', () => {
   hooks.detailsClosed();
   hooks.issueStateShown(true, false);
   hooks.pullRequestFound();
-  hooks.issueReferencesRead([]);
+  hooks.issueReferencesRead([], []);
   hooks.foundReferencesRead(ref, []);
   hooks.referenceWarmed(ref);
   expect(hooks.referenceFollowed({ ...ref, url: 'u' }, 'id')).toBe(true);
@@ -51,7 +51,7 @@ test('once connected each hook calls the board and returns its answer', () => {
   expect(handlers.detailsClosed).toHaveBeenCalledOnce();
   expect(following.stateShown).toHaveBeenCalledWith(true, false);
   expect(following.pullRequestFound).toHaveBeenCalledOnce();
-  expect(following.referencesRead).toHaveBeenCalledWith([]);
+  expect(following.referencesRead).toHaveBeenCalledWith([], []);
   expect(following.foundRead).toHaveBeenCalledWith(ref, []);
   expect(following.warm).toHaveBeenCalledWith(ref);
   expect(following.followReference).toHaveBeenCalledWith(

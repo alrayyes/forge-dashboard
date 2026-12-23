@@ -549,3 +549,36 @@ test('opened at the Related band, the band opens and its header takes focus', as
   expect(head()?.getAttribute('aria-expanded')).toBe('true');
   localStorage.removeItem('related-band-open');
 });
+
+// A pull request the board does not list has no row to say which release
+// shipped it, so its pop-up reads the details' own `shippedIn` (#8393).
+const shipped = (tag: string) => ({
+  tag,
+  name: '',
+  url: `https://example.com/acme/widgets/releases/tag/${tag}`,
+  publishedAt: '2026-01-03T00:00:00Z',
+  prerelease: false,
+});
+
+test('an unlisted pull request draws the release its details name', async () => {
+  const tag = 'v1.4.0';
+  serve(
+    () => json(404, {}),
+    () => json(200, { ...details('Body'), shippedIn: [shipped(tag)] }),
+  );
+  await openDialog();
+  await expect.element(page.getByText('Body')).toBeVisible();
+  const pill = page.getByTestId('shipped-pill');
+  await expect.element(pill).toHaveTextContent('Shipped in v1.4.0');
+  await expect.element(pill).toHaveAttribute('href', shipped(tag).url);
+});
+
+test('an unlisted pull request no release names draws no pill and no placeholder', async () => {
+  serve(
+    () => json(404, {}),
+    () => json(200, { ...details('Other body'), shippedIn: [] }),
+  );
+  await openDialog();
+  await expect.element(page.getByText('Other body')).toBeVisible();
+  expect(page.getByTestId('shipped-pills').elements().length).toBe(0);
+});
