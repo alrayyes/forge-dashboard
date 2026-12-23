@@ -63,6 +63,7 @@ function pr(
     kind: 'regular',
     closesIssues,
     refsIssues,
+    shippedIn: [],
     mentionsIssues: [],
   };
 }
@@ -85,6 +86,7 @@ function issue(
     updatedAt: ago(number),
     linkedPullRequests: linked,
     referencedByPullRequests: referenced,
+    shippedIn: [],
     mentionedByPullRequests: [],
   };
 }

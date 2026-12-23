@@ -56,7 +56,7 @@ func TestListReleases_CarriesWhatTheListShows(t *testing.T) {
 
 	assert.Equal(t, dashboard.PublishedRelease{
 		Forge: dashboard.ForgeForgejo, Repo: "alrayyes/a", ID: 1, Tag: "v1.0.0", Name: "First", URL: "https://x/1",
-		PublishedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), Summary: "The first one",
+		PublishedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), Summary: "The first one", Refs: []dashboard.IssueRef{},
 	}, listReleases(t)[0])
 }
 

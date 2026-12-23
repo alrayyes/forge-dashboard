@@ -9,13 +9,29 @@
 
 type Row = { housekeeping?: boolean };
 
+// Every pull request and issue row says which releases shipped it: none unless
+// a spec states it.
+const withShipped = (rows: unknown[]) =>
+  rows.map((r) => ({ shippedIn: [] as unknown[], ...(r as Row) }));
+
 // `openIssueCount` is every issue except the housekeeping ones, which is what
 // the server counts. An issue that states no `milestone` is in none.
-export const dashboardBody = <T extends { issues?: unknown[] }>(over: T) => ({
+export const dashboardBody = <
+  T extends { issues?: unknown[]; pullRequests?: unknown[] },
+>(
+  over: T,
+) => ({
   openIssueCount: ((over.issues ?? []) as Row[]).filter((i) => !i.housekeeping)
     .length,
   ...over,
   ...(over.issues && {
-    issues: over.issues.map((i) => ({ milestone: null, ...(i as Row) })),
+    issues: over.issues.map((i) => ({
+      milestone: null,
+      shippedIn: [] as unknown[],
+      ...(i as Row),
+    })),
+  }),
+  ...(over.pullRequests && {
+    pullRequests: withShipped(over.pullRequests) as T['pullRequests'],
   }),
 });

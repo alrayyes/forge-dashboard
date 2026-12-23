@@ -287,3 +287,38 @@ test('pressing a pill does not change its width, not even for a moment', async (
   }
   watch.disconnect();
 });
+
+// One rule for every pill on every page (#8337): the words, then the count,
+// one space between, so a screen reader speaks "Failing 3" and nothing else.
+const padded = (text: string) =>
+  createRawSnippet(() => ({ render: () => `<span>${text}\n   </span>` }));
+
+test('a count follows the words with one space, whatever the words end in', async () => {
+  const group = draw();
+  const extra = document.createElement('div');
+  document.body.append(extra);
+  mounted.push(
+    mount(FilterPill, {
+      target: extra,
+      props: { pressed: false, count: 7, children: padded('Merging') },
+    }),
+  );
+  const button = extra.querySelector('button') as HTMLButtonElement;
+  expect(button.textContent?.replace(/\s+/g, ' ').trim()).toBe('Merging 7');
+  await expect
+    .element(page.getByRole('button', { name: 'Merging 7', exact: true }))
+    .toBeVisible();
+  expect(group).toBeTruthy();
+});
+
+test('a pill has no way to lead with its count', () => {
+  const group = draw();
+  for (const b of group.querySelectorAll('button')) {
+    const first = [...b.childNodes].find(
+      (n) => n.nodeType === 1 || (n.textContent ?? '').trim() !== '',
+    );
+    expect(
+      (first as Element | undefined)?.classList?.contains('filter-pill-count'),
+    ).not.toBe(true);
+  }
+});

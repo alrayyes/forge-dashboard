@@ -32,6 +32,8 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 	ref := settings.DetailsRef{Forge: forge, Kind: "issue", Repo: fullName, ID: strconv.Itoa(number)}
 	if cached {
 		if held, ok := heldIssueFor(ctx, deps, ref, number); ok {
+			held.ShippedIn = deps.Service.Shipped().For(dashboard.Forge(forge), fullName, number)
+
 			return held, nil
 		}
 	}
@@ -53,6 +55,7 @@ func resolveIssueDetailsFor(ctx context.Context, deps Deps, forge, fullName stri
 	// Set on the way out, so a kept read says it too.
 	caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
 	details.CloseReasonSupported = caps.IssueCloseReasons && details.Kind != dashboard.ItemKindPullRequest
+	details.ShippedIn = deps.Service.Shipped().For(dashboard.Forge(forge), fullName, number)
 
 	return details, nil
 }

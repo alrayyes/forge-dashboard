@@ -81,16 +81,6 @@ func (a *Aggregator) takesStoredReleases(forge Forge) bool {
 // take it from store up to date with it, and publishes if a row changed. It
 // asks no forge anything.
 func (a *Aggregator) ShowStoredReleases(ctx context.Context, store ReleaseStore) {
-	var forges []Forge
-	for _, src := range a.sources {
-		if a.takesStoredReleases(src.Forge()) {
-			forges = append(forges, src.Forge())
-		}
-	}
-	if len(forges) == 0 {
-		return
-	}
-
 	// Held from the read to the apply, so an older list can't land last.
 	a.storedReleasesMu.Lock()
 	defer a.storedReleasesMu.Unlock()
@@ -101,6 +91,18 @@ func (a *Aggregator) ShowStoredReleases(ctx context.Context, store ReleaseStore)
 
 		return
 	}
+	shipped := IndexShipped(releases)
+	a.shipped.Store(&shipped)
+
+	var forges []Forge
+	for _, src := range a.sources {
+		if a.takesStoredReleases(src.Forge()) {
+			forges = append(forges, src.Forge())
+		}
+	}
+	if len(forges) == 0 {
+		return
+	}
 	a.mu.Lock()
 	next, eff := apply(a.board, releasesStored{forges: forges, latest: latestPublished(releases)}, time.Now())
 	a.board = next
@@ -109,4 +111,16 @@ func (a *Aggregator) ShowStoredReleases(ctx context.Context, store ReleaseStore)
 	if eff.wrote {
 		a.publish(ctx, next.snap)
 	}
+}
+
+// Shipped is the index of which releases name which items, as of the last time
+// the stored releases were read. Empty until then. It is the one place the
+// pairs are worked out: a row and a dialog both ask it, and never read the
+// releases themselves.
+func (a *Aggregator) Shipped() ShippedIndex {
+	if index := a.shipped.Load(); index != nil {
+		return *index
+	}
+
+	return ShippedIndex{}
 }

@@ -240,7 +240,7 @@ test('draws every pill in a labelled group with exactly one active', async () =>
   // pill's count follows its word (#4611).
   for (const [name, words] of [
     ['forge', ['All', 'GitHub', 'Forgejo']],
-    ['merge', ['All', 'Conflicting', 'Out of date', 'behind the base branch']],
+    ['merge', ['All', 'Conflicting', 'Out of date', 'Behind the base branch']],
     ['review', ['All', 'Ready', 'Needs review', 'Review requested']],
   ] as const) {
     const texts = pillTexts(name);

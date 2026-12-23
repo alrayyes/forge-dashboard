@@ -1170,11 +1170,11 @@ test('Outcome, Event, By and When each show their count', async () => {
   facetsBody = narrowed();
   serve({ events: [], cut: false });
   render(AuditLog);
-  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  await expect.element(pill('Outcome', 'Any')).toBeVisible();
   await expect.element(pill('Outcome', 'Warnings and errors 10')).toBeVisible();
   await expect.element(pill('Event', 'Merging 6')).toBeVisible();
-  await expect.element(pill('Event', 'Any 17')).toBeVisible();
-  await expect.element(pill('By', 'Anyone 10')).toBeVisible();
+  await expect.element(pill('Event', 'Any')).toBeVisible();
+  await expect.element(pill('By', 'Anyone')).toBeVisible();
   await expect.element(pill('By', 'You 5')).toBeVisible();
   await expect.element(pill('By', 'Automation 4')).toBeVisible();
   await expect.element(pill('When', 'Last hour 2')).toBeVisible();
@@ -1249,6 +1249,33 @@ test('a choice with events carries no dimming', async () => {
   expect(
     pill('Event', 'Merging 6').element().hasAttribute('data-no-match'),
   ).toBe(false);
+});
+
+test('Any, Event Any and Anyone carry no count, as All does on every page (#8337)', async () => {
+  facetsBody = narrowed();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.element(pill('Event', 'Merging 6')).toBeVisible();
+  for (const [group, name] of [
+    ['Outcome', 'Any'],
+    ['Event', 'Any'],
+    ['By', 'Anyone'],
+  ])
+    expect(
+      pill(group, name).element().querySelector('.filter-pill-count'),
+    ).toBeNull();
+});
+
+test('no 0s while nothing is counted yet (#8337)', async () => {
+  facetsBody = lists();
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.poll(() => facetUrls.length).toBeGreaterThan(0);
+  await expect.element(pill('Event', 'Merging')).toBeVisible();
+  // Let the answer land before looking for what it might draw.
+  await new Promise((r) => setTimeout(r, 100));
+  expect(document.querySelector('.filter-pill-count')).toBeNull();
+  expect(document.querySelector('[data-no-match]')).toBeNull();
 });
 
 test('without counts the pills are as they were', async () => {
@@ -1417,7 +1444,7 @@ test('the sheet counts follow its draft, not the list behind it', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(filtersButton());
-  await expect.element(pill('Outcome', 'Any 40')).toBeVisible();
+  await expect.element(pill('Outcome', 'Any')).toBeVisible();
   const before = urls.length;
   await userEvent.click(pick('Outcome', 'Warnings and errors'));
   await expect.element(pill('Outcome', 'Warnings and errors 6')).toBeVisible();

@@ -23,6 +23,7 @@ const issues = [1, 2, 3].map((n) => ({
   createdAt: ago(n),
   updatedAt: ago(n),
   linkedPullRequests: [],
+  shippedIn: [],
   referencedByPullRequests:
     n === 2
       ? [
@@ -71,6 +72,7 @@ const prs = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
         ? 'release'
         : 'regular',
   closesIssues: [],
+  shippedIn: [],
   refsIssues:
     n === 2
       ? [

@@ -44,6 +44,7 @@ const issue = (
   updatedAt: ago(5),
   linkedPullRequests,
   referencedByPullRequests,
+  shippedIn: [],
 });
 
 const pullRequest = (number: number) => ({

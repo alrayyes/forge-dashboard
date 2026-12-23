@@ -421,6 +421,19 @@ func (s *Service) ReleasesChanged(ctx context.Context) {
 	}
 }
 
+// Shipped is the running Aggregator's index of which releases name which
+// items; empty when none runs.
+func (s *Service) Shipped() ShippedIndex {
+	if s == nil {
+		return ShippedIndex{}
+	}
+	if agg := s.aggregator(); agg != nil {
+		return agg.Shipped()
+	}
+
+	return ShippedIndex{}
+}
+
 // SetMilestones makes every Aggregator this Service builds from now on read the
 // milestones of each repository into store, once, checking every interval for
 // one due. A nil store or a zero interval leaves the read off. Call before the

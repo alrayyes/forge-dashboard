@@ -163,6 +163,9 @@ func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
+	if err := s.keepReleaseRefs(ctx); err != nil {
+		return err
+	}
 	if err := s.rememberSavedInstance(ctx); err != nil {
 		return err
 	}

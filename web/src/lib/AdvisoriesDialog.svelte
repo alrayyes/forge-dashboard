@@ -536,7 +536,7 @@
               <FilterPill
                 data-testid="advisory-filter-{f.key}"
                 pressed={filter === f.key}
-                count={countOf(f.key)}
+                count={f.key === "all" ? undefined : countOf(f.key)}
                 onclick={() => pick(f.key)}
               >
                 {f.label}

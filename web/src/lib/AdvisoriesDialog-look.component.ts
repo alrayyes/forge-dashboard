@@ -240,9 +240,11 @@ for (const width of [1280, 390, 320]) {
     expect(pills).toHaveLength(3);
     for (const pill of pills) {
       expect(pill.getBoundingClientRect().height).toBe(32);
-      expect(pill.querySelector('.filter-pill-count')?.textContent).toMatch(
-        /^\d+$/,
-      );
+      // The All pill carries no count (#8337); the others do.
+      const count = pill.querySelector('.filter-pill-count')?.textContent;
+      if (/^All/.test(pill.textContent?.trim() ?? ''))
+        expect(count).toBeUndefined();
+      else expect(count).toMatch(/^\d+$/);
       if (width > 760) {
         continue;
       }

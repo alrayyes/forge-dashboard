@@ -63,6 +63,7 @@ const pullRequest = (
   kind: 'regular',
   closesIssues,
   refsIssues,
+  shippedIn: [],
   mentionsIssues: [],
 });
 

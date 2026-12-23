@@ -74,7 +74,7 @@ const SHEET = 'dialog#filter-sheet';
 const chip = (page: Page, scope = '.filter-bar') =>
   page
     .locator(scope)
-    .getByRole('radio', { name: /^\d+ behind the base branch$/ });
+    .getByRole('radio', { name: /^Behind the base branch \d+$/ });
 const rows = (page: Page) => page.locator('#pr-rows > .row');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -90,7 +90,7 @@ test.describe('the behind chip (#4624)', () => {
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(4);
 
-    await expect(chip(page)).toHaveText('2 behind the base branch');
+    await expect(chip(page)).toHaveText('Behind the base branch 2');
     await expect(chip(page)).toHaveAttribute('aria-checked', 'false');
 
     await chip(page).click();
@@ -114,7 +114,7 @@ test.describe('the behind chip (#4624)', () => {
       ).length,
     );
     expect(expected).toBe('2');
-    await expect(chip(page)).toHaveText(`${expected} behind the base branch`);
+    await expect(chip(page)).toHaveText(`Behind the base branch ${expected}`);
   });
 
   test('a draft is not counted, even with Show drafts on', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('the behind chip (#4624)', () => {
     await page.goto('/bots.html');
     await page.locator('#show-drafts-toggle').click();
     await expect(rows(page)).toHaveCount(5);
-    await expect(chip(page)).toHaveText('2 behind the base branch');
+    await expect(chip(page)).toHaveText('Behind the base branch 2');
   });
 
   test('the Out of date pill still lists every behind pull request', async ({
@@ -161,7 +161,7 @@ test.describe('the behind chip (#4624)', () => {
     ]);
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(2);
-    await expect(chip(page)).toHaveText('0 behind the base branch');
+    await expect(chip(page)).toHaveText('Behind the base branch 0');
     await expect(chip(page)).toHaveAttribute('data-no-match', 'true');
   });
 

@@ -363,7 +363,7 @@ test.describe('branches: polling only', () => {
       page
         .getByRole('radiogroup', { name: group, exact: true })
         .getByRole('radio', { name });
-    await expect(chip('Status', /^All 3$/)).toBeVisible();
+    await expect(chip('Status', /^All$/)).toBeVisible();
     await expect(chip('Status', /^Running 1$/)).toBeVisible();
     await expect(chip('Forge', /^GitHub 2$/)).toBeVisible();
 
@@ -372,10 +372,10 @@ test.describe('branches: polling only', () => {
 
     await expect(pill).toHaveAttribute('aria-pressed', 'true');
     await expect(rows).toHaveCount(2);
-    await expect(chip('Status', /^All 2$/)).toBeVisible();
+    await expect(chip('Status', /^All$/)).toBeVisible();
     await expect(chip('Status', /^Passing 1$/)).toBeVisible();
     await expect(chip('Status', /^Running/)).toHaveCount(0);
-    await expect(chip('Forge', /^All 2$/)).toBeVisible();
+    await expect(chip('Forge', /^All$/)).toBeVisible();
     await expect(chip('Forge', /^GitHub 1$/)).toBeVisible();
     await expect(chip('Forge', /^Forgejo 1$/)).toBeVisible();
     // The header counts every branch, polling or not.
@@ -388,7 +388,7 @@ test.describe('branches: polling only', () => {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(rows).toHaveCount(3);
     await expect(pill).toHaveAttribute('aria-pressed', 'false');
-    await expect(chip('Status', /^All 3$/)).toBeVisible();
+    await expect(chip('Status', /^All$/)).toBeVisible();
   });
 
   // #5548: the stream watches only a few rows, so they must be rows on screen.
