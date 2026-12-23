@@ -248,6 +248,9 @@ for (const [width, min] of [
     expect(box.height).toBeGreaterThanOrEqual(min);
     if (width > 760) expect(box.height).toBeLessThan(44);
     expect(getComputedStyle(link).borderTopStyle).toBe('dashed');
+    const resting = getComputedStyle(link).borderTopColor;
+    await page.getByRole('link', { name: /hidden by your settings/ }).hover();
+    expect(getComputedStyle(link).borderTopColor).not.toBe(resting);
     expect(
       (await axe.run(find('section.board .board-head'))).violations,
     ).toEqual([]);

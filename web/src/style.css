@@ -1170,14 +1170,17 @@ html:has(section.board) {
   color: var(--ink-2);
   white-space: nowrap;
 }
-/* Above 0 on Issues it is the dashed button Pull requests draws, a link to
-   Settings: 30px, and a 44px target on a phone like the rest of the header. */
-.hidden-count a {
+/* Above 0, "N hidden" is one dashed button: a switch on Pull requests, a link to
+   Settings on Issues. One rule draws both so they cannot drift. Zero
+   specificity, so the pressed state and the phone rules still win. 30px, and
+   a 44px target on a phone like the rest of the header. */
+:where(.hidden-prs-toggle, .hidden-count a) {
   display: inline-flex;
   align-items: center;
   min-height: 30px;
   padding: 4px 12px;
   box-sizing: border-box;
+  font-family: inherit;
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--ink-2);
@@ -1185,6 +1188,10 @@ html:has(section.board) {
   background: var(--surface);
   border: 1px dashed var(--border-strong);
   border-radius: 6px;
+  cursor: pointer;
+}
+:where(.hidden-prs-toggle, .hidden-count a):hover {
+  border-color: var(--ink-3);
 }
 @media (width <= 760px) {
   .hidden-count a {

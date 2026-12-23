@@ -36,23 +36,7 @@
 {/if}
 
 <style>
-  :global(.hidden-prs-toggle):where(*) {
-    min-height: 30px;
-    padding: 4px 12px;
-    font-family: inherit;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--ink-2);
-    background: var(--surface);
-    border: 1px dashed var(--border-strong);
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  :global(.hidden-prs-toggle:hover):where(*) {
-    border-color: var(--ink-3);
-  }
-
+  /* The resting and hover look is shared with the Issues link: style.css. */
   :global(.hidden-prs-toggle[aria-pressed="true"]):where(*) {
     background: var(--accent-tint);
     border: 1px solid var(--accent);
