@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Dashboard from './Dashboard.svelte';
+import { detailsCache } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
@@ -41,6 +42,9 @@ function forgetState() {
 }
 
 beforeEach(() => {
+  // The page keeps what a hover already read for the whole tab, so a row that
+  // an earlier test hovered would never ask again (#8307).
+  detailsCache.clear();
   forgetState();
   teachShippedForges();
   // The live stream never connects: the page draws what the read answered.

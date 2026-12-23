@@ -101,6 +101,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   window.fetch = realFetch;
   resetDashboardRead();
   // The filter state is a cookie, so one test's picks would reach the next.
@@ -685,34 +686,67 @@ const openIssue = (number: number, agoHours = 1) =>
     createdAt: new Date(Date.now() - agoHours * 3_600_000).toISOString(),
   });
 
-test('Backlog draws a slot for every day, opened up and closed down from one zero line', async () => {
-  await open({
-    issues: [openIssue(1, 1), openIssue(2, 24 * 10)],
-    closed: {
-      items: [closedIssue(3, 1), closedIssue(3, 1), closedIssue(3, 24 * 3)],
-    },
-  });
-
-  await expect.poll(() => cols().length).toBe(30);
-  const withBar = (selector: string) =>
-    cols().filter((c) => c.querySelector(selector)).length;
-  expect(withBar('.bl-half.down .bl-bar')).toBeGreaterThanOrEqual(2);
-  expect(withBar('.bl-half.down .bl-bar')).toBeLessThanOrEqual(3);
-  expect(withBar('.bl-half.up .bl-bar')).toBeGreaterThanOrEqual(2);
-  // Opened bars grow up from the zero line and closed ones down from it.
-  const box = (selector: string) =>
-    (cols()[29].querySelector(selector) as HTMLElement).getBoundingClientRect();
-  const zero = box('.bl-half.up').bottom;
-  expect(box('.bl-half.up .bl-bar').bottom).toBeCloseTo(zero, 0);
-  expect(box('.bl-half.down .bl-bar').top).toBeCloseTo(zero, 0);
-  // The flow's axis runs the same way above and below zero.
-  expect(all('#backlog-chart .bl-axis span').map((s) => s.textContent)).toEqual(
-    ['3', '0', '3'],
+// Only the date is frozen, so polling and timers keep running. The page's own
+// `new Date()` and the fixtures then agree on what "today" is (#8306).
+const freezeAt = (hour: number, minute: number) => {
+  const now = new Date();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute),
   );
-  expect(
-    document.querySelector('#backlog-line .bl-stroke')?.getAttribute('d'),
-  ).toMatch(/^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+){29}$/);
-});
+};
+
+test.each([
+  ['just after midnight', 0, 30],
+  ['midday', 12, 0],
+])(
+  'Backlog draws a slot for every day, opened up and closed down from one zero line, %s',
+  async (_when, hour, minute) => {
+    freezeAt(hour, minute);
+    // "Today" is anchored to the start of the local day, so an issue made a few
+    // hours before now never lands on yesterday between 00:00 and 04:00.
+    const dayStart = new Date().setHours(0, 0, 0, 0);
+    const today = {
+      createdAt: new Date(dayStart).toISOString(),
+      closedAt: new Date(dayStart).toISOString(),
+    };
+    await open({
+      issues: [
+        pull('foundry', 1, { createdAt: today.createdAt }),
+        openIssue(2, 24 * 10),
+      ],
+      closed: {
+        items: [
+          closedIssue(3, 1, today),
+          closedIssue(3, 1, today),
+          closedIssue(3, 24 * 3),
+        ],
+      },
+    });
+
+    await expect.poll(() => cols().length).toBe(30);
+    const withBar = (selector: string) =>
+      cols().filter((c) => c.querySelector(selector)).length;
+    expect(withBar('.bl-half.down .bl-bar')).toBeGreaterThanOrEqual(2);
+    expect(withBar('.bl-half.down .bl-bar')).toBeLessThanOrEqual(3);
+    expect(withBar('.bl-half.up .bl-bar')).toBeGreaterThanOrEqual(2);
+    // Opened bars grow up from the zero line and closed ones down from it.
+    const box = (selector: string) =>
+      (
+        cols()[29].querySelector(selector) as HTMLElement
+      ).getBoundingClientRect();
+    const zero = box('.bl-half.up').bottom;
+    expect(box('.bl-half.up .bl-bar').bottom).toBeCloseTo(zero, 0);
+    expect(box('.bl-half.down .bl-bar').top).toBeCloseTo(zero, 0);
+    // The flow's axis runs the same way above and below zero.
+    expect(
+      all('#backlog-chart .bl-axis span').map((s) => s.textContent),
+    ).toEqual(['3', '0', '3']);
+    expect(
+      document.querySelector('#backlog-line .bl-stroke')?.getAttribute('d'),
+    ).toMatch(/^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+){29}$/);
+  },
+);
 
 test('Backlog gives Open now against the start of the period, and the typical age', async () => {
   // 2 open now, opened 1 and 10 days ago. Two more opened and closed within
