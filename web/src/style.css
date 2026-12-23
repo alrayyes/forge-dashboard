@@ -1106,7 +1106,7 @@ html:has(section.board) {
   .filter-field,
   .clear-filters,
   .filters-trigger,
-  .drafts-toggle
+  .filter-toggle
 ):hover:not(:disabled, [aria-invalid="true"], [aria-pressed="true"]) {
   border-color: var(--filter-hover-border);
 }
