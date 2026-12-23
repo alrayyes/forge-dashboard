@@ -225,6 +225,26 @@ test.describe('check counts on a list', () => {
     await expect(page.locator('#pipeline-dialog')).toBeVisible();
   });
 
+  // Why not a component test: only the assembled row has the stretched link
+  // over its title, which the counts must sit above (#8351).
+  for (const width of [1280, 390]) {
+    test(`at ${width}px a click on the counts opens the pipeline, not the details`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serveChecks(page, () => []);
+      await open(page);
+      const counts = row(page, 'Failing').locator('.ci-tally');
+      const box = await counts.boundingBox();
+
+      if (width <= 760) expect(box?.height).toBeGreaterThanOrEqual(44);
+      await counts.click();
+      await expect(page.locator('#pipeline-dialog')).toBeVisible();
+      await expect(page.locator('dialog.details-dialog')).toBeHidden();
+      await scan(page);
+    });
+  }
+
   for (const width of [1280, 1000, 768]) {
     test(`at ${width}px the counts sit under the pill and no row is taller`, async ({
       page,

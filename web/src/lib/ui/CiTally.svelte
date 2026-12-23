@@ -4,23 +4,43 @@ How many checks are in each state, beside a row's CI pill (#6158): a glyph
 and a number each, under the pill on a wide screen and next to it on a phone.
 The glyphs and numbers are hidden from a screen reader, which hears the one
 label. ciPillModel() decides what is counted.
+With `onopen` a click on the counts opens the pipeline, as the pill does (#8351). The
+pill stays the one control for the keyboard and a screen reader, so the counts
+are no second tab stop and no button of their own, and they say the same words.
 -->
 <script lang="ts">
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import type { CiTally } from "./ci-pill-model.js";
 
-  let { tally }: { tally: CiTally | undefined } = $props();
+  let {
+    tally,
+    onopen,
+  }: {
+    tally: CiTally | undefined;
+    onopen?: (button: HTMLElement) => void;
+  } = $props();
+
+  // Reads `onopen` when the click happens, so a redraw's own takes over.
+  const listen = (el: HTMLElement) => {
+    const click = () => onopen?.(el);
+    el.addEventListener("click", click);
+    return () => el.removeEventListener("click", click);
+  };
 </script>
 
-{#if tally}<span class="ci-tally">
-    <span class="ci-tally-marks" aria-hidden="true">
-      {#each tally.rows as row (row.kind)}<span
-          class="ci-tally-item"
-          data-kind={row.kind}
-        >
-          <CheckGlyphs state={row.glyph} />{row.n}
-        </span>{/each}
-    </span><span class="sr-only">{tally.label}</span>
+{#snippet inside(t: CiTally)}<span class="ci-tally-marks" aria-hidden="true">
+    {#each t.rows as row (row.kind)}<span
+        class="ci-tally-item"
+        data-kind={row.kind}
+      >
+        <CheckGlyphs state={row.glyph} />{row.n}
+      </span>{/each}
+  </span><span class="sr-only">{t.label}</span>{/snippet}
+
+<!-- A pointer shortcut to the pill's dialog: the listener is attached, not
+     declared, as the pill's is, and the span takes no focus. -->
+{#if tally}<span class="ci-tally" class:opens={!!onopen} {@attach listen}>
+    {@render inside(tally)}
   </span>{/if}
 
 <style>
@@ -35,6 +55,19 @@ label. ciPillModel() decides what is counted.
     font-weight: 500;
     line-height: 14px;
     font-variant-numeric: tabular-nums;
+  }
+  /* The counts open the pipeline (#8351): over the row's stretched link, like
+     the pill. The pill is still the keyboard's control, so no focus ring. */
+  /* Positioned already: absolute under the pill, a flex item beside it. */
+  :global(.ci-tally.opens) {
+    z-index: 1;
+    cursor: pointer;
+  }
+  :global(.ci-tally.opens > *) {
+    pointer-events: none;
+  }
+  :global(.ci-tally.opens:hover .ci-tally-marks) {
+    text-decoration: underline;
   }
   :global(.ci-tally-marks) {
     display: flex;
@@ -101,6 +134,12 @@ label. ciPillModel() decides what is counted.
     }
     :global(.ci-tally) {
       flex: 1 1 0;
+    }
+    /* A tap target on a phone (#1139): as tall as the pill's button. */
+    :global(.ci-tally.opens) {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
     }
     :global(.ci-tally-marks) {
       column-gap: 2px;
