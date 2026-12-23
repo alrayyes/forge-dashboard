@@ -10,6 +10,7 @@ export const pullRequestDetailsBody = <T extends object>(over: T) => ({
   reviewCommentCount: 0,
   reviewCommentsTruncated: false,
   closeReasonSupported: false,
+  shippedIn: [],
   ...over,
 });
 
@@ -20,5 +21,6 @@ export const issueDetailsBody = <T extends object>(over: T) => ({
   state: 'open',
   references: [],
   closeReasonSupported: false,
+  shippedIn: [],
   ...over,
 });

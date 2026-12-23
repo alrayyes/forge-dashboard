@@ -59,6 +59,7 @@ const issue = {
   linkedPullRequests: [],
   mentionedByPullRequests: [],
   referencedByPullRequests: [],
+  shippedIn: [],
 };
 
 const shared = (text: string) => ({

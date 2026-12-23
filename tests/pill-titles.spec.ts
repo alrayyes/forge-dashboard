@@ -56,6 +56,7 @@ const pullRequest = (
   kind: 'regular',
   closesIssues,
   refsIssues,
+  shippedIn: [],
   mentionsIssues,
 });
 
@@ -72,6 +73,7 @@ const issue = (number: number, linkedPullRequests: unknown[] = []) => ({
   linkedPullRequests,
   mentionedByPullRequests: [],
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 const linked = (number: number, title?: string) => ({

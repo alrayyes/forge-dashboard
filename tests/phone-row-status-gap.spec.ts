@@ -82,10 +82,12 @@ async function open(page: Page, pullRequest: unknown, sibling?: unknown) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        ...snapshot(pullRequest),
-        pullRequests: sibling ? [pullRequest, sibling] : [pullRequest],
-      }),
+      body: JSON.stringify(
+        dashboardBody({
+          ...snapshot(pullRequest),
+          pullRequests: sibling ? [pullRequest, sibling] : [pullRequest],
+        }),
+      ),
     }),
   );
   await page.goto('/pull-requests.html');

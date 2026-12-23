@@ -46,10 +46,11 @@ type milestoneIssueView struct {
 	dashboard.MilestoneIssue
 	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
 	// LastCommentIsMe is the board issue's own fact (see issueView).
-	LastCommentIsMe *bool                `json:"lastCommentIsMe,omitempty"`
-	Housekeeping    bool                 `json:"housekeeping"`
-	AuthorURL       string               `json:"authorUrl"`
-	Linked          []milestoneIssueLink `json:"linked"`
+	LastCommentIsMe *bool                      `json:"lastCommentIsMe,omitempty"`
+	Housekeeping    bool                       `json:"housekeeping"`
+	ShippedIn       []dashboard.ShippedRelease `json:"shippedIn"`
+	AuthorURL       string                     `json:"authorUrl"`
+	Linked          []milestoneIssueLink       `json:"linked"`
 }
 
 // milestoneIssueLink is components.schemas.MilestoneIssueLink.
@@ -226,6 +227,7 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 			Housekeeping:    dashboard.IsHousekeepingIssue(item.Issue),
 			AuthorURL:       dashboard.ProfileURL(item.Forge, dashboard.WebBase(item.URL, item.Repo), item.Author),
 			Linked:          links,
+			ShippedIn:       board.shipped.For(item.Forge, item.Repo, item.Number),
 		})
 	}
 
