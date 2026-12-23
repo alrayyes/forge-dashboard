@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { emptyView } from './features/filters/index.js';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
   applyFilter,
@@ -17,6 +18,7 @@ import { unreleasedLine } from './main-branches-unreleased';
 // Merged work that is not released yet (#8046).
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 const NOW = Date.parse('2026-05-20T12:00:00Z');
 

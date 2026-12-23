@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { emptyView } from './features/filters/index.js';
+import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import { DEFAULT_FILTER, type MainBranchFilter } from './main-branches';
 import { branchCauses } from './main-branches-no-match';
@@ -8,6 +9,7 @@ import { branchCauses } from './main-branches-no-match';
 // What the Branches page says when its filters leave no branch (#6126).
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 const noop = () => {};
 const clears = {
