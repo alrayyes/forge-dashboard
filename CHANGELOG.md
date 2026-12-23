@@ -1,5 +1,42 @@
 # Changelog
 
+## [23.20.0](https://github.com/alrayyes/forge-dashboard/compare/v23.19.0...v23.20.0) (2026-12-23)
+
+
+### Features
+
+* **api:** ask a new GitHub App for the Members organization permission ([#8314](https://github.com/alrayyes/forge-dashboard/issues/8314)) ([825773b](https://github.com/alrayyes/forge-dashboard/commit/825773bc91be5511d6c30e0a6ccf63335e418a8f))
+* **github:** read a repo's deployments again when a deployment finishes ([#8313](https://github.com/alrayyes/forge-dashboard/issues/8313)) ([a17c521](https://github.com/alrayyes/forge-dashboard/commit/a17c521cff30178769d734740ad95a74924b9304))
+* notify the owner when a new security alert opens ([#8316](https://github.com/alrayyes/forge-dashboard/issues/8316)) ([de8c573](https://github.com/alrayyes/forge-dashboard/commit/de8c573b1232a560c41017b6df77535ea781ac6f))
+* **web:** add icons to the issue state menu ([#8367](https://github.com/alrayyes/forge-dashboard/issues/8367)) ([cd66e9f](https://github.com/alrayyes/forge-dashboard/commit/cd66e9f22fb8b5f9d574a4db3f4f046f5140aec1))
+* **web:** draw branches, release tags and deployed versions as ref chips ([#8374](https://github.com/alrayyes/forge-dashboard/issues/8374)) ([da99116](https://github.com/alrayyes/forge-dashboard/commit/da99116aff1b12c44efae040f746bcf345c1528f))
+* **web:** draw every sort and group option, disabled when it would change nothing ([#8330](https://github.com/alrayyes/forge-dashboard/issues/8330)) ([34112df](https://github.com/alrayyes/forge-dashboard/commit/34112df1c08251d7a7888bdc6a37249ae87f20fe))
+* **web:** draw the Issues "N hidden" link as a 44px target on a phone ([#8328](https://github.com/alrayyes/forge-dashboard/issues/8328)) ([40f078b](https://github.com/alrayyes/forge-dashboard/commit/40f078b247f1b6dc30f7c41b160d117ae6bb72c8))
+* **web:** give the Backlog Open issues line the day columns' hover ([#8358](https://github.com/alrayyes/forge-dashboard/issues/8358)) ([2fe54c0](https://github.com/alrayyes/forge-dashboard/commit/2fe54c03a04abb5fc7d7c3dd8c009591125db8ae))
+* **web:** keep empty Insights buckets drawn with a muted 0 ([#8359](https://github.com/alrayyes/forge-dashboard/issues/8359)) ([3e8f843](https://github.com/alrayyes/forge-dashboard/commit/3e8f8434b7e2ea5b730ed9d5576852b9aad59448))
+* **web:** lead the filter panel with the title search, in the label column ([#8345](https://github.com/alrayyes/forge-dashboard/issues/8345)) ([5e8dedc](https://github.com/alrayyes/forge-dashboard/commit/5e8dedc1df5003b66a0ee4507755ed8110f73a0d))
+* **web:** list the optional permissions the GitHub App lacks, apart from the warning ([#8354](https://github.com/alrayyes/forge-dashboard/issues/8354)) ([fb2d5b5](https://github.com/alrayyes/forge-dashboard/commit/fb2d5b5bebe79a79f011cc94b053b2d92e0d408d))
+* **web:** make Insights bar links read as links and name where they go ([#8362](https://github.com/alrayyes/forge-dashboard/issues/8362)) ([2cce051](https://github.com/alrayyes/forge-dashboard/commit/2cce051ad7478eae820b6327f3ec91dcef44d9aa))
+* **web:** make the comment pill the size of the filter pills ([#8348](https://github.com/alrayyes/forge-dashboard/issues/8348)) ([532fcd5](https://github.com/alrayyes/forge-dashboard/commit/532fcd5075883f40fe926cbf14185f67620a1dfa))
+* **web:** one word and one look for resetting filters ([#8346](https://github.com/alrayyes/forge-dashboard/issues/8346)) ([0c2f944](https://github.com/alrayyes/forge-dashboard/commit/0c2f944a2f71e62e387e94d1daae03842bb920c2))
+* **web:** put a key on the Branches link while a secret is leaked ([#8311](https://github.com/alrayyes/forge-dashboard/issues/8311)) ([e1bf773](https://github.com/alrayyes/forge-dashboard/commit/e1bf773ef2bc10962914cf5dfdbdc4b43c8c8f0a))
+* **web:** put one labelled "Open on &lt;forge&gt;" button in the details header ([#8368](https://github.com/alrayyes/forge-dashboard/issues/8368)) ([390b4d7](https://github.com/alrayyes/forge-dashboard/commit/390b4d7f921369a58039b5ac6c3579d6e88c48e5))
+* **web:** show each package type with its own brand logo ([#8372](https://github.com/alrayyes/forge-dashboard/issues/8372)) ([16b9d92](https://github.com/alrayyes/forge-dashboard/commit/16b9d924592b8116994824b521c8ada9d4937f37))
+* **web:** show the wait in the details dialog's outside-contributor chip ([#8329](https://github.com/alrayyes/forge-dashboard/issues/8329)) ([4891a77](https://github.com/alrayyes/forge-dashboard/commit/4891a779aa9ffdb3f0d611a53b4f046074c10667))
+* **web:** show Updates live in the checks dialog as a read-only pill ([#8369](https://github.com/alrayyes/forge-dashboard/issues/8369)) ([d121dd6](https://github.com/alrayyes/forge-dashboard/commit/d121dd6657786ab9940d74856bbe2719caaba359))
+
+
+### Bug Fixes
+
+* **dashboard:** tell why a push disagrees with the read that follows it ([#8317](https://github.com/alrayyes/forge-dashboard/issues/8317)) ([d7e383c](https://github.com/alrayyes/forge-dashboard/commit/d7e383cee522c741e113288dc9b0850a6b717248))
+* Forgejo API rate limits read 'No limit', not 'Not reported' ([#8364](https://github.com/alrayyes/forge-dashboard/issues/8364)) ([546f98b](https://github.com/alrayyes/forge-dashboard/commit/546f98b6ec952cbb47207a4faa3dc3473cbc807c))
+* **web:** close touch tooltips by themselves after a few seconds ([#8319](https://github.com/alrayyes/forge-dashboard/issues/8319)) ([9f9cb44](https://github.com/alrayyes/forge-dashboard/commit/9f9cb443306db30f3178226234a0f70a6774067a))
+* **web:** give every dialog the same close X ([#8322](https://github.com/alrayyes/forge-dashboard/issues/8322)) ([6619dfa](https://github.com/alrayyes/forge-dashboard/commit/6619dfad2323e1d619dfdf77a54d20c666f26196))
+* **web:** give the Live status gauges the Insights hover ([#8340](https://github.com/alrayyes/forge-dashboard/issues/8340)) ([990b6c4](https://github.com/alrayyes/forge-dashboard/commit/990b6c4d3da3b46cff956679523c3b46bd5184dd))
+* **web:** link "Open run" only on the failed deployment ([#8327](https://github.com/alrayyes/forge-dashboard/issues/8327)) ([b1e283f](https://github.com/alrayyes/forge-dashboard/commit/b1e283f269e1990766b1888a2278952bb9d6bb02))
+* **web:** say the browser refused when a phone cannot subscribe to push ([#8318](https://github.com/alrayyes/forge-dashboard/issues/8318)) ([e603cd2](https://github.com/alrayyes/forge-dashboard/commit/e603cd209296b29613b5932c8cc983d3bb6df9fd))
+* **web:** the Live details dialog reads "No limit." for Forgejo rate limits ([#8377](https://github.com/alrayyes/forge-dashboard/issues/8377)) ([b3f9b29](https://github.com/alrayyes/forge-dashboard/commit/b3f9b29dd42729d2fd4685ed90db0988199aa9a6))
+
 ## [23.19.0](https://github.com/alrayyes/forge-dashboard/compare/v23.18.0...v23.19.0) (2026-12-23)
 
 
