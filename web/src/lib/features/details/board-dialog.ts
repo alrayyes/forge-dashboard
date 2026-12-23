@@ -209,7 +209,7 @@ type Conflict = {
 };
 
 // A confirmed conflict, as a red note at the top of the body: the reason, where
-// to resolve it, and the files the forge named. The header's repository link
+// to resolve it, and the files the forge named. The header's "Open on <forge>" button
 // is the way to the forge, so the note holds no button.
 function conflictNote(forge: string, conflict: Conflict): HTMLElement {
   const box = el('div', 'status-area details-conflict');
@@ -219,7 +219,7 @@ function conflictNote(forge: string, conflict: Conflict): HTMLElement {
     el(
       'span',
       '',
-      `Resolve it on ${forgeLabelOf(forge)}: tap the repository link above.`,
+      `Resolve it on ${forgeLabelOf(forge)}: tap Open on ${forgeLabelOf(forge)} above.`,
     ),
   );
   if (conflict.files.length > 0) {

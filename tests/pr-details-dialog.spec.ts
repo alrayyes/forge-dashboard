@@ -161,7 +161,7 @@ test.describe('pull request details dialog', () => {
     expect(url.searchParams.get('forge')).toBe('github');
     expect(url.searchParams.get('fullName')).toBe('alrayyes/forge-dashboard');
     expect(url.searchParams.get('number')).toBe('42');
-    await expect(dialog(page).locator('a.ref-link')).toHaveAttribute(
+    await expect(dialog(page).locator('a.open-on-forge')).toHaveAttribute(
       'href',
       'https://example.com/42',
     );
@@ -260,16 +260,26 @@ test.describe('pull request details dialog', () => {
 
         const header = dialog(page).locator('.details-heading');
 
-        // The repository and the number are one link to the item on the forge
-        // (#7277); there is no "Open on <forge>" button.
-        const reference = header.locator('a.ref-link');
-        await expect(reference).toHaveAttribute(
+        // One labelled "Open on <forge>" button in the header is the way to the
+        // item on the forge (#8250); the repository and the number are plain
+        // text, and the footer has no such button.
+        const open = dialog(page).getByRole('link', {
+          name: /^Open on GitHub/,
+        });
+        await expect(open).toHaveCount(1);
+        await expect(open).toHaveAttribute(
           'href',
           'https://github.com/alrayyes/forge-dashboard/pull/42',
         );
-        await expect(reference).toContainText('alrayyes/forge-dashboard #42');
+        await expect(open).toHaveAccessibleName(
+          'Open on GitHub (opens in a new tab)',
+        );
+        await expect(header.locator('.details-reference')).toHaveText(
+          'alrayyes/forge-dashboard #42',
+        );
+        await expect(header.locator('a')).toHaveCount(0);
         await expect(
-          dialog(page).getByRole('link', { name: /Open on/ }),
+          dialog(page).locator('.details-footer a[href^="https://github.com"]'),
         ).toHaveCount(0);
 
         const text = dialog(page).locator('.markdown').first();
@@ -303,7 +313,7 @@ test.describe('pull request details dialog', () => {
 
   // The links wrap with a long repository name, stay out of each other's way
   // and are 44px targets on a phone, with a cue other than colour.
-  test(`keeps the header links usable at 390px in light and dark mode, with no axe violations`, async ({
+  test(`keeps the header button and reference usable at 390px in light and dark mode, with no axe violations`, async ({
     page,
   }) => {
     for (const scheme of ['light', 'dark'] as const) {
@@ -329,7 +339,7 @@ test.describe('pull request details dialog', () => {
 
         const d = dialog(page);
 
-        const links = d.locator('.details-heading a.ref-link');
+        const links = d.locator('.details-header a.open-on-forge');
 
         await expect(links).toHaveCount(1);
 
@@ -344,14 +354,11 @@ test.describe('pull request details dialog', () => {
           })
           .toEqual({ tall: true, wide: true, inside: true });
 
-        await expect(links.first()).toHaveCSS(
-          'text-decoration-line',
-          'underline',
-        );
-
+        // The reference wraps with a long repository name, inside the dialog.
         await expect
           .poll(() => d.evaluate((el) => el.scrollWidth - el.clientWidth))
           .toBe(0);
+        await expect(d.locator('.details-reference')).toContainText(repo);
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -362,9 +369,64 @@ test.describe('pull request details dialog', () => {
     }
   });
 
+  // One labelled button leaves for the forge (#8250): beside Close from 761px,
+  // under the title and 44px tall at 760px and below, never overflowing.
+  for (const width of [1280, 768, 390, 320]) {
+    test(`puts one "Open on GitHub" button in the header at ${width}px in light and dark mode, with no axe violations`, async ({
+      page,
+    }) => {
+      for (const scheme of ['light', 'dark'] as const) {
+        await test.step(scheme, async () => {
+          await page.setViewportSize({ width, height: 780 });
+          await page.emulateMedia({ colorScheme: scheme });
+          await mockDashboard(page, [
+            makePR({ url: 'https://github.com/acme/widgets/pull/42' }),
+          ]);
+          await mockDetails(page, details());
+          await page.goto('/pull-requests.html');
+          await trigger(page).click();
+
+          const d = dialog(page);
+          const open = d.getByRole('link', { name: /^Open on GitHub/ });
+          await expect(open).toHaveCount(1);
+          await expect(open).toHaveAccessibleName(
+            'Open on GitHub (opens in a new tab)',
+          );
+          await expect(open.locator('svg.forge-mark')).toHaveCount(1);
+          await expect(
+            d.locator('.details-footer').getByRole('link', { name: /Open on/ }),
+          ).toHaveCount(0);
+
+          const box = (await open.boundingBox())!;
+          const close = (await d
+            .getByRole('button', { name: 'Close details' })
+            .boundingBox())!;
+          const title = (await d.locator('h2.details-title').boundingBox())!;
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
+          if (width > 760) {
+            expect(box.height).toBe(32);
+            expect(box.x + box.width).toBeLessThanOrEqual(close.x);
+            expect(Math.abs(box.y - close.y)).toBeLessThan(2);
+          } else {
+            expect(box.height).toBeGreaterThanOrEqual(44);
+            expect(box.y).toBeGreaterThanOrEqual(title.y + title.height);
+          }
+          await expect
+            .poll(() => d.evaluate((el) => el.scrollWidth - el.clientWidth))
+            .toBe(0);
+
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
+    });
+  }
+
   // The header's forge pill draws the forge's mark beside its word, and the
-  // repository link sits on the line below it (#6890, #7277).
-  test(`draws the forge mark in the header pill above the repository link at 390px and 1280px, with no axe violations`, async ({
+  // repository text sits on the line below it (#6890, #8250).
+  test(`draws the forge mark in the header pill above the repository text at 390px and 1280px, with no axe violations`, async ({
     page,
   }) => {
     for (const width of [390, 1280]) {
@@ -396,9 +458,7 @@ test.describe('pull request details dialog', () => {
             return { top: b?.y ?? 0, bottom: (b?.y ?? 0) + (b?.height ?? 0) };
           };
           const above = await box(pill);
-          const below = await box(
-            dialog(page).locator('.details-reference').getByRole('link'),
-          );
+          const below = await box(dialog(page).locator('.details-reference'));
           expect(above.bottom).toBeLessThanOrEqual(below.top + 1);
 
           await expect
@@ -469,10 +529,11 @@ test.describe('pull request details dialog', () => {
 
     await trigger(page).click();
     await expect(
-      dialog(page)
-        .locator('.details-reference')
-        .getByRole('link', { name: /^me\/app/ }),
+      dialog(page).getByRole('link', { name: /^Open on Forgejo/ }),
     ).toHaveAttribute('href', 'https://git.example.org/me/app/pulls/42');
+    await expect(dialog(page).locator('.details-reference')).toHaveText(
+      'me/app #42',
+    );
     await expect(
       dialog(page).getByRole('link', { name: '#7' }),
     ).toHaveAttribute('href', '/issues.html?issue=forgejo/me/app/7');
@@ -1008,7 +1069,7 @@ test.describe('pull request details dialog', () => {
       .toEqual([0, 0]);
     for (const control of [
       d.getByRole('button', { name: 'Close details' }),
-      d.locator('a.ref-link'),
+      d.locator('a.open-on-forge'),
     ]) {
       await expect
         .poll(async () => {

@@ -50,47 +50,105 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('words the forge, one reference link to the item, and the title', () => {
+test('words the forge, one "Open on <forge>" link to the item, and the title', () => {
   const { el } = draw();
 
   expect(el.querySelector('.forge-badge')?.textContent?.trim()).toBe('GitHub');
-  const links = el.querySelectorAll<HTMLAnchorElement>('a.ref-link');
+  const links = el.querySelectorAll<HTMLAnchorElement>('a.open-on-forge');
   expect(links.length).toBe(1);
-  const ref = links[0];
-  expect(ref.getAttribute('href')).toBe(
+  const open = links[0];
+  expect(open.getAttribute('href')).toBe(
     'https://github.com/acme/widgets/pull/7',
   );
-  expect(ref.target).toBe('_blank');
-  expect(ref.rel).toBe('noopener noreferrer');
-  expect(ref.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-    'acme/widgets #7 (opens in a new tab)',
+  expect(open.target).toBe('_blank');
+  expect(open.rel).toBe('noopener noreferrer');
+  expect(open.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open on GitHub (opens in a new tab)',
   );
   // It means to leave, so the in-app link rule passes it by (#7205).
-  expect(ref.hasAttribute('data-forge-link')).toBe(true);
-  expect(ref.querySelector('svg.external-icon')).not.toBeNull();
+  expect(open.hasAttribute('data-forge-link')).toBe(true);
+  expect(open.querySelector('svg.forge-mark')?.getAttribute('data-mark')).toBe(
+    'github',
+  );
+  expect(open.querySelector('svg.external-icon')).not.toBeNull();
+  // It is the only link to the forge: the reference is plain text (#8250).
+  expect(el.querySelectorAll('a[href^="https://github.com/"]').length).toBe(1);
+  expect(el.querySelector('a.ref-link')).toBeNull();
+  expect(el.querySelector('.details-reference')?.textContent?.trim()).toBe(
+    'acme/widgets #7',
+  );
   const title = el.querySelector('h2.details-title');
   expect(title?.querySelector('code.title-code')?.textContent?.trim()).toBe(
     'parser',
   );
 });
 
-test('the pill has its own line and the reference link sits below it', () => {
+test('the button names the forge the item is on', () => {
+  const { el } = draw({
+    target: {
+      forge: 'github',
+      repo: 'acme/widgets',
+      url: 'https://github.com/acme/widgets/pull/7',
+    },
+  });
+
+  expect(
+    el.querySelector('a.open-on-forge')?.textContent?.replace(/\s+/g, ' '),
+  ).toContain('Open on GitHub');
+});
+
+test('the pill has its own line and the reference text sits below it', () => {
   const { el } = draw();
 
   const pill = el.querySelector('.details-ref .forge-badge') as HTMLElement;
-  const ref = el.querySelector('a.ref-link') as HTMLElement;
+  const ref = el.querySelector('.details-reference') as HTMLElement;
   expect(ref.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     pill.getBoundingClientRect().bottom,
   );
-  expect(el.querySelector('.details-ref')?.contains(ref)).toBe(false);
 });
 
-test('on a phone the reference link is at least 44px tall', async () => {
+test('on desktop the button sits beside Close, 32px tall', async () => {
+  await page.viewport(1280, 800);
+  const { el } = draw();
+
+  const open = el.querySelector('a.open-on-forge') as HTMLElement;
+  const close = el.querySelector('.details-close') as HTMLElement;
+  const box = open.getBoundingClientRect();
+  const closeBox = close.getBoundingClientRect();
+  expect(box.right).toBeLessThanOrEqual(closeBox.left);
+  expect(Math.abs(box.top - closeBox.top)).toBeLessThan(2);
+  expect(box.height).toBe(32);
+});
+
+test('on a phone the button sits under the title, 44px tall', async () => {
   await page.viewport(390, 800);
   const { el } = draw();
 
-  const ref = el.querySelector('a.ref-link') as HTMLElement;
-  expect(ref.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  const open = el.querySelector('a.open-on-forge') as HTMLElement;
+  const title = el.querySelector('h2.details-title') as HTMLElement;
+  const box = open.getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.right).toBeLessThanOrEqual(390);
+});
+
+test('at 320px the long repository name wraps and nothing overflows', async () => {
+  await page.viewport(320, 800);
+  const repo = `some-organisation-with-a-long-name/${'a-very-long-repository-name-'.repeat(2)}end`;
+  const { el } = draw({
+    target: {
+      forge: 'github',
+      repo,
+      url: `https://github.com/${repo}/pull/7`,
+    },
+  });
+
+  const header = el.querySelector('.details-header') as HTMLElement;
+  expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  const box = (
+    el.querySelector('a.open-on-forge') as HTMLElement
+  ).getBoundingClientRect();
+  expect(box.right).toBeLessThanOrEqual(320);
 });
 
 test('the forge pill swaps its dot for the forge mark and keeps its word', () => {
@@ -119,7 +177,7 @@ test('a forge with no mark shows its word alone, with no dot', () => {
   expect(pill?.textContent?.trim()).toBe('nomark');
 });
 
-test('a release links its tag the same way, to the release', () => {
+test('a release has the same button, to the release', () => {
   const { el } = draw({
     refText: 'v1.2.0',
     target: {
@@ -129,21 +187,25 @@ test('a release links its tag the same way, to the release', () => {
     },
   });
 
-  const links = [...el.querySelectorAll<HTMLAnchorElement>('a.ref-link')];
+  const links = [...el.querySelectorAll<HTMLAnchorElement>('a.open-on-forge')];
   expect(links.map((a) => a.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-    'acme/widgets v1.2.0 (opens in a new tab)',
+    'Open on GitHub (opens in a new tab)',
   ]);
   expect(links[0]?.getAttribute('href')).toBe(
     'https://github.com/acme/widgets/releases/tag/v1.2.0',
   );
+  expect(el.querySelector('.details-reference')?.textContent?.trim()).toBe(
+    'acme/widgets v1.2.0',
+  );
 });
 
-test('an address that is not a web address leaves the reference as text', () => {
+test('an address that is not a web address draws no button and leaves the reference as text', () => {
   const { el } = draw({
     target: { forge: 'github', repo: 'acme/widgets', url: 'nonsense' },
   });
 
-  expect(el.querySelector('a.ref-link')).toBeNull();
+  expect(el.querySelector('a.open-on-forge')).toBeNull();
+  expect(el.querySelector('a[href]')).toBeNull();
   expect(el.querySelector('.details-reference')?.textContent).toContain(
     'acme/widgets #7',
   );
