@@ -1781,6 +1781,26 @@ test("Rate-limit headroom says a budget isn't reported, with no bar", async () =
   expect(row?.querySelector('.rate-limit-bar')).toBeNull();
 });
 
+test('Rate-limit headroom says a forge with no limit has none, with no bar (#8355)', async () => {
+  await open({
+    forges: [
+      {
+        ...forgeRow('forgejo'),
+        capabilities: { rateLimitKind: 'unlimited' },
+      },
+      { ...forgeRow('github'), capabilities: { rateLimitKind: 'limited' } },
+    ],
+  });
+
+  const row = (forge: string) =>
+    document.querySelector<HTMLElement>(`[data-forge="${forge}"]`);
+  expect(row('forgejo')?.textContent).toContain('No limit.');
+  expect(row('forgejo')?.textContent).not.toContain('Not reported.');
+  expect(row('forgejo')?.querySelector('.rate-limit-bar')).toBeNull();
+  expect(row('github')?.textContent).toContain('Not reported.');
+  expect(row('github')?.textContent).not.toContain('No limit.');
+});
+
 test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from a low one', async () => {
   await open({
     forges: [

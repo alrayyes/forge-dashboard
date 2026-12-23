@@ -813,7 +813,7 @@ test.describe('insights page', () => {
     ).toHaveText('1');
     await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
     await expect(page.locator('[data-forge="forgejo"]')).toContainText(
-      'Not reported',
+      'No limit.',
     );
 
     const results = await new AxeBuilder({ page })
