@@ -18,6 +18,7 @@
     differentAppConfirmation,
     differentSavedAppConfirmation,
     missingPermissionLines,
+    optionalPermissionLines,
     recheckNotice,
     readGitHubApp,
     removeConfirmation,
@@ -186,6 +187,7 @@
     view?.app ? webhookNotice(view.app, view.publicAddress) : null,
   );
   const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
+  const optional = $derived(view?.app ? optionalPermissionLines(view.app) : []);
 
   // Ask again what the app has on GitHub, after it was changed there. The
   // answer is announced; the warning goes by itself once nothing is missing.
@@ -753,6 +755,20 @@
               </ConnectionActions>
             {/snippet}
           </WarningNote>
+        </div>
+      {/if}
+      {#if optional.length > 0}
+        <div class="note" id="github-app-optional">
+          <strong>Optional permissions not granted</strong>
+          <ul>
+            {#each optional as line (line)}
+              <li>{line}</li>
+            {/each}
+          </ul>
+          <p>
+            The board works without them. To turn one on, add it in the app's
+            settings on GitHub, then accept it where the app is installed.
+          </p>
         </div>
       {/if}
       {#if !embedded}
