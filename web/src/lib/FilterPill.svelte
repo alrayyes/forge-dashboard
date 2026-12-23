@@ -24,14 +24,12 @@
   // FilterGroup, which labels it. `status` gives the pill the CI pill's glyph
   // and tone (#4221, #4246); without it the pill is plain. `pressed` is the
   // aria-pressed a toggle reads from, or the aria-checked of a radio in a
-  // one-choice group (#8335). `countFirst` puts the
-  // count before the words, for a pill that reads as a sentence: "3 behind the
-  // base branch" (#4624).
+  // one-choice group (#8335). The count always follows the words (#8337), so a
+  // pill reads "Failing 3" to the eye and the ear.
   let {
     pressed,
     count,
     status,
-    countFirst = false,
     class: className = "",
     children,
     ...rest
@@ -39,7 +37,6 @@
     pressed: boolean;
     count?: number;
     status?: CiFilterStatus;
-    countFirst?: boolean;
     children: Snippet;
   } & Omit<HTMLButtonAttributes, "aria-pressed" | "role"> = $props();
 
@@ -57,12 +54,8 @@
 >
   {#if status}<CheckGlyphs
       state={GLYPH_STATE[status]}
-    />{/if}{#if countFirst && count !== undefined}<span
-      class="filter-pill-count"
-    >
-      {count}
-    </span>{" "}{/if}{@render children()}
-  {#if !countFirst && count !== undefined}
+    />{/if}{@render children()}
+  {#if count !== undefined}
     <span class="filter-pill-count">{count}</span>
   {/if}
 </button>

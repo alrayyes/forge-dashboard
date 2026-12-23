@@ -54,7 +54,7 @@ export const PILL_LABELS: Record<string, string> = {
   'no-checks': 'No checks',
   conflicting: 'Conflicting',
   'out-of-date': 'Out of date',
-  'behind-base': 'behind the base branch',
+  'behind-base': 'Behind the base branch',
   ready: 'Ready',
   'needs-review': 'Needs review',
   'review-requested': 'Review requested',

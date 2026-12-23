@@ -1908,7 +1908,6 @@
           <FilterGroup label="Forge" id="mb-forge">
             <FilterPill
               pressed={filter.forge === "all"}
-              count={chips.forge.all}
               onclick={() => setForge("all")}
             >
               All
@@ -1927,7 +1926,6 @@
             <FilterGroup label="Advisories" id="mb-advisories">
               <FilterPill
                 pressed={filter.advisories === "all"}
-                count={chips.advisories.all}
                 onclick={() => setAdvisories("all")}
               >
                 Any
@@ -1964,7 +1962,6 @@
           <FilterGroup label="Release" id="mb-release">
             <FilterPill
               pressed={filter.release === "all"}
-              count={chips.release.all}
               onclick={() => setRelease("all")}
             >
               Any

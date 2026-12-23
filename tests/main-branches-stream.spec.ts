@@ -133,7 +133,7 @@ test.describe('main branches on the dashboard stream', () => {
     const rows = browser.getByTestId('main-branch-row');
     await chip('Status', /^Failing 2$/).click();
     await expect(rows).toHaveCount(2);
-    await expect(chip('Forge', /^All 2$/)).toBeVisible();
+    await expect(chip('Forge', /^All$/)).toBeVisible();
     await expect(chip('Forge', /^Forgejo/)).toBeVisible();
 
     await pushChecks(
@@ -145,7 +145,7 @@ test.describe('main branches on the dashboard stream', () => {
     await expect(rows).toHaveCount(1);
     await expect(chip('Status', /^Failing 1$/)).toBeVisible();
     await expect(chip('Status', /^Passing 1$/)).toBeVisible();
-    await expect(chip('Forge', /^All 1$/)).toBeVisible();
+    await expect(chip('Forge', /^All$/)).toBeVisible();
     await expect(chip('Forge', /^Forgejo/)).toHaveCount(0);
   });
 

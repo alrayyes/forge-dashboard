@@ -293,7 +293,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     ]);
     // The nav and the pills carry the counts; no summary line repeats them.
     await expect(page.locator('#mb-summary')).toHaveCount(0);
-    await expect(pill(page, /^All 6$/).first()).toBeVisible();
+    await expect(pill(page, /^All$/).first()).toBeVisible();
     await expect(pill(page, /^Failing 2$/)).toBeVisible();
     await expect(pill(page, /^Passing 2$/)).toBeVisible();
     await expect(pill(page, /^Running 1$/)).toBeVisible();
@@ -364,10 +364,8 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(rows(page).first()).toContainText('infra/homelab');
     // Each group counts what the other one keeps (#5540): status All is
     // Forgejo's two rows, forge All the two failing ones.
-    await pill(page, /^All 2$/)
-      .first()
-      .click();
-    await pill(page, /^All 6$/).click();
+    await pill(page, /^All$/).first().click();
+    await pill(page, /^All$/).click();
     await page.getByRole('searchbox', { name: /search/i }).fill('billing');
     await expect(rows(page)).toHaveCount(1);
     // The search reaches the server 500 ms after the last key. A reload before

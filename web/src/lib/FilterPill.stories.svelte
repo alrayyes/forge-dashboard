@@ -57,7 +57,7 @@
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
 
-  // The behind chip (#4624): the count leads its words, and axe is clean in
+  // The behind chip (#4624): the count follows its words, and axe is clean in
   // both states.
   async function expectBehind(el: HTMLElement) {
     const chips = el.querySelectorAll<HTMLElement>("[data-pill=behind-base]");
@@ -65,7 +65,7 @@
     for (const chip of chips) {
       await expectNoLeadingSpace(chip);
       await expect(chip.textContent?.replace(/\s+/g, " ").trim()).toBe(
-        "3 behind the base branch",
+        "Behind the base branch 3",
       );
     }
     const { violations } = await axe.run(el);
@@ -150,7 +150,7 @@
   {@render groups()}
 </Story>
 
-<!-- The behind chip (#4624): the count leads, and the chip turns amber when
+<!-- The behind chip (#4624): the count follows, and the chip turns amber when
      pressed. Its name is its visible text. -->
 {#snippet behind()}
   <div style="display: grid; gap: 10px">
@@ -159,14 +159,8 @@
         <FilterPill pressed={!pressed} count={12} onclick={fn()}>
           All
         </FilterPill>
-        <FilterPill
-          data-pill="behind-base"
-          {pressed}
-          count={3}
-          countFirst
-          onclick={fn()}
-        >
-          behind the base branch
+        <FilterPill data-pill="behind-base" {pressed} count={3} onclick={fn()}>
+          Behind the base branch
         </FilterPill>
       </FilterGroup>
     {/each}

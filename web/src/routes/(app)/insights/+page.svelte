@@ -1057,7 +1057,8 @@
     <h2>Filters</h2>
     <div bind:this={filtersFields}>
       <p class="hint">
-        Scopes every chart below. Shared with the list pages' filters.
+        Scopes every chart below. Shared with the list pages' filters. The pills
+        show no counts: each chart counts its own data.
       </p>
 
       <div
