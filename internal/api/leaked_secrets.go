@@ -8,6 +8,11 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/advisorycache"
 )
 
+// leakedSecretsRetryAfter is how long a count that has never been read waits
+// before the next render starts another read. Without it a failing forge would
+// start a read on every snapshot render until the first one succeeded.
+const leakedSecretsRetryAfter = 30 * time.Second
+
 // leakedSecretsReadBudget bounds one background read of every followed
 // repository's open secret scanning alerts.
 const leakedSecretsReadBudget = 2 * time.Minute
@@ -50,13 +55,44 @@ func (l *leakedSecrets) current(deps Deps, revision uint64) int {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	stale := !l.known || l.revision != revision || l.clock().Sub(l.readAt) >= advisorycache.TTL
-	if stale && !l.reading && deps.Service != nil {
+	if l.stale(revision) && !l.reading && deps.Service != nil {
 		l.reading = true
 		go l.read(deps)
 	}
 
 	return l.count
+}
+
+// stale says whether a read is due. A moved revision always is. Otherwise the
+// count waits out the advisory cache's lifetime, or, when it has never been
+// read, the short retry delay. The caller holds l.mu.
+func (l *leakedSecrets) stale(revision uint64) bool {
+	if l.revision != revision {
+		return true
+	}
+	age := l.clock().Sub(l.readAt)
+	if !l.known {
+		return age >= leakedSecretsRetryAfter
+	}
+
+	return age >= advisorycache.TTL
+}
+
+// record stores one read's outcome and says whether the number moved, which
+// is the only time the board is republished. A failed read keeps the last
+// count but still notes the revision and time it was tried at.
+func (l *leakedSecrets) record(revision uint64, count int, ok bool) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	changed := false
+	if ok {
+		changed = !l.known || l.count != count
+		l.count, l.known = count, true
+	}
+	l.revision, l.readAt = revision, l.clock()
+
+	return changed
 }
 
 // read asks until the count matches the revision it was asked at, then
@@ -74,13 +110,10 @@ func (l *leakedSecrets) read(deps Deps) {
 		revision := deps.Service.Get().SecretAlertsRevision
 		alerts, serr := readFollowedSecretAlerts(ctx, deps)
 
+		moved := l.record(revision, len(alerts), serr == nil && ctx.Err() == nil)
+		changed = changed || moved
+
 		l.mu.Lock()
-		first := !l.known
-		if serr == nil && ctx.Err() == nil {
-			changed = changed || first || l.count != len(alerts)
-			l.count, l.known = len(alerts), true
-		}
-		l.revision, l.readAt = revision, l.clock()
 		again := ctx.Err() == nil && deps.Service.Get().SecretAlertsRevision != revision
 		if !again {
 			l.reading = false
