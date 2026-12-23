@@ -1,11 +1,15 @@
 # Read the package pill
 
 A small pill beside a repo's release tag names a kind of package published for
-that version: npm, container and so on. Each kind has the registry's logo
+that version: npm, container and so on. The Branches page shows it beside
+each repo's latest release, and the Releases page beside each release's
+version. Each kind has the registry's logo
 beside its name, such as the Docker whale for container. A kind with no logo
 shows a small box. Press the pill to open the package.
 
-- A release with no package shows no pill.
+- A release with no package shows no pill. A release pull request on the
+  Releases page has a pill only once its version is published, so a row still
+  waiting to merge shows none.
 - After two kinds, the rest are counted as **+2** and so on.
 - The pill names the kind only. Your screen reader reads the package's name and
   version too.
