@@ -19,7 +19,7 @@ header.
 - **Show N results** closes the sheet and says what you'd see, so a refresh
   can't change something you're editing. A screen reader hears the count as it
   changes.
-- **Clear all** resets everything and leaves the sheet open on the full list.
+- **Clear filters** resets everything and leaves the sheet open on the full list.
   It's off while no filter is on.
 - Escape, the close button or a tap outside closes the sheet and returns focus
   to the **Filters** button.

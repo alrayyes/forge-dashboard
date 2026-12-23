@@ -217,7 +217,7 @@ for (const size of sizes) {
         expect(box.right).toBeLessThanOrEqual(size.width);
       }
 
-      // Show N results and Clear all: the same 44px target, no taller.
+      // Show N results and Clear filters: the same 44px target, no taller.
       for (const f of m.foot) expect(f.h, f.id).toBe(44);
 
       const results = await new AxeBuilder({ page })
