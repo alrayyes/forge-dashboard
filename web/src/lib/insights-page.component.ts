@@ -978,6 +978,60 @@ test('Backlog is one named tab stop with arrows and Escape', async () => {
   expect(getComputedStyle(chart).outlineStyle).toBe('solid');
 });
 
+// ---- Backlog line chart shares the columns' hover (#7422) ----
+
+const linePlot = () =>
+  document.querySelector('#backlog-line .bl-plot') as HTMLElement;
+// A pointer event over the line chart, over the middle of day `i`'s slot.
+const overLine = (type: string, i: number, pointerType = 'mouse') => {
+  const box = linePlot().getBoundingClientRect();
+  linePlot().dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerType,
+      clientX: box.left + ((i + 0.5) / 30) * box.width,
+      clientY: box.top + box.height / 2,
+    }),
+  );
+};
+
+test('pointing at the Open issues line shows that day like its column does', async () => {
+  await openDays();
+  expect(dayLine()).toContain('2 closed');
+
+  overLine('pointerover', 3);
+
+  await expect.poll(dayLine).toContain('0 closed');
+  expect(shownDay()).toEqual([dayCol(3).dataset.day]);
+  expect(dayCol(3).hasAttribute('data-active')).toBe(true);
+  await expect.poll(() => closedBarOpacity(29)).toBe('0.4');
+
+  overLine('pointermove', 7);
+  await expect.poll(() => shownDay()).toEqual([dayCol(7).dataset.day]);
+
+  linePlot().dispatchEvent(
+    new PointerEvent('pointerleave', { pointerType: 'mouse' }),
+  );
+  await expect.poll(dayLine).toContain('2 closed');
+  expect(shownDay()).toEqual([dayCol(29).dataset.day]);
+  await expect.poll(() => closedBarOpacity(29)).toBe('1');
+});
+
+test('a tap on the Open issues line shows a day and goes by itself', async () => {
+  await openDays(390);
+  overLine('pointerover', 5, 'touch');
+  overLine('pointerdown', 5, 'touch');
+  overLine('pointerup', 5, 'touch');
+  await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
+
+  document
+    .querySelector('h1')
+    ?.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }),
+    );
+  await expect.poll(() => shownDay()).toEqual([dayCol(29).dataset.day]);
+});
+
 test('a tap shows a day and a tap elsewhere goes back to the selected day', async () => {
   await openDays(390);
   const tap = (target: Element) => {
