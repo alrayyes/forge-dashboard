@@ -1,4 +1,5 @@
-import { beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from '../../forges';
 import { teachShippedForges } from '../../forges-fixture';
 import type { FilterChip } from './active-filters.js';
 import { causesFromChips, emptyView, pillCause } from './empty-results.js';
@@ -6,6 +7,7 @@ import { causesFromChips, emptyView, pillCause } from './empty-results.js';
 // What an emptied list says, and what it offers to undo (#6126).
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 const noop = () => {};
 
