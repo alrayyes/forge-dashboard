@@ -37,7 +37,8 @@ export function deployedLine(
       iso: d.at,
       age: d.at ? ago(d.at, now) : null,
       stillOn: d.live ? d.live.tag || d.live.sha : null,
-      url: d.url ? httpHref(d.url) : null,
+      // Only a failure has a run worth opening (#8257).
+      url: d.state === 'failed' && d.url ? httpHref(d.url) : null,
     })),
     more: all.length - shown.length,
   };
