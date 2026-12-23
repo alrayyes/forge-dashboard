@@ -3013,9 +3013,6 @@ select.col-filter {
 .row-action-resolve {
   text-decoration: none;
 }
-.row-action-resolve:hover {
-  filter: brightness(0.92);
-}
 .row-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -7509,5 +7506,66 @@ footer a[aria-current="page"] {
       outline: 2px solid transparent;
       outline-offset: 2px;
     }
+  }
+}
+
+/* Hover on the filled and outlined controls (#8251). Rest looks are untouched;
+   each hover below uses a colour the dashboard already has, and fades over
+   120ms ease-out like the Insights chart rows (#7422). With reduced motion the
+   change is instant: the transitions sit behind no-preference. A disabled,
+   locked, confirm or cancel control, and the Auto-merge and Auto-update
+   switches (which keep their own wash), get none of it. The ↻ Update wash is
+   in MergeState.svelte, beside its rest look. The sort select's and the
+   unselected pill's edge hover is #8331's. */
+.row-action:not(
+  .confirm,
+  .cancel,
+  .close,
+  .row-action-secondary,
+  .row-action-outlined,
+  .row-action-toggle,
+  .behind-update,
+  :disabled,
+  [aria-disabled="true"],
+  .details-actions
+    .row-action:not(
+      .details-action-primary,
+      .details-action-primary .row-action,
+      .row-action-locked .row-action
+    )
+):hover {
+  background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+}
+.rebase-all-button:not([aria-disabled="true"], :disabled):hover,
+.update-all-button:not([aria-disabled="true"], :disabled):hover,
+.rerun-all-button:not([aria-disabled="true"], :disabled):hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: var(--accent-text);
+}
+.filter-pill[aria-pressed="true"]:not(
+  [data-pill="behind-base"],
+  .ci-filter-pill,
+  :disabled,
+  [aria-disabled="true"]
+):hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row-action:not(.row-action-toggle),
+  .rebase-all-button,
+  .update-all-button,
+  .rerun-all-button {
+    transition:
+      background-color 120ms ease-out,
+      color 120ms ease-out;
+  }
+  .filter-pill {
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+  .group-select,
+  select.col-filter {
+    transition: border-color 120ms ease-out;
   }
 }

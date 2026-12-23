@@ -175,10 +175,6 @@ its tooltip.
     text-decoration: none;
   }
 
-  :global(button.ci-pill:hover .ci-track) {
-    filter: brightness(0.95);
-  }
-
   /* A press lands on the button itself, never on a glyph or count inside it. A
      poll changes those in place, and a browser drops the click when the node
      that was pressed has gone. */
@@ -186,10 +182,12 @@ its tooltip.
     pointer-events: none;
   }
 
-  /* A link pill underlines on hover rather than dimming: a filter would take
-     the failed pill's text from 4.68:1 to about 4.53:1, and the underline
-     leaves the colours, and so the contrast, as they are. */
-  :global(a.ci-pill:hover) {
+  /* A pill that opens something underlines on hover rather than dimming
+     (#7002, #8251): a filter would take the failed pill's text from 4.68:1 to
+     about 4.53:1, and the underline leaves the colours, and so the contrast, as
+     they are. A disabled button is not a pill that opens anything. */
+  :global(a.ci-pill:hover),
+  :global(button.ci-pill:not(:disabled):hover) {
     text-decoration: underline;
   }
 

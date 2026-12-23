@@ -274,6 +274,29 @@ what the reader is looking at. `InfoButton` draws it, and nothing else may.
 
 A test fails if the mark appears in the web source outside the component.
 
+## Hover on buttons and filters
+
+A control that does something reacts when the pointer is over it. Rest looks
+don't change.
+
+- A filled action (Merge, Resolve, or the primary action in a dialog) moves
+  18% toward `--ink`. Light gets darker, dark gets lighter, and the text keeps
+  at least 4.5:1.
+- Update all, Rerun all and Rebase all take a 22% accent tint and
+  `--accent-text`. A selected filter pill deepens its tint to 24%.
+- ↻ Update, next to the Behind chip, gets a 6% wash of its own colour. It has no
+  fill to darken.
+- A CI pill that is a button underlines, as a link pill does, and changes no
+  colour.
+- Every change fades in 120 ms, ease-out, and is instant under
+  `prefers-reduced-motion: reduce`.
+- A control that is switched off or locked, the confirm and cancel step, and
+  the Auto-merge and Auto-update switches (which keep their own wash) don't
+  take these.
+
+`web/src/lib/control-hover.component.ts` measures them in both themes at 390px,
+768px and 1280px, and the contrast tests pin the colours.
+
 ## Dialog chrome
 
 Every dialog is a native `<dialog>` opened with `showModal()`. Escape closes
