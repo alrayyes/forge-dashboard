@@ -34,7 +34,12 @@ test('the walk finds the dialogs this app ships', () => {
 
 for (const file of files) {
   test(`${file} has a heading and the shared close control`, () => {
-    const src = [file, ...(parts[file] ?? [])]
+    const own = readFileSync(root + file, 'utf8');
+    // The shared header carries the h2 and the X for a dialog that uses it.
+    const header = own.includes('<DialogHeader')
+      ? ['lib/ui/DialogHeader.svelte']
+      : [];
+    const src = [file, ...(parts[file] ?? []), ...header]
       .map((f) => readFileSync(root + f, 'utf8'))
       .join('\n');
     const markup = src

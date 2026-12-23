@@ -4697,9 +4697,6 @@ button.bottom-nav-link {
   background: var(--border-strong);
 }
 .more-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 0 4px 0 16px;
 }
 /* The close X every dialog draws in its header's top-right corner (#8315): a
@@ -4736,10 +4733,32 @@ button.bottom-nav-link {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.more-head h2 {
+/* DialogHeader.svelte (#8320): the heading on the left, the X on the right. A
+   dialog adds its own padding and rule through its class. */
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog-header[data-align="start"] {
+  align-items: flex-start;
+}
+.dialog-header-main {
+  flex: 1;
+  min-width: 0;
+}
+.dialog-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 10px;
+}
+.dialog-header h2 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .more-list {
   list-style: none;
@@ -4836,18 +4855,9 @@ button.bottom-nav-link {
   background: var(--backdrop);
 }
 .pipeline-dialog-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
   padding: 18px 18px 14px;
   border-bottom: 1px solid var(--border);
   flex: none;
-}
-.pipeline-dialog-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
 }
 .pipeline-dialog-subtitle {
   margin: 4px 0 0;
@@ -5253,15 +5263,7 @@ button.pipeline-check-link:disabled {
   padding: 10px 16px;
 }
 .run-wide-head {
-  justify-content: space-between;
   border-bottom: 1px solid var(--border);
-}
-.run-wide-title {
-  margin: 0;
-  min-width: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .run-wide-bar {
   justify-content: space-between;
@@ -5642,16 +5644,8 @@ button.pipeline-check-link:disabled {
     background: rgba(0, 0, 0, 0.45);
   }
   .filter-sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     padding: 10px 16px;
     border-bottom: 1px solid var(--border);
-  }
-  .filter-sheet-head h2 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
   }
   .filter-sheet-body {
     flex: 1 1 auto;

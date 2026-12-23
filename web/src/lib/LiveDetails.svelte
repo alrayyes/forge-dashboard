@@ -17,6 +17,7 @@
   } from "#lib/live-details.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { formatTime } from "#lib/time.svelte.js";
 
   let {
@@ -81,28 +82,13 @@
   onclick={scrim}
 >
   <div class="live-details-body">
-    <div class="live-details-head">
-      <h2 id="live-details-title-{uid}">Forge status</h2>
-      <button
-        class="live-details-close dialog-close"
-        type="button"
-        aria-label="Close"
-        onclick={() => dialog.close()}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
+    <DialogHeader
+      title="Forge status"
+      titleId="live-details-title-{uid}"
+      closeLabel="Close"
+      closeClass="live-details-close"
+      onclose={() => dialog.close()}
+    />
     {#if rows.length === 0}
       <p class="live-details-empty">No forge is connected.</p>
     {/if}
@@ -299,11 +285,6 @@
       padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     }
   }
-  .live-details-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
   .live-details-forge {
     display: flex;
     flex-direction: column;
@@ -368,11 +349,6 @@
     border-color: var(--border-strong);
     background: transparent;
     color: var(--ink);
-  }
-  .live-details-head h2 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
   }
   .live-details-forge h3 {
     margin: 0;

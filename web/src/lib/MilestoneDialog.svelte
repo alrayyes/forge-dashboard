@@ -35,6 +35,7 @@
   // final; any other, such as one built from the board's open issues alone, is
   // replaced by a live read.
   import { onDestroy, tick } from "svelte";
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -459,120 +460,113 @@
   onclick={outside}
   data-testid="milestone-dialog"
 >
-  <div class="ms-header">
-    <div class="ms-heading">
-      <div class="ms-titlerow">
-        <h2 class="ms-title" id="ms-title">
+  <DialogHeader
+    class="ms-header"
+    align="start"
+    titleId="ms-title"
+    titleClass="ms-title"
+    closeLabel="Close"
+    onclose={() => dialog.close()}
+  >
+    {#snippet heading()}
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
+      </svg>
+      <span>{view?.title ?? target?.title ?? ""}</span>
+    {/snippet}
+    {#snippet beside()}
+      {#if stateWord}
+        <span class="ms-state" class:closed={view?.state === "closed"}>
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
-          </svg>
-          <span>{view?.title ?? target?.title ?? ""}</span>
-        </h2>
-        {#if stateWord}
-          <span class="ms-state" class:closed={view?.state === "closed"}>
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              {#if view?.state === "closed"}
-                <circle cx="8" cy="8" r="6" /><path
-                  d="m5.5 8 1.8 1.8L10.8 6.3"
-                />
-              {:else}
-                <circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="1.5" />
-              {/if}
-            </svg>{stateWord}
-          </span>
-        {/if}
-      </div>
-      {#if target}
-        <p class="ms-sub">
-          {summaryOf(view?.repos ?? target.targets.map((t) => t.repo))}
-        </p>
-      {/if}
-      {#if repoPages.length > 0}
-        <ul class="ms-repos">
-          {#each repoPages as repoPage, i (i)}
-            <li>
-              <a href={repoPage.url} target="_blank" rel="noopener noreferrer">
-                <ForgeMark forge={repoPage.forge} />{repoPage.repo}<span
-                  class="sr-only"
-                >
-                  (opens in a new tab)
-                </span><ExternalLinkIcon />
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if view?.description}
-        <MilestoneDescription
-          text={view.description}
-          others={view.otherDescriptions}
-        />
-      {/if}
-      {#if due}
-        <p class="ms-due" class:overdue={due.overdue}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            {#if due.overdue}
-              <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />
+            {#if view?.state === "closed"}
+              <circle cx="8" cy="8" r="6" /><path d="m5.5 8 1.8 1.8L10.8 6.3" />
             {:else}
-              <path
-                d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
-              />
+              <circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="1.5" />
             {/if}
-          </svg>
-          <span>{due.text}</span>
-        </p>
+          </svg>{stateWord}
+        </span>
       {/if}
-      {#if view && closedKnown && total > 0}
-        <div class="ms-progress">
-          <p class="ms-progress-text" id="ms-progress">
-            {closedCount} of {total} closed
-          </p>
-          <div
-            class="ms-meter"
-            role="meter"
-            aria-labelledby="ms-progress"
-            aria-valuemin="0"
-            aria-valuemax={total}
-            aria-valuenow={closedCount}
-            aria-valuetext="{closedCount} of {total} closed"
-          >
-            <span style:width="{meter}%"></span>
-          </div>
-        </div>
-      {/if}
-      {#if view}
-        <p class="ms-read">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-          </svg>
-          <span>{readText(readAge)}</span>
-          {#if stale}<span class="ms-stale">
-              This list may be out of date.
-            </span>{/if}
-        </p>
-      {/if}
-      {#if dates.length > 0}
-        <p class="ms-dates">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    {/snippet}
+    {#if target}
+      <p class="ms-sub">
+        {summaryOf(view?.repos ?? target.targets.map((t) => t.repo))}
+      </p>
+    {/if}
+    {#if repoPages.length > 0}
+      <ul class="ms-repos">
+        {#each repoPages as repoPage, i (i)}
+          <li>
+            <a href={repoPage.url} target="_blank" rel="noopener noreferrer">
+              <ForgeMark forge={repoPage.forge} />{repoPage.repo}<span
+                class="sr-only"
+              >
+                (opens in a new tab)
+              </span><ExternalLinkIcon />
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if view?.description}
+      <MilestoneDescription
+        text={view.description}
+        others={view.otherDescriptions}
+      />
+    {/if}
+    {#if due}
+      <p class="ms-due" class:overdue={due.overdue}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          {#if due.overdue}
+            <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />
+          {:else}
             <path
               d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
             />
-          </svg>
-          {#each dates as date (date)}<span>{date}</span>{/each}
+          {/if}
+        </svg>
+        <span>{due.text}</span>
+      </p>
+    {/if}
+    {#if view && closedKnown && total > 0}
+      <div class="ms-progress">
+        <p class="ms-progress-text" id="ms-progress">
+          {closedCount} of {total} closed
         </p>
-      {/if}
-    </div>
-    <button
-      type="button"
-      class="ms-close-x dialog-close"
-      aria-label="Close"
-      onclick={() => dialog.close()}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    </button>
-  </div>
+        <div
+          class="ms-meter"
+          role="meter"
+          aria-labelledby="ms-progress"
+          aria-valuemin="0"
+          aria-valuemax={total}
+          aria-valuenow={closedCount}
+          aria-valuetext="{closedCount} of {total} closed"
+        >
+          <span style:width="{meter}%"></span>
+        </div>
+      </div>
+    {/if}
+    {#if view}
+      <p class="ms-read">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+        </svg>
+        <span>{readText(readAge)}</span>
+        {#if stale}<span class="ms-stale">
+            This list may be out of date.
+          </span>{/if}
+      </p>
+    {/if}
+    {#if dates.length > 0}
+      <p class="ms-dates">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+          />
+        </svg>
+        {#each dates as date (date)}<span>{date}</span>{/each}
+      </p>
+    {/if}
+  </DialogHeader>
 
   <div class="ms-body" aria-busy={phase === "loading"}>
     {#if phase === "loading"}
@@ -717,24 +711,10 @@
   .ms-dialog::backdrop {
     background: var(--backdrop);
   }
-  .ms-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+  :global(.ms-header) {
     padding: 16px 18px 12px;
     border-bottom: 1px solid var(--border);
     flex: none;
-  }
-  .ms-heading {
-    min-width: 0;
-    flex: 1;
-  }
-  .ms-titlerow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 6px 10px;
   }
   .ms-state {
     display: inline-flex;
@@ -781,16 +761,12 @@
     color: var(--accent);
     text-underline-offset: 2px;
   }
-  .ms-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
+  :global(.ms-title) {
     display: flex;
     gap: 8px;
     align-items: flex-start;
   }
-  .ms-title svg {
+  :global(.ms-title) svg {
     flex: none;
     width: 16px;
     height: 16px;

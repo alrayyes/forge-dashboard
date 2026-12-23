@@ -12,6 +12,7 @@
   import { onDestroy, tick, type Snippet } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { type Check, checkState } from "#lib/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
   import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
@@ -703,28 +704,13 @@
   onkeydown={wideKeys}
 >
   {#if wideOpen}
-    <div class="run-wide-head">
-      <h2 class="run-wide-title">{name}</h2>
-      <button
-        type="button"
-        class="run-wide-x dialog-close"
-        aria-label="Close log dialog"
-        onclick={() => wideDialog?.close()}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
+    <DialogHeader
+      class="run-wide-head"
+      title={name}
+      closeLabel="Close log dialog"
+      closeClass="run-wide-x"
+      onclose={() => wideDialog?.close()}
+    />
     <div class="run-wide-bar">
       <div class="run-log-bar">{@render switches()}</div>
       <button

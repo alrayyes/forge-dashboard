@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import ClearFiltersButton from "./ClearFiltersButton.svelte";
   // The phone's Filters sheet (#828): a modal <dialog> pinned to the bottom
   // edge. createFilterSheet moves the page's #filter-controls into the body
@@ -12,28 +13,14 @@
   class="filter-sheet"
   aria-labelledby="filter-sheet-title"
 >
-  <div class="filter-sheet-head">
-    <h2 id="filter-sheet-title">Filters</h2>
-    <button
-      type="button"
-      class="filter-sheet-close dialog-close"
-      id="filter-sheet-close"
-      aria-label="Close filters"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-      </svg>
-    </button>
-  </div>
+  <DialogHeader
+    class="filter-sheet-head"
+    title="Filters"
+    titleId="filter-sheet-title"
+    closeLabel="Close filters"
+    closeId="filter-sheet-close"
+    closeClass="filter-sheet-close"
+  />
   <div class="filter-sheet-body" id="filter-sheet-body"></div>
   <div class="filter-sheet-foot">
     <ClearFiltersButton class="filter-sheet-clear" id="filter-sheet-clear" />
