@@ -70,7 +70,9 @@ for (const scheme of ['light', 'dark'] as const) {
         repo('d'),
       ];
       const pill = (page: Page, group: string, name: string) =>
-        page.getByRole('group', { name: group }).getByRole('button', { name });
+        page
+          .getByRole('radiogroup', { name: group })
+          .getByRole('radio', { name });
 
       test('each filter narrows the list, and they combine', async ({
         page,
@@ -80,7 +82,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const count = page.locator('#repositories-count');
         await expect(count).toHaveText('Showing all 4 repos');
         await expect(pill(page, 'Auto-update', 'All')).toHaveAttribute(
-          'aria-pressed',
+          'aria-checked',
           'true',
         );
 
@@ -110,11 +112,11 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Clear filters' }).click();
         await expect(rows).toHaveCount(4);
         await expect(pill(page, 'Auto-update', 'All')).toHaveAttribute(
-          'aria-pressed',
+          'aria-checked',
           'true',
         );
         await expect(pill(page, 'Rebase bots', 'All')).toHaveAttribute(
-          'aria-pressed',
+          'aria-checked',
           'true',
         );
         await axe(page);
@@ -125,7 +127,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const off = pill(page, 'Rebase bots', 'Off');
         await off.focus();
         await page.keyboard.press('Enter');
-        await expect(off).toHaveAttribute('aria-pressed', 'true');
+        await expect(off).toHaveAttribute('aria-checked', 'true');
         await expect(page.locator('#repositories-rows tr')).toHaveCount(2);
       });
 

@@ -125,7 +125,7 @@ test.describe('repositories: status line', () => {
     await expect(page.locator('#repositories-status')).toContainText(
       'Auto-update turned off',
     );
-    await page.getByRole('button', { name: 'Forgejo', pressed: false }).click();
+    await page.getByRole('radio', { name: 'Forgejo', checked: false }).click();
     await expect.poll(() => text(page)).toBe('');
   });
 });

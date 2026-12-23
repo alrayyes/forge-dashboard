@@ -83,15 +83,15 @@ test.describe('Conflicts quick filter (#1215)', () => {
     await pill(page, 'Conflicting').click();
 
     await expect(pill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(pill(page, 'All', 'merge')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'false',
     );
     await expect(
-      page.locator('.quick-pills[data-group="merge"] [aria-pressed="true"]'),
+      page.locator('.quick-pills[data-group="merge"] [aria-checked="true"]'),
     ).toHaveCount(1);
     await expect(rows(page)).toHaveCount(2);
     await expect(page.locator('#pr-rows')).toContainText('Conflicts with main');
@@ -116,12 +116,12 @@ test.describe('Conflicts quick filter (#1215)', () => {
     await page.goto('/pull-requests.html');
     await pill(page, 'Conflicting').click();
     await expect(pill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await pill(page, 'All', 'merge').click();
     await expect(pill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'false',
     );
     await expect(rows(page)).toHaveCount(4);
@@ -144,7 +144,7 @@ test.describe('Conflicts quick filter (#1215)', () => {
 
     await page.reload();
     await expect(pill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(2);
@@ -176,7 +176,7 @@ test.describe('Conflicts quick filter (#1215)', () => {
 
     await expect(pill(page, 'Conflicting')).toBeVisible();
     await expect(pill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(0);

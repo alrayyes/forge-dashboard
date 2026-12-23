@@ -149,7 +149,7 @@ test('an active Unknown stays enabled when the search leaves it nothing', async 
 
   expect(label('Unknown')).toBe('Unknown 0');
   expect(pill('Unknown')?.disabled).toBe(false);
-  expect(pill('Unknown')?.getAttribute('aria-pressed')).toBe('true');
+  expect(pill('Unknown')?.getAttribute('aria-checked')).toBe('true');
 });
 
 test.each(['light', 'dark'])(

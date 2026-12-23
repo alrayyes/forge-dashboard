@@ -47,7 +47,9 @@ describe('the shared filter pill', () => {
 
   test('marks the pressed pill in forced colours from one rule', () => {
     const marks = forcedColourBlocks().filter((b) =>
-      /\.filter-pill\[aria-pressed="true"\]/.test(b),
+      /\.filter-pill:is\(\[aria-pressed="true"\], \[aria-checked="true"\]\)/.test(
+        b,
+      ),
     );
     expect(marks).toHaveLength(1);
     expect(marks[0]).toMatch(/Highlight/);
@@ -72,7 +74,9 @@ describe('the shared filter pill', () => {
 
   test('keeps a pressed CI pill border on Highlight, past the tone rule', () => {
     const blocks = forcedColourBlocks().filter((b) =>
-      /\.ci-filter-pill\[data-status\]\[aria-pressed="true"\]/.test(b),
+      /\.ci-filter-pill\[data-status\]:is\(\s*\[aria-pressed="true"\],\s*\[aria-checked="true"\]/.test(
+        b,
+      ),
     );
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toMatch(/border-color:\s*Highlight/);

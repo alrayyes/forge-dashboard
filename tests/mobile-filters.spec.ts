@@ -131,7 +131,7 @@ for (const size of [
       await expect(
         page
           .locator('.filter-bar .quick-pills')
-          .getByRole('button', { name: 'Failing' }),
+          .getByRole('radio', { name: 'Failing' }),
       ).toBeHidden();
     });
 
@@ -141,16 +141,16 @@ for (const size of [
       await filtersButton(page).click();
       for (const label of ['Forge', 'CI']) {
         await expect(
-          sheet(page).getByRole('group', { name: label, exact: true }),
+          sheet(page).getByRole('radiogroup', { name: label, exact: true }),
         ).toBeVisible();
       }
       await sheet(page)
         .locator('.sheet-pills[data-group="forge"]')
-        .getByRole('button', { name: 'Forgejo' })
+        .getByRole('radio', { name: 'Forgejo' })
         .click();
       await sheet(page)
         .locator('.sheet-pills[data-group="ci"]')
-        .getByRole('button', { name: 'Failing' })
+        .getByRole('radio', { name: 'Failing' })
         .click();
       await page.keyboard.press('Escape');
       await expect(filtersButton(page)).toHaveText(/Filters \(2\)/);

@@ -185,11 +185,11 @@ test.describe('Out of date badge and quick filter', () => {
     await pill(page, 'Out of date').click();
 
     await expect(pill(page, 'Out of date')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(
-      page.locator('.quick-pills[data-group="merge"] [aria-pressed="true"]'),
+      page.locator('.quick-pills[data-group="merge"] [aria-checked="true"]'),
     ).toHaveCount(1);
     await expect(rows(page)).toHaveCount(2);
     await expect(page.locator('#result-count')).toHaveText(
@@ -229,7 +229,7 @@ test.describe('Out of date badge and quick filter', () => {
 
     await page.reload();
     await expect(pill(page, 'Out of date')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(2);

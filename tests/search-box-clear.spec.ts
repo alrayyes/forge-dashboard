@@ -150,16 +150,16 @@ const BOXES = [
         page.getByRole('group', { name: 'Forge', exact: true }),
       ).toBeVisible();
       await page
-        .getByRole('group', { name: 'Forge', exact: true })
-        .getByRole('button', { name: 'Forgejo', exact: true })
+        .getByRole('radiogroup', { name: 'Forge', exact: true })
+        .getByRole('radio', { name: 'Forgejo', exact: true })
         .click();
     },
     otherKept: async (page: Page) => {
       await expect(
         page
-          .getByRole('group', { name: 'Forge', exact: true })
-          .getByRole('button', { name: 'Forgejo', exact: true }),
-      ).toHaveAttribute('aria-pressed', 'true');
+          .getByRole('radiogroup', { name: 'Forge', exact: true })
+          .getByRole('radio', { name: 'Forgejo', exact: true }),
+      ).toHaveAttribute('aria-checked', 'true');
     },
   },
   {
@@ -178,11 +178,11 @@ const BOXES = [
           if (!(await sheet.isVisible())) await filters.click();
           await expect(sheet).toBeVisible({ timeout: 1000 });
         }).toPass();
-        await sheet.getByRole('button', { name: /^Forgejo \d+$/ }).click();
+        await sheet.getByRole('radio', { name: /^Forgejo \d+$/ }).click();
         await page.getByRole('button', { name: /^Show \d+ result/ }).click();
         return;
       }
-      await page.getByRole('button', { name: /^Forgejo \d+$/ }).click();
+      await page.getByRole('radio', { name: /^Forgejo \d+$/ }).click();
     },
     otherKept: async (page: Page) => {
       // The forge pick survives: only the Forgejo row is listed.

@@ -319,11 +319,11 @@ test('the Auto-merge choices in the sheet are 44px targets that keep their size 
   expect(before.reduce((n, b) => n + b.w, 0)).toBeLessThan(sheet.width * 0.6);
 
   await choices.nth(1).click();
-  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-checked', 'true');
   await page.emulateMedia({ forcedColors: 'active' });
   const pressed = await measure();
   await choices.nth(0).click();
-  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toHaveAttribute('aria-checked', 'true');
   const unpressed = await measure();
   // Forced colours swap the pressed fill for a border: no choice moves or
   // resizes with it.

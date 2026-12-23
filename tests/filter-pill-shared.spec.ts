@@ -130,7 +130,7 @@ for (const width of [1280, 390, 320]) {
 test('each group has a visible label that names it', async ({ page }) => {
   await open(page, 1280);
   for (const name of ['Status', 'Forge']) {
-    const group = page.getByRole('group', { name, exact: true });
+    const group = page.getByRole('radiogroup', { name, exact: true });
     await expect(group).toBeVisible();
     await expect(group.locator('.filter-group-label')).toHaveText(name);
     await expect(group.locator('.filter-group-label')).toBeVisible();

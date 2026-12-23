@@ -67,7 +67,7 @@ async function open(page: Page) {
 const pill = (page: Page) =>
   page
     .locator('.filter-bar .quick-pills')
-    .getByRole('button', { name: 'Review requested' });
+    .getByRole('radio', { name: 'Review requested' });
 const titles = (page: Page) => page.locator('#pr-rows > .row .title-text');
 
 test.describe('the Review requested from me pill (#695)', () => {
@@ -79,22 +79,22 @@ test.describe('the Review requested from me pill (#695)', () => {
     page,
   }) => {
     await pill(page).click();
-    await expect(pill(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page)).toHaveAttribute('aria-checked', 'true');
     await expect(titles(page)).toHaveCount(2);
     await expect(titles(page).nth(0)).toContainText('Asks me');
     await expect(titles(page).nth(1)).toContainText('Asks me too');
 
     await page.reload();
 
-    await expect(pill(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page)).toHaveAttribute('aria-checked', 'true');
     await expect(titles(page)).toHaveCount(2);
 
     await page
       .locator('.filter-bar .quick-pills[data-group="review"]')
-      .getByRole('button', { name: /^All( \d+)?$/ })
+      .getByRole('radio', { name: /^All( \d+)?$/ })
       .click();
     await expect(titles(page)).toHaveCount(PRS.length);
-    await expect(pill(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(pill(page)).toHaveAttribute('aria-checked', 'false');
   });
 
   test('has no axe violations with the pill active', async ({ page }) => {

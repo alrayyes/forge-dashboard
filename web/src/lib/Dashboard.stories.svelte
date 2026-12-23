@@ -444,7 +444,7 @@
     await expect(bar?.checkVisibility()).toBe(true);
     await expect(
       bar?.querySelector('[data-group="ci"] [data-pill="all"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toHaveAttribute("aria-checked", "true");
     await expect(
       canvasElement.querySelector("#result-count")?.textContent,
     ).toContain("pull request");

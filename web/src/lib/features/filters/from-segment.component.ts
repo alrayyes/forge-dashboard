@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import FromSegment from './FromSegment.svelte';
 
 // The From choice drawn in the filter bar and again in the phone Filters
-// sheet. The page finds the buttons by data-from and sets aria-pressed itself,
+// sheet. The page finds the buttons by data-from and sets aria-checked itself,
 // so what is pinned here is the markup it reads and writes.
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -27,7 +27,7 @@ afterEach(() => {
 test('is a pill group of two buttons, Anyone pressed, named by its visible label', () => {
   const { group, buttons } = draw();
 
-  expect(group.getAttribute('role')).toBe('group');
+  expect(group.getAttribute('role')).toBe('radiogroup');
   // The same group the Forge, CI, Merge and Review choices are (#5870).
   expect(group.classList.contains('filter-group')).toBe(true);
   expect(group.classList.contains('segment')).toBe(false);
@@ -43,7 +43,7 @@ test('is a pill group of two buttons, Anyone pressed, named by its visible label
     'Anyone',
     'Outside contributors',
   ]);
-  expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+  expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
     'false',
   ]);

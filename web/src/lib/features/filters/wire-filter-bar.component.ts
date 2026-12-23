@@ -135,7 +135,7 @@ test('syncRefs also redraws the Blocked segment', () => {
   expect(
     document
       .querySelector('.blocked-group [data-blocked="blocked"]')
-      ?.getAttribute('aria-pressed'),
+      ?.getAttribute('aria-checked'),
   ).toBe('true');
 });
 
@@ -146,7 +146,7 @@ test('syncRefs also redraws the From segment', () => {
   expect(
     document
       .querySelector('.from-group [data-from="outside"]')
-      ?.getAttribute('aria-pressed'),
+      ?.getAttribute('aria-checked'),
   ).toBe('true');
 });
 
@@ -157,7 +157,7 @@ test('syncRefs redraws the segment from the state', () => {
   expect(
     document
       .querySelector('.refs-group [data-ref="on"]')
-      ?.getAttribute('aria-pressed'),
+      ?.getAttribute('aria-checked'),
   ).toBe('true');
 });
 

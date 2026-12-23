@@ -87,9 +87,10 @@ afterEach(() => {
   document.body.style.minHeight = '';
 });
 
-const group = (name: string) => page.getByRole('group', { name, exact: true });
+const group = (name: string) =>
+  page.getByRole('radiogroup', { name, exact: true });
 const pill = (groupName: string, name: string) =>
-  group(groupName).getByRole('button', { name, exact: true });
+  group(groupName).getByRole('radio', { name, exact: true });
 const toggle = (label: string, name: string) =>
   page.getByRole('button', { name: `${label} on owner/${name}`, exact: true });
 const ignoreMenu = (name: string) =>
@@ -242,7 +243,7 @@ for (const width of [390, 1280]) {
     // The pick keeps the group, to be undone.
     await expect
       .element(pill('Auto-update', 'Off'))
-      .toHaveAttribute('aria-pressed', 'true');
+      .toHaveAttribute('aria-checked', 'true');
     await press(pill('Auto-update', 'All'));
     await gone(group('Auto-update'));
     await expect.element(searchbox()).toHaveFocus();
@@ -449,11 +450,11 @@ for (const width of [390, 768, 1280]) {
     ).toEqual(['All', 'Hide', 'Only']);
     await expect
       .element(pill('Ignored', 'Hide'))
-      .toHaveAttribute('aria-pressed', 'true');
+      .toHaveAttribute('aria-checked', 'true');
     await pill('Ignored', 'All').click();
     await expect
       .element(pill('Ignored', 'All'))
-      .toHaveAttribute('aria-pressed', 'true');
+      .toHaveAttribute('aria-checked', 'true');
     expect(rows()).toHaveLength(2);
     expect(rows().some((r) => r.includes('owner/secret'))).toBe(true);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);

@@ -132,15 +132,15 @@ for (const scheme of ['light', 'dark'] as const) {
           repo('b', { ignored: true, ignoredIssues: true }),
         ]);
         const rows = page.locator('#repositories-rows tr');
-        const group = page.getByRole('group', { name: 'Ignored' });
-        const pill = (name: string) => group.getByRole('button', { name });
+        const group = page.getByRole('radiogroup', { name: 'Ignored' });
+        const pill = (name: string) => group.getByRole('radio', { name });
 
         // The default keeps today's view: ignored repos are hidden.
-        await expect(pill('Hide')).toHaveAttribute('aria-pressed', 'true');
+        await expect(pill('Hide')).toHaveAttribute('aria-checked', 'true');
         await expect(rows).toHaveText([/owner\/a/]);
 
         await pill('All').click();
-        await expect(pill('All')).toHaveAttribute('aria-pressed', 'true');
+        await expect(pill('All')).toHaveAttribute('aria-checked', 'true');
         await expect(rows).toHaveCount(2);
         await expect(rows.nth(1)).toContainText('Ignored: issues');
         await expect(
@@ -152,7 +152,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(rows).toHaveText([/owner\/b/]);
 
         await page.getByRole('button', { name: 'Clear filters' }).click();
-        await expect(pill('Hide')).toHaveAttribute('aria-pressed', 'true');
+        await expect(pill('Hide')).toHaveAttribute('aria-checked', 'true');
         await expect(rows).toHaveText([/owner\/a/]);
       });
 
@@ -171,9 +171,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(rows).toHaveCount(2);
         await expect(rows.first()).toContainText('Ignored:');
 
-        const group = page.getByRole('group', { name: 'Ignored' });
-        await group.getByRole('button', { name: 'All' }).click();
-        await group.getByRole('button', { name: 'Hide' }).click();
+        const group = page.getByRole('radiogroup', { name: 'Ignored' });
+        await group.getByRole('radio', { name: 'All' }).click();
+        await group.getByRole('radio', { name: 'Hide' }).click();
         await expect(rows).toHaveText([/owner\/b/]);
       });
 
@@ -231,7 +231,7 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         const only = page
           .getByRole('group', { name: 'Ignored' })
-          .getByRole('button', { name: 'Only' });
+          .getByRole('radio', { name: 'Only' });
         await only.click();
         await page
           .getByRole('combobox', { name: 'Ignore owner/a' })
@@ -271,7 +271,7 @@ for (const width of [390, 768, 1280]) {
     );
     await page
       .getByRole('group', { name: 'Ignored' })
-      .getByRole('button', { name: 'All' })
+      .getByRole('radio', { name: 'All' })
       .click();
     await page.locator('#repositories-search').fill('owner/');
     await expect(page.locator('#repositories-count')).toContainText(

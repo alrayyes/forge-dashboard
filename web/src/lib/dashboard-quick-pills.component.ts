@@ -227,9 +227,9 @@ const pill = (groupName: string, id: string) =>
     `.filter-bar .quick-pills[data-group="${groupName}"] [data-pill="${id}"]`,
   ) as HTMLButtonElement;
 const pillTexts = (groupName: string) =>
-  [...(group(groupName)?.querySelectorAll('button[aria-pressed]') ?? [])].map(
-    (b) => b.textContent ?? '',
-  );
+  [
+    ...(group(groupName)?.querySelectorAll('[role=radio][aria-checked]') ?? []),
+  ].map((b) => b.textContent ?? '');
 const titleBox = () =>
   document.querySelector(
     '.filter-bar .col-filter[data-col="title"]',
@@ -257,11 +257,11 @@ test('draws every pill in a labelled group with exactly one active', async () =>
       .element(
         page
           .elementLocator(document.querySelector('.filter-bar') as Element)
-          .getByRole('group', { name, exact: true }),
+          .getByRole('radiogroup', { name, exact: true }),
       )
       .toBeVisible();
   expect(
-    document.querySelectorAll('.filter-bar .quick-pills [aria-pressed="true"]'),
+    document.querySelectorAll('.filter-bar .quick-pills [aria-checked="true"]'),
   ).toHaveLength(4);
 });
 
@@ -372,10 +372,10 @@ test('Failing CI keeps only ci=failure pull requests', async () => {
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect
     .element(pill('ci', 'failing'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   await expect
     .element(pill('ci', 'all'))
-    .toHaveAttribute('aria-pressed', 'false');
+    .toHaveAttribute('aria-checked', 'false');
   await expect.poll(prRows).toBe(1);
   expect(rowsText()).toContain('Broken build');
 });
@@ -394,7 +394,7 @@ test('Needs Review keeps non-draft pull requests with a review outstanding', asy
   await page.elementLocator(pill('review', 'needs-review')).click();
   await expect
     .element(pill('review', 'needs-review'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   await expect.poll(prRows).toBe(2);
   expect(rowsText()).toContain('Awaiting review');
   expect(rowsText()).toContain('Reviewer asked, no rule');
@@ -423,12 +423,12 @@ test('All clears its own group (#3734)', async () => {
   await expect.poll(prRows).toBe(1);
   await expect
     .element(pill('forge', 'forgejo'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   await page.elementLocator(pill('forge', 'all')).click();
   await expect.poll(prRows).toBe(LISTED);
   await expect
     .element(pill('forge', 'all'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect.poll(prRows).toBe(1);
   expect(rowsText()).toContain('Broken build');
@@ -436,7 +436,7 @@ test('All clears its own group (#3734)', async () => {
   await expect.poll(prRows).toBe(LISTED);
   await expect
     .element(pill('ci', 'all'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
 });
 
 test('"/" focuses the title search, but types a slash once an input has focus', async () => {

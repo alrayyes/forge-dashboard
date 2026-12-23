@@ -119,7 +119,7 @@ const authors = (page: Page) => page.locator('.row .author-name');
 const forgePill = (page: Page, name: string) =>
   page
     .locator('.quick-pills[data-group="forge"]')
-    .getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) });
+    .getByRole('radio', { name: new RegExp(`^${name}( \\d+)?$`) });
 
 for (const path of ['/pull-requests.html', '/issues.html']) {
   test.describe(path, () => {
@@ -140,13 +140,13 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
       await expect(badges(page)).toHaveCount(0);
       // The filter still says which forge it is.
       await expect(forgePill(page, 'Forgejo')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
 
       await page
         .locator('.quick-pills[data-group="forge"]')
-        .getByRole('button', { name: 'All' })
+        .getByRole('radio', { name: 'All' })
         .click();
       await expect(badges(page)).toHaveCount(3);
     });

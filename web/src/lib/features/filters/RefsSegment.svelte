@@ -7,7 +7,7 @@
   // the other choices (#5870). On the pull requests page it asks about an
   // issue, on Issues about a pull request. It is drawn in the filter bar and
   // again in the phone Filters sheet, so the two cannot drift apart. The page
-  // finds the buttons by data-ref and sets aria-pressed.
+  // finds the buttons by data-ref and sets aria-checked.
   let {
     pulls,
     sheet = false,

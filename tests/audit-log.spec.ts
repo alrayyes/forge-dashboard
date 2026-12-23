@@ -161,8 +161,14 @@ async function open(page: Page, search = '') {
   await expect(page.getByRole('table')).toBeVisible();
 }
 
+// Event takes several choices (toggle buttons in a group); the rest take one
+// (a radio group, #8335).
 const pill = (page: Page, group: string, name: string) =>
-  page.getByRole('group', { name: group }).getByRole('button', { name });
+  group === 'Event'
+    ? page.getByRole('group', { name: group }).getByRole('button', { name })
+    : page
+        .getByRole('radiogroup', { name: group })
+        .getByRole('radio', { name });
 
 test.describe('the audit log (#7472)', () => {
   test('a plain click on a target opens its dialog here', async ({ page }) => {
@@ -259,7 +265,7 @@ test.describe('the audit log (#7472)', () => {
     await clear.click();
     await expect(clear).toHaveCount(0);
     await expect(pill(page, 'Outcome', 'Any')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });

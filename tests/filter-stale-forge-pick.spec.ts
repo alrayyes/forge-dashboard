@@ -78,7 +78,7 @@ test.describe('a saved forge pick nothing reports (#4167)', () => {
     await expect(page.getByText('Pull request 1 on github')).toBeVisible();
     await expect(page.getByText('Pull request 2 on forgejo')).toBeVisible();
     await expect(quickPill(page, 'All', 'forge')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.locator('.filter-chip-label')).toHaveCount(0);
@@ -92,7 +92,7 @@ test.describe('a saved forge pick nothing reports (#4167)', () => {
     await expect(page.getByText('Pull request 2 on forgejo')).toBeVisible();
     await expect(page.getByText('Pull request 1 on github')).toBeHidden();
     await expect(quickPill(page, 'Forgejo', 'forge')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.locator('.filter-chip-label')).toHaveText(
@@ -170,7 +170,7 @@ test.describe('a saved forge pick nothing reports, on Insights (#4171)', () => {
     await expect(
       page
         .getByRole('group', { name: 'Forge', exact: true })
-        .getByRole('button', { name: 'All', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+        .getByRole('radio', { name: 'All', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 });

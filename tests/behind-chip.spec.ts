@@ -91,15 +91,15 @@ test.describe('the behind chip (#4624)', () => {
     await expect(rows(page)).toHaveCount(4);
 
     await expect(chip(page)).toHaveText('2 behind the base branch');
-    await expect(chip(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(chip(page)).toHaveAttribute('aria-checked', 'false');
 
     await chip(page).click();
-    await expect(chip(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page)).toHaveAttribute('aria-checked', 'true');
     await expect(rows(page)).toHaveCount(2);
     await expect(rows(page).filter({ hasText: 'package-3' })).toHaveCount(0);
 
     await chip(page).click();
-    await expect(chip(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(chip(page)).toHaveAttribute('aria-checked', 'false');
     await expect(rows(page)).toHaveCount(4);
   });
 
@@ -133,7 +133,7 @@ test.describe('the behind chip (#4624)', () => {
   }) => {
     await mockDashboard(page, SNAPSHOT);
     await page.goto('/bots.html');
-    await page.getByRole('button', { name: /^Out of date/ }).click();
+    await page.getByRole('radio', { name: /^Out of date/ }).click();
     await expect(rows(page)).toHaveCount(3);
   });
 
@@ -145,10 +145,10 @@ test.describe('the behind chip (#4624)', () => {
     await chip(page).click();
     await expect(rows(page)).toHaveCount(2);
 
-    const outOfDate = page.getByRole('button', { name: /^Out of date/ });
+    const outOfDate = page.getByRole('radio', { name: /^Out of date/ });
     await outOfDate.click();
-    await expect(outOfDate).toHaveAttribute('aria-pressed', 'true');
-    await expect(chip(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(outOfDate).toHaveAttribute('aria-checked', 'true');
+    await expect(chip(page)).toHaveAttribute('aria-checked', 'false');
     await expect(rows(page)).toHaveCount(3);
   });
 
@@ -180,7 +180,7 @@ test.describe('the behind chip (#4624)', () => {
         if (width <= 760)
           await page.getByRole('button', { name: /^Filters/ }).click();
         await chip(page, scope).click();
-        await expect(chip(page, scope)).toHaveAttribute('aria-pressed', 'true');
+        await expect(chip(page, scope)).toHaveAttribute('aria-checked', 'true');
         await expect(chip(page, scope)).toBeVisible();
         expect(
           (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())
@@ -201,7 +201,7 @@ test.describe('the behind chip (#4624)', () => {
     await mockDashboard(page, SNAPSHOT);
     await page.goto('/bots.html');
     await chip(page).click();
-    await expect(chip(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page)).toHaveAttribute('aria-checked', 'true');
     await expect(chip(page)).toHaveCSS('border-top-width', '3px');
   });
 

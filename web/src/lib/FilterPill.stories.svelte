@@ -5,8 +5,8 @@
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
 
-  // The one pill every filter group draws (#4279): a labelled group of
-  // `aria-pressed` buttons, 32px high with a count, the CI states wearing
+  // The one pill every filter group draws (#4279): a labelled radio
+  // group of `aria-checked` buttons, 32px high with a count, the CI states wearing
   // their glyph. The Main branches and pull request pages and its phone
   // Filters sheet draw these. The 44px phone hit area needs a real viewport,
   // so the e2e spec checks it; the phone story is its screenshot.
@@ -45,12 +45,12 @@
       await expect(b.querySelector(".filter-pill-count")).not.toBeNull();
       await expectNoLeadingSpace(b);
     }
-    for (const group of el.querySelectorAll<HTMLElement>("[role=group]")) {
+    for (const group of el.querySelectorAll<HTMLElement>("[role=radiogroup]")) {
       const label = group.querySelector(".filter-group-label");
       await expect(label?.textContent?.trim()).not.toBe("");
       await expect(group.getAttribute("aria-labelledby")).toBe(label?.id);
       await expect(
-        group.querySelectorAll("[aria-pressed='true']"),
+        group.querySelectorAll("[aria-checked='true']"),
       ).toHaveLength(1);
     }
     const { violations } = await axe.run(el);

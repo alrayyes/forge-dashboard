@@ -1,5 +1,6 @@
 // The bar's toggle buttons: the quick filter pills (#678, #3734) and the
 // segmented filters (#1455).
+import { isPicked, setPicked } from '#lib/pill-radio.js';
 import { isLocked, showChoiceReason } from './choice-reason.js';
 import type { PillGroup } from './pill-groups.js';
 
@@ -21,14 +22,12 @@ export function createToggles(page: TogglesPage) {
     // filter issues, so they are not what's in effect there (#827).
     const picks = page.pillPicks();
     for (const b of document.querySelectorAll<HTMLButtonElement>('.quick-pill'))
-      b.setAttribute(
-        'aria-pressed',
-        String(
-          b.dataset.pill ===
-            picks[
-              b.closest<HTMLElement>('[data-group]')?.dataset.group as PillGroup
-            ],
-        ),
+      setPicked(
+        b,
+        b.dataset.pill ===
+          picks[
+            b.closest<HTMLElement>('[data-group]')?.dataset.group as PillGroup
+          ],
       );
   }
 
@@ -39,9 +38,7 @@ export function createToggles(page: TogglesPage) {
     const group = b.closest<HTMLElement>('[data-group]')?.dataset
       .group as PillGroup;
     // The behind chip is a switch: pressing it again clears it (#4624).
-    const off =
-      b.dataset.pill === 'behind-base' &&
-      b.getAttribute('aria-pressed') === 'true';
+    const off = b.dataset.pill === 'behind-base' && isPicked(b);
     page.setPill(group, off ? 'all' : (b.dataset.pill ?? 'all'));
     page.resetBoards();
     page.updateOptions();
@@ -67,8 +64,7 @@ export function createToggles(page: TogglesPage) {
     );
     function sync() {
       const picked = get() || 'any';
-      for (const b of buttons)
-        b.setAttribute('aria-pressed', String(b.dataset[attr] === picked));
+      for (const b of buttons) setPicked(b, b.dataset[attr] === picked);
     }
     for (const b of buttons) {
       b.addEventListener('click', () => {

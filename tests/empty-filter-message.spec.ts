@@ -102,7 +102,7 @@ async function pickFailing(page: Page, width: number) {
   await page.getByRole('button', { name: /^Filters/ }).click();
   await page
     .getByRole('dialog', { name: 'Filters' })
-    .getByRole('button', { name: /^Failing/ })
+    .getByRole('radio', { name: /^Failing/ })
     .click();
   await page.getByRole('button', { name: /^Show \d+ result/ }).click();
 }
@@ -112,7 +112,7 @@ async function pickBranchFailing(page: Page, width: number) {
   if (width > 760)
     return page
       .locator('.mb-bar')
-      .getByRole('button', { name: /^Failing/ })
+      .getByRole('radio', { name: /^Failing/ })
       .click();
   const sheet = page.locator('#filter-sheet');
   const button = page.getByRole('button', { name: /^Filters/ });
@@ -120,7 +120,7 @@ async function pickBranchFailing(page: Page, width: number) {
     if (!(await sheet.isVisible())) await button.click();
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await sheet.getByRole('button', { name: /^Failing/ }).click();
+  await sheet.getByRole('radio', { name: /^Failing/ }).click();
   await page.getByRole('button', { name: /^Show \d+ result/ }).click();
 }
 
@@ -128,8 +128,8 @@ async function pickBranchFailing(page: Page, width: number) {
 async function expectBranchFailingPicked(page: Page, width: number) {
   if (width > 760)
     return expect(
-      page.locator('.mb-bar').getByRole('button', { name: /^Failing/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      page.locator('.mb-bar').getByRole('radio', { name: /^Failing/ }),
+    ).toHaveAttribute('aria-checked', 'true');
   await expect(
     page.getByRole('button', { name: /^Filters \(1\)/ }),
   ).toBeVisible();
@@ -180,10 +180,7 @@ for (const width of [1280, 390]) {
       // phone, where no pill is drawn.
       await expect(
         width > 760
-          ? page
-              .locator('.mb-bar')
-              .getByRole('button', { name: /^All/ })
-              .first()
+          ? page.locator('.mb-bar').getByRole('radio', { name: /^All/ }).first()
           : page.getByRole('button', { name: /^Filters/ }),
       ).toBeFocused();
     });

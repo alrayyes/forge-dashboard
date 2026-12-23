@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import RefsSegment from './RefsSegment.svelte';
 
 // The Refs choice drawn in the filter bar and again in the phone Filters
-// sheet. The page finds the buttons by data-ref and sets aria-pressed itself,
+// sheet. The page finds the buttons by data-ref and sets aria-checked itself,
 // so what is pinned here is the markup it reads and writes.
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -27,7 +27,7 @@ afterEach(() => {
 test('on pull requests it is a pill group of Any, Has issue and No issue, named by its label', () => {
   const { group, buttons } = draw({ pulls: true });
 
-  expect(group.getAttribute('role')).toBe('group');
+  expect(group.getAttribute('role')).toBe('radiogroup');
   expect(group.classList.contains('filter-group')).toBe(true);
   expect(group.classList.contains('segment')).toBe(false);
   const label = group.querySelector('.filter-group-label') as HTMLElement;
@@ -42,7 +42,7 @@ test('on pull requests it is a pill group of Any, Has issue and No issue, named 
     'Has issue',
     'No issue',
   ]);
-  expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+  expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
     'false',
     'false',
