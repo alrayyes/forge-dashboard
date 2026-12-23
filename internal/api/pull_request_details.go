@@ -16,6 +16,17 @@ import (
 // MCP get_pull_request_details tool so the two can't drift. The *statusError
 // carries the HTTP status the handler answers with.
 func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullName string, number int, cached bool) (dashboard.PullRequestDetails, *statusError) {
+	details, serr := readPullRequestDetailsFor(ctx, deps, forge, fullName, number, cached)
+	if serr != nil {
+		return details, serr
+	}
+	// Set on the way out, so a kept or held read says it too.
+	details.ShippedIn = deps.Service.Shipped().For(dashboard.Forge(forge), fullName, number)
+
+	return details, nil
+}
+
+func readPullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullName string, number int, cached bool) (dashboard.PullRequestDetails, *statusError) {
 	owner, name, ok := splitFullName(fullName)
 	if !ok {
 		return dashboard.PullRequestDetails{}, &statusError{status: http.StatusBadRequest, message: `fullName must be "owner/repo"`}

@@ -130,6 +130,9 @@ type IssueDetails struct {
 	// CloseReasonSupported is true when closing this issue can record why. The
 	// API sets it, from the forge's capabilities.
 	CloseReasonSupported bool `json:"closeReasonSupported"`
+	// ShippedIn lists the releases whose notes name this item, oldest first.
+	// The API sets it on every answer, from the stored releases.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
 	// PullRequest is set only when Kind is pullRequest.
 	PullRequest       *IssuePullRequest `json:"pullRequest,omitempty"`
 	Description       DetailsBody       `json:"description"`

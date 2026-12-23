@@ -207,6 +207,9 @@ type issueView struct {
 	// ReferencedByPullRequests are the open pull requests that reference this
 	// issue (Refs, Related to, See, Part of) without closing it.
 	ReferencedByPullRequests []linkedPullRequest `json:"referencedByPullRequests"`
+	// ShippedIn lists the releases whose notes name this issue, oldest first.
+	// Empty when none does.
+	ShippedIn []dashboard.ShippedRelease `json:"shippedIn"`
 }
 
 // linkedPullRequest is one pull request that will close an issue, with the
@@ -418,6 +421,9 @@ type pullRequestView struct {
 	// RefsIssues is the same for the tickets it references with Refs, Related
 	// to or See, less what it closes.
 	RefsIssues []mentionedIssue `json:"refsIssues"`
+	// ShippedIn lists the releases whose notes name this pull request, oldest
+	// first. Empty when none does.
+	ShippedIn []dashboard.ShippedRelease `json:"shippedIn"`
 	// AuthorURL is the author's profile page on the forge, built here so no
 	// client needs a rule per forge. Empty for a deleted account.
 	AuthorURL string `json:"authorUrl"`
@@ -696,6 +702,9 @@ type boardSettings struct {
 	// forges is each host's health, which the claim rule reads for a row's
 	// allowed actions (#3994).
 	forges []dashboard.ForgeHealth
+	// shipped says which releases name which items, the one answer both a row
+	// and a dialog read, so no view works the pairs out for itself (#8357).
+	shipped dashboard.ShippedIndex
 	// readRepos is the repos not marked as an earlier answer.
 	readRepos        map[string]bool
 	webhookOutcome   func(dashboard.Forge, string) (dashboard.WebhookOutcome, bool)
@@ -769,7 +778,7 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 
 	logins, renovateAuthors := ownLogins(ctx, deps)
 
-	return boardSettings{deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors}
+	return boardSettings{deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
 }
 
 // repoStatuses is the tracked-repo list with each repo's webhook coverage and
@@ -936,6 +945,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			ClosesIssues:    closingIssues(pr),
 			MentionsIssues:  mentionedIssues(pr),
 			RefsIssues:      referencedIssues(pr),
+			ShippedIn:       b.shipped.For(pr.Forge, pr.Repo, pr.Number),
 			Status:          dashboard.PullRequestStatus(pr, actions),
 			ReadyToMerge:    dashboard.IsReadyToMerge(pr),
 			NeedsReview:     dashboard.NeedsReview(pr),
@@ -1201,6 +1211,7 @@ func (b boardSettings) issueViews(issues []dashboard.Issue, prs []dashboard.Pull
 			MentionedByPullRequests: b.pullRequestPills(mentions.For(issue)),
 
 			ReferencedByPullRequests: b.pullRequestPills(refs.For(issue)),
+			ShippedIn:                b.shipped.For(issue.Forge, issue.Repo, issue.Number),
 		})
 		if !housekeeping {
 			open++
