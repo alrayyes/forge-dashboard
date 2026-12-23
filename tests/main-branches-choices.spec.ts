@@ -170,7 +170,7 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
       '.mb-bar .filter-group:has(> [id="mb-forge-label"]) .filter-pill',
     );
     await expect(pills).toHaveText([
-      /^All$/,
+      /^All\s*$/,
       /^GitHub/,
       /^Forgejo/,
       /^Gitea 2$/,

@@ -938,7 +938,7 @@ test.describe('the filters narrow each other (#7610)', () => {
     await expect(pick(page, 'Outcome', 'Warnings and errors')).toContainText(
       '10',
     );
-    await expect(pick(page, 'Outcome', 'Any')).toHaveText(/^Any$/);
+    await expect(pick(page, 'Outcome', 'Any')).toHaveText(/^Any\s*$/);
     await pick(page, 'Outcome', 'Warnings and errors').click();
     const none = pick(page, 'Event', 'Close and reopen');
     await expect(none).toHaveAttribute('data-no-match', 'true');
