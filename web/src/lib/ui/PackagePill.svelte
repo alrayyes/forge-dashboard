@@ -7,9 +7,35 @@ carries the package's name and version (#8051).
 -->
 <script lang="ts">
   import type { PackagePills } from "../main-branch-packages.js";
+  import { packageMarkOf } from "../package-marks.js";
 
   let { packages }: { packages: PackagePills } = $props();
 </script>
+
+<!-- The registry's logo, or the box when the type has none. Decoration only:
+     the type stays as text beside it. -->
+{#snippet mark(type: string)}
+  {@const path = packageMarkOf(type)}
+  {#if path !== null}<svg
+      viewBox="0 0 24 24"
+      class="pkg-icon pkg-logo"
+      data-mark={type}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={path} />
+    </svg>{:else}<svg
+      viewBox="0 0 16 16"
+      class="pkg-icon"
+      data-mark="box"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M8 1.8l5.5 3v6.4l-5.5 3-5.5-3V4.8zM2.5 4.8L8 7.8l5.5-3M8 7.8v6.4"
+      />
+    </svg>{/if}
+{/snippet}
 
 {#if packages.pills.length > 0}<span
     class="pkg-pills"
@@ -24,27 +50,9 @@ carries the package's name and version (#8051).
           aria-label={pill.label}
           data-testid="package-pill"
         >
-          <svg
-            viewBox="0 0 16 16"
-            class="pkg-icon"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M8 1.8l5.5 3v6.4l-5.5 3-5.5-3V4.8zM2.5 4.8L8 7.8l5.5-3M8 7.8v6.4"
-            />
-          </svg>{pill.type}
+          {@render mark(pill.type)}{pill.type}
         </a>{:else}<span class="pkg-pill" data-testid="package-pill">
-          <svg
-            viewBox="0 0 16 16"
-            class="pkg-icon"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M8 1.8l5.5 3v6.4l-5.5 3-5.5-3V4.8zM2.5 4.8L8 7.8l5.5-3M8 7.8v6.4"
-            />
-          </svg>{pill.type}<span class="sr-only">
+          {@render mark(pill.type)}{pill.type}<span class="sr-only">
             {pill.label.slice(pill.type.length)}
           </span>
         </span>{/if}
@@ -101,6 +109,13 @@ carries the package's name and version (#8051).
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* A logo is a filled shape in the pill's ink, like the forge marks. */
+  .pkg-logo {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    stroke: none;
   }
   @media (width <= 760px) {
     a.pkg-pill::after {

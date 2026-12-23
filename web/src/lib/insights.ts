@@ -210,6 +210,13 @@ export function listHref(
   return `/${page}.html?${query}`;
 }
 
+const LIST_NAMES = {
+  'pull-requests': 'Pull requests',
+  bots: 'Bots',
+  releases: 'Releases',
+  issues: 'Issues',
+} as const;
+
 const LIST_NOUNS = {
   'pull-requests': 'pull request',
   bots: 'bot pull request',
@@ -228,5 +235,5 @@ export function linkName(
   else if (ci) what = `${CI_PARAM[ci]} ${noun}`;
   else if (repo)
     what = `${noun} in ${repo.repo} on ${forgeLabelOf(repo.forge)}`;
-  return `${count} ${what}, show ${count === 1 ? 'it' : 'them'}`;
+  return `${count} ${what}, open the ${LIST_NAMES[page]} list`;
 }
