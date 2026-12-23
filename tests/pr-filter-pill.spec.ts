@@ -100,9 +100,10 @@ for (const width of [1280, 390, 320]) {
     // carry a count (they are choices, not tallies), nor does an All pill (the
     // list header says the total once, #5870), so they are measured in
     // auto-merge-filter.spec.ts, refs-issues-filter.spec.ts, the sheet layout
-    // spec and pills-axe.spec.ts instead (#5870).
+    // spec and pills-axe.spec.ts instead (#5870). Show drafts shares the pill's
+    // look but is an on/off toggle with no count (#8334).
     const pills = scope.locator(
-      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked]):not([data-pill="all"])',
+      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked]):not([data-pill="all"]):not(.filter-toggle)',
     );
     expect(await pills.count()).toBeGreaterThanOrEqual(7);
     const drawn = await pills.evaluateAll((ps) =>
