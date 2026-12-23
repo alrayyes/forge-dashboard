@@ -154,6 +154,21 @@ test.describe('the review comments pill (#1335)', () => {
     expect(quiet.border).toBe('rgba(0, 0, 0, 0)');
   });
 
+  test("the text, icon and dot are the filter pills' size (#8254)", async ({
+    page,
+  }) => {
+    await open(page);
+
+    const size = (title: string) =>
+      pill(page, title).evaluate((el) => ({
+        font: getComputedStyle(el).fontSize,
+        icon: el.querySelector('svg')?.getBoundingClientRect().width,
+        dot: el.querySelector('.dot')?.getBoundingClientRect().width,
+      }));
+    expect(await size('Open')).toEqual({ font: '13px', icon: 14, dot: 8 });
+    expect((await size('Resolved')).font).toBe('13px');
+  });
+
   test('the pill is 28px drawn on desktop (#5892)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);

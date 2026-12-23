@@ -12,7 +12,10 @@
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
-  import { HeldPicks } from "#lib/features/filters/index.js";
+  import {
+    ClearFiltersButton,
+    HeldPicks,
+  } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import { chartMotion } from "#lib/chart-motion.svelte.js";
@@ -626,6 +629,7 @@
     class="count-link"
     href={listHref(page, scope, counted)}
     aria-label={linkName(count, page, counted)}
+    title={linkName(count, page, counted)}
   >
     <CountUp value={count} {step} />
   </a>
@@ -809,8 +813,15 @@
       justify-content: flex-end;
       min-width: 24px;
       min-height: 24px;
-      color: inherit;
+      color: var(--accent-text);
       text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    /* Heavier on hover and focus, so the link answers the pointer (#8356). */
+    .count-link:hover,
+    .count-link:focus-visible {
+      text-decoration-thickness: 2px;
     }
     .count-split {
       grid-column: 1 / -1;
@@ -823,7 +834,6 @@
     }
     .count-split a {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
-      color: var(--ink);
     }
     /* A count going down is wider than its end: it grows leftwards. */
     .ci-count,
@@ -1201,9 +1211,7 @@
   <div class="filtered-note">
     <p role="status">{awaiting ? "" : filteredNote}</p>
     {#if !awaiting && filteredNote}
-      <button type="button" class="clear-filters" onclick={clearFilters}>
-        Clear filters
-      </button>
+      <ClearFiltersButton onclick={clearFilters} />
     {/if}
   </div>
 
@@ -1242,6 +1250,7 @@
             class="ci-bar-row"
             data-ci-status={state.key}
             data-chart-row
+            data-empty={count === 0 ? "" : undefined}
             role="group"
             aria-label={`${state.label}: ${share}`}
           >
@@ -1408,6 +1417,7 @@
                 {now}
                 chart
                 forge={label}
+                limitKind={f.capabilities?.rateLimitKind}
               />
             {/each}
           </div>

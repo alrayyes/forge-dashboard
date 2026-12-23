@@ -306,6 +306,68 @@ for (const width of [768, 1280]) {
   });
 }
 
+// The title search is the first control of the panel, on screen and in reading
+// order, from a phone to a desktop (#5870).
+for (const width of [390, 768, 1280]) {
+  test(`at ${width}px the title search comes before every other control`, async () => {
+    await page.viewport(width, 900);
+    const bar = document.querySelector('.filter-bar') as Element;
+    const box = titleBox();
+    const others = [
+      ...bar.querySelectorAll<HTMLElement>('button, select, input'),
+    ].filter((el) => el !== box && !box.parentElement?.contains(el));
+    const searchTop = box.getBoundingClientRect().top;
+    for (const el of others) {
+      expect(
+        box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+        `${el.id || el.className} follows the search in the DOM`,
+      ).toBeTruthy();
+      if (el.checkVisibility())
+        expect(el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          searchTop,
+        );
+    }
+  });
+}
+
+// The search box and the dropdowns join the same two columns, each under a
+// label of its own, so the whole panel reads down one edge (#5870).
+for (const width of [768, 1280]) {
+  test(`at ${width}px the search and the dropdowns use the label column too`, async () => {
+    await page.viewport(width, 900);
+    const left = (el: Element | null) =>
+      Math.round(el?.getBoundingClientRect().left ?? -1);
+    const bar = document.querySelector('.filter-bar') as Element;
+    const labelOf = (text: string) =>
+      [...bar.querySelectorAll('.filter-group-label')].find(
+        (l) => l.textContent?.trim() === text && l.checkVisibility(),
+      ) ?? null;
+    const pillsLeft = left(bar.querySelector('.filter-group .filter-pills'));
+    const labelLeft = left(
+      bar.querySelector('.filter-group .filter-group-label'),
+    );
+    expect(left(labelOf('Search'))).toBe(labelLeft);
+    expect(left(labelOf('Narrow to'))).toBe(labelLeft);
+    expect(left(titleBox())).toBe(pillsLeft);
+    const dropdown = [
+      ...bar.querySelectorAll<HTMLElement>(
+        '.filter-controls :is(select.col-filter, button)',
+      ),
+    ].find((s) => s.checkVisibility());
+    expect(dropdown, 'a visible dropdown').toBeTruthy();
+    expect(left(dropdown ?? null)).toBe(pillsLeft);
+    // Search is the first row, the pill groups and then the dropdowns follow.
+    const top = (el: Element | null) => el?.getBoundingClientRect().top ?? 0;
+    expect(
+      top(bar.querySelector('.filter-group .filter-group-label')),
+    ).toBeGreaterThan(top(labelOf('Search')));
+    expect(top(labelOf('Narrow to'))).toBeGreaterThan(
+      top(bar.querySelector('.filter-group:last-of-type .filter-group-label')),
+    );
+    expect((await axe.run(bar)).violations).toEqual([]);
+  });
+}
+
 test('Failing CI keeps only ci=failure pull requests', async () => {
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect

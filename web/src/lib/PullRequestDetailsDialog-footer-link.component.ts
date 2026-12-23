@@ -6,8 +6,8 @@ import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
 
-// The footer has no "Open on <forge>" button: the header's reference is the
-// link out to the forge (#7277). The dialog carries its own polite live region from the first paint, so a first message is not
+// The footer has no "Open on <forge>" button: the one in the header is the
+// link out to the forge (#8250). The dialog carries its own polite live region from the first paint, so a first message is not
 // lost to a region that is only just inserted (#5931, criterion 3).
 
 const TARGET: ItemTarget = {
@@ -52,7 +52,7 @@ test('a footer with no actions takes no room', async () => {
   expect(footer.getBoundingClientRect().height).toBe(0);
 });
 
-test('the footer has no "Open on GitHub" button; the header reference is the link', async () => {
+test('the footer has no "Open on GitHub" button; the header button is the one link', async () => {
   // The server names a forge; the pill reads that name.
   FORGE_LABELS.github = 'GitHub';
   window.fetch = (async () =>
@@ -68,10 +68,11 @@ test('the footer has no "Open on GitHub" button; the header reference is the lin
   const open = [...dialog.querySelectorAll('a')].filter((a) =>
     /Open on/.test(a.textContent ?? ''),
   );
-  expect(open).toHaveLength(0);
+  expect(open).toHaveLength(1);
   const ref = page.getByRole('link', {
-    name: 'alrayyes/forge-dashboard #42 (opens in a new tab)',
+    name: 'Open on GitHub (opens in a new tab)',
   });
   await expect.element(ref).toBeVisible();
   await expect.element(ref).toHaveAttribute('href', 'https://example.com/42');
+  expect(dialog.querySelector('.details-reference a')).toBeNull();
 });

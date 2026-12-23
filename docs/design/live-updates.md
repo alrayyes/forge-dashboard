@@ -553,8 +553,10 @@ Degraded, Token rejected, Wrong URL or Sign-in expired.
 
 Under the pill sit the forge's API budgets, drawn as on Insights: one gauge for
 REST and one for GraphQL where the forge reports them, with what is left, when
-it resets and the cost of the last poll. A forge that answers but reports no
-budget says "Not reported."; one that can't be reached draws no gauge. While the
+it resets and the cost of the last poll. A forge that answers and has no request
+limit (the `rateLimitKind` capability is `unlimited`) says "No limit."; one
+that has a limit but reports no budget says "Not reported."; one that can't be
+reached draws no gauge. While the
 server holds a forge's background refreshes back to keep some budget for you,
 the details say until when. That time can already be past, and then the line is
 not shown. It is never a promise that a refresh comes at that time.
@@ -1321,7 +1323,7 @@ sheet: they're in the list's header.
 Filters apply as you change them, and the sheet's **Show N results** button,
 which closes it, says what you would see, so a refresh can't change something
 you are editing. A screen reader announces the count as it changes.
-**Clear all** resets everything and leaves the sheet open on the full list; it
-is off while no filter is on. Escape, the close button, or a tap outside
+**Clear filters** resets everything and leaves the sheet open on the full
+list; it is off while no filter is on. Escape, the close button, or a tap outside
 closes the sheet and returns focus to the Filters button. On wider screens
 nothing changes except that the title filter now sits first in the bar.

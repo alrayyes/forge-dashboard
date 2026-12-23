@@ -34,15 +34,29 @@ export function drawListControls(
     select.hidden = !offered;
     if (hadFocus && !offered) input.focusFilterBar(select);
   };
+  // Every option is drawn (#6171). One that would change nothing is disabled,
+  // reads "(none)" and says why; `absent` options belong to another page and
+  // stay out.
   const optionsOf = (
     select: HTMLSelectElement,
     allowed: Record<string, boolean>,
     value: string,
+    reasons: Record<string, string>,
+    absent: Record<string, boolean> = {},
   ) => {
     for (const option of select.options) {
+      option.dataset.label ??= option.text;
+      const label = option.dataset.label;
+      if (absent[option.value]) {
+        option.hidden = true;
+        option.disabled = true;
+        continue;
+      }
       const off = allowed[option.value] === false;
-      option.hidden = off;
+      option.hidden = false;
       option.disabled = off;
+      option.text = off ? `${label} (none)` : label;
+      option.title = off ? (reasons[option.value] ?? '') : '';
     }
     // A saved choice that is not on offer shows as the default.
     select.value = allowed[value] === false ? '' : value;
@@ -51,7 +65,9 @@ export function drawListControls(
     'pr-sort-select',
   ) as HTMLSelectElement | null;
   if (sortSelect) {
-    optionsOf(sortSelect, { repo: sortOptions.repo }, saved.sort);
+    optionsOf(sortSelect, { repo: sortOptions.repo }, saved.sort, {
+      repo: 'Only one repository in view',
+    });
     showOnly(sortSelect, sortOffered(rows));
   }
   const groupSelect = doc.getElementById(
@@ -63,6 +79,12 @@ export function drawListControls(
       groupSelect,
       { repo: choices.repo, forge: choices.forge, milestone: byMilestone },
       saved.group,
+      {
+        repo: 'Only one repository in view',
+        forge: 'Only one forge in view',
+        milestone: 'No row is in a milestone',
+      },
+      { milestone: input.pulls },
     );
     showOnly(groupSelect, groupOffered(choices) || byMilestone);
   }

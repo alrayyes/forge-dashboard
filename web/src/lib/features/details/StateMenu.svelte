@@ -3,6 +3,7 @@
   // behind the pill that names it (#7278).
   import { tick } from "svelte";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
+  import AttrIcon from "#lib/ui/AttrIcon.svelte";
 
   let { menu }: { menu: StateMenu } = $props();
 
@@ -128,7 +129,12 @@
             item.run();
           }}
         >
-          {item.label}
+          {#if item.icon}
+            <span class="state-item-icon">
+              <AttrIcon name={item.icon} size={16} />
+            </span>
+          {/if}
+          <span>{item.label}</span>
         </button>
       {/each}
     </div>
@@ -182,6 +188,9 @@
     color: var(--ink-2);
   }
   .state-menu-list button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-height: 32px;
     padding: 4px 10px;
     font: inherit;
@@ -192,6 +201,11 @@
     background: transparent;
     color: var(--ink);
     cursor: pointer;
+  }
+  .state-item-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--ink-2);
   }
   .state-menu-list button:hover {
     background: var(--surface-sunken);

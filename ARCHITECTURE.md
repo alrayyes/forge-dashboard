@@ -894,6 +894,50 @@ joins it onto one line and cuts it to the spec's lengths, and the call does not
 count as use of the dashboard. The page sends at most 5 a session and never the
 same exception twice.
 
+### Offline runner watch
+
+Neither forge sends a webhook when a runner goes offline, so the dashboard asks.
+`RunnerWatch` (`internal/dashboard/runner_watch.go`) keeps, in memory, what the
+last reads of each followed repository's runners saw. The answer is
+`GET /api/v1/offline-runners`, for a signed-in session only. It is never part of
+a snapshot and is not stored, so a restart starts from nothing. The page asks
+about once a minute while it is open and visible, and each call is a read of the
+watch, not of the forge.
+
+A repository is asked at most once a minute, a few at a time, so a second call in
+that minute, or a reload, is answered from what is held. A read that fails
+changes nothing, and one failure never hides the others. The GitHub and Forgejo
+clients each implement `RunnerReader`, read at most ten pages, and never ask
+for a registration token.
+
+A runner is named only once it has been seen offline on two reads in a row, so a
+restart stays quiet. `offlineSince` is when the dashboard first saw it offline,
+not when it stopped. A runner that comes back online, or is no longer listed,
+starts over. A repository that is no longer followed is forgotten, so following
+it again starts from nothing.
+
+Three cases are handled apart:
+
+- **Ephemeral runners** remove themselves after one job, so being offline is how
+  they normally end. They are never counted or named.
+- **Refused reads.** Where the forge answers 401, 403 or 404 (a 403 that is a
+  rate limit does not count), the repository is treated as having no runners, and
+  is not asked again for an hour. There is no webhook to say a permission was
+  granted, so asking again is the only way to find out, and an hour keeps that
+  to a few reads a day.
+- **The organization's runners.** An organization-level runner can take a
+  repository's runs. When none of the repository's own runners is online and an
+  organization owns it, the reader adds the organization's online runners. Its
+  offline ones are dropped, since they may belong to another repository. If the
+  organization's runners can't be listed, the read returns what it has with
+  `ErrOrgRunnersUnknown`.
+
+`noRunnerOnline` is true only when the last read found no runner online at any
+level and could list them all. Where the organization's runners are unknown it
+is false, so the page never claims a run has no runner on a guess. The page
+uses it to say that a queued run is waiting for a runner. It can't tell which
+runner a run needs, so any online runner silences it.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work

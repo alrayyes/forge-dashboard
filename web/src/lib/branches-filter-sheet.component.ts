@@ -118,7 +118,7 @@ test('the sheet holds the pills while it is open and gives them back on close', 
   expect(document.activeElement).toBe(button());
 });
 
-test('the sheet is axe clean and Clear all empties the filter', async () => {
+test('the sheet is axe clean and Clear filters empties the filter', async () => {
   await page.viewport(390, 844);
   await render(Branches);
   await expect.poll(rows).toBe(3);
@@ -161,7 +161,7 @@ test('Clear filters with the sheet shut leaves focus on the Filters button', asy
   await expect.poll(() => document.activeElement).toBe(button());
 });
 
-test('Clear all in the open sheet leaves focus on a pill inside it', async () => {
+test('Clear filters in the open sheet leaves focus on a pill inside it', async () => {
   await page.viewport(390, 844);
   await render(Branches);
   await expect.poll(rows).toBe(3);

@@ -47,6 +47,7 @@
       class="age-bar-row"
       data-age-bucket={bucket.key}
       data-chart-row
+      data-empty={count === 0 ? "" : undefined}
       role="img"
       aria-label={`${bucket.label}: ${share}`}
     >

@@ -5,6 +5,7 @@ import {
   leftShareLabel,
   openShareLabel,
   shareLabel,
+  slotAt,
 } from './chart-hover';
 
 describe('where a chart row label goes', () => {
@@ -22,6 +23,24 @@ describe('where a chart row label goes', () => {
 
   test('ending at the right edge when wider than the track', () => {
     expect(labelLeft({ track: 60, bar: 30, label: 80 })).toBe(-20);
+  });
+});
+
+describe('which row a position over a mirror of the chart is on', () => {
+  test('splits the width into one equal slot per row', () => {
+    expect(slotAt({ x: 5, left: 0, width: 300, rows: 30 })).toBe(0);
+    expect(slotAt({ x: 35, left: 0, width: 300, rows: 30 })).toBe(3);
+    expect(slotAt({ x: 135, left: 100, width: 300, rows: 30 })).toBe(3);
+  });
+
+  test('keeps the first and last row at the edges', () => {
+    expect(slotAt({ x: -4, left: 0, width: 300, rows: 30 })).toBe(0);
+    expect(slotAt({ x: 300, left: 0, width: 300, rows: 30 })).toBe(29);
+  });
+
+  test('is none with no width or no rows', () => {
+    expect(slotAt({ x: 1, left: 0, width: 0, rows: 30 })).toBe(-1);
+    expect(slotAt({ x: 1, left: 0, width: 300, rows: 0 })).toBe(-1);
   });
 });
 

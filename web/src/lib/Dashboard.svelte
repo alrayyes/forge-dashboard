@@ -74,6 +74,7 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
+    ClearFiltersButton,
     createEmptyBoard,
     EmptyResults,
     FilterSheet,
@@ -973,17 +974,20 @@
     role="search"
     aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
   >
+    <!-- The search leads the panel (#5870). On phones (#828) it stays when
+         the rest of the controls fold into the Filters sheet. -->
+    <div class="filter-bar-top">
+      <TitleSearch milestones={view === "issues"} />
+    </div>
     {@render pillGroups(false)}
     {#if pullsView}
       <AutoMergeSegment />
     {/if}
-    <!-- Phones (#828): this row stays when the rest of the controls fold
-         into the Filters sheet. Everywhere else it just flows. -->
-    <div class="filter-bar-top">
-      <TitleSearch milestones={view === "issues"} />
-    </div>
     <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">
+      <span class="filter-group-label bar-label" aria-hidden="true">
+        Narrow to
+      </span>
       {@render pillGroups(true)}
       {#if pullsView}
         <AutoMergeSegment sheet />
@@ -998,10 +1002,7 @@
         </button>
       {/if}
       {@render refsSegment(true)}
-      <!-- The sheet names each dropdown above it (#4611); in the bar the
-           button's own text does, so the wrapper and its label are not drawn
-           there. The label is hidden from assistive technology because the
-           button's own name ("Filter by repo: ...") already says it. -->
+      <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
       {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
         <div class="sheet-field">
           <span class="sheet-field-label" aria-hidden="true">{name}</span>
@@ -1028,14 +1029,7 @@
       >
         Filters
       </button>
-      <button
-        type="button"
-        class="clear-filters"
-        id="clear-filters-button"
-        disabled
-      >
-        Clear filters
-      </button>
+      <ClearFiltersButton id="clear-filters-button" disabled />
       <span
         class="sr-only"
         id="result-live"

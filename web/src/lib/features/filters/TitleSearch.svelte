@@ -8,6 +8,7 @@
   let { milestones = false }: { milestones?: boolean } = $props();
 </script>
 
+<span class="filter-group-label bar-label" aria-hidden="true">Search</span>
 <span class="search-wrap">
   <input
     id="title-filter"

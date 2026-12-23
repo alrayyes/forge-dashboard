@@ -222,7 +222,7 @@ test('nothing that applies leaves no footer action at all', () => {
 });
 
 // A confirmed conflict (#7283): the footer holds nothing, and a red note at the
-// top of the body gives the reason and the files. The header's repository link
+// top of the body gives the reason and the files. The header's "Open on <forge>" button
 // is the way to the forge.
 test('a confirmed conflict leaves no footer button, even a locked Merge', () => {
   const { boardDialog, chromes, footer, state } = page();
@@ -248,7 +248,7 @@ test('a confirmed conflict is a red note naming the base, the forge and the file
     : status.querySelector('.details-conflict');
   expect(note?.textContent).toContain('Conflict with main');
   expect(note?.textContent).toContain(
-    `Resolve it on ${forgeLabelOf(item.forge)}: tap the repository link above.`,
+    `Resolve it on ${forgeLabelOf(item.forge)}: tap Open on ${forgeLabelOf(item.forge)} above.`,
   );
   const files = [...(note?.querySelectorAll('code') ?? [])].map(
     (code) => code.textContent,

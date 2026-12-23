@@ -57,7 +57,8 @@ pull request at once, with no confirm step, and the pop-up stays open on the
 **Closed** state with an **Undo** in the notice. [Close a pull
 request](../close-a-pull-request.md) has the steps. A Close the forge refused
 has no menu item: its reason is a note at the top of the body, as it is for
-any locked button. The buttons
+any locked button. The issue pop-up's menu draws an icon before each item, so
+Close as completed and Not planned differ at a glance; this menu has none. The buttons
 have the same states on the row and in the footer: locked with the reason,
 queued, in flight and the two-step confirm for Merge. A locked button stays
 on screen, greyed, with the reason printed as text beside it or in the
@@ -158,10 +159,15 @@ The header starts with a pill naming the forge, led by the forge's own logo,
 and the pill has a line of its own. A forge with no logo shows its name
 alone. The pill is always drawn, since the pop-up shows one item.
 
-Below the pill, the repository name and the number are one link with an
-external-link arrow, `owner/repo #12`, to the item on the forge. It is the way
-out to the forge, so the footer has no Open on button, and its name says it
-opens in a new tab. It is at least 44px tall on a phone.
+Below the pill, the repository name and the number are plain text,
+`owner/repo #12`. The way out to the forge is one labelled button in the
+header, "Open on GitHub" or "Open on Forgejo", with the forge's mark and an
+external-link arrow, styled like the close button (32px tall, 8px radius). It
+sits beside ⋯ and × on a desktop and under the title on a phone (760px or
+less), where it is 44px tall. Its name says it opens in a new tab. It is the
+only link to the forge in the dialog, so the footer has no Open on button, and
+an item with no web address draws no button. The Pull requests, Issues and
+Releases pop-ups share it; the milestone pop-up keeps its own header links.
 
 In the description, release notes and
 comments, `#12` and `owner/repo#12` open that item's pop-up in place when the
@@ -180,6 +186,10 @@ accessible name says it opens on the forge. Code, a word like `abc#12`
 and text already inside a link stay as written.
 
 ### The comment pill
+
+The pill is drawn at the filter pills' size. Its text is 13px, its icon 14px
+and its dot 8px across. It stays 28px tall, with a 44px tap area on a phone.
+With no thread open, the count is in the secondary ink, not the faintest grey.
 
 The comment pill on a row opens the pull request's pop-up, not the forge, at
 the newest comment it lists: that comment is scrolled into view without
@@ -315,8 +325,9 @@ Issues, Releases, and Bots pages. The bar comes back when a second row arrives.
 When the filters narrow a longer list to one row or none, the **Sort** and
 **Group** selects and the **Created** and **Updated** filters are not drawn,
 since there is nothing to reorder, group or tell apart. A **Created** or
-**Updated** value that is set stays drawn so you can undo it. Each option is
-offered only where it changes something over the rows in view: **Group by
+**Updated** value that is set stays drawn so you can undo it. Every option is
+drawn while its select is, and disabled with "(none)" and a reason where it
+would change nothing over the rows in view: **Group by
 repository** needs rows from two repositories, **Group by forge** rows from two
 forges, and **Sorted by Repository** two repositories. When no grouping qualifies,
 the **Group** select goes too. Your chosen sort and grouping are kept and apply

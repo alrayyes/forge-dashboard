@@ -683,7 +683,9 @@ test.describe('the audit log on a phone (#7074)', () => {
       );
     expect(await small()).toEqual([]);
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(page.getByRole('button', { name: 'Reset' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Clear filters' }),
+    ).toBeVisible();
     expect(await small()).toEqual([]);
   });
 
