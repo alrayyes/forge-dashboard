@@ -48,12 +48,7 @@ const QUOTES: [string, string, string, string][] = [
     '${label} is reachable again, actions available',
     '"{forge} is reachable again, actions available"',
   ],
-  [
-    'the dialog title',
-    DIALOG,
-    '<h2 id="live-details-title-{uid}">Forge status</h2>',
-    '**Forge status**',
-  ],
+  ['the dialog title', DIALOG, 'title="Forge status"', '**Forge status**'],
   [
     'the outage state',
     CONTROL,

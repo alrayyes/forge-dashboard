@@ -585,7 +585,7 @@ test('an open milestone says Open beside the title, a closed one says Closed, an
     .toBeVisible();
   await vi.waitFor(() =>
     expect(
-      dialog.querySelector('.ms-heading .ms-state')?.textContent?.trim(),
+      dialog.querySelector('.dialog-header-row .ms-state')?.textContent?.trim(),
     ).toBe('Open'),
   );
   expect(dialog.querySelector('.ms-state svg')).not.toBeNull();

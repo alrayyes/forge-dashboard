@@ -2,6 +2,7 @@
   import type { NavCount } from "#lib/nav-counts.svelte.js";
   import { tabLabel } from "#lib/nav-labels.js";
   import HelpIcon from "#lib/HelpIcon.svelte";
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import NavPills from "#lib/NavPills.svelte";
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
@@ -308,28 +309,14 @@
   onclick={scrim}
 >
   <div class="more-handle" aria-hidden="true"></div>
-  <div class="more-head">
-    <h2 id="more-sheet-title">More</h2>
-    <button
-      class="more-close dialog-close"
-      type="button"
-      aria-label="Close"
-      onclick={() => sheet?.close()}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
-    </button>
-  </div>
+  <DialogHeader
+    class="more-head"
+    title="More"
+    titleId="more-sheet-title"
+    closeLabel="Close"
+    closeClass="more-close"
+    onclose={() => sheet?.close()}
+  />
   <ul class="more-list">
     {#if releasesInSheet}
       <li>

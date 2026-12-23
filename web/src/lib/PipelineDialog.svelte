@@ -86,6 +86,7 @@
   } from "#lib/check-feed.js";
   import CheckRunOutput from "#lib/CheckRunOutput.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import type { CiPillModel } from "#lib/ui/ci-pill-model.js";
   import CopyCheckLog from "#lib/CopyCheckLog.svelte";
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
@@ -1094,56 +1095,39 @@
   onclose={closed}
   onclick={outside}
 >
-  <div class="pipeline-dialog-header">
-    <div>
-      <h2 class="pipeline-dialog-title" id="pipeline-dialog-title">
-        Pipeline checks
-      </h2>
-      <p class="pipeline-dialog-subtitle">{target?.subtitle ?? ""}</p>
-      {#if headerPill && phase === "ready"}
-        <p class="pipeline-dialog-live">
-          <CiPill model={headerPill} />
-          {#if partial}
-            <span class="pipeline-dialog-partial">
-              Still loading the full list
-            </span>
-          {:else if !staleNote}
-            <span
-              class="live-note"
-              title="This list updates as the checks change"
-            >
-              <span class="live-status">Live</span>
-              <span class="live-updated">updating</span>
-            </span>
-          {/if}
-        </p>
-      {/if}
-      {#if target?.notice?.()}
-        <p class="pipeline-dialog-notice">{target.notice()}</p>
-      {/if}
-    </div>
-    <button
-      type="button"
-      class="pipeline-dialog-close dialog-close"
-      aria-label="Close pipeline checks"
-      onclick={() => dialog.close()}
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-      </svg>
-    </button>
-  </div>
+  <DialogHeader
+    class="pipeline-dialog-header"
+    align="start"
+    title="Pipeline checks"
+    titleId="pipeline-dialog-title"
+    titleClass="pipeline-dialog-title"
+    closeLabel="Close pipeline checks"
+    closeClass="pipeline-dialog-close"
+    onclose={() => dialog.close()}
+  >
+    <p class="pipeline-dialog-subtitle">{target?.subtitle ?? ""}</p>
+    {#if headerPill && phase === "ready"}
+      <p class="pipeline-dialog-live">
+        <CiPill model={headerPill} />
+        {#if partial}
+          <span class="pipeline-dialog-partial">
+            Still loading the full list
+          </span>
+        {:else if !staleNote}
+          <span
+            class="live-note"
+            title="This list updates as the checks change"
+          >
+            <span class="live-status">Live</span>
+            <span class="live-updated">updating</span>
+          </span>
+        {/if}
+      </p>
+    {/if}
+    {#if target?.notice?.()}
+      <p class="pipeline-dialog-notice">{target.notice()}</p>
+    {/if}
+  </DialogHeader>
   <p class="pipeline-paused-note" aria-live="polite" hidden={!staleNote}>
     {staleNote}
   </p>

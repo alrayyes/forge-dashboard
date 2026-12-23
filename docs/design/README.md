@@ -307,13 +307,19 @@ it, the page behind it is inert, and focus goes back to what opened it.
 
 - **Panels** (Security alerts, Milestone, Pipeline checks, Pull request
   details, Audit event, Forge status, More, the log and image viewers, the
-  Filters sheets) put a close X in the top-right corner of the header. Give the
-  button the `dialog-close` class from `web/src/style.css`: a 44px square
+  Filters sheets) put a close X in the top-right corner of the header. Milestone,
+  Pipeline checks, Forge status, More, the shared Filters sheet and the wide log
+  dialog draw it with `DialogHeader.svelte` (`web/src/lib/ui/`): pass a title
+  and an id, and put a subtitle or a state chip in its snippets. The rest keep
+  their own header and give the button the `dialog-close` class from
+  `web/src/style.css`, which the component uses too: a 44px square
   at every width, a rounded corner of 8px, the control
   border and a sunken surface, with a 16px stroke icon. Name it "Close", or
   "Close" plus what it closes where the page has more than one. A panel closes
   on the X, on Escape and on a click on the backdrop.
 - **Headings** are one `h2` at 1rem and weight 600, and name the dialog.
+  `DialogHeader` sets that, so a dialog that uses it styles nothing of its own
+  beyond the header's padding and rule.
 - **Confirms** (Rebase all, Rerun failed checks, Update all) ask a question and
   have no X. They close through Cancel or Escape, and a click outside does
   nothing, so a stray click can't answer for you.
