@@ -16,6 +16,7 @@ const singleUserSpecs = [
   '**/activity-cell.spec.ts',
   '**/ci-counts.spec.ts',
   '**/behind-chip.spec.ts',
+  '**/behind-chip-long-base.spec.ts',
   '**/mock-spec-guard.spec.ts',
   '**/first-login-setup.spec.ts',
   '**/locked-note-align.spec.ts',

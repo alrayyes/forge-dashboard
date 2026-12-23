@@ -4431,6 +4431,14 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget) {
     align-items: center;
   }
+  /* The Behind chip's label ends in an ellipsis, so the box needs no floor as
+     wide as the whole name (#8383): about the Update button and a few letters. */
+  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget),
+  .row:not(.issue-row)
+    .status-cell:has(> .state-group .ci-tally)
+    > .status-flags:has(> .behind-widget) {
+    min-width: min(11rem, 100%);
+  }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
   .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,
