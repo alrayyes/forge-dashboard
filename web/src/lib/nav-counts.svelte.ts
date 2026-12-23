@@ -1,4 +1,5 @@
 import type { Retyped, Schema } from './data/api.js';
+import { setLiveFolds as holdLiveFolds, liveFolds } from './live-folds';
 import type { MainBranch } from './main-branches';
 import {
   clearNavCountsHint,
@@ -77,8 +78,6 @@ export const navCounts = $state<{ value: NavCounts | null }>({ value: null });
 // the pull request in its number.
 let counted: NavCounts | null = null;
 let countedFrom: readonly CountedPullRequest[] = [];
-// What the rows read from their live jobs, by pullRequestKey.
-let liveFolds: ReadonlyMap<string, PullRequestFold> = new Map();
 
 // Open leaked secrets (#8044, #8321): the snapshot carries the count on
 // Branches (nextNavCounts), so no page asks for it. The Branches page reads its
@@ -93,7 +92,7 @@ export function setLeakedSecrets(n: number | null) {
 }
 
 function publish() {
-  const live = applyLiveCi(counted, countedFrom, liveFolds);
+  const live = applyLiveCi(counted, countedFrom, liveFolds());
   if (!live) {
     navCounts.value = live;
     return;
@@ -150,7 +149,7 @@ function remember() {
 // The page that reads live job lists says what they fold to, all of them each
 // time, and an empty map once it reads none.
 export function setLiveFolds(folds: ReadonlyMap<string, PullRequestFold>) {
-  liveFolds = folds;
+  holdLiveFolds(folds);
   publish();
 }
 

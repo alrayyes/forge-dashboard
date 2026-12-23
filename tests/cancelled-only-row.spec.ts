@@ -64,8 +64,17 @@ const JOBS = [
   { name: 'check', ...factsOf('cancelled'), jobId: 200, url: '' },
 ];
 
+// The jobs of the really failed row. A watched row reads its own jobs over its
+// snapshot (#8114), so the feed must say what each row's snapshot says.
+const FAILED_JOBS = [
+  ...JOBS.slice(0, 4),
+  { name: 'check', ...factsOf('failure'), jobId: 300, url: '' },
+];
+
 async function open(page: Page) {
-  await serveChecks(page, () => JOBS);
+  await serveChecks(page, (subject) =>
+    subject.number === FAILED.number ? FAILED_JOBS : JOBS,
+  );
   await page.route('**/api/v1/dashboard', (route: Route) =>
     route.fulfill({
       status: 200,

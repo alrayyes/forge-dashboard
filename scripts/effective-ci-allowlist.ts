@@ -9,10 +9,6 @@ export const NOT_YET_MOVED: { file: string; why: string }[] = [
     why: 'stamps the snapshot ci onto a fold (snapshotCi) that outrunBySnapshot reads',
   },
   {
-    file: 'web/src/lib/data/row-matching.ts',
-    why: 'quick filters read the snapshot only (isFailing, ciBucket, queuedOnly)',
-  },
-  {
     file: 'web/src/lib/hidden-list-rows.ts',
     why: 'the hidden list draws its own pill from the snapshot',
   },
