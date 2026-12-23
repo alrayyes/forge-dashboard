@@ -1,8 +1,8 @@
 # Open a pull request pop-up
 
 The pop-up shows the pull request's description, its comments and the thumbs up
-and thumbs down reactions on each. The repository and number at the top are one
-link to the item on GitHub (or Forgejo).
+and thumbs down reactions on each. **Open on GitHub** (or **Forgejo**) at the top
+opens it on the forge.
 From 900 pixels wide, status and footer sit in a right column.
 On the Releases page it shows the release notes in place of the description. A
 Dependabot or Renovate pull request folds its long generated description under
@@ -24,8 +24,8 @@ Closing is in the menu on the state pill, not the footer.
 - Escape ends an armed confirm. A second press closes the pop-up.
 
 The footer follows the pull request while it's open. If it has left the board,
-it says so and keeps only the link to the forge. Merging closes the pop-up. On a
-phone it's a full sheet.
+it says so and keeps only **Open on** in the header. Merging closes the pop-up.
+On a phone it's a full sheet.
 
 ## Open one from a link
 

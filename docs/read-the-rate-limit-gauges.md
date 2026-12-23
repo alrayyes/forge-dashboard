@@ -4,6 +4,9 @@ For GitHub, the dashboard grades each budget by how much is left. Each gauge on
 the Insights page reads "N of M left" ("points left" for GraphQL), with the time
 the budget resets.
 
+A forge that has no request limit, such as Forgejo, says "No limit." with no
+bar. A forge that has one but sent no figures says "Not reported."
+
 | Level      | Meaning                    | What you see                                                           |
 | ---------- | -------------------------- | ---------------------------------------------------------------------- |
 | `ok`       | At least 20% left.         | Nothing on the overview, and a green gauge on Insights.                |

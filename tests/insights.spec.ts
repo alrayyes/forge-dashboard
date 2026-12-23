@@ -280,16 +280,24 @@ test.describe('insights page', () => {
       );
 
     for (const [name, path, rows] of [
-      ['3 failing pull requests, show them', 'pull-requests', 3],
-      ['1 failing bot pull request, show it', 'bots', 1],
-      ['1 failing release pull request, show it', 'releases', 1],
-      ['2 running pull requests, show them', 'pull-requests', 2],
       [
-        '5 pull requests in alrayyes/app on GitHub, show them',
+        '3 failing pull requests, open the Pull requests list',
+        'pull-requests',
+        3,
+      ],
+      ['1 failing bot pull request, open the Bots list', 'bots', 1],
+      ['1 failing release pull request, open the Releases list', 'releases', 1],
+      [
+        '2 running pull requests, open the Pull requests list',
+        'pull-requests',
+        2,
+      ],
+      [
+        '5 pull requests in alrayyes/app on GitHub, open the Pull requests list',
         'pull-requests',
         5,
       ],
-      ['2 issues in alrayyes/app on GitHub, show them', 'issues', 2],
+      ['2 issues in alrayyes/app on GitHub, open the Issues list', 'issues', 2],
     ] as const) {
       test(`"${name}" opens that many rows`, async ({ page }) => {
         await mock(page);
@@ -806,7 +814,7 @@ test.describe('insights page', () => {
     ).toHaveText('1');
     await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
     await expect(page.locator('[data-forge="forgejo"]')).toContainText(
-      'Not reported',
+      'No limit.',
     );
 
     const results = await new AxeBuilder({ page })

@@ -1107,7 +1107,15 @@
             <span class="pipeline-dialog-partial">
               Still loading the full list
             </span>
-          {:else if !staleNote}<span>Updates live</span>{/if}
+          {:else if !staleNote}
+            <span
+              class="live-note"
+              title="This list updates as the checks change"
+            >
+              <span class="live-status">Live</span>
+              <span class="live-updated">updating</span>
+            </span>
+          {/if}
         </p>
       {/if}
       {#if target?.notice?.()}

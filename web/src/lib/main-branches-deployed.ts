@@ -13,10 +13,13 @@ type DeployedEntry = {
   failed: boolean;
   // The tag that was deployed, else the commit.
   version: string;
+  // Whether that is a tag, which gets the tag icon (#8252).
+  tagged: boolean;
   iso: string | null;
   age: string | null;
   // What a failed environment still runs, null when nothing earlier is known.
   stillOn: string | null;
+  stillOnTagged: boolean;
   url: string | null;
 };
 
@@ -34,9 +37,11 @@ export function deployedLine(
       environment: d.environment,
       failed: d.state === 'failed',
       version: d.tag || d.sha,
+      tagged: !!d.tag,
       iso: d.at,
       age: d.at ? ago(d.at, now) : null,
       stillOn: d.live ? d.live.tag || d.live.sha : null,
+      stillOnTagged: !!d.live?.tag,
       // Only a failure has a run worth opening (#8257).
       url: d.state === 'failed' && d.url ? httpHref(d.url) : null,
     })),

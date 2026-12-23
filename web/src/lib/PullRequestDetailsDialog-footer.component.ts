@@ -286,7 +286,7 @@ test('a release pop-up, with no chrome, keeps its reference link on screen', asy
   await expect
     .poll(() => document.querySelector('.details-skeleton'))
     .toBeNull();
-  const link = dialogEl().querySelector('a.ref-link') as HTMLElement;
+  const link = dialogEl().querySelector('a.open-on-forge') as HTMLElement;
   const box = link.getBoundingClientRect();
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(box.height).toBeGreaterThanOrEqual(44);

@@ -98,10 +98,10 @@ async function openPartial() {
   return feed;
 }
 
-test('a partial list says it is still loading, in place of Updates live', async () => {
+test('a partial list says it is still loading, in place of Live updating', async () => {
   await openPartial();
 
-  expect(live()).not.toContain('Updates live');
+  expect(live()).not.toContain('Live updating');
   expect(rows().length).toBeGreaterThan(0);
 });
 
@@ -119,7 +119,7 @@ test('a pull request opens on a partial list the same way, and the whole list re
 
   feed.send(pr, { checks: [failing(), check('lint')] });
 
-  await expect.poll(live).toContain('Updates live');
+  await expect.poll(live).toContain('Live updating');
   expect(live()).not.toContain('Still loading');
 });
 
@@ -152,7 +152,7 @@ test('the announcer says the list is a start, and again when it is whole', async
     checks: [check('test', { conclusion: 'failure' }), check('lint')],
   });
 
-  await expect.poll(live).toContain('Updates live');
+  await expect.poll(live).toContain('Live updating');
   expect(live()).not.toContain('Still loading');
   await expect.poll(announced).toContain('Full list loaded');
 });
@@ -180,7 +180,7 @@ test('the complete list takes the marker away without moving the header', async 
   feed.send(subject, {
     checks: [check('test', { conclusion: 'failure' }), check('lint')],
   });
-  await expect.poll(live).toContain('Updates live');
+  await expect.poll(live).toContain('Live updating');
 
   expect(height()).toBe(before);
 });
