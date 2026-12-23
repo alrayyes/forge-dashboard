@@ -132,7 +132,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
   const forgeGroup = (page: Page) =>
     page.getByRole('radiogroup', { name: 'Forge', exact: true });
   const forgePill = (page: Page, value: string) =>
-    page.locator(`.filter-bar [data-forge-pill="${value}"]`);
+    page.locator(`[data-forge-pill="${value}"]`);
 
   test('the buttons are the forges the API reports, named by its labels (#3976)', async ({
     page,
@@ -206,10 +206,13 @@ test.describe('forge buttons on Insights (#1427)', () => {
       return [hit(r.top - 5), hit(r.bottom + 5)];
     });
     expect(owns).toEqual([true, true]);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations, scheme).toEqual([]);
+    }
   });
 
   test('a forge with nothing to chart is not offered', async ({ page }) => {
