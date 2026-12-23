@@ -4,7 +4,7 @@
 and Forgejo, in one place. Press the flag icon in the header, or find it under
 More on a phone.
 
-The page shows the open milestones, soonest due first, 25 to a page. The count
+The page shows the open milestones, the soonest due first, 25 to a page. The count
 under the title follows your filters.
 
 ## What a row shows
@@ -27,14 +27,14 @@ A closed milestone has no due chip, whatever its date was.
 ## Find the milestone you want
 
 - **State** picks Open, Closed, or All. Open is the default.
-- **Due** picks Any, Overdue, Next 14 days, or No due date. Overdue and Next 14
-  days only look at open milestones.
+- The **Due** group offers Any, Overdue, Next 14 days, or No due date.
+  Overdue and Next 14 days only look at open milestones.
 - **Forge** appears when you track more than one forge.
 - The search box matches a milestone's name, repository, and description.
 - **Sorted by** orders by due date, progress, last update, or repository.
 
-Each button shows how many milestones it would leave. **Clear filters** brings
-back the default view.
+Each button shows how many milestones it would leave. Use **Clear filters** to go
+back to the default view.
 
 ## When a list is short
 
