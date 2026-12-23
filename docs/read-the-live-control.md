@@ -32,10 +32,10 @@ its name and a state pill: **Answering**, **Budget spent**, **Not reachable**,
 Under the pill sit the forge's API budgets, one gauge for REST and one for
 GraphQL where the forge reports them, with what's left, when it resets and the
 cost of the last poll. Point at a gauge, tap it or Tab to it, and a label says
-how much is left, as on [Insights](read-the-age-charts.md). A forge that
-reports no budget says "Not reported". An unreachable one draws no gauge. While
-the server holds background refreshes back to keep some budget for you, the
-details say until when.
+how much is left, as on [Insights](read-the-age-charts.md). Forgejo has no
+limit and says "No limit."; a forge that sent no budget says "Not reported".
+An unreachable one draws no gauge. While the server holds background refreshes
+back to keep some budget for you, the details say until when.
 
 A forge with a fault also shows what to do about it, the forge's own
 incident report, and where they apply, **Why?**, **What still works** and
@@ -53,8 +53,7 @@ incident report, and where they apply, **Why?**, **What still works** and
 
 The details say how old the rows on screen are: "Showing data from 14:32, 3
 hours ago". After a failed full refresh, it's the age of the last complete
-read. It keeps counting once a second, so you can tell how stale the data is
-during an outage.
+read. It keeps counting once a second.
 
 For more, see [When a forge is slow or can't be
 reached](when-a-forge-is-slow-or-cant-be-reached.md).
