@@ -532,3 +532,22 @@ test('the wait wraps inside the row on a phone', async () => {
   expect(chip?.scrollWidth).toBeLessThanOrEqual(chip?.clientWidth ?? 0);
   expect(box?.right).toBeLessThanOrEqual(390);
 });
+
+test('a shipped issue draws a pill to its release, and an unreleased one none', () => {
+  const release = (tag: string) => ({
+    tag,
+    name: '',
+    url: `https://example.com/demo-owner/demo-repo/releases/tag/${tag}`,
+    publishedAt: '2026-01-03T00:00:00Z',
+    prerelease: false,
+  });
+  const shipped = draw({
+    item: { ...item, shippedIn: [release('v1.4.0'), release('v1.3.2')] },
+  }).row;
+  const pill = shipped.querySelector('.title-cell a.shipped-pill');
+  expect(pill?.textContent).toContain('Shipped in v1.4.0');
+  expect(pill?.getAttribute('href')).toBe(release('v1.4.0').url);
+
+  const unreleased = draw({ item: { ...item, shippedIn: [] } }).row;
+  expect(unreleased.querySelector('.shipped-pills')).toBeNull();
+});
