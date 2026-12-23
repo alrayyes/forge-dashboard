@@ -223,6 +223,18 @@ func TestAggregator_Refresh_AnUnknownAnswerOnEitherSideIsNoNews(t *testing.T) {
 	assert.Empty(t, log.alerts(), "the answer before was unknown")
 }
 
+// An unread row carries no count, which is not the same as a count of none:
+// the first answer after it is not a rise.
+func TestAggregator_Refresh_AnAnswerAfterAnUnreadRowIsNoNews(t *testing.T) {
+	t.Parallel()
+	agg, src, log := alertBoard(t, dashboard.UnknownAdvisories())
+
+	src.set(known(3, dashboard.SeverityCritical))
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, log.alerts())
+}
+
 func TestAggregator_Refresh_ARowWithNoAdvisoriesOnEitherSideIsNoNews(t *testing.T) {
 	t.Parallel()
 	agg, src, log := alertBoard(t, nil)
