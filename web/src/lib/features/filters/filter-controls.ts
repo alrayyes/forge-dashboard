@@ -3,6 +3,7 @@
 // Dashboard.svelte passes in the boards' effects, so this holds the order and
 // none of the page's state.
 import { resetFilters, setGroupBy, setSort } from '#lib/filter-wiring.js';
+import { setOn } from '#lib/ui/toggle-state.js';
 import { FILTER_CONTROLS, focusFilterBar } from './bar-dom.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
@@ -69,11 +70,8 @@ export function wireFilterControls(page: FilterControlsPage) {
       }
     }
     if (groupSelect) groupSelect.value = '';
-    const hideDashboard = byId<HTMLInputElement>(
-      'issue-hide-dependency-dashboard',
-    );
-    if (hideDashboard && !settings.hideDependencyDashboard)
-      hideDashboard.checked = true;
+    if (!settings.hideDependencyDashboard)
+      setOn(byId('issue-hide-dependency-dashboard'), true);
     const hideRegex = byId<HTMLInputElement>('issue-hide-title-regex');
     if (hideRegex && !settings.ignoreTitles) hideRegex.value = '';
 

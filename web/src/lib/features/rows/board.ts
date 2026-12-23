@@ -16,6 +16,7 @@ import {
 } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
 import * as Stacks from '#lib/stacks.js';
+import { isOn, setOn } from '#lib/ui/toggle-state.js';
 import type { BoardItem, createBoardDraw, Part } from './board-draw.js';
 import { listEntries, listGroups, pageHolding } from './list-layout.js';
 import { listMilestoneGroups } from './milestone-groups.js';
@@ -263,16 +264,17 @@ export function createBoardFactory(page: BoardPage) {
     });
 
     // The two rules only the issues board's markup has. Not generic
-    // .col-filter controls: the checkbox is driven by .checked and is on by
+    // .col-filter controls: the toggle is driven by aria-pressed and is on by
     // default.
     function wireRules() {
       const hide = document.getElementById(
         `${idPrefix}-hide-dependency-dashboard`,
-      ) as HTMLInputElement | null;
+      );
       if (hide) {
-        hide.checked = extraState.hideDependencyDashboard === '1';
-        hide.addEventListener('change', () => {
-          setHideDependencyDashboard(sharedState, hide.checked);
+        setOn(hide, extraState.hideDependencyDashboard === '1');
+        hide.addEventListener('click', () => {
+          setOn(hide, !isOn(hide));
+          setHideDependencyDashboard(sharedState, isOn(hide));
           ruleChanged();
         });
       }

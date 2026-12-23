@@ -18,6 +18,7 @@
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import { chartMotion } from "#lib/chart-motion.svelte.js";
   import CountUp from "#lib/CountUp.svelte";
   import {
@@ -1132,18 +1133,18 @@
 
       <HeldPicks picks={heldList} onclear={releaseHeldPick} />
 
-      <label
-        class="checkbox-filter issue-only-filter"
+      <FilterToggle
+        id="issue-hide-dependency-dashboard"
+        class="issue-only-filter"
+        pressed={hideDependencyDashboard}
         hidden={!issueSettingsKnown || settingsHideDependencyDashboard}
+        onclick={() => {
+          hideDependencyDashboard = !hideDependencyDashboard;
+          toggleHideDependencyDashboard();
+        }}
       >
-        <input
-          type="checkbox"
-          id="issue-hide-dependency-dashboard"
-          bind:checked={hideDependencyDashboard}
-          onchange={toggleHideDependencyDashboard}
-        />
         Hide Dependency Dashboard (issue charts only)
-      </label>
+      </FilterToggle>
       {#if settingsHiddenIssues > 0}
         <p class="settings-note" id="issue-settings-note">
           {settingsHiddenIssues} hidden by your settings.

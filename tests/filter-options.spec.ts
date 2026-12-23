@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { turnOff, turnOn } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import { choicesOf, pickedValues, pickOnly } from './label-filter-helper';
 import { test } from './server-fixture';
@@ -104,7 +105,7 @@ for (const path of ['/issues.html', '/insights.html']) {
         page.locator('#shared-repo-filter-panel .label-filter-option'),
       ).toHaveCount(1);
 
-      await hide.uncheck();
+      await turnOff(hide);
       await expect(
         page.locator('#shared-repo-filter-panel .label-filter-option'),
       ).toHaveCount(2);
@@ -116,7 +117,7 @@ for (const path of ['/issues.html', '/insights.html']) {
         'dependencies',
       );
 
-      await hide.check();
+      await turnOn(hide);
       await expect(
         page.locator('#shared-repo-filter-panel .label-filter-option'),
       ).toHaveCount(1);
@@ -179,13 +180,13 @@ test.describe('filter choices follow the other filters on the Issues page (#1427
     page,
   }) => {
     const hide = page.locator('#issue-hide-dependency-dashboard');
-    await hide.uncheck();
+    await turnOff(hide);
     await pickOnly(page, 'repo', 'github:alrayyes/dash-only');
     await expect
       .poll(() => pickedValues(page, 'repo'))
       .toEqual(['github:alrayyes/dash-only']);
 
-    await hide.check();
+    await turnOn(hide);
 
     await expect.poll(() => pickedValues(page, 'repo')).toEqual([]);
     expect(await choices(page, 'shared-repo-filter')).not.toContain(

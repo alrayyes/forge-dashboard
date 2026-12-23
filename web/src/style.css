@@ -1106,7 +1106,7 @@ html:has(section.board) {
   .filter-field,
   .clear-filters,
   .filters-trigger,
-  .drafts-toggle
+  .filter-toggle
 ):hover:not(:disabled, [aria-invalid="true"], [aria-pressed="true"]) {
   border-color: var(--filter-hover-border);
 }
@@ -1141,24 +1141,6 @@ html:has(section.board) {
   min-width: 0;
 }
 
-.checkbox-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-  cursor: pointer;
-  user-select: none;
-  /* A long label wraps at a large root size instead of leaving the bar. */
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.checkbox-filter input[type="checkbox"] {
-  margin: 0;
-  cursor: pointer;
-}
-
-.checkbox-filter[hidden],
 .text-filter[hidden] {
   display: none;
 }
@@ -5374,7 +5356,6 @@ button.pipeline-check-link:disabled {
 /* A choice that matches nothing with the other filters (#7363): dimmed in
    text and a dashed edge, never in opacity, so the words keep their contrast.
    It can still be pressed, except a locked one (#7341). */
-.drafts-toggle[data-no-match="true"]:not([aria-pressed="true"]),
 .filter-pill[data-no-match="true"]:not(
   [aria-pressed="true"],
   [aria-checked="true"]
@@ -5384,11 +5365,9 @@ button.pipeline-check-link:disabled {
 }
 /* The reason shows as text on hover and focus, not only as the title tooltip
    (#8336). It floats under the choice, so the bar does not change height. */
-.drafts-toggle[data-no-match="true"],
 .filter-pill[data-no-match="true"] {
   position: relative;
 }
-.drafts-toggle[data-no-match="true"]:is(:hover, :focus-visible)::before,
 .filter-pill[data-no-match="true"]:is(:hover, :focus-visible)::before {
   /* The empty alt text keeps the sentence out of the button's name; the
      aria-describedby already says it. */
@@ -5418,27 +5397,6 @@ button.pipeline-check-link:disabled {
   margin: 4px 0 0;
   font-size: 0.75rem;
   color: var(--ink-2);
-}
-/* The Show drafts toggle (#791): quieter than the quick pills, since it is a
-   separate on/off choice rather than one of their exclusive set. Solid when
-   off like an unselected pill, solid accent outline when on, and the label
-   says which. Dashed is for "nothing matches" alone (#8336). */
-.drafts-toggle {
-  box-sizing: border-box;
-  min-height: var(--filter-h);
-  font-family: inherit;
-  font-size: var(--filter-font);
-  padding: 0 12px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--filter-radius-pill);
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.drafts-toggle[aria-pressed="true"] {
-  border-style: solid;
-  border-color: var(--accent);
-  color: var(--ink);
 }
 .drafts-hidden {
   margin-inline-start: 6px;
@@ -5751,9 +5709,6 @@ button.pipeline-check-link:disabled {
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink-2);
-  }
-  .filter-sheet .drafts-toggle {
-    min-height: 44px;
   }
   /* "Clear filters" lives in the footer on a phone. */
   .filter-sheet .clear-filters {
@@ -6903,10 +6858,6 @@ footer a[aria-current="page"] {
     min-height: 44px;
     font-size: 0.8125rem;
   }
-  /* "N hidden" is a control like the rest of the header (#5896). */
-  .board-head-controls .hidden-prs-toggle {
-    min-height: 44px;
-  }
 }
 /* A phone held sideways is about 375px tall, and stacked buttons would push
    the first list row off the screen (#3406). The buttons sit on the controls'
@@ -6920,11 +6871,7 @@ footer a[aria-current="page"] {
   .board-sorting {
     flex: 1 1 21.5rem;
   }
-  /* The checkbox's words wrap and the title box gives way, so both share a
-     line with Live. */
-  .board-head-controls .checkbox-filter {
-    flex: 0 1 8rem;
-  }
+  /* The title box gives way, so it shares a line with Live. */
   .board-head-controls .text-filter {
     flex: 1 1 10rem;
     flex-wrap: nowrap;
@@ -6939,8 +6886,7 @@ footer a[aria-current="page"] {
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .bulk-action > button,
-  .board-head-controls .hidden-prs-toggle {
+  .bulk-action > button {
     min-height: 30px;
   }
   /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of

@@ -62,7 +62,7 @@ const CONTROLS = [
   {
     name: 'Show drafts',
     kind: TOGGLE,
-    html: '<button class="drafts-toggle" aria-pressed="false">Show drafts</button>',
+    html: '<button class="filter-pill filter-toggle" aria-pressed="false">Show drafts</button>',
   },
 ] as const;
 
@@ -132,7 +132,7 @@ test('on a phone every field is 44px high and every pill has a 44px hit area', a
     const el = box(c.name);
     if (c.name === 'Clear filters') continue; // the sheet footer has its own
     const rect = el.getBoundingClientRect();
-    if (c.kind === PILL) {
+    if (c.kind === PILL || c.kind === TOGGLE) {
       const hit = getComputedStyle(el, '::after');
       expect(Number.parseFloat(hit.height), c.name).toBeGreaterThanOrEqual(44);
       expect(

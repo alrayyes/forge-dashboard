@@ -706,6 +706,19 @@ The mouse belongs to the browser page, so it would stay where the last test
 left it, over the next one's page. The shared setup of the plain component tests
 (`web/vitest.setup.component.ts`) moves it off the page before each test.
 
+## Filter controls
+
+A filter that is on or off is a **toggle button**: use `FilterToggle`
+(`web/src/lib/ui/FilterToggle.svelte`). It is a `<button>` with
+`aria-pressed`, never a checkbox or a `role="switch"`. A toggle button keeps one
+name and carries its state in `aria-pressed`, which is what every pill already
+does ([ARIA APG, Button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)).
+It draws as a filter pill, so the height, tint, focus ring and 44px phone hit
+area ([WCAG 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced))
+come from `.filter-pill`. A choice among several options is a pill group, not
+this. In a spec, use `tests/filter-toggle-helper.ts` rather than
+`check()`/`toBeChecked()`.
+
 ## How it fits together
 
 - `api/openapi.yaml` is the contract — handwritten and reviewed as the

@@ -143,9 +143,7 @@ const issueRows = () =>
   document.querySelectorAll('#issue-rows > .row') as NodeListOf<HTMLElement>;
 const prRows = () => document.querySelectorAll('#pr-rows > .row').length;
 const toggle = () =>
-  document.querySelector(
-    '#issue-hide-dependency-dashboard',
-  ) as HTMLInputElement;
+  document.querySelector('#issue-hide-dependency-dashboard') as HTMLElement;
 
 async function mountIssues() {
   await mountWith('issues', {
@@ -169,16 +167,16 @@ test('is hidden from the issues board by default, without hiding a real issue', 
   );
 });
 
-test('unchecking the toggle brings it back, and checking it again hides it', async () => {
+test('turning the toggle off brings it back, and turning it on again hides it', async () => {
   await mountIssues();
-  await expect.element(toggle()).toBeChecked();
+  await expect.element(toggle()).toHaveAttribute('aria-pressed', 'true');
 
   await page.elementLocator(toggle()).click();
-  await expect.element(toggle()).not.toBeChecked();
+  await expect.element(toggle()).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => issueRows().length).toBe(2);
 
   await page.elementLocator(toggle()).click();
-  await expect.element(toggle()).toBeChecked();
+  await expect.element(toggle()).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => issueRows().length).toBe(1);
 });
 

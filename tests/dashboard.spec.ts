@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { expectOff, turnOff } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import { toggleLabels } from './label-filter-helper';
 import { type PillGroup, quickPill } from './quick-pills-helper';
@@ -569,14 +570,12 @@ test.describe('dashboard page', () => {
     });
 
     test('the choice persists across a reload', async ({ page }) => {
-      await page.locator('#issue-hide-dependency-dashboard').uncheck();
+      await turnOff(page.locator('#issue-hide-dependency-dashboard'));
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
 
       await page.reload();
 
-      await expect(
-        page.locator('#issue-hide-dependency-dashboard'),
-      ).not.toBeChecked();
+      await expectOff(page.locator('#issue-hide-dependency-dashboard'));
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
     });
   });

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { expectOff, turnOff } from './filter-toggle-helper';
 import { forgeHealth } from './forge-health-helper';
 import {
   pickedLabels,
@@ -355,11 +356,9 @@ function combined(board: Board): Control[] {
     {
       name: 'Hide Dependency Dashboard off',
       stored: [{ group: 'issue', key: 'hideDependencyDashboard', value: '' }],
-      set: (page) => page.locator('#issue-hide-dependency-dashboard').uncheck(),
+      set: (page) => turnOff(page.locator('#issue-hide-dependency-dashboard')),
       show: (page) =>
-        expect(
-          page.locator('#issue-hide-dependency-dashboard'),
-        ).not.toBeChecked(),
+        expectOff(page.locator('#issue-hide-dependency-dashboard')),
     },
     {
       name: 'hide titles matching (regex)',
