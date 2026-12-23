@@ -66,8 +66,16 @@ beside it say what it means.
       width="11"
       height="10"
       rx="2"
+    /><path d="M2.5 7h11M5.5 2v3M10.5 2v3" />{:else if name === "branch"}<circle
+      cx="4.5"
+      cy="3.5"
+      r="1.5"
+    /><circle cx="4.5" cy="12.5" r="1.5" /><circle
+      cx="11.5"
+      cy="5"
+      r="1.5"
     /><path
-      d="M2.5 7h11M5.5 2v3M10.5 2v3"
+      d="M4.5 5v6M11.5 6.5c0 2.2-1.6 3-4 3H4.5"
     />{:else if name === "no-pipeline"}<circle
       cx="8"
       cy="8"
