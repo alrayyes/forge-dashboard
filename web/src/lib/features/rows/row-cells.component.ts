@@ -1061,8 +1061,10 @@ test('the comment pill brings its own look', () => {
   expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(style.position).toBe('relative');
   expect(pill.getBoundingClientRect().height).toBe(28);
+  // The filter pills' size (#8254).
+  expect(style.fontSize).toBe('13px');
   expect(getComputedStyle(el.querySelector('.dot') as Element).width).toBe(
-    '7px',
+    '8px',
   );
 
   const quiet = drawReview({ reviewComments: 4, unresolvedThreads: null }).pill;
