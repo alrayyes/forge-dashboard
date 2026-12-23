@@ -43,7 +43,7 @@ const titles = () =>
 
 test('reads every milestone in one call', async () => {
   await open();
-  expect(asked).toEqual(['/api/v1/milestones?state=all']);
+  expect(asked).toEqual(['/api/v1/milestones']);
 });
 
 test('shows the open milestones by due date, the undated last', async () => {

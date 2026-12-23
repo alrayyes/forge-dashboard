@@ -51,8 +51,18 @@ const MILESTONES = [
 ];
 
 async function serve(page: Page, milestones: unknown[] = MILESTONES) {
-  await page.route('**/api/v1/milestones*', (route: Route) =>
-    route.fulfill({
+  // Like the real API (internal/api/milestones_list.go): state is open,
+  // closed or absent, anything else is a 400.
+  await page.route('**/api/v1/milestones*', (route: Route) => {
+    const state = new URL(route.request().url()).searchParams.get('state');
+    if (state !== null && state !== 'open' && state !== 'closed') {
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'state must be open or closed' }),
+      });
+    }
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
@@ -60,8 +70,8 @@ async function serve(page: Page, milestones: unknown[] = MILESTONES) {
         forges: [{ forge: 'github', readable: true }],
         filling: false,
       }),
-    }),
-  );
+    });
+  });
   await page.route('**/api/v1/dashboard', (route: Route) =>
     route.fulfill({
       status: 200,

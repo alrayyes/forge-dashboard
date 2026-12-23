@@ -6,13 +6,13 @@ const reply = (status: number, body: unknown) => async () =>
   new Response(JSON.stringify(body), { status });
 
 describe('readMilestones', () => {
-  test('asks for every state, so the page can filter without asking again', async () => {
+  test('asks for every milestone with no state, so the page can filter without asking again', async () => {
     let asked = '';
     await readMilestones(async (url) => {
       asked = url;
       return new Response('{}', { status: 500 });
     });
-    expect(asked).toBe('/api/v1/milestones?state=all');
+    expect(asked).toBe('/api/v1/milestones');
   });
 
   test('hands back the list, the forges and whether it is still filling', async () => {

@@ -22,7 +22,7 @@ export async function readMilestones(
   fetcher: Fetcher = (url) => fetch(url),
 ): Promise<MilestonesRead> {
   try {
-    const res = await fetcher('/api/v1/milestones?state=all');
+    const res = await fetcher('/api/v1/milestones');
     if (res.status === 401) return { kind: 'signed-out' };
     if (!res.ok) {
       let message = `The milestones could not be read (${res.status}).`;
