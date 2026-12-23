@@ -61,34 +61,46 @@ let open: { host: HTMLElement; close: () => void } | null = null;
 function forgetDetached(): void {
   if (open && open.host.isConnected === false) open.close();
 }
-let docBound = false;
+// The document the listeners sit on. Bound per document, so a page that swaps
+// its document (a test, an iframe) never keeps listeners on the old one.
+let boundDoc: Document | null = null;
+let unbindDoc: (() => void) | null = null;
 
 function bindDocument(): void {
-  if (docBound || typeof document === 'undefined') return;
-  docBound = true;
-  document.addEventListener(
-    'pointerdown',
-    (e: PointerEvent) => {
-      forgetDetached();
-      if (open && !open.host.contains(e.target as Node | null)) open.close();
-    },
-    true,
-  );
-  document.addEventListener('scroll', () => open?.close(), {
-    capture: true,
-    passive: true,
-  });
-  document.addEventListener(
-    'keydown',
-    (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !open) return;
-      open.close();
-      // The tip took this Escape, so a dialog behind it stays open.
-      e.preventDefault();
-      e.stopPropagation();
-    },
-    true,
-  );
+  if (typeof document === 'undefined' || boundDoc === document) return;
+  unbindDoc?.();
+  const doc = document;
+  const onDown = (e: PointerEvent) => {
+    forgetDetached();
+    if (open && !open.host.contains(e.target as Node | null)) open.close();
+  };
+  const onScroll = () => open?.close();
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !open) return;
+    open.close();
+    // The tip took this Escape, so a dialog behind it stays open.
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  doc.addEventListener('pointerdown', onDown, true);
+  doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  doc.addEventListener('keydown', onKey, true);
+  boundDoc = doc;
+  unbindDoc = () => {
+    doc.removeEventListener('pointerdown', onDown, true);
+    doc.removeEventListener('scroll', onScroll, true);
+    doc.removeEventListener('keydown', onKey, true);
+  };
+}
+
+// Test seam: close the open tip and unbind the document listeners, so one
+// test's state never reaches the next. The next touchTip binds again.
+export function resetTouchTips(): void {
+  open?.close();
+  open = null;
+  unbindDoc?.();
+  unbindDoc = null;
+  boundDoc = null;
 }
 
 export function touchTip(

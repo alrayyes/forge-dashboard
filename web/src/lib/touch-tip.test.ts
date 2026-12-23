@@ -1,5 +1,12 @@
 /// <reference types="bun" />
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'bun:test';
 
 // A tooltip opened by touch stays up after the finger lifts and closes by
 // itself four seconds after the last touch, at once on an outside tap, a
@@ -31,15 +38,25 @@ class FakeHost {
 const docListeners = new Map<string, Handler[]>();
 const g = globalThis as unknown as { document?: unknown };
 const saved = g.document;
-g.document = {
-  addEventListener: (type: string, fn: Handler) => {
-    docListeners.set(type, [...(docListeners.get(type) ?? []), fn]);
-  },
-  removeEventListener: () => {},
+// A fresh fake document per test: the module binds to the document it finds, so
+// no listener or open tip from another test (or another file's fake document,
+// in a random order) is left for this one.
+const installDocument = () => {
+  docListeners.clear();
+  g.document = {
+    addEventListener: (type: string, fn: Handler) => {
+      docListeners.set(type, [...(docListeners.get(type) ?? []), fn]);
+    },
+    removeEventListener: (type: string, fn: Handler) => {
+      docListeners.set(
+        type,
+        (docListeners.get(type) ?? []).filter((f) => f !== fn),
+      );
+    },
+  };
 };
-const { TOUCH_TIP_MS, cssTouchTip, tipTimer, touchTip } = await import(
-  './touch-tip'
-);
+const { TOUCH_TIP_MS, cssTouchTip, resetTouchTips, tipTimer, touchTip } =
+  await import('./touch-tip');
 
 class FakeClock {
   now = 0;
@@ -67,6 +84,11 @@ class FakeClock {
 let clock: FakeClock;
 beforeEach(() => {
   clock = new FakeClock();
+  resetTouchTips();
+  installDocument();
+});
+afterEach(() => {
+  resetTouchTips();
 });
 afterAll(() => {
   g.document = saved;
@@ -235,6 +257,21 @@ describe('touchTip', () => {
     expect(calls).toEqual(['show', 'hide']);
     host.fire('pointerover');
     expect(calls).toEqual(['show', 'hide']);
+  });
+
+  test('document listeners are unbound again by the reset', () => {
+    mount();
+    resetTouchTips();
+    expect(docListeners.get('pointerdown')?.length).toBe(0);
+    expect(docListeners.get('scroll')?.length).toBe(0);
+    expect(docListeners.get('keydown')?.length).toBe(0);
+  });
+
+  test('a new document gets its own listeners', () => {
+    mount();
+    installDocument();
+    mount();
+    expect(docListeners.get('pointerdown')?.length).toBe(1);
   });
 
   test('document listeners are bound once however many hosts mount', () => {
