@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   createSecretAlerts,
+  leakedKeyCount,
   type SecretAlert,
   secretsOf,
 } from './secret-alerts.js';
@@ -71,6 +72,17 @@ test.each([
   await done;
 
   expect(held).toEqual([]);
+});
+
+test('the key lends no count before the page has read its list', () => {
+  expect(leakedKeyCount(false, [])).toBeNull();
+});
+
+test('the key counts the page list once it has loaded, even when empty', () => {
+  expect([
+    leakedKeyCount(true, []),
+    leakedKeyCount(true, [alert(1), alert(2)]),
+  ]).toEqual([0, 2]);
 });
 
 test('secretsOf keeps the alerts of one repository on one forge', () => {

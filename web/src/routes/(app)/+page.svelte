@@ -181,6 +181,7 @@
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
+    leakedKeyCount,
     alertPillText,
     codeAlertsOf,
     createCodeScanningAlerts,
@@ -213,9 +214,13 @@
   let data = $state<MainBranches | null>(null);
   // What can't wait, drawn above the branches whatever the filter.
   let secretAlerts = $state.raw<SecretAlert[]>([]);
-  const readSecretAlerts = createSecretAlerts(
-    (alerts) => (secretAlerts = alerts),
-  );
+  // False until the first read lands, so the Branches key keeps the snapshot's
+  // count instead of being overridden by the empty default.
+  let secretAlertsLoaded = $state(false);
+  const readSecretAlerts = createSecretAlerts((alerts) => {
+    secretAlerts = alerts;
+    secretAlertsLoaded = true;
+  });
   let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
   const readVulnerabilityReports = createVulnerabilityReports(
     (reports) => (vulnerabilityReports = reports),
@@ -511,7 +516,7 @@
 
   // The key beside the Branches link counts the same list the page draws.
   $effect(() => {
-    const n = secretAlerts.length;
+    const n = leakedKeyCount(secretAlertsLoaded, secretAlerts);
     untrack(() => setLeakedSecrets(n));
 
     return () => setLeakedSecrets(null);

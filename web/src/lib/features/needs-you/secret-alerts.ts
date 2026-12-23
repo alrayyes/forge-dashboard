@@ -39,6 +39,16 @@ export function createSecretAlerts(
   };
 }
 
+// What the Branches key shows once the page has its own list. Until the first
+// read lands the list is empty by default, and drawing that as zero would
+// override the snapshot's count, so the page lends no number yet (null).
+export function leakedKeyCount(
+  loaded: boolean,
+  alerts: readonly SecretAlert[],
+): number | null {
+  return loaded ? alerts.length : null;
+}
+
 // The open alerts of one repository.
 export function secretsOf(
   alerts: readonly SecretAlert[],

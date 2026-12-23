@@ -21,6 +21,7 @@ export {
 } from './push-mirrors.js';
 export {
   createSecretAlerts,
+  leakedKeyCount,
   type SecretAlert,
   secretsOf,
 } from './secret-alerts.js';
