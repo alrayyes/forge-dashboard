@@ -1,6 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import './../../../../.storybook/app-styles.ts';
 import { AXE_TAGS } from '../../dialog-axe';
 import type { Deps } from './device-flow';
@@ -217,6 +218,23 @@ test('a browser that cannot subscribe says so, not that the server failed', asyn
   expect(master().getAttribute('aria-checked')).toBe('false');
   expect(requests.some((r) => r.method === 'PUT')).toBe(false);
   await clean();
+});
+
+test('the browser-failed card fits a 390px phone and passes axe', async () => {
+  await page.viewport(390, 800);
+  const { d } = deps({
+    subscribe: vi.fn(async () => {
+      throw new DOMException('push service refused', 'NotAllowedError');
+    }),
+  });
+  await show(d, { touch: true });
+
+  master().click();
+  await vi.waitFor(() => expect(text()).toContain('NotAllowedError'));
+
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  await clean();
+  await page.viewport(1280, 800);
 });
 
 test('a server that cannot be reached still says the server did not save the device', async () => {
