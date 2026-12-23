@@ -347,9 +347,11 @@
       grid-row: 2;
     }
     .details-meta {
+      grid-column: 1 / -1;
       grid-row: 4;
     }
     .details-attributes {
+      grid-column: 1 / -1;
       grid-row: 5;
     }
     .details-buttons {
@@ -363,6 +365,59 @@
       min-height: 44px;
       height: auto;
       margin: 10px 0 0;
+    }
+  }
+  /* A short window on a phone cannot spare a row for the button: it goes
+     beside Close, which is 44px tall there, so the header costs nothing more. */
+  @media (max-height: 500px) and (width <= 760px) {
+    .details-header {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .details-buttons {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+    .open-on-forge {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: auto;
+      margin: 0 8px 0 0;
+    }
+  }
+  /* Too narrow to share the row with the title and its label: only the
+     icons show, and the label stays as its accessible name. */
+  @media (max-height: 500px) and (width <= 560px) {
+    .details-header {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .details-buttons {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+    .details-refs {
+      padding-inline-end: 40px;
+    }
+    .open-on-forge {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: end;
+      min-width: 36px;
+      min-height: 44px;
+      padding-inline: 0;
+      justify-content: center;
+      margin: 0 4px 0 0;
+    }
+    .open-on-forge > span:not(.visually-hidden) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   @media (max-height: 500px) {

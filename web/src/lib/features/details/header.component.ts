@@ -132,6 +132,18 @@ test('on a phone the button sits under the title, 44px tall', async () => {
   expect(box.right).toBeLessThanOrEqual(390);
 });
 
+test('in a short phone window the button sits beside Close and adds no row', async () => {
+  await page.viewport(740, 320);
+  const { el } = draw();
+
+  const open = el.querySelector('a.open-on-forge') as HTMLElement;
+  const close = el.querySelector('.details-close') as HTMLElement;
+  const box = open.getBoundingClientRect();
+  expect(box.right).toBeLessThanOrEqual(close.getBoundingClientRect().left);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(box.top - close.getBoundingClientRect().top)).toBeLessThan(2);
+});
+
 test('at 320px the long repository name wraps and nothing overflows', async () => {
   await page.viewport(320, 800);
   const repo = `some-organisation-with-a-long-name/${'a-very-long-repository-name-'.repeat(2)}end`;
