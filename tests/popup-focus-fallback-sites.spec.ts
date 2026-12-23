@@ -85,6 +85,7 @@ const issue = (
   updatedAt: ago(5),
   linkedPullRequests,
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 // Filtered to ryankes, one row is left on each page: pull request 2 and issue

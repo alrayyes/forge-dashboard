@@ -69,6 +69,7 @@ const pr = (n: number, over: Record<string, unknown> = {}) => ({
   conversationComments: 0,
   closesIssues: [],
   refsIssues: [],
+  shippedIn: [],
   mentionsIssues: [],
   unresolvedThreads: null,
   awaitingWorkflowApproval: false,

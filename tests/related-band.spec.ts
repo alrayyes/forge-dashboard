@@ -170,6 +170,7 @@ const fullPullRequest = () =>
   pullRequest({
     closesIssues: [ticket(138), ticket(131)],
     refsIssues: [refs(7, { repo: OTHER })],
+    shippedIn: [],
     mentionsIssues: [],
   });
 
@@ -798,6 +799,7 @@ const everything = {
         }),
       ],
       referencedByPullRequests: [linked(13)],
+      shippedIn: [],
       mentionedByPullRequests: [20, 21, 22, 23, 24, 25, 26, 27].map((n) =>
         linked(n),
       ),

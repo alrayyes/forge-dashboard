@@ -71,6 +71,7 @@ const issue = (number: number, linkedPullRequests: unknown[] = []) => ({
   updatedAt: ago(5),
   linkedPullRequests,
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 // Pull request 1 is the only one someone-else wrote, so a filter on ryankes

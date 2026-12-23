@@ -72,6 +72,7 @@ const issue = (number: number, linkedPullRequests: unknown[] = []) => ({
   updatedAt: ago(5),
   linkedPullRequests,
   referencedByPullRequests: [],
+  shippedIn: [],
 });
 
 const reactions = {

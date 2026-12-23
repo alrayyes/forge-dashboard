@@ -39,6 +39,7 @@ function pr(
     kind,
     closesIssues: [],
     refsIssues: [],
+    shippedIn: [],
     mentionsIssues: [],
     ...overrides,
   };
@@ -57,6 +58,7 @@ function issue(number: number, overrides: Record<string, unknown> = {}) {
     updatedAt: new Date(Date.now() - number * 1000).toISOString(),
     linkedPullRequests: [],
     referencedByPullRequests: [],
+    shippedIn: [],
     mentionedByPullRequests: [],
     ...overrides,
   };

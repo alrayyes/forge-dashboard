@@ -29,6 +29,7 @@ function pr(number: number, forge: 'github' | 'forgejo') {
     kind: 'regular',
     closesIssues: [],
     refsIssues: [],
+    shippedIn: [],
     mentionsIssues: [],
   };
 }
