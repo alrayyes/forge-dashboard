@@ -27,7 +27,7 @@ reduced motion) and a finished one an outcome (Failed, Passed or Cancelled),
 with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, led by its forge's logo
-while the rows come from more than one forge (its name is hidden text for a screen
+(its name is hidden text for a screen
 reader, and a forge with no logo keeps a name tag), the branch (a chip, below),
 the short SHA,
 subject and author of the newest commit, how long ago the run finished and how

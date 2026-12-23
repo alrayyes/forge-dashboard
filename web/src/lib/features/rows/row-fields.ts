@@ -1,7 +1,8 @@
 // Which fields a row draws. A field the filters have made the same on every
-// row says nothing, so it is left off (#5857). Each decision counts values: it
-// never names a forge, a repository or a person. A hidden value stays
-// available in the filter that picked it.
+// row says nothing, so it is left off (#5857), except the forge mark: it is
+// the row's one forge cue, so every row keeps it (#8382). Each decision counts
+// values: it never names a forge, a repository or a person. A hidden value
+// stays available in the filter that picked it.
 
 import { parsePick } from '../../label-filter.js';
 
@@ -14,11 +15,6 @@ export interface RowFields {
   logo: boolean;
   author: boolean;
   milestone: boolean;
-}
-
-/** The forge pill, while the rows drawn come from more than one forge. */
-export function showForgePill(rows: readonly { forge: string }[]): boolean {
-  return new Set(rows.map((row) => row.forge)).size > 1;
 }
 
 /**
@@ -43,17 +39,15 @@ export function showMilestone(groupBy: GroupBy = ''): boolean {
 }
 
 export function rowFields(
-  rows: readonly { forge: string }[],
   picks: { repo?: string; author?: string },
   groupBy: GroupBy = '',
-  page = '',
   pulls = false,
 ): RowFields {
   const repo = showRepo(picks.repo, groupBy);
   return {
-    // The Bots page always names the forge: its pull requests are often all on
-    // one while others are connected (#6285).
-    forge: page === 'bots' || showForgePill(rows),
+    // The forge's mark is the row's one forge cue: rows that lose it when a
+    // filter leaves one forge look broken (#8382, as on Branches, #7724).
+    forge: true,
     repo,
     // The logo is a mark of the row, not a fact the filters settle: a pull
     // request row keeps it when one repo is picked. A heading by repo names the

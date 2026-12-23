@@ -326,7 +326,7 @@ const markOf = (forge: string, repo: string) =>
     .find((t) => t.textContent?.includes(repo))
     ?.querySelector(`svg.forge-mark[data-mark="${forge}"]`);
 
-test('a target leads with its forge mark while the events come from more than one forge (#7860)', async () => {
+test('a target leads with its forge mark when the events come from two forges (#7860)', async () => {
   registerForgeCapabilities([
     { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
     {
@@ -361,7 +361,7 @@ test('a target leads with its forge mark while the events come from more than on
   expect(document.querySelector('.event-row .forge-badge')).toBeNull();
 });
 
-test('a target draws no forge mark once the events come from one forge (#7860)', async () => {
+test('a target keeps its forge mark when the events come from one forge (#8382)', async () => {
   registerForgeCapabilities([
     { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
   ]);
@@ -377,7 +377,8 @@ test('a target draws no forge mark once the events come from one forge (#7860)',
   render(AuditLog);
   await expect.element(page.getByText('acme/widgets#1')).toBeVisible();
 
-  expect(document.querySelector('.event-row svg.forge-mark')).toBeNull();
+  expect(markOf('github', 'acme/widgets')).not.toBeNull();
+  expect(markOf('github', 'acme/tools')).not.toBeNull();
   expect(document.querySelector('.event-row .forge-badge')).toBeNull();
 });
 

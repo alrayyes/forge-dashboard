@@ -229,10 +229,7 @@ export function createBoardFactory(page: BoardPage) {
       const settle = page.aroundDraw(isPR, container);
 
       const groupBy = groupByFor(visible, isPR);
-      page.setFields(
-        isPR,
-        rowFields(visible, sharedState.shared, groupBy, page.view(), isPR),
-      );
+      page.setFields(isPR, rowFields(sharedState.shared, groupBy, isPR));
       drawList(visible, groupBy);
       settle();
 

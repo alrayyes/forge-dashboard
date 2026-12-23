@@ -7,8 +7,8 @@ import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
 
 // A row leaves out a field the filters have made the same on every row: the
-// forge pill with one forge in the rows, the repo with one repo picked, the
-// author with one author picked. Several or none: shown as ever.
+// repo with one repo picked, the author with one author picked. Several or
+// none: shown as ever. The forge's mark is never left out (#8382).
 // https://github.com/alrayyes/forge-dashboard/issues/5857
 //
 // Why a browser: the decision is a unit test (row-fields.test.ts). What only a
@@ -123,13 +123,18 @@ const forgePill = (page: Page, name: string) =>
 
 for (const path of ['/pull-requests.html', '/issues.html']) {
   test.describe(path, () => {
-    test('one forge reported: no forge pill on a row', async ({ page }) => {
+    test('one forge reported: the mark is still on every row (#8382)', async ({
+      page,
+    }) => {
       await open(page, path, ['github']);
-      await expect(badges(page)).toHaveCount(0);
+      await expect(badges(page)).toHaveCount(2);
+      await expect(page.locator('.row .forge-mark-cell').first()).toHaveText(
+        'GitHub',
+      );
       await expect(names(page)).toHaveCount(2);
     });
 
-    test('several forges: the pill is on every row, and the Forge filter takes it off and gives it back', async ({
+    test('several forges: the mark is on every row, and the Forge filter leaves it there', async ({
       page,
     }) => {
       await open(page, path, ['github', 'forgejo']);
@@ -137,7 +142,7 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
 
       await forgePill(page, 'Forgejo').click();
       await expect(page.locator('.row')).toHaveCount(1);
-      await expect(badges(page)).toHaveCount(0);
+      await expect(badges(page)).toHaveCount(1);
       // The filter still says which forge it is.
       await expect(forgePill(page, 'Forgejo')).toHaveAttribute(
         'aria-checked',
@@ -221,7 +226,8 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
   });
 }
 
-// The repo cell's track goes to the title once it holds nothing (#5882).
+// The repo cell keeps its track when the name goes: it still holds the forge's
+// mark, so the title and the other columns don't move (#5882, #8382).
 const lefts = (page: Page) =>
   page
     .locator('.row')
@@ -243,7 +249,7 @@ const lefts = (page: Page) =>
 
 for (const path of ['/pull-requests.html', '/issues.html']) {
   for (const width of [800, 1100, 1280]) {
-    test(`${path} at ${width}px: an empty repo column goes to the title`, async ({
+    test(`${path} at ${width}px: a repo column left with only the forge mark keeps the grid`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -253,15 +259,12 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
 
       await pickOnly(page, 'repo', 'github:acme/web');
       await expect(names(page)).toHaveCount(0);
+      await expect(badges(page)).toHaveCount(1);
       const picked = await lefts(page);
-      expect(picked.inset).toBeLessThan(1);
-      expect(picked.width).toBeGreaterThanOrEqual(before.width);
-      // The title ends where it did, so the other columns have not moved.
+      // The mark holds the cell, so nothing moves.
+      expect(picked.inset).toBeCloseTo(before.inset, 0);
+      expect(picked.width).toBeCloseTo(before.width, 0);
       expect(picked.activity).toBeCloseTo(before.activity, 0);
-      // Above a tablet's width the two columns shared one line before.
-      if (width === 1280) {
-        expect(picked.width - before.width).toBeGreaterThan(150);
-      }
 
       await pickOnly(page, 'repo', '');
       await expect(names(page)).toHaveCount(3);
@@ -269,14 +272,15 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
     });
   }
 
-  test(`${path}: grouped by repo on one forge collapses the column too`, async ({
+  test(`${path}: grouped by repo on one forge keeps the mark in the column`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, path, ['github']);
     await page.selectOption('#shared-group-select', 'repo');
     await expect(names(page)).toHaveCount(0);
-    expect((await lefts(page)).inset).toBeLessThan(1);
+    await expect(badges(page)).toHaveCount(2);
+    expect((await lefts(page)).inset).toBeGreaterThan(0);
   });
 }
 
@@ -362,7 +366,7 @@ test('an emptied repo column causes no sideways scroll on a phone', async ({
 });
 
 // The board has to say which page it is: the decision itself is a unit test.
-test('/bots: rows of one forge keep the pill, on a phone too', async ({
+test('/bots: rows of one forge keep the mark, on a phone too', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
