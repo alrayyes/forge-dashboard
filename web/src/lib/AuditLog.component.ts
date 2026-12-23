@@ -859,6 +859,23 @@ test('Show N results names what the filters leave and only closes the sheet', as
   expect(urls.length).toBe(reads);
 });
 
+test('Show results drops the count when the list is cut, since more exist', async () => {
+  await page.viewport(390, 844);
+  serve({
+    events: [event(1), event(2, { severity: 'warn', subject: 'close' })],
+    cut: true,
+  });
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  await userEvent.click(filtersButton());
+  await expect
+    .element(page.getByRole('button', { name: 'Show results' }))
+    .toBeVisible();
+  expect(
+    page.getByRole('button', { name: /^Show \d+ results?$/ }).elements(),
+  ).toHaveLength(0);
+});
+
 test('Clear filters in the sheet foot resets the filters, and is disabled with none on', async () => {
   await page.viewport(390, 844);
   twoEvents();

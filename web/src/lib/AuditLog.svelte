@@ -250,7 +250,7 @@
   $effect(() => {
     sheet?.render({
       filters: activeCount,
-      results: events.length,
+      results: cut ? null : events.length,
       unfiltered: isDefault(filters),
     });
   });
