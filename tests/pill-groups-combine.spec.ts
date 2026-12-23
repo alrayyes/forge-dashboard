@@ -120,7 +120,7 @@ test.describe('pill groups combine (#3734)', () => {
     );
   });
 
-  test('on a phone a chip removes one value and Clear all resets every group', async ({
+  test('on a phone a chip removes one value and Clear filters resets every group', async ({
     page,
   }) => {
     await open(page, 390);
@@ -149,7 +149,7 @@ test.describe('pill groups combine (#3734)', () => {
       .locator('.sheet-pills[data-group="ci"]')
       .getByRole('button', { name: 'Failing' })
       .click();
-    await sheet.getByRole('button', { name: 'Clear all' }).click();
+    await sheet.getByRole('button', { name: 'Clear filters' }).click();
     await expect(sheet).toBeVisible();
     await expect(rows(page)).toHaveCount(PRS.length);
     for (const group of ['forge', 'ci'] as const)

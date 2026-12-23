@@ -12,7 +12,10 @@
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
-  import { HeldPicks } from "#lib/features/filters/index.js";
+  import {
+    ClearFiltersButton,
+    HeldPicks,
+  } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import { chartMotion } from "#lib/chart-motion.svelte.js";
@@ -1201,9 +1204,7 @@
   <div class="filtered-note">
     <p role="status">{awaiting ? "" : filteredNote}</p>
     {#if !awaiting && filteredNote}
-      <button type="button" class="clear-filters" onclick={clearFilters}>
-        Clear filters
-      </button>
+      <ClearFiltersButton onclick={clearFilters} />
     {/if}
   </div>
 

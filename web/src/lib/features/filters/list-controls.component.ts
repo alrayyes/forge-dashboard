@@ -166,6 +166,18 @@ test('a saved grouping that is not on offer shows as the default', () => {
 
 const IN_MILESTONE = { ...first(), milestone: { title: 'v2.0' } };
 
+test('a saved milestone grouping with no milestone in view shows the default, option disabled', () => {
+  bar();
+  draw(MANY, { sort: '', group: 'milestone' });
+
+  const milestone = [...select('shared-group-select').options].find(
+    (o) => o.value === 'milestone',
+  ) as HTMLOptionElement;
+  expect(select('shared-group-select').value).toBe('');
+  expect(milestone.disabled).toBe(true);
+  expect(milestone.hidden).toBe(false);
+});
+
 test('the Issues page offers grouping by milestone, last', () => {
   bar();
   draw([...MANY, IN_MILESTONE], { sort: '', group: 'milestone' });
@@ -199,6 +211,58 @@ test('no milestone on screen offers no milestone grouping', () => {
   draw(MANY);
 
   expect(offered('shared-group-select')).not.toContain('milestone');
+});
+
+// Every option is drawn; one that would change nothing is disabled and says
+// why (#6171).
+const drawn = (id: string) =>
+  [...select(id).options].filter((o) => !o.hidden).map((o) => o.value);
+const option = (id: string, value: string) =>
+  [...select(id).options].find((o) => o.value === value) as HTMLOptionElement;
+
+test('one repository still draws the Repository sort, disabled with its reason', () => {
+  bar();
+  draw([first(), first()]);
+
+  expect(drawn('pr-sort-select')).toEqual(['', 'created', 'repo']);
+  const repo = option('pr-sort-select', 'repo');
+  expect(repo.disabled).toBe(true);
+  expect(repo.text).toBe('Sorted by Repository (none)');
+  expect(repo.title).toBe('Only one repository in view');
+  expect(option('pr-sort-select', 'created').disabled).toBe(false);
+});
+
+test('the grouping options stay drawn, and come back enabled with their own label', () => {
+  bar();
+  draw([first(), first(), first('acme/lib')]);
+
+  expect(drawn('shared-group-select')).toEqual([
+    '',
+    'repo',
+    'forge',
+    'milestone',
+  ]);
+  expect(option('shared-group-select', 'forge').text).toBe(
+    'Group by forge (none)',
+  );
+  expect(option('shared-group-select', 'forge').title).toBe(
+    'Only one forge in view',
+  );
+  expect(option('shared-group-select', 'milestone').title).toBe(
+    'No row is in a milestone',
+  );
+
+  draw(MANY);
+  expect(option('shared-group-select', 'forge').text).toBe('Group by forge');
+  expect(option('shared-group-select', 'forge').title).toBe('');
+  expect(option('shared-group-select', 'forge').disabled).toBe(false);
+});
+
+test('the Pull requests page leaves the milestone grouping out', () => {
+  bar('pull requests');
+  draw(MANY, undefined, undefined, true);
+
+  expect(drawn('shared-group-select')).toEqual(['', 'repo', 'forge']);
 });
 
 for (const name of ['pr-sort-select', 'shared-group-select']) {

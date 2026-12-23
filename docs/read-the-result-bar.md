@@ -40,8 +40,11 @@ before the first snapshot arrives. It appears when the list has two rows.
 - With one row or none after filtering, **Sort**, **Group**, **Created** and
   **Updated** go too. A **Created** or **Updated** value that's set stays drawn
   so you can undo it.
-- **Group by repository** needs rows from two repositories, and **Group by forge**
-  needs two forges. When no grouping qualifies, the **Group** select goes.
+- **Group by repository** needs two repositories, **forge** two forges and
+  **milestone** (Issues only) a row in a milestone. As with **Sorted by
+  Repository**, every option is drawn while its select is, and one that
+  would change nothing is disabled and marked "(none)". When no grouping
+  qualifies, the **Group** select goes.
 - A saved sort or grouping that doesn't apply isn't used. It comes back when it
   applies again.
 - The repo, author and **Labels** filters hide over one row unless something is
