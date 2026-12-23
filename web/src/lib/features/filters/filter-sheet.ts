@@ -10,10 +10,17 @@
 export type FilterSheetCounts = {
   // How many filters are on.
   filters: number;
-  results: number;
+  // Null when the page can't say (a list cut at a cap): the label drops N.
+  results: number | null;
   // Nothing is picked, so there is nothing to clear.
   unfiltered: boolean;
 };
+
+// A null count (a list cut at a cap) can't be stated, so it is left out.
+function showLabel(results: number | null) {
+  if (results === null) return 'Show results';
+  return results === 1 ? 'Show 1 result' : `Show ${results} results`;
+}
 
 export function createFilterSheet() {
   const phoneQuery = window.matchMedia(
@@ -43,9 +50,7 @@ export function createFilterSheet() {
     if (filtersButton)
       filtersButton.textContent =
         filters > 0 ? `Filters (${filters})` : 'Filters';
-    if (filterSheetShow)
-      filterSheetShow.textContent =
-        results === 1 ? 'Show 1 result' : `Show ${results} results`;
+    if (filterSheetShow) filterSheetShow.textContent = showLabel(results);
     if (filterSheetClear) filterSheetClear.disabled = unfiltered;
     announce(results);
   }
@@ -54,8 +59,12 @@ export function createFilterSheet() {
   // announced for that; the live region says it (#4076).
   // Written only when it differs: a rewrite of the same text can make
   // some screen readers say it again.
-  function announce(results: number) {
+  function announce(results: number | null) {
     if (!filterSheetCount) return;
+    if (results === null) {
+      if (filterSheetCount.textContent) filterSheetCount.textContent = '';
+      return;
+    }
     const countText = results === 1 ? '1 result' : `${results} results`;
     if (filterSheetCount.textContent !== countText)
       filterSheetCount.textContent = countText;

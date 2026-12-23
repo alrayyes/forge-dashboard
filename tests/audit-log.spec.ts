@@ -255,15 +255,15 @@ test.describe('the audit log (#7472)', () => {
   }) => {
     await serve(page);
     await open(page);
-    const clear = page.getByRole('button', { name: 'Clear filters' });
-    await expect(clear).toHaveCount(0);
+    const clear = page.locator('#clear-filters-button');
+    await expect(clear).toBeDisabled();
     await pill(page, 'Outcome', 'Warnings and errors').click();
-    await expect(clear).toHaveCount(1);
+    await expect(clear).toBeEnabled();
     await page.getByRole('tab', { name: 'API requests' }).click();
-    await expect(clear).toHaveCount(0);
+    await expect(clear).toBeDisabled();
     await page.getByRole('tab', { name: 'Forge actions' }).click();
     await clear.click();
-    await expect(clear).toHaveCount(0);
+    await expect(clear).toBeDisabled();
     await expect(pill(page, 'Outcome', 'Any')).toHaveAttribute(
       'aria-checked',
       'true',
@@ -689,13 +689,11 @@ test.describe('the audit log on a phone (#7074)', () => {
       );
     expect(await small()).toEqual([]);
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(
-      page.getByRole('button', { name: 'Clear filters' }),
-    ).toBeVisible();
+    await expect(page.locator('#filter-sheet-clear')).toBeVisible();
     expect(await small()).toEqual([]);
   });
 
-  test('closing the filter sheet without Show results changes nothing', async ({
+  test('a pick in the filter sheet applies at once, and Show N results only closes it', async ({
     page,
   }) => {
     const asked = await serve(page);
@@ -703,18 +701,14 @@ test.describe('the audit log on a phone (#7074)', () => {
     const reads = asked.length;
     await page.getByRole('button', { name: /^Filters/ }).click();
     await pill(page, 'Outcome', 'Warnings and errors').click();
-    await page.getByRole('button', { name: 'Close filters' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(asked.length).toBe(reads);
-    await expect(page).not.toHaveURL(/outcome=/);
-    // Applying does.
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    await pill(page, 'Outcome', 'Warnings and errors').click();
-    await page.getByRole('button', { name: 'Show results' }).click();
     await expect(page).toHaveURL(/outcome=warnings/);
-    await expect(page.getByRole('button', { name: /^Filters/ })).toContainText(
-      '1',
+    await expect.poll(() => asked.length).toBe(reads + 1);
+    await expect(page.getByRole('button', { name: /^Filters/ })).toHaveText(
+      'Filters (1)',
     );
+    await page.getByRole('button', { name: /^Show \d+ results?$/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(asked.length).toBe(reads + 1);
   });
 
   test('the event dialog fills the screen', async ({ page }) => {
@@ -960,7 +954,7 @@ test.describe('the filters narrow each other (#7610)', () => {
     await page.goto('/audit-log.html');
     await expect(pick(page, 'Event', 'Merging')).toContainText('6');
     const xs = await page.evaluate(() =>
-      [...document.querySelectorAll('.filter-card .filter-group')].map(
+      [...document.querySelectorAll('.audit-controls .filter-group')].map(
         (g) =>
           (
             g.querySelector('.filter-pills') as HTMLElement

@@ -2,7 +2,11 @@
   import { onMount } from "svelte";
   import type { Schema } from "./data/api";
   import AuditIcon from "./AuditIcon.svelte";
-  import { ClearFiltersButton } from "#lib/features/filters/index.js";
+  import {
+    ClearFiltersButton,
+    createFilterSheet,
+    FilterSheet,
+  } from "#lib/features/filters/index.js";
   import {
     auditGroups,
     auditSubject,
@@ -140,26 +144,22 @@
   }
 
   // What each filter would keep, counted by the server over the whole set with
-  // every other filter on. The page's own and the phone sheet's draft each
-  // have theirs. An older answer is dropped, and the counts on screen stay
-  // until a newer one arrives, so the pills don't flicker. A count that can't
-  // be read leaves the pills as they were without counts.
+  // every other filter on. An older answer is dropped, and the counts on
+  // screen stay until a newer one arrives, so the pills don't flicker. A count
+  // that can't be read leaves the pills as they were without counts.
   let liveCounts = $state<AuditCounts | null>(null);
-  let draftCounts = $state<AuditCounts | null>(null);
   let liveRead = 0;
-  let draftRead = 0;
 
-  async function loadCounts(f: AuditFilters, slot: "live" | "draft") {
-    const mine = slot === "live" ? ++liveRead : ++draftRead;
+  async function loadCounts(f: AuditFilters) {
+    const mine = ++liveRead;
     const read = await readAuditFacets(
       auditQuery($state.snapshot(f), new Date()),
     );
-    if (mine !== (slot === "live" ? liveRead : draftRead)) return;
+    if (mine !== liveRead) return;
     let counts = read.kind === "ready" ? auditCounts(read.facets) : null;
     // Nothing counted at all under no filter: no events yet, so no 0s (#8337).
     if (counts && counts.outcome.any === 0 && isDefault(f)) counts = null;
-    if (slot === "live") liveCounts = counts;
-    else draftCounts = counts;
+    liveCounts = counts;
   }
 
   function reload() {
@@ -168,8 +168,7 @@
     phase = "loading";
     loadingOlder = false;
     void load(false);
-    // The phone's list shows no pills; its sheet reads for its own draft.
-    if (!phone) void loadCounts(filters, "live");
+    void loadCounts(filters);
   }
 
   // The address follows the filters. A tab change is a place to go back to; a
@@ -195,74 +194,50 @@
     reload();
   }
 
-  // The pills edit `f`: the page's own filters on a wide screen (`live`, each
-  // change reads at once), or the phone sheet's draft, which only "Show
-  // results" applies.
-  // A change reads at once on the page; in the sheet it only asks for the
-  // draft's counts.
-  function changed(f: AuditFilters, live: boolean) {
-    if (live) filtersChanged();
-    else void loadCounts(f, "draft");
-  }
-
-  function toggleGroup(f: AuditFilters, group: string, live: boolean) {
+  // The pills edit the page's own filters, in the bar or in the shared sheet
+  // while it is open: each change reads at once, as on the list pages.
+  function toggleGroup(f: AuditFilters, group: string) {
     f.groups = f.groups.includes(group)
       ? f.groups.filter((g) => g !== group)
       : [...f.groups, group];
-    changed(f, live);
+    filtersChanged();
   }
 
-  function setGroups(f: AuditFilters, groups: string[], live: boolean) {
+  function setGroups(f: AuditFilters, groups: string[]) {
     f.groups = groups;
-    changed(f, live);
+    filtersChanged();
   }
 
-  function setOutcome(
-    f: AuditFilters,
-    value: "any" | "warnings" | "errors",
-    live: boolean,
-  ) {
+  function setOutcome(f: AuditFilters, value: "any" | "warnings" | "errors") {
     f.outcome = value;
-    changed(f, live);
+    filtersChanged();
   }
 
-  function setBy(f: AuditFilters, value: AuditFilters["by"], live: boolean) {
+  function setBy(f: AuditFilters, value: AuditFilters["by"]) {
     f.by = value;
-    changed(f, live);
+    filtersChanged();
   }
 
-  function setRepo(f: AuditFilters, value: string, live: boolean) {
+  function setRepo(f: AuditFilters, value: string) {
     f.repo = value;
-    changed(f, live);
+    filtersChanged();
   }
 
-  function setWhen(
-    f: AuditFilters,
-    value: "1h" | "24h" | "7d" | "custom",
-    live: boolean,
-  ) {
+  function setWhen(f: AuditFilters, value: "1h" | "24h" | "7d" | "custom") {
     f.when = value;
-    if (!live) {
-      draftError = "";
-      changed(f, live);
-      return;
-    }
     rangeError = "";
     if (value === "custom") changeRange();
     else filtersChanged();
   }
 
   // ---- the phone sheet ----
-  // Same cut as the shared Filters sheet and the bottom bar: a phone, or a
-  // short window held sideways. The sheet works on a copy, so closing it any
-  // way but "Show results" leaves the list as it was.
+  // The shared Filters sheet (#828): on a phone, or a short window held
+  // sideways, the controls move into it while it is open and apply as they
+  // change, as on the list pages (#8339).
   const PHONE =
     "(width <= 760px), (max-height: 440px) and (orientation: landscape)";
   let phone = $state(false);
-  let sheet = $state<HTMLDialogElement>();
-  let filtersButton = $state<HTMLButtonElement>();
-  let draft = $state<AuditFilters>(defaultState().actions);
-  let draftError = $state("");
+  let sheet: ReturnType<typeof createFilterSheet> | undefined = $state();
 
   const activeCount = $derived(
     filters.groups.length +
@@ -272,45 +247,13 @@
       (filters.when === "24h" ? 0 : 1),
   );
 
-  function openSheet() {
-    draft = structuredClone($state.snapshot(filters));
-    draftError = "";
-    draftCounts = null;
-    void loadCounts(draft, "draft");
-    sheet?.showModal();
-    filtersButton?.setAttribute("aria-expanded", "true");
-  }
-
-  function showResults() {
-    const { from, to } = draft;
-    if (
-      draft.when === "custom" &&
-      from &&
-      to &&
-      zonedInstant(from, zone) >= zonedInstant(to, zone)
-    ) {
-      draftError = "From must come before To.";
-      return;
-    }
-    view[view.tab] = structuredClone($state.snapshot(draft));
-    rangeError = "";
-    sheet?.close();
-    filtersChanged();
-  }
-
-  function resetDraft() {
-    draft = defaultState()[view.tab];
-    draftError = "";
-    void loadCounts(draft, "draft");
-  }
-
-  // A typed range in the sheet asks for counts once it can mean something.
-  function draftRange() {
-    const { from, to } = draft;
-    if (from && to && zonedInstant(from, zone) >= zonedInstant(to, zone))
-      return;
-    void loadCounts(draft, "draft");
-  }
+  $effect(() => {
+    sheet?.render({
+      filters: activeCount,
+      results: cut ? null : events.length,
+      unfiltered: isDefault(filters),
+    });
+  });
 
   // A range that ends before it starts would only ever be empty, so it is
   // refused and nothing is read.
@@ -557,12 +500,11 @@
     phone = phoneMedia.matches;
     const onPhone = () => {
       phone = phoneMedia.matches;
-      if (!phone && sheet?.open) sheet.close();
-      if (!phone) void loadCounts(filters, "live");
     };
     phoneMedia.addEventListener("change", onPhone);
+    sheet = createFilterSheet();
     void load(false);
-    if (!phone) void loadCounts(filters, "live");
+    void loadCounts(filters);
     const timer = setInterval(() => void poll(), 15_000);
     const onVisible = () => {
       if (!document.hidden) void poll();
@@ -591,6 +533,7 @@
     );
     return () => {
       phoneMedia.removeEventListener("change", onPhone);
+      sheet?.destroy();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("popstate", onPop);
@@ -618,36 +561,34 @@
 
   <Tabs label="Show" {tabs} selected={view.tab} onselect={selectTab}>
     {#snippet panel()}
-      {#if phone}
-        <div class="card filter-card phone-bar">
+      <div
+        class="filter-bar"
+        role="search"
+        aria-label="Filter the audit log"
+        tabindex="-1"
+      >
+        <div class="filter-controls audit-controls" id="filter-controls">
+          {@render controls()}
+        </div>
+        <div class="result-bar" id="result-bar">
           <button
             type="button"
-            class="filters-button"
-            bind:this={filtersButton}
+            class="filters-trigger"
+            id="filters-button"
             aria-haspopup="dialog"
+            aria-controls="filter-sheet"
             aria-expanded="false"
-            onclick={openSheet}
           >
             Filters
-            {#if activeCount > 0}
-              <span class="filter-count">
-                <span class="sr-only">, </span>{activeCount}
-                <span class="sr-only">on</span>
-              </span>
-            {/if}
           </button>
-          {#if !isDefault(filters)}
-            <ClearFiltersButton onclick={clearFilters} />
-          {/if}
+          <ClearFiltersButton
+            id="clear-filters-button"
+            disabled={isDefault(filters)}
+            onclick={clearFilters}
+          />
         </div>
-      {:else}
-        <form class="card filter-card" onsubmit={(e) => e.preventDefault()}>
-          {@render controls(filters, true)}
-          {#if !isDefault(filters)}
-            <ClearFiltersButton onclick={clearFilters} />
-          {/if}
-        </form>
-      {/if}
+      </div>
+      <FilterSheet />
 
       {#if cut}
         <p class="note">
@@ -846,56 +787,6 @@
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 </div>
 
-{#if phone}
-  <dialog
-    class="filter-sheet"
-    bind:this={sheet}
-    aria-labelledby="audit-sheet-title"
-    onclose={() => {
-      filtersButton?.setAttribute("aria-expanded", "false");
-      filtersButton?.focus();
-    }}
-    onclick={(e) => {
-      // A tap on the backdrop is a tap on the dialog element itself.
-      if (e.target === sheet) sheet?.close();
-    }}
-  >
-    <div class="filter-sheet-head">
-      <h2 id="audit-sheet-title">Filters</h2>
-      <button
-        type="button"
-        class="filter-sheet-close dialog-close"
-        aria-label="Close filters"
-        onclick={() => sheet?.close()}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-    <div class="filter-sheet-body">
-      <form class="filter-card sheet-form" onsubmit={(e) => e.preventDefault()}>
-        {@render controls(draft, false)}
-      </form>
-    </div>
-    <div class="filter-sheet-foot">
-      <ClearFiltersButton class="filter-sheet-clear" onclick={resetDraft} />
-      <button type="button" class="filter-sheet-show" onclick={showResults}>
-        Show results
-      </button>
-    </div>
-  </dialog>
-{/if}
-
 {#snippet byPill(by: ReturnType<typeof byOf>)}
   {#if by.kind === "account"}
     {by.text}
@@ -913,9 +804,10 @@
   {/if}
 {/snippet}
 
-{#snippet controls(f: AuditFilters, live: boolean)}
-  {@const err = live ? rangeError : draftError}
-  {@const counts = live ? liveCounts : draftCounts}
+{#snippet controls()}
+  {@const f = filters}
+  {@const err = rangeError}
+  {@const counts = liveCounts}
   {@const target = counts
     ? targetChoices(repoOptions, counts.repo, f.repo)
     : { names: repoOptions, leftOut: [], counts: undefined }}
@@ -923,7 +815,7 @@
     {#each outcomes as [value, name] (value)}
       <FilterPill
         pressed={f.outcome === value}
-        onclick={() => setOutcome(f, value, live)}
+        onclick={() => setOutcome(f, value)}
         {...tally(counts?.outcome[value], f.outcome === value, value === "any")}
       >
         {name}
@@ -943,7 +835,7 @@
     >
       <FilterPill
         pressed={f.groups.length === 0}
-        onclick={() => setGroups(f, [], live)}
+        onclick={() => setGroups(f, [])}
         {...tally(counts?.anyGroup, f.groups.length === 0, true)}
       >
         Any
@@ -951,7 +843,7 @@
       {#each auditGroups.filter((g) => g !== "Other") as group (group)}
         <FilterPill
           pressed={f.groups.includes(group)}
-          onclick={() => toggleGroup(f, group, live)}
+          onclick={() => toggleGroup(f, group)}
           {...tally(counts?.group[group], f.groups.includes(group))}
         >
           <AuditIcon name={groupIcon(group)} />
@@ -965,14 +857,14 @@
   {/if}
   <FilterGroup label="Target" id="audit-target" class="target-group">
     <RepoCombobox
-      id={live ? "audit-target-input" : "audit-target-input-sheet"}
+      id="audit-target-input"
       labelledby="audit-target-label"
       options={target.names}
       counts={target.counts}
       leftOut={target.leftOut}
       value={f.repo}
-      inline={!live}
-      onchange={(v) => setRepo(f, v, live)}
+      inline={phone}
+      onchange={(v) => setRepo(f, v)}
     />
   </FilterGroup>
   {#if view.tab === "actions"}
@@ -980,7 +872,7 @@
       {#each bys as [value, name, icon] (value)}
         <FilterPill
           pressed={f.by === value}
-          onclick={() => setBy(f, value, live)}
+          onclick={() => setBy(f, value)}
           {...tally(counts?.by[value], f.by === value, value === "anyone")}
         >
           {#if icon}<AuditIcon name={icon} />{/if}
@@ -996,7 +888,7 @@
     {#each [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["custom", "Custom…"]] as const as [value, name] (value)}
       <FilterPill
         pressed={f.when === value}
-        onclick={() => setWhen(f, value, live)}
+        onclick={() => setWhen(f, value)}
         {...tally(
           value === "custom" ? undefined : counts?.when[value],
           f.when === value,
@@ -1019,7 +911,7 @@
         <input
           type="datetime-local"
           bind:value={f.from}
-          onchange={live ? changeRange : draftRange}
+          onchange={changeRange}
           aria-invalid={err ? "true" : undefined}
           aria-describedby={err ? "audit-range-error" : undefined}
         />
@@ -1029,7 +921,7 @@
         <input
           type="datetime-local"
           bind:value={f.to}
-          onchange={live ? changeRange : draftRange}
+          onchange={changeRange}
           aria-invalid={err ? "true" : undefined}
           aria-describedby={err ? "audit-range-error" : undefined}
         />
@@ -1251,18 +1143,12 @@
     border-radius: 10px;
     margin-block: 1rem;
   }
-  .filter-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-  }
-  .filter-card :global(.filter-pill) {
+  .audit-controls :global(.filter-pill) {
     gap: 6px;
   }
   /* Chosen, and ruled out by the other filters: still pressed, with the dashed
      edge every choice that matches nothing has, and the words. */
-  .filter-card
+  .audit-controls
     :global(
       .filter-pill[data-no-match="true"]:is(
           [aria-pressed="true"],
@@ -1274,26 +1160,6 @@
   .nothing {
     font-size: 0.75rem;
     font-style: italic;
-  }
-  /* Wide: every group's label takes one column, so the choices start at the
-     same x whatever the label or its hint says. */
-  @media (width > 760px) {
-    .filter-card :global(.filter-group) {
-      flex-wrap: nowrap;
-      align-items: flex-start;
-    }
-    .filter-card :global(.filter-group > .filter-group-label),
-    .filter-card :global(.filter-group-head) {
-      flex: none;
-      box-sizing: border-box;
-      width: 118px;
-    }
-    .filter-card :global(.filter-group > .filter-group-label) {
-      align-self: center;
-    }
-    .filter-card :global(.filter-pills) {
-      flex: 1;
-    }
   }
   .oldest {
     align-self: center;
@@ -1313,9 +1179,6 @@
   .range input,
   :global(.clear-filters) {
     min-height: var(--tap, 44px);
-  }
-  .filter-card :global(.clear-filters) {
-    align-self: flex-start;
   }
   .note {
     margin: 0 0 1rem;
@@ -1588,40 +1451,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .filters-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--tap, 44px);
-    padding: 0 16px;
-    font: inherit;
-    font-weight: 600;
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid var(--control-border);
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .filter-count {
-    min-width: 1.25rem;
-    padding: 0 6px;
-    font-size: 0.75rem;
-    text-align: center;
-    color: var(--accent-ink);
-    background: var(--accent);
-    border-radius: 999px;
-  }
-  .phone-bar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .sheet-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
   }
   /* A phone shows one card per event, not a table. */
   .cards {

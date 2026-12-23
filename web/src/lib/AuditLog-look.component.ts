@@ -91,6 +91,17 @@ for (const width of SIZES) {
       expect(await violations()).toEqual([]);
     });
 
+    if (width <= 760) {
+      test(`${at}: axe finds nothing with the shared sheet open`, async () => {
+        await open(width, scheme);
+        await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+        await expect
+          .element(page.getByRole('button', { name: /^Show \d+ results?$/ }))
+          .toBeVisible();
+        expect(await violations()).toEqual([]);
+      });
+    }
+
     test(`${at}: the page does not scroll sideways`, async () => {
       await open(width, scheme);
       const root = document.documentElement;
