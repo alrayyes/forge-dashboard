@@ -42,9 +42,9 @@ before the first snapshot arrives. It appears when the list has two rows.
   so you can undo it.
 - **Group by repository** needs two repositories, **forge** two forges and
   **milestone** (Issues only) a row in a milestone. As with **Sorted by
-  Repository**, an option that would change nothing stays in the list,
-  disabled and marked "(none)". When no grouping qualifies, the **Group**
-  select goes.
+  Repository**, every option is drawn while its select is, and one that
+  would change nothing is disabled and marked "(none)". When no grouping
+  qualifies, the **Group** select goes.
 - A saved sort or grouping that doesn't apply isn't used. It comes back when it
   applies again.
 - The repo, author and **Labels** filters hide over one row unless something is

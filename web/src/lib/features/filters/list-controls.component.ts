@@ -166,6 +166,18 @@ test('a saved grouping that is not on offer shows as the default', () => {
 
 const IN_MILESTONE = { ...first(), milestone: { title: 'v2.0' } };
 
+test('a saved milestone grouping with no milestone in view shows the default, option disabled', () => {
+  bar();
+  draw(MANY, { sort: '', group: 'milestone' });
+
+  const milestone = [...select('shared-group-select').options].find(
+    (o) => o.value === 'milestone',
+  ) as HTMLOptionElement;
+  expect(select('shared-group-select').value).toBe('');
+  expect(milestone.disabled).toBe(true);
+  expect(milestone.hidden).toBe(false);
+});
+
 test('the Issues page offers grouping by milestone, last', () => {
   bar();
   draw([...MANY, IN_MILESTONE], { sort: '', group: 'milestone' });
