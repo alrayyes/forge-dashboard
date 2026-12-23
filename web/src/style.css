@@ -6835,6 +6835,9 @@ footer a[aria-current="page"] {
   .board-head-controls .board-sorting select.group-select {
     flex: 1 1 auto;
     min-height: 44px;
+    /* The longest label, "Sorted by Last activity", no longer fits two to a row
+       at 13px, so the header's pair steps down 8% (about 12px) on phones. */
+    font-size: calc(var(--filter-font) * 0.92);
   }
   /* At the shared 13px type the two selects were 5px too wide for one row at
      390px; a little less padding keeps them side by side. Narrower screens
