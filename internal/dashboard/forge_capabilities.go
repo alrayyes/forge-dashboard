@@ -47,6 +47,10 @@ type ForgeCapabilities struct {
 	// or empty when it has none to link to. Server-side only: a client reads
 	// each budget's helpUrl.
 	RateLimitDocsURL string `json:"-"`
+	// NoRateLimit is true when the forge has no request limit to report, so a
+	// missing budget is a fact about the forge, not a gap in what it sent.
+	// Server-side only: a client reads the forge's rateLimitKind.
+	NoRateLimit bool `json:"-"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -199,6 +203,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AdvisoryUnknownNeedsReason: true,
 		StatusPageURL:              "",
 		RateLimitDocsURL:           "",
+		NoRateLimit:                true,
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",

@@ -1704,11 +1704,16 @@ const budget = (
   resetsAt: new Date(Date.now() + (extra.secs ?? 41 * 60) * 1000).toISOString(),
   ...(extra.pollCost ? { pollCost: extra.pollCost } : {}),
 });
-const forgeRow = (forge: string, rateLimits: { name: string }[] = []) => ({
+const forgeRow = (
+  forge: string,
+  rateLimits: { name: string }[] = [],
+  rateLimitKind = rateLimits.length > 0 ? 'limited' : 'unreported',
+) => ({
   forge,
   reachable: true,
   repoCount: 3,
   rateLimits,
+  rateLimitKind,
 });
 const gauge = (forge: string, kind: string) =>
   document.querySelector<HTMLElement>(
@@ -1778,6 +1783,15 @@ test("Rate-limit headroom says a budget isn't reported, with no bar", async () =
   expect(row?.textContent).toContain('Not reported.');
   expect(gauge('forgejo', 'GraphQL')).toBeNull();
   expect(gauge('forgejo', 'REST')).toBeNull();
+  expect(row?.querySelector('.rate-limit-bar')).toBeNull();
+});
+
+test('Rate-limit headroom says a forge with no limit has none, with no bar', async () => {
+  await open({ forges: [forgeRow('forgejo', [], 'unlimited')] });
+
+  const row = document.querySelector<HTMLElement>('[data-forge="forgejo"]');
+  expect(row?.textContent).toContain('No limit reported');
+  expect(row?.textContent).not.toContain('Not reported');
   expect(row?.querySelector('.rate-limit-bar')).toBeNull();
 });
 

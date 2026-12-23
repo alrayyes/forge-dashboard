@@ -33,6 +33,32 @@ type PollCost struct {
 	Points int           `json:"points,omitempty"`
 }
 
+// RateLimitKind says whether a forge has a request limit. Matches
+// components.schemas.ForgeHealth.rateLimitKind.
+type RateLimitKind string
+
+// The kinds. Unreported is a forge that has a limit and sent none, never a
+// forge without one.
+const (
+	RateLimitLimited    RateLimitKind = "limited"
+	RateLimitUnlimited  RateLimitKind = "unlimited"
+	RateLimitUnreported RateLimitKind = "unreported"
+)
+
+// rateLimitKindOf is limited when h reported a budget, unlimited when the
+// forge has no limit to report, and unreported otherwise.
+func rateLimitKindOf(h ForgeHealth) RateLimitKind {
+	if len(h.RateLimits) > 0 {
+		return RateLimitLimited
+	}
+
+	if caps, _ := CapabilitiesOf(h.Forge); caps.NoRateLimit {
+		return RateLimitUnlimited
+	}
+
+	return RateLimitUnreported
+}
+
 // RateLimitBudget matches components.schemas.RateLimitBudget: one named
 // request budget, with the forge's own page about it when it has one.
 type RateLimitBudget struct {
@@ -80,6 +106,7 @@ func (h ForgeHealth) MarshalJSON() ([]byte, error) {
 	type plain ForgeHealth
 
 	h.RateLimits = RateLimitBudgets(h)
+	h.RateLimitKind = rateLimitKindOf(h)
 
 	b, err := json.Marshal(plain(h))
 	if err != nil {

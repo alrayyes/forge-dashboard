@@ -105,6 +105,8 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities.RateLimitDocsURL = ""
 	wantHealth.Capabilities.IssueRefSyntax = ""
 	wantHealth.Capabilities.PullRequestPathSegment = ""
+	// A forge that reported no budget says what that means.
+	wantHealth.RateLimitKind = dashboard.RateLimitUnreported
 	assert.Equal(t, wantHealth, snap.Forges[0])
 }
 

@@ -173,6 +173,7 @@
               <RateLimitGauge
                 kind={g.kind}
                 budget={g.budget}
+                rateLimitKind={g.rateLimitKind}
                 {now}
                 chart
                 forge={forgeLabelOf(row.forge)}

@@ -66,7 +66,11 @@ export type ForgeDetails = {
   age: string | null;
   // One gauge per budget the forge reports, or a single one that says none is
   // reported. None for a forge that is not reachable.
-  gauges: { kind: string; budget: RateLimitBudget | undefined }[];
+  gauges: {
+    kind: string;
+    budget: RateLimitBudget | undefined;
+    rateLimitKind?: string;
+  }[];
   // The state in words and how loudly to say it.
   pill: { label: string; tone: 'ok' | 'warn' | 'bad' };
   // Background refreshes held back to keep a budget for the person, only
@@ -274,7 +278,13 @@ function gaugesOf(f: Caused, words: string | null): ForgeDetails['gauges'] {
   // A forge that can't be reached has no budget to report, so it draws none.
   return words === NOT_REACHABLE_WORDS
     ? []
-    : [{ kind: 'API budget', budget: undefined }];
+    : [
+        {
+          kind: 'API budget',
+          budget: undefined,
+          rateLimitKind: f.rateLimitKind,
+        },
+      ];
 }
 
 function pillOf(words: string | null): ForgeDetails['pill'] {

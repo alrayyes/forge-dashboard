@@ -92,7 +92,16 @@ describe('detailsOf (#6350)', () => {
 
   test('hands a forge with no budget one gauge that reports none', () => {
     const d = detailsOf({ forge: 'forgejo' }, NOW);
-    expect(d.gauges).toEqual([{ kind: 'API budget', budget: undefined }]);
+    expect(d.gauges).toEqual([
+      { kind: 'API budget', budget: undefined, rateLimitKind: undefined },
+    ]);
+  });
+
+  test('hands a forge that says it has no limit that fact with its gauge', () => {
+    const d = detailsOf({ forge: 'forgejo', rateLimitKind: 'unlimited' }, NOW);
+    expect(d.gauges).toEqual([
+      { kind: 'API budget', budget: undefined, rateLimitKind: 'unlimited' },
+    ]);
   });
 });
 

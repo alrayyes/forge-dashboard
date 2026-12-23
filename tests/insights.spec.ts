@@ -788,7 +788,7 @@ test.describe('insights page', () => {
               resetsAt: new Date(Date.now() + 41 * 60 * 1000).toISOString(),
             },
           }),
-          forgeHealth('forgejo'),
+          forgeHealth('forgejo', { rateLimitKind: 'unlimited' }),
         ],
         pullRequests: [
           pr('success'),
@@ -805,7 +805,7 @@ test.describe('insights page', () => {
     ).toHaveText('1');
     await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
     await expect(page.locator('[data-forge="forgejo"]')).toContainText(
-      'Not reported',
+      'No limit reported',
     );
 
     const results = await new AxeBuilder({ page })

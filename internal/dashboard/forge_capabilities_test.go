@@ -63,6 +63,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			AdvisoryUnknownNeedsReason: true,
 			StatusPageURL:              "",
 			RateLimitDocsURL:           "",
+			NoRateLimit:                true,
 			IssueRefSyntax:             "hash",
 			PullRequestPathSegment:     "pulls",
 			Label:                      "Forgejo",

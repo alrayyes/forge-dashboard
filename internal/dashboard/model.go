@@ -845,6 +845,9 @@ type ForgeHealth struct {
 	// hand: MarshalJSON fills it from the two fields above, and it is what
 	// the API sends.
 	RateLimits []RateLimitBudget `json:"rateLimits,omitempty"`
+	// RateLimitKind says what the absence of budgets means. It is never set by
+	// hand: MarshalJSON fills it from RateLimits and the forge's capabilities.
+	RateLimitKind RateLimitKind `json:"rateLimitKind"`
 	// Blocks is what this forge's credential can't do, whether or not a pull
 	// request is on the board. It carries the same dependabot_unavailable
 	// block as the Dependabot actions, from the credential and not from

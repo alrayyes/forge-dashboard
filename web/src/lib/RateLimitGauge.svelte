@@ -23,6 +23,7 @@
     now = Date.now(),
     chart = false,
     forge = "",
+    rateLimitKind = "unreported",
   }: {
     kind: string;
     // Undefined when the forge reported no such budget.
@@ -30,6 +31,9 @@
     now?: number;
     chart?: boolean;
     forge?: string;
+    // What a missing budget means, as the server says (ForgeHealth.rateLimitKind).
+    // An unknown value reads as unreported.
+    rateLimitKind?: string;
   } = $props();
 
   const STATUS_CLASS = {
@@ -55,7 +59,21 @@
   );
 </script>
 
-{#if !budget}
+{#if !budget && rateLimitKind === "unlimited"}
+  <div
+    class="rate-limit-budget"
+    data-rate-limit-kind={kind}
+    role={chart ? "group" : undefined}
+    aria-label={chart
+      ? `${forge ? `${forge} ` : ""}${kind}: no limit reported`
+      : undefined}
+  >
+    <div class="rate-limit-head">
+      <span class="rate-limit-forge">{kind}</span>
+      <span class="rate-limit-count">No limit reported</span>
+    </div>
+  </div>
+{:else if !budget}
   <div class="rate-limit-budget">
     <div class="rate-limit-head">
       <span class="rate-limit-forge">{kind}</span>

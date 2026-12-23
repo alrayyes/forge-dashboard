@@ -81,3 +81,44 @@ func TestRateLimitBudgets_ARESTBudgetHasNoPollCost(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Nil(t, got[0].PollCost)
 }
+
+func rateLimitKindOf(t *testing.T, h dashboard.ForgeHealth) string {
+	t.Helper()
+
+	b, err := json.Marshal(h)
+	require.NoError(t, err)
+
+	var out struct {
+		RateLimitKind string `json:"rateLimitKind"`
+	}
+	require.NoError(t, json.Unmarshal(b, &out))
+
+	return out.RateLimitKind
+}
+
+func TestForgeHealth_ForgejoReportsNoBudgetAndSaysItHasNoLimit(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "unlimited", rateLimitKindOf(t, dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo}))
+}
+
+func TestForgeHealth_GitHubWithNoBudgetSaysUnreported(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "unreported", rateLimitKindOf(t, dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}))
+}
+
+func TestForgeHealth_AForgeThatReportsABudgetIsLimited(t *testing.T) {
+	t.Parallel()
+
+	rest := &dashboard.RateLimit{Limit: 100, Remaining: 5, ResetsAt: time.Unix(0, 0).UTC()}
+
+	assert.Equal(t, "limited", rateLimitKindOf(t, dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, RateLimitREST: rest}))
+	assert.Equal(t, "limited", rateLimitKindOf(t, dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, RateLimitREST: rest}))
+}
+
+func TestForgeHealth_AForgeThisBuildDoesNotKnowIsUnreported(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "unreported", rateLimitKindOf(t, dashboard.ForgeHealth{Forge: "gitlab"}))
+}

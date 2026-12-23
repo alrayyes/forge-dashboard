@@ -48,6 +48,16 @@ export const forgeHealth = (forge: Forge, over: ForgeHealthOverrides = {}) => {
     ...rest,
   };
   const rateLimits = budgetsOf(over);
+  // A spec says a forge has no limit with `rateLimitKind: 'unlimited'`.
+  if (!('rateLimitKind' in over)) {
+    Object.assign(health, {
+      rateLimitKind:
+        rateLimits.length > 0 ||
+        (Array.isArray(over.rateLimits) && over.rateLimits.length > 0)
+          ? 'limited'
+          : 'unreported',
+    });
+  }
   return rateLimits.length > 0 && !('rateLimits' in over)
     ? {
         ...health,

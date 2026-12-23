@@ -553,8 +553,9 @@ Degraded, Token rejected, Wrong URL or Sign-in expired.
 
 Under the pill sit the forge's API budgets, drawn as on Insights: one gauge for
 REST and one for GraphQL where the forge reports them, with what is left, when
-it resets and the cost of the last poll. A forge that answers but reports no
-budget says "Not reported."; one that can't be reached draws no gauge. While the
+it resets and the cost of the last poll. A forge that reports no request limit
+says "No limit reported"; one that answers with a limit but no budget says
+"Not reported."; one that can't be reached draws no gauge. While the
 server holds a forge's background refreshes back to keep some budget for you,
 the details say until when. That time can already be past, and then the line is
 not shown. It is never a promise that a refresh comes at that time.

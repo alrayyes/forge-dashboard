@@ -8289,6 +8289,17 @@ components:
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
+        rateLimitKind:
+          type: string
+          x-extensible-enum: [limited, unlimited, unreported]
+          description: |
+            What no entry in `rateLimits` means. `limited`: the forge reported
+            at least one budget. `unlimited`: the forge has no request limit
+            that it reports (stock Forgejo has none), so a client says "No
+            limit reported". `unreported`:
+            the forge has a limit and sent none on the last refresh. A client
+            treats a value it doesn't know as `unreported`. A budget missing
+            from a `limited` forge is not reported either.
         reachable:
           type: boolean
           description: Whether the last refresh attempt against this forge succeeded.

@@ -107,3 +107,40 @@ test('a saved zone that arrives after the first draw redraws the reset time', as
   expect(reset()).not.toBe(before);
   setTimezoneSetting('');
 });
+
+test('a forge with no limit says so, with no bar and a name that says it', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: undefined,
+    rateLimitKind: 'unlimited',
+    chart: true,
+    forge: 'Forgejo',
+  });
+  expect(gauge().textContent).toContain('No limit reported');
+  expect(gauge().textContent).not.toContain('Not reported');
+  expect(gauge().querySelector('.rate-limit-bar')).toBeNull();
+  expect(gauge().getAttribute('aria-label')).toBe(
+    'Forgejo REST: no limit reported',
+  );
+});
+
+test('a forge that has a limit and sent none still says not reported', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: undefined,
+    rateLimitKind: 'unreported',
+  });
+  expect(gauge().textContent).toContain('Not reported.');
+  expect(gauge().textContent).not.toContain('No limit');
+});
+
+test('a budget the forge did report is drawn whatever the kind says', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: budget(4000),
+    rateLimitKind: 'unlimited',
+    now: NOW,
+  });
+  expect(gauge().textContent).not.toContain('No limit');
+  expect(fill()).not.toBeNull();
+});
