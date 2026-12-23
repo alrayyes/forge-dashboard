@@ -20,6 +20,7 @@ test('an issue body is an open issue with nothing related', () => {
     state: 'open',
     references: [],
     closeReasonSupported: false,
+    shippedIn: [],
   });
 });
 
