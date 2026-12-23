@@ -128,6 +128,8 @@ type Deps struct {
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
+	// leaked counts the open leaked secrets the nav counts carry (#8321), set by NewMux.
+	leaked *leakedSecrets
 	// MergesInFlight tracks the merges under way, so auto-merge changes for the
 	// same pull request are refused meanwhile. A click, the background
 	// auto-merge pass and a merge-stack job all mark it, because the composition
@@ -370,6 +372,7 @@ func NewMux(deps Deps) http.Handler {
 	if deps.MergesInFlight == nil {
 		deps.MergesInFlight = &dashboard.MergesInFlight{}
 	}
+	deps.leaked = &leakedSecrets{}
 	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
