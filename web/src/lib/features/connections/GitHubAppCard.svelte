@@ -1027,6 +1027,18 @@
   .app-form {
     margin-top: 12px;
   }
+  /* The optional-permissions note sits between two cards' worth of warnings:
+     the same tight spacing as the warning above it, not the browser's. */
+  #github-app-optional {
+    margin: 0 0 12px;
+  }
+  #github-app-optional ul,
+  #github-app-optional p {
+    margin: 4px 0 0;
+  }
+  #github-app-optional ul {
+    padding-left: 20px;
+  }
   /* A link on a line of its own is a target of its own: at least 24px. */
   .guide-link a {
     display: inline-block;
