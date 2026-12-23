@@ -237,8 +237,6 @@ for (const scheme of ['light', 'dark'] as const) {
 test('All keeps the accent tint when pressed', async ({ page }) => {
   await open(page);
   await pill(page, 'All').click();
-  // The pointer rests on the pill after the click, and a hover tint is #8251's.
-  await page.mouse.move(0, 0);
   const tint = await page.evaluate(() => {
     const probe = document.createElement('i');
     probe.style.color = 'var(--accent-tint)';

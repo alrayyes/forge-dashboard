@@ -179,9 +179,6 @@ describe('hover colours (#8251)', () => {
     expect(css).toMatch(
       /background:\s*color-mix\(in srgb, var\(--accent\) 22%, var\(--surface\)\)/,
     );
-    expect(css).toMatch(
-      /background:\s*color-mix\(in srgb, var\(--accent\) 24%, var\(--surface\)\)/,
-    );
   });
 
   for (const [name, theme] of themes) {
@@ -199,10 +196,6 @@ describe('hover colours (#8251)', () => {
         t('--accent-text'),
         mix(t('--accent'), 22, t('--surface')),
       );
-    });
-
-    test(`the selected filter pill keeps 4.5:1 on its 24% tint in the ${name} theme`, () => {
-      read('All', t('--accent-text'), mix(t('--accent'), 24, t('--surface')));
     });
 
     test(`↻ Update keeps 4.5:1 on its 6% wash in the ${name} theme`, () => {

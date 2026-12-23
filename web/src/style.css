@@ -7551,14 +7551,6 @@ footer a[aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 22%, var(--surface));
   color: var(--accent-text);
 }
-.filter-pill[aria-pressed="true"]:not(
-  [data-pill="behind-base"],
-  .ci-filter-pill,
-  :disabled,
-  [aria-disabled="true"]
-):hover {
-  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
-}
 @media (prefers-reduced-motion: no-preference) {
   .row-action:not(.row-action-toggle, :disabled, [aria-disabled="true"]):hover {
     transition:

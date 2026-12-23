@@ -211,8 +211,6 @@ test('the pressed pill takes the shared accent tint in light', async () => {
   const pill = byTestId('advisory-filter-critical');
   await userEvent.click(pill);
   await expect.element(pill).toHaveAttribute('aria-pressed', 'true');
-  // The pointer rests on the pill after the click; the hover tint is #8251's.
-  await userEvent.unhover(pill);
   const drawn = getComputedStyle(pill);
   const colour = (token: string) => {
     const probe = document.createElement('span');

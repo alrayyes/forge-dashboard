@@ -8,9 +8,9 @@ import { ciPillModel } from './ui/ci-pill-model.js';
 import MergeState from './ui/MergeState.svelte';
 
 // Every filled and outlined control reacts to the pointer (#8251): a filled
-// action moves 18% toward --ink, the bulk buttons take a 22% accent tint, the
-// selected filter pill a 24% one, ↻ Update a 6% wash of its own colour and a
-// CI pill button underlines. Each fades over 120ms and, with reduced motion,
+// action moves 18% toward --ink, the bulk buttons take a 22% accent tint, ↻
+// Update gets a 6% wash of its own colour and a CI pill button underlines. A
+// selected filter pill keeps its state tint. Each fades over 120ms and, with reduced motion,
 // changes at once. Computed styles on the real stylesheet, in both themes.
 
 const FADE = 120;
@@ -145,17 +145,13 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
       }
     });
 
-    test('the selected filter pill deepens its tint to 24%, text unchanged', async () => {
+    test('a selected filter pill keeps its state tint under the pointer', async () => {
       await go(PILLS);
       const p = el('#selected');
-      const textRest = fg(p);
+      const rest = [bg(p), fg(p)];
       await userEvent.hover(p);
       await wait();
-      expect(
-        same(bg(p), 'color-mix(in srgb, var(--accent) 24%, var(--surface))'),
-      ).toBe(true);
-      expect(fg(p)).toBe(textRest);
-      expect(contrast(fg(p), bg(p))).toBeGreaterThanOrEqual(4.5);
+      expect([bg(p), fg(p)]).toEqual(rest);
     });
 
     test('a CI pill button underlines and keeps every colour', async () => {
