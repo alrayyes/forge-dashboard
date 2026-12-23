@@ -1326,21 +1326,13 @@
       flex-direction: column;
       gap: 12px;
     }
-    .mb-search:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
     .mb-search {
       flex: 1 1 220px;
       min-width: 0;
-      min-height: 36px;
       padding: 0 12px;
-      font: inherit;
-      font-size: 0.8125rem;
+      font-family: inherit;
       color: var(--ink);
       background: var(--surface-sunken);
-      border: 1px solid var(--control-border);
-      border-radius: var(--radius);
     }
     /* The clear button (#4144) sits inside the box, so the wrap takes the
        box's place in the bar and the box fills it. */
@@ -1749,9 +1741,6 @@
     @media (max-width: 420px) {
       .mb-wrap {
         padding-top: 16px;
-      }
-      .mb-search {
-        min-height: 44px;
       }
       .mb-bar {
         flex-direction: column;

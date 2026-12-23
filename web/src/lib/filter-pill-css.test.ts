@@ -41,8 +41,8 @@ function mediaBlocks(query: RegExp): string[] {
 const forcedColourBlocks = () => mediaBlocks(/forced-colors:\s*active/);
 
 describe('the shared filter pill', () => {
-  test('is 32px high', () => {
-    expect(rule('.filter-pill')).toMatch(/min-height:\s*32px/);
+  test('is --filter-h high', () => {
+    expect(rule('.filter-pill')).toMatch(/min-height:\s*var\(--filter-h\)/);
   });
 
   test('marks the pressed pill in forced colours from one rule', () => {
@@ -61,7 +61,9 @@ describe('the shared filter pill', () => {
     const phone = mediaBlocks(/\(width\s*<=\s*760px\)/);
     expect(
       phone.some((b) =>
-        /\.filter-pill::after\s*\{[^}]*inset:\s*-7px -1px/.test(b),
+        /\.filter-pill::after\s*\{[^}]*inset:\s*calc\(\(var\(--filter-h\) - var\(--filter-hit\)\) \/ 2 - 1px\) -1px/.test(
+          b,
+        ),
       ),
     ).toBe(true);
     // Outside the phone blocks no rule gives the pill a pseudo-element.
