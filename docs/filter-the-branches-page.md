@@ -43,8 +43,8 @@ sort excluded. It's disabled while nothing is set.
 On a screen 760 pixels wide or narrower, the groups move behind a **Filters**
 button, which reads **Filters (2)** while two are set. It opens the same sheet
 as the pull request pages. A pick applies at once, **Show N results** closes the
-sheet and **Clear all** does what **Clear filters** does. The search box stays on
-the page.
+sheet and its own **Clear filters** does what the one on the page does. The
+search box stays on the page.
 
 ## When nothing matches
 

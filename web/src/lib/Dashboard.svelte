@@ -74,6 +74,7 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
+    ClearFiltersButton,
     createEmptyBoard,
     EmptyResults,
     FilterSheet,
@@ -1028,14 +1029,7 @@
       >
         Filters
       </button>
-      <button
-        type="button"
-        class="clear-filters"
-        id="clear-filters-button"
-        disabled
-      >
-        Clear filters
-      </button>
+      <ClearFiltersButton id="clear-filters-button" disabled />
       <span
         class="sr-only"
         id="result-live"

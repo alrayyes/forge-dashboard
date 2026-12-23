@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import type { Schema } from "./data/api";
   import AuditIcon from "./AuditIcon.svelte";
+  import { ClearFiltersButton } from "#lib/features/filters/index.js";
   import {
     auditGroups,
     auditSubject,
@@ -644,18 +645,14 @@
             {/if}
           </button>
           {#if !isDefault(filters)}
-            <button type="button" class="clear-filters" onclick={clearFilters}>
-              Clear filters
-            </button>
+            <ClearFiltersButton onclick={clearFilters} />
           {/if}
         </div>
       {:else}
         <form class="card filter-card" onsubmit={(e) => e.preventDefault()}>
           {@render controls(filters, true)}
           {#if !isDefault(filters)}
-            <button type="button" class="clear-filters" onclick={clearFilters}>
-              Clear filters
-            </button>
+            <ClearFiltersButton onclick={clearFilters} />
           {/if}
         </form>
       {/if}
@@ -711,13 +708,7 @@
             <div class="pad empty">
               <p>No events match.</p>
               {#if !isDefault(filters)}
-                <button
-                  type="button"
-                  class="clear-filters"
-                  onclick={clearFilters}
-                >
-                  Clear filters
-                </button>
+                <ClearFiltersButton onclick={clearFilters} />
               {/if}
             </div>
           {:else if phone}
@@ -894,9 +885,7 @@
       </form>
     </div>
     <div class="filter-sheet-foot">
-      <button type="button" class="filter-sheet-clear" onclick={resetDraft}>
-        Reset
-      </button>
+      <ClearFiltersButton class="filter-sheet-clear" onclick={resetDraft} />
       <button type="button" class="filter-sheet-show" onclick={showResults}>
         Show results
       </button>
@@ -1313,10 +1302,10 @@
     gap: 0.25rem;
   }
   .range input,
-  .clear-filters {
+  :global(.clear-filters) {
     min-height: var(--tap, 44px);
   }
-  .filter-card .clear-filters {
+  .filter-card :global(.clear-filters) {
     align-self: flex-start;
   }
   .note {

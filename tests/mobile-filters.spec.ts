@@ -182,7 +182,7 @@ for (const size of [
         sheet(page).getByRole('button', { name: /^Show \d+ results?$/ }),
       ).toBeVisible();
       await expect(
-        sheet(page).getByRole('button', { name: 'Clear all' }),
+        sheet(page).getByRole('button', { name: 'Clear filters' }),
       ).toBeVisible();
 
       await page.keyboard.press('Escape');
@@ -230,11 +230,11 @@ for (const size of [
       await expect(chip).toHaveCount(0);
     });
 
-    test('Clear all resets the filters and leaves the sheet open on the full list (#4076)', async ({
+    test('Clear filters resets the filters and leaves the sheet open on the full list (#4076)', async ({
       page,
     }) => {
       await filtersButton(page).click();
-      const clear = sheet(page).getByRole('button', { name: 'Clear all' });
+      const clear = sheet(page).getByRole('button', { name: 'Clear filters' });
       // Nothing is set yet, so there is nothing to clear.
       await expect(clear).toBeDisabled();
 
@@ -259,7 +259,7 @@ for (const size of [
       await expect(count).toHaveAttribute('role', 'status');
       await togglePicks(page, 'repo', 'forgejo:homelab/three');
       await expect(count).toHaveText('2 results');
-      await sheet(page).getByRole('button', { name: 'Clear all' }).click();
+      await sheet(page).getByRole('button', { name: 'Clear filters' }).click();
       await expect(count).toHaveText('5 results');
     });
 
@@ -298,12 +298,12 @@ for (const size of [
       ).toBe(0);
     });
 
-    test('has no axe violations after Clear all with the sheet open (#4076)', async ({
+    test('has no axe violations after Clear filters with the sheet open (#4076)', async ({
       page,
     }) => {
       await filtersButton(page).click();
       await togglePicks(page, 'repo', 'forgejo:homelab/three');
-      await sheet(page).getByRole('button', { name: 'Clear all' }).click();
+      await sheet(page).getByRole('button', { name: 'Clear filters' }).click();
       await expect(
         sheet(page).getByRole('button', { name: 'Show 5 results' }),
       ).toBeVisible();

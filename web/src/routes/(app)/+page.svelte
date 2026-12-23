@@ -59,6 +59,7 @@
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
+    ClearFiltersButton,
     createFilterSheet,
     DateFilters,
     EmptyResults,
@@ -1283,7 +1284,7 @@
       align-items: center;
       min-width: 0;
     }
-    .mb-controls .clear-filters {
+    .mb-controls :global(.clear-filters) {
       margin-left: auto;
     }
     .mb-pagination {
@@ -2096,15 +2097,11 @@
               </svg>
             </button>
           </span>
-          <button
-            type="button"
-            class="clear-filters"
+          <ClearFiltersButton
             id="clear-filters-button"
             disabled={!isFiltered(filter) && !onlyPolling}
             onclick={clearFilters}
-          >
-            Clear filters
-          </button>
+          />
         </div>
         <span
           class="sr-only"

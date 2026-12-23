@@ -5668,7 +5668,7 @@ button.pipeline-check-link:disabled {
   .filter-sheet .drafts-toggle {
     min-height: 44px;
   }
-  /* "Clear all" lives in the footer on a phone. */
+  /* "Clear filters" lives in the footer on a phone. */
   .filter-sheet .clear-filters {
     display: none;
   }
