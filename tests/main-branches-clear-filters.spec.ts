@@ -158,7 +158,7 @@ test('pressing it returns every group to its default and keeps focus in the bar'
   for (const name of ['Status', 'Forge']) {
     await expect(
       page.getByRole('radiogroup', { name }).locator('[aria-checked="true"]'),
-    ).toHaveText(/^All\s*3$/);
+    ).toHaveText(/^All\s*$/);
   }
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(page.getByTestId('main-branch-row')).toHaveCount(3);

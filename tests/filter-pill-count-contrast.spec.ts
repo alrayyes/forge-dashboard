@@ -144,6 +144,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(
         page.locator('#filter-controls .filter-pill').first(),
       ).toBeVisible();
+      // All has no count (#8337), so press one that does.
+      await page
+        .locator('#filter-controls')
+        .getByRole('button', { name: /^Failing/ })
+        .click();
 
       await expect
         .poll(async () => {

@@ -125,7 +125,6 @@ test.describe('the Branches nav pill matches the page chips (#2579)', () => {
     await open(page);
 
     for (const [name, kind] of [
-      ['All', 'total'],
       ['Failing', 'failed'],
       ['Running', 'running'],
       ['Passing', 'passed'],

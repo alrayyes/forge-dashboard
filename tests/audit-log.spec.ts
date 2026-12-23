@@ -935,11 +935,11 @@ test.describe('the filters narrow each other (#7610)', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const asked = await serve(page, [forgeCall(1)], [], counts);
     await page.goto('/audit-log.html');
-    await expect(pick(page, 'Outcome', 'Any')).toContainText('40');
-    await pick(page, 'Outcome', 'Warnings and errors').click();
     await expect(pick(page, 'Outcome', 'Warnings and errors')).toContainText(
       '10',
     );
+    await expect(pick(page, 'Outcome', 'Any')).toHaveText(/^Any$/);
+    await pick(page, 'Outcome', 'Warnings and errors').click();
     const none = pick(page, 'Event', 'Close and reopen');
     await expect(none).toHaveAttribute('data-no-match', 'true');
     await expect(none).toHaveAttribute(

@@ -365,7 +365,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     // Each group counts what the other one keeps (#5540): status All is
     // Forgejo's two rows, forge All the two failing ones.
     await pill(page, /^All$/).first().click();
-    await pill(page, /^All$/).click();
+    await pill(page, /^All$/).nth(1).click();
     await page.getByRole('searchbox', { name: /search/i }).fill('billing');
     await expect(rows(page)).toHaveCount(1);
     // The search reaches the server 500 ms after the last key. A reload before
