@@ -265,8 +265,12 @@ a test passes in.
           </p>
         {:else if view === "failed" && browserError}
           <p class="status error" role="alert">
-            Your browser couldn’t register this device for notifications. Try
-            the switch again, or open the board in another browser.
+            Your browser couldn’t register this device with its push service.
+            Try the switch again.
+          </p>
+          <p class="field-hint">
+            Chromium browsers need Google’s push service, which isn’t available
+            without Google Play services. Firefox on Android uses its own.
           </p>
           <p class="field-hint">Error: {browserError}</p>
         {:else if view === "failed"}

@@ -213,6 +213,9 @@ test('a browser that cannot register the device says so, not that the server fai
   );
 
   expect(text()).toContain('NotAllowedError');
+  expect(text()).toContain('push service');
+  expect(text()).toContain('Google Play services');
+  expect(text()).toContain('Firefox on Android');
   expect(text()).not.toContain('The server didn’t save this device');
   expect(master().getAttribute('aria-checked')).toBe('false');
   await clean();
