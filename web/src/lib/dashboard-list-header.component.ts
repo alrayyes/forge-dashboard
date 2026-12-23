@@ -230,6 +230,30 @@ for (const [count, link] of [
   });
 }
 
+// Above 0 the Issues "N hidden" is a dashed button like the one on Pull requests:
+// a 44px target on a phone, the 30px control above it (#5896, criterion 8).
+for (const [width, min] of [
+  [390, 44],
+  [1280, 30],
+] as const) {
+  test(`issues at ${width}px: the "N hidden" link is ${min}px tall or more`, async () => {
+    await mount('issues', width, 2);
+    await expect
+      .poll(() => find('#issue-hidden-count a')?.textContent?.trim(), {
+        timeout: 5000,
+      })
+      .toBe('2 hidden');
+    const link = find('#issue-hidden-count a');
+    const box = link.getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(min);
+    if (width > 760) expect(box.height).toBeLessThan(44);
+    expect(getComputedStyle(link).borderTopStyle).toBe('dashed');
+    expect(
+      (await axe.run(find('section.board .board-head'))).violations,
+    ).toEqual([]);
+  });
+}
+
 test('issues: nothing is drawn for hidden issues until the settings are known', async () => {
   holdRead = true;
   await page.viewport(1280, 900);
