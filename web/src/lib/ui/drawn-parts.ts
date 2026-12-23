@@ -3,6 +3,7 @@
 // away with innerHTML or replaceWith would stay in memory.
 
 import { type ComponentProps, mount, tick, unmount } from 'svelte';
+import type { ShippedModel } from '../shipped-in.js';
 import AttrChips from './AttrChips.svelte';
 import type { AttrChipModel } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
@@ -10,6 +11,7 @@ import { listenCiPill } from './ci-pill-listen.js';
 import MergeState from './MergeState.svelte';
 import MilestoneChip from './MilestoneChip.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
+import ShippedPill from './ShippedPill.svelte';
 import StatusBlock from './StatusBlock.svelte';
 
 export function createDrawnParts() {
@@ -59,6 +61,14 @@ export function createDrawnParts() {
       props: ComponentProps<typeof MilestoneChip>,
     ) {
       keep(host, mount(MilestoneChip, { target: host, props }));
+    },
+    /** Draws every release that shipped the item at the end of `host`. */
+    drawShipped(host: HTMLElement, model: ShippedModel | null) {
+      if (!model) return;
+      keep(
+        host,
+        mount(ShippedPill, { target: host, props: { model, all: true } }),
+      );
     },
     /** Draws a CI pill at the end of `host`. The props are plain values: a
      * row's pill stays as it was drawn until the board draws the row again. */
@@ -123,6 +133,7 @@ export function createHeaderParts() {
       name: string,
       chips: AttrChipModel[],
       milestone?: ComponentProps<typeof MilestoneChip> | null,
+      shipped?: ShippedModel | null,
     ) {
       const cluster = document.createElement('div');
       cluster.className = 'attr-cluster';
@@ -130,7 +141,12 @@ export function createHeaderParts() {
       cluster.setAttribute('aria-label', name);
       header.drawChips(cluster, chips);
       if (milestone) header.drawMilestone(cluster, milestone);
+      header.drawShipped(cluster, shipped ?? null);
       return cluster;
+    },
+    drawShipped(host: HTMLElement, model: ShippedModel | null) {
+      parts.drawShipped(host, model);
+      pruneAfterAdoption();
     },
     drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
       parts.drawCi(host, props);

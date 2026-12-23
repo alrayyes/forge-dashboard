@@ -1,0 +1,22 @@
+# Read the shipped-in pill
+
+A pill reading **Shipped in v1.4.0** on an issue or pull request row, and in its
+pop-up, says which release carried it. Press it to open that release on the
+forge.
+
+- The dashboard reads each release's notes. A release that names the issue or
+  pull request, as a link or as `#12` or `owner/repo#12`, counts as
+  shipping it. See [How references and mentions are
+read](how-references-and-mentions-are-read.md).
+- An item no release names shows no pill, and no gap where one would be.
+- If several releases name it, such as a fix backported to an older line, the
+  row shows the earliest and counts the rest: **+2**. Hover the pill to read
+  their versions. The pop-up shows one pill for each release.
+- A tag with no leading letter, such as `2.0.0`, reads as **v2.0.0**.
+
+## What it needs
+
+Releases come from the webhook of either forge, so the pill fills in as
+releases arrive. A release published before the webhook was set up shows after
+its next refresh. The pill follows the page's next refresh, not a live update:
+a release published a moment ago may take until then to appear.

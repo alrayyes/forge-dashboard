@@ -11,6 +11,8 @@
   import { blockedByLabel } from "#lib/blocked-by.js";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
+  import ShippedPill from "#lib/ui/ShippedPill.svelte";
+  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import { dueChip } from "./due-date.js";
@@ -53,6 +55,7 @@
       Waiting & {
         /** The issue's due date, a calendar date. */
         dueOn?: string;
+        shippedIn?: readonly ShippedRelease[];
         subIssues?: { done: number; total: number };
         blockedBy?: Schema<"BlockedBy">;
         milestone?:
@@ -129,7 +132,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked pull ${count === 1 ? 'request' : 'requests'}, opens the related list`}
-      /></div><div class="row-meta"><AuthorAndTimes
+      /><ShippedPill model={shippedModel(item.shippedIn)} /></div><div class="row-meta"><AuthorAndTimes
       {item}
       {fields}
       {ago}
