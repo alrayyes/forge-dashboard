@@ -188,7 +188,7 @@ values.
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
-  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /><CiTally tally={ci.model.tally} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
+  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /><CiTally tally={ci.model.tally} onopen={ci.onopen} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
       class="approve-link"
       href={approve.href}
       target="_blank"

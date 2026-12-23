@@ -2105,7 +2105,10 @@
                       wire={(el) => intentOn(el, checkWarmer, () => rowKey(b))}
                     />
                   </span>
-                  <CiTally tally={model.tally} />
+                  <CiTally
+                    tally={model.tally}
+                    onopen={(button) => openPipeline(b, button)}
+                  />
                 {:else}
                   <AttrChip
                     name="mb-nopipe"
