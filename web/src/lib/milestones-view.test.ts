@@ -73,6 +73,17 @@ describe('filtering', () => {
     expect(nums({ due: 'overdue', state: 'all' })).toEqual([1]);
   });
 
+  test('a milestone due today is not overdue, but is in the next 14 days', () => {
+    const today = [ms({ number: 7, dueOn: TODAY })];
+    const hits = (due: 'overdue' | 'soon') =>
+      filterMilestones(today, { ...defaultFilters(), due }, TODAY).length;
+    expect(hits('overdue')).toBe(0);
+    expect(hits('soon')).toBe(1);
+    const counts = countsFor(today, defaultFilters(), TODAY);
+    expect(counts.due.overdue).toBe(0);
+    expect(counts.due.soon).toBe(1);
+  });
+
   test('next 14 days reaches today and the 14th day after it', () => {
     expect(nums({ due: 'soon' })).toEqual([2]);
     const edge = [
@@ -217,6 +228,7 @@ describe('what a row says', () => {
       'done',
     );
     expect(edgeOf(ms({ dueOn: '2026-12-26' }), TODAY)).toBe('open');
+    expect(edgeOf(ms({ dueOn: TODAY }), TODAY)).toBe('open');
     expect(
       edgeOf(ms({ state: 'closed', openCount: 2, dueOn: '2026-12-15' }), TODAY),
     ).toBe('closed');
