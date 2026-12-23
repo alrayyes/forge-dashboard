@@ -124,7 +124,7 @@ test.describe('a pull request row opens its dialog', () => {
     await titleButton(page).click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).locator('strong')).toHaveText('description');
-    const link = dialog(page).locator('a.ref-link');
+    const link = dialog(page).locator('a.open-on-forge');
     await expect(link).toHaveAttribute('href', 'https://example.com/42');
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');

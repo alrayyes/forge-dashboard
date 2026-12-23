@@ -5,6 +5,7 @@ import {
   differentAppConfirmation,
   differentSavedAppConfirmation,
   missingPermissionLines,
+  optionalPermissionLines,
   viewOf as parse,
   readGitHubApp,
   recheckNotice,
@@ -570,6 +571,35 @@ describe('missing permissions', () => {
         perm({ name: 'vulnerability_alerts', optional: true }),
       ]),
     ).toEqual([]);
+  });
+
+  test('optional ones the app lacks are listed apart, with what they unlock', () => {
+    const optional = (missing: unknown) => {
+      const app = viewOf(
+        status({ app: { ...savedApp, missingPermissions: missing } }),
+      ).app;
+      return app ? optionalPermissionLines(app) : null;
+    };
+    expect(
+      optional([
+        perm({}),
+        perm({
+          name: 'secret_scanning_alerts',
+          optional: true,
+          granted: 'none',
+        }),
+        perm({ name: 'security_events', optional: true, granted: 'none' }),
+        perm({ name: 'deployments', optional: true, granted: 'read' }),
+        perm({ name: 'workflows', optional: true, granted: 'none' }),
+      ]),
+    ).toEqual([
+      'Secret scanning alerts: leaked secrets',
+      'Security events: code scanning alerts',
+      'Deployments: failed deployments',
+      'Workflows',
+    ]);
+    expect(optional([perm({})])).toEqual([]);
+    expect(optional(null)).toEqual([]);
   });
 
   test('an entry this page cannot read is skipped, not guessed', () => {

@@ -155,6 +155,16 @@ const TONE_CLASSES: string[] = ['slate', 'orange'];
 // badge is drawn from a read, and one drawn before it is neutral.
 const BADGE_TONES: Record<string, string> = {};
 
+// Whether each forge counts requests, as the server last said
+// (capabilities.rateLimitKind). Nothing is seeded.
+const RATE_LIMIT_KINDS: Record<string, string> = {};
+
+// What the forge says about its request limit: "limited", "unlimited",
+// "unreported", or undefined for one nobody described.
+export function rateLimitKindOf(forge: string): string | undefined {
+  return ownOf(RATE_LIMIT_KINDS, forge);
+}
+
 // Where to link a forge's own status report, or '' when it has none.
 export function statusPageUrlOf(forge: string): string {
   return ownOf(STATUS_PAGES, forge) ?? '';
@@ -166,6 +176,8 @@ function learnCapabilities(forge: string, c: Partial<ForgeCapabilities>) {
   if (typeof c.badgeTone === 'string') setOwn(BADGE_TONES, forge, c.badgeTone);
   if (typeof c.statusPageUrl === 'string')
     setOwn(STATUS_PAGES, forge, c.statusPageUrl);
+  if (typeof c.rateLimitKind === 'string')
+    setOwn(RATE_LIMIT_KINDS, forge, c.rateLimitKind);
   if ('autoMergeManager' in c)
     setOwn(
       AUTO_MERGE_MANAGERS,
@@ -206,4 +218,5 @@ export function resetForgeCapabilities() {
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];
   for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
+  for (const k of Object.keys(RATE_LIMIT_KINDS)) delete RATE_LIMIT_KINDS[k];
 }

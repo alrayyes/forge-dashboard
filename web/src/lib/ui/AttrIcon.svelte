@@ -1,17 +1,36 @@
 <!--
 @component
-The small outline icon of an attribute chip, or of a count on a row. Decorative: the words beside it
-say what it means.
+The small outline icon of an attribute chip, or of a count on a row, and of an
+item in the issue state menu, which draws it larger. Decorative: the words
+beside it say what it means.
 -->
 <script lang="ts">
   import type { AttrIconName } from "./attr-chip-model.js";
 
-  let { name }: { name: AttrIconName } = $props();
+  // Pixels on a side. Unset keeps the chip size from the stylesheet.
+  let { name, size }: { name: AttrIconName; size?: number } = $props();
 </script>
 
 <!-- No whitespace between the nodes. -->
-<svg viewBox="0 0 16 16" class="attr-icon" aria-hidden="true" focusable="false">
-  {#if name === "star"}<path
+<svg
+  viewBox="0 0 16 16"
+  class="attr-icon"
+  style:width={size ? `${size}px` : undefined}
+  style:height={size ? `${size}px` : undefined}
+  aria-hidden="true"
+  focusable="false"
+>
+  {#if name === "check-circle"}<circle cx="8" cy="8" r="6.25" /><path
+      d="m5.5 8 1.8 1.8 3.5-3.5"
+    />{:else if name === "not-planned"}<circle cx="8" cy="8" r="6.25" /><path
+      d="M3.6 12.4l8.8-8.8"
+    />{:else if name === "comment"}<path
+      d="M2.5 3h11v7.5H7.2L4.5 13v-2.5H2.5z"
+    />{:else if name === "reopen"}<circle cx="8" cy="8" r="6.25" /><circle
+      cx="8"
+      cy="8"
+      r="1"
+    />{:else if name === "star"}<path
       d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"
     />{:else if name === "person"}<circle cx="8" cy="5" r="2.75" /><path
       d="M2.8 14c.4-2.8 2.5-4.2 5.2-4.2s4.8 1.4 5.2 4.2"
@@ -47,8 +66,16 @@ say what it means.
       width="11"
       height="10"
       rx="2"
+    /><path d="M2.5 7h11M5.5 2v3M10.5 2v3" />{:else if name === "branch"}<circle
+      cx="4.5"
+      cy="3.5"
+      r="1.5"
+    /><circle cx="4.5" cy="12.5" r="1.5" /><circle
+      cx="11.5"
+      cy="5"
+      r="1.5"
     /><path
-      d="M2.5 7h11M5.5 2v3M10.5 2v3"
+      d="M4.5 5v6M11.5 6.5c0 2.2-1.6 3-4 3H4.5"
     />{:else if name === "no-pipeline"}<circle
       cx="8"
       cy="8"

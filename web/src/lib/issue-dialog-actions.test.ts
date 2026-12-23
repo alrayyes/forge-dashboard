@@ -247,6 +247,31 @@ describe('an issue the board does not list', () => {
     expect(menu()).toEqual(['Close issue', 'Close with a comment']);
   });
 
+  test('each close item carries its icon, and Reopen the open circle', () => {
+    const actions = setup();
+    actions.open(unread);
+    actions.forgeState(false);
+    const icons = () =>
+      Object.fromEntries(
+        chrome.stateMenu?.items.map((i) => [i.label, i.icon]) ?? [],
+      );
+
+    expect(icons()).toEqual({
+      'Close issue': 'check-circle',
+      'Close with a comment': 'comment',
+    });
+
+    actions.closeReasons(true);
+    expect(icons()).toEqual({
+      'Close as completed': 'check-circle',
+      'Close as not planned': 'not-planned',
+      'Close with a comment': 'comment',
+    });
+
+    actions.forgeState(true);
+    expect(icons()).toEqual({ 'Reopen issue': 'reopen' });
+  });
+
   test('a read saying it is closed adds Reopen', () => {
     const actions = setup();
     actions.open(unread);

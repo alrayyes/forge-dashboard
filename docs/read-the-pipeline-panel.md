@@ -6,10 +6,10 @@ on the forge. It is read fresh each time you open it, and may first show the
 checks the forge already reported, marked "Still loading the full list".
 
 Under the title sits the same pill the row shows, with its done-over-total
-count, and "Updates live". The pill isn't a button there.
-It follows the checks as they change. "Updates live" goes away while updates
-are paused, and after a refresh that failed, because the checks on screen may
-then be old. A note says why in its place.
+count, and a **Live** pill. Neither is a button. The list follows the checks as
+they change. The Live pill goes away while updates are paused, and after a
+refresh that failed, because the checks on screen may then be old. A note says
+why in its place.
 
 Closing the panel keeps the row on the word it showed, such as **Queued** after
 a rerun, for a minute or until newer checks arrive.

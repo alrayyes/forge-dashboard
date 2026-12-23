@@ -1,7 +1,9 @@
 # Read the package pill
 
 A small pill beside a repo's release tag names a kind of package published for
-that version: npm, container and so on. Press it to open the package.
+that version: npm, container and so on. Each kind has the registry's logo
+beside its name, such as the Docker whale for container. A kind with no logo
+shows a small box. Press the pill to open the package.
 
 - A release with no package shows no pill.
 - After two kinds, the rest are counted as **+2** and so on.

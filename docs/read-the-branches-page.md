@@ -22,8 +22,8 @@ Failing jobs show as chips that open the pipeline.
   them reads **Waiting for approval**. The pipeline panel links to GitHub's
   approve button. See [When a run is held or doesn't
 start](when-a-run-is-held-or-doesnt-start.md).
-- A repo with a published release shows its tag beside the forge badge. Press it
-  for the notes and a link to the release. Drafts and pre-releases don't count.
+- A repo with a published release shows its tag as a pill. Press it for the
+  notes and a release link. Drafts and pre-releases don't count.
 - A GitHub repo with unreleased work gets an **Unreleased** line.
 - A **Deployed** line: [what it shows](read-the-deployed-line.md).
 - A public repo's row ends with its star and fork counts. Zeros and phones

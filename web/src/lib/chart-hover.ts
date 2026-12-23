@@ -49,6 +49,24 @@ export function leftShareLabel(remaining: number, limit: number): string {
   return `${Math.min(100, percentOf(remaining, limit))}% left`;
 }
 
+// Which of `rows` equal slots a pointer at `x` is over, for a drawing of the
+// chart that has no rows of its own (the Backlog line); -1 with none.
+export function slotAt({
+  x,
+  left,
+  width,
+  rows,
+}: {
+  x: number;
+  left: number;
+  width: number;
+  rows: number;
+}): number {
+  if (width <= 0 || rows <= 0) return -1;
+  const slot = Math.floor(((x - left) / width) * rows);
+  return Math.min(rows - 1, Math.max(0, slot));
+}
+
 const STEPS: Record<string, number> = {
   ArrowDown: 1,
   ArrowRight: 1,
@@ -57,10 +75,13 @@ const STEPS: Record<string, number> = {
 };
 
 // `onShow` hears each change of the shown row, or null when none is, for a
-// chart whose figures follow its rows (Backlog).
+// chart whose figures follow its rows (Backlog). `mirror` is a drawing of the
+// same rows in equal slots, such as the Backlog line: pointing at it or
+// touching it picks the row under that slot, with the same effect.
 export function chartHover(
   chart: HTMLElement,
   onShow?: (row: HTMLElement | null) => void,
+  mirror?: HTMLElement | null,
 ): () => void {
   const rows = [...chart.querySelectorAll<HTMLElement>('[data-chart-row]')];
   // The pointer's row wins over the keyboard's while it is there.
@@ -124,17 +145,41 @@ export function chartHover(
   };
   listen(chart, 'pointerover', point);
   listen(chart, 'pointerdown', point);
+  const pointMirror = (event: PointerEvent) => {
+    if (!mirror) return;
+    const box = mirror.getBoundingClientRect();
+    const at = slotAt({
+      x: event.clientX,
+      left: box.left,
+      width: box.width,
+      rows: rows.length,
+    });
+    if (at < 0 || rows[at] === pointed) return;
+    dismissed = null;
+    pointed = rows[at];
+    draw();
+  };
   // A finger leaves as it lifts, so only a mouse's or a pen's leaving counts.
-  listen(chart, 'pointerleave', (event) => {
+  const leave = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     dismissed = null;
     pointed = null;
     // A click focuses its row; only a keyboard's focus outlasts the pointer.
     if (focused && !focused.matches(':focus-visible')) focused = null;
     draw();
-  });
+  };
+  listen(chart, 'pointerleave', leave);
+  if (mirror) {
+    for (const type of ['pointerover', 'pointermove', 'pointerdown'] as const)
+      listen(mirror, type, pointMirror);
+    listen(mirror, 'pointerleave', leave);
+  }
   listen(document, 'pointerdown', (event) => {
-    if (chart.contains(event.target as Node)) return;
+    if (
+      chart.contains(event.target as Node) ||
+      mirror?.contains(event.target as Node)
+    )
+      return;
     pointed = null;
     focused = null;
     draw();
@@ -185,18 +230,21 @@ export function chartHover(
     }
 
   // A label a finger opened closes by itself (touch-tip.ts, #8308).
-  const stopTouch = touchTip(chart, {
+  const closeTouch = {
     show() {},
     hide() {
       pointed = null;
       focused = null;
       draw();
     },
-  });
+  };
+  const stopTouch = touchTip(chart, closeTouch);
+  const stopMirrorTouch = mirror ? touchTip(mirror, closeTouch) : () => {};
 
   if (rows[0]) tabStop(rows[0]);
   return () => {
     stopTouch();
+    stopMirrorTouch();
     listening.abort();
     resized.disconnect();
   };

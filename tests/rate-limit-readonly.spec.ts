@@ -163,6 +163,18 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize(size);
         await page.emulateMedia({ colorScheme: scheme });
+        // A gauge row eases its background over 120ms (#7422); axe would read
+        // a colour part-way between the two schemes.
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) =>
+                Number.isFinite(a.effect?.getComputedTiming().endTime),
+              )
+              .map((a) => a.finished.catch(() => {})),
+          ),
+        );
         const found = await new AxeBuilder({ page })
           .include('.live-details')
           .withTags(AXE_TAGS)
@@ -302,12 +314,12 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       fj.getByRole('button', { name: 'Merge', exact: true }),
     ).toBeEnabled();
     const banner = await openForgeStatus(page);
-    await expect(banner.getByRole('group', { name: 'GitHub' })).toContainText(
-      'Budget spent',
-    );
-    await expect(banner.getByRole('group', { name: 'Forgejo' })).toContainText(
-      'Answering',
-    );
+    await expect(
+      banner.getByRole('group', { name: 'GitHub', exact: true }),
+    ).toContainText('Budget spent');
+    await expect(
+      banner.getByRole('group', { name: 'Forgejo', exact: true }),
+    ).toContainText('Answering');
   });
 
   test('only the GraphQL budget spent: Merge stays, auto-merge goes, and the status names it', async ({

@@ -104,17 +104,21 @@ const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
 
 test.describe('references open the dialog (#3744)', () => {
-  test('the reference in the dialog header is the one link to the forge', async ({
+  test('the dialog header has one "Open on GitHub" button and no other link to the forge', async ({
     page,
   }) => {
     await open(page);
-    // The header's reference is the one way to the forge (#7277).
-    const reference = prDialog(page).locator('a.ref-link');
-    await expect(reference).toContainText('#42');
-    await expect(reference).toHaveAttribute('href', pullRequest.url);
-    await expect(
-      prDialog(page).getByRole('link', { name: /^Open on GitHub/ }),
-    ).toHaveCount(0);
+    // The header's "Open on GitHub" button is the one way to the forge
+    // (#8250); the reference beside it is plain text.
+    const openButton = prDialog(page).getByRole('link', {
+      name: /^Open on GitHub/,
+    });
+    await expect(openButton).toHaveCount(1);
+    await expect(openButton).toHaveAttribute('href', pullRequest.url);
+    await expect(prDialog(page).locator('.details-reference')).toContainText(
+      '#42',
+    );
+    await expect(prDialog(page).locator('.details-reference a')).toHaveCount(0);
   });
 
   test("a #N for a tracked repository swaps in that item's dialog, with no navigation", async ({

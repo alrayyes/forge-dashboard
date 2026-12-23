@@ -64,6 +64,32 @@ test('a budget the forge did not report says so', async () => {
   expect(document.querySelector('.rate-limit-bar')).toBeNull();
 });
 
+test('a forge with no limit says so, with no bar', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: undefined,
+    limitKind: 'unlimited',
+    forge: 'Forgejo',
+    chart: true,
+  });
+  expect(gauge().querySelector('.rate-limit-note')?.textContent).toBe(
+    'No limit.',
+  );
+  expect(gauge().getAttribute('aria-label')).toBe('Forgejo REST: no limit');
+  expect(document.querySelector('.rate-limit-bar')).toBeNull();
+});
+
+test('a limited forge that sent no budget still says not reported', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: undefined,
+    limitKind: 'limited',
+  });
+  expect(gauge().querySelector('.rate-limit-note')?.textContent).toBe(
+    'Not reported.',
+  );
+});
+
 test('a known poll cost is shown, an unknown one is left out', async () => {
   await render(RateLimitGauge, {
     kind: 'GraphQL',

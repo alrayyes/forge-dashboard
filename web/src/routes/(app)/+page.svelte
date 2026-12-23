@@ -175,6 +175,7 @@
     type PublishedPackage,
   } from "#lib/main-branch-packages.js";
   import PackagePill from "#lib/ui/PackagePill.svelte";
+  import RefChip from "#lib/ui/RefChip.svelte";
   import {
     answerAccessChange,
     createAccessChanges,
@@ -1435,7 +1436,6 @@
         inset: -6px 0 -20px;
       }
     }
-    .mb-release,
     .mb-advisory {
       position: relative;
     }
@@ -1450,41 +1450,6 @@
       background: var(--neutral-bg);
       color: var(--ink-2);
       white-space: nowrap;
-    }
-    /* The latest release is a button that opens its dialog, underlined like
-       the repo link beside it, and 44px tall on a phone. A long tag is cut to
-       one line; the title has it whole. */
-    .mb-release {
-      appearance: none;
-      background: none;
-      border: 0;
-      padding: 0;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-height: 24px;
-      min-width: 0;
-      max-width: 100%;
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--ink);
-      text-decoration: underline;
-    }
-    .mb-release-tag {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .mb-release .attr-icon {
-      flex: none;
-    }
-    @media (width <= 760px) {
-      .mb-release {
-        min-height: 44px;
-      }
     }
     /* Open dependency advisories: the word carries the severity, the tint
        echoes it. 44px tall on a phone when it is a link. */
@@ -1568,10 +1533,6 @@
       flex: none;
       font-weight: 600;
     }
-    .mb-unreleased-tag {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.75rem;
-    }
     /* A target of 24px without making the line taller (WCAG 2.5.8). */
     .mb-unreleased-release {
       position: relative;
@@ -1594,10 +1555,6 @@
       display: flex;
       flex-wrap: wrap;
       gap: 2px 16px;
-    }
-    .mb-deployed-version {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.75rem;
     }
     /* A failure is told by its icon and its word, not by the colour alone. */
     .mb-deployed-entry.failed {
@@ -1640,8 +1597,7 @@
         display: none;
       }
     }
-    .mb-sha,
-    .mb-branch {
+    .mb-sha {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
       font-size: 0.75rem;
@@ -2223,20 +2179,16 @@
                     {@const release = b.latestRelease}
                     <!-- A native button, as the CI pill is: it opens the
                       release dialog, which carries the link to the forge. -->
-                    <button
-                      type="button"
-                      class="mb-release"
+                    <RefChip
+                      icon="tag"
+                      text={release.tag}
                       id={releaseTriggerId(b)}
-                      data-testid="main-branch-release"
+                      testid="main-branch-release"
                       title={release.tag}
-                      aria-haspopup="dialog"
-                      aria-label="Latest release {release.tag}, open details"
+                      haspopup
+                      label="Latest release {release.tag}, open details"
                       onclick={() => openRelease(b)}
-                    >
-                      <AttrIcon name="tag" /><span class="mb-release-tag">
-                        {release.tag}
-                      </span>
-                    </button>
+                    />
                     <PackagePill packages={packagePills(b, packages)} />
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
@@ -2345,9 +2297,11 @@
                   {/if}
                 </div>
                 <p class="mb-meta">
-                  {#if b.branch}<span class="mb-branch">
-                      {b.branch}
-                    </span>{" "}{/if}
+                  {#if b.branch}<RefChip
+                      icon="branch"
+                      prefix="Branch"
+                      text={b.branch}
+                    />{" "}{/if}
                   {#if b.commit}<span class="mb-sha">
                       <CommitHash
                         short={b.commit.sha}
@@ -2445,9 +2399,7 @@
       <span class="mb-unreleased-label">Unreleased</span>
       <span>
         {unreleased.count}
-        <span class="mb-unreleased-tag">
-          {unreleased.tag}
-        </span>{#if unreleased.oldest}, <ActivityDate
+        <RefChip icon="tag" text={unreleased.tag} />{#if unreleased.oldest}, <ActivityDate
             word="oldest"
             iso={unreleased.oldest.iso}
             age={unreleased.oldest.age}
@@ -2489,12 +2441,18 @@
                 />
               </svg>{/if}
             {entry.environment}
-            <span class="mb-deployed-version">{entry.version}</span>
+            <RefChip
+              icon={entry.tagged ? "tag" : undefined}
+              text={entry.version}
+            />
             {#if entry.failed}failed{/if}
             {#if entry.iso && entry.age}<time datetime={entry.iso}>
                 {entry.age}
               </time>{/if}{#if entry.failed && entry.stillOn}, still on
-              <span class="mb-deployed-version">{entry.stillOn}</span>{/if}
+              <RefChip
+                icon={entry.stillOnTagged ? "tag" : undefined}
+                text={entry.stillOn}
+              />{/if}
             {#if entry.url}<a
                 class="mb-deployed-run"
                 href={entry.url}

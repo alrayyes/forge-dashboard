@@ -978,6 +978,60 @@ test('Backlog is one named tab stop with arrows and Escape', async () => {
   expect(getComputedStyle(chart).outlineStyle).toBe('solid');
 });
 
+// ---- Backlog line chart shares the columns' hover (#7422) ----
+
+const linePlot = () =>
+  document.querySelector('#backlog-line .bl-plot') as HTMLElement;
+// A pointer event over the line chart, over the middle of day `i`'s slot.
+const overLine = (type: string, i: number, pointerType = 'mouse') => {
+  const box = linePlot().getBoundingClientRect();
+  linePlot().dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerType,
+      clientX: box.left + ((i + 0.5) / 30) * box.width,
+      clientY: box.top + box.height / 2,
+    }),
+  );
+};
+
+test('pointing at the Open issues line shows that day like its column does', async () => {
+  await openDays();
+  expect(dayLine()).toContain('2 closed');
+
+  overLine('pointerover', 3);
+
+  await expect.poll(dayLine).toContain('0 closed');
+  expect(shownDay()).toEqual([dayCol(3).dataset.day]);
+  expect(dayCol(3).hasAttribute('data-active')).toBe(true);
+  await expect.poll(() => closedBarOpacity(29)).toBe('0.4');
+
+  overLine('pointermove', 7);
+  await expect.poll(() => shownDay()).toEqual([dayCol(7).dataset.day]);
+
+  linePlot().dispatchEvent(
+    new PointerEvent('pointerleave', { pointerType: 'mouse' }),
+  );
+  await expect.poll(dayLine).toContain('2 closed');
+  expect(shownDay()).toEqual([dayCol(29).dataset.day]);
+  await expect.poll(() => closedBarOpacity(29)).toBe('1');
+});
+
+test('a tap on the Open issues line shows a day and goes by itself', async () => {
+  await openDays(390);
+  overLine('pointerover', 5, 'touch');
+  overLine('pointerdown', 5, 'touch');
+  overLine('pointerup', 5, 'touch');
+  await expect.poll(() => shownDay()).toEqual([dayCol(5).dataset.day]);
+
+  document
+    .querySelector('h1')
+    ?.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }),
+    );
+  await expect.poll(() => shownDay()).toEqual([dayCol(29).dataset.day]);
+});
+
 test('a tap shows a day and a tap elsewhere goes back to the selected day', async () => {
   await openDays(390);
   const tap = (target: Element) => {
@@ -1727,6 +1781,26 @@ test("Rate-limit headroom says a budget isn't reported, with no bar", async () =
   expect(row?.querySelector('.rate-limit-bar')).toBeNull();
 });
 
+test('Rate-limit headroom says a forge with no limit has none, with no bar (#8355)', async () => {
+  await open({
+    forges: [
+      {
+        ...forgeRow('forgejo'),
+        capabilities: { rateLimitKind: 'unlimited' },
+      },
+      { ...forgeRow('github'), capabilities: { rateLimitKind: 'limited' } },
+    ],
+  });
+
+  const row = (forge: string) =>
+    document.querySelector<HTMLElement>(`[data-forge="${forge}"]`);
+  expect(row('forgejo')?.textContent).toContain('No limit.');
+  expect(row('forgejo')?.textContent).not.toContain('Not reported.');
+  expect(row('forgejo')?.querySelector('.rate-limit-bar')).toBeNull();
+  expect(row('github')?.textContent).toContain('Not reported.');
+  expect(row('github')?.textContent).not.toContain('No limit.');
+});
+
 test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from a low one', async () => {
   await open({
     forges: [
@@ -2380,3 +2454,122 @@ test('with reduced motion the four charts show their final values at once', asyn
     await motion('no-preference');
   }
 });
+
+// ---- Empty buckets (#8352) ----
+
+const countOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('.age-count, .ci-count') as HTMLElement;
+const fillOf = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('[data-chart-bar]') as HTMLElement;
+
+test('an empty age bucket stays in its slot with a muted 0 and no bar', async () => {
+  await openAged();
+  const empty = ageRow('30plus');
+  const full = ageRow('lt1');
+
+  expect(all('#pr-age-chart [data-chart-row]').length).toBe(5);
+  expect(countOf(empty).textContent?.trim()).toBe('0');
+  expect(getComputedStyle(countOf(empty)).color).not.toBe(
+    getComputedStyle(countOf(full)).color,
+  );
+  // A sliver would read as a small count.
+  await expect.poll(() => fillOf(empty).getBoundingClientRect().width).toBe(0);
+  expect(fillOf(full).getBoundingClientRect().width).toBeGreaterThan(0);
+  // The row is the hit area, as tall as any other.
+  expect(empty.getBoundingClientRect().height).toBe(
+    full.getBoundingClientRect().height,
+  );
+});
+
+test('an empty age bucket opens its label on hover and on the keyboard, and names its 0', async () => {
+  await openAged();
+  const empty = ageRow('30plus');
+  expect(empty.getAttribute('aria-label')).toBe('30+ days: 0 of 8 · 0%');
+
+  await userEvent.hover(empty);
+  await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
+  await expect.poll(() => barOpacity('lt1')).toBe('0.4');
+  await userEvent.unhover(empty);
+  await expect.poll(shownLabels).toEqual([]);
+
+  ageRow('lt1').focus();
+  await userEvent.keyboard('{End}');
+  expect(document.activeElement).toBe(empty);
+  await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
+  expect(await axeViolations()).toEqual([]);
+});
+
+test('an empty CI status row and an empty Time to close row keep their slot and a muted 0', async () => {
+  await open({
+    pullRequests: ciRows,
+    issues: [pull('foundry', 9)],
+    closed: closedMix,
+  });
+  await expect
+    .poll(() => all('#time-to-close-chart [data-chart-row]').length)
+    .toBe(5);
+
+  const ci = ciRow('queued');
+  expect(all('#ci-status-chart [data-chart-row]').length).toBe(6);
+  expect(countOf(ci).textContent?.trim()).toBe('0');
+  expect(ci.getAttribute('aria-label')).toBe('Queued: 0 of 8 · 0%');
+  expect(getComputedStyle(countOf(ci)).color).not.toBe(
+    getComputedStyle(countOf(ciRow('success'))).color,
+  );
+  await expect.poll(() => fillOf(ci).getBoundingClientRect().width).toBe(0);
+
+  const close = closeRow('3to7');
+  expect(close.querySelector('.age-count')?.textContent?.trim()).toBe('0');
+  expect(close.getAttribute('aria-label')).toBe('3-7 days: 0 closed, 0%');
+  await expect.poll(() => fillOf(close).getBoundingClientRect().width).toBe(0);
+  expect(
+    getComputedStyle(close.querySelector('.age-count') as Element).color,
+  ).not.toBe(
+    getComputedStyle(closeRow('lt1').querySelector('.age-count') as Element)
+      .color,
+  );
+  await userEvent.hover(close);
+  await expect.poll(shownLabels).toEqual(['75% within 7 days']);
+});
+
+// Every count link in a bar reads as a link without hovering, names where it
+// goes in its title and its name, and gets heavier on hover (#8356).
+test.each([
+  ['CI status', () => ciRow('failure').querySelector('a')],
+  [
+    'Busiest repos',
+    () => document.querySelector('#repo-pr-ranking .rank-row a'),
+  ],
+  [
+    'Busiest repos issues',
+    () => document.querySelector('#repo-issue-ranking .rank-row a'),
+  ],
+])(
+  'the %s count link is underlined in the link colour, titled, and 44px on a phone',
+  async (_name, find) => {
+    await open({
+      width: 390,
+      pullRequests: [pull('foundry', 1, { ci: 'failure' })],
+      issues: [{ ...closedIssue(1), closedAt: undefined }],
+    });
+    await expect.poll(() => find()).not.toBeNull();
+    const link = find() as HTMLAnchorElement;
+    const style = getComputedStyle(link);
+    const rest = parseFloat(style.textDecorationThickness);
+    expect(style.textDecorationLine).toBe('underline');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--accent-text)';
+    document.body.append(probe);
+    expect(style.color).toBe(getComputedStyle(probe).color);
+    probe.remove();
+    const name = link.getAttribute('aria-label') ?? '';
+    expect(name).toMatch(/, open the (Pull requests|Issues) list$/);
+    expect(link.getAttribute('title')).toBe(name);
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await userEvent.hover(link);
+    await expect
+      .poll(() => parseFloat(getComputedStyle(link).textDecorationThickness))
+      .toBeGreaterThan(rest);
+    expect(await axeViolations()).toEqual([]);
+  },
+);
