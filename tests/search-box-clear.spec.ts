@@ -147,7 +147,7 @@ const BOXES = [
     other: async (page: Page) => {
       // The Forge group is drawn once the snapshot shows two forges (#4273).
       await expect(
-        page.getByRole('group', { name: 'Forge', exact: true }),
+        page.getByRole('radiogroup', { name: 'Forge', exact: true }),
       ).toBeVisible();
       await page
         .getByRole('radiogroup', { name: 'Forge', exact: true })

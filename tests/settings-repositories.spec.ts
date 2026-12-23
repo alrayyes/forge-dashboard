@@ -326,7 +326,7 @@ test.describe('settings, repositories', () => {
     const clear = page.getByRole('button', { name: 'Clear filters' });
     await expect(clear).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Forgejo' }).click();
+    await page.getByRole('radio', { name: 'Forgejo' }).click();
     await expect(rows).toHaveCount(1);
     await expect(clear).toBeVisible();
     await clear.click();

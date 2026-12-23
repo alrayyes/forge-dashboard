@@ -156,7 +156,7 @@ test.describe('Main branches Filters sheet (#6820)', () => {
           (await button.boundingBox())?.height ?? 0,
         ).toBeGreaterThanOrEqual(44);
         await expect(
-          page.getByRole('button', { name: /^Failing/ }),
+          page.getByRole('radio', { name: /^Failing/ }),
         ).toBeHidden();
         expect(
           await page.evaluate(
@@ -169,7 +169,7 @@ test.describe('Main branches Filters sheet (#6820)', () => {
         await button.click();
         const sheet = page.getByRole('dialog', { name: 'Filters' });
         await expect(sheet).toBeVisible();
-        const failing = sheet.getByRole('button', { name: /^Failing/ });
+        const failing = sheet.getByRole('radio', { name: /^Failing/ });
         expect(
           (await failing.boundingBox())?.height ?? 0,
         ).toBeGreaterThanOrEqual(24);
@@ -197,7 +197,7 @@ test.describe('Main branches Filters sheet (#6820)', () => {
         await open(page, theme);
 
         await expect(
-          page.getByRole('button', { name: /^Failing/ }),
+          page.getByRole('radio', { name: /^Failing/ }),
         ).toBeVisible();
         await expect(
           page.getByRole('button', { name: /^Filters/ }),

@@ -249,9 +249,9 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
       pr(2, { ci: 'success', forge: 'forgejo', repo: 'h/x' }),
     ]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-    await page.getByRole('radio', { name: /^Filters/ }).click();
+    await page.getByRole('button', { name: /^Filters/ }).click();
     await expect(sheet.getByRole('radio', { name: 'GitHub' })).toBeEnabled();
-    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: 'Forgejo' })).toBeEnabled();
   });
 
   test('a pill that becomes useful once a pick clears is offered at once', async ({

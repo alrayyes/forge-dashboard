@@ -295,7 +295,7 @@ test.describe('filter bar over one row on a phone (#3886)', () => {
     await open(page);
     await page.getByRole('button', { name: /^Filters/ }).click();
     const sheet = page.locator('dialog#filter-sheet');
-    await sheet.getByRole('button', { name: /^Forgejo( \d+)?$/ }).click();
+    await sheet.getByRole('radio', { name: /^Forgejo( \d+)?$/ }).click();
     await expect(page.locator('#pr-sort-select')).toBeHidden();
     await expect(page.locator('#shared-group-select')).toBeHidden();
     await expect(sheet.locator('#created-filter')).toBeHidden();

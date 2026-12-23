@@ -1020,7 +1020,8 @@ test.describe('the filters narrow each other (#7610)', () => {
 });
 
 function pick(page: Page, group: string, name: string) {
-  return page.getByRole('group', { name: group }).getByRole('button', {
-    name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
-  });
+  const choice = { name: new RegExp(`^${name}( \\d+| matches nothing)?$`) };
+  return group === 'Event'
+    ? page.getByRole('group', { name: group }).getByRole('button', choice)
+    : page.getByRole('radiogroup', { name: group }).getByRole('radio', choice);
 }

@@ -126,7 +126,7 @@ for (const size of [
       await expect(
         page
           .locator('.filter-bar .quick-pills')
-          .getByRole('button', { name: 'GitHub' }),
+          .getByRole('radio', { name: 'GitHub' }),
       ).toBeHidden();
       await expect(
         page
@@ -176,7 +176,7 @@ for (const size of [
         await expect(sheet(page).getByLabel(name)).toBeVisible();
       }
       await expect(
-        sheet(page).getByRole('button', { name: 'GitHub' }),
+        sheet(page).getByRole('radio', { name: 'GitHub' }),
       ).toBeVisible();
       await expect(
         sheet(page).getByRole('button', { name: /^Show \d+ results?$/ }),
@@ -355,7 +355,7 @@ test.describe('the desktop filter bar is unchanged (#828)', () => {
     await expect(filtersButton(page)).toBeHidden();
     await expect(page.getByLabel('Filter by repo')).toBeVisible();
     await expect(
-      page.locator('.quick-pills').getByRole('button', { name: 'GitHub' }),
+      page.locator('.quick-pills').getByRole('radio', { name: 'GitHub' }),
     ).toBeVisible();
     await expect(page.locator('#active-filters')).toBeHidden();
   });

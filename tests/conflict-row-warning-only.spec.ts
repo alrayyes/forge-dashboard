@@ -214,7 +214,7 @@ test('AC5: the Out of date quick filter still keeps every behind pull request', 
   page,
 }) => {
   await open(page, 1280, PRS);
-  await page.getByRole('button', { name: /^Out of date/ }).click();
+  await page.getByRole('radio', { name: /^Out of date/ }).click();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(3);
   await expect(row(page, 'Caught up')).toHaveCount(0);
 });

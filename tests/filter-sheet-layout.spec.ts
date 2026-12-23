@@ -255,16 +255,13 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
     .locator('dialog#filter-sheet .refs-group')
     .boundingBox())!;
   expect(Math.abs(segment.x - picker.x)).toBeLessThan(1);
+  // A radio group is one Tab stop (roving tabindex, #8335): the arrows move
+  // between its choices, so only the ring is checked on each.
+  await expect(
+    page.locator('dialog#filter-sheet .refs-group [tabindex="0"]'),
+  ).toHaveCount(1);
   for (let i = 0; i < count; i++) {
     await refs.nth(i).focus();
-    if (i < count - 1) {
-      await page.keyboard.press('Tab');
-      await expect(refs.nth(i + 1)).toBeFocused();
-      await refs.nth(i).focus(); // refocus below for the ring
-    } else {
-      await page.keyboard.press('Tab');
-      await refs.nth(i).focus();
-    }
     await expect
       .poll(
         () =>
