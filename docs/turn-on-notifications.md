@@ -52,8 +52,8 @@ browser.
 - The card says **Couldn't turn notifications on**: the server didn't save the
   device. Press the switch again.
 - The card says **Your browser couldn't register this device for push**: the
-  browser or its push service refused, and the server was never asked. Press
-  the switch again. The small error name under it (for example
+  browser or its push service refused, and the server was never asked to save
+  it. Press the switch again. The small error name under it (for example
   `NotAllowedError` or `AbortError`) tells the cause apart.
 - The card says **Twenty devices already have notifications on**: that is the
   most the board keeps. Turn the switch off on a device you no longer use, then
