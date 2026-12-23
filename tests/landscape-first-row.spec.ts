@@ -315,7 +315,9 @@ const EXPECTED: Record<
     // Two pixels taller: Refs and From are pill groups, 32px high (#5870).
     // Taller again: each filter has its own row, so the labels line up in one
     // column (#5870).
-    filterBar: 385,
+    // 39px taller: the title search is the first row, in the label column
+    // with the dropdowns' "Narrow to" row after the pill groups (#5870).
+    filterBar: 424,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -337,6 +339,52 @@ const EXPECTED: Record<
     // Two more: Refs and From are pill groups too (#5870).
     // Taller again: each filter has its own row, so the labels line up in one
     // column (#5870).
-    filterBar: 347,
+    // 39px taller: the title search is the first row, in the label column
+    // with the dropdowns' "Narrow to" row after the pill groups (#5870).
+    filterBar: 386,
   },
 };
+
+// The title search leads the filter panel: first in reading order and the
+// highest control on screen, from a phone to a desktop (#5870).
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+] as const) {
+  test(`the title search is the first control of the filter bar at ${size.width}px (#5870)`, async ({
+    page,
+  }) => {
+    await open(page, '/pull-requests.html', size);
+    await firstRow(page, '#pr-rows > .row');
+    const search = page.getByRole('combobox', { name: 'Filter by title' });
+    await expect(search).toBeVisible();
+    const result = await page.evaluate(() => {
+      const box = document.getElementById('title-filter') as HTMLElement;
+      const others = [
+        ...document.querySelectorAll<HTMLElement>(
+          '.filter-bar button, .filter-bar select, .filter-bar input',
+        ),
+      ].filter(
+        (el) =>
+          el !== box &&
+          !box.parentElement?.contains(el) &&
+          el.checkVisibility(),
+      );
+      const top = box.getBoundingClientRect().top;
+      return {
+        count: others.length,
+        later: others.filter(
+          (el) =>
+            !(
+              box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+            ),
+        ).length,
+        above: others.filter((el) => el.getBoundingClientRect().top < top)
+          .length,
+      };
+    });
+    expect(result.count).toBeGreaterThan(0);
+    expect(result).toMatchObject({ later: 0, above: 0 });
+  });
+}
