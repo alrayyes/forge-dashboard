@@ -98,6 +98,17 @@ describe('the quick filters read the effective CI', () => {
     expect(says(row({ ci: 'pending', queuedOnly: false }))).toEqual(['queued']);
   });
 
+  test('a fold over a snapshot with no checks takes the row out of No checks', () => {
+    const none = row({ ci: 'none' });
+    expect(says(none)).toEqual(['no-checks']);
+    watch(fold('pending'));
+    expect(says(none)).toEqual(['running']);
+    watch(fold('success'));
+    expect(says(none)).toEqual(['passing']);
+    watch(null);
+    expect(says(none)).toEqual(['no-checks']);
+  });
+
   test("another row's fold changes nothing", () => {
     setLiveFolds(new Map([['github:acme/app#8', fold('success')]]));
     expect(says(row({ ci: 'pending' }))).toEqual(['running']);
