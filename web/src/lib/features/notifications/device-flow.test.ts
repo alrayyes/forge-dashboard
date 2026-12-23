@@ -105,6 +105,31 @@ describe('turnOn', () => {
     expect(log).toContain('unsubscribe');
   });
 
+  test('a browser that cannot subscribe fails with its error name and sends nothing', async () => {
+    const { deps, calls } = device({
+      subscribe: async () => {
+        throw new DOMException('push service refused', 'AbortError');
+      },
+    });
+    expect(await turnOn(deps)).toEqual({
+      kind: 'browser-failed',
+      name: 'AbortError',
+    });
+    expect(calls.map((c) => c.method)).toEqual(['GET']);
+  });
+
+  test('a subscribe failure that is no named error still says the browser failed', async () => {
+    const { deps } = device({
+      subscribe: async () => {
+        throw 'nope';
+      },
+    });
+    expect(await turnOn(deps)).toEqual({
+      kind: 'browser-failed',
+      name: 'Error',
+    });
+  });
+
   test('a server that is full of devices says so and drops the browser subscription', async () => {
     const { deps, log } = device(
       {},

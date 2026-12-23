@@ -47,6 +47,7 @@ a test passes in.
   let choices = $state<Choices | null>(null);
   let choiceNote = $state("");
   let deviceLimit = $state(false);
+  let browserFailure = $state<string | null>(null);
   let savingKey = $state<EventKey | null>(null);
   let working = $state(false);
   let testNote = $state("");
@@ -118,6 +119,7 @@ a test passes in.
       } else choiceNote = "Couldn’t turn notifications off. Try again.";
     } else {
       deviceLimit = false;
+      browserFailure = null;
       change({ asking: true, saveFailed: false });
       const out = await turnOn(browser());
       change({ asking: false });
@@ -129,6 +131,10 @@ a test passes in.
       else if (out.kind === "signin") goToSignIn();
       else if (out.kind === "full") {
         deviceLimit = true;
+        change({ saveFailed: true });
+      } else if (out.kind === "browser-failed") {
+        browserFailure = out.name;
+        console.warn("push subscribe failed:", out.name);
         change({ saveFailed: true });
       } else if (out.kind === "failed") change({ saveFailed: true });
     }
@@ -256,6 +262,12 @@ a test passes in.
             Twenty devices already have notifications on, the most the board
             keeps. Turn one off first, on a device you no longer use, then try
             this switch again.
+          </p>
+        {:else if view === "failed" && browserFailure}
+          <p class="status error" role="alert">
+            Your browser couldn’t register this device for push, so nothing was
+            saved. Try the switch again.
+            <small class="field-hint">Error: {browserFailure}</small>
           </p>
         {:else if view === "failed"}
           <p class="status error" role="alert">

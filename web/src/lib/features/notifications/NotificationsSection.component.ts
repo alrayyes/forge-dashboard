@@ -199,6 +199,48 @@ test('a server that does not save the device keeps the switch off and says so', 
   await clean();
 });
 
+test('a browser that cannot subscribe says so, not that the server failed', async () => {
+  const { d, requests } = deps({
+    subscribe: vi.fn(async () => {
+      throw new DOMException('push service refused', 'AbortError');
+    }),
+  });
+  await show(d);
+
+  master().click();
+  await vi.waitFor(() =>
+    expect(text()).toContain('Your browser couldn’t register this device'),
+  );
+
+  expect(text()).toContain('AbortError');
+  expect(text()).not.toContain('didn’t save');
+  expect(master().getAttribute('aria-checked')).toBe('false');
+  expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+  await clean();
+});
+
+test('a server that cannot be reached still says the server did not save the device', async () => {
+  const { d } = deps({
+    request: async (method) => {
+      if (method === 'PUT') throw new Error('offline');
+      return {
+        status: 200,
+        ok: true,
+        json: { vapidPublicKey: 'KEY', events: CHOICES },
+      };
+    },
+  });
+  await show(d);
+
+  master().click();
+  await vi.waitFor(() =>
+    expect(text()).toContain('The server didn’t save this device'),
+  );
+
+  expect(text()).not.toContain('Your browser couldn’t');
+  await clean();
+});
+
 test('a server holding twenty devices tells you to turn one off first', async () => {
   const { d } = deps(
     {},
