@@ -288,7 +288,7 @@ test('an author selection that no longer exists once the forge filter narrows cl
   expect(picked('author')).toEqual([]);
 });
 
-test('"Group by forge" disappears once a forge is picked, and resets an active forge grouping to none', async () => {
+test('"Group by forge" is disabled once a forge is picked, and resets an active forge grouping to none', async () => {
   await mountShared();
   await page
     .elementLocator(q<HTMLSelectElement>('#shared-group-select'))
@@ -298,12 +298,15 @@ test('"Group by forge" disappears once a forge is picked, and resets an active f
 
   await selectForge('github');
 
-  await expect.poll(() => groupOption().hidden).toBe(true);
+  // Still drawn (#6171), but disabled with its reason.
+  await expect.poll(() => groupOption().disabled).toBe(true);
+  expect(groupOption().hidden).toBe(false);
+  expect(groupOption().title).toBe('Only one forge in view');
   expect(q<HTMLSelectElement>('#shared-group-select').value).toBe('');
   expect(count('#pr-rows > h3.group-heading')).toBe(0);
 
   await selectForge('all');
-  await expect.poll(() => groupOption().hidden).toBe(false);
+  await expect.poll(() => groupOption().disabled).toBe(false);
 });
 
 // #550: Repo/Author/Label mutually narrow each other's own options too, not
