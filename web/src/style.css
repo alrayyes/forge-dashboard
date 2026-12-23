@@ -748,17 +748,18 @@ header,
   .app-nav {
     justify-content: flex-end;
     min-width: 0;
-    gap: 2px;
+    gap: 0;
   }
-  /* Tight enough for three digit counts on one row at 768px. */
+  /* Tight enough for three digit counts and the Milestones icon on one row at
+     768px. */
   .app-nav .theme-toggle:has(.nav-pills) {
     gap: 3px;
-    padding: 0 4px;
+    padding: 0 3px;
   }
   .app-nav .nav-count,
   .app-nav .nav-total {
     gap: 2px;
-    padding: 0 3px;
+    padding: 0 2px;
   }
   .app-nav .nav-marker {
     padding: 0 2px;
@@ -805,16 +806,16 @@ header,
     gap: 4px;
   }
   .app-nav {
-    gap: 2px;
+    gap: 0;
   }
   .app-nav .theme-toggle:has(.nav-pills) {
     gap: 3px;
-    padding: 0 4px;
+    padding: 0 3px;
   }
   .app-nav .nav-count,
   .app-nav .nav-total {
     gap: 2px;
-    padding: 0 3px;
+    padding: 0 2px;
   }
   .app-nav .nav-marker {
     padding: 0 2px;
@@ -829,6 +830,11 @@ header,
   white-space: nowrap;
 }
 @media (width >= 1280px) {
+  /* The labels fill the header's one row at 1280px once the Milestones icon is
+     there, so the items sit closer. */
+  .app-nav {
+    gap: 4px;
+  }
   .app-nav .nav-label {
     display: block;
     grid-column: 2;

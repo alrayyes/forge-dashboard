@@ -1,0 +1,207 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import MilestonesPage from './MilestonesPage.svelte';
+import { LIST, ready, reply } from './milestones-page-fixture';
+
+// What the Milestones page does (#8259). How it looks is in
+// MilestonesPage-look.component.ts.
+
+const realFetch = window.fetch;
+let asked: string[] = [];
+
+async function open(milestones: unknown[] = LIST, extra = {}) {
+  asked = [];
+  const answer = reply(milestones, extra);
+  window.fetch = ((url: string) => {
+    asked.push(String(url));
+    return answer(url);
+  }) as unknown as typeof fetch;
+  await page.viewport(1280, 900);
+  await render(MilestonesPage);
+  await expect.element(ready()).toBeVisible();
+}
+
+beforeEach(() => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+    { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+  ] as never);
+  document.documentElement.setAttribute('data-theme', 'light');
+});
+afterEach(() => {
+  resetForgeCapabilities();
+  window.fetch = realFetch;
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-theme');
+});
+
+const rows = () => [...document.querySelectorAll('.mile-row')] as HTMLElement[];
+const titles = () =>
+  rows().map((r) => r.querySelector('button.milestone-chip')?.textContent);
+
+test('reads every milestone in one call', async () => {
+  await open();
+  expect(asked).toEqual(['/api/v1/milestones?state=all']);
+});
+
+test('shows the open milestones by due date, the undated last', async () => {
+  await open();
+  expect(titles()).toEqual([
+    'Overdue one',
+    'Due soon',
+    'Far off',
+    'Done and dusted',
+  ]);
+  expect(document.querySelector('.result-count')?.textContent).toMatch(
+    /4\s+open milestones/,
+  );
+});
+
+test('a milestone with nothing left open says so', async () => {
+  await open();
+  const done = rows()[3];
+  expect(done.textContent).toContain('All done: nothing left open');
+  expect(done.dataset.edge).toBe('done');
+});
+
+test('an overdue milestone has the amber edge and the overdue chip', async () => {
+  await open();
+  expect(rows()[0].dataset.edge).toBe('overdue');
+  expect(rows()[0].querySelector('.attr-chip.overdue')?.textContent).toMatch(
+    /^\s*Overdue since/,
+  );
+  expect(rows()[1].dataset.edge).toBe('open');
+});
+
+test('Overdue shows only the open milestones past their due date', async () => {
+  await open();
+  await userEvent.click(
+    page
+      .getByRole('group', { name: 'Due' })
+      .getByRole('button', { name: /^Overdue/ }),
+  );
+  expect(titles()).toEqual(['Overdue one']);
+});
+
+test('Closed and All widen the state', async () => {
+  await open();
+  await userEvent.click(
+    page
+      .getByRole('group', { name: 'State' })
+      .getByRole('button', { name: /^Closed/ }),
+  );
+  expect(titles()).toEqual(['Shipped long ago']);
+  await userEvent.click(
+    page
+      .getByRole('group', { name: 'State' })
+      .getByRole('button', { name: /^All/ }),
+  );
+  expect(rows()).toHaveLength(5);
+});
+
+test('the forge pills choose a forge, and show with two forges only', async () => {
+  await open();
+  await userEvent.click(
+    page
+      .getByRole('group', { name: 'Forge' })
+      .getByRole('button', { name: /^Forgejo/ }),
+  );
+  expect(titles()).toEqual(['Done and dusted']);
+  document.body.replaceChildren();
+  await open(LIST.filter((x) => x.forge === 'github'));
+  expect(document.querySelector('#milestones-forge')).toBeNull();
+});
+
+test('sorting by repository reorders the rows', async () => {
+  await open();
+  await userEvent.selectOptions(
+    page.getByLabelText('Sort milestones by'),
+    'Sorted by Repository',
+  );
+  expect(titles()).toEqual([
+    'Done and dusted',
+    'Overdue one',
+    'Due soon',
+    'Far off',
+  ]);
+});
+
+test('a search that matches nothing says so and clears', async () => {
+  await open();
+  await userEvent.fill(page.getByLabelText('Search milestones'), 'roadmap');
+  await expect
+    .element(page.getByText('No open milestone matches “roadmap”.').first())
+    .toBeVisible();
+  await userEvent.click(
+    page.getByRole('button', { name: 'Clear filters' }).first(),
+  );
+  expect(rows()).toHaveLength(4);
+});
+
+test('pages hold 25', async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    ...LIST[0],
+    number: i + 1,
+    title: `Milestone ${i + 1}`,
+  }));
+  await open(many);
+  expect(rows()).toHaveLength(25);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect.poll(() => rows().length).toBe(5);
+});
+
+test('the milestone chip opens the milestone dialog', async () => {
+  await open();
+  window.fetch = realFetch;
+  await userEvent.click(
+    page.getByRole('button', { name: /Milestone: Overdue one/ }),
+  );
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+});
+
+test('says so when no repository has a milestone', async () => {
+  await open([]);
+  await expect.element(page.getByText(/No milestones yet/)).toBeVisible();
+});
+
+test('says so when a forge could not be read, and shows the rest', async () => {
+  await open(LIST, {
+    forges: [
+      { forge: 'github', readable: true },
+      { forge: 'forgejo', readable: false },
+    ],
+  });
+  await expect
+    .element(page.getByText(/Couldn’t read milestones from Forgejo/))
+    .toBeVisible();
+  expect(rows()).toHaveLength(4);
+});
+
+test('says so while the server is still reading', async () => {
+  await open(LIST, { filling: true });
+  await expect
+    .element(page.getByText(/Still reading milestones/))
+    .toBeVisible();
+});
+
+test('a signed-out reader is sent to sign in', async () => {
+  window.fetch = (async () =>
+    new Response('{}', { status: 401 })) as unknown as typeof fetch;
+  await render(MilestonesPage);
+  await expect
+    .element(page.getByText(/Sign in to read the milestones/))
+    .toBeVisible();
+});
+
+test('a failed read says why', async () => {
+  window.fetch = (async () =>
+    new Response(JSON.stringify({ error: 'The forge is down.' }), {
+      status: 502,
+    })) as unknown as typeof fetch;
+  await render(MilestonesPage);
+  await expect.element(page.getByText('The forge is down.')).toBeVisible();
+});

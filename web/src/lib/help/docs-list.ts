@@ -433,6 +433,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-milestones-page',
+    title: 'Read the Milestones page',
+    description: 'Every milestone in one list, with its progress and due date.',
+    group: 'understand',
+  },
+  {
     slug: 'read-an-issue-pop-up',
     title: "Read an issue's pop-up",
     description: 'The description, the Related band and how pop-ups chain.',
@@ -683,6 +689,10 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'read-a-milestone-dialog',
       'which-pull-requests-fix-an-issue',
     ],
+  },
+  milestones: {
+    title: 'Milestones',
+    replacedBy: ['read-the-milestones-page', 'read-a-milestone-dialog'],
   },
   'live-updates': {
     title: 'Live updates and filters',

@@ -64,6 +64,10 @@ The pages:
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
   green to the share of closed issues, with the count beside it.
+- **Milestones**. Every milestone of your tracked repositories in one list, with
+  its progress and due date. Open ones by due date, an amber edge on the
+  overdue and a green one on those with nothing left open. Filter by state, due
+  date, forge and search.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
@@ -337,6 +341,8 @@ dialog](docs/read-a-milestone-dialog.md) and [which pull requests fix an
 issue](docs/which-pull-requests-fix-an-issue.md).
 - [Issues: how the page works](docs/design/issues.md): the long reference for
   the Issues page and its API.
+- [Read the Milestones page](docs/read-the-milestones-page.md), and
+  [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md), [filter
 it](docs/filter-the-branches-page.md), [read the advisory
 dialog](docs/read-the-advisory-dialog.md), [check advisories on

@@ -29,6 +29,7 @@ const NAV_PAGES = [
   { path: '/releases.html', label: 'Releases', tab: 'Releases' },
   { path: '/bots.html', label: 'Bots', tab: 'Bots' },
   { path: '/issues.html', label: 'Issues', tab: 'Issues' },
+  { path: '/milestones.html', label: 'Milestones', tab: 'Milestones' },
   { path: '/insights.html', label: 'Insights', tab: 'Insights' },
   { path: '/settings.html', label: 'Settings', tab: 'Settings' },
 ];
@@ -37,7 +38,7 @@ const NAV_PAGES = [
 // (#1228, #1415), and Releases stays once its count is known (#8066). Before
 // any count is known, as on the pages with no session, only these three are
 // there; the page you are on keeps its own link.
-const ALWAYS_THERE = ['Branches', 'Insights', 'Settings'];
+const ALWAYS_THERE = ['Branches', 'Milestones', 'Insights', 'Settings'];
 const linksOn = (label: string) =>
   NAV_PAGES.filter((p) => ALWAYS_THERE.includes(p.label) || p.label === label);
 
@@ -103,6 +104,9 @@ async function serveEveryPage(page: Page) {
 }
 
 test.describe('persistent top nav', () => {
+  // The Milestones icon waits for 1440px, where the header has room (#8259).
+  test.use({ viewport: { width: 1440, height: 900 } });
+
   for (const { path, label } of NAV_PAGES) {
     test(`on ${path}, every nav icon is present and ${label} is marked current`, async ({
       page,
@@ -132,6 +136,7 @@ test.describe('persistent top nav', () => {
     'Releases',
     'Bots',
     'Issues',
+    'Milestones',
     'Insights',
     'Settings',
   ];
@@ -183,6 +188,7 @@ test.describe('persistent top nav', () => {
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
     expect(sheet).toEqual([
       '/issues.html',
+      '/milestones.html',
       '/insights.html',
       '/audit-log.html',
       '/help',

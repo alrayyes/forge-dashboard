@@ -127,6 +127,24 @@ for (const [width, shown] of [
   });
 }
 
+// The Milestones icon is in the header at every width from 761px, with the
+// navigation still on one row beside the mark (#8259). A phone has it in the
+// More sheet.
+for (const width of [761, 768, 820, 900, 1024, 1139, 1280, 1439, 1440]) {
+  test(`at ${width}px the Milestones icon is shown and the navigation is one row`, async ({
+    page,
+  }) => {
+    await open(page, width);
+
+    await expect(page.locator('.app-nav .milestones-link')).toBeVisible();
+    const brand = await box(page, 'header .brand');
+    const nav = await box(page, '.app-nav');
+    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
+    expect(nav.height).toBeLessThanOrEqual(44);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}
+
 // Up to 760px the tab bar carries the navigation (#6170), so the header holds
 // only the mark.
 for (const width of [421, 430, 600, 760]) {

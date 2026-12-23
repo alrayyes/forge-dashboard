@@ -95,11 +95,12 @@ test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   expect(bar().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
-test('with releases, the sheet lists Issues first, then Insights, Audit log, Help, Settings, Sign out', () => {
+test('with releases, the sheet lists Issues first, then Milestones, Insights, Audit log, Help, Settings, Sign out', () => {
   show({ showReleases: true, releases: count() });
   more().click();
   expect(rows()).toEqual([
     expect.stringContaining('Issues'),
+    'Milestones',
     'Insights',
     'Audit log',
     'Help',
@@ -114,6 +115,7 @@ test('before the counts are known, Releases is nowhere and Issues keeps the bar 
   more().click();
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
   expect(rows()).toEqual([
+    'Milestones',
     'Insights',
     'Audit log',
     'Help',
@@ -129,6 +131,7 @@ test("with nothing waiting, Releases is the sheet's first row and Issues keeps t
   expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
   expect(rows()).toEqual([
     'Releases',
+    'Milestones',
     'Insights',
     'Audit log',
     'Help',
@@ -250,6 +253,16 @@ test('a tap on the scrim closes the sheet, a tap inside leaves it open', async (
   expect(sheet().open).toBe(true);
   sheet().click();
   await vi.waitFor(() => expect(sheet().open).toBe(false));
+});
+
+test('the Milestones row is current on its page, and More with it (#8259)', () => {
+  show({ isCurrent: (r: string) => r === '/milestones' });
+  expect(
+    sheet()
+      .querySelector('a[href="/milestones.html"]')
+      ?.getAttribute('aria-current'),
+  ).toBe('page');
+  expect(more().getAttribute('aria-current')).toBe('page');
 });
 
 test('following a row closes the sheet', async () => {
