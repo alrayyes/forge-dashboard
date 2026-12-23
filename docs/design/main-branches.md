@@ -67,7 +67,7 @@ pre-releases, shows no tag.
 
 A branch name, the latest release tag, the tag in "N commits since" and a
 deployed version are one **ref chip** (`RefChip`), in the package pill's shape:
-a round outline with a faint fill, monospace, 20px tall so a line of text
+a round outline with a faint fill, fixed-width type, 20px tall so a line of text
 doesn't grow, with a small icon. The branch gets a branch icon and a screen
 reader hears "Branch main"; a tag gets the tag icon; a deployed commit, where no
 tag was deployed, has no icon. The latest release tag is the one chip that is a
