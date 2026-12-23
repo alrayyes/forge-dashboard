@@ -271,6 +271,7 @@ type Aggregator struct {
 	heldRefreshes     heldNotes
 	branchStatus      branchNotes
 	reviewRequests    ReviewRequestRecorder
+	securityAlerts    SecurityAlertRecorder
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -863,7 +864,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	at := time.Now()
 	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
 	branchNews := a.noteBranchOutcomes(ctx, a.snap.MainBranches, next.snap.MainBranches, eff.branches, at)
-	a.noteReviewRequests(&branchNews, a.snap, next.snap, at)
+	a.noteRecorders(&branchNews, a.snap, next.snap, at)
 	if eff.wrote {
 		// Under mu, which every tick and request takes, so none lands between
 		// the settling and the swap (#976).
@@ -1429,7 +1430,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	// Under mu, so a MarkSettled is either seen here or runs on the new board.
 	next, eff := apply(a.board, c.whileBehind(a.behindForges()).whileOpen(a.openReads.oldest(a.forges())), at)
 	branchNews := a.noteBranchOutcomes(ctx, previous.MainBranches, next.snap.MainBranches, eff.branches, at)
-	a.noteReviewRequests(&branchNews, previous, next.snap, at)
+	a.noteRecorders(&branchNews, previous, next.snap, at)
 	a.settleFullRead(next, eff, seq, read)
 	a.board = next
 	a.recordComparisons(eff.compared)

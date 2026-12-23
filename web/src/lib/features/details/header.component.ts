@@ -330,6 +330,107 @@ test('my own item and a bot carry no mark', () => {
   expect(unknown.el.querySelector('.attr-chip.outside')).toBeNull();
 });
 
+const DAY = 24 * 3600_000;
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
+
+test('the header says how long an outside contributor has waited', () => {
+  const { el } = draw({
+    target: {
+      ...outsider,
+      authorIsMe: false,
+      createdAt: daysAgo(5),
+      commentCount: 0,
+    },
+  });
+
+  expect(
+    el.querySelector('.details-meta .attr-chip.outside')?.textContent?.trim(),
+  ).toBe('Outside contributor · no reply for 5 days');
+});
+
+test('the wait counts from the last comment, and says one day in the singular', () => {
+  const { el } = draw({
+    target: {
+      ...outsider,
+      authorIsMe: false,
+      createdAt: daysAgo(30),
+      commentCount: 2,
+      lastCommentAt: daysAgo(2),
+      lastCommentIsMe: false,
+    },
+  });
+
+  expect(el.querySelector('.attr-chip.outside')?.textContent?.trim()).toBe(
+    'Outside contributor · no reply for 2 days',
+  );
+});
+
+test('no wait is shown after my reply, or where the forge reports no comments', () => {
+  const answered = draw({
+    target: {
+      ...outsider,
+      authorIsMe: false,
+      createdAt: daysAgo(9),
+      commentCount: 1,
+      lastCommentAt: daysAgo(8),
+      lastCommentIsMe: true,
+    },
+  });
+  const silent = draw({
+    target: { ...outsider, authorIsMe: false, createdAt: daysAgo(9) },
+  });
+  const fresh = draw({
+    target: {
+      ...outsider,
+      authorIsMe: false,
+      createdAt: daysAgo(0.5),
+      commentCount: 0,
+    },
+  });
+
+  for (const { el } of [answered, silent, fresh]) {
+    expect(el.querySelector('.attr-chip.outside')?.textContent?.trim()).toBe(
+      'Outside contributor',
+    );
+  }
+});
+
+test('the longer chip stays inside the header at 390px, 768px and desktop', async () => {
+  for (const width of [390, 768, 1280]) {
+    await page.viewport(width, 800);
+    const { el } = draw({
+      target: {
+        ...outsider,
+        authorIsMe: false,
+        createdAt: daysAgo(120),
+        commentCount: 0,
+      },
+    });
+    const chip = el.querySelector('.attr-chip.outside') as HTMLElement;
+    const header = el.querySelector('.details-header') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe(
+      'Outside contributor · no reply for 120 days',
+    );
+    expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(
+      header.getBoundingClientRect().right,
+    );
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  }
+});
+
+test('my own item carries no wait', () => {
+  const { el } = draw({
+    target: {
+      ...outsider,
+      authorIsMe: true,
+      createdAt: daysAgo(9),
+      commentCount: 0,
+    },
+  });
+
+  expect(el.querySelector('.attr-chip.outside')).toBeNull();
+});
+
 test('the mark passes axe', async () => {
   const { el } = draw({ target: { ...outsider, authorIsMe: false } });
   const result = await axe.run(el.querySelector('.details-meta') as Element, {

@@ -124,6 +124,8 @@ type Service struct {
 	branchStatus BranchStatusRecorder
 	// reviewRequests is nil until SetReviewRequestRecorder is called.
 	reviewRequests ReviewRequestRecorder
+	// securityAlerts is nil until SetSecurityAlertRecorder is called.
+	securityAlerts SecurityAlertRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
 	automationWrites AutomationWriteRecorder
 	// scheduled follows the merges forges hold, across every Aggregator.
@@ -254,6 +256,15 @@ func (s *Service) SetReviewRequestRecorder(r ReviewRequestRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reviewRequests = r
+}
+
+// SetSecurityAlertRecorder makes every Aggregator this Service builds from here
+// on hand r each repository that has a security alert newly open (#8043). Call
+// once, before the first Ensure.
+func (s *Service) SetSecurityAlertRecorder(r SecurityAlertRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.securityAlerts = r
 }
 
 // SetScheduledMergeRecorder makes the Service hand r each change to a merge a
@@ -606,6 +617,8 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.reviewRequests != nil {
 		opts = append(opts, WithReviewRequestRecorder(s.reviewRequests))
 	}
+	// A nil recorder leaves the option a no-op.
+	opts = append(opts, WithSecurityAlertRecorder(s.securityAlerts))
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}

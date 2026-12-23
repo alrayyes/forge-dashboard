@@ -9,7 +9,12 @@ join the count (#1953); the word is "review comment" only while every one of
 them is. The caller draws none at zero.
 -->
 <script lang="ts">
-  import { dismissPillTip, hidePillTip, showPillTip } from "#lib/pill-tip.js";
+  import {
+    dismissPillTip,
+    hidePillTip,
+    showPillTip,
+    touchPillTip,
+  } from "#lib/pill-tip.js";
   import {
     commentCount,
     commentPillTip,
@@ -62,7 +67,7 @@ them is. The caller draws none at zero.
 
 <!-- The tip's listeners sit on the pill itself, so they answer a focus made
      in the turn the row is drawn. No whitespace between the nodes. -->
-<span class="pill-tip-host">
+<span class="pill-tip-host" {@attach touchPillTip}>
   <button
     type="button"
     class={open > 0 ? "review-pill open" : "review-pill"}

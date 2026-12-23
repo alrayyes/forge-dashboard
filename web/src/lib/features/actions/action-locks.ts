@@ -12,6 +12,7 @@ import { forgeLabelOf } from '#lib/forges.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { type RateLimit, rateLimitReasonText } from '#lib/rate-limit.js';
 import { clearStaleLocks } from '#lib/stale-locks.js';
+import { cssTouchTip } from '#lib/touch-tip.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
 import { retryFor } from './row-state.js';
 
@@ -123,6 +124,8 @@ export function createActionLocks({
     reason.id = reasonId;
     reason.setAttribute('role', 'tooltip');
     wrap.appendChild(reason);
+    // A finger opens the reason too, and it closes by itself (#8308).
+    cssTouchTip(wrap);
   }
 
   // A permission refusal doesn't come from the snapshot, so a snapshot

@@ -29,7 +29,8 @@ top, with one dated line below.
 
 - The line says "updated 6m ago" while the list is sorted by Last activity or
   Repository, and "opened 3 days ago" when it's sorted by Created.
-- Hover the line, or Tab to it, for both exact times. Escape hides the tip.
+- Hover the line, or Tab to it, for both exact times. Escape hides the tip. Touch
+  tips close by themselves after a few seconds.
 - A bot account such as `dependabot[bot]` shows its name and a small "bot" tag.
 - The narrow layout, below the phone card, drops the cell, avatar included.
   Up to 1024px wide, rows also put the repository above the title.

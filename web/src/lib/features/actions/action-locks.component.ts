@@ -43,3 +43,31 @@ test('each of several locked buttons, on a row and in the dialog, is described b
     'dlg-merge.next',
   ]);
 });
+
+// A finger opens the reason a locked button carries on a row, a touch
+// elsewhere closes it, and a stuck :hover is not what keeps it open (#8308).
+test('a touch opens the reason behind a locked row button and a touch elsewhere closes it', () => {
+  const locks = createActionLocks({
+    idScope: () => '',
+    updatingLock: () => null,
+    forges: () => [],
+    failureShown: () => false,
+    refresh: () => Promise.resolve(),
+    showError: () => {},
+  });
+  const wrap = locks.lockedActionButton('Rerun failed checks', 'rerun');
+  document.body.append(wrap);
+  expect(wrap.querySelector('.row-action-reason')).not.toBeNull();
+  const touch = (target: Element, type: string) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: 'touch',
+        bubbles: true,
+        isPrimary: true,
+      }),
+    );
+  touch(wrap, 'pointerover');
+  expect(wrap.hasAttribute('data-tip-touch')).toBe(true);
+  touch(document.body, 'pointerdown');
+  expect(wrap.hasAttribute('data-tip-touch')).toBe(false);
+});

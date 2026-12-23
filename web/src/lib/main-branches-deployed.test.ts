@@ -108,11 +108,13 @@ describe('how many environments show', () => {
 });
 
 describe('the log link', () => {
+  const bad = (d: Deployment): Deployment => ({ ...d, state: 'failed' });
+
   test('is kept for an http(s) address only', () => {
     const line = deployedLine(
       row([
-        { ...prod, url: 'https://example.com/run/1' },
-        { ...staging, url: 'javascript:alert(1)' },
+        { ...bad(prod), url: 'https://example.com/run/1' },
+        { ...bad(staging), url: 'javascript:alert(1)' },
       ]),
       NOW,
     );
@@ -120,6 +122,30 @@ describe('the log link', () => {
     expect(line?.entries.map((e) => e.url)).toEqual([
       'https://example.com/run/1',
       null,
+    ]);
+  });
+
+  test('is dropped for a deployment that succeeded (#8257)', () => {
+    const line = deployedLine(
+      row([{ ...prod, url: 'https://example.com/run/1' }]),
+      NOW,
+    );
+
+    expect(line?.entries[0].url).toBeNull();
+  });
+
+  test('in a mix, only the failed entry keeps it (#8257)', () => {
+    const line = deployedLine(
+      row([
+        { ...prod, url: 'https://example.com/run/1' },
+        { ...bad(staging), url: 'https://example.com/run/2' },
+      ]),
+      NOW,
+    );
+
+    expect(line?.entries.map((e) => e.url)).toEqual([
+      null,
+      'https://example.com/run/2',
     ]);
   });
 });

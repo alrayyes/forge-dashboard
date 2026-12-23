@@ -669,8 +669,17 @@ notification. That memory lives in the process: a branch already red when the
 server comes up isn't announced. A notification holds a repository name and a
 fixed sentence, never a commit, pull request or alert title. A push service
 that answers 404 or 410 has dropped the subscription, so the board forgets it.
-`RP_ORIGIN` is the VAPID subject. Review requests and security alerts have
-choices but no trigger yet.
+`RP_ORIGIN` is the VAPID subject. Review requests and security alerts hang off
+the same read of the board: each refresh, webhook refresh, CI poll or late read
+compares the rows it replaced with the rows it wrote. A reviewer newly asked
+becomes a `ReviewRequest`. A repository whose default branch row holds more
+open dependency advisories, or a worse worst one, becomes a `SecurityAlert`
+(how many, and the severity when the row can tell). The rows must both carry a
+known, whole answer, and the repository must have an earlier row, so the first
+read after a start announces nothing. Code scanning and secret scanning alerts
+are read live, never kept in a snapshot, and have no trigger yet. A notice
+never carries a title, a description or any text a forge sent: severity is one
+of four fixed words.
 
 ### Server events
 

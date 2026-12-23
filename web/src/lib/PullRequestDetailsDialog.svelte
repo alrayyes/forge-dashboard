@@ -2,7 +2,7 @@
   import type { ItemReference } from "./issue-references";
   import type { RelatedBandData } from "./related-band";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import type { Authorship } from "#lib/data/outside-contributor.js";
+  import type { Waiting } from "#lib/data/outside-contributor.js";
 
   // The header's status, drawn by the row's own builders in Dashboard.svelte
   // so the two cannot drift (#1563): the CI slot and merge state, and the
@@ -32,7 +32,7 @@
 
   // A pull request or an issue: found by its number.
   export type ItemTarget = TargetBase &
-    Authorship & {
+    Waiting & {
       subject?: "pull-request" | "issue";
       number: number;
       kind?: "release" | "dependency" | "regular";
