@@ -201,6 +201,12 @@ var webhookHandlings = dashboard.EventHandlings{
 		Reason: "A package version is shown as a pill beside the release tag of the same version, by its type and name.",
 	},
 	{
+		Event: "deployment_status", Actions: []string{"created"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactDeployment},
+		Reason: "Drops the kept deployments of the repository and fetches it. A deployment that is queued, pending or " +
+			"running fetches nothing: the Deployed line skips it.",
+	},
+	{
 		Event: "member", Actions: []string{"edited"},
 		Handling: dashboard.HandlingIgnored, Reason: "A collaborator's permission changing shows on no row.",
 	},

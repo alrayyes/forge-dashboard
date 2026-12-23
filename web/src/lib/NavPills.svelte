@@ -219,7 +219,27 @@
     {/each}
     {#each markers as marker (marker.kind)}
       {" "}
-      {#if marker.kind === "conflict"}
+      {#if marker.kind === "secret"}
+        <!-- A key: a leaked secret can't wait, and the glyph says so without
+           colour (#8044). -->
+        <span class="nav-marker nav-marker-secret">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="7.5" cy="15.5" r="5.5" /><path
+              d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"
+            />
+          </svg>
+        </span>
+      {:else if marker.kind === "conflict"}
         <!-- A triangle with a bar, apart from the failed count's circle. -->
         <span class="nav-marker nav-marker-conflict">
           <svg

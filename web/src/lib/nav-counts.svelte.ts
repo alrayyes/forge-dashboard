@@ -50,6 +50,9 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
   > & {
     // Branches only, which the page counts itself.
     none?: number;
+    // Branches only: open leaked secrets, a fact beside the parts like the
+    // markers above (#8044). Never part of the total.
+    leakedSecrets?: number;
     awaitingApproval?: number;
     unknown?: number;
   };
@@ -77,8 +80,23 @@ let countedFrom: readonly CountedPullRequest[] = [];
 // What the rows read from their live jobs, by pullRequestKey.
 let liveFolds: ReadonlyMap<string, PullRequestFold> = new Map();
 
+// Open leaked secrets (#8044): the secret-alerts read is not in the snapshot,
+// so every page asks for it and says the count here. Kept apart from the
+// server's counts, so it is never stored as a hint for the next page.
+let leakedSecrets = 0;
+
+export function setLeakedSecrets(n: number) {
+  if (n === leakedSecrets) return;
+  leakedSecrets = n;
+  publish();
+}
+
 function publish() {
-  navCounts.value = applyLiveCi(counted, countedFrom, liveFolds);
+  const live = applyLiveCi(counted, countedFrom, liveFolds);
+  navCounts.value =
+    live && leakedSecrets > 0 && !sessionEnded
+      ? { ...live, branches: { ...live.branches, leakedSecrets } }
+      : live;
 }
 
 // Every page is a full page load, so the counts start null on each one. The

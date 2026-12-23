@@ -227,6 +227,30 @@
   })}
 </Story>
 
+<!-- A leaked secret (#8044): a key before the other markers, a glyph and no
+     number, so the drawn numbers still add up to the total. -->
+<Story
+  asChild
+  name="Leaked secret"
+  play={async ({ canvasElement }) => {
+    const markers = [...canvasElement.querySelectorAll(".nav-marker")];
+    await expect(markers.map((m) => m.className)).toEqual([
+      "nav-marker nav-marker-secret",
+      "nav-marker nav-marker-conflict",
+    ]);
+    await expect(markers[0].querySelector("svg")).not.toBeNull();
+    await expect(markers[0].textContent?.trim()).toBe("");
+  }}
+>
+  {@render inLink({
+    total: 8,
+    failed: 2,
+    passed: 6,
+    leakedSecrets: 1,
+    inConflict: 1,
+  })}
+</Story>
+
 <!-- A page with only one of the two draws only that marker. -->
 <Story
   asChild

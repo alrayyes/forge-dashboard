@@ -102,6 +102,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		packagePill  = "translated package"
 		archived     = "translated archived,repository"
 		unarchived   = "translated repository,unarchived"
+		deployment   = "translated deployment"
 	)
 	want := map[string]string{
 		"issue_dependencies.blocked_by_added":    milestoned,
@@ -236,6 +237,7 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"member.added":                           accessChange,
 		"member.removed":                         accessChange,
 		"member.edited":                          ignored,
+		"deployment_status.created":              deployment,
 		"installation.created":                   repositories,
 		"installation.deleted":                   repositories,
 		"installation.suspend":                   repositories,
@@ -286,6 +288,7 @@ func sampleBody(event, action string) string {
 		"deploy_key":                  `"key":{"id":1,"title":"x","read_only":true}`,
 		"package":                     `"package":{"name":"x","package_type":"NPM","package_version":{"version":"1.0.0"}}`,
 		"member":                      `"member":{"login":"x"}`,
+		"deployment_status":           `"deployment_status":{"state":"success"}`,
 	}[event]
 	if event == "workflow_run" && action == "in_progress" {
 		subject = `"workflow_run":{"status":"in_progress"}`
@@ -407,6 +410,16 @@ func TestAHookWithoutTheSubIssuesEventIsIncomplete(t *testing.T) {
 
 	require.Contains(t, githubWebhookEvents, "sub_issues")
 	before := slices.DeleteFunc(slices.Clone(githubWebhookEvents), func(e string) bool { return e == "sub_issues" })
+
+	assert.False(t, dashboard.WebhookCoversEvents(before, githubWebhookEvents))
+}
+
+// A hook made before deployments were watched lacks the event, so it is repaired.
+func TestAHookWithoutTheDeploymentStatusEventIsIncomplete(t *testing.T) {
+	t.Parallel()
+
+	require.Contains(t, githubWebhookEvents, "deployment_status")
+	before := slices.DeleteFunc(slices.Clone(githubWebhookEvents), func(e string) bool { return e == "deployment_status" })
 
 	assert.False(t, dashboard.WebhookCoversEvents(before, githubWebhookEvents))
 }
