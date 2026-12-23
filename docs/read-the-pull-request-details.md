@@ -20,8 +20,8 @@ forge's budget is spent, it says when that resets.
 ## The header
 
 The header starts with the forge's pill, then the repository name and the
-number, all on one line. The repository name links to the repository. The number
-is plain text.
+number as plain text. **Open on GitHub** (or **Forgejo**) sits beside the close
+button, or under the title on a phone.
 
 Below are the CI slot, a **Conflict not confirmed** or **Blocked** pill when the
 row has one, the title, and quiet outlined chips: auto-merge, draft, bot, out of

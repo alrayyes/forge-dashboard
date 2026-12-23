@@ -18,6 +18,7 @@
     differentAppConfirmation,
     differentSavedAppConfirmation,
     missingPermissionLines,
+    optionalPermissionLines,
     recheckNotice,
     readGitHubApp,
     removeConfirmation,
@@ -186,6 +187,7 @@
     view?.app ? webhookNotice(view.app, view.publicAddress) : null,
   );
   const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
+  const optional = $derived(view?.app ? optionalPermissionLines(view.app) : []);
 
   // Ask again what the app has on GitHub, after it was changed there. The
   // answer is announced; the warning goes by itself once nothing is missing.
@@ -755,6 +757,20 @@
           </WarningNote>
         </div>
       {/if}
+      {#if optional.length > 0}
+        <div class="note" id="github-app-optional">
+          <strong>Optional permissions not granted</strong>
+          <ul>
+            {#each optional as line (line)}
+              <li>{line}</li>
+            {/each}
+          </ul>
+          <p>
+            The board works without them. To turn one on, add it in the app's
+            settings on GitHub, then accept it where the app is installed.
+          </p>
+        </div>
+      {/if}
       {#if !embedded}
         <GitHubAppInstallations installations={view.app.installations} />
       {/if}
@@ -1010,6 +1026,18 @@
   }
   .app-form {
     margin-top: 12px;
+  }
+  /* The optional-permissions note sits between two cards' worth of warnings:
+     the same tight spacing as the warning above it, not the browser's. */
+  #github-app-optional {
+    margin: 0 0 12px;
+  }
+  #github-app-optional ul,
+  #github-app-optional p {
+    margin: 4px 0 0;
+  }
+  #github-app-optional ul {
+    padding-left: 20px;
   }
   /* A link on a line of its own is a target of its own: at least 24px. */
   .guide-link a {

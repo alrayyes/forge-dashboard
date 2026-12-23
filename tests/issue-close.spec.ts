@@ -150,8 +150,10 @@ test('the Open pill offers Close and Close with a comment, and the footer only t
   const { dialog } = await start(page);
 
   await expect(footer(dialog).getByRole('button')).toHaveCount(0);
-  await expect(dialog.getByRole('link', { name: /Open on/ })).toHaveCount(0);
-  await expect(dialog.locator('a.ref-link')).toBeVisible();
+  await expect(
+    footer(dialog).getByRole('link', { name: /Open on/ }),
+  ).toHaveCount(0);
+  await expect(dialog.locator('a.open-on-forge')).toBeVisible();
   await pill(dialog).click();
   await expect(dialog.getByRole('menuitem')).toHaveText([
     'Close issue',

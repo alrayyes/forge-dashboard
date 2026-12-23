@@ -1,5 +1,5 @@
 import type { Schema } from './data/api.js';
-import { forgeLabelOf, statusPageUrlOf } from './forges.js';
+import { forgeLabelOf, rateLimitKindOf, statusPageUrlOf } from './forges.js';
 import {
   agoText,
   type Caused,
@@ -66,7 +66,13 @@ export type ForgeDetails = {
   age: string | null;
   // One gauge per budget the forge reports, or a single one that says none is
   // reported. None for a forge that is not reachable.
-  gauges: { kind: string; budget: RateLimitBudget | undefined }[];
+  // limitKind is the forge's own capability, so a gauge with no budget says
+  // "No limit." for a forge that has none.
+  gauges: {
+    kind: string;
+    budget: RateLimitBudget | undefined;
+    limitKind: string | undefined;
+  }[];
   // The state in words and how loudly to say it.
   pill: { label: string; tone: 'ok' | 'warn' | 'bad' };
   // Background refreshes held back to keep a budget for the person, only
@@ -268,13 +274,21 @@ const BUDGETS: RateLimitBudget['name'][] = ['graphql', 'rest'];
 function gaugesOf(f: Caused, words: string | null): ForgeDetails['gauges'] {
   const reported = BUDGETS.flatMap((name) => {
     const budget = budgetNamed(f, name);
-    return budget ? [{ kind: budgetLabel(name), budget }] : [];
+    return budget
+      ? [{ kind: budgetLabel(name), budget, limitKind: undefined }]
+      : [];
   });
   if (reported.length > 0) return reported;
   // A forge that can't be reached has no budget to report, so it draws none.
   return words === NOT_REACHABLE_WORDS
     ? []
-    : [{ kind: 'API budget', budget: undefined }];
+    : [
+        {
+          kind: 'API budget',
+          budget: undefined,
+          limitKind: rateLimitKindOf(f.forge ?? ''),
+        },
+      ];
 }
 
 function pillOf(words: string | null): ForgeDetails['pill'] {

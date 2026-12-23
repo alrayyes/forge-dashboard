@@ -23,6 +23,7 @@
     now = Date.now(),
     chart = false,
     forge = "",
+    limitKind = undefined,
   }: {
     kind: string;
     // Undefined when the forge reported no such budget.
@@ -30,7 +31,13 @@
     now?: number;
     chart?: boolean;
     forge?: string;
+    // The forge's own fact about its limit (capabilities.rateLimitKind).
+    // "unlimited" says there is no budget to report; anything else without a
+    // budget reads as not reported (#8355).
+    limitKind?: string;
   } = $props();
+
+  const unlimited = $derived(!budget && limitKind === "unlimited");
 
   const STATUS_CLASS = {
     ok: "rl-good",
@@ -56,11 +63,17 @@
 </script>
 
 {#if !budget}
-  <div class="rate-limit-budget">
+  <div
+    class="rate-limit-budget"
+    role={unlimited && chart ? "group" : undefined}
+    aria-label={unlimited && chart
+      ? `${forge ? `${forge} ` : ""}${kind}: no limit`
+      : undefined}
+  >
     <div class="rate-limit-head">
       <span class="rate-limit-forge">{kind}</span>
     </div>
-    <p class="rate-limit-note">Not reported.</p>
+    <p class="rate-limit-note">{unlimited ? "No limit." : "Not reported."}</p>
   </div>
 {:else}
   <div

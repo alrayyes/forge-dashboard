@@ -48,6 +48,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			RawFileURL:             "https://raw.githubusercontent.com/",
 			RepoFileURL:            "https://github.com/",
 			BadgeTone:              "slate",
+			RateLimitKind:          "limited",
 			BotLoginSuffix:         "[bot]",
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
 		}},
@@ -68,6 +69,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			Label:                      "Forgejo",
 			ShortLabel:                 "FJ",
 			BadgeTone:                  "orange",
+			RateLimitKind:              "unlimited",
 			BrandMark:                  new("forgejo"),
 			ImageHosts:                 []string{},
 			AvatarHosts:                []string{},
@@ -179,6 +181,23 @@ func TestWithCapabilities_ShortLabelIsKnownPerForgeAndEmptyOtherwise(t *testing.
 	assert.Equal(t, "GH", out[0].Capabilities.ShortLabel)
 	assert.Equal(t, "FJ", out[1].Capabilities.ShortLabel)
 	assert.Empty(t, out[2].Capabilities.ShortLabel)
+}
+
+// Whether a forge counts requests is a fact per forge, so the page says "No
+// limit" for one that doesn't without testing its name. A forge the table has
+// no entry for is "unreported", never "unlimited".
+func TestWithCapabilities_RateLimitKindIsKnownPerForgeAndUnreportedOtherwise(t *testing.T) {
+	t.Parallel()
+
+	out := dashboard.WithCapabilities([]dashboard.ForgeHealth{
+		{Forge: dashboard.ForgeGitHub},
+		{Forge: dashboard.ForgeForgejo},
+		{Forge: dashboard.Forge("gitea")},
+	})
+
+	assert.Equal(t, dashboard.RateLimitKindLimited, out[0].Capabilities.RateLimitKind)
+	assert.Equal(t, dashboard.RateLimitKindUnlimited, out[1].Capabilities.RateLimitKind)
+	assert.Equal(t, dashboard.RateLimitKindUnreported, out[2].Capabilities.RateLimitKind)
 }
 
 // Who manages auto-merge is a fact per forge, so the page words its callout and

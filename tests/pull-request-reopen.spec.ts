@@ -160,8 +160,10 @@ test('a close from the dialog keeps it open on the closed state, with Undo focus
   await expect(
     actionsFooter(dialog).getByRole('button', { name: 'Close pull request' }),
   ).toHaveCount(0);
-  await expect(dialog.getByRole('link', { name: /Open on/ })).toHaveCount(0);
-  await expect(dialog.locator('a.ref-link')).toBeVisible();
+  await expect(
+    actionsFooter(dialog).getByRole('link', { name: /Open on/ }),
+  ).toHaveCount(0);
+  await expect(dialog.locator('a.open-on-forge')).toBeVisible();
   // Said once, to a screen reader, without moving focus.
   await expect(dialog.locator('[role="status"].visually-hidden')).toHaveText(
     'alrayyes/forge-dashboard#42: Closed. Reopen it if that was a mistake.',
@@ -238,8 +240,10 @@ test('a reopen the forge refuses says why and leaves no Reopen to press', async 
     snackbar(dialog).getByRole('button', { name: 'Undo' }),
   ).toHaveCount(0);
   await expect(dialog.getByRole('menuitem')).toHaveCount(0);
-  await expect(dialog.getByRole('link', { name: /Open on/ })).toHaveCount(0);
-  await expect(dialog.locator('a.ref-link')).toBeVisible();
+  await expect(
+    actionsFooter(dialog).getByRole('link', { name: /Open on/ }),
+  ).toHaveCount(0);
+  await expect(dialog.locator('a.open-on-forge')).toBeVisible();
   await expectNoViolations(page);
 });
 

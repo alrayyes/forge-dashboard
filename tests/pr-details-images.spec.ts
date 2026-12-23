@@ -258,14 +258,17 @@ for (const [scheme, width] of [
         el.append(probe);
         const accent = getComputedStyle(probe).color;
         probe.remove();
-        return [...el.querySelectorAll('.details-note a, .ref-link')].map(
+        return [...el.querySelectorAll('.details-note a, .open-on-forge')].map(
           (a) => {
             const cs = getComputedStyle(a);
+            // The header's button has its own border and ink colour (#8250);
+            // only the note links must keep the accent and no border.
+            const own = a.matches('.open-on-forge');
             return {
               display: cs.display,
-              color: cs.color,
+              color: own ? accent : cs.color,
               accent,
-              border: cs.borderTopWidth,
+              border: own ? '0px' : cs.borderTopWidth,
             };
           },
         );

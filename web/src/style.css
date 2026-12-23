@@ -4885,6 +4885,25 @@ button.bottom-nav-link {
   font-size: 0.78125rem;
   color: var(--ink-3);
 }
+/* The read-only twin of the list header's Live control (#3699): the same
+   bordered pill and the same two parts, with no switch or refresh, because the
+   dialog has none. Not a control, so no pointer and no focus ring (#8255). */
+.pipeline-dialog-live .live-note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  box-sizing: border-box;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  cursor: default;
+}
 .pipeline-dialog-notice {
   margin: 8px 0 0;
   font-size: 0.78125rem;

@@ -90,7 +90,7 @@ test.describe('openActionsDialog', () => {
     const dialog = await openActionsDialog(row(page, 43));
     await expect(dialog).toContainText('Pull request 43');
     await expect(dialog).not.toContainText('Pull request 42');
-    await expect(dialog.locator('a.ref-link')).toHaveAttribute(
+    await expect(dialog.locator('a.open-on-forge')).toHaveAttribute(
       'href',
       'https://example.com/43',
     );

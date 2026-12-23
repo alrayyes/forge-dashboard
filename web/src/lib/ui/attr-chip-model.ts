@@ -17,9 +17,16 @@ export type AttrIconName =
   // The Main branches page's "No pipeline" and release tag.
   | 'no-pipeline'
   | 'tag'
+  // A git branch's name (#8252).
+  | 'branch'
   // The same page's repository counts.
   | 'star'
-  | 'fork';
+  | 'fork'
+  // The issue state menu's items (#8256).
+  | 'check-circle'
+  | 'not-planned'
+  | 'comment'
+  | 'reopen';
 
 export type AttrChipModel = {
   /** The class after attr-chip, if any. */
