@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.22.1](https://github.com/alrayyes/forge-dashboard/compare/v23.22.0...v23.22.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** ask for every milestone without a state ([#8403](https://github.com/alrayyes/forge-dashboard/issues/8403)) ([8f41719](https://github.com/alrayyes/forge-dashboard/commit/8f417197026f7b3d1b9de2bddf2aa0253a761381))
+
 ## [23.22.0](https://github.com/alrayyes/forge-dashboard/compare/v23.21.0...v23.22.0) (2026-12-23)
 
 
