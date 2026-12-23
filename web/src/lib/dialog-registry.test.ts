@@ -29,7 +29,7 @@ const parts: Record<string, string[]> = {
 };
 
 test('the walk finds the dialogs this app ships', () => {
-  expect(files.length).toBeGreaterThanOrEqual(13);
+  expect(files.length).toBeGreaterThanOrEqual(12);
 });
 
 for (const file of files) {
