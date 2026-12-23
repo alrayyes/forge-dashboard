@@ -93,15 +93,23 @@ const json = (body: unknown) => (route: Route) =>
     body: JSON.stringify(body),
   });
 
-for (const width of [390, 768, 1280]) {
-  test(`the Branches link has a key while a secret is leaked, at ${width}px (#8044)`, async ({
+// Settings reads the list through the layout, Branches through its own page.
+for (const [path, width] of [
+  ['/settings.html', 390],
+  ['/settings.html', 768],
+  ['/settings.html', 1280],
+  ['/', 390],
+  ['/', 1280],
+] as const) {
+  test(`the Branches link has a key while a secret is leaked, on ${path} at ${width}px (#8044)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.route('**/api/v1/secret-alerts*', json(alerts));
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
     await page.route('**/api/v1/dashboard', json(dashboard));
-    await page.goto('/settings.html');
+    await page.route('**/api/v1/main-branches*', json(branches));
+    await page.goto(path);
 
     const link = page.locator(
       width < 768 ? '.bottom-nav a[href="/"]' : 'header nav a[href="/"]',
