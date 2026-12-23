@@ -47,6 +47,8 @@ a test passes in.
   let choices = $state<Choices | null>(null);
   let choiceNote = $state("");
   let deviceLimit = $state(false);
+  // Set when the browser, not the server, could not register this device.
+  let browserError = $state<string | null>(null);
   let savingKey = $state<EventKey | null>(null);
   let working = $state(false);
   let testNote = $state("");
@@ -118,6 +120,7 @@ a test passes in.
       } else choiceNote = "Couldn’t turn notifications off. Try again.";
     } else {
       deviceLimit = false;
+      browserError = null;
       change({ asking: true, saveFailed: false });
       const out = await turnOn(browser());
       change({ asking: false });
@@ -129,6 +132,9 @@ a test passes in.
       else if (out.kind === "signin") goToSignIn();
       else if (out.kind === "full") {
         deviceLimit = true;
+        change({ saveFailed: true });
+      } else if (out.kind === "browser") {
+        browserError = out.name;
         change({ saveFailed: true });
       } else if (out.kind === "failed") change({ saveFailed: true });
     }
@@ -257,6 +263,12 @@ a test passes in.
             keeps. Turn one off first, on a device you no longer use, then try
             this switch again.
           </p>
+        {:else if view === "failed" && browserError}
+          <p class="status error" role="alert">
+            Your browser couldn’t register this device for notifications. Try
+            the switch again, or open the board in another browser.
+          </p>
+          <p class="field-hint">Error: {browserError}</p>
         {:else if view === "failed"}
           <p class="status error" role="alert">
             Couldn’t turn notifications on. The server didn’t save this device.

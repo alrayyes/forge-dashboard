@@ -35,6 +35,8 @@ export type TurnOnOutcome =
   | { kind: 'dismissed' }
   | { kind: 'signin' }
   | { kind: 'full' }
+  /** The browser could not register this device (service worker or push). */
+  | { kind: 'browser'; name: string }
   | { kind: 'failed' };
 
 export async function turnOn(d: Deps): Promise<TurnOnOutcome> {
@@ -48,7 +50,13 @@ export async function turnOn(d: Deps): Promise<TurnOnOutcome> {
     if (config.status === 401) return { kind: 'signin' };
     const body = config.json as Schema<'NotificationsResponse'> | undefined;
     if (!config.ok || !body) return { kind: 'failed' };
-    const sub = await d.subscribe(body.vapidPublicKey);
+    let sub: Awaited<ReturnType<Deps['subscribe']>>;
+    try {
+      sub = await d.subscribe(body.vapidPublicKey);
+    } catch (err) {
+      // The server did nothing wrong: say the phone's browser refused.
+      return { kind: 'browser', name: errorName(err) };
+    }
     subscribed = true;
     const saved = await d.request('PUT', BASE + '/subscription', sub);
     if (saved.status === 401) return { kind: 'signin' };
@@ -64,6 +72,10 @@ export async function turnOn(d: Deps): Promise<TurnOnOutcome> {
     if (subscribed) await d.unsubscribe().catch(() => {});
     return { kind: 'failed' };
   }
+}
+
+function errorName(err: unknown): string {
+  return err instanceof Error && err.name ? err.name : 'Error';
 }
 
 export async function turnOff(d: Deps): Promise<'off' | 'failed'> {

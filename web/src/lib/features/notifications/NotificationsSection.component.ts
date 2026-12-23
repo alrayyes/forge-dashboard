@@ -199,6 +199,25 @@ test('a server that does not save the device keeps the switch off and says so', 
   await clean();
 });
 
+test('a browser that cannot register the device says so, not that the server failed', async () => {
+  const { d } = deps({
+    subscribe: vi.fn(async () => {
+      throw new DOMException('refused', 'NotAllowedError');
+    }),
+  });
+  await show(d);
+
+  master().click();
+  await vi.waitFor(() =>
+    expect(text()).toContain('Your browser couldn’t register this device'),
+  );
+
+  expect(text()).toContain('NotAllowedError');
+  expect(text()).not.toContain('The server didn’t save this device');
+  expect(master().getAttribute('aria-checked')).toBe('false');
+  await clean();
+});
+
 test('a server holding twenty devices tells you to turn one off first', async () => {
   const { d } = deps(
     {},

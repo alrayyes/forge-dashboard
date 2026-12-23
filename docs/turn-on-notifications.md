@@ -51,6 +51,11 @@ browser.
 - **Send a test** fails: turn the switch off and on again.
 - The card says **Couldn't turn notifications on**: the server didn't save the
   device. Press the switch again.
+- The card says **Your browser couldn't register this device**: the phone or
+  browser refused the push registration, not the server. The line under it
+  names the error. Press the switch again, check the browser allows
+  notifications for the board, or try another browser. On an iPhone, open the
+  board from the Home Screen.
 - The card says **Twenty devices already have notifications on**: that is the
   most the board keeps. Turn the switch off on a device you no longer use, then
   try again.

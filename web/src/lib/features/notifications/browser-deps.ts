@@ -5,6 +5,26 @@ import { applicationServerKey, type Permission } from './card-state';
 import type { Deps, Reply } from './device-flow';
 
 const WORKER = '/sw.js';
+// A worker that never activates would leave the switch busy for good.
+const READY_MS = 10_000;
+
+function activated(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () =>
+          reject(
+            new DOMException(
+              'The service worker did not start.',
+              'TimeoutError',
+            ),
+          ),
+        READY_MS,
+      ),
+    ),
+  ]);
+}
 
 export function pushSupported(): boolean {
   return (
@@ -25,7 +45,7 @@ export function browserDeps(): Deps {
       (await Notification.requestPermission()) as Permission,
     async subscribe(key) {
       await navigator.serviceWorker.register(WORKER, { scope: '/' });
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await activated();
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: applicationServerKey(key),
