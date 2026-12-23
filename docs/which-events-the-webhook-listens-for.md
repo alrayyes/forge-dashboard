@@ -25,6 +25,7 @@ if one goes missing. A missing event slows part of the board.
 | A vulnerability report arrives or is published    | Repository security advisories                     | not tracked                                        |
 | Access changes                                    | Deployments, Members, Repositories                 | none: read hourly                                  |
 | Package pills                                     | Packages                                           | Package                                            |
+| A deployment finishes                             | Deployment statuses                                | not tracked                                        |
 | A branch rule changes                             | Branch protection rules, Repository rulesets       | not tracked                                        |
 | A workflow run is held for approval               | Workflow runs                                      | not tracked                                        |
 | A run finishes, including a rerun                 | covered above                                      | Action Run Failure, Action Run Success             |
@@ -49,9 +50,8 @@ runs send **Action Run Failure** and **Action Run Success**, but only on the
 final state, so a pill can show the old result until then.
 
 Forgejo sends nothing for a star either, so a row's star count changes when the
-repository is next read. A star or a fork is never work: it updates the
-[count on a public repo's row](read-the-branches-page.md#what-a-row-shows) and
-nothing else.
+repository is next read. A star or a fork updates the
+[count on a public repo's row](read-the-branches-page.md#what-a-row-shows).
 
 Forgejo also has no event for a milestone edit, a dependency advisory or a
 branch rule. Those show at the next poll.

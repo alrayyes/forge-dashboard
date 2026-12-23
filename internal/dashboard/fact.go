@@ -65,6 +65,10 @@ const (
 	// holds it: the settings store keeps the list, and the fact tells whoever is
 	// watching.
 	FactPackage FactKind = "package"
+	// FactDeployment is a deployment that finished: it succeeded, failed or was
+	// retired. No row holds it, so it only drops the kept deployments read of
+	// its repository, and the repository is read again.
+	FactDeployment FactKind = "deployment"
 	// FactBranchRule is a change to a branch rule.
 	FactBranchRule FactKind = "branchRule"
 	// FactRepository is a change to a repository itself.

@@ -43,6 +43,8 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 		"ruleset":                   {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"branch"},` + repo + `}`, 1},
 		"tag ruleset":               {dashboard.ForgeGitHub, "repository_ruleset", `{"action":"created","repository_ruleset":{"target":"tag"},` + repo + `}`, 0},
 		"held run":                  {dashboard.ForgeGitHub, "workflow_run", `{"action":"completed","workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"aaaaaaa","head_branch":"main","head_repository":{"full_name":"o/r"}},` + repo + `}`, 1},
+		"deployment finished":       {dashboard.ForgeGitHub, "deployment_status", `{"action":"created","deployment_status":{"state":"failure"},` + repo + `}`, 1},
+		"deployment still going":    {dashboard.ForgeGitHub, "deployment_status", `{"action":"created","deployment_status":{"state":"in_progress"},` + repo + `}`, 0},
 		"forgejo release":           {dashboard.ForgeForgejo, "release", `{"action":"published","release":{"tag_name":"v1"},` + repo + `}`, 0},
 		"forgejo push nothing uses": {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/scratch","before":"1","after":"2",` + repo + `}`, 0},
 		"forgejo push":              {dashboard.ForgeForgejo, "push", `{"ref":"refs/heads/main","before":"1","after":"2",` + repo + `}`, 1},
