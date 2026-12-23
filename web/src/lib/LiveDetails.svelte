@@ -4,6 +4,7 @@
   // and Copy error details where trying again or reporting can help. A bottom
   // sheet on a phone and a centred modal on desktop. It is a native modal <dialog>, so the browser traps focus, closes on Escape and the
   // close button, and focus goes back to the control that opened it.
+  import { chartHover } from "#lib/chart-hover.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -156,9 +157,26 @@
         {#if row.held}<p class="live-details-note">{row.held}</p>{/if}
         {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
         {#if row.gauges.length > 0}
-          <div class="live-details-gauges">
+          <!-- The gauges are one chart per forge, as on Insights (#7422): hover,
+               tap and the keyboard show how much is left. -->
+          <div
+            class="live-details-gauges"
+            role="group"
+            aria-label={`${forgeLabelOf(row.forge)} rate limits`}
+            data-chart
+            {@attach (gauges) => {
+              void row.gauges;
+              return chartHover(gauges);
+            }}
+          >
             {#each row.gauges as g (g.kind)}
-              <RateLimitGauge kind={g.kind} budget={g.budget} {now} />
+              <RateLimitGauge
+                kind={g.kind}
+                budget={g.budget}
+                {now}
+                chart
+                forge={forgeLabelOf(row.forge)}
+              />
             {/each}
           </div>
         {/if}
