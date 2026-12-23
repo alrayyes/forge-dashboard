@@ -16,6 +16,7 @@ import { goToSignIn } from './data/sign-in.js';
 import type { LockInfo } from './lock-info';
 import type { DetailsChrome } from './PullRequestDetailsDialog.svelte';
 import { rowClaim } from './row-claim';
+import type { AttrIconName } from './ui/attr-chip-model.js';
 
 // readOnly: the board does not track the repository, so the dialog only shows
 // the issue and offers nothing that writes to the forge.
@@ -53,7 +54,14 @@ export type IssueActionsHost = {
 
 // An entry of the state pill's menu, and the menu itself. No menu means a pill
 // that opens nothing.
-export type StateItem = { id: string; label: string; run: () => void };
+// icon: drawn before the label, decoration only; the issue menu has them, the
+// pull request menu does not (#8256).
+export type StateItem = {
+  id: string;
+  label: string;
+  icon?: AttrIconName;
+  run: () => void;
+};
 // alongside: the header's own status chips stay beside the pill, as a pull
 // request's CI and merge state do.
 export type StateMenu = {
@@ -275,6 +283,7 @@ export function createIssueActions(host: IssueActionsHost) {
     return {
       id,
       label,
+      icon: reason === 'not_planned' ? 'not-planned' : 'check-circle',
       run: () => {
         closeReason = reason;
         failure = null;
@@ -288,6 +297,7 @@ export function createIssueActions(host: IssueActionsHost) {
     const comment = {
       id: ID.comment,
       label: 'Close with a comment',
+      icon: 'comment' as const,
       run: () => {
         closeReason = undefined;
         failure = null;
@@ -331,6 +341,7 @@ export function createIssueActions(host: IssueActionsHost) {
     const reopen = {
       id: ID.reopen,
       label: 'Reopen issue',
+      icon: 'reopen' as const,
       run: () => void reopenNow(),
     };
     return { ...empty(head), stateMenu: { label: 'Closed', items: [reopen] } };
