@@ -1194,7 +1194,7 @@
   onIssueState={(closed, reasons) =>
     dialogHooks.issueStateShown(closed, reasons)}
   onPullRequestFound={() => dialogHooks.pullRequestFound()}
-  onReferences={(references) => dialogHooks.issueReferencesRead(references)}
+  onReferences={(...read) => dialogHooks.issueReferencesRead(...read)}
   onFoundReferences={(item, references) =>
     dialogHooks.foundReferencesRead(item, references)}
   onReference={(ref, triggerId) =>

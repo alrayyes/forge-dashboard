@@ -2,6 +2,7 @@
 // board exists, so each starts inert and `connect` points it at what the page
 // made once it has. Moved out of Dashboard.svelte (#6994).
 
+import type { IssueDialogItem } from '#lib/data/wire.js';
 import type { ItemReference } from '#lib/issue-references.js';
 
 type ItemRef = { forge: string; repo: string; number: number };
@@ -15,7 +16,10 @@ type DialogHooks = {
   // The dialog opened as an issue found a pull request (#4188).
   pullRequestFound: () => void;
   // An issue's details listed what refers to it (#4271).
-  issueReferencesRead: (references: ItemReference[]) => void;
+  issueReferencesRead: (
+    references: ItemReference[],
+    shippedIn?: IssueDialogItem['shippedIn'],
+  ) => void;
   foundReferencesRead: (item: ItemRef, references: ItemReference[]) => void;
   // A reference in the dialog's text was clicked (#3744).
   referenceFollowed: (

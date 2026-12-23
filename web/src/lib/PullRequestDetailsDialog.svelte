@@ -111,6 +111,7 @@
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
+  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
   import { focusFirstDrawn } from "#lib/ui/dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -151,6 +152,8 @@
     comments: Comment[];
     commentCount: number;
     commentsTruncated: boolean;
+    // The releases that name it, oldest first (#8393).
+    shippedIn?: ShippedRelease[];
   };
   type Details = Retyped<"PullRequestDetails", SharedDetails> &
     Retyped<"IssueDetails", SharedDetails> &
@@ -208,8 +211,12 @@
     // What was opened as an issue turned out to be a pull request (#4188), and
     // the dialog now shows it as one. The page drops the issue's own state.
     onPullRequestFound?: () => void;
-    // An issue's details arrived with the items that refer to it (#4271).
-    onReferences?: (references: ItemReference[]) => void;
+    // An issue's details arrived with the items that refer to it (#4271) and
+    // the releases that name it (#8393).
+    onReferences?: (
+      references: ItemReference[],
+      shippedIn: Details["shippedIn"],
+    ) => void;
     // A reference the board doesn't list turned out to be a pull request: what
     // it refers to, for its Related band (#4477).
     onFoundReferences?: (
@@ -309,6 +316,11 @@
   // header words what the server said instead.
   const facts = $derived(
     itemTarget && !itemTarget.status ? (details?.pullRequest ?? null) : null,
+  );
+  // The release that shipped a pull request with no row behind it: the board
+  // has no `shippedIn` to draw from, so its details say it (#8393).
+  const foundShipped = $derived(
+    itemTarget && !itemTarget.status ? shippedModel(details?.shippedIn) : null,
   );
   // The status chip of a header with no row behind it: a pull request's from
   // the facts, an issue's from its details. Empty while they are on the way,
@@ -748,7 +760,7 @@
         shown.state === "closed",
         shown.closeReasonSupported ?? false,
       );
-    onReferences?.(shown.references ?? []);
+    onReferences?.(shown.references ?? [], shown.shippedIn);
   }
 
   // A pull request that came from a reference has no status block; what it
@@ -1233,6 +1245,7 @@
       {mergedGlyph}
       {stateMenu}
       {actionsMenu}
+      shipped={foundShipped}
       statusInHeader={!wide.current}
       onClose={() => dialogEl?.close()}
     />
