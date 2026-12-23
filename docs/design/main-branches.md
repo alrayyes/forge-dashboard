@@ -204,9 +204,9 @@ groups, Author and Committed are not in the page. A **Filters** button, a 44px
 target, sits above the search box and opens the same Filters sheet the pull
 request pages use: the filters move into it while it is open, a pick applies at
 once, **Show N results** closes it and focus goes back to the button, which
-reads "Filters (2)" while two of them are set. **Clear all** in the sheet does
-what **Clear filters** does. The search box and the Polling only note stay in
-the page. Wider screens keep them inline and draw no button.
+reads "Filters (2)" while two of them are set. The sheet has the same
+**Clear filters** button as the page. The search box and the Polling only note
+stay in the page. Wider screens keep them inline and draw no button.
 
 ### Author and committed
 

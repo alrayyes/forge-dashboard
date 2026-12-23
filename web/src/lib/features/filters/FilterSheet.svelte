@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ClearFiltersButton from "./ClearFiltersButton.svelte";
   // The phone's Filters sheet (#828): a modal <dialog> pinned to the bottom
   // edge. createFilterSheet moves the page's #filter-controls into the body
   // while it is open and back when it closes, and writes the counts into the
@@ -35,9 +36,7 @@
   </div>
   <div class="filter-sheet-body" id="filter-sheet-body"></div>
   <div class="filter-sheet-foot">
-    <button type="button" class="filter-sheet-clear" id="filter-sheet-clear">
-      Clear all
-    </button>
+    <ClearFiltersButton class="filter-sheet-clear" id="filter-sheet-clear" />
     <button type="button" class="filter-sheet-show" id="filter-sheet-show">
       Show results
     </button>

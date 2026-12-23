@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
+  import { ClearFiltersButton } from "#lib/features/filters/index.js";
   import { dashboardRead } from "./dashboard-read.svelte.js";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
@@ -882,9 +883,7 @@
           <option value="forge:desc">Sort: Forge, Z to A</option>
         </select>
         {#if !filtersClear}
-          <button type="button" class="clear-filters" onclick={clearFilters}>
-            Clear filters
-          </button>
+          <ClearFiltersButton onclick={clearFilters} />
         {/if}
       </div>
     {/if}
@@ -1338,7 +1337,7 @@
   }
   /* Last in the bar and at its end, as on the other pages. The look is the
      shared one in style.css. */
-  .filter-bar .clear-filters {
+  .filter-bar :global(.clear-filters) {
     margin-inline-start: auto;
   }
   .repositories-sort {
