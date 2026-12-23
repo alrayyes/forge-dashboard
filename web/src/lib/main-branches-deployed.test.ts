@@ -49,6 +49,29 @@ describe('the row line', () => {
     ]);
   });
 
+  test('says whether the version is a tag, which gets the tag icon (#8252)', () => {
+    const line = deployedLine(row([prod, staging]), NOW);
+
+    expect(line?.entries.map((e) => e.tagged)).toEqual([true, false]);
+  });
+
+  test('a failure says whether what is still live is a tag (#8252)', () => {
+    const failed = (live: Deployment['live']): Deployment => ({
+      ...prod,
+      state: 'failed',
+      live,
+    });
+
+    expect(
+      deployedLine(row([failed({ tag: 'v1.12.0', sha: 'aaaaaaa' })]), NOW)
+        ?.entries[0].stillOnTagged,
+    ).toBe(true);
+    expect(
+      deployedLine(row([failed({ sha: 'aaaaaaa' } as Deployment['live'])]), NOW)
+        ?.entries[0].stillOnTagged,
+    ).toBe(false);
+  });
+
   test('each entry says how long ago', () => {
     expect(deployedLine(row([prod]), NOW)?.entries[0].age).toBe('2 d ago');
   });

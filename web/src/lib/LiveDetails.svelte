@@ -176,6 +176,7 @@
                 {now}
                 chart
                 forge={forgeLabelOf(row.forge)}
+                limitKind={g.limitKind}
               />
             {/each}
           </div>

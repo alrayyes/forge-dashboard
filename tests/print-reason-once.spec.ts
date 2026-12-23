@@ -159,9 +159,7 @@ for (const scheme of ['light', 'dark'] as const) {
         // footer holds no Merge to lock.
         await expect(dialog.locator('.details-conflict')).toBeVisible();
         await expect(dialog.getByText('Conflict with')).toHaveCount(1);
-        await expect(
-          dialog.getByText('tap the repository link above'),
-        ).toHaveCount(1);
+        await expect(dialog.getByText('tap Open on')).toHaveCount(1);
         await expect(
           dialog.getByText('Conflicts need fixing by hand'),
         ).toHaveCount(0);

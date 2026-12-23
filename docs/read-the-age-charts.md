@@ -7,6 +7,9 @@ Point at a row, or tap it, to see its share of the total, such as "9 of 39 ·
 23%". The other bars fade while you do. Move the pointer away, or tap elsewhere,
 to clear it.
 
+A range with nothing in it keeps its row and shows a muted **0**. It opens its
+label and takes focus like any other row.
+
 With a keyboard, each chart takes one press of Tab. The arrow keys move between
 its rows, Home and End jump to the first and last, and Escape hides the label.
 

@@ -47,6 +47,11 @@ type ForgeCapabilities struct {
 	// or empty when it has none to link to. Server-side only: a client reads
 	// each budget's helpUrl.
 	RateLimitDocsURL string `json:"-"`
+	// RateLimitKind says whether the forge counts requests: one of the
+	// RateLimitKind constants. A forge that is "limited" but sent no budget is
+	// "not reported"; one that is "unlimited" has nothing to report. Never
+	// empty in a response.
+	RateLimitKind string `json:"rateLimitKind"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -127,6 +132,14 @@ const (
 	AutoMergeManagerUnknown = "unknown"
 )
 
+// Values of ForgeCapabilities.RateLimitKind. An open list in the API; a client
+// that meets a value it doesn't know treats it as unreported.
+const (
+	RateLimitKindLimited    = "limited"
+	RateLimitKindUnlimited  = "unlimited"
+	RateLimitKindUnreported = "unreported"
+)
+
 // Values of ForgeCapabilities.BadgeTone. A closed list in the API; a new tone
 // is an additive change that a client without it shows as neutral.
 const (
@@ -151,6 +164,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AdvisoryUnknownNeedsReason: false,
 		StatusPageURL:              "https://www.githubstatus.com/",
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+		RateLimitKind:              RateLimitKindLimited,
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
@@ -199,6 +213,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AdvisoryUnknownNeedsReason: true,
 		StatusPageURL:              "",
 		RateLimitDocsURL:           "",
+		RateLimitKind:              RateLimitKindUnlimited,
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
@@ -236,6 +251,10 @@ func CapabilitiesOf(forge Forge) (ForgeCapabilities, bool) {
 		c.AutoMergeManager = AutoMergeManagerUnknown
 	}
 
+	if c.RateLimitKind == "" {
+		c.RateLimitKind = RateLimitKindUnreported
+	}
+
 	return c, ok
 }
 
@@ -251,6 +270,7 @@ func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 		if !ok {
 			caps.BadgeTone = BadgeToneUnknown
 			caps.AutoMergeManager = AutoMergeManagerUnknown
+			caps.RateLimitKind = RateLimitKindUnreported
 		}
 
 		f.Capabilities = caps

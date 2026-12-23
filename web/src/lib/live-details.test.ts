@@ -79,7 +79,9 @@ describe('detailsOf (#6350)', () => {
 
   test('hands each reported budget to a gauge, under its own name', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
-    expect(d.gauges).toEqual([{ kind: 'REST', budget: budget(100) }]);
+    expect(d.gauges).toEqual([
+      { kind: 'REST', budget: budget(100), limitKind: undefined },
+    ]);
   });
 
   test('draws no gauge for an unreachable forge that reports no budget', () => {
@@ -92,7 +94,26 @@ describe('detailsOf (#6350)', () => {
 
   test('hands a forge with no budget one gauge that reports none', () => {
     const d = detailsOf({ forge: 'forgejo' }, NOW);
-    expect(d.gauges).toEqual([{ kind: 'API budget', budget: undefined }]);
+    expect(d.gauges).toEqual([
+      { kind: 'API budget', budget: undefined, limitKind: undefined },
+    ]);
+  });
+
+  describe('a forge that says it has no limit (#8365)', () => {
+    afterEach(resetForgeCapabilities);
+
+    test('carries the forge capability to its gauge, by capability not name', () => {
+      registerForgeCapabilities([
+        { forge: 'selfhost', capabilities: { rateLimitKind: 'unlimited' } },
+        { forge: 'forgejo', capabilities: { rateLimitKind: 'limited' } },
+      ]);
+      expect(detailsOf({ forge: 'selfhost' }, NOW).gauges).toEqual([
+        { kind: 'API budget', budget: undefined, limitKind: 'unlimited' },
+      ]);
+      expect(detailsOf({ forge: 'forgejo' }, NOW).gauges).toEqual([
+        { kind: 'API budget', budget: undefined, limitKind: 'limited' },
+      ]);
+    });
   });
 });
 

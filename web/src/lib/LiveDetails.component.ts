@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { dialogAxe } from './dialog-axe';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import LiveDetails from './LiveDetails.svelte';
 
 // The Live status gauges hover, focus and tap like the Insights rate limit
@@ -24,6 +25,11 @@ const forges = [
     rateLimits: [limit('graphql', 4000), limit('rest', 1000)],
   },
   { forge: 'forgejo', rateLimits: [limit('rest', 0, 100)] },
+] as never;
+
+const quiet = [
+  { forge: 'selfhost', reachable: true },
+  { forge: 'github', reachable: true },
 ] as never;
 
 const all = (selector: string) => [
@@ -64,6 +70,7 @@ async function openDetails(width = 1280) {
 }
 
 afterEach(() => {
+  resetForgeCapabilities();
   checks.reset();
   cleanup();
 });
@@ -175,3 +182,31 @@ test.each([
     }
   },
 );
+
+test('a forge with no limit reads "No limit." with no bar; one that sent none reads "Not reported." (#8365)', async () => {
+  registerForgeCapabilities([
+    { forge: 'selfhost', capabilities: { rateLimitKind: 'unlimited' } },
+    { forge: 'github', capabilities: { rateLimitKind: 'limited' } },
+  ]);
+  const screen = await render(LiveDetails, { forges: quiet, now: NOW });
+  screen.component.open(null);
+  await expect.poll(() => all('dialog .rate-limit-note').length).toBe(2);
+  const section = (forge: string) =>
+    all('dialog .live-details-forge').find((s) =>
+      document
+        .getElementById(s.getAttribute('aria-labelledby') ?? '')
+        ?.textContent?.toLowerCase()
+        .includes(forge),
+    ) as HTMLElement;
+  const free = section('selfhost');
+  expect(free.querySelector('.rate-limit-note')?.textContent).toBe('No limit.');
+  expect(free.querySelector('.rate-limit-bar')).toBeNull();
+  expect(
+    free
+      .querySelector('[data-rate-limit-kind], .rate-limit-budget')
+      ?.getAttribute('aria-label'),
+  ).toBe('selfhost API budget: no limit');
+  expect(section('github').querySelector('.rate-limit-note')?.textContent).toBe(
+    'Not reported.',
+  );
+});
