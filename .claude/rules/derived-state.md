@@ -18,6 +18,10 @@ never combine the two.
   `effectiveCi` gives the status, counts, awaiting, queuedOnly and failing, and
   `standingFold` decides which fold stands over a snapshot. Don't read `ci`,
   `checks`, `failingCi` or `queuedOnly` off a pull request item anywhere else.
+- A reader that holds only an item (a filter, a count) calls `effectiveCiOf`
+  in `web/src/lib/live-folds.ts`, which finds the item's fold in the one
+  registry the watching page fills (`setLiveFolds`). A dropped stream empties
+  it, and every reader falls back to the snapshot together.
 - `bun run lint:effective-ci` fails on such a read. The files not yet moved
   are in `scripts/effective-ci-allowlist.ts`. The list only shrinks: a change
   that moves a reader onto the resolver deletes its line.

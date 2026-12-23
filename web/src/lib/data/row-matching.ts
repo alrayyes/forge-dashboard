@@ -2,6 +2,7 @@
 // auto-merge and refs choices and the Blocked chip. Lives in data/ because the
 // row chips and the row actions read it as well as the filter bar (#5182).
 
+import { effectiveCiOf, type Keyed } from '../live-folds.js';
 import type { FilterableItem } from './filterable-item.js';
 import { outsideContributor } from './outside-contributor.js';
 
@@ -17,19 +18,21 @@ export function showBlockedChip(
   return mergeStatus === 'blocked' && ci !== 'pending' && ci !== 'failure';
 }
 
-// What Failing means to the filters: the server's own answer where it gives
-// one, else the raw CI state of a server that predates it (#1946).
-export function isFailing(
-  item: Pick<FilterableItem, 'ci' | 'failingCi'>,
-): boolean {
-  return item.failingCi ?? item.ci === 'failure';
+// What Failing means to the filters: the effective CI's own answer, which is
+// the server's where it gives one, else the raw CI state of a server that
+// predates it (#1946). A watched row's live jobs stand over the snapshot, as
+// they do on the row's pill and in the menu counts (#8114).
+export function isFailing(item: Keyed): boolean {
+  return effectiveCiOf(item).failing;
 }
 
-// The CI state a count should file a pull request under: the raw state, except
-// that one failing only for a workflow held for approval waits on a person and
-// counts as running, not failing (#1946).
+// The CI state a count should file a pull request under: the effective state,
+// except that one failing only for a workflow held for approval waits on a
+// person and counts as running, not failing (#1946).
 export function ciBucket(item: FilterableItem): string | undefined {
-  return item.ci === 'failure' && !isFailing(item) ? 'pending' : item.ci;
+  const { status, failing } = effectiveCiOf(item);
+
+  return status === 'failure' && !failing ? 'pending' : status || undefined;
 }
 
 export function matchesQuickFilter(
@@ -44,17 +47,17 @@ export function matchesQuickFilter(
       // Running and Queued split the pending rows between them.
       // ciBucket counts a run held for approval as running, as the Insights
       // chart does, so a count there opens the same rows (#6197).
-      return ciBucket(item) === 'pending' && item.queuedOnly !== true;
+      return ciBucket(item) === 'pending' && !effectiveCiOf(item).queuedOnly;
     case 'queued':
-      return item.queuedOnly === true;
+      return effectiveCiOf(item).queuedOnly;
     case 'passing':
-      return item.ci === 'success';
+      return effectiveCiOf(item).status === 'success';
     case 'cancelled':
       // The server's own word for a run that was only cancelled, the one the
       // row's Cancelled pill reads (#4331).
-      return item.ci === 'cancelled';
+      return effectiveCiOf(item).status === 'cancelled';
     case 'no-checks':
-      return item.ci === 'none';
+      return effectiveCiOf(item).status === 'none';
     case 'ready':
       return item.readyToMerge === true;
     case 'needs-review':
