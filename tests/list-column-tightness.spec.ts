@@ -220,9 +220,10 @@ for (const [name, before] of Object.entries(BEFORE)) {
 
 // The wait chip beside the CI pill ("Still waiting" is 173px, with the 144px
 // pill 329px) is the widest thing the two tracks hold, so they are sized for it
-// whether or not a row has one: 152px, a gutter and 140px.
-// The Behind chip's label no longer wraps (#8383), so beside its Update button
-// it holds its words on one line: 163px at the shortest base name.
+// whether or not a row has one: 152px, a gutter and 140px. The Behind chip's
+// label no longer wraps (#8383), so beside its Update button it holds its
+// words on one line, 163px at the shortest base name: the comment track's
+// allowance is 168px.
 const COMMENTS_FOR_CHIP = 168;
 
 for (const p of PAGES) {
@@ -256,7 +257,8 @@ for (const p of PAGES) {
     expect(repo, 'repository track').toBeGreaterThanOrEqual(
       p.name === 'Issues' ? 280 : 180 + 18,
     );
-    for (const t of m.titles) expect(t).toBe(title);
+    // The computed track is rounded to three decimals and the cell's box is not.
+    for (const t of m.titles) expect(t).toBeCloseTo(title, 1);
   });
 }
 
