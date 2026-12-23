@@ -1214,6 +1214,8 @@ test('a choice that matches nothing is dimmed, titled, and still pressable', asy
     .element(none)
     .toHaveAttribute('title', 'Nothing matches with the other filters');
   await userEvent.click(none);
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   await expect.element(none).toHaveAttribute('aria-pressed', 'true');
   await expect
     .poll(() => subjectsOf(urls.at(-1)))
@@ -1225,6 +1227,8 @@ test('a chosen value the others rule out stays pressed and says so', async () =>
   serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(pick('Event', 'Close and reopen'));
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   const chosen = pick('Event', 'Close and reopen');
   await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
@@ -1372,6 +1376,8 @@ test('a chosen When that matches nothing says so instead of 0', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
   await userEvent.click(pick('When', 'Last hour'));
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
   const chosen = pick('When', 'Last hour');
   await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
