@@ -19,7 +19,12 @@ export type AttrIconName =
   | 'tag'
   // The same page's repository counts.
   | 'star'
-  | 'fork';
+  | 'fork'
+  // The issue state menu's items (#8256).
+  | 'check-circle'
+  | 'not-planned'
+  | 'comment'
+  | 'reopen';
 
 export type AttrChipModel = {
   /** The class after attr-chip, if any. */
