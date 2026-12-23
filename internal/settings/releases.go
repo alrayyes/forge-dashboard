@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS releases (
 	published_at   TIMESTAMP,
 	prerelease     INTEGER NOT NULL,
 	summary        TEXT NOT NULL,
+	refs           TEXT NOT NULL DEFAULT '[]',
 	removed        INTEGER NOT NULL,
 	PRIMARY KEY (forge, repo_full_name, id)
 );
@@ -102,9 +104,9 @@ func (s *Store) SaveReleaseRead(ctx context.Context, forge dashboard.Forge, repo
 	}
 	for _, r := range releases {
 		_, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO releases (forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, removed)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-			string(forge), repo, r.ID, r.Tag, r.Name, r.URL, r.PublishedAt.UTC(), r.Prerelease, r.Summary)
+			`INSERT OR IGNORE INTO releases (forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, refs, removed)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+			string(forge), repo, r.ID, r.Tag, r.Name, r.URL, r.PublishedAt.UTC(), r.Prerelease, r.Summary, encodeRefs(r.Refs))
 		if err != nil {
 			return fmt.Errorf("save release: %w", err)
 		}
@@ -145,13 +147,13 @@ func (s *Store) ApplyReleaseDelivery(ctx context.Context, r dashboard.PublishedR
 	defer func() { _ = tx.Rollback() }()
 
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO releases (forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, removed)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		`INSERT INTO releases (forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, refs, removed)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE EXISTS (SELECT 1 FROM release_reads WHERE forge = ? AND repo_full_name = ?)
 		ON CONFLICT (forge, repo_full_name, id) DO UPDATE SET
 			tag = excluded.tag, name = excluded.name, url = excluded.url, published_at = excluded.published_at,
-			prerelease = excluded.prerelease, summary = excluded.summary, removed = excluded.removed`,
-		forge, r.Repo, r.ID, r.Tag, r.Name, r.URL, published, r.Prerelease, r.Summary, removed, forge, r.Repo)
+			prerelease = excluded.prerelease, summary = excluded.summary, refs = excluded.refs, removed = excluded.removed`,
+		forge, r.Repo, r.ID, r.Tag, r.Name, r.URL, published, r.Prerelease, r.Summary, encodeRefs(r.Refs), removed, forge, r.Repo)
 	if err != nil {
 		return fmt.Errorf("apply release delivery: %w", err)
 	}
@@ -179,7 +181,7 @@ func (s *Store) ApplyReleaseDelivery(ctx context.Context, r dashboard.PublishedR
 // Releases returns every stored published release.
 func (s *Store) Releases(ctx context.Context) ([]dashboard.PublishedRelease, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary FROM releases WHERE removed = 0`)
+		`SELECT forge, repo_full_name, id, tag, name, url, published_at, prerelease, summary, refs FROM releases WHERE removed = 0`)
 	if err != nil {
 		return nil, fmt.Errorf("list releases: %w", err)
 	}
@@ -189,9 +191,11 @@ func (s *Store) Releases(ctx context.Context) ([]dashboard.PublishedRelease, err
 	for rows.Next() {
 		var r dashboard.PublishedRelease
 		var published sql.NullTime
-		if err := rows.Scan(&r.Forge, &r.Repo, &r.ID, &r.Tag, &r.Name, &r.URL, &published, &r.Prerelease, &r.Summary); err != nil {
+		var encoded string
+		if err := rows.Scan(&r.Forge, &r.Repo, &r.ID, &r.Tag, &r.Name, &r.URL, &published, &r.Prerelease, &r.Summary, &encoded); err != nil {
 			return nil, fmt.Errorf("list releases: %w", err)
 		}
+		r.Refs = decodeRefs(encoded)
 		r.PublishedAt = published.Time.UTC()
 		releases = append(releases, r)
 	}
@@ -227,4 +231,59 @@ func (s *Store) ReleaseReads(ctx context.Context) ([]dashboard.ReleaseRead, erro
 	}
 
 	return reads, nil
+}
+
+// encodeRefs is what a release's references are stored as: a JSON list.
+func encodeRefs(refs []dashboard.IssueRef) string {
+	out, err := json.Marshal(append([]dashboard.IssueRef{}, refs...))
+	if err != nil {
+		return "[]"
+	}
+
+	return string(out)
+}
+
+// decodeRefs reads what encodeRefs wrote. A value that doesn't read is no
+// references, the same as a release read before they were kept.
+func decodeRefs(encoded string) []dashboard.IssueRef {
+	var refs []dashboard.IssueRef
+	if err := json.Unmarshal([]byte(encoded), &refs); err != nil {
+		return nil
+	}
+
+	if len(refs) == 0 {
+		return nil
+	}
+
+	return refs
+}
+
+// keepReleaseRefs adds the references column to a database made before it
+// existed. Those releases hold none, and only a read of the notes brings them,
+// so each repository is marked unread and the backfill reads it once more.
+func (s *Store) keepReleaseRefs(ctx context.Context) error {
+	var has int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('releases') WHERE name = 'refs'`).Scan(&has)
+	if err != nil {
+		return fmt.Errorf("settings: look for release references: %w", err)
+	}
+	if has > 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: add release references: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `ALTER TABLE releases ADD COLUMN refs TEXT NOT NULL DEFAULT '[]'`); err != nil {
+		return fmt.Errorf("settings: add release references: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE release_reads SET read_at = NULL`); err != nil {
+		return fmt.Errorf("settings: read releases again: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: add release references: %w", err)
+	}
+
+	return nil
 }
