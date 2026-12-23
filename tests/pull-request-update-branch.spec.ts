@@ -142,7 +142,7 @@ test.describe('pull request update-branch button', () => {
     await expect(dialog.locator('.behind-widget')).toHaveCount(0);
     await expect(dialog.locator('.details-conflict')).toBeVisible();
     await expect(dialog).toContainText('Resolve it on');
-    await expect(dialog).toContainText('tap the repository link above');
+    await expect(dialog).toContainText('tap Open on');
     await expect(footer).not.toContainText('Conflicts need fixing by hand');
 
     const results = await new AxeBuilder({ page })

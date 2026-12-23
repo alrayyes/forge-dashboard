@@ -1207,7 +1207,7 @@ test(`has no axe-core violations in the open dialog (light and dark, every width
 });
 
 // A confirmed conflict (#7283): a red note with the reason and the files, and
-// no footer. The header's repository link is the way to the forge.
+// no footer. The header's "Open on <forge>" button is the way to the forge.
 for (const [width, height] of [
   [390, 701],
   [768, 800],

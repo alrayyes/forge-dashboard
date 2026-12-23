@@ -5,7 +5,8 @@ comments, and it loads when it opens. Nothing in it is part of the regular
 refresh.
 
 The header shows whether the issue is open or closed, who filed it with their
-avatar, and its labels. The footer links to the issue on its forge. Escape or
+avatar, and its labels. **Open on GitHub** (or **Open on Forgejo**) in the header
+opens the issue on its forge. Escape or
 **Close details** returns you to the issue's row.
 
 A GitHub issue also lists its open blockers under **Blocked by**, above the
