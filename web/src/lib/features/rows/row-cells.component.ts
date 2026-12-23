@@ -575,6 +575,15 @@ test('draws the release version as a tag link after what is there', () => {
   );
 });
 
+test('the release version is the ref chip the Branches page draws (#8252)', () => {
+  const el = host();
+  drawRelease(el, pr);
+
+  const chip = el.querySelector('button.release-version .ref-chip');
+  expect(chip?.textContent?.trim()).toBe('v0.74.2');
+  expect(chip?.querySelector('svg.attr-icon')).not.toBeNull();
+});
+
 test('the version link opens the row, as a click on its title does', () => {
   const el = host();
   const opened: string[] = [];

@@ -28,7 +28,8 @@ with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, led by its forge's logo
 while the rows come from more than one forge (its name is hidden text for a screen
-reader, and a forge with no logo keeps a name tag), the branch, the short SHA,
+reader, and a forge with no logo keeps a name tag), the branch (a chip, below),
+the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
 long it ran. The short SHA links to the commit on its forge, in a new tab. The
 button beside it, named "Copy full commit hash" and the short SHA, copies the
@@ -62,7 +63,19 @@ reader hears it as "Latest
 release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
 underlined like the repo name, and a tag too long for the row is cut to one
 line, with the whole tag on hover. A repo with no release, or only drafts and
-pre-releases, shows no tag. A GitHub
+pre-releases, shows no tag.
+
+A branch name, the latest release tag, the tag in "N commits since" and a
+deployed version are one **ref chip** (`RefChip`), in the package pill's shape:
+a round outline with a faint fill, fixed-width type, 20px tall so a line of text
+doesn't grow, with a small icon. The branch gets a branch icon and a screen
+reader hears "Branch main"; a tag gets the tag icon; a deployed commit, where no
+tag was deployed, has no icon. The latest release tag is the one chip that is a
+button: 24px tall, 44px as a tap target on a phone, and still underlined. A
+long name is cut to one line inside its chip. The Releases page draws a row's
+version with the same chip. The CI checks dialog and the release dialog header
+show no branch, tag or version of their own, so they have no chip.
+A GitHub
 repo with open Dependabot alerts on its default branch also shows a pill with
 the count and the highest severity in words, for example "3 advisories,
 critical". The pill is a button that opens a [dialog of the
