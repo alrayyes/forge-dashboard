@@ -3,8 +3,9 @@
 A row someone else wrote carries an **Outside contributor** mark, so it isn't
 lost among your own. It sits under a pull request's title and after an issue's
 labels, and a milestone's open issues carry it too. Open a pull request or an
-issue and the same mark sits in the pop-up's header. **First-time contributor**
-replaces it when GitHub says this is the author's first contribution.
+issue and the same mark, wait included, sits in the pop-up's header.
+**First-time contributor** replaces it when GitHub says this is the author's
+first contribution.
 
 ## Who counts
 
