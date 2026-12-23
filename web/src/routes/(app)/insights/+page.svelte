@@ -1408,6 +1408,7 @@
                 {now}
                 chart
                 forge={label}
+                limitKind={f.capabilities?.rateLimitKind}
               />
             {/each}
           </div>
