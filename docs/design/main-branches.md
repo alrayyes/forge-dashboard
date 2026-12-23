@@ -305,6 +305,14 @@ from the rows it already holds, every row and not only the filtered ones, so it
 costs no request and needs no `needsYou` event. The next success replaces the
 failure in `deployments`, and the line goes with it.
 
+An entry also carries `behind` when the default branch holds commits beyond what
+the environment runs: the deployed commit, or for a failed deployment the one
+still live. It is one compare request per environment, asked only when the
+live commit or the branch head moved, so a refresh with neither moved asks
+nothing. A refused compare (403 or 404) is remembered for an hour and a failed
+one leaves the count out; a missing count is never read as zero. It needs no
+permission beyond reading the repository's contents.
+
 The page shows two environments and "and N more"; a failed one is always shown.
 
 ### Advisories filter

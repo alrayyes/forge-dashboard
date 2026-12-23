@@ -187,8 +187,8 @@ func TestContract_MainBranchDeployments(t *testing.T) {
 
 		at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
 		for _, value := range []dashboard.MainBranchDeployment{
-			{Environment: "production", State: dashboard.DeploymentSucceeded, Tag: "v1.0.0", SHA: "d98f3c2", At: &at, URL: "https://example.com/run/1"},
-			{Environment: "staging", State: dashboard.DeploymentFailed, SHA: "d98f3c2", Live: &dashboard.MainBranchDeploymentLive{Tag: "v0.9.0", SHA: "1234567"}},
+			{Environment: "production", State: dashboard.DeploymentSucceeded, Tag: "v1.0.0", SHA: "d98f3c2", At: &at, URL: "https://example.com/run/1", Behind: 5},
+			{Environment: "staging", State: dashboard.DeploymentFailed, SHA: "d98f3c2", Live: &dashboard.MainBranchDeploymentLive{Tag: "v0.9.0", SHA: "1234567"}, Behind: 2, LiveOID: "never sent"},
 		} {
 			raw, err := json.Marshal(value)
 			require.NoError(t, err)
@@ -196,7 +196,22 @@ func TestContract_MainBranchDeployments(t *testing.T) {
 			require.NoError(t, json.Unmarshal(raw, &decoded))
 
 			require.NoError(t, doc.Components.Schemas["MainBranchDeployment"].Value.VisitJSON(decoded))
+			assert.NotContains(t, string(raw), "never sent")
 		}
+	})
+
+	t.Run("behind is documented, optional and never zero", func(t *testing.T) {
+		t.Parallel()
+
+		schema := doc.Components.Schemas["MainBranchDeployment"].Value
+		require.Contains(t, schema.Properties, "behind")
+		assert.NotContains(t, schema.Required, "behind")
+		require.NotNil(t, schema.Properties["behind"].Value.Min)
+		assert.InDelta(t, 1, *schema.Properties["behind"].Value.Min, 0)
+
+		raw, err := json.Marshal(dashboard.MainBranchDeployment{Environment: "production", State: dashboard.DeploymentSucceeded, SHA: "d98f3c2"})
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "behind", "zero means on the head or unknown, and is left out")
 	})
 }
 
