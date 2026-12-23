@@ -380,6 +380,17 @@ their own: the push is compared with their base commit, and after twenty pushes
 agreed with none differing for that forge, a push marks them too, forks
 included. It counts once per push, in the same way.
 
+A difference of a push is told by the row it differed on and, when the cause is
+known, a note after it: `head commit`, `base commit` or `main commit`, with
+`behind` added when the read still held the commit the branch was at before
+the push, so the read had not caught up. A push that lands between a delivery
+and the read that follows it is not a difference at all. When its own delivery
+arrives after that read was compared, and the push follows the first and names
+the commit the read found (on every row that differed), the difference is
+taken back and counted nowhere, neither as a difference nor as an agreement. It
+is taken back once, and only within a day of the comparison. A difference left
+over is a cause the dashboard cannot yet name.
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,

@@ -317,3 +317,139 @@ func TestApply_AReplayedPushKeepsItsFirstArrival(t *testing.T) {
 	assert.Equal(t, uint64(5), b.pending[0].seq)
 	assert.Equal(t, applyNow, b.pending[0].at)
 }
+
+// A push can land between a delivery and the read that follows it, and its own
+// delivery can arrive after that read was compared. The read then holds a tip
+// the first delivery couldn't have named: it is newer, not different.
+func TestApply_ANewerPushThatArrivesAfterTheComparisonWithdrawsTheDifference(t *testing.T) {
+	first := push("feature", factSHA, "base")
+	newer := push("feature", factOtherSHA, factSHA)
+
+	compared := func(t *testing.T) (board, []Comparison) {
+		t.Helper()
+		b, eff := apply(deliver(factBoard(), 5, first), headAt(7, factOtherSHA), applyNow)
+		require.Len(t, eff.compared, 1)
+		require.True(t, eff.compared[0].Differs)
+
+		return b, eff.compared
+	}
+
+	t.Run("the delivery that follows it and names the tip the read had", func(t *testing.T) {
+		b, was := compared(t)
+
+		got, eff := apply(b, factArrived{fact: newer, seq: 8}, applyNow)
+
+		assert.Equal(t, was, eff.withdrawn)
+		assert.Len(t, got.pending, 1, "the newer push is still compared with a read of its own")
+	})
+
+	t.Run("only once, however often it arrives", func(t *testing.T) {
+		b, _ := compared(t)
+		b, _ = apply(b, factArrived{fact: newer, seq: 8}, applyNow)
+
+		_, eff := apply(b, factArrived{fact: newer, seq: 9}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not a push that names another tip than the read had", func(t *testing.T) {
+		b, _ := compared(t)
+
+		_, eff := apply(b, factArrived{fact: push("feature", factSHA, factSHA), seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not a push that doesn't follow the one compared", func(t *testing.T) {
+		b, _ := compared(t)
+
+		_, eff := apply(b, factArrived{fact: push("feature", factOtherSHA, "elsewhere"), seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not a push of another forge", func(t *testing.T) {
+		b, _ := compared(t)
+		other := newer
+		other.Forge = ForgeForgejo
+
+		_, eff := apply(b, factArrived{fact: other, seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not a push to another branch", func(t *testing.T) {
+		b, _ := compared(t)
+
+		_, eff := apply(b, factArrived{fact: push("other", factOtherSHA, factSHA), seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not once the comparison is a day old", func(t *testing.T) {
+		b, _ := compared(t)
+
+		_, eff := apply(b, factArrived{fact: newer, seq: 8}, applyNow.Add(pendingLife))
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not a difference only some of whose reads the push explains", func(t *testing.T) {
+		b := deliver(factBoard(), 5, first)
+		b, eff := apply(b, completeRead(7, func(r *Result) {
+			r.PullRequests[0].HeadSHA = factOtherSHA
+			r.PullRequests[0].BaseBranch, r.PullRequests[0].BaseSHA = "feature", "elsewhere"
+		}), applyNow)
+		require.Len(t, eff.compared, 2)
+
+		_, eff = apply(b, factArrived{fact: newer, seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+
+	t.Run("not an agreement", func(t *testing.T) {
+		b, eff := apply(deliver(factBoard(), 5, first), headAt(7, factSHA), applyNow)
+		require.False(t, eff.compared[0].Differs)
+
+		_, eff = apply(b, factArrived{fact: newer, seq: 8}, applyNow)
+
+		assert.Empty(t, eff.withdrawn)
+	})
+}
+
+// A read that still holds the tip before the push is behind it, a cause the
+// record names apart from the rest.
+func TestApply_AReadAtTheTipBeforeThePushIsBehindIt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		read   string
+		behind bool
+	}{
+		"the tip before":              {factOtherSHA, true},
+		"the tip before, abbreviated": {ShortSHA(factOtherSHA), true},
+		"another tip":                 {"elsewhere", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := push("feature", factSHA, factOtherSHA)
+			_, eff := apply(deliver(factBoard(), 5, f), headAt(7, tc.read), applyNow)
+
+			require.Len(t, eff.compared, 1)
+			assert.Equal(t, tc.behind, eff.compared[0].Behind)
+		})
+	}
+
+	t.Run("an agreement is never behind", func(t *testing.T) {
+		f := push("feature", factSHA, factSHA)
+		_, eff := apply(deliver(factBoard(), 5, f), headAt(7, factSHA), applyNow)
+
+		require.Len(t, eff.compared, 1)
+		assert.False(t, eff.compared[0].Behind)
+	})
+
+	t.Run("a push that names no tip before it is never behind", func(t *testing.T) {
+		_, eff := apply(deliver(factBoard(), 5, push("feature", factSHA, "")), headAt(7, ""), applyNow)
+
+		for _, c := range eff.compared {
+			assert.False(t, c.Behind)
+		}
+	})
+}

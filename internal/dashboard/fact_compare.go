@@ -46,6 +46,9 @@ type pendingFact struct {
 	// ambiguous marks a fact whose newest state can't be told: it is forgotten
 	// at the next read without being compared.
 	ambiguous bool
+	// differed is, for a push that was compared, what differed from the read,
+	// until a newer push explains it.
+	differed []Comparison
 }
 
 // Comparison is what a fact said about one row, set against what a later read
@@ -67,26 +70,57 @@ type Comparison struct {
 	Stated, Read string
 	// Differs is set when they are not the same commit.
 	Differs bool
+	// Behind is set on a push whose read still has the commit the branch was at
+	// before it: the read has not caught up, and no other push is in between.
+	Behind bool
 }
 
 // notePush remembers a push that states a tip, once per branch. A delivery out
 // of order is told by the commit it follows: an older push is dropped, and any
-// other one is taken as the newest.
-func (b *board) notePush(c factArrived, at time.Time) {
+// other one is taken as the newest. It returns the differences the push
+// explains: those a read found at the tip before this push, whose own delivery
+// came after that read was compared.
+func (b *board) notePush(c factArrived, at time.Time) []Comparison {
 	f := c.fact
 	if f.Kind != FactPush || f.Commit == "" {
-		return
+		return nil
 	}
+	withdrawn := b.withdrawExplained(f, at)
 	same := func(p pendingFact) bool {
 		return p.fact.Kind == FactPush && p.fact.Forge == f.Forge && p.fact.Repo == f.Repo && p.fact.Branch == f.Branch
 	}
 	if i := slices.IndexFunc(b.pending, same); i >= 0 && (b.pending[i].fact.followed(f) || b.pending[i].fact == f) {
-		return
+		return withdrawn
 	}
 	if b.alreadyCompared(f, at) {
-		return
+		return withdrawn
 	}
 	b.keepPending(c, at, same)
+
+	return withdrawn
+}
+
+// withdrawExplained takes back the differences of the push that f follows, when
+// every one of them read f's commit. A push can land between a delivery and the
+// read that follows it, and its own delivery can arrive once that read was
+// compared: the read then holds a tip newer than the delivery's, which is no
+// difference. A push that follows it but names another commit than the read
+// had explains nothing, and nor does one that explains only some of them, since
+// the rest are still unexplained. A push is withdrawn once.
+func (b *board) withdrawExplained(f Fact, at time.Time) []Comparison {
+	i := slices.IndexFunc(b.compared, func(o pendingFact) bool {
+		return len(o.differed) > 0 && at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo &&
+			o.fact.Branch == f.Branch && sameCommit(f.Previous, o.fact.Commit) &&
+			!slices.ContainsFunc(o.differed, func(c Comparison) bool { return !sameCommit(c.Read, f.Commit) })
+	})
+	if i < 0 {
+		return nil
+	}
+	withdrawn := b.compared[i].differed
+	b.compared = slices.Clone(b.compared)
+	b.compared[i].differed = nil
+
+	return withdrawn
 }
 
 // keepPending remembers c in place of what same matches, and bounds the list
@@ -219,6 +253,7 @@ func (b *board) rememberComparedFact(p pendingFact, results []Comparison, at tim
 	}
 	switch {
 	case p.fact.Kind == FactPush:
+		p.differed = slices.DeleteFunc(slices.Clone(results), func(c Comparison) bool { return !c.Differs })
 		b.rememberCompared(p, at)
 	case p.fact.Kind == FactAdvisory && compared:
 		b.rememberComparedAlert(p, at)
@@ -319,7 +354,12 @@ func (p pendingFact) comparePush(prs []PullRequest, mains []MainBranch) []Compar
 }
 
 func (p pendingFact) compared(row ItemKindRow, number int, read string) Comparison {
-	return Comparison{Fact: p.fact, Row: row, Number: number, Stated: p.fact.Commit, Read: read, Differs: !sameCommit(p.fact.Commit, read)}
+	differs := !sameCommit(p.fact.Commit, read)
+
+	return Comparison{
+		Fact: p.fact, Row: row, Number: number, Stated: p.fact.Commit, Read: read, Differs: differs,
+		Behind: differs && p.fact.Kind == FactPush && sameCommit(p.fact.Previous, read),
+	}
 }
 
 // answerOf is what r, one forge's part of a read numbered seq, says of the
@@ -414,12 +454,39 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 			attrs := []any{
 				"forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read,
+				"behind", c.Behind,
 			}
 			if c.Field != "" {
 				attrs = append(attrs, "field", c.Field)
 			}
 			slog.Warn("a read differs from the fact before it", attrs...)
 		}
+	}
+}
+
+// retractComparisons takes back differences recordComparisons counted, which a
+// newer push has since explained. Each is counted nowhere afterwards: it was
+// neither an agreement nor a difference. The caller flushes a.comparisons after
+// releasing mu.
+func (a *Aggregator) retractComparisons(withdrawn []Comparison) {
+	if len(withdrawn) == 0 {
+		return
+	}
+	for kind, base := range map[FactKind]bool{factPushHead: false, factPushBase: true} {
+		for _, c := range pushOutcomes(withdrawn, base) {
+			a.comparisons.retract(a.credentialFor(c.Fact.Forge), comparisonKey{c.Fact.Forge, kind}, "", c.Differs)
+		}
+	}
+	for _, c := range withdrawn {
+		for i, key := range comparisonKeys(c) {
+			field := ""
+			if i == 0 {
+				field = comparedField(c)
+			}
+			a.comparisons.retract(a.credentialFor(c.Fact.Forge), key, field, c.Differs)
+		}
+		slog.Info("a difference is withdrawn, a newer push explains it",
+			"forge", c.Fact.Forge, "repo", c.Fact.Repo, "branch", c.Fact.Branch, "stated", c.Stated, "read", c.Read)
 	}
 }
 

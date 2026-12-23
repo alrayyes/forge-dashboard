@@ -206,6 +206,38 @@ func (l *comparisonLog) add(credential string, key comparisonKey, field string, 
 	l.dirty[savedKey{key, credential}] = c
 }
 
+// retract takes back one count add made: a difference, with the field it was
+// kept under. A comparison that agreed was never taken back, and a count never
+// falls below nothing. Like add, it writes nothing until flush.
+func (l *comparisonLog) retract(credential string, key comparisonKey, field string, differed bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if !differed || l.connections[key.forge] != credential || l.counts[key].Differed == 0 {
+		return
+	}
+	n := l.counts[key]
+	c := FactCount{
+		Kind: key.kind, Rule: l.rule(key.kind), Agreed: n.Agreed, Differed: n.Differed - 1,
+		Fields: maps.Clone(l.fields[key]), Since: l.since[key],
+	}
+	if field != "" && c.Fields[field] > 0 {
+		c.Fields[field]--
+		if c.Fields[field] == 0 {
+			delete(c.Fields, field)
+		}
+	}
+	l.putLocked(key, c)
+
+	if l.store == nil || credential == "" || l.unread[key.forge] {
+		return
+	}
+	if l.dirty == nil {
+		l.dirty = map[savedKey]FactCount{}
+	}
+	l.dirty[savedKey{key, credential}] = c
+}
+
 // flush saves what add counted.
 func (l *comparisonLog) flush() {
 	l.saving.Lock()
@@ -292,7 +324,7 @@ func comparedField(c Comparison) string {
 	}
 	switch c.Fact.Kind {
 	case FactPush:
-		return "commit"
+		return pushField(c)
 	case FactRelease, FactReleaseRemoved:
 		return "release"
 	case FactAdvisory:
@@ -312,6 +344,23 @@ func comparedField(c Comparison) string {
 	default:
 		return string(c.Fact.Kind)
 	}
+}
+
+// pushField names the row a push was set against, and the cause when one is
+// known: a read still at the commit before the push is behind it.
+func pushField(c Comparison) string {
+	field := "head commit"
+	switch {
+	case c.Row == ItemMainBranch:
+		field = "main commit"
+	case c.Base:
+		field = "base commit"
+	}
+	if c.Behind {
+		field += " behind"
+	}
+
+	return field
 }
 
 // conversationField is comparedField for a review or a comment.
