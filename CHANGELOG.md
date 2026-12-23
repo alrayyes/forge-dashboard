@@ -1,5 +1,34 @@
 # Changelog
 
+## [23.21.0](https://github.com/alrayyes/forge-dashboard/compare/v23.20.0...v23.21.0) (2026-12-23)
+
+
+### Features
+
+* **api:** carry the leaked-secret count in the snapshot's nav counts ([#8375](https://github.com/alrayyes/forge-dashboard/issues/8375)) ([4a8493f](https://github.com/alrayyes/forge-dashboard/commit/4a8493f67572d9a74cf104a6feaab0dc3259245d))
+* **api:** say which releases shipped an issue or pull request ([#8363](https://github.com/alrayyes/forge-dashboard/issues/8363)) ([9071fa0](https://github.com/alrayyes/forge-dashboard/commit/9071fa05686d6901a8ba0887a4c101ee77aa6e09))
+* **web:** add a Milestones page listing every milestone ([#8378](https://github.com/alrayyes/forge-dashboard/issues/8378)) ([dc00afb](https://github.com/alrayyes/forge-dashboard/commit/dc00afb169d60adcb32f11dc4f37b753ba880c8d))
+* **web:** dashed edge means no match only, with the reason shown on hover ([#8373](https://github.com/alrayyes/forge-dashboard/issues/8373)) ([ca5c025](https://github.com/alrayyes/forge-dashboard/commit/ca5c0254892e72fb7ec975033132d1483a539397))
+* **web:** draw every dropdown with one chevron and one set of padding ([#8387](https://github.com/alrayyes/forge-dashboard/issues/8387)) ([99a5d65](https://github.com/alrayyes/forge-dashboard/commit/99a5d65d076b8dfe6f7c5aa118be3d0ddea0ac36))
+* **web:** expose one-choice pill groups as a radio group ([#8347](https://github.com/alrayyes/forge-dashboard/issues/8347)) ([98782f9](https://github.com/alrayyes/forge-dashboard/commit/98782f915784d87f034325713bd0a111c31caddd))
+* **web:** give filled and outlined controls a hover with a 120ms fade ([#8370](https://github.com/alrayyes/forge-dashboard/issues/8370)) ([70d889a](https://github.com/alrayyes/forge-dashboard/commit/70d889ac190d94e4ffb5d4dfad836442a920d1d1))
+* **web:** one height, radius, font size, hover and focus ring for every filter control ([#8349](https://github.com/alrayyes/forge-dashboard/issues/8349)) ([bb3690f](https://github.com/alrayyes/forge-dashboard/commit/bb3690fd186372311b603e6d33f3398e8818fe77))
+* **web:** one text field style for every filter search and text input ([#8350](https://github.com/alrayyes/forge-dashboard/issues/8350)) ([edf3b24](https://github.com/alrayyes/forge-dashboard/commit/edf3b2486128058fd8ae48342840ab2baf6df1a8))
+* **web:** one toggle button for every on/off filter ([#8353](https://github.com/alrayyes/forge-dashboard/issues/8353)) ([4364e4e](https://github.com/alrayyes/forge-dashboard/commit/4364e4eb791d7c18735fd5c140b1d1a09b9ed6ed))
+* **web:** open the CI dialog from the check counts beside the CI pill ([#8361](https://github.com/alrayyes/forge-dashboard/issues/8361)) ([3beb51d](https://github.com/alrayyes/forge-dashboard/commit/3beb51dbadbf233deb68d1240bb2fc372686d437))
+* **web:** show a count after a pill's words, never on All ([#8376](https://github.com/alrayyes/forge-dashboard/issues/8376)) ([f084c19](https://github.com/alrayyes/forge-dashboard/commit/f084c19d5e35c5f2c9cf8a86d6e211bc4e337d1f))
+* **web:** show the package pill beside a Releases row's version ([#8379](https://github.com/alrayyes/forge-dashboard/issues/8379)) ([5b67c55](https://github.com/alrayyes/forge-dashboard/commit/5b67c5586df1a223101c6c572bdc89a792b990f3))
+* **web:** show the release that shipped an issue or pull request ([#8394](https://github.com/alrayyes/forge-dashboard/issues/8394)) ([691e3c1](https://github.com/alrayyes/forge-dashboard/commit/691e3c111e7bfeceae4f70a08b2c41ca3bc6f8eb))
+* **web:** use the shared filters sheet and bar on insights ([#8386](https://github.com/alrayyes/forge-dashboard/issues/8386)) ([cabf0e3](https://github.com/alrayyes/forge-dashboard/commit/cabf0e34a4d8777dba0b1d7e95c4eec94d23a2dc))
+* **web:** use the shared filters sheet and bar on the audit log ([#8395](https://github.com/alrayyes/forge-dashboard/issues/8395)) ([45a46fa](https://github.com/alrayyes/forge-dashboard/commit/45a46fa4e73cc025edaa9fac7f4992e809208198))
+
+
+### Bug Fixes
+
+* **web:** always show the forge mark on pull request, issue and release rows ([#8384](https://github.com/alrayyes/forge-dashboard/issues/8384)) ([0f85328](https://github.com/alrayyes/forge-dashboard/commit/0f85328c7347cb68b0b9aa5cef3c0211a57eed8c))
+* **web:** keep the Behind chip's label on one line at phone width ([#8385](https://github.com/alrayyes/forge-dashboard/issues/8385)) ([5bae3cd](https://github.com/alrayyes/forge-dashboard/commit/5bae3cd11b426e6c64b5516cb9ffa342f7802de2))
+* **web:** show the shipped-in pill in the pop-up of an unlisted item ([#8400](https://github.com/alrayyes/forge-dashboard/issues/8400)) ([730d0f8](https://github.com/alrayyes/forge-dashboard/commit/730d0f8ba2eaebcbda3450f8dc64e26ff5413050))
+
 ## [23.20.0](https://github.com/alrayyes/forge-dashboard/compare/v23.19.0...v23.20.0) (2026-12-23)
 
 
