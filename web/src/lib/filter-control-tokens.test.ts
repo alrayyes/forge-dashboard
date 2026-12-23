@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 
 const CONTROL =
-  /\.(filter-pill|ci-filter-pill|col-filter|group-select|label-filter-button|text-filter|clear-filters|drafts-toggle|filters-trigger|mb-search)(?![\w-])/;
+  /\.(filter-pill|ci-filter-pill|col-filter|group-select|label-filter-button|text-filter|clear-filters|drafts-toggle|filters-trigger|mb-search|filter-field)(?![\w-])/;
 const SIZE = /(?:^|[;\s])(?:min-)?height:\s*(?:29|30|32|36)px/;
 const FONT = /font-size:\s*(?:0\.75rem|0\.8125rem|13px|12px)/;
 const RADIUS = /border-radius:\s*(?:6px|999px|10px)/;
