@@ -56,6 +56,7 @@ const details = {
   commentCount: 1,
   commentsTruncated: false,
   closeReasonSupported: false,
+  shippedIn: [],
 };
 
 const AVATAR = Buffer.from(
