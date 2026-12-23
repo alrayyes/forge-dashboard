@@ -1127,7 +1127,6 @@ html:has(section.board) {
 }
 .board-head-controls select.col-filter {
   width: auto;
-  padding: 5px 7px;
 }
 /* Sort and Group sit in the header's line, as high as the controls beside
    them (--filter-h). On a phone the wrapper is a row of its own (#5896). */
@@ -2175,15 +2174,9 @@ select.col-filter {
    selects share height, type size, border, radius and chevron, so only the
    behaviour differs (#3374). Selects keep their semantics; appearance: none
    just hands the arrow to the same drawn chevron. */
-.filter-bar select.col-filter,
-.filter-bar select.group-select,
-.board-head-controls select.group-select,
-.filter-bar .label-filter-button,
-.mb-bar select.col-filter,
-.mb-bar .label-filter-button,
-.filter-sheet select.col-filter,
-.filter-sheet select.group-select,
-.filter-sheet .label-filter-button {
+select.col-filter,
+select.group-select,
+.label-filter-button {
   box-sizing: border-box;
   line-height: 1.5;
   padding: 5px 22px 5px 8px;
@@ -2204,12 +2197,8 @@ select.col-filter {
 /* Forced colors drops background images, which would take the drawn chevron
    and leave a select with no arrow. Hand the selects back their native one. */
 @media (forced-colors: active) {
-  .filter-bar select.col-filter,
-  .filter-bar select.group-select,
-  .board-head-controls select.group-select,
-  .mb-bar select.col-filter,
-  .filter-sheet select.col-filter,
-  .filter-sheet select.group-select {
+  select.col-filter,
+  select.group-select {
     appearance: auto;
     /* The native arrow brings its own room; the 22px reserved for the drawn
        one would clip the text next to it. */
@@ -2220,14 +2209,10 @@ select.col-filter {
      (#3442). Draw one from borders instead, which forced colors keeps and
      maps to system colors. It sits where the drawn chevron does, inside the
      22px the padding reserves. */
-  .filter-bar .label-filter-button,
-  .mb-bar .label-filter-button,
-  .filter-sheet .label-filter-button {
+  .label-filter-button {
     position: relative;
   }
-  .filter-bar .label-filter-button::after,
-  .mb-bar .label-filter-button::after,
-  .filter-sheet .label-filter-button::after {
+  .label-filter-button::after {
     content: "";
     position: absolute;
     right: 8px;
@@ -2258,17 +2243,6 @@ select.col-filter {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding-right: 22px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    calc(100% - 13px) 55%,
-    calc(100% - 8px) 55%;
-  background-size:
-    5px 5px,
-    5px 5px;
-  background-repeat: no-repeat;
 }
 /* The button is a plain child of its host, not a flex item, so the bar's
    \`.col-filter { width: auto }\` would size it to its text and a long pick
