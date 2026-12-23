@@ -286,6 +286,7 @@ const singleUserSpecs = [
   '**/inline-feedback.spec.ts',
   '**/label-in-name.spec.ts',
   '**/mono-figures.spec.ts',
+  '**/nav-branches-leaked-secret.spec.ts',
   '**/nav-branches-pills.spec.ts',
   '**/nav-count-reads.spec.ts',
   '**/dashboard.spec.ts',

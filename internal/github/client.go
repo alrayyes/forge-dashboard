@@ -761,14 +761,15 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // run to report it. milestone reports a rename, a new due date or a close,
 // which no issue delivery does. star and fork move only the row's counts.
 // sub_issues moves a parent's progress and issue_dependencies an issue's
-// blockers.
+// blockers. deployment_status says a deployment finished, so the Deployed line
+// doesn't wait out its five minutes (#8052).
 var githubWebhookEvents = []string{
 	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
 	"push", "release", "repository", "dependabot_alert", "secret_scanning_alert", "code_scanning_alert", "repository_advisory", "branch_protection_rule", "repository_ruleset", "workflow_run",
-	"star", "fork", "sub_issues", "issue_dependencies", "deploy_key", "member", "package",
+	"star", "fork", "sub_issues", "issue_dependencies", "deploy_key", "member", "package", "deployment_status",
 }
 
 // EnsureWebhook implements dashboard.WebhookManager: create a webhook

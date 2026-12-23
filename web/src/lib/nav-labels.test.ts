@@ -348,6 +348,34 @@ describe('pillMarkers', () => {
     ]);
   });
 
+  test('puts the leaked secret key before the others (#8044)', () => {
+    expect(
+      pillMarkers({ ...BASE, leakedSecrets: 2, inConflict: 1 }).map(
+        (m) => m.kind,
+      ),
+    ).toEqual(['secret', 'conflict']);
+  });
+
+  test('says one leaked secret and several, and never lists none', () => {
+    expect(pillMarkers({ ...BASE, leakedSecrets: 1 })).toEqual([
+      { kind: 'secret', n: 1, words: 'leaked secret' },
+    ]);
+    expect(pillMarkers({ ...BASE, leakedSecrets: 3 })[0].words).toBe(
+      'leaked secrets',
+    );
+    expect(pillMarkers({ ...BASE, leakedSecrets: 0 })).toEqual([]);
+  });
+
+  test('the names say the leaked secrets and the drawn numbers do not change', () => {
+    const count = { ...BASE, leakedSecrets: 2 };
+    expect(headerLabel('Branches', count)).toBe(
+      '8 2 6, Branches, 8 total, 2 failing, 6 passing, 2 leaked secrets',
+    );
+    expect(tabLabel('Branches', count)).toBe(
+      '8 2 6 Branches, 2 failing, 6 passing, 2 leaked secrets',
+    );
+  });
+
   test('never changes the numbers the pill draws', () => {
     const plain = headerLabel('Bots', BASE);
     const marked = headerLabel('Bots', { ...BASE, behindBase: 1 });

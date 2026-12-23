@@ -197,6 +197,7 @@
   "mobile-filters.spec.ts": 20.647,
   "mock-spec-guard.spec.ts": 0.299,
   "mono-figures.spec.ts": 1.626,
+  "nav-branches-leaked-secret.spec.ts": 2.6,
   "nav-branches-pill-matches-page.spec.ts": 0.798,
   "nav-branches-pills.spec.ts": 1.12,
   "nav-count-reads.spec.ts": 4.495,

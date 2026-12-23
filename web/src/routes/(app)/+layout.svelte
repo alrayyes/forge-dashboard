@@ -25,8 +25,10 @@
     endNavCountsSession,
     navCounts,
     seedNavCounts,
+    setLeakedSecrets,
     setNavCounts,
   } from "#lib/nav-counts.svelte.js";
+  import { createSecretAlerts } from "#lib/features/needs-you/index.js";
   import { currentFooterLink } from "#lib/footer-links.js";
   import HeaderHelpLink from "#lib/HeaderHelpLink.svelte";
   import { navLinkShown, releasesLinkShown } from "#lib/nav-link-shown.js";
@@ -278,11 +280,30 @@
     function scheduleNavRead() {
       window.clearTimeout(navTimer);
       if (gone) return;
+      readLeakedWhenDue();
       navTimer = window.setTimeout(() => {
         // A hidden tab has nobody to show it to; look again next interval.
         if (document.hidden) scheduleNavRead();
         else loadNavCounts();
       }, navReadMs);
+    }
+
+    // The key on the Branches link (#8044) needs the open leaked secrets on
+    // every page, and they are not in the snapshot. The read costs the server
+    // a look at GitHub, so it waits until the board follows a repository (no
+    // pill is drawn before) and then comes at most every five minutes. The
+    // Branches page reads its own list.
+    const LEAKED_READ_MS = 5 * 60_000;
+    let leakedReadAt = 0;
+    const readLeaked = createSecretAlerts((alerts) =>
+      setLeakedSecrets(alerts.length),
+    );
+    function readLeakedWhenDue() {
+      if (isCurrentRoute("/") || !(navCounts.value?.branches.total ?? 0))
+        return;
+      if (Date.now() - leakedReadAt < LEAKED_READ_MS) return;
+      leakedReadAt = Date.now();
+      void readLeaked();
     }
 
     function loadNavCounts() {

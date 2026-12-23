@@ -92,7 +92,7 @@ func TestFactCounts_ARecordedDifferenceStillBlocksTrustAfterARestart(t *testing.
 
 	assert.False(t, after.comparisons.trusted(ForgeGitHub))
 	require.NotEmpty(t, after.FactReport().Comparisons)
-	assert.Equal(t, []FieldDifference{{"commit", 1}}, after.FactReport().Comparisons[0].DifferedFields)
+	assert.Equal(t, []FieldDifference{{"head commit", 1}}, after.FactReport().Comparisons[0].DifferedFields)
 }
 
 func TestFactCounts_AnotherConnectionStartsFromZero(t *testing.T) {

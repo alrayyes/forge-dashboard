@@ -109,6 +109,7 @@ request or a comment but never to that pull request's checks finishing.
 | A code scanning alert opening, reopening, being fixed or closed                                 | Code scanning alerts                               | not tracked                                                                             |
 | A deploy key or collaborator being added or removed                                             | Deployments, Members (organization)                | none: read hourly                                                                       |
 | A package version being published, updated or deleted                                           | Packages                                           | Package                                                                                 |
+| A deployment finishing, so the Deployed line doesn't wait out its five minutes                  | Deployment statuses                                | not tracked                                                                             |
 | A branch's up-to-date or required-check rule changing                                           | Branch protection rules, Repository rulesets       | not tracked                                                                             |
 | A workflow run held for approval, which has no check run                                        | Workflow runs                                      | not tracked                                                                             |
 | An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                  |
@@ -378,6 +379,17 @@ The pull requests that target the pushed branch get the same cue on a count of
 their own: the push is compared with their base commit, and after twenty pushes
 agreed with none differing for that forge, a push marks them too, forks
 included. It counts once per push, in the same way.
+
+A difference of a push is told by the row it differed on and, when the cause is
+known, a note after it: `head commit`, `base commit` or `main commit`, with
+`behind` added when the read still held the commit the branch was at before
+the push, so the read had not caught up. A push that lands between a delivery
+and the read that follows it is not a difference at all. When its own delivery
+arrives after that read was compared, and the push follows the first and names
+the commit the read found (on every row that differed), the difference is
+taken back and counted nowhere, neither as a difference nor as an agreement. It
+is taken back once, and only within a day of the comparison. A difference left
+over is a cause the dashboard cannot yet name.
 
 ## Pull requests and issues that change state
 
