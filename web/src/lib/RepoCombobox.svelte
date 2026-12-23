@@ -104,6 +104,7 @@
       bind:this={input}
       {id}
       type="text"
+      class="filter-field"
       role="combobox"
       autocomplete="off"
       spellcheck="false"
@@ -135,7 +136,7 @@
     {#if value && !typed}
       <button
         type="button"
-        class="clear"
+        class="search-clear"
         aria-label="Clear Target"
         onmousedown={(e) => e.preventDefault()}
         onclick={() => {
@@ -145,13 +146,13 @@
       >
         <svg
           viewBox="0 0 16 16"
-          width="12"
-          height="12"
+          width="14"
+          height="14"
           aria-hidden="true"
           focusable="false"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="1.75"
           stroke-linecap="round"
         >
           <path d="m4 4 8 8M12 4l-8 8" />
@@ -211,29 +212,16 @@
   .field {
     position: relative;
   }
+  /* Size, radius, type and edge are the shared .filter-field; only the room
+     for the clear button is this box's own. */
   input {
-    box-sizing: border-box;
     width: 100%;
-    min-height: var(--tap, 44px);
-    padding: 0 2.5rem 0 14px;
-    font: inherit;
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid var(--border-strong, var(--border));
-    border-radius: 999px;
+    padding-inline-end: 32px;
   }
-  .clear {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    display: grid;
-    place-items: center;
-    width: var(--tap, 44px);
-    padding: 0;
-    color: var(--ink-2);
-    background: none;
-    border: 0;
-    cursor: pointer;
+  @media (width <= 760px) {
+    input {
+      padding-inline-end: 44px;
+    }
   }
   ul {
     z-index: 5;

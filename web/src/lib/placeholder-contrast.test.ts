@@ -10,10 +10,6 @@ import { readFileSync } from 'node:fs';
 // https://github.com/alrayyes/forge-dashboard/issues/3201
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-const branches = readFileSync(
-  new URL('../routes/(app)/+page.svelte', import.meta.url),
-  'utf8',
-);
 
 const CHROME_DEFAULT_PLACEHOLDER = '#757575';
 
@@ -73,15 +69,18 @@ const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
 // The body of the first rule whose selector list contains `selector`.
+// Every rule that lists the selector, joined: a field's width and its colours
+// can sit in different rules.
 function ruleFor(source: string, selector: string): string {
+  let bodies = '';
   for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const list = m[1]
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split(',')
       .map((x) => x.trim());
-    if (list.includes(selector)) return m[2];
+    if (list.includes(selector)) bodies += m[2];
   }
-  return '';
+  return bodies;
 }
 
 const FIELDS = [
@@ -89,13 +88,13 @@ const FIELDS = [
     name: 'Issues hide-title regex',
     source: css,
     field: '.text-filter input[type="text"]',
-    placeholder: '.text-filter input::placeholder',
+    placeholder: '.text-filter input[type="text"]::placeholder',
   },
   {
     name: 'Branches search',
-    source: branches,
-    field: '.mb-search',
-    placeholder: '.mb-search::placeholder',
+    source: css,
+    field: '.filter-field',
+    placeholder: '.filter-field::placeholder',
   },
 ];
 

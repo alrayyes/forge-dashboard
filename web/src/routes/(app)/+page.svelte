@@ -1325,21 +1325,9 @@
       flex-direction: column;
       gap: 12px;
     }
-    .mb-search:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
     .mb-search {
       flex: 1 1 220px;
       min-width: 0;
-      min-height: 36px;
-      padding: 0 12px;
-      font: inherit;
-      font-size: 0.8125rem;
-      color: var(--ink);
-      background: var(--surface-sunken);
-      border: 1px solid var(--control-border);
-      border-radius: var(--radius);
     }
     /* The clear button (#4144) sits inside the box, so the wrap takes the
        box's place in the bar and the box fills it. */
@@ -1352,9 +1340,6 @@
     .mb-search-wrap .mb-search {
       flex: 1 1 auto;
       padding-right: 32px;
-    }
-    .mb-search::placeholder {
-      color: var(--ink-3);
     }
     /* The placeholder rows sit on a card, as on the list pages: the bars are
        the neutral fill, which is the page background itself in the light
@@ -1749,9 +1734,6 @@
       .mb-wrap {
         padding-top: 16px;
       }
-      .mb-search {
-        min-height: 44px;
-      }
       .mb-bar {
         flex-direction: column;
         align-items: stretch;
@@ -1765,11 +1747,6 @@
         box-sizing: border-box;
         width: 100%;
         padding-right: 44px;
-      }
-      .mb-search-wrap .search-clear {
-        width: 44px;
-        height: 44px;
-        right: 0;
       }
       /* Beside the name the pill leaves the name too little room and breaks it
          inside a word, so on a phone it sits above. */
@@ -2066,7 +2043,7 @@
             <input
               type="search"
               id="mb-search"
-              class="mb-search"
+              class="mb-search filter-field"
               aria-label="Search repos, commit messages, authors, jobs"
               placeholder="Search repos, commit messages, authors, jobs"
               value={filter.query}

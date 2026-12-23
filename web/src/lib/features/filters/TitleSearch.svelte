@@ -11,7 +11,7 @@
 <span class="search-wrap">
   <input
     id="title-filter"
-    class="col-filter"
+    class="col-filter filter-field"
     data-col="title"
     type="text"
     maxlength={MAX_TITLE}
