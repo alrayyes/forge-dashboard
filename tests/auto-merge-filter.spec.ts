@@ -97,7 +97,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await expect(titles(page)).toHaveCount(1);
     await expect(titles(page).first()).toContainText('Running off');
     await expect(pill(page, 'Passing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'false',
     );
   });
@@ -114,7 +114,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await am(page, 'off').click();
     await expect(titles(page)).toHaveCount(2);
     await expect(page.locator('#pr-rows')).not.toContainText('Failing unknown');
-    await expect(am(page, 'off')).toHaveAttribute('aria-pressed', 'true');
+    await expect(am(page, 'off')).toHaveAttribute('aria-checked', 'true');
 
     await am(page, 'any').click();
     await expect(titles(page)).toHaveCount(4);
@@ -128,7 +128,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
 
     await expect(titles(page)).toHaveCount(1);
     await expect(titles(page).first()).toContainText('Passing off');
-    await expect(pill(page, 'Passing')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, 'Passing')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('a pill or an option nothing matches is drawn disabled (#6171)', async ({
@@ -179,11 +179,11 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await page.reload();
 
     // Nothing is on any more, but the active choice stays so it can be cleared.
-    await expect(am(page, 'on')).toHaveAttribute('aria-pressed', 'true');
+    await expect(am(page, 'on')).toHaveAttribute('aria-checked', 'true');
     await expect(titles(page)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(am(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(am(page, 'any')).toHaveAttribute('aria-checked', 'true');
     await expect(titles(page)).toHaveCount(1);
   });
 
@@ -280,7 +280,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
       () => new Promise((done) => requestAnimationFrame(() => done(null))),
     );
 
-    await expect(am(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(am(page, 'any')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByText('Auto-merge bogus')).toHaveCount(0);
     await expect(titles(page)).toHaveCount(PRS.length);
   });

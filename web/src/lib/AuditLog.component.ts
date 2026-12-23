@@ -24,8 +24,14 @@ afterEach(() => {
   history.replaceState(history.state, '', location.pathname);
 });
 
+// Event takes several choices (toggle buttons in a group); the rest take one
+// (a radio group, #8335).
 const pill = (group: string, name: string) =>
-  page.getByRole('group', { name: group }).getByRole('button', { name });
+  group === 'Event'
+    ? page.getByRole('group', { name: group }).getByRole('button', { name })
+    : page
+        .getByRole('radiogroup', { name: group })
+        .getByRole('radio', { name });
 const tab = (name: string) => page.getByRole('tab', { name });
 
 const event = (id: number, over: Record<string, unknown> = {}) => ({
@@ -160,7 +166,7 @@ test('only the Event group carries the hint', async () => {
   render(AuditLog);
   await expect.element(pill('Event', 'Any')).toBeVisible();
   for (const name of ['Outcome', 'Target', 'By', 'When']) {
-    const g = page.getByRole('group', { name }).query();
+    const g = page.getByRole('radiogroup', { name }).query();
     if (g) expect(g.hasAttribute('aria-describedby')).toBe(false);
   }
   expect(document.querySelectorAll('.filter-group-hint')).toHaveLength(1);
@@ -219,7 +225,7 @@ test('each tab keeps its own filters', async () => {
   await userEvent.click(tab('Forge actions'));
   await expect
     .element(pill('Outcome', 'Warnings and errors'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
 });
 
 test('a filter shows in the address and a tab change adds a history entry', async () => {
@@ -431,7 +437,9 @@ test('the filters run Outcome, Event, Target, By, When', async () => {
   await page.viewport(1280, 900);
   render(AuditLog);
   const heads = [
-    ...document.querySelectorAll('[role="group"] .filter-group-label'),
+    ...document.querySelectorAll(
+      '[role="group"] .filter-group-label, [role="radiogroup"] .filter-group-label',
+    ),
   ].map((l) => l.textContent?.trim());
   expect(heads).toEqual(['Outcome', 'Event', 'Target', 'By', 'When']);
 });
@@ -444,7 +452,7 @@ test('By offers Anyone, You, Automation and Server and sends the matching initia
   render(AuditLog);
   await expect
     .element(pill('By', 'Anyone'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   expect(initiatorsOf(urls[0])).toEqual([]);
   await userEvent.click(pill('By', 'You'));
   await expect.poll(() => initiatorsOf(urls.at(-1))).toEqual(['user']);
@@ -468,11 +476,11 @@ test('By is read from the address, Clear filters resets it, and the API requests
   render(AuditLog);
   await expect
     .element(pill('By', 'You'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   expect(initiatorsOf(urls[0])).toEqual(['user']);
   await userEvent.click(tab('API requests'));
   await expect
-    .element(page.getByRole('group', { name: 'By' }))
+    .element(page.getByRole('radiogroup', { name: 'By' }))
     .not.toBeInTheDocument();
   expect(initiatorsOf(urls.at(-1))).toEqual([]);
   await userEvent.click(tab('Forge actions'));
@@ -481,7 +489,7 @@ test('By is read from the address, Clear filters resets it, and the API requests
   );
   await expect
     .element(pill('By', 'Anyone'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   expect(location.search).toBe('');
 });
 
@@ -1140,16 +1148,22 @@ const narrowed = () =>
     ],
   });
 // A pill whose count is not known to the test: the words, then a count.
-const pick = (group: string, name: string) =>
-  page.getByRole('group', { name: group }).getByRole('button', {
-    name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
-  });
+const pick = (group: string, name: string) => {
+  const several = group === 'Event';
+  return page
+    .getByRole(several ? 'group' : 'radiogroup', { name: group })
+    .getByRole(several ? 'button' : 'radio', {
+      name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
+    });
+};
 const paramsOf = (url: string | undefined) =>
   new URL(url ?? '', 'http://x').searchParams;
 const countOf = (group: string, name: string) =>
   page
-    .getByRole('group', { name })
-    .getByRole('button', { name: new RegExp(`^${group}`) });
+    .getByRole(name === 'Event' ? 'group' : 'radiogroup', { name })
+    .getByRole(name === 'Event' ? 'button' : 'radio', {
+      name: new RegExp(`^${group}`),
+    });
 
 test('Outcome, Event, By and When each show their count', async () => {
   facetsBody = narrowed();
@@ -1359,7 +1373,7 @@ test('a chosen When that matches nothing says so instead of 0', async () => {
   render(AuditLog);
   await userEvent.click(pick('When', 'Last hour'));
   const chosen = pick('When', 'Last hour');
-  await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
   await expect
     .poll(() => chosen.element().textContent)

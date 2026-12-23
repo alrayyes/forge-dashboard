@@ -5386,7 +5386,10 @@ button.pipeline-check-link:disabled {
    text and a dashed edge, never in opacity, so the words keep their contrast.
    It can still be pressed, except a locked one (#7341). */
 .drafts-toggle[data-no-match="true"]:not([aria-pressed="true"]),
-.filter-pill[data-no-match="true"]:not([aria-pressed="true"]) {
+.filter-pill[data-no-match="true"]:not(
+  [aria-pressed="true"],
+  [aria-checked="true"]
+) {
   color: var(--ink-3);
   border-style: dashed;
 }
@@ -7093,12 +7096,15 @@ footer a[aria-current="page"] {
 .filter-pill:hover {
   border-color: var(--filter-hover-border);
 }
-.filter-pill[aria-pressed="true"] {
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--accent-tint);
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.filter-pill[data-pill="behind-base"][aria-pressed="true"] {
+.filter-pill[data-pill="behind-base"]:is(
+  [aria-pressed="true"],
+  [aria-checked="true"]
+) {
   background: var(--warning-bg);
   border-color: var(--warning);
   color: var(--warning);
@@ -7108,7 +7114,8 @@ footer a[aria-current="page"] {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
-.filter-pill[aria-pressed="true"] .filter-pill-count {
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"])
+  .filter-pill-count {
   opacity: var(--pill-active-count-opacity);
 }
 /* A disabled pill is already in the faintest ink; fading its count too drops
@@ -7120,7 +7127,7 @@ footer a[aria-current="page"] {
    marks the pressed pill, padding cut to match so nothing moves. The one rule
    for every page that draws the pill. */
 @media (forced-colors: active) {
-  .filter-pill[aria-pressed="true"] {
+  .filter-pill:is([aria-pressed="true"], [aria-checked="true"]) {
     border: 3px solid Highlight;
     padding: 0 10px;
   }
@@ -7201,7 +7208,7 @@ footer a[aria-current="page"] {
 .ci-filter-pill[data-status] .check-glyph {
   color: var(--mb-tone);
 }
-.ci-filter-pill[data-status][aria-pressed="true"] {
+.ci-filter-pill[data-status]:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--mb-tone-bg);
   border-color: var(--mb-tone-bg);
   color: var(--mb-tone);
@@ -7212,7 +7219,10 @@ footer a[aria-current="page"] {
    colour is stated here too: Highlight, not whatever
    the browser forces a tone to. The ring is a shadow forced colours drop. */
 @media (forced-colors: active) {
-  .ci-filter-pill[data-status][aria-pressed="true"] {
+  .ci-filter-pill[data-status]:is(
+    [aria-pressed="true"],
+    [aria-checked="true"]
+  ) {
     border-color: Highlight;
     box-shadow: none;
   }

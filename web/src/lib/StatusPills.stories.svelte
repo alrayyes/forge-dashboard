@@ -76,7 +76,7 @@
       ).toEqual(GLYPHS);
       await expect(buttons[0].querySelector("svg")).toBeNull();
       const on = buttons.filter(
-        (b) => b.getAttribute("aria-pressed") === "true",
+        (b) => b.getAttribute("aria-checked") === "true",
       );
       await expect(on).toHaveLength(pressed === "none-pressed" ? 0 : 1);
       for (const b of on) {

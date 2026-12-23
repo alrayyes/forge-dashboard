@@ -105,7 +105,7 @@ test.describe('age choices on the pull request page (#1427)', () => {
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     expect(await disabledValues(page, CREATED)).not.toContain('60');
 
-    await page.getByRole('button', { name: 'Failing' }).click();
+    await page.getByRole('radio', { name: 'Failing' }).click();
 
     await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
     expect(await disabledValues(page, CREATED)).toEqual(['60', '1440']);
@@ -130,7 +130,7 @@ test.describe('age choices on the pull request page (#1427)', () => {
 
 test.describe('forge buttons on Insights (#1427)', () => {
   const forgeGroup = (page: Page) =>
-    page.getByRole('group', { name: 'Forge', exact: true });
+    page.getByRole('radiogroup', { name: 'Forge', exact: true });
   const forgePill = (page: Page, value: string) =>
     page.locator(`.filter-bar [data-forge-pill="${value}"]`);
 
@@ -166,7 +166,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
       ],
     );
     await expect(forgePill(page, 'gitea')).toBeVisible();
-    await expect(forgeGroup(page).getByRole('button')).toHaveText([
+    await expect(forgeGroup(page).getByRole('radio')).toHaveText([
       'All',
       'GitHub',
       'Codeberg',
@@ -174,7 +174,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
     ]);
     await forgePill(page, 'gitea').click();
     await expect(forgePill(page, 'gitea')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -192,8 +192,8 @@ test.describe('forge buttons on Insights (#1427)', () => {
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const group = forgeGroup(page);
     await expect(group.locator('.filter-group-label')).toBeVisible();
-    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);
-    await expect(forgePill(page, '')).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.locator('[aria-checked="true"]')).toHaveCount(1);
+    await expect(forgePill(page, '')).toHaveAttribute('aria-checked', 'true');
     const pill = forgePill(page, 'forgejo');
     await expect(pill).toBeVisible();
     const owns = await pill.evaluate((p) => {
@@ -253,7 +253,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
     );
     await forgePill(page, 'forgejo').click();
     await expect(forgePill(page, 'forgejo')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await saved;
@@ -280,7 +280,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
     await expect(forgePill(page, 'github')).toBeVisible();
     await expect(forgePill(page, 'forgejo')).toBeVisible();
     await expect(forgePill(page, 'forgejo')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });

@@ -455,7 +455,7 @@ test.describe('Pull requests: references an issue', () => {
     await expect(page.locator('#pr-rows')).not.toContainText(
       'Standalone change',
     );
-    await expect(choice(page, 'yes')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'yes')).toHaveAttribute('aria-checked', 'true');
 
     await choice(page, 'no').click();
     await expect(prTitles(page)).toHaveCount(1);
@@ -507,11 +507,11 @@ test.describe('Pull requests: references an issue', () => {
     await choice(page, 'yes').click();
     await saved;
     await page.reload();
-    await expect(choice(page, 'yes')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'yes')).toHaveAttribute('aria-checked', 'true');
     await expect(prTitles(page)).toHaveCount(3);
 
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(choice(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
     await expect(prTitles(page)).toHaveCount(4);
   });
 
@@ -595,7 +595,7 @@ test.describe('Issues: has a referencing pull request', () => {
     await saved;
 
     await page.goto('/pull-requests.html');
-    await expect(choice(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
     await expect(prTitles(page)).toHaveCount(4);
   });
 
@@ -652,7 +652,7 @@ test('the pull request and issue filter bars have no axe violations in light and
         } else {
           await choice(page, 'yes').click();
           await expect(choice(page, 'yes'), where).toHaveAttribute(
-            'aria-pressed',
+            'aria-checked',
             'true',
           );
         }
@@ -743,7 +743,7 @@ test.describe('the references pick made on Pull requests', () => {
     await page.goto('/bots.html');
     await expect(prTitles(page).first()).toBeVisible();
 
-    await expect(choice(page, 'yes')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'yes')).toHaveAttribute('aria-checked', 'true');
     await expect(prTitles(page)).toHaveText(['#5 Bump a library']);
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
@@ -754,7 +754,7 @@ test.describe('the references pick made on Pull requests', () => {
     await expect(prTitles(page)).toHaveCount(2);
 
     await page.goto('/pull-requests.html');
-    await expect(choice(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('shows on the Releases page and Clear filters clears it there', async ({
@@ -764,7 +764,7 @@ test.describe('the references pick made on Pull requests', () => {
     await page.goto('/releases.html');
     await expect(prTitles(page).first()).toBeVisible();
 
-    await expect(choice(page, 'yes')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'yes')).toHaveAttribute('aria-checked', 'true');
     await expect(prTitles(page)).toHaveText(['#7 Release 2.0.0']);
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     expect(results.violations).toEqual([]);
@@ -775,6 +775,6 @@ test.describe('the references pick made on Pull requests', () => {
     await expect(prTitles(page)).toHaveCount(2);
 
     await page.goto('/pull-requests.html');
-    await expect(choice(page, 'any')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
   });
 });

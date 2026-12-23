@@ -186,7 +186,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(pills).toHaveLength(3);
       await userEvent.click(page.getByTestId('advisory-filter-critical'));
       for (const [i, pill] of pills.entries()) {
-        if (pill.getAttribute('aria-pressed') === 'true') {
+        if (pill.getAttribute('aria-checked') === 'true') {
           continue;
         }
         expectStandardBorder(pill, `pill ${i}`);
@@ -210,7 +210,7 @@ test('the pressed pill takes the shared accent tint in light', async () => {
   await open(BODIES.severities, 'light', { width: 1280 });
   const pill = byTestId('advisory-filter-critical');
   await userEvent.click(pill);
-  await expect.element(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(pill).toHaveAttribute('aria-checked', 'true');
   const drawn = getComputedStyle(pill);
   const colour = (token: string) => {
     const probe = document.createElement('span');
@@ -231,7 +231,7 @@ for (const width of [1280, 390, 320]) {
   test(`the severity pills are shared 32px pills with a count at ${width}px`, async () => {
     await open(BODIES.severities, 'light', { width });
     const group = page
-      .getByRole('group', { name: 'Severity', exact: true })
+      .getByRole('radiogroup', { name: 'Severity', exact: true })
       .element();
     const label = group.querySelector('.filter-group-label');
     expect(label).not.toBeNull();
@@ -270,7 +270,7 @@ test('forced colors still marks the pressed pill with a 3px border', async () =>
   expect(matchMedia('(forced-colors: active)').matches).toBe(true);
   const pill = byTestId('advisory-filter-critical');
   await userEvent.click(pill);
-  await expect.element(pill).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(pill).toHaveAttribute('aria-checked', 'true');
   expect(getComputedStyle(pill).borderTopWidth).toBe('3px');
   expect(await clean(), 'axe').toEqual([]);
   expect(await contrastClean(), 'contrast').toEqual([]);

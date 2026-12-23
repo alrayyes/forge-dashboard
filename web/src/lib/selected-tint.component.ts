@@ -211,7 +211,10 @@ function forcedBlocks(source: string): string {
 }
 
 test.each([
-  ['.filter-pill[aria-pressed="true"]', /border:\s*3px solid Highlight/],
+  [
+    '.filter-pill:is([aria-pressed="true"], [aria-checked="true"])',
+    /border:\s*3px solid Highlight/,
+  ],
   [
     'a.theme-toggle[aria-current="page"]',
     /border-bottom:\s*3px solid Highlight/,

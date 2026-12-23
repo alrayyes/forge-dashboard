@@ -226,7 +226,7 @@ test.describe('Branches page advisories dialog', () => {
     await page.getByTestId('advisory-filter-high').click();
     await expect(page.getByTestId('advisory-row')).toHaveCount(2);
     await expect(page.getByTestId('advisory-filter-high')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.getByTestId('advisory-filter-medium')).toHaveCount(0);
@@ -257,7 +257,7 @@ test.describe('Branches page advisories dialog', () => {
     await expect(page.locator('[data-number="3"]')).toBeFocused();
     await expect(page.getByTestId('advisory-row')).toHaveCount(2);
     await expect(page.getByTestId('advisory-filter-high')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });

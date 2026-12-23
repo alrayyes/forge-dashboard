@@ -94,11 +94,11 @@ test.describe('pill groups combine (#3734)', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toContainText('PR 3');
     await expect(quickPill(page, 'Forgejo')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(quickPill(page, 'Failing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -115,7 +115,7 @@ test.describe('pill groups combine (#3734)', () => {
     await quickPill(page, 'All', 'ci').click();
     await expect(rows(page)).toHaveCount(2);
     await expect(quickPill(page, 'Conflicting')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -128,11 +128,11 @@ test.describe('pill groups combine (#3734)', () => {
     const sheet = page.locator('dialog#filter-sheet');
     await sheet
       .locator('.sheet-pills[data-group="forge"]')
-      .getByRole('button', { name: 'Forgejo' })
+      .getByRole('radio', { name: 'Forgejo' })
       .click();
     await sheet
       .locator('.sheet-pills[data-group="ci"]')
-      .getByRole('button', { name: 'Failing' })
+      .getByRole('radio', { name: 'Failing' })
       .click();
     await expect(rows(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -147,7 +147,7 @@ test.describe('pill groups combine (#3734)', () => {
     await page.getByRole('button', { name: /^Filters/ }).click();
     await sheet
       .locator('.sheet-pills[data-group="ci"]')
-      .getByRole('button', { name: 'Failing' })
+      .getByRole('radio', { name: 'Failing' })
       .click();
     await sheet.getByRole('button', { name: 'Clear filters' }).click();
     await expect(sheet).toBeVisible();
@@ -156,8 +156,8 @@ test.describe('pill groups combine (#3734)', () => {
       await expect(
         sheet
           .locator(`.sheet-pills[data-group="${group}"]`)
-          .getByRole('button', { name: 'All' }),
-      ).toHaveAttribute('aria-pressed', 'true');
+          .getByRole('radio', { name: 'All' }),
+      ).toHaveAttribute('aria-checked', 'true');
   });
 
   test('a saved pr.quick is ignored, not moved to a group', async ({
@@ -165,11 +165,11 @@ test.describe('pill groups combine (#3734)', () => {
   }) => {
     await open(page, 1280, { pr: { quick: 'failing' } });
     await expect(quickPill(page, 'Failing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'false',
     );
     await expect(quickPill(page, 'All', 'ci')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });
@@ -184,15 +184,15 @@ test.describe('pill groups combine (#3734)', () => {
         const sheet = page.locator('dialog#filter-sheet');
         for (const name of ['Forge', 'CI', 'Merge', 'Review'])
           await expect(
-            sheet.getByRole('group', { name, exact: true }),
+            sheet.getByRole('radiogroup', { name, exact: true }),
           ).toBeVisible();
         await sheet
           .locator('.sheet-pills[data-group="ci"]')
-          .getByRole('button', { name: 'Failing' })
+          .getByRole('radio', { name: 'Failing' })
           .click();
         await sheet
           .locator('.sheet-pills[data-group="forge"]')
-          .getByRole('button', { name: 'GitHub' })
+          .getByRole('radio', { name: 'GitHub' })
           .click();
         await expect(rows(page)).toHaveCount(1);
         await page.keyboard.press('Escape');
@@ -202,7 +202,7 @@ test.describe('pill groups combine (#3734)', () => {
       } else {
         for (const name of ['Forge', 'CI', 'Merge', 'Review'])
           await expect(
-            page.getByRole('group', { name, exact: true }),
+            page.getByRole('radiogroup', { name, exact: true }),
           ).toBeVisible();
         await quickPill(page, 'Failing').click();
         await quickPill(page, 'GitHub').click();

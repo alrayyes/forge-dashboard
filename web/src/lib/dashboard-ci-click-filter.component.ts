@@ -131,11 +131,11 @@ test('clicking the Failing CI pill filters to failing pull requests, and All cle
   await expect
     .poll(() => document.querySelector('#pr-rows > .row')?.textContent)
     .toContain('A failing PR');
-  await expect.element(failing).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(failing).toHaveAttribute('aria-checked', 'true');
 
   await page.elementLocator(pill('ci', 'all')).click();
   await expect.poll(prRows).toBe(2);
-  await expect.element(failing).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(failing).toHaveAttribute('aria-checked', 'false');
 });
 
 test('clicking anywhere else in a row opens its dialog, same as before the row stopped being one big <a>', async () => {

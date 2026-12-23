@@ -67,9 +67,9 @@ async function axe(page: Page) {
 }
 
 const group = (page: Page, name: string) =>
-  page.getByRole('group', { name, exact: true });
+  page.getByRole('radiogroup', { name, exact: true });
 const pill = (page: Page, groupName: string, name: string) =>
-  group(page, groupName).getByRole('button', { name, exact: true });
+  group(page, groupName).getByRole('radio', { name, exact: true });
 
 // A control's distance from the top of the viewport.
 const top = async (control: Locator) =>

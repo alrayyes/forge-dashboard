@@ -212,7 +212,7 @@ test('clicking resets every shared filter, group-by and the CI pill in one actio
   await expect.element(groupSelect()).toHaveValue('');
   await expect
     .element(pill('ci', 'all'))
-    .toHaveAttribute('aria-pressed', 'true');
+    .toHaveAttribute('aria-checked', 'true');
   // All three PRs are back (no title/pill filter).
   await expect.poll(prRows).toBe(3);
 });

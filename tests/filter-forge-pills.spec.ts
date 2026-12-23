@@ -78,7 +78,7 @@ test.describe('a forge the server reports gets a pill (#3978)', () => {
 
     await quickPill(page, 'Gitea', 'forge').click();
     await expect(quickPill(page, 'Gitea', 'forge')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.getByText('Pull request 3 on gitea')).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('a forge the server reports gets a pill (#3978)', () => {
     // Gitea is only known once the read reports it, so the pill is drawn after
     // mount and has to pick up the saved state when it arrives.
     await expect(quickPill(page, 'Gitea', 'forge')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(page.locator('.filter-chip-label')).toHaveText('Forge Gitea');

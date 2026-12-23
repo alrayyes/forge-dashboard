@@ -20,12 +20,12 @@ interface MockItem {
 }
 
 // The forge filter is one of the quick filter pills (#678): toggle buttons
-// with aria-pressed, in a role=group. Value '' is the "All" pill.
+// with aria-checked, in a role=radiogroup (#8335). Value '' is the "All" pill.
 function forgeRadio(page: Page, value: string) {
   const name = { '': 'All', github: 'GitHub', forgejo: 'Forgejo' }[value];
   return page
     .locator('.quick-pills[data-group="forge"]')
-    .getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) });
+    .getByRole('radio', { name: new RegExp(`^${name}( \\d+)?$`) });
 }
 
 async function selectForge(page: Page, value: string) {
@@ -241,7 +241,7 @@ test.describe('dashboard page', () => {
       await page.goto('/issues.html');
       await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
       await expect(forgeRadio(page, 'github')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
 
@@ -272,7 +272,7 @@ test.describe('dashboard page', () => {
       await page.goto('/pull-requests.html');
       await expect(
         page.locator('.quick-pills [data-pill="failing"]'),
-      ).toHaveAttribute('aria-pressed', 'true');
+      ).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
     });
 
@@ -373,7 +373,7 @@ test.describe('dashboard page', () => {
         'A Forgejo PR',
       );
       await expect(forgeRadio(page, 'forgejo')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
     });
@@ -703,7 +703,7 @@ test.describe('login page', () => {
 });
 
 // Quick filter pills and the "/" search shortcut (#678). Patterns: pills
-// are toggle buttons with aria-pressed inside a labelled role=group
+// are radios with aria-checked inside a labelled role=radiogroup
 // (https://opensource.ebay.com/evo-web/components/filter-chip/accessibility,
 // https://patternfly.org/2022.11/components/chip-group/accessibility);
 // "/" focuses search like GitHub's own shortcut
@@ -878,7 +878,7 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
       })
       .toBe('failing');
     await page.reload();
-    await expect(pill(page, 'Failing')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, 'Failing')).toHaveAttribute('aria-checked', 'true');
     await expect(rowTitles(page)).toHaveCount(1);
   });
 });

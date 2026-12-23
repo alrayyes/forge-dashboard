@@ -148,7 +148,7 @@ test('each pill counts the pull requests it would show', async ({ page }) => {
   const count = async (group: string, name: string) =>
     (
       await barGroup(page, group)
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('radio', { name: new RegExp(`^${name}`) })
         .innerText()
     )
       .replace(name, '')
@@ -162,7 +162,7 @@ test('each pill counts the pull requests it would show', async ({ page }) => {
   // The groups combine, so choosing GitHub changes what the CI pills would
   // show, and leaves the Forge counts alone: choosing a forge replaces it.
   await barGroup(page, 'Forge')
-    .getByRole('button', { name: /^GitHub/ })
+    .getByRole('radio', { name: /^GitHub/ })
     .click();
   expect(await count('CI', 'Passing')).toBe('2');
   expect(await count('CI', 'Failing')).toBe('1');
@@ -177,7 +177,7 @@ test('the Forge counts follow an Author pick like every other group', async ({
   const count = async (group: string, name: string) =>
     (
       await barGroup(page, group)
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('radio', { name: new RegExp(`^${name}`) })
         .innerText()
     )
       .replace(name, '')
@@ -199,17 +199,17 @@ test('a pressed pill is tinted and an unpressed one is not', async ({
 }) => {
   await open(page, 1280);
   const group = barGroup(page, 'CI');
-  const all = group.getByRole('button', { name: /^All/ });
-  const failing = group.getByRole('button', { name: /^Failing/ });
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  const all = group.getByRole('radio', { name: /^All/ });
+  const failing = group.getByRole('radio', { name: /^Failing/ });
+  await expect(all).toHaveAttribute('aria-checked', 'true');
   const fill = (p: typeof all) =>
     p.evaluate((el) => getComputedStyle(el).backgroundColor);
   const filledAll = await fill(all);
   const unfilled = await fill(failing);
   expect(filledAll).not.toBe(unfilled);
   await failing.click();
-  await expect(failing).toHaveAttribute('aria-pressed', 'true');
-  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await expect(failing).toHaveAttribute('aria-checked', 'true');
+  await expect(all).toHaveAttribute('aria-checked', 'false');
   expect(await fill(all)).toBe(unfilled);
 });
 
@@ -222,10 +222,10 @@ for (const width of [390, 320]) {
       await openFilters(page, width);
       const body = sheet(page);
       for (const name of ['Forge', 'CI']) {
-        const group = body.getByRole('group', { name, exact: true });
+        const group = body.getByRole('radiogroup', { name, exact: true });
         await expect(group.locator('.filter-group-label')).toBeVisible();
         expect(
-          await group.locator('.filter-pill[aria-pressed]').count(),
+          await group.locator('.filter-pill[aria-checked]').count(),
         ).toBeGreaterThan(1);
       }
       const labels = body.locator('.sheet-field-label:visible');
@@ -259,13 +259,13 @@ for (const width of [390, 320]) {
       const show = page.locator('#filter-sheet-show');
       await expect(show).toHaveText('Show 5 results');
       await sheet(page)
-        .getByRole('group', { name: 'Forge', exact: true })
-        .getByRole('button', { name: /^GitHub/ })
+        .getByRole('radiogroup', { name: 'Forge', exact: true })
+        .getByRole('radio', { name: /^GitHub/ })
         .click();
       await expect(show).toHaveText('Show 3 results');
       await sheet(page)
-        .getByRole('group', { name: 'CI', exact: true })
-        .getByRole('button', { name: /^Passing/ })
+        .getByRole('radiogroup', { name: 'CI', exact: true })
+        .getByRole('radio', { name: /^Passing/ })
         .click();
       await expect(show).toHaveText('Show 2 results');
       await expect(page.locator('#pr-rows > .row:visible')).toHaveCount(2);

@@ -61,9 +61,11 @@ async function mock(page: Page) {
 
 const rows = (page: Page) => page.locator('[data-testid="main-branch-row"]');
 const status = (page: Page, name: string) =>
-  page.getByRole('group', { name: 'Status', exact: true }).getByRole('button', {
-    name: new RegExp(`^${name}`),
-  });
+  page
+    .getByRole('radiogroup', { name: 'Status', exact: true })
+    .getByRole('radio', {
+      name: new RegExp(`^${name}`),
+    });
 const serverCopy = async (page: Page) =>
   JSON.stringify(
     await (await page.request.get('/api/v1/settings/filter-state')).json(),
@@ -82,8 +84,8 @@ test.describe('the Branches filter follows the account (#1620)', () => {
   }) => {
     await status(page, 'Failing').click();
     await page
-      .getByRole('group', { name: 'Forge', exact: true })
-      .getByRole('button', { name: /Forgejo/ })
+      .getByRole('radiogroup', { name: 'Forge', exact: true })
+      .getByRole('radio', { name: /Forgejo/ })
       .click();
     await page.getByRole('searchbox').fill('Homelab');
     await expect(rows(page)).toHaveCount(1);
@@ -98,9 +100,9 @@ test.describe('the Branches filter follows the account (#1620)', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(
       page
-        .getByRole('group', { name: 'Forge', exact: true })
-        .getByRole('button', { name: /Forgejo/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+        .getByRole('radiogroup', { name: 'Forge', exact: true })
+        .getByRole('radio', { name: /Forgejo/ }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   test('a second browser restores it from the server copy', async ({
@@ -131,7 +133,7 @@ test.describe('the Branches filter follows the account (#1620)', () => {
     await second.goto('/');
     // The pill is the sign the copy was applied; the rows follow it.
     await expect(status(second, 'Failing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(second)).toHaveCount(2);
@@ -263,7 +265,7 @@ test.describe('the Branches filter follows the account (#1620)', () => {
       )
       .toBe(true);
     await expect(status(page, 'Failing')).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
   });

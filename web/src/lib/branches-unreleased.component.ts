@@ -70,7 +70,7 @@ const lines = () => [
 ];
 const words = (el: Element) =>
   (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-const pill = () => page.getByRole('button', { name: /Unreleased work/ });
+const pill = () => page.getByRole('radio', { name: /Unreleased work/ });
 
 afterEach(() => {
   window.fetch = realFetch;

@@ -124,7 +124,7 @@ async function countContrasts(page: Page) {
         ) as Rgb;
         const [hi, lo] = [lum(blended), lum(bg.rgb)].sort((a, b) => b - a);
         return {
-          pressed: pill.getAttribute('aria-pressed') === 'true',
+          pressed: pill.getAttribute('aria-checked') === 'true',
           ratio: (hi + 0.05) / (lo + 0.05),
         };
       });

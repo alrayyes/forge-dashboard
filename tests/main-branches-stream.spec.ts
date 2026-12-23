@@ -128,8 +128,8 @@ test.describe('main branches on the dashboard stream', () => {
     await open(browser, first);
     const chip = (group: string, name: RegExp) =>
       browser
-        .getByRole('group', { name: group, exact: true })
-        .getByRole('button', { name });
+        .getByRole('radiogroup', { name: group, exact: true })
+        .getByRole('radio', { name });
     const rows = browser.getByTestId('main-branch-row');
     await chip('Status', /^Failing 2$/).click();
     await expect(rows).toHaveCount(2);

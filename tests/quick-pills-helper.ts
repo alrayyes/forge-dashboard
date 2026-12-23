@@ -34,7 +34,7 @@ export function quickPill(
   group: PillGroup | undefined = GROUP_OF[name],
 ): Locator {
   // A pill's name is its word and its count ("Passing 3", #4611).
-  return groupBar(page, group).getByRole('button', {
+  return groupBar(page, group).getByRole('radio', {
     name: new RegExp(
       `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+)?$`,
     ),

@@ -164,7 +164,7 @@ test('with the filters leaving one forge, the mark stays (#7724)', async ({
   await page.goto('/');
   await expect(rowOf(page, 'example-org/shop')).toBeVisible();
 
-  await page.getByRole('button', { name: /^Forgejo \d/ }).click();
+  await page.getByRole('radio', { name: /^Forgejo \d/ }).click();
   await expect(page.locator('[data-testid="main-branch-row"]')).toHaveCount(1);
   await expect(page.getByTestId('main-branch-forge-mark')).toHaveCount(1);
 });

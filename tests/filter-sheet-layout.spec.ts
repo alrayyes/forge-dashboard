@@ -255,16 +255,14 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
     .locator('dialog#filter-sheet .refs-group')
     .boundingBox())!;
   expect(Math.abs(segment.x - picker.x)).toBeLessThan(1);
+  // A radio group is one Tab stop (roving tabindex, #8335): the arrows move
+  // between its choices, so only the ring is checked on each.
+  await expect(
+    page.locator('dialog#filter-sheet .refs-group [tabindex="0"]'),
+  ).toHaveCount(1);
   for (let i = 0; i < count; i++) {
+    await page.keyboard.press('Shift');
     await refs.nth(i).focus();
-    if (i < count - 1) {
-      await page.keyboard.press('Tab');
-      await expect(refs.nth(i + 1)).toBeFocused();
-      await refs.nth(i).focus(); // refocus below for the ring
-    } else {
-      await page.keyboard.press('Tab');
-      await refs.nth(i).focus();
-    }
     await expect
       .poll(
         () =>
@@ -319,11 +317,11 @@ test('the Auto-merge choices in the sheet are 44px targets that keep their size 
   expect(before.reduce((n, b) => n + b.w, 0)).toBeLessThan(sheet.width * 0.6);
 
   await choices.nth(1).click();
-  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-checked', 'true');
   await page.emulateMedia({ forcedColors: 'active' });
   const pressed = await measure();
   await choices.nth(0).click();
-  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toHaveAttribute('aria-checked', 'true');
   const unpressed = await measure();
   // Forced colours swap the pressed fill for a border: no choice moves or
   // resizes with it.

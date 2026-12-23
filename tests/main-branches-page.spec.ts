@@ -196,7 +196,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: /pipeline/i });
 
 const rows = (page: Page) => page.locator('[data-testid="main-branch-row"]');
 const pill = (page: Page, name: RegExp | string) =>
-  page.getByRole('button', { name });
+  page.getByRole('radio', { name });
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -326,7 +326,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await page.goto('/');
     await pill(page, /^Failing 2$/).click();
     await expect(pill(page, /^Failing 2$/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(2);
@@ -337,7 +337,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
 
     await page.reload();
     await expect(pill(page, /^Failing 2$/)).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       'true',
     );
     await expect(rows(page)).toHaveCount(2);
@@ -1195,8 +1195,8 @@ test.describe('Main branches page (#1224, #1279)', () => {
 
     // The advisories group has an Unknown pill of its own.
     const unknown = page
-      .getByRole('group', { name: 'Status', exact: true })
-      .getByRole('button', { name: /^Unknown \d/ });
+      .getByRole('radiogroup', { name: 'Status', exact: true })
+      .getByRole('radio', { name: /^Unknown \d/ });
     await expect(unknown).toContainText('1');
     await expect(pill(page, /^Running \d/)).toContainText('1');
     await unknown.click();

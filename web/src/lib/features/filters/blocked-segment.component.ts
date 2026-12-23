@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import BlockedSegment from './BlockedSegment.svelte';
 
 // The Blocked choice drawn in the filter bar and again in the phone Filters
-// sheet. The page finds the buttons by data-blocked and sets aria-pressed itself,
+// sheet. The page finds the buttons by data-blocked and sets aria-checked itself,
 // so what is pinned here is the markup it reads and writes.
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -27,7 +27,7 @@ afterEach(() => {
 test('is a labelled group of three buttons, Any pressed', () => {
   const { group, buttons } = draw();
 
-  expect(group.getAttribute('role')).toBe('group');
+  expect(group.getAttribute('role')).toBe('radiogroup');
   expect(group.classList.contains('filter-group')).toBe(true);
   expect(group.classList.contains('segment')).toBe(false);
   expect(group.querySelector('.am-label')).toBeNull();
@@ -45,7 +45,7 @@ test('is a labelled group of three buttons, Any pressed', () => {
     'Can start',
     'Blocked',
   ]);
-  expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+  expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
     'false',
     'false',

@@ -93,14 +93,14 @@ async function pickFailing(page: Page) {
     }).toPass();
     await page
       .getByRole('dialog', { name: 'Filters' })
-      .getByRole('button', { name: /^Failing/ })
+      .getByRole('radio', { name: /^Failing/ })
       .click();
     await page.getByRole('button', { name: /^Show \d+ result/ }).click();
     return;
   }
   await page
     .locator('.mb-bar')
-    .getByRole('button', { name: /^Failing/ })
+    .getByRole('radio', { name: /^Failing/ })
     .click();
 }
 
@@ -120,15 +120,15 @@ test('a status pill, a forge pill or a search enables it', async ({ page }) => {
   await open(page);
   await page
     .locator('.mb-bar')
-    .getByRole('button', { name: /^Failing/ })
+    .getByRole('radio', { name: /^Failing/ })
     .click();
   await expect(clear(page)).toBeEnabled();
   await clear(page).click();
   await expect(clear(page)).toBeDisabled();
 
   await page
-    .getByRole('group', { name: 'Forge' })
-    .getByRole('button', { name: /^Forgejo/ })
+    .getByRole('radiogroup', { name: 'Forge' })
+    .getByRole('radio', { name: /^Forgejo/ })
     .click();
   await expect(clear(page)).toBeEnabled();
   await clear(page).click();
@@ -144,12 +144,12 @@ test('pressing it returns every group to its default and keeps focus in the bar'
   // The forge first: a status that leaves one forge hides that forge's pill
   // (#7724).
   await page
-    .getByRole('group', { name: 'Forge' })
-    .getByRole('button', { name: /^GitHub/ })
+    .getByRole('radiogroup', { name: 'Forge' })
+    .getByRole('radio', { name: /^GitHub/ })
     .click();
   await page
     .locator('.mb-bar')
-    .getByRole('button', { name: /^Failing/ })
+    .getByRole('radio', { name: /^Failing/ })
     .click();
   await page.getByRole('searchbox').fill('acme');
   await clear(page).focus();
@@ -157,7 +157,7 @@ test('pressing it returns every group to its default and keeps focus in the bar'
 
   for (const name of ['Status', 'Forge']) {
     await expect(
-      page.getByRole('group', { name }).locator('[aria-pressed="true"]'),
+      page.getByRole('radiogroup', { name }).locator('[aria-checked="true"]'),
     ).toHaveText(/^All\s*3$/);
   }
   await expect(page.getByRole('searchbox')).toHaveValue('');
@@ -301,7 +301,7 @@ test('in forced colours the button keeps its edge and the disabled one is told a
   const off = await clear(page).evaluate((el) => getComputedStyle(el).color);
   await page
     .locator('.mb-bar')
-    .getByRole('button', { name: /^Failing/ })
+    .getByRole('radio', { name: /^Failing/ })
     .click();
   const on = await clear(page).evaluate((el) => getComputedStyle(el).color);
   expect(on).not.toBe(off);

@@ -6,7 +6,7 @@
   // the same labelled pill group as Forge, CI, Merge and Review (#5870). It is
   // drawn in the filter bar and again in the phone Filters sheet, so the two
   // cannot drift apart. The page finds the buttons by data-am and sets
-  // aria-pressed.
+  // aria-checked.
   let {
     sheet = false,
   }: {

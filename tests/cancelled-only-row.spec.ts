@@ -131,7 +131,7 @@ test.describe('a cancelled-only pull request (3301)', () => {
 
     await page
       .locator('.filter-bar .quick-pills')
-      .getByRole('button', { name: /^Failing( \d+)?$/ })
+      .getByRole('radio', { name: /^Failing( \d+)?$/ })
       .click();
     await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
     await expect(row(page, 'Really failed')).toBeVisible();
