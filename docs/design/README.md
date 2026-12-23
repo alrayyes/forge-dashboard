@@ -281,7 +281,8 @@ don't change.
 
 - A filled action (Merge, Resolve, or the primary action in a dialog) moves
   18% toward `--ink`. Light gets darker, dark gets lighter, and the text keeps
-  at least 4.5:1.
+  at least 4.5:1. A button with a fill of its own, such as confirm, cancel or
+  a secondary action, keeps it.
 - Update all, Rerun all and Rebase all take a 22% accent tint and
   `--accent-text`. A selected filter pill deepens its tint to 24%.
 - ↻ Update, next to the Behind chip, gets a 6% wash of its own colour. It has no

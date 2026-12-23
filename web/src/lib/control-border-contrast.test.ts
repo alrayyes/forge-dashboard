@@ -174,7 +174,7 @@ const mix = (a: number[], pct: number, b: number[]) =>
 describe('hover colours (#8251)', () => {
   test('the stylesheet mixes them as the ticket says', () => {
     expect(css).toMatch(
-      /background:\s*color-mix\(in srgb, var\(--accent\) 82%, var\(--ink\)\)/,
+      /--row-action-fill:\s*color-mix\(in srgb, var\(--accent\) 82%, var\(--ink\)\)/,
     );
     expect(css).toMatch(
       /background:\s*color-mix\(in srgb, var\(--accent\) 22%, var\(--surface\)\)/,

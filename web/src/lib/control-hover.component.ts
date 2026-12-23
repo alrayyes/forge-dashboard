@@ -94,6 +94,9 @@ const INERT = `
   <button class="row-action" id="locked" aria-disabled="true">Merge</button>
   <button class="row-action confirm" id="confirm">Confirm merge?</button>
   <button class="row-action cancel" id="cancel">Cancel</button>
+  <button class="row-action wait-chip-action" id="queued">Cancel</button>
+  <button class="row-action row-action-secondary" id="secondary">Update branch</button>
+  <button class="row-action row-action-outlined" id="outlined">Rebase</button>
   <button class="rebase-all-button" id="bulk-off" aria-disabled="true">Rebase all</button>`;
 const PILLS = `
   <div class="filter-pills">

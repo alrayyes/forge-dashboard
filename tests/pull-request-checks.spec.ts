@@ -994,6 +994,9 @@ test.describe('pull request pipeline checks panel', () => {
       dialog.getByText('no failed job to rerun on this pull request'),
     ).toBeVisible();
     await expect(rerun).toBeEnabled();
+    // The click left the pointer on the button. Its hover fade (#8251) starts
+    // once the button is enabled again, so axe would read it mid-fade.
+    await page.mouse.move(0, 0);
 
     // The panel showing the forge's reason, in light and dark mode.
     for (const theme of ['light', 'dark'] as const) {
