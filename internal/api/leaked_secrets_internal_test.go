@@ -4,9 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-
 	"github.com/alrayyes/forge-dashboard/internal/advisorycache"
+	"github.com/stretchr/testify/assert"
 )
 
 // clockAt is a leakedSecrets whose clock the test moves by hand.
