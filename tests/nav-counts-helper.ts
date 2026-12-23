@@ -182,7 +182,7 @@ const withFacts = (page: unknown) =>
     ? { ...FACTS, ...page }
     : page;
 
-export function countFields<T extends ByPage>(given: T) {
+export function countFields<T extends ByPage>(given: T, leakedSecrets = 0) {
   const navCounts = {
     ...given,
     pullRequests: withFacts(given.pullRequests),
@@ -192,7 +192,12 @@ export function countFields<T extends ByPage>(given: T) {
 
   return {
     navCounts,
-    countsByKind: { ...byKind(navCounts), issues: navCounts.issues },
+    countsByKind: {
+      ...byKind(navCounts),
+      issues: navCounts.issues,
+      // The open leaked secrets (#8321): the Branches key rides in the snapshot.
+      leakedSecrets,
+    },
   };
 }
 

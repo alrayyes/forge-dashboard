@@ -66,6 +66,7 @@ describe('a snapshot with no countsByKind', () => {
     issues: { total: 0 },
     release: count(0),
     dependency: count(2),
+    leakedSecrets: 0,
   };
   const drawn = (counts: NavCounts | null) => ({
     pulls: navLinkShown(counts?.pullRequests ?? null, false),

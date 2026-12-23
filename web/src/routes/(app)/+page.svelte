@@ -513,6 +513,8 @@
   $effect(() => {
     const n = secretAlerts.length;
     untrack(() => setLeakedSecrets(n));
+
+    return () => setLeakedSecrets(null);
   });
 
   const rowKey = branchKey;

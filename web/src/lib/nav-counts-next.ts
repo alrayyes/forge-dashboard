@@ -22,9 +22,13 @@ export function nextNavCounts(
   if (firstRefreshPending(firstRefreshDone)) return null;
   if (raw === undefined) return current;
   if (raw === null) return null;
+  const branches =
+    pageBranches ?? branchNavCount(countMainBranches(branchRows ?? []));
+  // The server's count of open leaked secrets (#8321), a fact beside the
+  // parts: the key on the Branches link, drawn from the same snapshot.
+  const leaked = raw.leakedSecrets ?? 0;
   return {
-    branches:
-      pageBranches ?? branchNavCount(countMainBranches(branchRows ?? [])),
+    branches: leaked > 0 ? { ...branches, leakedSecrets: leaked } : branches,
     pullRequests: raw.regular,
     issues: { total: raw.issues.total, failed: 0 },
     releases: raw.release,

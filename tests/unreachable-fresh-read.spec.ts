@@ -41,6 +41,7 @@ async function open(page: Page, freshestReadAt: boolean) {
           dependency: counts.pullRequests,
           release: counts.pullRequests,
           issues: counts.issues,
+          leakedSecrets: 0,
         },
         mainBranches: branches,
         mainBranchPage: branches,
