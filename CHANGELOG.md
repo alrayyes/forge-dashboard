@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.22.0](https://github.com/alrayyes/forge-dashboard/compare/v23.21.0...v23.22.0) (2026-12-23)
+
+
+### Features
+
+* **web:** read the effective CI in the quick filters and their counts ([#8397](https://github.com/alrayyes/forge-dashboard/issues/8397)) ([7cc2b1c](https://github.com/alrayyes/forge-dashboard/commit/7cc2b1ca401d5a5420c4c4c605ad6334141f5afb))
+
 ## [23.21.0](https://github.com/alrayyes/forge-dashboard/compare/v23.20.0...v23.21.0) (2026-12-23)
 
 
