@@ -196,8 +196,12 @@ for (const width of [390, 1280]) {
       const controls = await c.open(page, width);
       // A single button is compared with itself, pressed and not.
       const single = (await controls.count()) === 1;
-      const pressedSel = page.locator('[aria-pressed="true"]');
-      const openSel = page.locator('[aria-pressed="false"]');
+      const pressedSel = page.locator(
+        ':is([aria-pressed="true"], [aria-checked="true"])',
+      );
+      const openSel = page.locator(
+        ':is([aria-pressed="false"], [aria-checked="false"])',
+      );
       const pick = (sel: Locator) => controls.and(sel).first();
 
       if (single) {

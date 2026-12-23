@@ -230,7 +230,7 @@ for (const scheme of ['light', 'dark'] as const) {
           route.fulfill({ status: 204 }),
         );
         const only = page
-          .getByRole('group', { name: 'Ignored' })
+          .getByRole('radiogroup', { name: 'Ignored' })
           .getByRole('radio', { name: 'Only' });
         await only.click();
         await page
@@ -270,7 +270,7 @@ for (const width of [390, 768, 1280]) {
       route.fulfill({ status: 204 }),
     );
     await page
-      .getByRole('group', { name: 'Ignored' })
+      .getByRole('radiogroup', { name: 'Ignored' })
       .getByRole('radio', { name: 'All' })
       .click();
     await page.locator('#repositories-search').fill('owner/');

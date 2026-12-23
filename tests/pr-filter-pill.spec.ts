@@ -222,7 +222,7 @@ for (const width of [390, 320]) {
       await openFilters(page, width);
       const body = sheet(page);
       for (const name of ['Forge', 'CI']) {
-        const group = body.getByRole('group', { name, exact: true });
+        const group = body.getByRole('radiogroup', { name, exact: true });
         await expect(group.locator('.filter-group-label')).toBeVisible();
         expect(
           await group.locator('.filter-pill[aria-checked]').count(),

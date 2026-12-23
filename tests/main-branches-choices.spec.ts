@@ -91,8 +91,8 @@ const pill = (page: Page, name: RegExp) =>
 
 const forgePill = (page: Page, name: RegExp) =>
   page
-    .getByRole('group', { name: 'Forge', exact: true })
-    .getByRole('button', { name });
+    .getByRole('radiogroup', { name: 'Forge', exact: true })
+    .getByRole('radio', { name });
 
 const MIXED = [
   row('acme/ingress', 'failed'),

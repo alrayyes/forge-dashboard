@@ -130,7 +130,7 @@ test.describe('age choices on the pull request page (#1427)', () => {
 
 test.describe('forge buttons on Insights (#1427)', () => {
   const forgeGroup = (page: Page) =>
-    page.getByRole('group', { name: 'Forge', exact: true });
+    page.getByRole('radiogroup', { name: 'Forge', exact: true });
   const forgePill = (page: Page, value: string) =>
     page.locator(`.filter-bar [data-forge-pill="${value}"]`);
 

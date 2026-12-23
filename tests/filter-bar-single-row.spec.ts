@@ -70,7 +70,7 @@ const labels = (page: Page) =>
 const pill = (page: Page, name: string) =>
   page
     .locator('.filter-bar')
-    .getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) })
+    .getByRole('radio', { name: new RegExp(`^${name}( \\d+)?$`) })
     .first();
 const axe = (page: Page) =>
   new AxeBuilder({ page })

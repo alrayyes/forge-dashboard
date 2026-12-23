@@ -261,6 +261,7 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
     page.locator('dialog#filter-sheet .refs-group [tabindex="0"]'),
   ).toHaveCount(1);
   for (let i = 0; i < count; i++) {
+    await page.keyboard.press('Shift');
     await refs.nth(i).focus();
     await expect
       .poll(

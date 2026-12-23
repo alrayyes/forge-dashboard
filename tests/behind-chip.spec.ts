@@ -74,7 +74,7 @@ const SHEET = 'dialog#filter-sheet';
 const chip = (page: Page, scope = '.filter-bar') =>
   page
     .locator(scope)
-    .getByRole('button', { name: /^\d+ behind the base branch$/ });
+    .getByRole('radio', { name: /^\d+ behind the base branch$/ });
 const rows = (page: Page) => page.locator('#pr-rows > .row');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
