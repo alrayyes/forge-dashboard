@@ -365,10 +365,25 @@ describe('listHref', () => {
 
 describe('linkName', () => {
   test.each([
-    [3, 'pull-requests', 'failure', '3 failing pull requests, show them'],
-    [1, 'bots', 'success', '1 passing bot pull request, show it'],
-    [2, 'releases', 'pending', '2 running release pull requests, show them'],
-    [1, 'pull-requests', 'none', '1 pull request with no checks, show it'],
+    [
+      3,
+      'pull-requests',
+      'failure',
+      '3 failing pull requests, open the Pull requests list',
+    ],
+    [1, 'bots', 'success', '1 passing bot pull request, open the Bots list'],
+    [
+      2,
+      'releases',
+      'pending',
+      '2 running release pull requests, open the Releases list',
+    ],
+    [
+      1,
+      'pull-requests',
+      'none',
+      '1 pull request with no checks, open the Pull requests list',
+    ],
   ] as const)('%i on %s, %s', (count, list, ci, name) => {
     expect(linkName(count, list, { ci })).toBe(name);
   });
@@ -379,6 +394,6 @@ describe('linkName', () => {
     ]);
     expect(
       linkName(2, 'issues', { repo: { forge: 'github', repo: 'acme/a' } }),
-    ).toBe('2 issues in acme/a on GitHub, show them');
+    ).toBe('2 issues in acme/a on GitHub, open the Issues list');
   });
 });
