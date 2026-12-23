@@ -5478,6 +5478,33 @@ button.pipeline-check-link:disabled {
     grid-template-columns: var(--filter-label-column, 7.5rem) minmax(0, 1fr);
     align-items: center;
   }
+  /* The search box and the dropdowns take the same two columns, a row each. */
+  .filter-bar-top {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: var(--filter-label-column, 7.5rem) minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+  }
+  .filter-bar-top .search-wrap {
+    max-width: 32rem;
+  }
+  .filter-bar .filter-controls {
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .filter-controls > .bar-label {
+    flex: 0 0 var(--filter-label-column, 7.5rem);
+  }
+  .filter-bar .bar-label {
+    display: block;
+  }
+}
+.bar-label {
+  display: none;
 }
 .sheet-field {
   display: contents;
