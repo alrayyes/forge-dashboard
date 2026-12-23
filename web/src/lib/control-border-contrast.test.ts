@@ -111,8 +111,8 @@ describe('--control-border', () => {
     });
   }
 
-  test('a dashed Show drafts toggle draws from the token, not --border-strong', () => {
-    expect(usesToken(css, '.drafts-toggle')).toBe(true);
+  test('a Show drafts toggle draws as a filter pill, from the token, not --border-strong', () => {
+    expect(usesToken(css, '.filter-pill')).toBe(true);
   });
 
   test('--border-strong stays a divider colour', () => {

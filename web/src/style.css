@@ -5355,11 +5355,9 @@ button.pipeline-check-link:disabled {
 }
 /* The reason shows as text on hover and focus, not only as the title tooltip
    (#8336). It floats under the choice, so the bar does not change height. */
-.drafts-toggle[data-no-match="true"],
 .filter-pill[data-no-match="true"] {
   position: relative;
 }
-.drafts-toggle[data-no-match="true"]:is(:hover, :focus-visible)::before,
 .filter-pill[data-no-match="true"]:is(:hover, :focus-visible)::before {
   /* The empty alt text keeps the sentence out of the button's name; the
      aria-describedby already says it. */
