@@ -274,7 +274,7 @@ what the reader is looking at. `InfoButton` draws it, and nothing else may.
 
 A test fails if the mark appears in the web source outside the component.
 
-## Dialogs
+## Dialog chrome
 
 Every dialog is a native `<dialog>` opened with `showModal()`. Escape closes
 it, the page behind it is inert, and focus goes back to what opened it.
@@ -283,11 +283,11 @@ it, the page behind it is inert, and focus goes back to what opened it.
   details, Audit event, Forge status, More, the log and image viewers, the
   Filters sheets) put a close X in the top-right corner of the header. Give the
   button the `dialog-close` class from `web/src/style.css`: 32px square on
-  desktop, 44px at 760px and under, an 8px radius, the control border and a
-  sunken surface, with a 16px stroke icon. Name it "Close", or "Close" plus what
-  it closes where the page has more than one. A panel closes on the X, on
-  Escape and on a click on the backdrop.
-- **Headings** are an `h2` at 1rem and weight 600, and name the dialog.
+  desktop, 44px at 760px and under, a rounded corner of 8px, the control
+  border and a sunken surface, with a 16px stroke icon. Name it "Close", or
+  "Close" plus what it closes where the page has more than one. A panel closes
+  on the X, on Escape and on a click on the backdrop.
+- **Headings** are one `h2` at 1rem and weight 600, and name the dialog.
 - **Confirms** (Rebase all, Rerun failed checks, Update all) ask a question and
   have no X. They close through Cancel or Escape, and a click outside does
   nothing, so a stray click can't answer for you.
