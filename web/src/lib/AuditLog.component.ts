@@ -246,20 +246,16 @@ test('a filter shows in the address and a tab change adds a history entry', asyn
   }
 });
 
-test('Clear filters shows only off the default and resets this tab', async () => {
+test('Clear filters is disabled on the default and resets this tab', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
-  await expect
-    .element(page.getByRole('button', { name: 'Clear filters' }))
-    .not.toBeInTheDocument();
+  const clear = page.getByRole('button', { name: 'Clear filters' }).first();
+  await expect.element(clear).toBeDisabled();
   await userEvent.click(pill('Event', 'Merging'));
-  await userEvent.click(
-    page.getByRole('button', { name: 'Clear filters' }).first(),
-  );
+  await expect.element(clear).toBeEnabled();
+  await userEvent.click(clear);
   await expect.poll(() => subjectsOf(urls.at(-1))).toEqual([]);
-  await expect
-    .element(page.getByRole('button', { name: 'Clear filters' }))
-    .not.toBeInTheDocument();
+  await expect.element(clear).toBeDisabled();
 });
 
 test('the empty state offers Clear filters when a filter is on', async () => {
@@ -501,9 +497,7 @@ test('the phone Filters count includes By', async () => {
   await expect.poll(() => cardTexts().length).toBe(2);
   await userEvent.click(filtersButton());
   await userEvent.click(pill('By', 'Automation'));
-  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
-  await expect.poll(() => sheetEl()?.open).toBe(false);
-  expect(document.querySelector('.filter-count')?.textContent).toContain('1');
+  await expect.element(filtersButton()).toHaveTextContent('Filters (1)');
 });
 
 test('the live pill counts events newer than the ones shown', async () => {
@@ -784,7 +778,9 @@ const cardTexts = () =>
   );
 const filtersButton = () => page.getByRole('button', { name: /^Filters/ });
 const sheetEl = () =>
-  document.querySelector<HTMLDialogElement>('dialog.filter-sheet');
+  document.querySelector<HTMLDialogElement>('dialog#filter-sheet');
+const showButton = () =>
+  page.getByRole('button', { name: /^Show \d+ results?$/ });
 
 test('the Event cell is a pill with an aria-hidden icon and a short label', async () => {
   twoEvents();
@@ -811,23 +807,27 @@ test('a phone gets one card per event and no table', async () => {
   ).toBe('true');
 });
 
-test('the phone Filters button counts what is on and the pills wait in the sheet', async () => {
+test('the phone Filters button counts what is on, and the pills sit in the shared sheet', async () => {
   await page.viewport(390, 844);
   twoEvents();
   render(AuditLog);
   await expect.poll(() => cardTexts().length).toBe(2);
-  expect(document.querySelector('.filter-count')).toBeNull();
+  await expect
+    .poll(() => document.querySelector('#filters-button')?.textContent)
+    .toBe('Filters');
   expect(sheetEl()?.open).toBe(false);
   await userEvent.click(filtersButton());
   expect(sheetEl()?.open).toBe(true);
+  expect(sheetEl()?.querySelector('#filter-controls')).not.toBeNull();
   await userEvent.click(pill('Event', 'Merging'));
   await userEvent.click(pill('Outcome', 'Warnings and errors'));
-  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
+  await expect.element(filtersButton()).toHaveTextContent('Filters (2)');
+  await userEvent.click(showButton());
   await expect.poll(() => sheetEl()?.open).toBe(false);
-  expect(document.querySelector('.filter-count')?.textContent).toContain('2');
+  expect(sheetEl()?.querySelector('#filter-controls')).toBeNull();
 });
 
-test('closing the sheet without Show results leaves the list unchanged', async () => {
+test('a pick in the sheet reads at once and Close keeps it', async () => {
   await page.viewport(390, 844);
   const urls = twoEvents();
   render(AuditLog);
@@ -835,25 +835,61 @@ test('closing the sheet without Show results leaves the list unchanged', async (
   const reads = urls.length;
   await userEvent.click(filtersButton());
   await userEvent.click(pill('Event', 'Merging'));
+  await expect.poll(() => urls.length).toBe(reads + 1);
+  expect(subjectsOf(urls.at(-1))).toEqual(subjectsInGroup('Merging'));
   await userEvent.click(page.getByRole('button', { name: 'Close filters' }));
   await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(urls.length).toBe(reads + 1);
+  await expect.element(filtersButton()).toHaveTextContent('Filters (1)');
+  expect(location.search).not.toBe('');
+});
+
+test('Show N results names what the filters leave and only closes the sheet', async () => {
+  await page.viewport(390, 844);
+  const urls = twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  await userEvent.click(filtersButton());
+  await expect
+    .element(page.getByRole('button', { name: 'Show 2 results' }))
+    .toBeVisible();
+  const reads = urls.length;
+  await userEvent.click(page.getByRole('button', { name: 'Show 2 results' }));
+  await expect.poll(() => sheetEl()?.open).toBe(false);
   expect(urls.length).toBe(reads);
-  expect(document.querySelector('.filter-count')).toBeNull();
+});
+
+test('Clear filters in the sheet foot resets the filters, and is disabled with none on', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  await userEvent.click(filtersButton());
+  const clear = document.querySelector<HTMLButtonElement>(
+    '#filter-sheet-clear',
+  );
+  expect(clear?.disabled).toBe(true);
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await expect.poll(() => clear?.disabled).toBe(false);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Clear filters' }).last(),
+  );
+  await expect.poll(() => clear?.disabled).toBe(true);
+  await expect
+    .poll(() => document.querySelector('#filters-button')?.textContent)
+    .toBe('Filters');
   expect(location.search).toBe('');
 });
 
-test('Show results reads once with the chosen filters', async () => {
+test('Escape closes the sheet and returns focus to the Filters button', async () => {
   await page.viewport(390, 844);
-  const urls = twoEvents();
+  twoEvents();
   render(AuditLog);
   await expect.poll(() => cardTexts().length).toBe(2);
-  const reads = urls.length;
   await userEvent.click(filtersButton());
-  await userEvent.click(pill('Event', 'Merging'));
-  expect(urls.length).toBe(reads);
-  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
-  await expect.poll(() => urls.length).toBe(reads + 1);
-  expect(subjectsOf(urls.at(-1))).toEqual(subjectsInGroup('Merging'));
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(document.activeElement?.id).toBe('filters-button');
 });
 
 test('a desktop window has no Filters button', async () => {
@@ -1102,9 +1138,7 @@ test('on a phone the Filters count includes Target and the list sits in the shee
   const list = document.querySelector('[role="listbox"]') as HTMLElement;
   expect(getComputedStyle(list).position).toBe('static');
   await userEvent.click(page.getByRole('option', { name: 'acme/docs' }));
-  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
-  await expect.poll(() => sheetEl()?.open).toBe(false);
-  expect(document.querySelector('.filter-count')?.textContent).toContain('1');
+  await expect.element(filtersButton()).toHaveTextContent('Filters (1)');
 });
 
 // ---- the filters narrow each other ----
@@ -1435,7 +1469,7 @@ test('typing a name nothing has still says no repository matches', async () => {
   await expect.element(page.getByText('No repository matches')).toBeVisible();
 });
 
-test('the sheet counts follow its draft, not the list behind it', async () => {
+test('the sheet counts follow the filters as they change', async () => {
   await page.viewport(390, 844);
   facetsBody = (url: string) =>
     paramsOf(url).get('minSeverity') === 'warn'
@@ -1445,11 +1479,8 @@ test('the sheet counts follow its draft, not the list behind it', async () => {
   render(AuditLog);
   await userEvent.click(filtersButton());
   await expect.element(pill('Outcome', 'Any')).toBeVisible();
-  const before = urls.length;
   await userEvent.click(pick('Outcome', 'Warnings and errors'));
   await expect.element(pill('Outcome', 'Warnings and errors 6')).toBeVisible();
-  // Nothing is applied to the list until Show results.
-  expect(urls.length).toBe(before);
   expect(paramsOf(facetUrls.at(-1)).get('minSeverity')).toBe('warn');
 });
 
