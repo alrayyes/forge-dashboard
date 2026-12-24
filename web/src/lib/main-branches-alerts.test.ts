@@ -84,6 +84,33 @@ test('rows are not narrowed by leaked secrets before they are read', () => {
   ).toHaveLength(ROWS.length);
 });
 
+// A list that is still unread, or whose read failed, may hold an alert: a row
+// with no advisory must not read as clean meanwhile.
+for (const source of ['secrets', 'reports', 'code'] as const) {
+  test(`a clean row is unknown while the ${source} list is unread`, () => {
+    const unread = withAlerts(ROWS, {
+      secrets: [],
+      reports: [],
+      code: [],
+      [source]: null,
+    });
+    const picked = (advisories: 'has' | 'none' | 'unknown') =>
+      applyFilter(unread, { ...DEFAULT_FILTER, advisories }).map(
+        (b) => b.fullName,
+      );
+
+    expect(picked('none')).toEqual([]);
+    expect(picked('unknown')).toContain('acme/clean');
+    // An advisory is an alert whatever else is unread.
+    expect(picked('has')).toEqual(['acme/advised']);
+    expect(chipCounts(unread, DEFAULT_FILTER).advisories).toMatchObject({
+      has: 1,
+      none: 0,
+      unknown: 5,
+    });
+  });
+}
+
 test('a saved Leaked secret choice is read back', () => {
   expect(filterFromState({ advisories: 'leaked' }).advisories).toBe('leaked');
 });

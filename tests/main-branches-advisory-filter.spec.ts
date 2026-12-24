@@ -54,6 +54,15 @@ const BRANCHES = [
 
 async function open(page: Page, branches: object[] = BRANCHES) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // The other alert lists, all empty: a row is only clean once they are read.
+  for (const [path, body] of [
+    ['secret-alerts', { alerts: [] }],
+    ['vulnerability-reports', { reports: [] }],
+    ['code-scanning-alerts', { alerts: [] }],
+  ] as const)
+    await page.route(`**/api/v1/${path}`, (route: Route) =>
+      route.fulfill({ json: body }),
+    );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,

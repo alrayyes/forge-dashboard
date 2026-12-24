@@ -79,6 +79,8 @@ export type MainBranch = Omit<
     // page (withAlerts). leakedSecrets is absent until they are read.
     leakedSecrets?: number;
     otherAlerts?: number;
+    // Set while one of the alert lists is unread.
+    alertsUnread?: boolean;
   };
 
 // The count of a status keeps its own name, but awaiting_approval is
@@ -641,15 +643,20 @@ function packageCounts(branches: readonly MainBranch[]) {
 type RepoRef = { forge: string; fullName: string };
 
 // Each row with its open alerts that aren't advisories, what the Alerts filter
-// counts (#8044). Null secrets are not read yet, and say nothing.
+// counts (#8044). A null list is not read yet, or its read failed: it says
+// nothing, so no row can be called clean.
 export function withAlerts<T extends RepoRef>(
   rows: T[],
   alerts: {
     secrets: readonly RepoRef[] | null;
-    reports: readonly RepoRef[];
-    code: readonly RepoRef[];
+    reports: readonly RepoRef[] | null;
+    code: readonly RepoRef[] | null;
   },
-): (T & { leakedSecrets?: number; otherAlerts: number })[] {
+): (T & {
+  leakedSecrets?: number;
+  otherAlerts: number;
+  alertsUnread: boolean;
+})[] {
   const key = (r: RepoRef) => `${r.forge}:${r.fullName}`;
   const count = (list: readonly RepoRef[]) => {
     const by = new Map<string, number>();
@@ -657,12 +664,14 @@ export function withAlerts<T extends RepoRef>(
     return (row: T) => by.get(key(row)) ?? 0;
   };
   const secrets = alerts.secrets ? count(alerts.secrets) : null;
-  const reports = count(alerts.reports);
-  const code = count(alerts.code);
+  const reports = count(alerts.reports ?? []);
+  const code = count(alerts.code ?? []);
+  const alertsUnread = !alerts.secrets || !alerts.reports || !alerts.code;
   return rows.map((row) => ({
     ...row,
     leakedSecrets: secrets?.(row),
     otherAlerts: reports(row) + code(row),
+    alertsUnread,
   }));
 }
 
@@ -724,8 +733,9 @@ function advisoryChoice(
   if (hasLeakedSecret(b) || (b.otherAlerts ?? 0) > 0) return 'has';
   if (b.advisories?.state !== 'known') return 'unknown';
   if (b.advisories.count > 0) return 'has';
-  // A zero over part of the lock files is not a clean bill.
-  return b.advisories.partial ? 'unknown' : 'none';
+  // A zero over part of the lock files, or with another kind of alert still
+  // unread, is not a clean bill.
+  return b.advisories.partial || b.alertsUnread ? 'unknown' : 'none';
 }
 
 // How many rows each choice holds.

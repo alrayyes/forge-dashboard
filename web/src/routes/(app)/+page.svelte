@@ -233,13 +233,17 @@
     secretAlertsLoaded = true;
   });
   let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
-  const readVulnerabilityReports = createVulnerabilityReports(
-    (reports) => (vulnerabilityReports = reports),
-  );
+  let vulnerabilityReportsLoaded = $state(false);
+  const readVulnerabilityReports = createVulnerabilityReports((reports) => {
+    vulnerabilityReports = reports;
+    vulnerabilityReportsLoaded = true;
+  });
   let codeAlerts = $state.raw<CodeScanningAlert[]>([]);
-  const readCodeAlerts = createCodeScanningAlerts(
-    (alerts) => (codeAlerts = alerts),
-  );
+  let codeAlertsLoaded = $state(false);
+  const readCodeAlerts = createCodeScanningAlerts((alerts) => {
+    codeAlerts = alerts;
+    codeAlertsLoaded = true;
+  });
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
@@ -380,8 +384,8 @@
   // What the Alerts filter counts besides advisories.
   const alertLists = $derived({
     secrets: secretAlertsLoaded ? secretAlerts : null,
-    reports: vulnerabilityReports,
-    code: codeAlerts,
+    reports: vulnerabilityReportsLoaded ? vulnerabilityReports : null,
+    code: codeAlertsLoaded ? codeAlerts : null,
   });
   const scoped = $derived(
     withAlerts(
