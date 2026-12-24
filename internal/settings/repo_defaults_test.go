@@ -251,8 +251,8 @@ func TestStore_SettleRepoDefaults_LeavesADefaultTheUserSet(t *testing.T) {
 	assert.True(t, got.Enabled("github/o/a"))
 }
 
-// A repo on a forge where Rebase bots is locked keeps what it had; one that was
-// off there follows, so it is still off while the lock holds.
+// A repo on a forge where Rebase bots is locked keeps what it had, so lifting
+// the lock changes nothing.
 func TestStore_SettleRepoDefaults_LockedForge(t *testing.T) {
 	t.Parallel()
 	store := upgradedStore(t, "rebase_bots_repos", "o/a", "o/b")
@@ -265,6 +265,26 @@ func TestStore_SettleRepoDefaults_LockedForge(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, got.Default)
 	assert.True(t, got.HasOwn("github/o/a"))
-	assert.False(t, got.HasOwn("github/o/c"))
-	assert.True(t, got.Enabled("github/o/c"), "it follows once the lock lifts")
+	assert.True(t, got.HasOwn("github/o/c"))
+	assert.False(t, got.Enabled("github/o/c"), "it stays off once the lock lifts")
+}
+
+// An ignored repo that was off stays off when it is un-ignored.
+func TestStore_SettleRepoDefaults_UnignoredRepoStaysOff(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range automationControls {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			store := upgradedStore(t, c.table, "o/a", "o/b")
+			require.NoError(t, store.IgnoreRepo(t.Context(), "github", "o/c", true, false))
+
+			require.NoError(t, store.SettleRepoDefaults(t.Context(), readOf("github/o/a", "github/o/b", "github/o/c")))
+			require.NoError(t, store.UnignoreRepo(t.Context(), "github", "o/c"))
+
+			got := c.read(t, store)
+			assert.True(t, got.Default)
+			assert.False(t, got.Enabled("github/o/c"))
+		})
+	}
 }

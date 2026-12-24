@@ -272,7 +272,9 @@ func settleDefault(ctx context.Context, tx *sql.Tx, setting dashboard.Automation
 
 	def := 2*count > len(read.Tracked)
 	for _, repo := range repos {
-		if !def || !repo.follows {
+		// An on repo that doesn't follow keeps its row. An off one is pinned
+		// even so: un-ignoring it or lifting the lock must not turn it on.
+		if !def || (repo.on && !repo.follows) {
 			continue
 		}
 		query := "INSERT OR IGNORE INTO " + tables.off + " (forge, repo_full_name) VALUES (?, ?)" //nolint:gosec // G202: a constant table name

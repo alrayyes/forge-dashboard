@@ -19,7 +19,8 @@ account, a repository that follows the default stays off until the lock lifts.
 If you had repositories switched on before there were defaults, none of them
 changes. Once every connected forge has been read in full, each default takes
 the value most of your repositories have (a tie means off), and the rest keep
-theirs as their own choice. A default can then be on, and repositories added
+theirs as their own choice, ignored or
+locked ones included. A default can then be on, and repositories added
 later get it.
 
 ## Set a default

@@ -99,7 +99,7 @@ The system SHALL hold one default each for automatic branch updates and for reba
 #### Scenario: An existing install is upgraded
 
 - **WHEN** an install with repos enabled before defaults existed has read every connected forge completely
-- **THEN** each default takes the value more than half of the tracked repos have (a tie is off), repos that differ keep theirs as their own choice, and no tracked repo's value changes
+- **THEN** each default takes the value more than half of the tracked repos have (a tie is off), repos that differ keep theirs as their own choice (including an off repo that is ignored or locked when the default is on), and no tracked repo's value changes, then or when it is un-ignored or unlocked
 
 #### Scenario: A self-hosted forge moves to another instance
 
