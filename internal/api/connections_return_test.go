@@ -124,9 +124,16 @@ func TestSignIn_ComesBackToThePageItStartedFrom(t *testing.T) {
 		settingsError := func(code string) string {
 			return "/settings.html?error=" + code + "&forge=" + forge + "#connections"
 		}
+		accountError := func(code string) string {
+			return "/account.html?error=" + code + "&forge=" + forge
+		}
 		cases := map[string]struct {
 			returnTo, query, want string
 		}{
+			"account, signed in":             {`"account"`, "code=good-code", "/account.html"},
+			"account, denied":                {`"account"`, "error=access_denied", accountError("access_denied")},
+			"account, no code":               {`"account"`, "nothing=here", accountError("invalid_state")},
+			"account, refused code":          {`"account"`, "code=bad-code", accountError("exchange_failed")},
 			"nothing asked, signed in":       {"", "code=good-code", "/setup"},
 			"nothing asked, denied":          {"", "error=access_denied", "/setup?error=access_denied"},
 			"setup, signed in":               {`"setup"`, "code=good-code", "/setup"},

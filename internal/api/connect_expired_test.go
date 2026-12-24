@@ -13,6 +13,7 @@ import (
 const (
 	expiredToSetup    = "/login.html?expired=connect&next=%2Fsetup"
 	expiredToSettings = "/login.html?expired=connect&next=%2Fsettings.html%23connections"
+	expiredToAccount  = "/login.html?expired=connect&next=%2Faccount.html"
 )
 
 // comeBack is the forge sending a browser back, holding cookie when it is not
@@ -107,6 +108,17 @@ func TestForgeReturn_WithoutASession_ReturnsToWhereTheSignInStarted(t *testing.T
 		back := comeBack(t, c.srv.URL+"/api/v1/connections/github/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
 
 		assert.Equal(t, expiredToSettings, back.Header.Get("Location"))
+	})
+
+	t.Run("GitHub from Account", func(t *testing.T) {
+		t.Parallel()
+
+		c := newGHConnFixture(t, true)
+		state := startedState(t, c.srv.URL+"/api/v1/connections/github", `{"returnTo":"account"}`, c.cookie)
+
+		back := comeBack(t, c.srv.URL+"/api/v1/connections/github/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
+
+		assert.Equal(t, expiredToAccount, back.Header.Get("Location"))
 	})
 
 	t.Run("a created app from Settings", func(t *testing.T) {

@@ -287,7 +287,7 @@ func TestAuthOAuthCallback_LinkTheForgeRejected_StillStartsASession(t *testing.T
 
 	resp := f.finish(t)
 
-	assert.Equal(t, "/settings.html?error=needs_reconnect&forge=github#connections", resp.Header.Get("Location"))
+	assert.Equal(t, "/account.html?error=needs_reconnect&forge=github", resp.Header.Get("Location"))
 	assert.NotNil(t, cookieNamed(resp, "forge_dashboard_session"))
 }
 
