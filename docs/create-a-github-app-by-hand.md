@@ -31,8 +31,8 @@ at the real address, a passkey and `ENCRYPTION_KEY`.
    subscribe to no events. See [why](github-app-webhooks.md).
 10. Set the permissions on [this page](set-the-github-app-permissions.md).
 11. Under **Where can this GitHub App be installed?**, keep **Only on this
-    account**. Choose **Any account** only to install the App on another account
-    or organization.
+    account**. Choose **Any account** if the App must be installed on an
+    organization you belong to. An organization owner may need to approve it.
 12. Choose **Create GitHub App**.
 
 You should now see the App's settings page with its **App ID** and **Client

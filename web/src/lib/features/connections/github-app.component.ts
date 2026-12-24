@@ -1190,6 +1190,7 @@ test('the by-hand form lists every setting to make on GitHub', async () => {
     /Redirect on update/,
     /SSL verification/,
     /Only on this account/,
+    /organization you belong to/,
   ]) {
     await expect.element(screen.getByText(text).first()).toBeVisible();
   }
