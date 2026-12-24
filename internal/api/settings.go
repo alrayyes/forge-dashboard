@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/logmask"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -51,6 +52,10 @@ type SettingsResponse struct {
 	// GitHubLogin is the linked account's login, "" when none is linked or
 	// GitHub can't be asked. Never a token.
 	GitHubLogin string `json:"githubLogin"`
+	// ForgejoAvatarURL and GitHubAvatarURL (#8448) are where the linked
+	// accounts' pictures are. Absent without a link, and until one is read.
+	ForgejoAvatarURL string `json:"forgejoAvatarUrl,omitempty"`
+	GitHubAvatarURL  string `json:"githubAvatarUrl,omitempty"`
 	// RenovateRebaseLabel — see settings.Credentials' own doc comment;
 	// round-trips as a plain value, unlike the forge tokens above, since
 	// it isn't a secret.
@@ -722,6 +727,8 @@ type SettingsSummary struct {
 	ForgejoSignInEnabled      bool     `json:"forgejoSignInEnabled,omitempty"`
 	GitHubSignInEnabled       bool     `json:"githubSignInEnabled,omitempty"`
 	GitHubLogin               string   `json:"githubLogin"`
+	ForgejoAvatarURL          string   `json:"forgejoAvatarUrl,omitempty"`
+	GitHubAvatarURL           string   `json:"githubAvatarUrl,omitempty"`
 	WebhookConfigured         bool     `json:"webhookConfigured"`
 	RenovateRebaseLabel       string   `json:"renovateRebaseLabel"`
 	RenovateAuthors           []string `json:"renovateAuthors"`
@@ -771,7 +778,38 @@ func couldNotLoadSettings(cause error) error {
 	return settingsLoadError{cause: cause}
 }
 
-// resolveSettingsSummary reads u's saved settings without writing anything: no
+// linkedAvatars answers the picture addresses on file for the two links, and
+// has a link without one filled in behind the answer.
+func linkedAvatars(ctx context.Context, deps Deps, forgejo, github bool) (forgejoURL, githubURL string) {
+	if forgejo {
+		forgejoURL = linkedAvatar(ctx, deps, forgejoForge, deps.ForgejoOAuth.FillAccount)
+	}
+
+	if github {
+		githubURL = linkedAvatar(ctx, deps, githubForge, deps.GitHubOAuth.FillAccount)
+	}
+
+	return forgejoURL, githubURL
+}
+
+// linkedAvatar is forge's address on file, "" when there is none. A link that
+// can't be read has none either: the settings still answer.
+func linkedAvatar(ctx context.Context, deps Deps, forge string, fill func()) string {
+	avatar, err := deps.SettingsStore.LinkedAvatar(ctx, forge)
+	if err != nil {
+		slog.WarnContext(ctx, "could not read the linked account's picture", "forge", forge, "error", logmask.Text(err.Error()))
+
+		return ""
+	}
+
+	if avatar == "" {
+		fill()
+	}
+
+	return avatar
+}
+
+// resolveSettingsSummary reads u's saved settings without writing any: no
 // webhook credentials are created, and the ones that exist are reduced to a
 // flag. A user with no saved row gets the zero settings. It is the one builder
 // behind both GET /api/v1/settings/summary and the get_settings MCP tool.
@@ -781,7 +819,6 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 	full := settingsResponseOf(creds, deps.githubAppInUse().Configured, ignoredTitleCounts(ctx, deps, creds.IgnoredTitles, deps.Service.Get()))
-	full.ForgejoSkippedAvatarHosts = skippedAvatarHosts(deps, creds.ForgejoURL)
 	connected, err := deps.SettingsStore.HasOAuthToken(ctx, forgejoForge)
 	if err != nil {
 		return SettingsSummary{}, couldNotLoadSettings(err)
@@ -807,7 +844,11 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
+	forgejoAvatar, githubAvatar := linkedAvatars(ctx, deps, connected, githubConnected)
+
 	return SettingsSummary{
+		ForgejoAvatarURL:          forgejoAvatar,
+		GitHubAvatarURL:           githubAvatar,
 		GitHubAppConfigured:       full.GitHubAppConfigured,
 		GitHubAppInstalled:        full.GitHubAppInstalled,
 		ForgejoURL:                full.ForgejoURL,
@@ -828,7 +869,7 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		HideDependencyDashboard:   full.HideDependencyDashboard,
 		IgnoredTitles:             full.IgnoredTitles,
 		IgnoredTitleCounts:        full.IgnoredTitleCounts,
-		ForgejoSkippedAvatarHosts: linkedHosts(connected, full.ForgejoSkippedAvatarHosts),
+		ForgejoSkippedAvatarHosts: linkedHosts(connected, skippedAvatarHosts(deps, creds.ForgejoURL)),
 		Theme:                     full.Theme,
 		Timezone:                  full.Timezone,
 	}, nil

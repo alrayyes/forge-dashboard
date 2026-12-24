@@ -179,7 +179,7 @@ func loadSettings(ctx context.Context, store *settings.Store) (settings.Credenti
 // saveForgejoLink stores a finished sign-in with the settings that name it, in
 // one write. On any error nothing has changed.
 func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) error {
-	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, ClientID: link.ClientID, Token: link.Token}
+	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, AvatarURL: link.AvatarURL, ClientID: link.ClientID, Token: link.Token}
 
 	if err := store.SaveForgejoLink(ctx, stored); err != nil {
 		return fmt.Errorf("api: save the link: %w", err)
@@ -259,6 +259,7 @@ func addOAuthStatus(w http.ResponseWriter, r *http.Request, deps Deps, resp *Set
 	resp.GitHubOAuthConfigured = deps.GitHubOAuth.Configured()
 	resp.GitHubOAuthConnected = githubConnected
 	resp.GitHubLogin = githubLogin(ctx, deps, githubConnected)
+	resp.ForgejoAvatarURL, resp.GitHubAvatarURL = linkedAvatars(ctx, deps, connected, githubConnected)
 
 	return true
 }

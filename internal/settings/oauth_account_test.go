@@ -13,7 +13,7 @@ func TestStore_SaveOAuthAccount_RecordsTheIdWithTheLink(t *testing.T) {
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, sampleToken()))
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, "", sampleToken()))
 
 	instance, id, err := store.LinkedAccount(t.Context(), "github")
 	require.NoError(t, err)
@@ -38,7 +38,7 @@ func TestStore_SaveOAuthToken_KeepsTheRecordedId(t *testing.T) {
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, sampleToken()))
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, "", sampleToken()))
 
 	rotated := sampleToken()
 	rotated.RefreshToken = "refresh-secret-2"
@@ -88,14 +88,14 @@ func TestStore_LinkedAccount_AnOldLinkDecodesWithIdZero(t *testing.T) {
 	assert.Equal(t, "access-secret-1", got.AccessToken)
 }
 
-func TestStore_RecordOAuthAccountID(t *testing.T) {
+func TestStore_RecordOAuthAccount(t *testing.T) {
 	t.Parallel()
 
 	t.Run("fills an old link and keeps its token", func(t *testing.T) {
 		t.Parallel()
 
 		store := sealOldBlob(t)
-		require.NoError(t, store.RecordOAuthAccountID(t.Context(), "github", "https://github.example", 77))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", "https://github.example", 77, ""))
 
 		_, id, err := store.LinkedAccount(t.Context(), "github")
 		require.NoError(t, err)
@@ -110,8 +110,8 @@ func TestStore_RecordOAuthAccountID(t *testing.T) {
 		t.Parallel()
 
 		store, _ := newTokenStore(t)
-		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, sampleToken()))
-		require.NoError(t, store.RecordOAuthAccountID(t.Context(), "github", "https://github.example", 77))
+		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, "", sampleToken()))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", "https://github.example", 77, ""))
 
 		_, id, err := store.LinkedAccount(t.Context(), "github")
 		require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestStore_RecordOAuthAccountID(t *testing.T) {
 		t.Parallel()
 
 		store := sealOldBlob(t)
-		require.NoError(t, store.RecordOAuthAccountID(t.Context(), "github", "https://elsewhere.example", 77))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", "https://elsewhere.example", 77, ""))
 
 		_, id, err := store.LinkedAccount(t.Context(), "github")
 		require.NoError(t, err)
@@ -133,10 +133,65 @@ func TestStore_RecordOAuthAccountID(t *testing.T) {
 		t.Parallel()
 
 		store, _ := newTokenStore(t)
-		require.NoError(t, store.RecordOAuthAccountID(t.Context(), "github", "https://github.example", 77))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", "https://github.example", 77, ""))
 
 		linked, err := store.HasOAuthToken(t.Context(), "github")
 		require.NoError(t, err)
 		assert.False(t, linked)
+	})
+}
+
+const avatarURL = "https://avatars.githubusercontent.com/u/4242?v=4"
+
+func TestStore_LinkedAvatar(t *testing.T) {
+	t.Parallel()
+
+	const instance = "https://github.example"
+
+	t.Run("is recorded with a new link and kept by a refresh", func(t *testing.T) {
+		t.Parallel()
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", instance, 4242, avatarURL, sampleToken()))
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "github", instance, sampleToken()))
+
+		got, err := store.LinkedAvatar(t.Context(), "github")
+
+		require.NoError(t, err)
+		assert.Equal(t, avatarURL, got)
+	})
+
+	t.Run("is filled into a link that has its id and no address", func(t *testing.T) {
+		t.Parallel()
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", instance, 4242, "", sampleToken()))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", instance, 4242, avatarURL))
+
+		got, err := store.LinkedAvatar(t.Context(), "github")
+
+		require.NoError(t, err)
+		assert.Equal(t, avatarURL, got)
+	})
+
+	t.Run("is not taken from another account", func(t *testing.T) {
+		t.Parallel()
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", instance, 4242, "", sampleToken()))
+		require.NoError(t, store.RecordOAuthAccount(t.Context(), "github", instance, 77, avatarURL))
+
+		got, err := store.LinkedAvatar(t.Context(), "github")
+
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("goes with the link", func(t *testing.T) {
+		t.Parallel()
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", instance, 4242, avatarURL, sampleToken()))
+		require.NoError(t, store.DisconnectForge(t.Context(), "github"))
+
+		_, err := store.LinkedAvatar(t.Context(), "github")
+
+		require.ErrorIs(t, err, settings.ErrNotFound)
 	})
 }

@@ -41,12 +41,12 @@ func (f *flakyForgejoTokens) SaveOAuthToken(ctx context.Context, forge, instance
 	return f.memoryTokens.SaveOAuthToken(ctx, forge, instance, t)
 }
 
-func (f *flakyForgejoTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, t *oauth2.Token) error {
+func (f *flakyForgejoTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, avatar string, t *oauth2.Token) error {
 	if f.failNext.CompareAndSwap(true, false) {
 		return errDiskFull
 	}
 
-	return f.memoryTokens.SaveOAuthAccount(ctx, forge, instance, id, t)
+	return f.memoryTokens.SaveOAuthAccount(ctx, forge, instance, id, avatar, t)
 }
 
 type flakyGitHubTokens struct {
@@ -206,10 +206,10 @@ func TestForgejo_LinkedClientID(t *testing.T) {
 	}
 }
 
-func (f *flakyGitHubTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, t *oauth2.Token) error {
+func (f *flakyGitHubTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, avatar string, t *oauth2.Token) error {
 	if f.failNext.CompareAndSwap(true, false) {
 		return errDiskFull
 	}
 
-	return f.ghTokens.SaveOAuthAccount(ctx, forge, instance, id, t)
+	return f.ghTokens.SaveOAuthAccount(ctx, forge, instance, id, avatar, t)
 }

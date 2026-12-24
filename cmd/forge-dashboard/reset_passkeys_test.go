@@ -91,7 +91,7 @@ func TestResetPasskeys_WithYesAndTokens_KeepsTheForgeLink(t *testing.T) {
 	links := settings.NewStore(f.db, cipher)
 	require.NoError(t, links.Init(t.Context()))
 	token := &oauth2.Token{AccessToken: "access", RefreshToken: "refresh"}
-	require.NoError(t, links.SaveOAuthAccount(t.Context(), "github", "https://github.example", 1001, token))
+	require.NoError(t, links.SaveOAuthAccount(t.Context(), "github", "https://github.example", 1001, "", token))
 	require.NoError(t, links.SetSignIn(t.Context(), "github", true))
 
 	err = resetPasskeys(t.Context(), f.db, f.path, resetOptions{Yes: true, Tokens: true}, &bytes.Buffer{}, slog.Default())
