@@ -14,7 +14,20 @@ import (
 // log puts on the same request. The credential itself is never logged: the
 // path has no query, and the store's error is masked like the access log's.
 func logAuthFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
+	if ClientGone(r.Context(), err) {
+		slog.DebugContext(r.Context(), what+": the client went away", "path", r.URL.Path, "request_id", w.Header().Get("X-Request-Id"))
+
+		return
+	}
 	slog.ErrorContext(r.Context(), what, "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get("X-Request-Id"), "error", logmask.Text(err.Error()))
+}
+
+// ClientGone reports whether err only says the client cancelled the request: the
+// error is context.Canceled and the request's own context is cancelled too. A
+// store that cancelled its own work, or a deadline running out, is a failure
+// and returns false (#8424).
+func ClientGone(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
 }
 
 type contextKey int

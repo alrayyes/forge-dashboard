@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"path"
@@ -62,6 +64,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 		if *probeMissSlot && rec.status == http.StatusNotFound {
 			level = slog.LevelInfo
 		}
+		level = levelForCancelled(r.Context(), rec.status, *errorSlot, level)
 
 		attrs := []any{
 			"method", r.Method,
@@ -92,6 +95,29 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, drain
 			response: rec.response(),
 		})
 	})
+}
+
+// levelForCancelled is debug for a 5xx the client's cancel caused: the browser
+// went away mid-request (a reload, a navigation, a superseded fetch), the 500
+// reached nobody and isn't a failure of ours, so it stays out of the audit log
+// and the error level (#8424). Any other answer keeps level.
+func levelForCancelled(ctx context.Context, status int, noted error, level slog.Level) slog.Level {
+	if status >= http.StatusInternalServerError && requestCancelled(ctx, noted) {
+		return slog.LevelDebug
+	}
+
+	return level
+}
+
+// requestCancelled says a 5xx came from the client cancelling the request. The
+// handler's noted error must be context.Canceled; where no handler noted one,
+// as in the sign-in check, the cancelled context alone says it.
+func requestCancelled(ctx context.Context, noted error) bool {
+	if noted == nil {
+		return errors.Is(ctx.Err(), context.Canceled)
+	}
+
+	return clientGone(ctx, noted)
 }
 
 // webhookPathPrefixes are the routes whose last segment is a per-connection

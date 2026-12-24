@@ -38,6 +38,7 @@ var (
 	AccessLogMiddleware = accessLogMiddleware
 	RoutePattern        = routePattern
 	ServerError         = serverError
+	LogRequestFailure   = logRequestFailure
 	MaskLogText         = maskLogText
 
 	BotActionNotOffered = botActionNotOffered

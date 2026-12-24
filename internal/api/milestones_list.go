@@ -95,7 +95,7 @@ func handleMilestonesList(deps Deps) http.HandlerFunc {
 func resolveMilestonesFor(ctx context.Context, deps Deps, params milestoneListParams) (milestonesReply, error) {
 	reply, err := readMilestones(ctx, deps, params)
 	if err != nil {
-		slog.Error("could not list milestones", "error", err)
+		logRequestFailure(ctx, "could not list milestones", err)
 
 		return milestonesReply{}, errCouldNotLoadMilestones
 	}

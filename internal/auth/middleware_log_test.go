@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"log/slog"
 	"net/http"
@@ -71,4 +72,28 @@ func TestRequireAuth_ASecretInTheStoresError_NeverReachesTheLog(t *testing.T) {
 	assert.Contains(t, logs.String(), "session or token lookup failed")
 	assert.Contains(t, logs.String(), "no such table", "the cause is still said")
 	assert.NotContains(t, logs.String(), "LEAKEDSECRET")
+}
+
+// A visitor who left mid-lookup makes the store return context.Canceled. That
+// is not the store failing, so it doesn't log at error (#8424).
+func TestRequireAuth_ALookupTheClientCancelled_IsNotLoggedAsAnError(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "empty.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil).WithContext(ctx)
+	// #nosec G124 -- a request Cookie header being simulated, not a response Set-Cookie.
+	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: "a-session-token"})
+	rec := httptest.NewRecorder()
+
+	auth.RequireAuth(auth.NewStore(db))(handlerEchoingUsername()).ServeHTTP(rec, req)
+
+	assert.NotContains(t, logs.String(), "level=ERROR")
 }

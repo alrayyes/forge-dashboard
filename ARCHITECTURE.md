@@ -697,7 +697,11 @@ Of what a signed-in request named, the event keeps the forge, the
 repository (only a value shaped like `owner/repo`) and, on a pull request or
 issue route, the number. They are read from the query, the path or the first 64
 KiB of the body, and never from an MCP call. Successful page and static-file
-loads and the health probes are left out; a failed one is kept. A client error
+loads and the health probes are left out; a failed one is kept. A request
+the browser cancelled, which a store reports as `context.Canceled` while the
+request's own context is cancelled, is no failure of ours: it is logged at debug
+and left out. A deadline running out, or a cancel the request's context doesn't
+share, is still a 500 and an error. A client error
 is a `warn` event. The exception is a first read from a dialog, sent with
 `cached=true` to the pull request, issue and release routes and the pull
 request checks: it asks for what is kept and goes on to read live when nothing
