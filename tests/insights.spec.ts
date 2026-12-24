@@ -756,20 +756,15 @@ test.describe('insights page', () => {
           .click();
     }
 
-    test('the Title input is 44px tall and the gap above it is the sheet gap', async ({
+    test('the Title input is 44px tall and stays on the page, not in the sheet', async ({
       page,
     }) => {
       await open(page, 390);
-      const title = page.locator('#filter-controls input[data-col="title"]');
-      const box = await title.boundingBox();
-      expect(box?.height).toBe(44);
-      const previous = await title.evaluate((el) => {
-        // The input sits in its search wrap, beside the clear button (#4144).
-        const wrap = el.closest('.search-wrap') as HTMLElement;
-        const prev = wrap.previousElementSibling as HTMLElement;
-        return prev.getBoundingClientRect().bottom;
-      });
-      expect((box?.y ?? 0) - previous).toBe(12);
+      const title = page.locator('#insights-title-filter');
+      expect((await title.boundingBox())?.height).toBe(44);
+      await expect(
+        page.locator('#filter-sheet #insights-title-filter'),
+      ).toHaveCount(0);
     });
 
     test('every control sits the sheet gap below the one before it', async ({
