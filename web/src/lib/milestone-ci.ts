@@ -1,11 +1,11 @@
 import { checkSegments } from './check-counts.js';
+import { effectiveCi } from './effective-ci.js';
 import {
   CI_LABELS,
   CI_SLOT_GLYPHS,
   SEGMENTED_CI,
 } from './features/rows/index.js';
 import type { LinkedPullRequest, PillCi } from './linked-pull-requests.js';
-import { parseRunAwaitingApproval } from './pr-fold.js';
 import { ciPillModel } from './ui/ci-pill-model.js';
 
 /**
@@ -16,13 +16,18 @@ import { ciPillModel } from './ui/ci-pill-model.js';
  * pill.
  */
 export function milestoneCiPill(pr: LinkedPullRequest): PillCi | null {
-  const status = pr.ci;
-  const awaiting =
-    parseRunAwaitingApproval(
-      pr.awaitingWorkflowApproval ? 'waiting' : 'not_waiting',
-    ) === 'waiting';
+  const read = effectiveCi(
+    {
+      ...pr,
+      runAwaitingApproval: pr.awaitingWorkflowApproval
+        ? 'waiting'
+        : 'not_waiting',
+    },
+    null,
+  );
+  const { status, awaiting } = read;
   const counting = pr.checksIncomplete === true && status !== 'none';
-  const counted = checkSegments(pr.checks).length > 0;
+  const counted = checkSegments(read.counts).length > 0;
   if (!counted && !awaiting && !counting) return null;
   const model = ciPillModel({
     cls: status,
@@ -35,9 +40,9 @@ export function milestoneCiPill(pr: LinkedPullRequest): PillCi | null {
     rechecking: false,
     counts:
       SEGMENTED_CI.has(status) || status === 'cancelled' || status === 'unknown'
-        ? pr.checks
+        ? read.counts
         : undefined,
-    reportsQueued: pr.queuedOnly === true,
+    reportsQueued: read.reportsQueued,
   });
   return {
     badge: { model, earlier: '' },

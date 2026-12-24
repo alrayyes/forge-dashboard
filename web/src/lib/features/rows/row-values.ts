@@ -2,6 +2,7 @@ import { findAction, primaryAction } from '#lib/allowed-actions.js';
 import { autoUpdateBadge } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
@@ -192,7 +193,10 @@ export function autoMergeCiWaitIsStale(
   ciDone: boolean,
 ): boolean {
   return (
-    pr.autoMerge?.code === 'checks_pending' && pr.ci === 'pending' && ciDone
+    pr.autoMerge?.code === 'checks_pending' &&
+    // What the snapshot said, with no live jobs over it.
+    effectiveCi(pr, null).status === 'pending' &&
+    ciDone
   );
 }
 

@@ -5,32 +5,12 @@
 // leave its entry behind.
 export const NOT_YET_MOVED: { file: string; why: string }[] = [
   {
-    file: 'web/src/lib/features/pipeline/row-folds.ts',
-    why: 'stamps the snapshot ci onto a fold (snapshotCi) that outrunBySnapshot reads',
-  },
-  {
-    file: 'web/src/lib/hidden-list-rows.ts',
-    why: 'the hidden list draws its own pill from the snapshot',
-  },
-  {
-    file: 'web/src/lib/milestone-ci.ts',
-    why: 'the milestone dialog draws its own pill from the snapshot',
-  },
-  {
-    file: 'web/src/lib/features/rows/row-values.ts',
-    why: 'the auto-merge wait reads the snapshot CI',
-  },
-  {
     file: 'web/src/lib/features/actions/rerun-cells.ts',
     why: 'the rerun cell reads the snapshot CI',
   },
   {
     file: 'web/src/lib/features/rows/row-chips.ts',
     why: 'merge facts and the checking line read the snapshot (merge button slice)',
-  },
-  {
-    file: 'web/src/lib/row-state.ts',
-    why: 'the row state sent to the status block reads the snapshot CI',
   },
   {
     file: 'web/src/lib/insights.ts',

@@ -36,6 +36,15 @@ export type PullRequestFold = {
   snapshotCi?: string;
 };
 
+// A watched row's fold, stamped with what the snapshot said when its jobs
+// arrived, which outrunBySnapshot compares with.
+export function readOver(
+  fold: PullRequestFold,
+  item: { ci?: string } | undefined,
+): PullRequestFold {
+  return { ...fold, snapshotCi: item?.ci };
+}
+
 // What a row's snapshot says about its pipeline, as one string.
 export function snapshotOf(item: { ci?: string; checks?: unknown }): string {
   return `${item.ci ?? ''}|${JSON.stringify(item.checks ?? null)}`;

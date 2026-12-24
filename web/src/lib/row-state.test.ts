@@ -162,14 +162,7 @@ describe('rowState', () => {
     expect(rowState(pr(over)).chip).toBe(chip);
   });
 
-  test.each(['success', 'failure', 'pending', 'cancelled', 'none'])(
-    'the CI result is the fact, untouched: %s',
-    (ci) => {
-      expect(rowState(pr({ ci })).ci).toBe(ci);
-    },
-  );
-
-  test('checks_failing never turns the CI result into Stopped', () => {
+  test('checks_failing never turns a row into Stopped', () => {
     for (const mergeStatus of ['mergeable', 'blocked', 'conflicting']) {
       const state = rowState(
         pr({
@@ -178,7 +171,6 @@ describe('rowState', () => {
           autoMerge: stopped('checks_failing'),
         }),
       );
-      expect(state.ci).toBe('failure');
       expect(state.chip).not.toBe('stopped');
     }
   });
