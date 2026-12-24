@@ -576,6 +576,15 @@ as soon as it is pressed, apart from the Save button. `GET /api/v1/settings`
 and `GET /api/v1/settings/summary` report it as `githubSignInEnabled` and
 `forgejoSignInEnabled`, both absent while off.
 
+`GET /api/v1/settings` and `GET /api/v1/settings/summary` also give the address
+of each linked account's picture, as
+`githubAvatarUrl` and `forgejoAvatarUrl`, absent without a link. It's read from
+the forge when you connect and kept with the link. A link from before it was
+kept is filled in behind a settings read, which never waits for the forge: the
+address is there on a later read. While the forge can't be reached, it's asked
+again at most every five minutes. A picture you change on the forge is picked up
+the next time you connect.
+
 Turning it on needs the account id recorded when the forge was linked. A link
 from before that was recorded answers 409; connect the forge again. Linking the
 forge again switches the setting back off. The login page lists only the forges

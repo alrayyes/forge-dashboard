@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/logmask"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"golang.org/x/oauth2"
 )
@@ -58,6 +59,7 @@ type GitHub struct {
 	loginFailed loginFailure
 	loginFlight *loginFlight
 	account     func(context.Context) (string, error) // replaces Account, for a test.
+	fill        fillGate
 }
 
 // NewGitHub builds the connection for the GitHub App's client id and secret,
@@ -145,7 +147,7 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 		return "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
 	}
 
-	if err := g.store.SaveOAuthAccount(ctx, githubForge, g.urls.Web, who.ID, token); err != nil {
+	if err := g.store.SaveOAuthAccount(ctx, githubForge, g.urls.Web, who.ID, who.AvatarURL, token); err != nil {
 		return "", fmt.Errorf("oauth: store token: %w", err)
 	}
 
@@ -345,6 +347,39 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 	}, true
 }
 
+// FillAccount reads, in the background, what a link made before it was recorded
+// lacks. The caller never waits for GitHub, and calls within fillRetry of the
+// last attempt do nothing. It is safe on a nil *GitHub.
+func (g *GitHub) FillAccount() {
+	if g == nil || !g.fill.enter(g.clock()) {
+		return
+	}
+
+	go func() {
+		defer g.fill.leave()
+
+		g.mu.Lock()
+		guard := &githubSaver{g: g, gen: g.gen}
+		g.mu.Unlock()
+
+		bearer, linked := g.Bearer(g.ctx)
+		if !linked {
+			return
+		}
+
+		token, err := bearer()
+		if err != nil {
+			slog.Warn("oauth: could not record the linked account", "forge", githubForge, "error", logmask.Text(err.Error()))
+
+			return
+		}
+
+		backfillAccount(g.ctx, g.store, githubForge, g.urls.Web,
+			func(ctx context.Context) (Account, error) { return g.readAccount(ctx, token) },
+			guard.stillCurrent)
+	}()
+}
+
 // githubSaver saves a refreshed pair only while the connection it was made for
 // is still the current one.
 type githubSaver struct {
@@ -373,14 +408,14 @@ func (s *githubSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	return nil
 }
 
-// backfill gives a link with no account id its id after a refresh was saved,
+// backfill gives a link what it lacks of its account after a refresh was saved,
 // reading it with the token just handed out. It never fails the caller.
 func (s *githubSaver) backfill(accessToken string) {
 	if !s.refreshed.CompareAndSwap(true, false) {
 		return
 	}
 
-	backfillAccountID(s.g.ctx, s.g.store, githubForge, s.g.urls.Web,
+	backfillAccount(s.g.ctx, s.g.store, githubForge, s.g.urls.Web,
 		func(ctx context.Context) (Account, error) { return s.g.readAccount(ctx, accessToken) },
 		s.stillCurrent)
 }
@@ -441,12 +476,13 @@ func (g *GitHub) readAccount(ctx context.Context, accessToken string) (Account, 
 	}
 
 	var body struct {
-		ID    int64  `json:"id"`
-		Login string `json:"login"`
+		ID        int64  `json:"id"`
+		Login     string `json:"login"`
+		AvatarURL string `json:"avatar_url"`
 	}
 	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" || body.ID == 0 {
 		return Account{}, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
-	return Account{ID: body.ID, Login: body.Login}, nil
+	return Account{ID: body.ID, Login: body.Login, AvatarURL: body.AvatarURL}, nil
 }

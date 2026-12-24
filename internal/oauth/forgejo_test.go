@@ -24,6 +24,7 @@ import (
 const (
 	testRedirect = "https://dash.example.com/api/v1/connections/forgejo/callback"
 	goodCode     = "good-code"
+	fjAvatar     = "https://forge.example/avatars/abc"
 )
 
 // memoryTokens is a fake token store, one pair.
@@ -35,14 +36,16 @@ type memoryTokens struct {
 	rejected bool
 	// accountID is the id recorded with the link, 0 when none.
 	accountID int64
-	// recordCalls counts RecordOAuthAccountID calls, whatever they did.
+	// avatar is the address recorded with the link, "" when none.
+	avatar string
+	// recordCalls counts RecordOAuthAccount calls, whatever they did.
 	recordCalls int
 }
 
-func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
+func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, avatar string, t *oauth2.Token) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.instance, m.token, m.rejected, m.accountID = instance, t, false, id
+	m.instance, m.token, m.rejected, m.accountID, m.avatar = instance, t, false, id, avatar
 
 	return nil
 }
@@ -57,12 +60,17 @@ func (m *memoryTokens) LinkedAccount(_ context.Context, _ string) (string, int64
 	return m.instance, m.accountID, nil
 }
 
-func (m *memoryTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
+func (m *memoryTokens) RecordOAuthAccount(_ context.Context, _, instance string, id int64, avatar string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.recordCalls++
-	if m.token != nil && m.accountID == 0 && m.instance == instance {
-		m.accountID = id
+	if m.token != nil && m.instance == instance {
+		if m.accountID == 0 {
+			m.accountID = id
+		}
+		if m.avatar == "" && m.accountID == id {
+			m.avatar = avatar
+		}
 	}
 
 	return nil
@@ -80,6 +88,23 @@ func (m *memoryTokens) recordedID() int64 {
 	defer m.mu.Unlock()
 
 	return m.accountID
+}
+
+func (m *memoryTokens) LinkedAvatar(_ context.Context, _ string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token == nil {
+		return "", settings.ErrNotFound
+	}
+
+	return m.avatar, nil
+}
+
+func (m *memoryTokens) recordedAvatar() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.avatar
 }
 
 func (m *memoryTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
@@ -291,7 +316,7 @@ func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
+	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002, "avatar_url": fjAvatar})
 }
 
 func (f *fakeForgejo) setChallenge(c string) {
@@ -317,7 +342,7 @@ func newForgejoConn(t *testing.T, store *memoryTokens) *oauth.Forgejo {
 // all these tests look at. What the real saver writes is tested in the API.
 func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, state, code string) (instance, account string, err error) {
 	instance, account, err = conn.FinishWith(ctx, state, code, func(ctx context.Context, link oauth.Link) error {
-		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.Token)
+		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.AvatarURL, link.Token)
 	})
 
 	return instance, account, wrapFinish(err)

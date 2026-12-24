@@ -8255,6 +8255,18 @@ components:
           description: |
             The name of the linked Forgejo account, or an empty string when
             none is linked. Never a token.
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         renovateRebaseLabel:
           type: string
           description: |
@@ -8419,6 +8431,18 @@ components:
           type: string
         forgejoLogin:
           type: string
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         webhookConfigured:
           type: boolean
           description: |

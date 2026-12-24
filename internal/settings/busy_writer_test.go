@@ -21,7 +21,7 @@ func TestStore_ReadThenWrite_WaitsForAConcurrentWriter(t *testing.T) {
 	t.Parallel()
 
 	linked := func(s *settings.Store) error {
-		return s.SaveOAuthAccount(context.Background(), "github", "https://github.example", 4242, sampleToken())
+		return s.SaveOAuthAccount(context.Background(), "github", "https://github.example", 4242, "", sampleToken())
 	}
 
 	writes := map[string]struct {
@@ -39,7 +39,7 @@ func TestStore_ReadThenWrite_WaitsForAConcurrentWriter(t *testing.T) {
 				return s.SaveOAuthToken(context.Background(), "github", "https://github.example", sampleToken())
 			},
 			write: func(ctx context.Context, s *settings.Store) error {
-				return s.RecordOAuthAccountID(ctx, "github", "https://github.example", 4242)
+				return s.RecordOAuthAccount(ctx, "github", "https://github.example", 4242, "")
 			},
 		},
 		"oauth token": {
