@@ -150,7 +150,7 @@ func TestReadSecretAlerts_WhereItCannotBeReadThereAreNone(t *testing.T) {
 
 			for range 2 {
 				got, err := client.ReadSecretAlerts(t.Context(), "alrayyes", "a")
-				require.NoError(t, err)
+				require.ErrorIs(t, err, dashboard.ErrReadRefused)
 				assert.Empty(t, got)
 			}
 			assert.Len(t, requests.all(), 1)

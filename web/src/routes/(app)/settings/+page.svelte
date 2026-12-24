@@ -1,10 +1,9 @@
 <script lang="ts">
   import { beforeNavigate } from "$app/navigation";
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { decideLeave } from "#lib/settings-leave.js";
   import { settingsDescription } from "#lib/forge-copy.js";
-  import AppHeldAutoMergeSection from "#lib/AppHeldAutoMergeSection.svelte";
   import DisplaySection from "#lib/DisplaySection.svelte";
   import InstallHelp from "#lib/InstallHelp.svelte";
   import IssuesSection from "#lib/IssuesSection.svelte";
@@ -368,39 +367,13 @@
     if (verdict === "cancel") nav.cancel();
   });
 
-  // The card a link names, until it has been scrolled to. A card drawn from
-  // what the first read taught the page isn't there yet when the link is
-  // followed, so the read's arrival tries again.
-  let anchorWaiting = "";
-
-  async function scrollToAnchor() {
-    if (!anchorWaiting) return;
-    await tick();
-    const card = document.getElementById(anchorWaiting);
-    if (!card) return;
-    anchorWaiting = "";
-    card.scrollIntoView();
-  }
-
   async function openFromHash() {
     const target = groupFromHash(window.location.hash);
     group = target.group;
-    anchorWaiting = target.anchor ?? "";
-    await scrollToAnchor();
-    // Data is already here, so a card that isn't drawn now never will be.
-    if (dashboardRead.data) anchorWaiting = "";
+    if (!target.anchor) return;
+    await tick();
+    document.getElementById(target.anchor)?.scrollIntoView();
   }
-
-  // Only the first read that arrives after the link counts: a card that isn't
-  // drawn by then (a forge the dashboard doesn't drive) never will be, and a
-  // later stream update must not scroll the page back.
-  $effect(() => {
-    if (!dashboardRead.data) return;
-    untrack(async () => {
-      await scrollToAnchor();
-      anchorWaiting = "";
-    });
-  });
 
   // The forge registry is plain module state, so read it through the first
   // dashboard read, which registers capabilities before it sets the data.
@@ -1004,14 +977,6 @@
           />
         </div>
       </form>
-
-      <div
-        class="group"
-        id="group-behaviour-more"
-        hidden={group !== "behaviour"}
-      >
-        <AppHeldAutoMergeSection />
-      </div>
 
       <div class="group" id="integrations" hidden={group !== "integrations"}>
         <IntegrationsSection />

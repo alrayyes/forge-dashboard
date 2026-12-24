@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   appConnectionCopy,
-  appHeldAutoMergeCopy,
   approveLinkCopy,
   autoMergeGroupNote,
   connectionsCaption,
@@ -13,7 +12,6 @@ import {
 } from './forge-copy';
 import {
   FORGE_LABELS,
-  forgesManagedBy,
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges';
@@ -59,7 +57,7 @@ describe('forge copy comes from the label', () => {
     ]);
 
     expect(autoMergeGroupNote('forgejo')).toBe(
-      'Auto-merge on Codeberg is handled by Forge Dashboard, not Codeberg itself. Manage it in ',
+      'Auto-merge on Codeberg is handled by Forge Dashboard, not Codeberg itself. ',
     );
   });
 
@@ -129,34 +127,6 @@ describe('settings copy comes from the label', () => {
       'GitHub, Forgejo and Gitea connections',
     );
   });
-
-  test('the auto-merge card names the forge that holds the merge', () => {
-    registerForgeCapabilities([
-      { forge: 'forgejo', capabilities: { label: 'Codeberg' } },
-    ]);
-    const c = appHeldAutoMergeCopy('forgejo');
-
-    expect(c.heading).toBe('Codeberg auto-merge');
-    expect(c.intro).toBe(
-      "Auto-merge on Codeberg is handled by Forge Dashboard, not Codeberg itself. Codeberg's own scheduled merge can't be read back, so this app keeps the intent and does the merging.",
-    );
-    expect(c.items.join(' ')).not.toContain('Forgejo');
-    expect(c.items.join(' ')).toContain('Codeberg');
-  });
-
-  test('the settings card describes the armed row as it is drawn', () => {
-    const items = appHeldAutoMergeCopy('forgejo').items;
-
-    expect(items[1]).toStartWith(
-      'An armed pull request shows its "Auto-merge" switch turned on, and its pop-up shows that switch on with "Managed by Forge Dashboard".',
-    );
-    expect(items[2]).toBe(
-      'While it waits, the reason is in the switch\'s tooltip and in the pop-up, such as checks still running. Once it stops, the row reads "Stopped" and the pop-up says why: a failed check, a conflict, or a merge Forgejo refused.',
-    );
-    expect(items[3]).toStartWith(
-      'Turning "Auto-merge" off removes the intent.',
-    );
-  });
 });
 
 describe('copy before the first read names no forge', () => {
@@ -185,45 +155,4 @@ describe('settings copy with fewer forges', () => {
       'Your appearance, GitHub connections,',
     );
   });
-});
-
-describe('forgesManagedBy', () => {
-  test('is empty when no forge is managed that way', () => {
-    registerForgeCapabilities([
-      { forge: 'forgejo', capabilities: { autoMergeManager: 'forge' } },
-    ]);
-    expect(forgesManagedBy('app')).toEqual([]);
-  });
-
-  test('lists several forges in registered order', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { autoMergeManager: 'app' } },
-    ]);
-    expect(forgesManagedBy('app')).toEqual(['forgejo', 'gitea']);
-  });
-
-  test('an unknown forge is never managed by the app', () => {
-    expect(forgesManagedBy('app')).not.toContain('mystery');
-  });
-
-  test('lists the forges whose app holds auto-merge', () => {
-    expect(forgesManagedBy('app')).toEqual(['forgejo']);
-  });
-});
-
-test('one auto-merge card per forge whose app holds the merge, none for an unknown one', () => {
-  registerForgeCapabilities([
-    {
-      forge: 'gitea',
-      capabilities: { label: 'Gitea', autoMergeManager: 'app' },
-    },
-    {
-      forge: 'mystery',
-      capabilities: { label: 'Mystery', autoMergeManager: 'unknown' },
-    },
-  ]);
-  const headings = forgesManagedBy('app').map(
-    (f) => appHeldAutoMergeCopy(f).heading,
-  );
-  expect(headings).toEqual(['Forgejo auto-merge', 'Gitea auto-merge']);
 });

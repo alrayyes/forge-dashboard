@@ -35,7 +35,7 @@ func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
 			// Signed in through the same store, so only the disconnect can stop
 			// the Forgejo source: the address it needs stays saved.
 			require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://git.example.com", &oauth2.Token{AccessToken: "a"}))
-			linked := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
+			linked := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", store)
 			build := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, linked, nil)
 
 			require.NoError(t, store.DisconnectForge(t.Context(), forge))

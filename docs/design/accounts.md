@@ -68,13 +68,19 @@ lands on the sign-in page too. The card says the connection wasn't saved, and
 signing in leads back to Connections or setup, to start again. Neither the
 forge's `code` nor its `state` is put in the address.
 
-- **Registration closes for good once a passkey exists.** No environment
-  variable to set or get wrong, and no reliance on a deployment's own
-  network boundary either: `Service.BeginRegistration` checks server-side
-  whether any user already holds a passkey and answers 403
+- **Registration closes for good once somebody owns the instance.** No
+  environment variable to set or get wrong, and no reliance on a deployment's
+  own network boundary either: `Service.BeginRegistration` checks server-side
+  whether the instance has an owner and answers 403
   `registration is closed` if so. The login page only shows the registration
-  button on an instance with no users. More passkeys for the same account are
+  button on an instance with no owner. More passkeys for the same account are
   added from Settings, signed in.
+- **Owning the instance is recorded apart from the passkeys.** The first
+  registration marks its user as the owner, and only
+  `forge-dashboard reset-passkeys` takes the mark away. An owner with no passkey
+  left is still the owner: registration stays closed and a connected forge
+  account signs them in. A database from before the mark gets it at start, for
+  the user who holds a passkey.
 - **Passkeys can be renamed.** Settings lists each passkey by name, with a
   Rename button next to Remove, so a password manager and a security key can
   be told apart. A name is trimmed and 1 to 64 characters, whether it is
@@ -347,16 +353,14 @@ and signs you in from there. You don't need the setup page for it.
   sign-in. While GitHub can't be asked, the card lists no installation as
   connected, and one stored as suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
-  register there, as on the setup page, then **Connect Forgejo**. Where the
-  deployment has its own Forgejo client, the
-  Client ID can stay empty. While an account is connected the **Instance URL**
-  field is hidden, and the card's "Connected as" line names the host: disconnect
-  to bring it back and use a different instance.
+  register there, as on the setup page, then **Connect Forgejo**. While an
+  account is connected the **Instance URL** field is hidden, and the card's
+  "Connected as" line names the host: disconnect to bring it back and use a
+  different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
   first. The old link stays until the new one is saved. On GitHub, it needs the
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
-  instance, with the Client ID saved for it or the deployment's own, so there is
-  nothing to type.
+  instance, with the Client ID saved for it, so there is nothing to type.
 - **A sign-in the forge rejected** is named on the card. When GitHub or the
   Forgejo instance refuses the saved refresh token (revoked, expired or access
   removed), the card's status line says the forge rejected the saved sign-in
@@ -483,15 +487,15 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 
 ### Forgejo
 
-- **Linked account** (operator opt-in): if this deployment has a Forgejo
-  OAuth client configured, you can link your account.
+- **Linked account**: you can link your account with an OAuth app you
+  register on your instance.
   The access token renews itself. Disconnect removes
   [everything saved for Forgejo](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
   grant stays valid at the instance until you remove it under Settings,
   Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
   are never in
-  `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
+  `GET /api/v1/settings`, which only reports
   `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
   also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
   instance that is only unreachable or failing doesn't set it. The board asks
@@ -673,11 +677,13 @@ A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either. A personal API
-token isn't a session and is not affected. Settings reads the session's `kind` from
-`GET /api/v1/auth/session` and shows
-Add passkey and Disconnect locked in a forge session, with the reason "sign in
-with a passkey to do this"; a refusal that still arrives shows the same message.
-Every other action works as in a
-passkey session. Sessions that were open before the
-dashboard recorded how they began count as passkey sessions.
+permanent nor cut you off. Sign in with a passkey to do either. The one
+exception: while no passkey is registered, a forge session may add one, since
+the owner could otherwise never have a passkey again. It saves one and no more.
+
+A personal API token isn't a session and is not affected. Settings reads the
+session's `kind` from `GET /api/v1/auth/session` and shows Add passkey (once a
+passkey is registered) and Disconnect locked in a forge session, with the reason
+"sign in with a passkey to do this"; a refusal that still arrives shows the same
+message. Every other action works as in a passkey session. Sessions that were
+open before the dashboard recorded how they began count as passkey sessions.

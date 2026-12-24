@@ -10,8 +10,7 @@ your instance and a linked account.
 3. Type the instance address and the app's Client ID, then press **Connect
    Forgejo**.
 
-Where the deployment has its own Forgejo client, leave the Client ID empty. The
-access token renews itself and is stored encrypted.
+The access token renews itself and is stored encrypted.
 
 While an account is connected, the **Instance URL** field is hidden and the card
 names the host in "Connected as". Disconnect to bring it back and use another

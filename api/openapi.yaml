@@ -136,9 +136,10 @@ paths:
         Unauthenticated — a visitor deciding whether to show the login
         page's own "Register a new passkey instead" button has no session
         yet by definition. `open` is true only on a fresh instance with
-        zero registered users; once any account holds a passkey,
-        registration is closed for good. More passkeys for that account are
-        added from Settings.
+        no owner. The first registration makes its user the
+        owner, and registration stays closed from then on, also while they
+        hold no passkey, until the host runs `reset-passkeys`. More passkeys
+        are added from Settings.
       tags: [auth]
       responses:
         "200":
@@ -156,9 +157,10 @@ paths:
       description: |
         Unauthenticated, and never cached (`Cache-Control: no-store`), because
         the answer changes the moment a passkey is registered or a forge is
-        linked. `passkey` is true once an account holds a passkey.
+        linked. `passkey` is true while the owner holds a passkey.
         `registrationOpen` is the same fact as `open` on
-        GET /api/v1/auth/registration-status. While registration is open,
+        GET /api/v1/auth/registration-status, so both it and `passkey` are
+        false for an owner with no passkey left. While registration is open,
         `oauth` is empty: a forge sign-in must never stand in for the first
         passkey.
 
@@ -198,7 +200,7 @@ paths:
         instance (see GET /api/v1/auth/registration-status) creates that
         user and the server names it, so the request carries no body. The
         options require a resident key, so the passkey can be found at
-        sign-in without being named. Once any account holds a passkey, this
+        sign-in without being named. Once the instance has an owner, this
         answers 403.
       tags: [auth]
       responses:
@@ -212,7 +214,7 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            Registration is closed: an account already holds a passkey.
+            Registration is closed: the instance already has an owner.
           content:
             application/json:
               schema:
@@ -320,7 +322,7 @@ paths:
 
         A forge that isn't on offer, for any reason, answers the same 404
         `not_available`: not opted in, not linked, no client on this server, or
-        no account holds a passkey yet. The same list is on
+        the instance has no owner yet. The same list is on
         `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
         the answer is 429 `rate_limited` with `Retry-After`. One client address
         holds at most 20 of them: its next one replaces its own oldest.
@@ -501,8 +503,9 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't add another. The error's `code` is `passkey_required`:
+            sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -560,8 +563,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't add another. The error's `code` is `passkey_required`:
+            sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -1232,10 +1236,8 @@ paths:
         while an account is connected. The owner
         creates a public OAuth client on their own instance
         and names its Client ID in `clientId`: no secret, PKCE only, scopes
-        asked for explicitly (`SetupForgejo.scopes`). A server that has
-        `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
-        that client when `clientId` is omitted; see
-        `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+        asked for explicitly (`SetupForgejo.scopes`). The server has no client of
+        its own. When the connected link was
         made with a `clientId` and `instanceUrl` is that link's instance,
         omitting `clientId` reuses the stored one. It is never reused for
         another instance. `returnTo` says which page the callback sends the
@@ -1256,7 +1258,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ConnectionAuthorizeResponse"
         "400":
-          description: The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId`, no stored one for this instance and no server-configured client.
+          description: The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId` and no stored one for this instance.
           content:
             application/json:
               schema:
@@ -2654,9 +2656,9 @@ paths:
       operationId: enablePullRequestAutoMerge
       summary: Arm auto-merge on a pull request, on the signed-in user's behalf
       description: |
-        Forgejo: this app keeps the intent itself and merges the pull
-        request from its background pass once its checks pass (Forgejo's
-        own scheduled merge has no way to read its state back). That merge
+        Forgejo: this app keeps the intent itself, instead of scheduling
+        the merge on Forgejo, and merges the pull request from its
+        background pass once its checks pass. That merge
         names the head whose checks it read, so a push in between is not
         merged unchecked: the pass tries again later. Nothing is
         sent to the forge now. The intent is stored per signed-in user and
@@ -6386,14 +6388,14 @@ paths:
       operationId: listAccessChanges
       x-mcp-excluded: "Cookie-session only: which keys and accounts were added to a repository is for the signed-in person, so the spec refuses a personal API token with 403."
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      summary: The deploy keys, collaborators and public repositories not yet answered
+      summary: The deploy keys, collaborators and public repositories added
       description: |
         What the "Needs you" card lists after secrets and vulnerability reports:
         a private repository made public, a deploy key added, a collaborator
         added. On GitHub each arrives as a webhook delivery. Forgejo sends none,
         so its repositories' keys, collaborators and visibility are read about
-        once an hour. Each is kept in the database until the person dismisses
-        it. A deploy key shows its title and whether
+        once an hour. Each is kept in the database for up to 90 days, and a
+        dismissed or hidden one is listed with `hidden` set. A deploy key shows its title and whether
         it can write, never its key material or fingerprint, and none of that is
         in the dashboard snapshot, the stream or the logs.
 
@@ -6406,7 +6408,7 @@ paths:
       security: [{ cookieAuth: [] }]
       responses:
         "200":
-          description: The changes not dismissed. Empty where there are none.
+          description: The changes, hidden ones included. Empty where there are none.
           headers:
             Cache-Control:
               schema: { type: string, enum: [no-store] }
@@ -6440,8 +6442,9 @@ paths:
       x-sdk-excluded: "Cookie-session only, like the list it changes."
       summary: Dismiss an access change
       description: |
-        Hides the change from the list, and keeps it hidden when the board is
-        read again or the same delivery arrives twice. Restore undoes it. A
+        Marks the change hidden with no end, and keeps it so when the board is
+        read again or the same delivery arrives twice. The same as hiding it
+        with POST /api/v1/needs-you/hide without `days`. Restore undoes it. A
         signed-in browser session only.
       tags: [dashboard]
       security: [{ cookieAuth: [] }]
@@ -6494,7 +6497,7 @@ paths:
           schema: { type: string }
       responses:
         "204":
-          description: The change is listed again.
+          description: The change is no longer hidden.
         "401":
           description: No valid session cookie was presented.
           content:
@@ -6515,6 +6518,111 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The restore could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/needs-you/hide:
+    post:
+      operationId: hideNeedsYouItems
+      x-mcp-excluded: "Cookie-session only, like the lists it changes."
+      x-sdk-excluded: "Cookie-session only, like the lists it changes."
+      summary: Hide items from Needs you
+      description: |
+        Hides leaked secrets, vulnerability reports, offline runners, failed
+        deployments, access changes and failing push mirrors. Nothing is sent to a
+        forge. A hidden item is still listed by its own endpoint, marked `hidden`,
+        so a client can offer a Restore.
+
+        With `days`, the hide ends by itself that many days from now. Without it
+        the item stays hidden until `POST /api/v1/needs-you/unhide`. A repeat call
+        replaces the earlier choice.
+
+        A hide covers one occurrence. A new alert or report, a runner that came
+        back and went offline again, a later failed deployment or a mirror that
+        recovered and failed again is listed as open. The server forgets a hide once
+        a successful read no longer lists its item. A read that fails or is refused
+        forgets nothing.
+
+        A signed-in browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedsYouHideRequest"
+      responses:
+        "204":
+          description: The items are hidden.
+        "400":
+          description: The body was not valid JSON, or a value in it was missing or out of range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/needs-you/unhide:
+    post:
+      operationId: unhideNeedsYouItems
+      x-mcp-excluded: "Cookie-session only, like the lists it changes."
+      x-sdk-excluded: "Cookie-session only, like the lists it changes."
+      summary: Show hidden Needs you items again
+      description: |
+        Reverses `POST /api/v1/needs-you/hide`, and dismissing an access change.
+        Safe to repeat: an item that isn't hidden stays as it is. A signed-in
+        browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedsYouUnhideRequest"
+      responses:
+        "204":
+          description: The items are not hidden.
+        "400":
+          description: The body was not valid JSON, or a value in it was missing or out of range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change could not be saved.
           content:
             application/json:
               schema:
@@ -7894,7 +8002,8 @@ components:
           description: |
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
-            which can't add a passkey or disconnect a forge.
+            which can't disconnect a forge, or add a passkey while one is
+            registered.
             `stream_unknown` means the stream a watch named is gone, as after
             a restart: open a new stream and watch again.
             `installation_permission` is a read a GitHub App installation
@@ -8114,7 +8223,7 @@ components:
       properties:
         open:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
 
     AuthOAuthBeginRequest:
       type: object
@@ -8137,10 +8246,10 @@ components:
       properties:
         passkey:
           type: boolean
-          description: True once an account holds a passkey.
+          description: True while the owner holds a passkey.
         registrationOpen:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
         oauth:
           type: array
           description: |
@@ -8217,9 +8326,9 @@ components:
           x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
-            forge account and can't add a passkey or disconnect a forge. A
-            request with a personal API token and no cookie reports `passkey`,
-            since a token can do both.
+            forge account and can't disconnect a forge, or add a passkey while one
+            is registered. A request with a personal API token and no cookie
+            reports `passkey`, since a token can do both.
 
     SettingsResponse:
       type: object
@@ -8233,7 +8342,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -8264,12 +8372,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoOAuthConfigured:
-          type: boolean
-          description: |
-            Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-            and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-            can work at all.
         forgejoOAuthConnected:
           type: boolean
           description: |
@@ -8450,7 +8552,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -8475,8 +8576,6 @@ components:
           type: boolean
         forgejoUrl:
           type: string
-        forgejoOAuthConfigured:
-          type: boolean
         forgejoOAuthConnected:
           type: boolean
         githubOAuthConfigured:
@@ -8648,9 +8747,8 @@ components:
           maxLength: 256
           description: |-
             The Client ID of a public OAuth client (Confidential client unticked,
-            PKCE, no secret) the owner created on their own Forgejo. Required
-            when the server has no Forgejo OAuth client configured, except
-            when signing in again to the connected instance, which reuses the
+            PKCE, no secret) the owner created on their own Forgejo. Required,
+            except when signing in again to the connected instance, which reuses the
             stored one. The id is public, and is kept so refreshes can name it.
     StartGitHubConnectionRequest:
       type: object
@@ -9573,6 +9671,62 @@ components:
           minimum: 1
           maximum: 365
           description: Hide for this many days, then show it again on its own.
+
+    NeedsYouItem:
+      type: object
+      required: [kind, forge, fullName, id]
+      description: One item of a Needs you list.
+      properties:
+        kind:
+          type: string
+          maxLength: 32
+          enum:
+            [
+              secretAlert,
+              vulnerabilityReport,
+              offlineRunner,
+              failedDeployment,
+              accessChange,
+              pushMirror,
+            ]
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: The repository, as owner/name, as the item's list gave it.
+        id:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The item's `hideId`.
+
+    NeedsYouHideRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/NeedsYouItem"
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Hide for this many days, then show the items again on their own.
+
+    NeedsYouUnhideRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/NeedsYouItem"
 
     PullRequestBotRebaseRequest:
       type: object
@@ -15107,6 +15261,18 @@ components:
       description: One open secret scanning alert. It never holds the secret.
       required: [forge, fullName, number, secretType, validity, createdAt, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this alert to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15191,10 +15357,21 @@ components:
       type: object
       description: |
         A deploy key or collaborator added to a repository, or a repository made
-        public, that the person hasn't answered. It never holds key material or
-        a fingerprint.
+        public, hidden or not. It never holds key material or a fingerprint.
       required: [id, forge, fullName, kind, at, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this change to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         id:
           type: string
           description: Opaque and stable for one key, account or repository.
@@ -15272,6 +15449,18 @@ components:
         holds the description.
       required: [forge, fullName, id, title, createdAt, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this report to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15312,6 +15501,18 @@ components:
         address, only its host.
       required: [forge, fullName, host, error, failingSince, mirrors]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this failure of one mirror to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15371,6 +15572,18 @@ components:
       description: A repository runner seen offline on two reads in a row.
       required: [forge, fullName, name, offlineSince, url, noRunnerOnline]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this runner going offline to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15654,6 +15867,18 @@ components:
       required: [environment, state, sha, at]
       description: The newest finished deployment to one environment of a repository.
       properties:
+        hideId:
+          type: string
+          description: |
+            Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         environment:
           type: string
         state:

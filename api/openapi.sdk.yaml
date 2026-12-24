@@ -116,9 +116,10 @@ paths:
       description: |
         Unauthenticated, and never cached (`Cache-Control: no-store`), because
         the answer changes the moment a passkey is registered or a forge is
-        linked. `passkey` is true once an account holds a passkey.
+        linked. `passkey` is true while the owner holds a passkey.
         `registrationOpen` is the same fact as `open` on
-        GET /api/v1/auth/registration-status. While registration is open,
+        GET /api/v1/auth/registration-status, so both it and `passkey` are
+        false for an owner with no passkey left. While registration is open,
         `oauth` is empty: a forge sign-in must never stand in for the first
         passkey.
 
@@ -175,7 +176,7 @@ paths:
 
         A forge that isn't on offer, for any reason, answers the same 404
         `not_available`: not opted in, not linked, no client on this server, or
-        no account holds a passkey yet. The same list is on
+        the instance has no owner yet. The same list is on
         `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
         the answer is 429 `rate_limited` with `Retry-After`. One client address
         holds at most 20 of them: its next one replaces its own oldest.
@@ -1473,9 +1474,9 @@ paths:
       operationId: enablePullRequestAutoMerge
       summary: Arm auto-merge on a pull request, on the signed-in user's behalf
       description: |
-        Forgejo: this app keeps the intent itself and merges the pull
-        request from its background pass once its checks pass (Forgejo's
-        own scheduled merge has no way to read its state back). That merge
+        Forgejo: this app keeps the intent itself, instead of scheduling
+        the merge on Forgejo, and merges the pull request from its
+        background pass once its checks pass. That merge
         names the head whose checks it read, so a push in between is not
         merged unchecked: the pass tries again later. Nothing is
         sent to the forge now. The intent is stored per signed-in user and
@@ -5305,7 +5306,8 @@ components:
           description: |
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
-            which can't add a passkey or disconnect a forge.
+            which can't disconnect a forge, or add a passkey while one is
+            registered.
             `stream_unknown` means the stream a watch named is gone, as after
             a restart: open a new stream and watch again.
             `installation_permission` is a read a GitHub App installation
@@ -5460,10 +5462,10 @@ components:
       properties:
         passkey:
           type: boolean
-          description: True once an account holds a passkey.
+          description: True while the owner holds a passkey.
         registrationOpen:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
         oauth:
           type: array
           description: |
@@ -5500,9 +5502,9 @@ components:
           x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
-            forge account and can't add a passkey or disconnect a forge. A
-            request with a personal API token and no cookie reports `passkey`,
-            since a token can do both.
+            forge account and can't disconnect a forge, or add a passkey while one
+            is registered. A request with a personal API token and no cookie
+            reports `passkey`, since a token can do both.
     SettingsResponse:
       type: object
       description: |
@@ -5515,7 +5517,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5546,12 +5547,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoOAuthConfigured:
-          type: boolean
-          description: |
-            Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-            and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-            can work at all.
         forgejoOAuthConnected:
           type: boolean
           description: |
@@ -5731,7 +5726,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5756,8 +5750,6 @@ components:
           type: boolean
         forgejoUrl:
           type: string
-        forgejoOAuthConfigured:
-          type: boolean
         forgejoOAuthConnected:
           type: boolean
         githubOAuthConfigured:
@@ -11904,6 +11896,18 @@ components:
       required: [environment, state, sha, at]
       description: The newest finished deployment to one environment of a repository.
       properties:
+        hideId:
+          type: string
+          description: |
+            Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         environment:
           type: string
         state:

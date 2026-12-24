@@ -702,19 +702,16 @@ async function mockApi(page: Page) {
       }),
     ),
   );
-  // Held back a moment: the page names each forge and draws its logo from what
-  // the dashboard read taught it, and doesn't redraw if that read comes second.
-  await page.route('**/api/v1/milestones', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return json(route, {
+  await page.route('**/api/v1/milestones', (route) =>
+    json(route, {
       milestones: MILESTONE_LIST,
       forges: [
         { forge: 'github', readable: true },
         { forge: 'forgejo', readable: true },
       ],
       filling: false,
-    });
-  });
+    }),
+  );
   await page.route('**/api/v1/milestones/**', (route) => {
     const closed = route.request().url().includes('state=closed');
     const items = closed

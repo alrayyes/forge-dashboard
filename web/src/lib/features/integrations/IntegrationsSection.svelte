@@ -36,6 +36,12 @@
   let passkeyBusy = $state(false);
   let passkeyStatus = $state("");
   let passkeyStatusKind = $state<"" | "error" | "ok">("");
+  let passkeysLoaded = $state(false);
+  // A forge session may only add the first passkey, so the button stays locked
+  // until the list is known to be empty.
+  const addPasskeyLocked = $derived(
+    session.kind === "forge" && !(passkeysLoaded && passkeys.length === 0),
+  );
 
   function loadPasskeys(): Promise<void> {
     return fetch("/api/v1/auth/credentials", {
@@ -55,12 +61,13 @@
       .then((got: Passkey[] | null) => {
         if (!got) return;
         passkeys = got;
+        passkeysLoaded = true;
       });
   }
 
   async function submitAddPasskey(e: SubmitEvent) {
     e.preventDefault();
-    if (session.kind === "forge") return;
+    if (addPasskeyLocked) return;
     const label = passkeyLabel.trim();
     if (!label) return;
     // Same rule as renaming. Counted in characters, so the field has no
@@ -483,15 +490,13 @@
       type="submit"
       class="btn btn-primary"
       disabled={passkeyBusy}
-      aria-disabled={session.kind === "forge" ? "true" : undefined}
-      aria-describedby={session.kind === "forge"
-        ? "passkey-add-locked"
-        : undefined}
+      aria-disabled={addPasskeyLocked ? "true" : undefined}
+      aria-describedby={addPasskeyLocked ? "passkey-add-locked" : undefined}
     >
       {passkeyBusy ? "Waiting for your passkey…" : "Add passkey"}
     </button>
   </form>
-  {#if session.kind === "forge"}
+  {#if addPasskeyLocked}
     <p class="hint" id="passkey-add-locked">{PASSKEY_REQUIRED}</p>
   {/if}
   {#if passkeyLabelError}

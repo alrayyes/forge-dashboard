@@ -10,8 +10,10 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 const loginCookieName = "__Host-fd_login"
@@ -284,11 +286,15 @@ func cookieValue(resp loginBeginResult, name string) string {
 func TestAuthOAuthBegin_OptedInForgejo_SendsTheBrowserToTheLinkedInstance(t *testing.T) {
 	t.Parallel()
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
-		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "fj-id", "fj-secret",
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(),
 			testOrigin+"/api/v1/connections/forgejo/callback", d.SettingsStore)
+		d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 	})
 	registerViaRealCeremony(t, srv)
-	linkForge(t, store, "forgejo", 7)
+	require.NoError(t, store.SaveForgejoLink(t.Context(), settingspkg.ForgejoLink{
+		Instance: "https://forgejo.example", AccountID: 7, ClientID: "owners-client",
+		Token: &oauth2.Token{AccessToken: "a", RefreshToken: "r"},
+	}))
 	optIn(t, store, "forgejo")
 
 	resp, body := postLoginBegin(t, srv.URL, "forgejo", `{}`)

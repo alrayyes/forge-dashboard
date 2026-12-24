@@ -6,11 +6,17 @@ import {
 } from './settings-groups.js';
 
 describe('settings groups', () => {
-  test('a card id for any forge holding auto-merge opens Behaviour', () => {
-    expect(groupFromHash('#gitea-auto-merge')).toEqual({
-      group: 'behaviour',
-      anchor: 'gitea-auto-merge',
-    });
+  // The per-forge auto-merge cards are gone (#8497): an old link still opens
+  // the group they were in, and names no card to scroll to.
+  test('the removed auto-merge card anchors open Behaviour and name no card', () => {
+    for (const id of ['forgejo-auto-merge', 'gitea-auto-merge']) {
+      expect(groupFromHash(`#${id}`)).toEqual({ group: 'behaviour' });
+    }
+  });
+
+  test('Behaviour no longer names auto-merge in its caption', () => {
+    const behaviour = SETTINGS_GROUPS.find((g) => g.id === 'behaviour');
+    expect(behaviour?.caption()).toBe('Pull requests, issues');
   });
 
   test('six groups in the agreed order, Repositories last', () => {
@@ -51,10 +57,6 @@ describe('settings groups', () => {
     expect(groupFromHash('#issue-settings')).toEqual({
       group: 'behaviour',
       anchor: 'issue-settings',
-    });
-    expect(groupFromHash('#forgejo-auto-merge')).toEqual({
-      group: 'behaviour',
-      anchor: 'forgejo-auto-merge',
     });
     for (const id of ['passkeys', 'api-tokens']) {
       expect(groupFromHash(`#${id}`)).toEqual({

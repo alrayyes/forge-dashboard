@@ -6,7 +6,6 @@
       "githubAppInstalled": false,
       "githubAppConfigured": false,
       "forgejoUrl": "https://forge.example.test",
-      "forgejoOAuthConfigured": false,
       "forgejoOAuthConnected": false,
       "githubOAuthConfigured": false,
       "githubOAuthConnected": false,

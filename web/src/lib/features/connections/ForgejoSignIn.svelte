@@ -12,7 +12,6 @@
     clientId = $bindable(""),
     asForm = false,
     returnTo,
-    serverClient = false,
     label,
     busyLabel,
     onstart,
@@ -25,8 +24,6 @@
     clientId?: string;
     asForm?: boolean;
     returnTo?: "settings";
-    // The server has a Forgejo client of its own, so none need be named.
-    serverClient?: boolean;
     label: string;
     busyLabel: string;
     onstart?: () => void;
@@ -95,16 +92,14 @@
     />
   </div>
   <div class="field">
-    <label for={`${idPrefix}-client`}>
-      {serverClient ? "Client ID (optional)" : "Client ID"}
-    </label>
+    <label for={`${idPrefix}-client`}> Client ID </label>
     <input
       id={`${idPrefix}-client`}
       type="text"
       autocomplete="off"
       spellcheck="false"
       bind:value={clientId}
-      required={asForm && !serverClient}
+      required={asForm}
       aria-invalid={problem ? "true" : undefined}
       aria-describedby={problem ? problemId : undefined}
       {onkeydown}

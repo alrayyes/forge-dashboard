@@ -97,14 +97,12 @@ which the stylesheet alone spaces.
     </span>
   </h3>
 {/if}
-<!-- Forgejo has no auto-merge this app can read, so Forge Dashboard does the
-     merging itself, and says so once under each of its groups. -->
+<!-- Where Forge Dashboard does the merging itself, it says so once under each
+     of that forge's groups. -->
 {#if pulls && appHoldsAutoMerge(group.forge)}
   <p class="group-callout">
-    {autoMergeGroupNote(group.forge)}<a
-      href="/settings.html#{group.forge}-auto-merge"
-    >
-      Settings
+    {autoMergeGroupNote(group.forge)}<a href="/help/merge-when-checks-pass">
+      How it works
     </a>.
   </p>
 {/if}

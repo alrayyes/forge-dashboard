@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // PushMirrors matches components.schemas.PushMirrors.
@@ -45,18 +46,27 @@ const (
 // carry them.
 func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		mirrors, serr := readFollowedPushMirrors(r.Context(), deps, reads)
+		mirrors, read, serr := readFollowedPushMirrors(r.Context(), deps, reads)
+		if serr == nil {
+			if err := markListed(r.Context(), deps, settings.HiddenPushMirror, dashboard.ForgeForgejo, read, mirrors,
+				func(m *dashboard.PushMirror) (string, *dashboard.Hiding) { return m.Repo, &m.Hiding }); err != nil {
+				serverError(w, r, err, "could not read what is hidden")
+
+				return
+			}
+		}
 		serveSessionList(w, r, serr, PushMirrors{Mirrors: mirrors})
 	}
 }
 
 // readFollowedPushMirrors reads the push mirrors of every Forgejo repository
 // the board follows and answers the failing ones. A repository the forge won't
-// list for this account draws nothing, and so does one whose read failed.
-func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads) ([]dashboard.PushMirror, *statusError) {
+// list for this account draws nothing, and so does one whose read failed. read
+// is the repositories that answered.
+func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads) (mirrors []dashboard.PushMirror, read []string, serr *statusError) {
 	reader, repos, _, ok, serr := followedForgeReader[dashboard.PushMirrorReader](ctx, deps, dashboard.ForgeForgejo)
 	if !ok {
-		return []dashboard.PushMirror{}, serr
+		return []dashboard.PushMirror{}, nil, serr
 	}
 
 	var (
@@ -69,8 +79,11 @@ func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads)
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			found := readRepoPushMirrors(ctx, deps, reads, reader, full)
+			found, answered := readRepoPushMirrors(ctx, deps, reads, reader, full)
 			mu.Lock()
+			if answered {
+				read = append(read, full)
+			}
 			out = append(out, found...)
 			mu.Unlock()
 		})
@@ -80,13 +93,13 @@ func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads)
 		return cmp.Or(a.FailingSince.Compare(b.FailingSince), cmp.Compare(a.Repo, b.Repo), cmp.Compare(a.Host, b.Host))
 	})
 
-	return out, nil
+	return out, read, nil
 }
 
-func readRepoPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, full string) []dashboard.PushMirror {
+func readRepoPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, full string) ([]dashboard.PushMirror, bool) {
 	owner, name, ok := splitFullName(full)
 	if !ok {
-		return nil
+		return nil, false
 	}
 	states, err := reads.read(ctx, reader, full, owner, name, false)
 	if err != nil {
@@ -96,16 +109,16 @@ func readRepoPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads, rea
 			slog.Warn("push mirrors read failed", "repo", full, "error", err)
 		}
 
-		return nil
+		return nil, false
 	}
 	failing, err := failingMirrors(ctx, deps, full, states)
 	if err != nil {
 		slog.Warn("push mirror ledger failed", "repo", full, "error", err)
 
-		return nil
+		return nil, false
 	}
 
-	return failing
+	return failing, true
 }
 
 // failingMirrors turns the states of one repository's mirrors into the failing
@@ -131,6 +144,8 @@ func failingMirrors(ctx context.Context, deps Deps, full string, states []dashbo
 		out = append(out, dashboard.PushMirror{
 			Forge: dashboard.ForgeForgejo, Repo: full, Host: s.Host, Error: s.Error,
 			FailingSince: since[s.Name], Mirrors: len(states),
+			// The name and when it started failing: one failure of one mirror.
+			HideID: s.Name + "@" + since[s.Name].UTC().Format(time.RFC3339Nano),
 		})
 	}
 

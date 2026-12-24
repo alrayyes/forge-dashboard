@@ -21,8 +21,8 @@ const GROUPS = [
   {
     id: 'behaviour',
     label: 'Behaviour',
-    cards: ['Pull request behavior', 'Issues', 'Forgejo auto-merge'],
-    absent: ['GitHub', 'Webhooks'],
+    cards: ['Pull request behavior', 'Issues'],
+    absent: ['GitHub', 'Webhooks', 'Forgejo auto-merge'],
   },
   {
     id: 'integrations',

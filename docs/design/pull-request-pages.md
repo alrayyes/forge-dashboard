@@ -187,8 +187,10 @@ and text already inside a link stay as written.
 
 ### The comment pill
 
-The pill is drawn at the filter pills' size. Its text is 13px, its icon 14px
-and its dot 8px across. It stays 28px tall, with a 44px tap area on a phone.
+On a row the pill sits in the title cell, after the labels, the linked issues
+and the shipped pill, at their size. Its text is 12px, its icon 14px and its
+dot 8px across. It is 24px tall, with a 44px tap area on a phone. Its tip
+opens to the right and is moved back where it would run off the window.
 With no thread open, the count is in the secondary ink, not the faintest grey.
 
 The comment pill on a row opens the pull request's pop-up, not the forge, at
@@ -768,8 +770,8 @@ labels the region. The group follows the page's sort and active filters, and
 its N counts the ones they let through, while the button's N counts every
 hidden one. When the filters let none through, the group says so. Each hidden
 pull request is drawn as the pull request rows below are: repository, title
-with its labels, author and times, the CI and merge-state pills and the comment
-pill, at the same widths and in the same layout. An outlined "Hidden"
+with its labels and comment pill, author and times, the CI and merge-state
+pills, at the same widths and in the same layout. An outlined "Hidden"
 chip, in text and not colour alone, comes first among the title's labels. A
 timed hide adds when it comes back ("Hidden · back in 6 days"). **Restore** is
 an outlined button in the row's action column, and an "Open (N)" heading
