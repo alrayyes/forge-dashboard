@@ -33,7 +33,7 @@ import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
-import { mergeIsSolid } from './one-solid.js';
+import { mergeIsSolid, solidBeside } from './one-solid.js';
 import type { PullRow } from './pull-list.svelte.js';
 import type { QueueOffer } from './QueueButton.svelte';
 import type { createRowChips } from './row-chips.js';
@@ -52,6 +52,7 @@ import {
   earlierWhyId,
   linkOutOf,
   rerunOnRow,
+  updateBranchFits,
   withoutAutoUpdateChip,
 } from './row-values.js';
 
@@ -116,10 +117,7 @@ export type RowPartsPage = Pick<
   ) => DependabotCommand | 'confirm' | 'requested' | null;
   dependabotOffer: (pr: Item) => DependabotOffer | null;
   mergeBusy: (pr: Item) => boolean;
-  // Drawn by the Behind chip now (#7280): the row's own action column no
-  // longer has one. Still handed over until the page stops building them.
   rowUpdateBranch: (pr: Item) => UpdateBranchOffer | null;
-  rowUpdateBranchOffer: (pr: Item) => UpdateBranchOffer | null;
   rowCloseOffer: (pr: Item) => CloseOffer | null;
   queueOffer: (pr: Item) => QueueOffer | null;
   openDetailsDialog: (
@@ -176,6 +174,7 @@ export function createRowParts(page: RowPartsPage) {
     rowAutoUpdateOffer,
     rowEnableOffer,
     rowRenovateRebase,
+    rowUpdateBranch,
     rowWaitOf,
     statusFixCell,
     statusModel,
@@ -294,7 +293,7 @@ export function createRowParts(page: RowPartsPage) {
   function cureOf(pr: PullRequestItem, armed: boolean) {
     if (!armed) return null;
     return armedRowActions(pr, conflictShown(pr) || mergeBusy(pr), {
-      // The Behind chip carries it (#7280).
+      // updateOf decides it, for an armed row and any other.
       update: () => null,
       renovate: () => rowRenovateRebase(pr),
       dependabot: () => dependabotCommand(pr, 'rebase'),
@@ -302,19 +301,14 @@ export function createRowParts(page: RowPartsPage) {
   }
 
   // Close, which the row draws after the others.
-  function lastOffers(
+  function closeOf(
     pr: PullRequestItem,
     settledRow: boolean,
     { armed }: ReturnType<typeof controlsOf>,
     fix: HTMLElement | null,
   ) {
-    if (settledRow) return { close: null, update: null };
-    const close =
-      armed || conflictWarnsAlone(pr)
-        ? null
-        : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
-    // Update branch is the Behind chip's own button (#7280), not the row's.
-    return { close, update: null };
+    if (settledRow || armed || conflictWarnsAlone(pr)) return null;
+    return unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
   }
 
   // Where each control goes: the row's Renovate or Dependabot one, and what
@@ -417,10 +411,53 @@ export function createRowParts(page: RowPartsPage) {
     return room ? rowAutoUpdateOffer(pr) : null;
   }
 
-  // The Behind chip carries Update branch now (#7280), and it still takes
-  // the slot the Auto-update switch would.
-  function chipUpdateOf(pr: PullRequestItem, settledRow: boolean) {
-    return settledRow ? null : page.rowUpdateBranchOffer(pr);
+  // The Update branch the server lists for this row, before the two-control
+  // rule. The Auto-update switch yields to it even where it is not drawn.
+  function updateOf(
+    pr: PullRequestItem,
+    settledRow: boolean,
+    fix: HTMLElement | null,
+    before: (MergeOffer | CloseOffer | null)[],
+  ) {
+    if (settledRow) return null;
+    return unlessRetrySaid(rowUpdateBranch(pr), [fix].filter(isBuilt), before);
+  }
+
+  // Update branch takes a place only while the others leave one (#8472). An
+  // Open link beside a live solid button is not drawn, so takes none. What the
+  // board builds is the row's main control, so it stands right of Update
+  // branch: appended after it, not ahead of it.
+  function placed(
+    behind: UpdateBranchOffer | null,
+    bar: ReturnType<typeof barOf>,
+    row: {
+      merge: MergeOffer | null;
+      links: ReturnType<typeof linkOutOf>;
+      taken: readonly unknown[];
+    },
+  ) {
+    const { renovate, dependabot } = bar;
+    const solid = solidBeside({
+      mergeAction: row.merge,
+      renovate,
+      dependabot,
+      renovateFix: null,
+      dependabotFix: null,
+    });
+    const fits = updateBranchFits([
+      ...row.taken,
+      renovate,
+      dependabot,
+      ...bar.leading,
+      ...bar.actions,
+      row.merge,
+      row.links.resolve,
+      row.links.open && !solid,
+    ]);
+    const update = fits ? behind : null;
+    if (!update || renovate || dependabot)
+      return { update, leading: bar.leading, actions: bar.actions };
+    return { update, leading: [], actions: [...bar.leading, ...bar.actions] };
   }
 
   // What the pull request list draws for one pull request.
@@ -449,8 +486,11 @@ export function createRowParts(page: RowPartsPage) {
     // The pill's own read, which Auto-update beside Merge asks too (#7714).
     const ci = ciPillProps(pr, true, true);
     const cure = cureOf(pr, armed);
-    const { close, update } = lastOffers(pr, settledRow, found, fix);
-    const { renovate, dependabot, leading, actions } = barOf(found, cure);
+    const close = closeOf(pr, settledRow, found, fix);
+    const bar = barOf(found, cure);
+    const { renovate, dependabot } = bar;
+    const links = linkOutOf(pr, settledRow, armed, mergeBusy(pr), found.rerun);
+    const behind = updateOf(pr, settledRow, fix, [merge, close]);
     // An armed row never queues from the row (#4971): that is in the pop-up.
     const queue = armed ? null : queueOffer(pr);
 
@@ -463,13 +503,17 @@ export function createRowParts(page: RowPartsPage) {
         close,
         renovate,
         dependabot,
-        update,
-        chipUpdateOf(pr, settledRow),
-        leading.length ? leading : null,
-        actions.length ? actions : null,
+        behind,
+        bar.leading.length ? bar.leading : null,
+        bar.actions.length ? bar.actions : null,
       ],
       merge,
     );
+    const { update, leading, actions } = placed(behind, bar, {
+      merge,
+      links,
+      taken: [autoMerge, close],
+    });
 
     return {
       row: {
@@ -499,8 +543,7 @@ export function createRowParts(page: RowPartsPage) {
         update,
         // A confirmed conflict or a stopped auto-merge has its one way out on
         // the forge's own page (#5886).
-        ...linkOutOf(pr, settledRow, armed, mergeBusy(pr), found.rerun),
-        rerun: found.rerun,
+        ...links,
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci,

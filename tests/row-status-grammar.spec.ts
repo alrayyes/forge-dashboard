@@ -335,7 +335,7 @@ test.describe('row status grammar (#1563)', () => {
       .toEqual({ count: 2, state: [] });
   });
 
-  test('draft and auto-merge sit in the attribute cluster, out of date is the merge-state chip', async ({
+  test('draft and auto-merge sit in the attribute cluster, out of date has no pill', async ({
     page,
   }) => {
     await open(page, [everything()], '/bots.html');
@@ -345,10 +345,13 @@ test.describe('row status grammar (#1563)', () => {
         cluster.locator('.attr-chip', { hasText: name }),
       ).toBeVisible();
     }
-    // Out of date is the merge-state chip beside the CI pill now.
+    // Out of date is hidden words only (#8472).
+    await expect(firstRow(page).locator('.merge-pill.behind')).toHaveCount(0);
     await expect(
-      firstRow(page).locator('.merge-pill.behind', { hasText: 'Behind' }),
-    ).toBeVisible();
+      firstRow(page)
+        .locator('.status-cell > .sr-only')
+        .filter({ hasText: 'Behind' }),
+    ).toHaveCount(1);
     await expect(firstRow(page).locator('.ci-slot .attr-chip')).toHaveCount(0);
     // Draft is no longer a badge beside the title.
     await expect(firstRow(page).locator('.draft-badge')).toHaveCount(0);

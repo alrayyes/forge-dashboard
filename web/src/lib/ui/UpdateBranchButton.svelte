@@ -1,34 +1,33 @@
 <!--
 @component
-The Update branch of a row. The board says whether it can be asked for, and
+The Update branch of a row. The pop-up's footer draws
+the same one. The board says whether it can be asked for, and
 makes the request. A pressed one says Queued and ignores more presses until the
 row is drawn again. A locked one says why: with its own reason, or described by
 the words the row already prints, and as a Retry where trying again can help. Its
 own reason opens from the info button beside it, never on hover. The button
-stays focusable throughout. Beside a Behind chip it is the chip's own fix, a
-compact "↻ Update" named Update branch (#7280): the one Update branch there is.
+stays focusable throughout. It is always outlined: it sits beside the control
+that finishes the job, and keeps that look where it stands alone (#8472).
 -->
 <script lang="ts">
   import type { UpdateBranchOffer } from "#lib/offers.js";
   import LockedReason from "./LockedReason.svelte";
 
+  const fallbackId = $props.id();
   let {
     offer,
-    outlined = false,
-    beside = false,
+    reasonId = fallbackId,
   }: {
     offer: UpdateBranchOffer;
-    outlined?: boolean;
-    /** Drawn beside the Behind chip, not in the action column. */
-    beside?: boolean;
+    // Given by the pop-up, whose footer is compared as markup from one draw
+    // to the next.
+    reasonId?: string;
   } = $props();
 
-  const reasonId = $props.id();
   const label = "Update branch";
-  // One look wherever it is drawn (#6481).
-  const look = $derived(beside ? "row-action behind-update" : "row-action");
-  // Its short text keeps the long name for assistive tech.
-  const named = $derived(beside ? label : undefined);
+  const look = "row-action row-action-update row-action-outlined";
+  // A greyed one keeps the locked look. Its Retry is outlined like the rest.
+  const lockedLook = "row-action";
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<UpdateBranchOffer | null>(null);
 
@@ -44,24 +43,22 @@ compact "↻ Update" named Update branch (#7280): the one Update branch there is
 <!-- prettier-ignore -->
 {#if offer.kind === "open"}<button
     type="button"
-    class={`${look} row-action-update${outlined ? " row-action-outlined" : ""}`}
-    aria-label={pressed === offer ? undefined : named}
+    class={look}
     aria-disabled={pressed === offer ? "true" : undefined}
     onclick={(event) => press(event.currentTarget)}
-    >{#if pressed === offer}Queued…{:else if beside}<span aria-hidden="true">↻</span> Update{:else}{label}{/if}</button
+    >{pressed === offer ? "Queued…" : label}</button
   >{:else if offer.kind === "described"}<span class="row-action-locked"
-    ><button type="button" class={look} aria-label={named} aria-describedby={offer.describedBy} aria-disabled="true"
-      >{#if beside}<span aria-hidden="true">↻</span> Update{:else}{label}{/if}</button
+    ><button type="button" class={lockedLook} aria-describedby={offer.describedBy} aria-disabled="true"
+      >{label}</button
     ></span
   >{:else}<span class="row-action-locked"
     ><button
       type="button"
-      class={look}
-      aria-label={offer.retry ? undefined : named}
+      class={offer.retry ? `${lockedLook} row-action-outlined` : lockedLook}
       aria-describedby={reasonId}
       aria-disabled={offer.retry ? undefined : "true"}
       onclick={offer.retry}
-      >{#if offer.retry}Retry{:else if beside}<span aria-hidden="true">↻</span> Update{:else}{label}{/if}</button
+      >{offer.retry ? "Retry" : label}</button
     ><LockedReason id={reasonId} name={label} reason={offer.reason}
     /></span
   >{/if}

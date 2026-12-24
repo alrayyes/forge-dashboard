@@ -14,8 +14,8 @@ describe('cueFor', () => {
     expect(cueFor(['milestone'])).toEqual({ row: true, pills: ['milestone'] });
   });
 
-  test('Behind marks the row and rings the Behind chip', () => {
-    expect(cueFor(['behind'])).toEqual({ row: true, pills: ['behind'] });
+  test('Behind marks the row alone: no pill says it (#8472)', () => {
+    expect(cueFor(['behind'])).toEqual({ row: true, pills: [] });
   });
 
   test('a title or merge state marks the row alone: no pill changed', () => {

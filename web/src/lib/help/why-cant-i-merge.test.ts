@@ -49,7 +49,7 @@ describe('the Why can’t I merge this page', () => {
     expect(resolveSlug('pull-request-actions')?.kind).toBe('moved');
   });
 
-  test('has a heading for the Behind chip, with the base branch named', () => {
+  test('has a heading for a behind branch, with the base branch named', () => {
     expect(rowState(row({ behind: true })).chipLabel).toBe('Behind main');
     expect(headings).toContain('Behind main');
   });

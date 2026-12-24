@@ -16,6 +16,7 @@ export type RowPartsWiring = Omit<
   | 'rowUpdateBranch'
 > & {
   // The action the status block already draws a button for.
+  rowUpdateBranchOffer: CellPage['updateBranchOffer'];
   statusFixName: CellPage['statusFix'];
   cancelRenovateRebase: CellPage['cancelRenovateRebase'];
   closeStepShown: CellPage['closeStepShown'];

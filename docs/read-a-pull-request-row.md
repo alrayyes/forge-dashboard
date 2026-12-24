@@ -55,5 +55,5 @@ closes it.
 The row's buttons, Merge when it is offered, are the last tier of the card,
 after a divider, each 44 pixels tall. A locked Merge stays there greyed, and
 the status block above it says why. A confirmed conflict shows its warning and a
-**Resolve** link to the forge instead. The **↻ Update** button beside the
-**Behind main** chip is 44 pixels tall too (30 pixels on a desktop).
+**Resolve** link to the forge instead. An **Update branch**
+button is 44 pixels tall too (30 pixels on a desktop).

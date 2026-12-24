@@ -97,7 +97,7 @@ test.describe('Out of date badge and quick filter', () => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   });
 
-  test('the overview draws the Behind chip beside a live Update branch, and none on a pull request that is not behind or is empty', async ({
+  test('a behind row has no pill, a live Update branch where it can act, and hidden words', async ({
     page,
   }) => {
     await mockDashboard(page, PULLS);
@@ -108,73 +108,23 @@ test.describe('Out of date badge and quick filter', () => {
     await expect(
       row('Alpha behind').getByRole('button', { name: 'Update branch' }),
     ).toBeEnabled();
-    await expect(row('Alpha behind').locator('.merge-pill.behind')).toHaveCount(
-      1,
-    );
-    for (const title of ['Bravo current', 'Charlie empty behind'])
-      await expect(row(title).locator('.merge-pill.behind')).toHaveCount(0);
+    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(0);
   });
 
-  test('the overview draws the Behind chip on a pull request that has no live Update branch', async ({
-    page,
-  }) => {
-    await mockDashboard(page, [
-      makePR(1, {
-        title: 'Alpha behind',
-        behind: true,
-        allowedActions: [{ action: 'close' }],
-        status: null,
-      }),
-    ]);
-    await page.goto('/pull-requests.html');
-    const badge = rows(page).locator('.merge-pill.behind');
-    await expect(badge).toHaveText('Behind base');
-    await expect(badge.locator('.dot')).toHaveCount(1);
-  });
-
-  test('the bots view draws the Behind chip on Dependabot and Renovate with or without a rebase action', async ({
+  test('a row with no Update button says Behind base in hidden text only', async ({
     page,
   }) => {
     await mockDashboard(page, BOTS);
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(4);
-    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(3);
-    await expect(
-      rows(page).filter({ hasText: 'Bot current' }).locator('.behind'),
-    ).toHaveCount(0);
-  });
-
-  test('the chip is the warning colour and a screen reader hears it once', async ({
-    page,
-  }) => {
-    await mockDashboard(page, BOTS);
-    await page.goto('/bots.html');
-    const badge = rows(page)
-      .filter({ hasText: 'Bot behind without a rebase' })
-      .locator('.merge-pill.behind');
-    // The token is resolved in the same read as the badge, so a re-render
-    // between the two cannot leave them out of step.
-    await expect
-      .poll(() =>
-        badge.evaluate((el) => {
-          const probe = document.createElement('span');
-          probe.style.color = 'var(--warning)';
-          document.body.appendChild(probe);
-          const warning = getComputedStyle(probe).color;
-          probe.remove();
-          const s = getComputedStyle(el);
-          return [s.color === warning];
-        }),
-      )
-      .toEqual([true]);
-    // The dot is decoration; the chip's words are announced once, and the
-    // longer explanation is the one hidden text.
-    await expect(badge).toHaveText('Behind base');
-    await expect(
+    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(0);
+    const hidden = (title: string) =>
       rows(page)
-        .filter({ hasText: 'Bot behind without a rebase' })
-        .locator('.sr-only:not(.forge-mark-cell *)'),
-    ).toHaveCount(1);
+        .filter({ hasText: title })
+        .locator('.status-cell > .sr-only')
+        .filter({ hasText: 'Behind base' });
+    await expect(hidden('Bot behind without a rebase')).toHaveCount(1);
+    await expect(hidden('Bot current')).toHaveCount(0);
   });
 
   test('the overview filter keeps only behind pull requests, with the count', async ({

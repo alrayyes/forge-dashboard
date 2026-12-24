@@ -28,6 +28,7 @@ import {
   stoppedCiReason,
   unconfirmedConflict,
   updateBranchBesidePrimary,
+  updateBranchFits,
   updateBranchUsable,
   withoutAutoUpdateChip,
 } from './row-values.js';
@@ -649,4 +650,18 @@ test('Rerun failed is the row button unless a bot rebase keeps the place', () =>
   expect(on(rerun, { action: 'cancel_renovate_rebase' })).toBe(false);
   expect(on(rerun, { action: 'dependabot_rebase', blocked: {} })).toBe(false);
   expect(on(rerun, { action: 'dependabot_rebase' })).toBe(true);
+});
+
+describe('updateBranchFits (#8472)', () => {
+  test.each([
+    ['alone', []],
+    ['beside one control', [{}]],
+    ['beside one, the empty places ignored', [null, {}, undefined, false]],
+  ])('%s', (_, others) => {
+    expect(updateBranchFits(others)).toBe(true);
+  });
+
+  test('a row with two controls has no place left', () => {
+    expect(updateBranchFits([{}, null, {}])).toBe(false);
+  });
 });

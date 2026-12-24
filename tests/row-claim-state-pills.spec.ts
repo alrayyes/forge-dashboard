@@ -111,9 +111,8 @@ async function open(page: Page, forge: Forge, reachable: boolean) {
 
 const PILLS = [
   '.ci-pill',
-  // A confirmed conflict is the Conflict chip, and out of date the Behind chip.
+  // A confirmed conflict is the Conflict chip; out of date has no pill.
   '.merge-pill.conflicting',
-  '.merge-pill.behind',
   '.attr-chip.auto-merge',
 ];
 
@@ -194,10 +193,9 @@ for (const forge of ['forgejo', 'github'] as const) {
     await expect(
       page
         .locator('#pr-rows > .row')
-        .locator('.merge-pill.behind')
-        .first()
-        .locator('.sr-only'),
-    ).toHaveText(/earlier answer from \d+m ago/);
+        .locator('.status-cell > .sr-only', { hasText: 'Behind' })
+        .first(),
+    ).toContainText(/earlier answer from \d+m ago/);
   });
 
   // A row names its forge kind, not its host, so while any host of the kind

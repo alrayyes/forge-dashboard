@@ -205,11 +205,6 @@ describe('hover colours (#8251)', () => {
         mix(t('--accent'), 22, t('--surface')),
       );
     });
-
-    test(`↻ Update keeps 4.5:1 on its 6% wash in the ${name} theme`, () => {
-      const chip = t('--warning-bg');
-      read('↻ Update', t('--warning'), mix(t('--warning'), 6, chip));
-    });
   }
 
   test('fails when the text is unreadable on a hover colour', () => {

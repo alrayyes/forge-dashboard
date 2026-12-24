@@ -363,18 +363,17 @@ for (const variant of VARIANTS) {
     const buttons = row.locator('.row-action-bar button');
     const update = variant.update === true;
     const { rebase } = variant;
-    // Update branch is the Behind chip's own button now (#7280), so the bar
-    // holds the toggle and a bot's rebase only.
-    await expect(buttons).toHaveCount(rebase ? 2 : 1);
-    await expect(buttons.first()).toHaveAccessibleName('Auto-merge');
-    await expect(buttons.first()).toContainText('Auto-merge');
+    // The bar holds the toggle and at most one button (#8472).
+    await expect(buttons).toHaveCount(rebase || update ? 2 : 1);
+    const toggle = row.getByRole('switch', { name: 'Auto-merge' });
+    await expect(toggle).toContainText('Auto-merge');
     await expect(
       row.getByRole('button', { name: 'Update branch', exact: true }),
     ).toHaveCount(update ? 1 : 0);
     if (update)
       await expect(
         row
-          .locator('.behind-widget')
+          .locator('.row-action-bar')
           .getByRole('button', { name: 'Update branch', exact: true }),
       ).toHaveCount(1);
     // A bot's rebase is that second button (#6380). Nothing else is on the
@@ -476,14 +475,14 @@ for (const width of [1000, 1280, 1503]) {
         // narrower list wraps the cell, where Cancel's line costs a few pixels.
         // A row with a reason line (under the title, or in a wrapped cell) is
         // taller by that line.
-        // The Behind chip is a line of its own here too, where it can't sit
-        // beside the pills.
+        // Below 1280px a behind row's Update branch takes a line under the
+        // toggle where the pills leave it no room beside it (#8472).
         if (!r.under)
           expect(
             r.height - merge.height,
             `${r.title}: ${trace}`,
           ).toBeLessThanOrEqual(
-            width >= 1280 ? 36 : /behind/.test(r.title) ? 62 : 8,
+            width >= 1280 ? 36 : /behind/.test(r.title) ? 40 : 8,
           );
       }
     });
@@ -935,12 +934,12 @@ for (const state of ['stopped', 'waiting']) {
     ]);
     const row = page.locator('#pr-rows > .row');
     await expect(row.locator('.wait-chip')).toBeVisible();
-    // The one Cancel. A stopped row keeps Update beside its Stopped chip
-    // (#7280); a waiting one has the wait chip instead.
+    // The one Cancel. A stopped row also offers Update (#8472); a waiting
+    // one has the wait chip instead.
     await expect(
-      row.locator('.status-cell button.row-action:not(.behind-update)'),
+      row.locator('.status-cell button.row-action:not(.row-action-update)'),
     ).toHaveCount(1);
-    await expect(row.locator('.status-cell .behind-update')).toHaveCount(
+    await expect(row.locator('.status-cell .row-action-update')).toHaveCount(
       state === 'stopped' ? 1 : 0,
     );
     await expect(

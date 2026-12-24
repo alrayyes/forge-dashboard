@@ -42,6 +42,7 @@ export type FixActionsPage = {
   focusWaitChip: UpdateBranchPage['focusWaitChip'];
   refusal: UpdateBranchPage['refusal'];
   conflictReason: UpdateBranchPage['conflictReason'];
+  heldForReset: UpdateBranchPage['heldForReset'];
   earlierWhyId: DependabotPage['earlierWhyId'];
   statusAreaId: DependabotPage['statusAreaId'];
   scope: () => string;
@@ -94,6 +95,7 @@ export function wireFixActions(page: FixActionsPage) {
     retryLockedAction: () => locks.retryLockedAction(),
     lockedButton: (...args) => locks.lockedActionButton(...args),
     conflictReason: page.conflictReason,
+    heldForReset: page.heldForReset,
   });
 
   // ---- Dependabot rebase/recreate actions ----

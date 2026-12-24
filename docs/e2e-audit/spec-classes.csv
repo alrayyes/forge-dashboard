@@ -7,7 +7,7 @@ advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
 armed-behind-status.spec.ts,30.945,10,3,C,,21.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
-armed-update-branch-one-line.spec.ts,25.252,13,10,A,,5.8
+armed-update-branch-one-line.spec.ts,25.252,14,10,A,,7.2
 armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
 audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
 auth-single-user.spec.ts,15.687,16,3,C,,12.7
@@ -22,10 +22,8 @@ avatar-placeholder-edge.spec.ts,21.994,7,2,C,web/src/lib/avatar.test.ts,15.7
 avatar-sizes.spec.ts,5.925,2,1,A,web/src/lib/avatar.test.ts,3.0
 awaiting-approval.spec.ts,4.992,5,3,A,,2.0
 back-closes-dialog.spec.ts,5.202,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.3
-behind-chip-long-base.spec.ts,,1,1,A,,0.0
 behind-chip.spec.ts,12.317,9,3,C,,8.2
 behind-fix-button.spec.ts,7.998,8,4,A,,4.0
-behind-merge-chip.spec.ts,12.633,5,3,A,,5.1
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
 bot-rebase-all.spec.ts,26.146,26,15,A,web/src/lib/bot-rebase-all.test.ts,11.1
@@ -220,8 +218,7 @@ nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-cou
 no-label-wait-title.spec.ts,41.975,1,1,A,,0.0
 one-line-wait.spec.ts,11.664,4,2,A,,5.8
 one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
-out-of-date-chip-fit.spec.ts,7.771,1,1,A,,0.0
-out-of-date-filter.spec.ts,13.667,10,3,C,,9.6
+out-of-date-filter.spec.ts,13.667,8,2,C,,10.3
 overview-ci-filter-glyphs.spec.ts,29.248,11,4,C,,18.6
 page-landmarks.spec.ts,10.097,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,3.657,3,2,A,,1.2
@@ -396,8 +393,8 @@ unknown-check-pill.spec.ts,6.089,5,2,C,,3.7
 unreachable-forge.spec.ts,3.191,6,1,C,,2.7
 unreachable-fresh-read.spec.ts,1.141,2,0,C,,1.1
 update-all.spec.ts,11.268,23,8,C,web/src/lib/update-all.test.ts,7.3
-update-branch-on-row.spec.ts,6.481,14,5,C,web/src/lib/features/actions/update-branch.test.ts,4.2
-update-branch-one-place.spec.ts,9.327,2,1,A,web/src/lib/features/actions/update-branch.test.ts,4.7
+update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
+update-branch-one-place.spec.ts,9.327,5,3,A,web/src/lib/features/actions/update-branch.test.ts,3.7
 update-branch-request.spec.ts,5.629,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 wait-chip-desktop.spec.ts,33.082,10,7,A,web/src/lib/wait-chip.test.ts,9.9
 wait-chip.spec.ts,18.459,19,6,C,web/src/lib/wait-chip.test.ts,12.6

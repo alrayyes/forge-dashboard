@@ -5,7 +5,7 @@
 
 import { cues, DURATION } from '#lib/motion.js';
 
-export type PillKind = 'ci' | 'behind' | 'milestone' | 'labels';
+export type PillKind = 'ci' | 'milestone' | 'labels';
 
 // The fields a CI change moves on its own: the counts and state it is made
 // of, and what the server derives from them (what the row may do, what it
@@ -41,8 +41,6 @@ const CI_FIELDS = new Set([
 const PILL_OF: Record<string, PillKind> = {
   ci: 'ci',
   checks: 'ci',
-  behind: 'behind',
-  outOfDate: 'behind',
   milestone: 'milestone',
   labels: 'labels',
 };
@@ -91,8 +89,6 @@ function pillsOf(
       return all('.ci-pill').map(
         (pill) => pill.querySelector<HTMLElement>('.ci-track') ?? pill,
       );
-    case 'behind':
-      return all('.attr-chip.behind, .merge-pill.behind');
     case 'milestone':
       return all('.milestone-pill');
     case 'labels': {

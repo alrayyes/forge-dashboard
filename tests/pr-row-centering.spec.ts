@@ -287,10 +287,10 @@ test.describe('at 1280px', () => {
       }),
     ]);
     // Rows with the same filled columns share the action column (#5126).
-    // Update branch is the Behind chip's own button now (#7280), so it is not
-    // one of the column's.
+    // Update branch stands beside the primary (#8472), so it is not one of the
+    // column's.
     const lefts = await page
-      .locator('#pr-rows > .row .row-action:not(.behind-update)')
+      .locator('#pr-rows > .row .row-action:not(.row-action-update)')
       .evaluateAll((els) =>
         els.map((e) => {
           const r = e.closest('.row') as Element;
@@ -321,7 +321,7 @@ test.describe('at 1280px', () => {
 
 // Merge and Update branch used to stack as one block inside the action slot,
 // which made that row taller than its neighbours (#4518). Merge is the one
-// button in the action slot now, Update sits in the Behind chip (#7280), and
+// button of the pair that is solid, Update stands beside it (#8472), and
 // the row is as tall as a row with a single button.
 // https://github.com/alrayyes/forge-dashboard/issues/4518
 // The list is 62px narrower than the window, so a 1253px window is the 1191px
@@ -339,23 +339,23 @@ for (const width of [1280, 1253]) {
         .poll(() =>
           page.locator('#pr-rows > .row').evaluateAll((rows) => {
             const [one, both] = rows;
-            const btns = [
-              ...both.querySelectorAll('.row-action:not(.behind-update)'),
+            const boxes = [
+              ...both.querySelectorAll('.row-action-bar .row-action'),
             ].map((b) => b.getBoundingClientRect());
-            const update = both
-              .querySelector('.behind-widget .behind-update')
-              ?.getBoundingClientRect();
+            const [update, merge] = boxes;
             return {
-              buttons: btns.length,
-              // Update stands in the status cell, left of Merge's slot.
+              buttons: boxes.length,
+              // Update stands left of Merge, on the same line.
               updateBeforeMerge:
-                btns.length === 1 && !!update && update.right <= btns[0].left,
+                !!merge &&
+                update.right <= merge.left &&
+                Math.abs(update.top - merge.top) < 1,
               // clientHeight leaves out the last row's missing bottom border.
               heightDiff: Math.abs(both.clientHeight - one.clientHeight),
             };
           }),
         )
-        .toEqual({ buttons: 1, updateBeforeMerge: true, heightDiff: 0 });
+        .toEqual({ buttons: 2, updateBeforeMerge: true, heightDiff: 0 });
     });
 
     test('the buttons stay inside the row and the page does not scroll sideways', async ({
@@ -532,8 +532,6 @@ test.describe('at 390px', () => {
         const box = (s: string) => r.querySelector(s)?.getBoundingClientRect();
         const ci = box('.ci-pill');
         const bar = r.querySelector('.row-action-bar');
-        // The action column's button: Update branch beside the Behind chip is
-        // not in it (#7280).
         const action = box('.row-action-bar .row-action');
         const rowBox = r.getBoundingClientRect();
         return {
@@ -579,14 +577,12 @@ test.describe('at 390px', () => {
       hasText: 'only offers Update',
     });
     await expect(row.locator('.row-action')).toHaveCount(1);
-    // It is the Behind chip's own button (#7280), so there is no action bar.
     await expect(
-      row.locator('.behind-widget').getByRole('button', {
+      row.locator('.row-action-bar').getByRole('button', {
         name: 'Update branch',
         exact: true,
       }),
-    ).toHaveText(/Update/);
-    await expect(row.locator('.row-action-bar')).toHaveCount(0);
+    ).toHaveText('Update branch');
   });
 });
 
@@ -640,9 +636,10 @@ test.describe('the one-line row and the root font size', () => {
   });
 });
 
-// Update branch is beside the Behind chip at every width (#7280), and the
-// comment count is in the title cell (#8473), before it. The DOM order matches
-// the visual one. The note, where it moves under the title, holds words only.
+// Update branch is a bar button at every width (#8472), and the comment count
+// is in the title cell (#8473), before it, so Tab reaches them in the DOM order
+// that matches the visual one. The note, where it moves under the title, holds
+// words only.
 // Pinned so a change is a decision.
 test.describe('keyboard order of a row with a fix button', () => {
   const order = (page: Page) =>
@@ -660,7 +657,7 @@ test.describe('keyboard order of a row with a fix button', () => {
         ),
       );
 
-  test('at 1280px Update branch comes after the CI pill, with the Behind chip', async ({
+  test('at 1280px Update branch comes after the CI pill, with the row buttons', async ({
     page,
   }) => {
     await open(page, 1280, [BEHIND]);
@@ -669,7 +666,7 @@ test.describe('keyboard order of a row with a fix button', () => {
       .toEqual(['title', 'comments', 'ci', 'Update branch']);
   });
 
-  test('at 390px the CI pill comes first, then Update branch with the Behind chip', async ({
+  test('at 390px the CI pill comes first, then Update branch with the row buttons', async ({
     page,
   }) => {
     await open(page, 390, [BEHIND]);
@@ -741,19 +738,15 @@ for (const width of [1280, 1253]) {
             const title = row.querySelector('.title')?.textContent ?? '';
             if (!slot) return [];
             const box = slot.getBoundingClientRect();
-            // Update beside the Behind chip is part of the chip (#7280): it
-            // has to fit the slot, and is no action to stay clear of.
-            const actions = [
-              ...row.querySelectorAll('.row-action:not(.behind-update)'),
-            ].map((b) => b.getBoundingClientRect());
-            return [...slot.querySelectorAll('.merge-pill, .behind-widget')]
+            const actions = [...row.querySelectorAll('.row-action')].map((b) =>
+              b.getBoundingClientRect(),
+            );
+            return [...slot.querySelectorAll('.merge-pill')]
               .map((pill) => ({ pill, r: pill.getBoundingClientRect() }))
               .filter(
                 ({ pill, r }) =>
                   r.right > box.right + 0.5 ||
-                  (!pill.closest('.behind-widget') &&
-                    !pill.matches('.behind-widget') &&
-                    actions.some((a) => r.right > a.left && r.left < a.right)),
+                  actions.some((a) => r.right > a.left && r.left < a.right),
               )
               .map(
                 ({ pill, r }) =>

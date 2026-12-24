@@ -133,9 +133,7 @@ holds no rule of its own. A draft that conflicts is listed too.
 
 The **Out of date** pill keeps the pull requests whose base branch has
 moved on, so they can be updated in one pass. It reads the `behind` and `empty`
-fields of each pull request, the same ones the row's Out of date badge reads
-(the badge itself is left off a row with a live Update branch button, except
-a bot row, or a confirmed conflict), and leaves out an empty pull request,
+fields of each pull request, and leaves out an empty pull request,
 which has nothing to update.
 
 Draft pull requests are left out of `/api/v1/dashboard` by default, since

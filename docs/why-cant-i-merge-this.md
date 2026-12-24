@@ -6,13 +6,14 @@ Find the words you see on the pull request's row.
 
 ### Behind main
 
-Main has changes this pull request doesn't have yet. Press **↻ Update**,
-beside the label. On a Renovate or Dependabot pull request, press its rebase
-button.
+Main has changes this pull request doesn't have yet. Press **Update branch**,
+on the row or in the pop-up. On a Renovate or Dependabot pull request, its
+rebase button does the job too.
 
-![Behind main label and Update button](pictures/behind-main.webp)
+![A behind row with its Update branch button](pictures/behind-main.webp)
 
-If your branch isn't called main, the label shows its name instead.
+No label says so. A screen reader hears your base branch's name, such as
+"Behind main".
 
 ### Conflict
 
@@ -23,11 +24,11 @@ Forgejo.
 
 ### Conflict not confirmed
 
-Forgejo can't say whether there is a conflict. Press **↻ Update**, beside the
-label, to find out. If the row doesn't have that button, open the pull request
+Forgejo can't say whether there is a conflict. Press **Update branch**, on the row
+or in the pop-up, to find out. If neither has that button, open the pull request
 on Forgejo.
 
-![Conflict not confirmed label and Update button](pictures/conflict-not-confirmed.webp)
+![Conflict not confirmed label and Update branch button](pictures/conflict-not-confirmed.webp)
 
 ### Blocked, CI is failing
 

@@ -6,40 +6,8 @@ import {
   dropsBehindMerge,
   fixRequestedIn,
   showsBehindChip,
-  showsBehindPill,
   showsBehindStatus,
 } from './behind-signals';
-
-const behindRow = {
-  outOfDate: true,
-  conflictShown: false,
-  chipSaysBehind: false,
-  blockSaysBehind: false,
-};
-
-describe('showsBehindPill (the pop-up)', () => {
-  test('the Behind the base branch block drops the pill (#4655)', () => {
-    expect(showsBehindPill({ ...behindRow, blockSaysBehind: true })).toBe(
-      false,
-    );
-  });
-
-  test('a behind pull request with nothing else saying it draws the pill', () => {
-    expect(showsBehindPill(behindRow)).toBe(true);
-  });
-
-  test("the header's Behind chip drops the pill (#4655)", () => {
-    expect(showsBehindPill({ ...behindRow, chipSaysBehind: true })).toBe(false);
-  });
-
-  test('a confirmed conflict drops the pill (#4531)', () => {
-    expect(showsBehindPill({ ...behindRow, conflictShown: true })).toBe(false);
-  });
-
-  test('a pull request the server does not call out of date never draws it', () => {
-    expect(showsBehindPill({ ...behindRow, outOfDate: false })).toBe(false);
-  });
-});
 
 describe('showsBehindChip (the row, #4578)', () => {
   const row = { settled: false, rebaseRequested: false, queued: false };
@@ -138,7 +106,6 @@ describe('behindChipFacts', () => {
 
   test('names the base and says the general next step', () => {
     expect(behindChipFacts(item(), loud, 'why')).toEqual({
-      label: 'Behind main',
       text: 'Behind main. Bring it up to date to unlock Merge.',
       id: 'why',
     });

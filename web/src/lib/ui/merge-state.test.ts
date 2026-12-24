@@ -38,58 +38,23 @@ describe('mergeParts with a stopped auto-merge (#6482)', () => {
   });
 });
 
-describe('mergeParts with a behind chip (#4578)', () => {
+describe('mergeParts on a behind branch (#8472)', () => {
   const behind = {
-    label: 'Behind main',
     text: 'Behind main. Bring it up to date to unlock Merge.',
     id: 'status-area-1',
   };
 
-  test('draws the chip with its explanation as hidden text', () => {
+  test('draws no pill, only the explanation as hidden text', () => {
     expect(mergeParts(facts({ behind }))).toEqual({
-      pill: { status: 'behind', label: 'Behind main', earlier: '' },
       hidden: { text: behind.text, id: behind.id },
     });
   });
 
-  test('carries the earlier-answer words while the forge cannot be asked', () => {
-    const earlier = 'earlier answer from 10m ago';
-    expect(mergeParts(facts({ behind, earlier }))?.pill?.earlier).toBe(earlier);
-  });
-
-  test('carries the Update branch offer to draw beside the chip (#7280)', () => {
-    const update = { kind: 'open' as const, press: () => {} };
-    expect(mergeParts(facts({ behind: { ...behind, update } }))?.update).toBe(
-      update,
+  test('the hidden words say when they are an earlier answer', () => {
+    const earlier = 'From an earlier answer from 5m ago';
+    expect(mergeParts(facts({ behind, earlier }))?.hidden?.text).toBe(
+      `${behind.text} ${earlier}`,
     );
-  });
-
-  test('an unconfirmed conflict carries its Update beside the pill too', () => {
-    const update = { kind: 'open' as const, press: () => {} };
-    const parts = mergeParts(
-      facts({
-        status: 'conflicting',
-        conflict: {
-          confirmed: false,
-          reason: 'Why',
-          reasonId: 'why-1',
-          update,
-        },
-      }),
-    );
-    expect(parts?.pill?.status).toBe('unconfirmed');
-    expect(parts?.update).toBe(update);
-  });
-
-  test('a stopped auto-merge on a behind branch keeps its Update beside Stopped', () => {
-    const update = { kind: 'open' as const, press: () => {} };
-    const parts = mergeParts(facts({ stopped: { ...stopped, update } }));
-    expect(parts?.pill?.status).toBe('stopped');
-    expect(parts?.update).toBe(update);
-  });
-
-  test('draws no update beside a chip that has no offer', () => {
-    expect(mergeParts(facts({ behind }))?.update).toBeUndefined();
   });
 
   test('Stopped outranks it', () => {

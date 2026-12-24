@@ -194,7 +194,7 @@ test('a stopped auto-merge is the merge-state chip, its reason as text', () => {
   expect(cell.querySelector('.wait-slot')?.matches(':empty')).toBe(true);
 });
 
-test('a behind pull request is the Behind chip, its words hidden', () => {
+test('a behind pull request has no pill, only its words for a screen reader (#8472)', () => {
   const { cell } = draw({
     merge: {
       status: 'mergeable',
@@ -202,19 +202,16 @@ test('a behind pull request is the Behind chip, its words hidden', () => {
       conflict: {},
       earlier: '',
       behind: {
-        label: 'Behind main',
         text: 'Behind main. Bring it up to date to unlock Merge.',
         id: 'behind-why',
       },
     },
   });
-  const flags = cell.querySelector('.status-flags') as HTMLElement;
 
-  expect(markup(flags)).toBe(
-    '<div class="status-flags">' +
-      '<span class="merge-pill behind" title="Behind main"><span class="dot"></span><span class="merge-label">Behind main</span></span>' +
-      '<span class="sr-only" id="behind-why">' +
-      'Behind main. Bring it up to date to unlock Merge.</span></div>',
+  expect(cell.querySelector('.status-flags')).toBeNull();
+  expect(cell.querySelector('.merge-pill')).toBeNull();
+  expect(cell.querySelector('#behind-why')?.textContent?.trim()).toBe(
+    'Behind main. Bring it up to date to unlock Merge.',
   );
   expect(cell.querySelector('.status-area')).toBeNull();
 });

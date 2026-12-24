@@ -85,7 +85,7 @@ async function clickAutoMerge(page: Page) {
 }
 
 async function clickUpdate(page: Page) {
-  // Beside the Behind chip on the row (#7280).
+  // On the row (#8472).
   await row(page).getByRole('button', { name: 'Update branch' }).click();
 }
 

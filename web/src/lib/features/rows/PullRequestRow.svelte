@@ -62,7 +62,6 @@
     update,
     resolve,
     open,
-    rerun,
     ci,
     merge,
     review,
@@ -167,7 +166,6 @@
       {update}
       {resolve}
       {open}
-      {rerun}
       {ci}
       {merge}
     /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div

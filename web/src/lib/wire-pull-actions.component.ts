@@ -144,6 +144,7 @@ function setup(rows = true) {
     armedChipOf: note('armedChip', { label: 'armed' }),
     conflictReasonId: note('conflictReasonId'),
     conflictReasonOf: note('conflictReasonOf'),
+    heldForReset: note('heldForReset'),
     isSettled: note('isSettled', true),
     keepFocusAcross: note('keepFocusAcross'),
     boardState: { oneLineKnown: false as unknown },
@@ -398,6 +399,7 @@ test('the fix actions get Merge and Close what they share', () => {
   expect(fix().focusWaitChip).toBe('focus');
   expect(fix().earlierWhyId).toBe('earlier');
   expect(fix().conflictReason).toBe(page.conflictReasonOf);
+  expect(fix().heldForReset).toBe(page.heldForReset);
   fix().statusAreaId('i');
   fix().keepFocusAcross('draw');
   expect(calls.map((c) => c.name)).toEqual([

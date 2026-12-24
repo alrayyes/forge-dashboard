@@ -142,8 +142,12 @@ test.describe('Bots page (#1192)', () => {
 
     await expect(page.locator('#pr-rows .attr-chip.bot')).toHaveCount(0);
     await expect(page.locator('#pr-rows')).not.toContainText(/\bBot\b/);
-    // The pill is the only thing dropped: the behind row says so still.
-    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(1);
+    // The behind row says so still, in text for a screen reader (#8472).
+    await expect(
+      page
+        .locator('#pr-rows .status-cell > .sr-only')
+        .filter({ hasText: 'Behind' }),
+    ).toHaveCount(1);
   });
 
   test(`rows without the pill have no axe violations in light and dark, desktop and 390px, and fit there`, async ({

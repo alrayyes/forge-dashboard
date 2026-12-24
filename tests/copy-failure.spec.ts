@@ -115,7 +115,7 @@ const ACTIONS: {
     name: 'Update branch',
     endpoint: 'update-branch',
     action: 'update-branch',
-    // Beside the Behind chip on the row (#7280), no longer in the pop-up.
+    // On the row (#8472).
     start: (row) => row.getByRole('button', { name: 'Update branch' }).click(),
   },
   {
