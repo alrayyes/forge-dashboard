@@ -27,13 +27,12 @@ Under **Tell me when**, each switch saves as you press it:
   notice gives the repository, how many opened and the severity when known.
 - **A run waits for approval.**
 
-These choices count for every device. A notice names the repository and what
-happened, never the title of a commit, pull request or alert. Tap it to open
-that repository's row on **Branches**. A review request opens the pull request.
+These choices cover every device. A notice names the repository and what
+happened, never a commit, pull request or alert title. Tap it for that
+repository on **Branches**, or the pull request to review.
 
-**The dashboard estimates this.** It compares one read of
-your repositories with the next to spot a change, so one that reverts in
-between can be missed.
+**The dashboard estimates this.** It compares one read with the next to spot a
+change, so one that reverts in between can be missed.
 
 ## On an iPhone or iPad
 
@@ -67,4 +66,4 @@ address, then press the switch. The card shows the steps for your browser.
   Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch on
   again there.
-- Your system's own settings can also silence a browser.
+- Your system settings can silence a browser too.
