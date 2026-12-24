@@ -107,7 +107,8 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if err := storeGitHubApp(ctx, deps, in, identity); err != nil {
+		hookFailure, err := storeGitHubApp(ctx, deps, in, identity)
+		if err != nil {
 			if errors.Is(err, settings.ErrEncryptionKeyMissing) {
 				writeJSON(w, http.StatusConflict, errorBody(err.Error()))
 
@@ -138,7 +139,9 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status, SignInRemoved: applied.SignInRemoved, Revoked: applied.Revoked})
+		writeJSON(w, http.StatusOK, GitHubAppChange{
+			Status: status, SignInRemoved: applied.SignInRemoved, Revoked: applied.Revoked, WebhookFailure: hookFailure,
+		})
 	}
 }
 
@@ -165,8 +168,8 @@ func verifyGitHubApp(ctx context.Context, w http.ResponseWriter, deps Deps, in G
 }
 
 // storeGitHubApp saves the checked app. The same app keeps the webhook secret
-// it has.
-func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity GitHubAppIdentity) error {
+// it has. It also says why GitHub did not take the webhook, when it did not.
+func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity GitHubAppIdentity) (WebhookFailure, error) {
 	next := settings.GitHubApp{
 		ID: in.AppID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
 		ClientSecret: in.ClientSecret, PrivateKeyPEM: in.PrivateKey,
@@ -187,43 +190,47 @@ func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity 
 	// after GitHub took the hook, the status reads not_set and a repeat retries;
 	// the board's webhook secret is its own and is kept either way.
 	if err := deps.SettingsStore.SaveGitHubApp(ctx, next); err != nil || !in.Webhook {
-		return err //nolint:wrapcheck // the caller logs it
+		return "", err //nolint:wrapcheck // the caller logs it
 	}
 
-	if !setAppWebhook(ctx, deps, &next) {
-		return nil
+	hookSet, failure := setAppWebhook(ctx, deps, &next)
+	if !hookSet {
+		return failure, nil
 	}
 
-	return deps.SettingsStore.SaveGitHubApp(ctx, next) //nolint:wrapcheck // the caller logs it
+	return "", deps.SettingsStore.SaveGitHubApp(ctx, next) //nolint:wrapcheck // the caller logs it
 }
 
 // setAppWebhook points the app's webhook at this board with the board's own
 // secret, so deliveries verify like every other forge's. It reports whether
 // GitHub took it, and only then keeps the secret on app. A board GitHub can't
-// reach is not asked.
-func setAppWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) bool {
+// reach is not asked. When GitHub refuses, the second answer is the safe
+// category of why.
+func setAppWebhook(ctx context.Context, deps Deps, app *settings.GitHubApp) (bool, WebhookFailure) {
 	origin := strings.TrimSuffix(deps.PublicOrigin, "/")
 	if deps.GitHubAppCreator == nil || !publicAddress(origin) {
-		return false
+		return false, ""
 	}
 
 	token, secret, err := deps.SettingsStore.EnsureWebhookCredentials(ctx)
 	if err != nil {
 		slog.Error("github app: could not read the webhook credentials", "error", err)
 
-		return false
+		return false, ""
 	}
 
 	if err := deps.GitHubAppCreator.SetHookConfig(ctx, app.ID, app.PrivateKeyPEM, origin+githubWebhookPathStart+token, secret); err != nil {
 		// No error attribute: the creator's error can echo the app's private key.
-		slog.Warn("github app: could not set the webhook address on the app")
+		// The category and status class are fixed words.
+		reason, class := webhookFailureOf(err)
+		slog.Warn("github app: could not set the webhook address on the app", "reason", string(reason), "status_class", class)
 
-		return false
+		return false, reason
 	}
 
 	app.WebhookSecret = secret
 
-	return true
+	return true, ""
 }
 
 // canSaveGitHubApp says whether this server can store secrets and check an

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -36,9 +37,20 @@ func (c githubAppCreator) Convert(ctx context.Context, code string) (api.Created
 }
 
 func (c githubAppCreator) SetHookConfig(ctx context.Context, appID int64, privateKeyPEM, hookURL, secret string) error {
-	if err := c.inner.SetHookConfig(ctx, appID, privateKeyPEM, hookURL, secret); err != nil {
-		return errHookConfig
+	err := c.inner.SetHookConfig(ctx, appID, privateKeyPEM, hookURL, secret)
+	if err == nil {
+		return nil
 	}
 
-	return nil
+	// Only the category goes on: the error can echo the private key.
+	var hookErr *github.HookConfigError
+
+	switch {
+	case errors.Is(err, github.ErrAppKeyInvalid):
+		return api.NewHookConfigError(http.StatusUnauthorized)
+	case errors.As(err, &hookErr):
+		return api.NewHookConfigError(hookErr.Status)
+	default:
+		return errHookConfig
+	}
 }

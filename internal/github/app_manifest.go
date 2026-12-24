@@ -30,6 +30,18 @@ var ErrManifestCodeRejected = errors.New("github: the manifest code was refused"
 // left out on purpose: a request error names the URL, and the URL holds the code.
 var ErrManifestUnreachable = errors.New("github: the app manifest call failed")
 
+// HookConfigError is what SetHookConfig answers when GitHub did not take the
+// hook: the status GitHub answered, or 0 when it never answered. It carries
+// nothing else on purpose, since a body or a request error can echo the key.
+type HookConfigError struct {
+	Status int
+}
+
+func (e *HookConfigError) Error() string { return ErrManifestUnreachable.Error() }
+
+// Is lets callers keep matching ErrManifestUnreachable.
+func (e *HookConfigError) Is(target error) bool { return target == ErrManifestUnreachable }
+
 // CreatedApp is the app GitHub made from a manifest. The three secrets are
 // write-only: callers store them and never log or return them.
 type CreatedApp struct {
@@ -137,7 +149,7 @@ func (m *AppManifests) SetHookConfig(ctx context.Context, appID int64, privateKe
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, m.baseURL+"/app/hook/config", bytes.NewReader(payload))
 	if err != nil {
-		return ErrManifestUnreachable
+		return &HookConfigError{}
 	}
 
 	req.Header.Set("Accept", "application/vnd.github+json")
@@ -145,12 +157,12 @@ func (m *AppManifests) SetHookConfig(ctx context.Context, appID int64, privateKe
 
 	resp, err := (&http.Client{Timeout: m.timeout, Transport: transport}).Do(req)
 	if err != nil {
-		return ErrManifestUnreachable
+		return &HookConfigError{}
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return ErrManifestUnreachable
+		return &HookConfigError{Status: resp.StatusCode}
 	}
 
 	return nil

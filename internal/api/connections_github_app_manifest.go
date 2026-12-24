@@ -235,7 +235,7 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 
 		hookSet := true
 		if attempt.webhook {
-			hookSet = setAppWebhook(ctx, deps, &app)
+			hookSet, _ = setAppWebhook(ctx, deps, &app)
 		}
 
 		if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {

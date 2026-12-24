@@ -82,6 +82,8 @@ type GitHubAppChange struct {
 	Status        GitHubAppStatus `json:"status"`
 	SignInRemoved bool            `json:"signInRemoved"`
 	Revoked       *bool           `json:"revoked"`
+	// WebhookFailure is why GitHub did not take the webhook just asked for.
+	WebhookFailure WebhookFailure `json:"webhookFailure,omitempty"`
 }
 
 const (
