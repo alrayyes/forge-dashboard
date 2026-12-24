@@ -34,9 +34,8 @@ received a signature-verified delivery for that repo. For why a forge refuses
 requests, see [Why a forge limits your
 requests](../why-the-forge-limits-your-requests.md).
 
-The page this replaced is gone. Its addresses, `/webhooks.html` and
-`/webhooks`, send you to Settings, Repositories. The per-repo controls
-(Auto-update, bot-rebase and Ignore) live in that group. Auto-update and
+The per-repo controls (Auto-update, bot-rebase and Ignore) are in Settings,
+Repositories. Auto-update and
 bot-rebase are described under [Update branches
 automatically](../update-branches-automatically.md). Settings has no Webhooks
 card, and old `#webhooks` and `#webhook-howto` links open Integrations and

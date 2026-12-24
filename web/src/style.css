@@ -3238,8 +3238,8 @@ select.group-select,
      of them rather than the stretched-link gap between. */
   gap: 8px;
 }
-/* Wired up via aria-describedby (lockedActionButton's own comment in
-   app.js), not a native title attribute or a native disabled button —
+/* Wired up via aria-describedby (lockedActionButton's own comment),
+   not a native title attribute or a native disabled button —
    both drop the reason from keyboard/screen-reader reach. That's still
    true here: .row-action-reason stays a real, permanent DOM node the
    button's own aria-describedby points at, so a screen reader announces
@@ -3407,7 +3407,7 @@ select.group-select,
 /* An author-stylesheet display rule always wins over the UA's default
    [hidden] { display: none }, regardless of selector specificity — the
    flex rule above needs this explicit override or the hidden attribute
-   toggled in app.js has no visual effect. */
+   toggled in script has no visual effect. */
 .pagination[hidden] {
   display: none;
 }

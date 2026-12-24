@@ -1324,7 +1324,7 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
       ),
     });
   });
-  await page.goto('/main-branches.html');
+  await page.goto('/');
   const button = page.getByRole('button', { name: 'Refresh now' });
   await expect.poll(() => calls).toEqual(['list']);
 

@@ -81,7 +81,7 @@
   const BUDGET_NAMES: RateLimitBudget["name"][] = ["graphql", "rest"];
   type Forge = Schema<"ForgeHealth">;
 
-  // ---- shared filter state — the same cookie/object app.js reads and
+  // ---- shared filter state — the same cookie/object the dashboard reads and
   // writes (via the shared #lib/filters module), not a separate
   // preference store: filtering to a repo here or on the main dashboard
   // is one choice, not two independent ones. Only sharedState.shared
@@ -558,7 +558,7 @@
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
     wireFilterBar();
 
-    // #353: the same cross-device reconciliation app.js's own copy of
+    // #353: the same cross-device reconciliation the dashboard's copy of
     // this does — see its comment for the full reasoning. Insights and
     // the main dashboard share the one saved filter state, so this
     // page has to pull it too rather than only ever seeing whatever

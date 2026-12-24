@@ -282,7 +282,7 @@ func (s *GenericSource) unreachable(err error) Result {
 	// err's own text never reaches the client (#360) — logged above
 	// for whoever operates this instance, but ForgeHealth.Error
 	// carries HumanizeForgeError's mapped sentence instead, the same
-	// "small, explicit mapping over a raw passthrough" app.js's own
+	// "small, explicit mapping over a raw passthrough" the web's own
 	// ERROR_HEADLINES already uses for the headline shown alongside
 	// this.
 	health := ForgeHealth{Forge: s.forge, Reachable: false, Error: HumanizeForgeError(kind), ErrorKind: kind}

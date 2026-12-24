@@ -509,26 +509,23 @@ func NewMux(deps Deps) http.Handler {
 	publicFiles := newStaticHandler(static, false)
 	privateFiles := newStaticHandler(static, true)
 
-	// The dashboard page, the settings page, and the scripts that
-	// populate them all need a session, same as the API they call — an
+	// The dashboard page and the settings page need a session, same as
+	// the API they call — an
 	// unauthenticated visitor is bounced to the login page rather than
 	// shown an empty shell asking it to fetch data it isn't allowed to
 	// have. Everything else under static/ (the login page itself, the
 	// shared stylesheet, the favicon) stays public; these specific paths
 	// are more specific than the catch-all "/" below and win for them.
 	mux.Handle("GET /{$}", requireAuthPage(deps.AuthStore, privateFiles))
-	mux.Handle("GET /app.js", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /settings.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The first-login setup page. The connect callbacks send the browser to
 	// the bare /setup (#4026); the build writes setup.html.
 	mux.Handle("GET /setup", requireAuthPage(deps.AuthStore, servePage("/setup.html", privateFiles)))
 	mux.Handle("GET /setup.html", requireAuthPage(deps.AuthStore, privateFiles))
-	mux.Handle("GET /settings.js", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// Every repository's milestones, open and closed (#8259).
 	mux.Handle("GET /milestones.html", requireAuthPage(deps.AuthStore, privateFiles))
-	mux.Handle("GET /insights.js", requireAuthPage(deps.AuthStore, privateFiles))
 	// The audit log: what the server did, from its own record (#7072).
 	mux.Handle("GET /audit-log.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// Release pull requests, with their own actions (#1107). This was the
@@ -544,17 +541,6 @@ func NewMux(deps Deps) http.Handler {
 	// The pull request list was the index until the CI status of every default
 	// branch (#1224) took that over (#1279), so it has an address of its own.
 	mux.Handle("GET /pull-requests.html", requireAuthPage(deps.AuthStore, privateFiles))
-	// The branch page's old address, kept so a bookmark still lands on it.
-	mux.HandleFunc("GET /main-branches.html", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/", http.StatusMovedPermanently)
-	})
-	// The Webhooks page's old addresses, kept so a bookmark still lands on its
-	// per-repo controls (#4029).
-	for _, old := range []string{"GET /webhooks.html", "GET /webhooks"} {
-		mux.HandleFunc(old, func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/settings.html#repositories", http.StatusMovedPermanently)
-		})
-	}
 	mux.Handle("GET /login.html", skipSignIn(deps.AuthStore, publicFiles))
 	// Help is public, like Disclaimer and Privacy: it is the repository's own
 	// docs (#6852). Each address has its file, and without these the file
