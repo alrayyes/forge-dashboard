@@ -111,6 +111,28 @@ test('a row with deployments names each environment, and only that row', async (
   expect(lines()[0].querySelector('a')).toBeNull();
 });
 
+test('an environment the branch is ahead of says by how many commits', async () => {
+  await draw([
+    row('demo/widgets', {
+      deployments: [{ ...deployed[0], behind: 5 }, deployed[1]],
+    }),
+  ]);
+
+  expect(words(lines()[0])).toBe(
+    'Deployed production v2.4.1 2 d ago, 5 commits behind staging d98f3c2 1 h ago',
+  );
+});
+
+test('a failure counts the commits after what is still live', async () => {
+  await draw([
+    row('demo/widgets', { deployments: [{ ...failed[0], behind: 3 }] }),
+  ]);
+
+  expect(words(lines()[0])).toContain(
+    'failed 20 min ago, still on v1.12.0, 3 commits behind',
+  );
+});
+
 test('a failure says what is still live and links the run', async () => {
   await draw([row('demo/widgets', { deployments: failed })]);
 
