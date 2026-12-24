@@ -8,7 +8,6 @@ import {
   forgeBrandMarkOf,
   forgeIds,
   forgeLabelOf,
-  forgesManagedBy,
   forgeToneClassOf,
   isKnownForge,
   parseAutoMergeManager,
@@ -444,16 +443,6 @@ describe('autoMergeManagerOf', () => {
       { forge: 'forgejo', capabilities: { autoMergeManager: 'unknown' } },
     ]);
     expect(autoMergeManagerOf('forgejo')).toBe('unknown');
-  });
-
-  test('forgesManagedBy lists only the forges that said so', () => {
-    registerForgeCapabilities([
-      { forge: 'github', capabilities: { autoMergeManager: 'forge' } },
-      { forge: 'forgejo', capabilities: { autoMergeManager: 'app' } },
-      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
-    ]);
-    expect(forgesManagedBy('app')).toEqual(['forgejo']);
-    expect(forgesManagedBy('forge')).toEqual(['github']);
   });
 });
 

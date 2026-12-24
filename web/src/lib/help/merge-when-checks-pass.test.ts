@@ -61,6 +61,12 @@ describe('the Merge when checks pass page', () => {
       expect(flat).toContain(`**${word}**`);
   });
 
+  test('says what the app needs to do a merge itself', () => {
+    const flat = page.replace(/\s+/g, ' ');
+    expect(flat).toContain('Forge Dashboard has to be running');
+    expect(flat).toContain('token needs permission to merge');
+  });
+
   test('says how long a forge-held merge is waited for', () => {
     expect(page.replace(/\s+/g, ' ')).toContain('five minutes');
   });
