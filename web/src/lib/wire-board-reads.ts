@@ -25,6 +25,7 @@ import { setDrafts } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
 import { settleFirstRefresh } from '#lib/first-refresh.svelte.js';
 import { keptSnapshot } from '#lib/kept-snapshot.svelte.js';
+import { releasePackages } from '#lib/release-packages.svelte.js';
 import { checkServiceStatus } from '#lib/service-status.svelte.js';
 
 export type BoardReadsPage = {
@@ -66,7 +67,10 @@ export function wireBoardReads(page: BoardReadsPage) {
       sessionExpired: goToSignIn,
       ...page.connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
-      attachStream: (s) => checkFeed.attach(s as unknown as FeedSource),
+      attachStream: (s) => {
+        checkFeed.attach(s as unknown as FeedSource);
+        releasePackages.follow(s);
+      },
       streamForgotten: (reopen) => checkFeed.onResubscribe(reopen),
     },
   });
