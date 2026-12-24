@@ -22,6 +22,7 @@ const (
 	degradedHiddenPullRequests    = "hidden_pull_requests"
 	degradedIssueSettings         = "issue_settings"
 	degradedIgnoredTitles         = "ignored_title_patterns"
+	degradedMilestones            = "milestones"
 )
 
 // degradedEventWindow is how often one failing part is recorded. Every page

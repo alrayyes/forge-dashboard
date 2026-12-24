@@ -37,12 +37,16 @@ async function open(page: Page, width: number) {
       issues: [],
       openIssueCount: 309,
       firstRefreshDone: true,
-      ...countFields({
-        pullRequests: part(127, 15),
-        issues: { total: 309 },
-        releases: part(22, 3),
-        bots: part(114, 11),
-      }),
+      ...countFields(
+        {
+          pullRequests: part(127, 15),
+          issues: { total: 309 },
+          releases: part(22, 3),
+          bots: part(114, 11),
+        },
+        0,
+        48,
+      ),
       ...branchFields({
         ...branches,
         branches: branches.branches.map((b) => ({
@@ -137,6 +141,13 @@ for (const width of [761, 768, 820, 900, 1024, 1139, 1280, 1439, 1440]) {
     await open(page, width);
 
     await expect(page.locator('.app-nav .milestones-link')).toBeVisible();
+    // It counts the open milestones, like its neighbours (#8441).
+    await expect(
+      page.locator('.app-nav .milestones-link .nav-total'),
+    ).toHaveText('48');
+    await expect(
+      page.locator('.app-nav .milestones-link'),
+    ).toHaveAccessibleName('48, Milestones, 48 total');
     const brand = await box(page, 'header .brand');
     const nav = await box(page, '.app-nav');
     expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
@@ -330,7 +341,14 @@ for (const scheme of ['light', 'dark'] as const) {
 
 // Each counter says what it counts, after its numbers so the link's name still
 // contains the text on screen. https://github.com/alrayyes/forge-dashboard/issues/5869
-const LABELS = ['Branches', 'Pull requests', 'Releases', 'Bots', 'Issues'];
+const LABELS = [
+  'Branches',
+  'Pull requests',
+  'Releases',
+  'Bots',
+  'Issues',
+  'Milestones',
+];
 
 for (const width of [1280, 1440]) {
   test(`at ${width}px every counter has a visible label on one row`, async ({

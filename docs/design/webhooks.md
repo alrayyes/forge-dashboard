@@ -86,33 +86,33 @@ by a _different_ event than the one that shows the pull request existing
 at all, so it's easy to end up with a webhook that reacts to a new pull
 request or a comment but never to that pull request's checks finishing.
 
-| Live update you want                                                                            | GitHub events                                      | Forgejo events                                                                          |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| A pull request opening, closing, or its labels/reviewers changing                               | Pull requests                                      | Pull Request                                                                            |
-| An issue opening or closing                                                                     | Issues                                             | Issue                                                                                   |
-| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: an issue event marks the list stale, and the hourly read catches the rest         |
-| A sub-issue being added to or removed from an issue                                             | Sub-issues                                         | none: Forgejo has no sub-issues                                                         |
-| A blocker being added or removed                                                                | Issue dependencies                                 | none: Forgejo's are not read yet                                                        |
-| A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                     |
-| A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
-| A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
-| **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                         |
-| A repository gaining or losing a star                                                           | Stars                                              | none: waits for the next read                                                           |
-| A repository being forked                                                                       | Forks                                              | Fork                                                                                    |
-| A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                          |
-| A branch being deleted                                                                          | Pushes                                             | Delete                                                                                  |
-| A release being published, edited, or removed                                                   | Releases                                           | Release                                                                                 |
-| A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                             |
-| A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                             |
-| A leaked secret alert opening, closing or being checked                                         | Secret scanning alerts                             | not tracked                                                                             |
-| A vulnerability report arriving or being published                                              | Repository security advisories                     | not tracked                                                                             |
-| A code scanning alert opening, reopening, being fixed or closed                                 | Code scanning alerts                               | not tracked                                                                             |
-| A deploy key or collaborator being added or removed                                             | Deployments, Members (organization)                | none: read hourly                                                                       |
-| A package version being published, updated or deleted                                           | Packages                                           | Package                                                                                 |
-| A deployment finishing, so the Deployed line doesn't wait out its five minutes                  | Deployment statuses                                | not tracked                                                                             |
-| A branch's up-to-date or required-check rule changing                                           | Branch protection rules, Repository rulesets       | not tracked                                                                             |
-| A workflow run held for approval, which has no check run                                        | Workflow runs                                      | not tracked                                                                             |
-| An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                  |
+| Live update you want                                                                            | GitHub events                                      | Forgejo events                                                                             |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A pull request opening, closing, or its labels/reviewers changing                               | Pull requests                                      | Pull Request                                                                               |
+| An issue opening or closing                                                                     | Issues                                             | Issue                                                                                      |
+| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: an issue event marks the list stale; a visit to the page reads a list 90 s old again |
+| A sub-issue being added to or removed from an issue                                             | Sub-issues                                         | none: Forgejo has no sub-issues                                                            |
+| A blocker being added or removed                                                                | Issue dependencies                                 | none: Forgejo's are not read yet                                                           |
+| A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                        |
+| A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment    |
+| A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                                |
+| **CI/build status** — Actions, a third-party check, or a classic commit status, on either forge | Statuses, Check runs                               | none: see below                                                                            |
+| A repository gaining or losing a star                                                           | Stars                                              | none: waits for the next read                                                              |
+| A repository being forked                                                                       | Forks                                              | Fork                                                                                       |
+| A commit landing on a branch: the default branch's status, and a pull request falling behind    | Pushes                                             | its Push event                                                                             |
+| A branch being deleted                                                                          | Pushes                                             | Delete                                                                                     |
+| A release being published, edited, or removed                                                   | Releases                                           | Release                                                                                    |
+| A repository being renamed, archived, or deleted                                                | Repositories                                       | not tracked                                                                                |
+| A dependency advisory opening or closing                                                        | Dependabot alerts                                  | not tracked                                                                                |
+| A leaked secret alert opening, closing or being checked                                         | Secret scanning alerts                             | not tracked                                                                                |
+| A vulnerability report arriving or being published                                              | Repository security advisories                     | not tracked                                                                                |
+| A code scanning alert opening, reopening, being fixed or closed                                 | Code scanning alerts                               | not tracked                                                                                |
+| A deploy key or collaborator being added or removed                                             | Deployments, Members (organization)                | none: read hourly                                                                          |
+| A package version being published, updated or deleted                                           | Packages                                           | Package                                                                                    |
+| A deployment finishing, so the Deployed line doesn't wait out its five minutes                  | Deployment statuses                                | not tracked                                                                                |
+| A branch's up-to-date or required-check rule changing                                           | Branch protection rules, Repository rulesets       | not tracked                                                                                |
+| A workflow run held for approval, which has no check run                                        | Workflow runs                                      | not tracked                                                                                |
+| An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                     |
 
 GitHub splits CI into two separate events because it has two separate CI
 mechanisms with two separate APIs — **Statuses** is the older commit-status API
@@ -146,8 +146,13 @@ an issue in one or taking it out. The milestones list takes a GitHub milestone
 delivery as it arrives and reads nothing for it. An issue event marks that
 repository's list stale on either forge, and the list is read again within a
 minute or two, which moves the counts. A Forgejo milestone edited, closed or
-deleted with no issue activity near it shows at the full read each Forgejo
-repository gets about every hour.
+deleted with no issue activity near it shows on the next visit to the
+Milestones overview once that repository's list was last read 90 seconds ago or
+longer (`ForgejoMilestoneViewMaxAge`, inclusive). The visit reads that list
+again, one request for each such repository, and answers from what it saved.
+Overlapping visits share one read. A repository whose budget is held is not
+read, and the full read about every hour stays as the floor. GitHub's list is
+not read on a visit: its milestone delivery already updates it.
 
 ## Deliveries that fetch nothing
 

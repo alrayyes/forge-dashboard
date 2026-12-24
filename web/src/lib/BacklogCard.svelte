@@ -3,7 +3,7 @@
   import { chartMotion } from "#lib/chart-motion.svelte.js";
   import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ReservedSpace from "#lib/ReservedSpace.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
   import {
     ageText,
@@ -34,7 +34,6 @@
     unfilteredOpen,
     period = $bindable(),
     now,
-    showSkeleton,
     view,
   }: {
     read: "loading" | "ready" | "failed";
@@ -48,7 +47,6 @@
     unfilteredOpen: { createdAt: string }[];
     period: ClosePeriod;
     now: number;
-    showSkeleton: boolean;
     // The page's filters, so a change of them is told from a live update.
     view: string;
   } = $props();
@@ -68,7 +66,19 @@
         return all.opened + all.closed > 0;
       })(),
   );
-  const delta = $derived(deltaText(result.openNow, result.openBefore, period));
+  // What stands in for the figures while there are none, sized like a real
+  // answer so the card keeps its height (#8453).
+  const sample = $derived({
+    ...backlog([], [], period, now, effectiveZone()),
+    openNow: 100,
+    openBefore: 90,
+    typicalAge: 8,
+    opened: 100,
+    closed: 100,
+  });
+  const ready = $derived(read === "ready");
+  const drawn = $derived(ready && !quiet ? result : sample);
+  const delta = $derived(deltaText(drawn.openNow, drawn.openBefore, period));
 
   // The day the figures are about: today until the buttons pick one, and
   // again when the period changes. Pointing at a day, tapping it or moving to
@@ -80,22 +90,22 @@
     void period;
     picked = null;
   });
-  const last = $derived(result.days.length - 1);
+  const last = $derived(drawn.days.length - 1);
   // The chart's rows, which change with the period and at midnight.
   const slots = $derived(result.days.map((d) => d.key).join());
   const chosen = $derived(Math.min(picked ?? last, last));
   const shownAt = $derived(result.days.findIndex((d) => d.key === shown));
   const selected = $derived(shownAt >= 0 ? shownAt : chosen);
-  const day = $derived(result.days[selected]);
+  const day = $derived(drawn.days[selected] ?? drawn.days[last]);
 
-  const lineTop = $derived(axisTop(result.maxOpen));
-  const flowTop = $derived(axisTop(result.maxFlow));
+  const lineTop = $derived(axisTop(drawn.maxOpen));
+  const flowTop = $derived(axisTop(drawn.maxFlow));
   const size = (count: number) => (count / flowTop) * 100;
   // A point sits in the middle of its day's slot.
-  const xOf = (i: number) => ((i + 0.5) / result.days.length) * 100;
+  const xOf = (i: number) => ((i + 0.5) / drawn.days.length) * 100;
   const yOf = (count: number) => 100 - (count / lineTop) * 100;
   const stroke = $derived(
-    result.days
+    drawn.days
       .map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)} ${yOf(d.open)}`)
       .join(" "),
   );
@@ -125,12 +135,296 @@
   // days, where each week would not fit on a phone.
   const labelEvery = $derived(period > 30 ? 28 : 7);
   const labelled = $derived(
-    result.days
+    drawn.days
       .map((d, i) => ({ d, i }))
       .filter(({ i }) => (last - i) % labelEvery === 0),
   );
   const shortDate = (key: string) => dayLabel(key).replace(/^\w+ /, "");
 </script>
+
+{#snippet figures(ghost: boolean)}
+  <dl class="bl-figures">
+    <div>
+      <dt>Open now</dt>
+      <dd>
+        <span class:ph={ghost}>
+          <CountUp
+            value={drawn.openNow}
+            step={ghost ? undefined : motion.text("now")}
+          />
+        </span>
+      </dd>
+      <dd class="bl-delta">
+        {#if delta.arrow}<span aria-hidden="true" class:ph={ghost}>
+            {delta.arrow}
+          </span>{/if}
+        <span class:ph={ghost}>{delta.text}</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Typical age</dt>
+      <dd>
+        <span class:ph={ghost}>
+          <CountUp
+            value={ageText(drawn.typicalAge)}
+            step={ghost ? undefined : motion.text("age")}
+          />
+        </span>
+      </dd>
+      {#if drawn.typicalAge !== null}
+        <dd class="bl-delta"><span class:ph={ghost}>half are older</span></dd>
+      {/if}
+    </div>
+  </dl>
+
+  <!-- The line only repeats what the columns below name and the table
+           says as a table, so it is drawn for the eye alone. -->
+  <p class="bl-title">Open issues</p>
+  {#if ghost}
+    <div class="bl-chart bl-line">
+      <div></div>
+      <div class="skeleton-bar ph-block"></div>
+    </div>
+  {:else}
+    <div class="bl-chart bl-line" id="backlog-line" aria-hidden="true">
+      <div class="bl-axis">
+        {#each [lineTop, 0] as tick (tick)}
+          <span style={`bottom: ${(tick / lineTop) * 100}%`}>{tick}</span>
+        {/each}
+      </div>
+      <div class="bl-plot">
+        {#each [lineTop, 0] as tick (tick)}
+          <div
+            class="bl-grid"
+            style={`bottom: ${(tick / lineTop) * 100}%`}
+          ></div>
+        {/each}
+        <div
+          class="bl-band"
+          style={`left: ${(selected / drawn.days.length) * 100}%; width: ${100 / drawn.days.length}%`}
+        ></div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path class="bl-area" d={area} />
+          <path
+            class="bl-stroke"
+            d={stroke}
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        <span
+          class="bl-dot"
+          style={`left: ${xOf(selected)}%; top: ${yOf(day.open)}%`}
+        ></span>
+      </div>
+    </div>
+  {/if}
+
+  <!-- The keys and totals only repeat what the columns name, so they are
+           hidden; the buttons are not, and a focusable control cannot sit in
+           a hidden block. -->
+  <div class="bl-legend-row">
+    <p class="bl-legend">
+      <span aria-hidden="true"><i class="bl-key opened"></i>Opened</span>
+      <span aria-hidden="true"><i class="bl-key closed"></i>Closed</span>
+      <span class="bl-total">
+        <span class:ph={ghost}>
+          {period} days: {drawn.opened} opened, {drawn.closed} closed
+        </span>
+      </span>
+    </p>
+    {#if ghost}
+      <div class="bl-steps">
+        <span class="bl-step ph"></span>
+        <span class="bl-step ph"></span>
+      </div>
+    {:else}
+      <div class="bl-steps">
+        <button
+          type="button"
+          class="bl-step"
+          aria-label="Previous day"
+          disabled={chosen === 0}
+          onclick={() => (picked = chosen - 1)}
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          class="bl-step"
+          aria-label="Next day"
+          disabled={chosen === last}
+          onclick={() => (picked = chosen + 1)}
+        >
+          ›
+        </button>
+      </div>
+    {/if}
+  </div>
+
+  <!-- The picked or pointed-at day, over its own column. It is always
+           drawn, never only on hover. -->
+  <div class="bl-chart bl-callrow">
+    <div aria-hidden="true"></div>
+    <div class="bl-track">
+      <div
+        class="bl-callout"
+        class:ph={ghost}
+        aria-live={ghost ? undefined : "polite"}
+        style={`left: ${xOf(selected)}%; transform: translateX(-${(selected / Math.max(last, 1)) * 100}%); max-width: calc(100% * (1 - 0.5 / ${drawn.days.length}))`}
+      >
+        <b>{dayLabel(day.key)}</b>
+        <span class="bl-cv">
+          <CountUp
+            value={String(day.open)}
+            step={ghost ? undefined : motion.text("open")}
+          />
+          <small>open</small>
+        </span>
+        <span class="bl-cv">
+          <i class="bl-key opened" aria-hidden="true"></i>
+          <CountUp
+            value={String(day.opened)}
+            step={ghost ? undefined : motion.text("opened")}
+          />
+          <small>opened</small>
+        </span>
+        <span class="bl-cv">
+          <i class="bl-key closed" aria-hidden="true"></i>
+          <CountUp
+            value={String(day.closed)}
+            step={ghost ? undefined : motion.text("closed")}
+          />
+          <small>closed</small>
+        </span>
+      </div>
+      <span
+        class="bl-pointer"
+        aria-hidden="true"
+        style={`left: ${xOf(selected)}%`}
+      ></span>
+    </div>
+  </div>
+
+  <!-- Each day names itself, and the table below says the same as a table
+           (#6203). The axis and dates only repeat what those say. -->
+  {#if ghost}
+    <div class="bl-chart bl-flow">
+      <div></div>
+      <div class="bl-plot">
+        <div class="skeleton-bar ph-block"></div>
+        <div class="bl-dates">
+          {#each labelled as { d, i } (d.key)}
+            <span class="ph" style={`left: ${xOf(i)}%`}>
+              {shortDate(d.key)}
+            </span>
+          {/each}
+        </div>
+      </div>
+    </div>
+  {:else}
+    <div class="bl-chart bl-flow" id="backlog-chart">
+      <div class="bl-axis" aria-hidden="true">
+        {#each [flowTop, 0, flowTop] as tick, i (i)}
+          <span style={`bottom: ${(2 - i) * 50}%`}>{tick}</span>
+        {/each}
+      </div>
+      <div class="bl-plot">
+        {#each [0, 50, 100] as at (at)}
+          <div
+            class="bl-grid"
+            aria-hidden="true"
+            style={`bottom: ${at}%`}
+          ></div>
+        {/each}
+        <div
+          class="bl-bars"
+          role="group"
+          aria-label="Opened and closed per day"
+          data-chart
+          {@attach (bars) => {
+            void slots;
+            // Later, since a focused column that goes with the card reports
+            // its focus lost while Svelte is tearing the card down.
+            return chartHover(
+              bars,
+              (row) => {
+                const day = row?.dataset.day ?? null;
+                queueMicrotask(() => (shown = day));
+              },
+              // The line is the same days in the same slots.
+              bars
+                .closest<HTMLElement>("#backlog")
+                ?.querySelector<HTMLElement>("#backlog-line .bl-plot"),
+            );
+          }}
+        >
+          {#each drawn.days as d, i (d.key)}
+            <div
+              class="bl-col"
+              class:selected={i === selected}
+              data-chart-row
+              role="group"
+              aria-label={`${dayLabel(d.key)}: ${d.open} open, ${d.opened} opened, ${d.closed} closed`}
+              data-day={d.key}
+              data-opened={d.opened}
+              data-closed={d.closed}
+            >
+              <div class="bl-half up">
+                {#if d.opened > 0}
+                  <div
+                    class="bl-bar opened"
+                    data-chart-bar
+                    style={`height: ${motion.bar(`${d.key}:opened`, size(d.opened))}%`}
+                  ></div>
+                {/if}
+              </div>
+              <div class="bl-half down">
+                {#if d.closed > 0}
+                  <div
+                    class="bl-bar closed"
+                    data-chart-bar
+                    style={`height: ${motion.bar(`${d.key}:closed`, size(d.closed))}%`}
+                  ></div>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+        <div class="bl-dates" aria-hidden="true">
+          {#each labelled as { d, i } (d.key)}
+            <span style={`left: ${xOf(i)}%`}>{shortDate(d.key)}</span>
+          {/each}
+        </div>
+      </div>
+    </div>
+
+    <div class="sr-only">
+      <table id="backlog-table">
+        <caption class="sr-only">
+          Issues open, opened and closed per day
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Open</th>
+            <th scope="col">Opened</th>
+            <th scope="col">Closed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each drawn.days as d (d.key)}
+            <tr>
+              <td>{dayLabel(d.key)}</td>
+              <td class="num">{d.open}</td>
+              <td class="num">{d.opened}</td>
+              <td class="num">{d.closed}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+{/snippet}
 
 <div
   class="card half bl"
@@ -139,27 +433,27 @@
 >
   <div class="bl-head">
     <h2>Backlog</h2>
-    {#if read === "ready"}
-      <div class="filter-pills" role="group" aria-label="Period for backlog">
-        {#each CLOSE_PERIODS as days (days)}
-          <FilterPill pressed={period === days} onclick={() => (period = days)}>
-            {days} days
-          </FilterPill>
-        {/each}
-      </div>
-    {/if}
+    <!-- Drawn in every state, so the header keeps its height (#8453). -->
+    <div
+      class="filter-pills"
+      class:unready={!ready}
+      role="group"
+      aria-label="Period for backlog"
+    >
+      {#each CLOSE_PERIODS as days (days)}
+        <FilterPill pressed={period === days} onclick={() => (period = days)}>
+          {days} days
+        </FilterPill>
+      {/each}
+    </div>
   </div>
 
-  {#if read === "loading"}
-    <p class="hint">
-      How many issues are open, and what opened and closed each day.
-    </p>
-    {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-  {:else if read === "failed"}
-    <p class="hint">
-      How many issues are open, and what opened and closed each day.
-    </p>
-    <p class="empty-state">Data unavailable</p>
+  {#if !ready}
+    <p class="hint">{backlogHint(period)}</p>
+    <ReservedSpace loading={read === "loading"}>
+      {#snippet message()}<p class="empty-state">Data unavailable</p>{/snippet}
+      {@render figures(true)}
+    </ReservedSpace>
   {:else}
     <p class="hint">{backlogHint(period)}</p>
     <p class="bl-filling" role="status">
@@ -169,248 +463,20 @@
     </p>
 
     {#if quiet}
-      {#if !filling}
-        <p class="empty-state">
-          {narrowed
-            ? `No issues opened or closed in the last ${period} days match your filters.`
-            : `No issues opened or closed in the last ${period} days.`}
-        </p>
-      {/if}
-    {:else}
-      <dl class="bl-figures">
-        <div>
-          <dt>Open now</dt>
-          <dd><CountUp value={result.openNow} step={motion.text("now")} /></dd>
-          <dd class="bl-delta">
-            {#if delta.arrow}<span aria-hidden="true">{delta.arrow}</span>{/if}
-            {delta.text}
-          </dd>
-        </div>
-        <div>
-          <dt>Typical age</dt>
-          <dd>
-            <CountUp
-              value={ageText(result.typicalAge)}
-              step={motion.text("age")}
-            />
-          </dd>
-          {#if result.typicalAge !== null}
-            <dd class="bl-delta">half are older</dd>
+      <ReservedSpace loading={false}>
+        {#snippet message()}
+          {#if !filling}
+            <p class="empty-state">
+              {narrowed
+                ? `No issues opened or closed in the last ${period} days match your filters.`
+                : `No issues opened or closed in the last ${period} days.`}
+            </p>
           {/if}
-        </div>
-      </dl>
-
-      <!-- The line only repeats what the columns below name and the table
-           says as a table, so it is drawn for the eye alone. -->
-      <p class="bl-title">Open issues</p>
-      <div class="bl-chart" id="backlog-line" aria-hidden="true">
-        <div class="bl-axis">
-          {#each [lineTop, 0] as tick (tick)}
-            <span style={`bottom: ${(tick / lineTop) * 100}%`}>{tick}</span>
-          {/each}
-        </div>
-        <div class="bl-plot">
-          {#each [lineTop, 0] as tick (tick)}
-            <div
-              class="bl-grid"
-              style={`bottom: ${(tick / lineTop) * 100}%`}
-            ></div>
-          {/each}
-          <div
-            class="bl-band"
-            style={`left: ${(selected / result.days.length) * 100}%; width: ${100 / result.days.length}%`}
-          ></div>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path class="bl-area" d={area} />
-            <path
-              class="bl-stroke"
-              d={stroke}
-              vector-effect="non-scaling-stroke"
-            />
-          </svg>
-          <span
-            class="bl-dot"
-            style={`left: ${xOf(selected)}%; top: ${yOf(day.open)}%`}
-          ></span>
-        </div>
-      </div>
-
-      <!-- The keys and totals only repeat what the columns name, so they are
-           hidden; the buttons are not, and a focusable control cannot sit in
-           a hidden block. -->
-      <div class="bl-legend-row">
-        <p class="bl-legend">
-          <span aria-hidden="true"><i class="bl-key opened"></i>Opened</span>
-          <span aria-hidden="true"><i class="bl-key closed"></i>Closed</span>
-          <span class="bl-total">
-            {period} days: {result.opened} opened, {result.closed} closed
-          </span>
-        </p>
-        <div class="bl-steps">
-          <button
-            type="button"
-            class="bl-step"
-            aria-label="Previous day"
-            disabled={chosen === 0}
-            onclick={() => (picked = chosen - 1)}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            class="bl-step"
-            aria-label="Next day"
-            disabled={chosen === last}
-            onclick={() => (picked = chosen + 1)}
-          >
-            ›
-          </button>
-        </div>
-      </div>
-
-      <!-- The picked or pointed-at day, over its own column. It is always
-           drawn, never only on hover. -->
-      <div class="bl-chart bl-callrow">
-        <div aria-hidden="true"></div>
-        <div class="bl-track">
-          <div
-            class="bl-callout"
-            aria-live="polite"
-            style={`left: ${xOf(selected)}%; transform: translateX(-${(selected / Math.max(last, 1)) * 100}%); max-width: calc(100% * (1 - 0.5 / ${result.days.length}))`}
-          >
-            <b>{dayLabel(day.key)}</b>
-            <span class="bl-cv">
-              <CountUp value={String(day.open)} step={motion.text("open")} />
-              <small>open</small>
-            </span>
-            <span class="bl-cv">
-              <i class="bl-key opened" aria-hidden="true"></i>
-              <CountUp
-                value={String(day.opened)}
-                step={motion.text("opened")}
-              />
-              <small>opened</small>
-            </span>
-            <span class="bl-cv">
-              <i class="bl-key closed" aria-hidden="true"></i>
-              <CountUp
-                value={String(day.closed)}
-                step={motion.text("closed")}
-              />
-              <small>closed</small>
-            </span>
-          </div>
-          <span
-            class="bl-pointer"
-            aria-hidden="true"
-            style={`left: ${xOf(selected)}%`}
-          ></span>
-        </div>
-      </div>
-
-      <!-- Each day names itself, and the table below says the same as a table
-           (#6203). The axis and dates only repeat what those say. -->
-      <div class="bl-chart" id="backlog-chart">
-        <div class="bl-axis" aria-hidden="true">
-          {#each [flowTop, 0, flowTop] as tick, i (i)}
-            <span style={`bottom: ${(2 - i) * 50}%`}>{tick}</span>
-          {/each}
-        </div>
-        <div class="bl-plot">
-          {#each [0, 50, 100] as at (at)}
-            <div
-              class="bl-grid"
-              aria-hidden="true"
-              style={`bottom: ${at}%`}
-            ></div>
-          {/each}
-          <div
-            class="bl-bars"
-            role="group"
-            aria-label="Opened and closed per day"
-            data-chart
-            {@attach (bars) => {
-              void slots;
-              // Later, since a focused column that goes with the card reports
-              // its focus lost while Svelte is tearing the card down.
-              return chartHover(
-                bars,
-                (row) => {
-                  const day = row?.dataset.day ?? null;
-                  queueMicrotask(() => (shown = day));
-                },
-                // The line is the same days in the same slots.
-                bars
-                  .closest<HTMLElement>("#backlog")
-                  ?.querySelector<HTMLElement>("#backlog-line .bl-plot"),
-              );
-            }}
-          >
-            {#each result.days as d, i (d.key)}
-              <div
-                class="bl-col"
-                class:selected={i === selected}
-                data-chart-row
-                role="group"
-                aria-label={`${dayLabel(d.key)}: ${d.open} open, ${d.opened} opened, ${d.closed} closed`}
-                data-day={d.key}
-                data-opened={d.opened}
-                data-closed={d.closed}
-              >
-                <div class="bl-half up">
-                  {#if d.opened > 0}
-                    <div
-                      class="bl-bar opened"
-                      data-chart-bar
-                      style={`height: ${motion.bar(`${d.key}:opened`, size(d.opened))}%`}
-                    ></div>
-                  {/if}
-                </div>
-                <div class="bl-half down">
-                  {#if d.closed > 0}
-                    <div
-                      class="bl-bar closed"
-                      data-chart-bar
-                      style={`height: ${motion.bar(`${d.key}:closed`, size(d.closed))}%`}
-                    ></div>
-                  {/if}
-                </div>
-              </div>
-            {/each}
-          </div>
-          <div class="bl-dates" aria-hidden="true">
-            {#each labelled as { d, i } (d.key)}
-              <span style={`left: ${xOf(i)}%`}>{shortDate(d.key)}</span>
-            {/each}
-          </div>
-        </div>
-      </div>
-
-      <div class="sr-only">
-        <table id="backlog-table">
-          <caption class="sr-only">
-            Issues open, opened and closed per day
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Open</th>
-              <th scope="col">Opened</th>
-              <th scope="col">Closed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each result.days as d (d.key)}
-              <tr>
-                <td>{dayLabel(d.key)}</td>
-                <td class="num">{d.open}</td>
-                <td class="num">{d.opened}</td>
-                <td class="num">{d.closed}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+        {/snippet}
+        {@render figures(true)}
+      </ReservedSpace>
+    {:else}
+      {@render figures(false)}
     {/if}
   {/if}
 </div>
@@ -426,6 +492,9 @@
   }
   .bl-head h2 {
     margin: 0;
+  }
+  .unready {
+    visibility: hidden;
   }
   .bl-filling {
     margin: -8px 0 12px;
@@ -503,11 +572,11 @@
     grid-template-columns: 28px minmax(0, 1fr);
     box-sizing: border-box;
   }
-  #backlog-line {
+  .bl-line {
     height: 110px;
     margin-bottom: 12px;
   }
-  #backlog-chart {
+  .bl-flow {
     height: 150px;
     padding-bottom: 20px;
   }

@@ -3,7 +3,7 @@
   import { chartMotion } from "#lib/chart-motion.svelte.js";
   import CountUp from "#lib/CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ReservedSpace from "#lib/ReservedSpace.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
   import {
     CLOSE_PERIODS,
@@ -28,7 +28,6 @@
     unfiltered,
     period = $bindable(),
     now,
-    showSkeleton,
     view,
   }: {
     // Whether the closed issues have been read, or the read failed.
@@ -43,7 +42,6 @@
     unfiltered: ClosedIssue[];
     period: ClosePeriod;
     now: number;
-    showSkeleton: boolean;
     // The page's filters, so a change of them is told from a live update.
     view: string;
   } = $props();
@@ -55,6 +53,16 @@
     result.total === 0 &&
       timeToClose(unfiltered, period, now, effectiveZone()).total > 0,
   );
+
+  // What stands in for the figures while there are none, sized like a real
+  // answer so the card keeps its height (#8453).
+  const sample = $derived({
+    ...timeToClose([], period, now, effectiveZone()),
+    median: 3 * 86_400_000,
+    p85: 12 * 86_400_000,
+    total: 100,
+  });
+  const ready = $derived(read === "ready");
 
   const size = (count: number) =>
     result.maxCount > 0 ? (count / result.maxCount) * 100 : 0;
@@ -78,6 +86,35 @@
   }));
 </script>
 
+{#snippet ghost()}
+  <dl class="ttc-figures">
+    <div>
+      <dt>Half closed within</dt>
+      <dd><span class="ph">{formatSpan(sample.median)}</span></dd>
+    </div>
+    <div>
+      <dt>85% closed within</dt>
+      <dd><span class="ph">{formatSpan(sample.p85)}</span></dd>
+    </div>
+    <div>
+      <dt>Closed</dt>
+      <dd><span class="ph">{sample.total}</span></dd>
+    </div>
+  </dl>
+  <div class="age-bars" data-chart>
+    {#each sample.rows as row (row.key)}
+      <div class="age-bar-row ttc-row" data-chart-row>
+        <span class="age-bar-label">{row.label}</span>
+        <div class="age-bar-track">
+          <div class="skeleton-bar ph-block"></div>
+        </div>
+        <span class="age-count"><span class="ph">0</span></span>
+        <span class="ttc-share"><span class="ph">0%</span></span>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 <div
   class="card half ttc"
   id="time-to-close"
@@ -85,23 +122,27 @@
 >
   <div class="ttc-head">
     <h2>Time to close</h2>
-    {#if read === "ready"}
-      <div class="filter-pills" role="group" aria-label="Period">
-        {#each CLOSE_PERIODS as days (days)}
-          <FilterPill pressed={period === days} onclick={() => (period = days)}>
-            {days} days
-          </FilterPill>
-        {/each}
-      </div>
-    {/if}
+    <!-- Drawn in every state, so the header keeps its height (#8453). -->
+    <div
+      class="filter-pills"
+      class:unready={!ready}
+      role="group"
+      aria-label="Period"
+    >
+      {#each CLOSE_PERIODS as days (days)}
+        <FilterPill pressed={period === days} onclick={() => (period = days)}>
+          {days} days
+        </FilterPill>
+      {/each}
+    </div>
   </div>
 
-  {#if read === "loading"}
-    <p class="hint">How long issues closed lately had been open.</p>
-    {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-  {:else if read === "failed"}
-    <p class="hint">How long issues closed lately had been open.</p>
-    <p class="empty-state">Data unavailable</p>
+  {#if !ready}
+    <p class="hint">{closeHint(period, false)}</p>
+    <ReservedSpace loading={read === "loading"}>
+      {#snippet message()}<p class="empty-state">Data unavailable</p>{/snippet}
+      {@render ghost()}
+    </ReservedSpace>
   {:else}
     <p class="hint">{closeHint(period, result.reasonUnknown)}</p>
     <!-- Always here, so a screen reader hears it arrive and go. -->
@@ -112,13 +153,18 @@
     </p>
 
     {#if result.total === 0}
-      {#if !filling}
-        <p class="empty-state">
-          {narrowed
-            ? `No issues closed in the last ${period} days match your filters.`
-            : `No issues closed in the last ${period} days.`}
-        </p>
-      {/if}
+      <ReservedSpace loading={false}>
+        {#snippet message()}
+          {#if !filling}
+            <p class="empty-state">
+              {narrowed
+                ? `No issues closed in the last ${period} days match your filters.`
+                : `No issues closed in the last ${period} days.`}
+            </p>
+          {/if}
+        {/snippet}
+        {@render ghost()}
+      </ReservedSpace>
     {:else}
       <dl class="ttc-figures">
         <div>
@@ -231,6 +277,9 @@
   }
   .ttc-head h2 {
     margin: 0;
+  }
+  .unready {
+    visibility: hidden;
   }
   .ttc-filling {
     margin: -8px 0 12px;

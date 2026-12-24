@@ -7,8 +7,13 @@
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ReservedSpace from "#lib/ReservedSpace.svelte";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
-  import { firstRefreshLoading, readPhase } from "#lib/first-refresh.js";
+  import {
+    FIRST_REFRESH_SHOW_DELAY_MS,
+    firstRefreshLoading,
+    readPhase,
+  } from "#lib/first-refresh.js";
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
@@ -51,6 +56,7 @@
   import {
     bucketAges,
     type ChartScope,
+    AGE_BUCKETS,
     CI_STATES,
     ciBarOf,
     type Counted,
@@ -287,6 +293,18 @@
     if (dashboardRead.state === "pending") return;
     void dashboardRead.data?.generatedAt;
     untrack(loadClosedIssues);
+  });
+  // The dashboard's status line is done by the time this read runs, so it says
+  // its own, and only for a wait long enough to notice (#8453).
+  let closedWaited = $state(false);
+  $effect(() => {
+    closedWaited = false;
+    if (awaiting || closedRead.state !== "loading") return;
+    const timer = setTimeout(
+      () => (closedWaited = true),
+      FIRST_REFRESH_SHOW_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
   });
   const closedItems = $derived(
     closedRead.items.filter((item) =>
@@ -629,6 +647,26 @@
   {/if}
 {/snippet}
 
+<!-- The shape of a bar chart, to hold its place (#8453). -->
+{#snippet barsGhost(
+  rows: readonly { key: string; label: string }[],
+  kind: "ci" | "age",
+)}
+  <div class={`${kind}-bars`} data-chart>
+    {#each rows as row (row.key)}
+      <div class={`${kind}-bar-row`} data-chart-row>
+        <span class={`${kind}-bar-label`}>{row.label}</span>
+        <div class={`${kind}-bar-track`}>
+          <div class="skeleton-bar ph-block"></div>
+        </div>
+        <span class={`${kind}-count`}>
+          <span class="ph">0</span>
+        </span>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 <svelte:head>
   <title>Insights — Forge Board</title>
   <meta
@@ -799,6 +837,12 @@
       --count-left: auto;
     }
     .ci-count {
+      /* As tall as a count's link, linked or not, so the chart's height does
+         not depend on its counts and can be held while loading (#8453). */
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 24px;
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-size: 0.78125rem;
       color: var(--ink);
@@ -812,6 +856,9 @@
       }
       .ci-bar-row {
         grid-template-columns: 88px 1fr 44px;
+      }
+      .ci-count {
+        min-height: 44px;
       }
     }
 
@@ -996,6 +1043,10 @@
   </div>
   <ReadFailureAlert />
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
+  <!-- Always here, so a screen reader hears it arrive (#8453). -->
+  <p class="sr-only" role="status" data-testid="closed-status">
+    {closedWaited ? "Loading closed issues…" : ""}
+  </p>
 
   <div
     class="filter-bar"
@@ -1121,12 +1172,17 @@
       out by state.
     </p>
 
-    {#if awaiting}
-      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    {:else if readFailedEmpty}
-      <p class="empty-state">Data unavailable</p>
-    {:else if prItems.length === 0}
-      <p class="empty-state" id="ci-status-empty">{noPulls}</p>
+    {#if awaiting || readFailedEmpty || prItems.length === 0}
+      <ReservedSpace loading={awaiting}>
+        {#snippet message()}
+          {#if readFailedEmpty}
+            <p class="empty-state">Data unavailable</p>
+          {:else}
+            <p class="empty-state" id="ci-status-empty">{noPulls}</p>
+          {/if}
+        {/snippet}
+        {@render barsGhost(CI_STATES, "ci")}
+      </ReservedSpace>
     {:else}
       <!-- Each row names itself with its share; the table below says the same
            as a table (#6203). The links stay readable and reachable. -->
@@ -1219,12 +1275,17 @@
       stands out here instead of just in its own row's timestamp.
     </p>
 
-    {#if awaiting}
-      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    {:else if readFailedEmpty}
-      <p class="empty-state">Data unavailable</p>
-    {:else if prItems.length === 0}
-      <p class="empty-state" id="pr-age-empty">{noPulls}</p>
+    {#if awaiting || readFailedEmpty || prItems.length === 0}
+      <ReservedSpace loading={awaiting}>
+        {#snippet message()}
+          {#if readFailedEmpty}
+            <p class="empty-state">Data unavailable</p>
+          {:else}
+            <p class="empty-state" id="pr-age-empty">{noPulls}</p>
+          {/if}
+        {/snippet}
+        {@render barsGhost(AGE_BUCKETS, "age")}
+      </ReservedSpace>
     {:else}
       <AgeChart
         id="pr-age"
@@ -1241,12 +1302,17 @@
     <h2>Issue age</h2>
     <p class="hint">Same idea as pull request age, for open issues.</p>
 
-    {#if awaiting}
-      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    {:else if readFailedEmpty}
-      <p class="empty-state">Data unavailable</p>
-    {:else if issueItems.length === 0}
-      <p class="empty-state" id="issue-age-empty">{noIssues}</p>
+    {#if awaiting || readFailedEmpty || issueItems.length === 0}
+      <ReservedSpace loading={awaiting}>
+        {#snippet message()}
+          {#if readFailedEmpty}
+            <p class="empty-state">Data unavailable</p>
+          {:else}
+            <p class="empty-state" id="issue-age-empty">{noIssues}</p>
+          {/if}
+        {/snippet}
+        {@render barsGhost(AGE_BUCKETS, "age")}
+      </ReservedSpace>
     {:else}
       <AgeChart
         id="issue-age"
@@ -1267,7 +1333,6 @@
     unfiltered={closedRead.items}
     bind:period={closePeriod}
     {now}
-    {showSkeleton}
     {view}
   />
 
@@ -1281,17 +1346,17 @@
     unfilteredOpen={lastSnapshot.issues}
     bind:period={closePeriod}
     {now}
-    {showSkeleton}
     {view}
   />
 
-  <div class="card half">
+  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
     <h2>API rate limits</h2>
     <p class="hint">
       How much of each forge's API budget is left before a refresh starts
       failing. Not every forge reports one.
     </p>
 
+    {#if showSkeleton}<ListSkeleton rows={3} />{/if}
     <!-- Each reported budget is a row; the list is one tab stop (#7422). The
          attachment reads the budgets so a row that appears or goes is picked up. -->
     <div
