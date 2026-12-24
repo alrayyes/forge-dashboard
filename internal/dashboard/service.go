@@ -57,6 +57,10 @@ type Service struct {
 	// SetClosedIssues is called, and closedIssuesInterval how often.
 	closedIssues         *ClosedIssues
 	closedIssuesInterval time.Duration
+
+	// closedPulls is the same for pull requests, set by SetClosedPullRequests.
+	closedPulls         *ClosedPullRequests
+	closedPullsInterval time.Duration
 	// releases is the store the backfill below fills, nil until SetReleases
 	// is called, and releasesInterval how often.
 	releases         ReleaseStore
@@ -399,6 +403,13 @@ func (s *Service) SetClosedIssues(ledger *ClosedIssues, interval time.Duration) 
 	s.closedIssues, s.closedIssuesInterval = ledger, interval
 }
 
+// SetClosedPullRequests is SetClosedIssues for pull requests.
+func (s *Service) SetClosedPullRequests(ledger *ClosedPullRequests, interval time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closedPulls, s.closedPullsInterval = ledger, interval
+}
+
 // SetReleases makes every Aggregator this Service builds from now on read the
 // releases of each repository into store, once, checking every interval for
 // one not read yet. A nil store or a zero interval leaves the read off. Call
@@ -691,6 +702,9 @@ func (s *Service) startPollsLocked(runCtx context.Context, agg *Aggregator) {
 	}
 	if s.closedIssues != nil && s.closedIssuesInterval > 0 {
 		agg.work.run(func() { agg.RunClosedIssues(runCtx, s.closedIssues, s.closedIssuesInterval) })
+	}
+	if s.closedPulls != nil && s.closedPullsInterval > 0 {
+		agg.work.run(func() { agg.RunClosedPullRequests(runCtx, s.closedPulls, s.closedPullsInterval) })
 	}
 	if s.releases != nil && s.releasesInterval > 0 {
 		agg.work.run(func() { agg.RunReleaseBackfill(runCtx, s.releases, s.releasesInterval) })

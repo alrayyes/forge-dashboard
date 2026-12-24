@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/pulldelivery"
 )
 
 type webhookRelease struct {
@@ -165,7 +166,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	// Access events are told apart by their body keys: the signature covers
 	// the body, not the X-GitHub-Event header, so the header can't be trusted.
 	case p.addAccess(&c), p.addPackage(&c), p.addMilestone(&c):
-	case p.addItem(&c):
+	case p.addItem(&c, body):
 	case p.addRepositoryChange(&c, body), p.addCounts(&c):
 	default:
 		return dashboard.RepoChange{}, false
@@ -411,7 +412,7 @@ var issueActions = []string{
 // closed pull request is reported merged unless the body says it was not, since
 // a merge moves more rows than a close. A deleted or transferred issue leaves
 // the repository as a closed one does.
-func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
+func (p *webhookBody) addItem(c *dashboard.RepoChange, body []byte) bool {
 	if p.Comment != nil || p.Review != nil || p.Thread != nil {
 		return p.addConversation(c)
 	}
@@ -441,6 +442,9 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange) bool {
 	c.MilestonesStale = p.Issue != nil && p.PullRequest == nil && slices.Contains(milestoneCountActions, p.Action)
 	p.addStates(c, number, s)
 	p.carryItem(c)
+	if p.PullRequest != nil && p.Action == "closed" {
+		c.ClosedPullRequest = pulldelivery.Closed(c.Forge, c.Repo, body)
+	}
 
 	return true
 }

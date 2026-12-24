@@ -39,6 +39,9 @@ type Deps struct {
 	// ClosedIssues is the issues closed in the last 90 days, which the polls
 	// fill (#7419). Nil serves an empty list.
 	ClosedIssues *dashboard.ClosedIssues
+	// ClosedPullRequests is the same for pull requests, which webhook
+	// deliveries feed too.
+	ClosedPullRequests *dashboard.ClosedPullRequests
 
 	// RunnerWatch remembers which runners the last reads saw offline. Nil gets
 	// a fresh one when the mux is built.
@@ -489,6 +492,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/issues/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueReopen(deps))))
 	mux.Handle("POST /api/v1/issues/comment", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueComment(deps))))
 	mux.Handle("GET /api/v1/issues/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedIssues(deps))))
+	mux.Handle("GET /api/v1/pull-requests/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedPullRequests(deps))))
 	mux.Handle("POST /api/v1/references/states", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReferenceStates(deps))))
 	mux.Handle("GET /api/v1/issues/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleIssueDetails(deps))))
 
@@ -496,8 +500,8 @@ func NewMux(deps Deps) http.Handler {
 	// is the webhook token saved in the settings, and the request's own HMAC signature is what
 	// proves it actually came from their forge. See internal/api/webhooks.go.
 	warmUp := func(ctx context.Context) { warmUpAggregator(ctx, deps) }
-	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents))
-	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents))
+	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests))
+	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests))
 
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {

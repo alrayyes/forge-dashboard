@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,10 @@ type closedKey struct {
 	forge  Forge
 	repo   string
 	number int
+}
+
+func compareClosedKeys(a, b closedKey) int {
+	return cmp.Or(cmp.Compare(a.forge, b.forge), cmp.Compare(a.repo, b.repo), cmp.Compare(a.number, b.number))
 }
 
 // closedItem is what a ledger of closed things needs to know about one.
@@ -222,7 +227,11 @@ func (c *closedLedger[T]) List(now time.Time) []T {
 	for _, item := range c.items {
 		out = append(out, item)
 	}
-	slices.SortFunc(out, func(a, b T) int { return b.closedTime().Compare(a.closedTime()) })
+	// The tiebreak keeps the order, and so the reply's ETag, the same from one
+	// request to the next.
+	slices.SortFunc(out, func(a, b T) int {
+		return cmp.Or(b.closedTime().Compare(a.closedTime()), compareClosedKeys(a.key(), b.key()))
+	})
 
 	return out
 }

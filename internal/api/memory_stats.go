@@ -49,6 +49,7 @@ func memorySources(deps Deps) *memstats.Registry {
 		reg.Add(deps.Service)
 	}
 	reg.Add(deps.ClosedIssues)
+	reg.Add(deps.ClosedPullRequests)
 	reg.Add(deps.APIStats)
 	if src, ok := deps.ServerEvents.(memstats.Source); ok {
 		reg.Add(src)
