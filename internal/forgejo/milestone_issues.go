@@ -61,8 +61,12 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 	if read.OpenCount, read.ClosedCount, err = c.stateCounts(ctx, owner, name, filter, state, listed.total); err != nil {
 		return dashboard.MilestoneIssuesRead{}, err
 	}
+	dependencyBudget := dependencyReadBudget
 	for _, i := range issues {
 		item := milestoneItem(i, fullName, toMilestone(milestone, ""))
+		if item.State == dashboard.IssueStateOpen {
+			item.BlockedBy = c.issueBlockedBy(ctx, owner, name, i.Index, i.Updated, &dependencyBudget)
+		}
 		item.Milestone.OpenCount, item.Milestone.ClosedCount, item.Milestone.URL = read.OpenCount, read.ClosedCount, moreURL
 		read.Items = append(read.Items, item)
 	}
