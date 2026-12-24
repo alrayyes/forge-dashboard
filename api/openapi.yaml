@@ -503,8 +503,9 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't add another. The error's `code` is `passkey_required`:
+            sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -562,8 +563,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't add another. The error's `code` is `passkey_required`:
+            sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -7832,7 +7834,8 @@ components:
           description: |
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
-            which can't add a passkey or disconnect a forge.
+            which can't disconnect a forge, or add a passkey while one is
+            registered.
             `stream_unknown` means the stream a watch named is gone, as after
             a restart: open a new stream and watch again.
             `installation_permission` is a read a GitHub App installation
@@ -8155,9 +8158,9 @@ components:
           x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
-            forge account and can't add a passkey or disconnect a forge. A
-            request with a personal API token and no cookie reports `passkey`,
-            since a token can do both.
+            forge account and can't disconnect a forge, or add a passkey while one
+            is registered. A request with a personal API token and no cookie
+            reports `passkey`, since a token can do both.
 
     SettingsResponse:
       type: object

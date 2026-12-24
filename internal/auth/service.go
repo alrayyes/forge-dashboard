@@ -155,7 +155,8 @@ func (s *Service) BeginAddCredential(ctx context.Context, u *User) (*protocol.Cr
 // FinishAddCredential completes a ceremony BeginAddCredential started,
 // attaching a new passkey labeled label to u's account. label is
 // required — #355's whole point is that a nickname is prompted for at
-// registration time, not derived from the authenticator.
+// registration time, not derived from the authenticator. A context marked
+// OnlyFirstPasskey gets ErrPasskeyRegistered once another passkey exists.
 func (s *Service) FinishAddCredential(ctx context.Context, u *User, label string, r *http.Request) (*Credential, error) {
 	session, err := s.store.LoadCeremony(ctx, u.Username, kindRegister)
 	if err != nil {
@@ -167,7 +168,12 @@ func (s *Service) FinishAddCredential(ctx context.Context, u *User, label string
 	if err != nil {
 		return nil, fmt.Errorf("auth: finish add credential: %w", err)
 	}
-	if err := s.store.AddCredential(ctx, *cred); err != nil {
+	if OnlyFirstPasskey(ctx) {
+		err = s.store.AddOnlyPasskey(ctx, u.ID, *cred)
+	} else {
+		err = s.store.AddCredential(ctx, *cred)
+	}
+	if err != nil {
 		return nil, err
 	}
 	createdAt := time.Now().UTC()
@@ -264,7 +270,8 @@ func (s *Service) CreateSession(ctx context.Context) (token string, err error) {
 }
 
 // CreateForgeSession issues a session token for a sign-in through a connected
-// forge account. It can't add a passkey or disconnect a forge (RequirePasskeySession).
+// forge account. It can't disconnect a forge (RequirePasskeySession), or add a passkey while one
+// is registered (RequirePasskeySessionToAdd).
 func (s *Service) CreateForgeSession(ctx context.Context) (token string, err error) {
 	return s.store.CreateSessionOfKind(ctx, SessionTTL, SessionForge)
 }

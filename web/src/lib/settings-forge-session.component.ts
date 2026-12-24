@@ -32,8 +32,10 @@ async function open(
   width: number,
   saved = false,
   hash = '#integrations',
+  passkeys?: unknown[],
 ) {
   const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
+  if (passkeys) answers.set('/api/v1/auth/credentials', passkeys);
   sessionState.kind = kind;
   if (saved)
     answers.set('/api/v1/settings', {
@@ -59,6 +61,7 @@ async function open(
     firstRefreshDone: true,
   } as never);
   await render(Settings);
+  if (passkeys?.length === 0) return;
   await expect
     .poll(() => document.getElementById('passkey-list')?.textContent)
     .toContain('Initial passkey');
@@ -83,6 +86,20 @@ for (const width of [390, 768, 1280]) {
       add.getAttribute('aria-describedby') ?? 'none',
     );
     expect(reason?.textContent).toContain(LOCKED);
+    const { violations } = await axe.run(document.body, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test(`a forge session with no passkey may add one at ${width}px`, async () => {
+    await open('forge', width, false, '#integrations', []);
+    const add = document.querySelector(
+      '#passkey-form button[type="submit"]',
+    ) as HTMLButtonElement;
+    await expect.poll(() => add.getAttribute('aria-disabled')).toBeNull();
+    expect(add.getAttribute('aria-describedby')).toBeNull();
+    expect(document.getElementById('passkey-add-locked')).toBeNull();
     const { violations } = await axe.run(document.body, {
       rules: { region: { enabled: false } },
     });

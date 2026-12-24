@@ -148,3 +148,28 @@ func TestStore_Owner_PrefersTheClaimedRowOverAnOlderAbandonedOne(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, owner.ID, got.ID)
 }
+
+func TestStore_AddOnlyPasskey_SavesItWhenThereIsNone(t *testing.T) {
+	t.Parallel()
+	store, _, owner := passkeylessOwner(t)
+
+	require.NoError(t, store.AddOnlyPasskey(t.Context(), owner.ID, testCredential("new")))
+
+	got, err := store.Owner(t.Context())
+	require.NoError(t, err)
+	require.Len(t, got.Credentials, 1)
+	assert.Equal(t, []byte("new"), got.Credentials[0].ID)
+}
+
+func TestStore_AddOnlyPasskey_RefusesASecondOne(t *testing.T) {
+	t.Parallel()
+	store, _, owner := passkeylessOwner(t)
+	require.NoError(t, store.AddOnlyPasskey(t.Context(), owner.ID, testCredential("new")))
+
+	err := store.AddOnlyPasskey(t.Context(), owner.ID, testCredential("second"))
+
+	require.ErrorIs(t, err, auth.ErrPasskeyRegistered)
+	got, err := store.Owner(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, got.Credentials, 1)
+}

@@ -85,6 +85,11 @@ func handleCredentialsAddFinish(deps Deps) http.HandlerFunc {
 		}
 
 		cred, err := deps.AuthService.FinishAddCredential(r.Context(), u, label, r)
+		if errors.Is(err, auth.ErrPasskeyRegistered) {
+			auth.WritePasskeyRequired(w)
+
+			return
+		}
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, errorBody("passkey registration failed"))
 

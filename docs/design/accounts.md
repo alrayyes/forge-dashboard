@@ -670,10 +670,13 @@ A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either.
+permanent nor cut you off. Sign in with a passkey to do either. The one
+exception: while no passkey is registered, a forge session may add one, since
+the owner could otherwise never have a passkey again. It saves one and no more.
+
 A personal API token isn't a session and is not affected. Settings reads the
-session's `kind` from `GET /api/v1/auth/session` and shows Add passkey and
-Disconnect locked in a forge session, with the reason
+session's `kind` from `GET /api/v1/auth/session` and shows Add passkey (once a
+passkey is registered) and Disconnect locked in a forge session, with the reason
 "sign in with a passkey to do this"; a refusal that still arrives shows the same
 message. Every other action works as in a passkey session. Sessions that were
 open before the dashboard recorded how they began count as passkey sessions.

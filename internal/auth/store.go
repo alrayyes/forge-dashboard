@@ -38,6 +38,10 @@ var ErrNotFound = errors.New("auth: not found")
 // land makes them it.
 var ErrRegistrationClosed = errors.New("auth: registration is closed")
 
+// ErrPasskeyRegistered is returned by AddOnlyPasskey when the user already
+// holds a passkey.
+var ErrPasskeyRegistered = errors.New("auth: a passkey is already registered")
+
 // ErrUsernameTaken is what CreateUser answers when the username already
 // belongs to a row, as when another request created the owner's first.
 var ErrUsernameTaken = errors.New("auth: username taken")
@@ -522,6 +526,32 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("auth: commit first registration: %w", err)
+	}
+
+	return nil
+}
+
+// AddOnlyPasskey saves cred as the user's passkey only while they hold none,
+// decided by the statement that writes it, and returns ErrPasskeyRegistered
+// otherwise. A session that may add the first passkey and no more uses it, so
+// two ceremonies finishing together cannot both succeed.
+func (s *Store) AddOnlyPasskey(ctx context.Context, userID []byte, cred webauthn.Credential) error {
+	credsJSON, err := json.Marshal([]webauthn.Credential{cred})
+	if err != nil {
+		return fmt.Errorf("auth: encode credentials: %w", err)
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE users SET credentials_json = ?, claimed = 1 WHERE id = ? AND credentials_json = '[]'`,
+		string(credsJSON), encodeID(userID))
+	if err != nil {
+		return fmt.Errorf("auth: save the only passkey: %w", err)
+	}
+	saved, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("auth: save the only passkey: %w", err)
+	}
+	if saved == 0 {
+		return ErrPasskeyRegistered
 	}
 
 	return nil
