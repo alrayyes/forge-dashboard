@@ -11,8 +11,6 @@ import LoginPage from './+page.svelte';
 
 const SIGN_IN =
   'Use the passkey on this device, or scan a QR code with your phone.';
-const REGISTER =
-  "Registering creates a passkey for this board. You'll sign in with it from now on.";
 
 let restore = () => {};
 afterEach(() => restore());
@@ -20,7 +18,7 @@ beforeEach(() => history.replaceState(null, '', '/'));
 
 function serve(oauth: typeof both | [] = []) {
   restore = mockFetch([
-    { match: /registration-status/, body: { open: true } },
+    { match: /registration-status/, body: { open: false } },
     {
       match: /auth\/methods/,
       body: { passkey: true, registrationOpen: false, oauth },
@@ -35,25 +33,13 @@ const subtitle = () =>
     ?.textContent?.replace(/\s+/g, ' ')
     .trim();
 
-test('the heading says what to do, in both modes', async () => {
+test('the sign-in screen says how to sign in', async () => {
   serve();
   await render(LoginPage);
-  const heading = page.getByRole('heading', { level: 1 });
-  await expect.element(heading).toHaveTextContent('Sign in to Forge Board');
-  await userEvent.click(
-    page.getByRole('button', { name: 'Register a new passkey instead' }),
-  );
-  await expect.element(heading).toHaveTextContent('Sign in to Forge Board');
-});
-
-test('sign-in mode and register mode each have their own subtitle', async () => {
-  serve();
-  await render(LoginPage);
+  await expect
+    .element(page.getByRole('heading', { level: 1 }))
+    .toHaveTextContent('Sign in to Forge Board');
   await expect.poll(subtitle).toBe(SIGN_IN);
-  await userEvent.click(
-    page.getByRole('button', { name: 'Register a new passkey instead' }),
-  );
-  await expect.poll(subtitle).toBe(REGISTER);
 });
 
 test('the subtitle is the same with a forge button on the card', async () => {

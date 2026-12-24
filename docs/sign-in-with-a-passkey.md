@@ -5,14 +5,14 @@ password manager, phone or security key keeps for the site.
 
 ## The first visit
 
-The first visit registers a passkey and makes you the dashboard's only user.
-Neither registering nor signing in asks for a username. The sign-in button
-starts the passkey prompt straight away, and the browser offers the passkey it
-has saved for the site.
+A board with no owner shows **Set up Forge Board**. Press **Create a passkey**,
+and you're its only user. Neither this nor signing in asks for a username. The
+sign-in button starts the passkey prompt straight away, and the browser offers
+the passkey it has saved for the site.
 
-Registration closes once you have registered, and stays closed. The registration
-button shows only on an instance with no owner, and the server refuses a second
-registration even if you call it by hand. Add more passkeys from Settings while
+Once the board has an owner, the setup screen is gone and the server refuses a
+second registration. If someone else finishes while your page is open, it says
+**This board already has an owner**. Add more passkeys from Settings while
 signed in.
 
 ## Add, rename and remove passkeys

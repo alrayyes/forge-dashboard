@@ -1,10 +1,11 @@
 # Set up your board
 
-"Set up your board" opens once, right after you register the first passkey. It
-has one block per forge. Connect one, both or neither. **Continue** shows once
-a forge has repositories, or is still counting them. Until then, **Skip for
-now** takes you to the board, and you connect later in **Settings,
-Connections**. **Sign out** is always there.
+A new board starts at **Set up Forge Board**, where you
+[create a passkey](sign-in-with-a-passkey.md). "Set up your board" opens once,
+right after that. It has one block per forge. Connect one, both or neither.
+**Continue** shows once a forge has repositories, or is still counting them.
+Until then, **Skip for now** takes you to the board, and you connect later in
+**Settings, Connections**. **Sign out** is always there.
 
 ## GitHub
 
@@ -47,9 +48,8 @@ The Client ID is public. This page takes no token.
 
 ## When it fails
 
-The page names the cause. On Forgejo, a wrong Client ID or a redirect URI that
-doesn't match the one the page shows are the usual causes. Fix the app on
-Forgejo, then try again.
+The page names the cause. On Forgejo, it's usually a wrong Client ID or redirect
+URI. Fix the app there, then try again.
 
 If GitHub signed you in but your installations couldn't be read or saved, you
 stay signed in, and **Check again** reads and saves them. After a server
