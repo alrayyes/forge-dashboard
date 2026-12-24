@@ -25,6 +25,8 @@ export function minutesAgo(iso: string): number {
 // that start with it. The # is optional and does not change what matches, so a
 // year or a version in a title stays findable and a title that holds `#1884`
 // as typed does too. Issues, pull requests and Bot PRs all match this way.
+// A pull request also matches the number of an issue it closes or refs, the
+// same way; one it only mentions does not count.
 // An issue also matches the title of its milestone, so a release or a goal
 // lists its issues; a row with no milestone matches on its own title only.
 export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
@@ -34,7 +36,13 @@ export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
   if (item.number === undefined) return inText;
   const digits = /^#?(\d+)$/.exec(term.trim());
   if (!digits) return inText;
-  return String(item.number).startsWith(digits[1]) || inText;
+  const linked = [...(item.closesIssues ?? []), ...(item.refsIssues ?? [])] as {
+    number: number;
+  }[];
+  return (
+    [item, ...linked].some((t) => String(t.number).startsWith(digits[1])) ||
+    inText
+  );
 }
 
 // shared carries the fields that apply to both pull requests and

@@ -1,10 +1,18 @@
 # Find a pull request by number
 
-The title box (`Title or #number`) on the Pull requests, Bots and Releases pages
-also takes a number. `2509` or `#2509` lists the pull requests whose number
-starts with it, one per repo that has it. `25` lists 25, 250, 2509 and so on.
-The `#` is optional. The box still matches titles, so `2024` also finds a pull
-request with 2024 in its title.
+The title box on the Pull requests, Bots and Releases pages also takes a number.
+`2509` or `#2509` lists the pull requests whose number starts with it, one per
+repo that has it. `25` lists 25, 250, 2509 and so on. The `#` is optional. The
+box still matches titles, so `2024` also finds a pull request with 2024 in its
+title.
+
+## Find a pull request by its issue
+
+The same number also lists the pull requests that close or ref an issue with
+that number, the ones with a "Closes" or a "Refs" pill on their row. `881` or
+`#881` finds the pull request that will close that issue. An issue a pull
+request only mentions doesn't count. On Pull requests and Bots the box reads
+`Title, #PR or #issue`.
 
 It's the same box as the title search, so it's remembered with the other filters
 and **Clear filters** empties it.

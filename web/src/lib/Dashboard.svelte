@@ -977,7 +977,7 @@
     <!-- The search leads the panel (#5870). On phones (#828) it stays when
          the rest of the controls fold into the Filters sheet. -->
     <div class="filter-bar-top">
-      <TitleSearch milestones={view === "issues"} />
+      <TitleSearch {view} />
     </div>
     {@render pillGroups(false)}
     {#if pullsView}
