@@ -1013,6 +1013,26 @@ section.board:has(
   border-radius: 0 0 var(--radius) var(--radius);
 }
 
+/* The search and filters are a row of the card, under its header (#5896), and
+   not a card of their own. */
+section.board > .filter-bar {
+  margin-bottom: 0;
+  background: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Saved picks sit under the filters, inset like the rows above them. */
+section.board > .held-picks:not(:empty) {
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+}
+/* The clip would cut off a list of choices opened over a short board. */
+section.board:has(> .filter-bar [aria-expanded="true"]) {
+  overflow: visible;
+}
+
 .board-head {
   display: flex;
   align-items: baseline;

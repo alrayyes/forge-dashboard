@@ -126,6 +126,16 @@ for (const width of WIDTHS) {
         });
         expect(first.firstChild).toBe('H1');
         expect(first.liveAfter).toBe(true);
+        // One panel: the header, then the search and filters, then the rows.
+        expect(
+          await panel.evaluate((root) =>
+            [
+              ...root.querySelectorAll(
+                '.board-head, .filter-bar, .list-region',
+              ),
+            ].map((el) => el.classList[0]),
+          ),
+        ).toEqual(['board-head', 'filter-bar', 'list-region']);
         const { violations } = await new AxeBuilder({ page })
           .withTags(AXE_TAGS)
           .include('section.board')
