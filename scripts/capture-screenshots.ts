@@ -44,6 +44,7 @@ import {
 } from '../tests/nav-counts-helper';
 import { fullIssue, fullPullRequest } from '../tests/server-fields-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
+import type { SetupFacts } from '../web/src/lib/setup';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 const OUT_DIR =
@@ -60,7 +61,7 @@ const daysAgo = (n: number) => minutes(n * 24 * 60);
 
 // What GET /api/v1/setup answers: the facts, never a verdict. The setup page
 // works out its own steps from them.
-const SETUP_FACTS = {
+const SETUP_FACTS: SetupFacts = {
   refreshed: true,
   github: {
     configured: true,
@@ -78,6 +79,7 @@ const SETUP_FACTS = {
       'https://board.example.com/api/v1/connections/forgejo/callback',
     scopes: ['write:repository', 'write:issue', 'read:user'],
     instanceUrl: '',
+    clientId: '',
     linked: false,
     account: '',
     repositoryCount: 0,
