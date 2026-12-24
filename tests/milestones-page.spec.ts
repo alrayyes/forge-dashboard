@@ -101,7 +101,7 @@ test.describe('Milestones page', () => {
     await serve(page);
     await page.goto('/milestones.html');
     const done = rows(page).filter({ hasText: 'Done and dusted' });
-    await expect(done).toContainText('All done: nothing left open');
+    await expect(done).toContainText('All 5 closed');
     await expect(done).toHaveAttribute('data-edge', 'done');
   });
 
@@ -119,10 +119,12 @@ test.describe('Milestones page', () => {
     await expect(rows(page)).toHaveAttribute('data-edge', 'overdue');
   });
 
-  test('the milestone chip opens the milestone dialog', async ({ page }) => {
+  test('the milestone title opens the milestone dialog', async ({ page }) => {
     await serve(page);
     await page.goto('/milestones.html');
-    await page.getByRole('button', { name: /Milestone: Overdue one/ }).click();
+    await page
+      .getByRole('button', { name: 'Overdue one', exact: true })
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 

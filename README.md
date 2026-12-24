@@ -66,7 +66,7 @@ The pages:
   green to the share of closed issues, with the count beside it.
 - **Milestones**. Every milestone of your tracked repositories in one list, with
   its progress and due date. Open ones by due date, an amber edge on the
-  overdue and a green one on those with nothing left open. Filter by state, due
+  overdue and a green one on those with everything closed. Filter by state, due
   date, forge and search.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
