@@ -1,9 +1,9 @@
 import type { Schema } from './data/api.js';
 import type { Fetcher } from './milestone-issues.js';
 
-// The read behind the Backlog and Time to close cards:
-// `GET /api/v1/issues/closed`. It reads no forge, so asking again is cheap
-// (#7420).
+// The reads behind the Backlog, Time to close and Time to merge cards:
+// `GET /api/v1/issues/closed` and `GET /api/v1/pull-requests/closed`. Neither
+// reads a forge, so asking again is cheap (#7420, #8504).
 
 type ClosedReply<Item> = {
   windowDays: number;
@@ -48,4 +48,11 @@ export const readClosedIssues = (doFetch: Fetcher) =>
     doFetch,
     '/api/v1/issues/closed',
     'closed issues',
+  );
+
+export const readClosedPullRequests = (doFetch: Fetcher) =>
+  readClosed<Schema<'ClosedPullRequest'>>(
+    doFetch,
+    '/api/v1/pull-requests/closed',
+    'closed pull requests',
   );

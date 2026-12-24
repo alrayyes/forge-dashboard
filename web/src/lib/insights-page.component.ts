@@ -161,7 +161,13 @@ test('each tab holds its own cards, and choosing one changes the address', async
   expect(location.hash).toBe('#pull-requests');
   await expect
     .poll(headings)
-    .toEqual(['Pull request age', 'CI status', 'Busiest repos']);
+    .toEqual([
+      'Backlog',
+      'Time to merge',
+      'Pull request age',
+      'CI status',
+      'Busiest repos',
+    ]);
 
   await page.getByRole('tab', { name: 'API limits' }).click();
   expect(location.hash).toBe('#api-limits');
@@ -403,12 +409,17 @@ test('a wide screen lays each tab out as drawn (#8502)', async () => {
   expect(noOverflow()).toBe(true);
 
   await showTab('Pull requests');
-  expect(card('Pull request age').width).toBe(1400);
+  // Pull requests: the same shape, Time to merge over Pull request age, with
+  // CI status and Busiest repos in halves below (#8504).
+  expect(card('Backlog').right).toBeLessThan(card('Time to merge').left);
+  expect(card('Backlog').top).toBe(card('Time to merge').top);
+  expect(card('Backlog').bottom).toBe(card('Pull request age').bottom);
+  expect(card('Pull request age').top).toBeGreaterThan(
+    card('Time to merge').bottom,
+  );
   expect(card('CI status').top).toBe(card('Busiest repos').top);
   expect(card('CI status').right).toBeLessThan(card('Busiest repos').left);
-  expect(card('CI status').top).toBeGreaterThan(
-    card('Pull request age').bottom,
-  );
+  expect(card('CI status').top).toBeGreaterThan(card('Backlog').bottom);
 
   await showTab('API limits');
   expect(card('API rate limits').width).toBe(1400);
@@ -472,9 +483,8 @@ test('a phone folds the filters behind the shared Filters sheet', async () => {
     .element(page.getByLabelText('Filter by title'))
     .not.toBeVisible();
   expect(document.body.textContent).not.toContain('No filters');
-  expect(
-    document.getElementById('pr-age-chart')?.getBoundingClientRect().bottom,
-  ).toBeLessThan(700);
+  // The first card starts near the top, with the filters out of the way.
+  expect(card('Backlog').top).toBeLessThan(400);
 
   await trigger.click();
   expect(sheet()?.open).toBe(true);

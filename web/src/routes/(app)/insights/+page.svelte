@@ -40,7 +40,10 @@
   } from "#lib/insights-motion.js";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
   import BacklogCard from "#lib/BacklogCard.svelte";
-  import { readClosedIssues } from "#lib/closed-items.js";
+  import {
+    readClosedIssues,
+    readClosedPullRequests,
+  } from "#lib/closed-items.js";
   import { closedList } from "#lib/closed-list.svelte.js";
   import { insightsIssueFilters } from "#lib/insights-filters.js";
   import {
@@ -281,32 +284,38 @@
   const prAgeHistogram = $derived.by(() => bucketAges(prItems));
   const issueAgeHistogram = $derived.by(() => bucketAges(issueItems));
 
-  // Time to close (#7420): the closed issues the server keeps, which the
-  // page's filters narrow by each issue's own fields like the open ones.
-  const closedIssues = closedList(
-    readClosedIssues,
-    () =>
-      dashboardRead.state === "pending"
-        ? undefined
-        : (dashboardRead.data?.generatedAt ?? null),
-    () => void goToSignIn(),
-  );
-  const closedRead = $derived(closedIssues.current);
+  // Time to close (#7420) and Time to merge (#8504): the closed issues and
+  // pull requests the server keeps, which the page's filters narrow by each
+  // one's own fields like the open ones.
+  const answered = () =>
+    dashboardRead.state === "pending"
+      ? undefined
+      : (dashboardRead.data?.generatedAt ?? null);
+  const signedOut = () => void goToSignIn();
+  const closedIssues = closedList(readClosedIssues, answered, signedOut);
+  const closedPulls = closedList(readClosedPullRequests, answered, signedOut);
+  // One period for all four cards, so a pick on any of them moves the rest.
   let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
+  // What the open tab's Backlog and time cards wait on.
+  const closedKind = $derived(
+    tab === "pull-requests"
+      ? { read: closedPulls.current, plural: "pull requests" }
+      : { read: closedIssues.current, plural: "issues" },
+  );
   // The dashboard's status line is done by the time this read runs, so it says
   // its own, and only for a wait long enough to notice (#8453).
   let closedWaited = $state(false);
   $effect(() => {
     closedWaited = false;
-    if (awaiting || closedRead.state !== "loading") return;
+    if (awaiting || closedKind.read.state !== "loading") return;
     const timer = setTimeout(
       () => (closedWaited = true),
       FIRST_REFRESH_SHOW_DELAY_MS,
     );
     return () => clearTimeout(timer);
   });
-  const closedItems = $derived(
-    closedRead.items.filter((item) =>
+  const closedIssueItems = $derived(
+    closedIssues.current.items.filter((item) =>
       Filters.matchesFilters(
         { ...item, updatedAt: item.closedAt },
         false,
@@ -315,6 +324,19 @@
       ),
     ),
   );
+  const closedPullItems = $derived(
+    closedPulls.current.items.filter((item) =>
+      Filters.matchesFilters(
+        { ...item, updatedAt: item.closedAt },
+        true,
+        chartFilters(),
+        undefined,
+      ),
+    ),
+  );
+  // A card's state: the dashboard read's while that has nothing, then its own.
+  const cardRead = (own: "loading" | "ready" | "failed") =>
+    readFailedEmpty ? "failed" : awaiting ? "loading" : own;
 
   // What the charts can show, for the filters' own choices (#1427): the pull
   // requests and issues that every other shared filter lets through, and the
@@ -691,7 +713,7 @@
         grid-column: auto;
       }
       /* Backlog is as tall as the two cards beside it (#8502). */
-      .insights-cards > #backlog {
+      .insights-cards > .bl {
         grid-row: span 2;
       }
     }
@@ -1022,7 +1044,7 @@
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
   <!-- Always here, so a screen reader hears it arrive (#8453). -->
   <p class="sr-only" role="status" data-testid="closed-status">
-    {closedWaited ? "Loading closed issues…" : ""}
+    {closedWaited ? `Loading closed ${closedKind.plural}…` : ""}
   </p>
 
   <Tabs
@@ -1157,16 +1179,13 @@
       <div class="insights-cards">
         {#if id === "issues"}
           <BacklogCard
-            read={readFailedEmpty
-              ? "failed"
-              : awaiting
-                ? "loading"
-                : closedRead.state}
-            closed={closedItems}
+            kind="issues"
+            read={cardRead(closedIssues.current.state)}
+            closed={closedIssueItems}
             open={issueItems}
-            filling={closedRead.filling}
-            windowDays={closedRead.windowDays}
-            unfilteredClosed={closedRead.items}
+            filling={closedIssues.current.filling}
+            windowDays={closedIssues.current.windowDays}
+            unfilteredClosed={closedIssues.current.items}
             unfilteredOpen={lastSnapshot.issues}
             bind:period={closePeriod}
             {now}
@@ -1174,15 +1193,12 @@
           />
 
           <TimeToCloseCard
-            read={readFailedEmpty
-              ? "failed"
-              : awaiting
-                ? "loading"
-                : closedRead.state}
-            issues={closedItems}
-            filling={closedRead.filling}
-            windowDays={closedRead.windowDays}
-            unfiltered={closedRead.items}
+            kind="issues"
+            read={cardRead(closedIssues.current.state)}
+            items={closedIssueItems}
+            filling={closedIssues.current.filling}
+            windowDays={closedIssues.current.windowDays}
+            unfiltered={closedIssues.current.items}
             bind:period={closePeriod}
             {now}
             {view}
@@ -1284,7 +1300,33 @@
             {/if}
           </div>
         {:else if id === "pull-requests"}
-          <div class="card" aria-busy={awaiting ? "true" : undefined}>
+          <BacklogCard
+            kind="pulls"
+            read={cardRead(closedPulls.current.state)}
+            closed={closedPullItems}
+            open={prItems}
+            filling={closedPulls.current.filling}
+            windowDays={closedPulls.current.windowDays}
+            unfilteredClosed={closedPulls.current.items}
+            unfilteredOpen={lastSnapshot.pullRequests}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <TimeToCloseCard
+            kind="pulls"
+            read={cardRead(closedPulls.current.state)}
+            items={closedPullItems}
+            filling={closedPulls.current.filling}
+            windowDays={closedPulls.current.windowDays}
+            unfiltered={closedPulls.current.items}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <div class="card half" aria-busy={awaiting ? "true" : undefined}>
             <h2>Pull request age</h2>
             <p class="hint">
               How long currently open pull requests have been sitting.

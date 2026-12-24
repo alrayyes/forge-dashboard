@@ -1,10 +1,10 @@
 // What the Backlog card works out from the open issues and the closed issues
-// the API gives (`GET /api/v1/issues/closed`): for each whole calendar day in
-// the viewer's zone how many opened, how many closed and how many were open
+// the API gives (`GET /api/v1/issues/closed`, or the pull request one): for each
+// whole calendar day in the viewer's zone how many opened, how many closed and how many were open
 // when it ended, plus the two figures above the chart. Pure, so it is tested
 // without a browser (backlog.test.ts); the card only draws the answers (#7665).
 
-import { type ClosedIssue, windowStart, zoneClock } from './time-to-close.js';
+import { type ClosedItem, windowStart, zoneClock } from './time-to-close.js';
 
 type BacklogDay = {
   // The calendar date, `YYYY-MM-DD`.
@@ -50,7 +50,7 @@ function median(values: number[]): number {
 // the open count today: a day's count is today's, minus what opened and plus
 // what closed after that day. A stamp after now is clock skew and lands on today.
 export function backlog(
-  closedItems: ClosedIssue[],
+  closedItems: ClosedItem[],
   openItems: { createdAt: string }[],
   days: number,
   now: number,
