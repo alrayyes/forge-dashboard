@@ -361,6 +361,7 @@ settings-repositories.spec.ts,9.139,16,5,C,,6.3
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
 settings.spec.ts,23.131,40,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,17.3
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
+shipped-pill-opens-release.spec.ts,,6,4,A,,0.0
 show-drafts-by-page.spec.ts,7.094,2,2,A,,0.0
 show-drafts.spec.ts,11.828,8,4,A,,5.9
 show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6

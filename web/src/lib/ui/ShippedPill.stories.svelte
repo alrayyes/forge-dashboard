@@ -4,6 +4,18 @@
   import { shippedModel } from "../shipped-in.js";
   import ShippedPill from "./ShippedPill.svelte";
 
+  // The stylesheet's dark tokens hang on the root's data-theme.
+  function dark() {
+    const root = document.documentElement;
+    const before = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "dark");
+
+    return () => {
+      if (before === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before);
+    };
+  }
+
   const release = (tag: string) => ({
     tag,
     name: "",
@@ -15,7 +27,12 @@
   const { Story } = defineMeta({
     title: "ShippedPill",
     component: ShippedPill,
-    args: { model: shippedModel([release("v1.4.0")]) },
+    args: {
+      model: shippedModel([release("v1.4.0")], {
+        forge: "github",
+        repo: "demo-lab/portal",
+      }),
+    },
     parameters: { a11y: { test: "error" } },
   });
 </script>
@@ -31,6 +48,34 @@
       "href",
       "https://example.com/demo-lab/portal/releases/tag/v1.4.0",
     );
+    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(pill).toHaveAttribute(
+      "title",
+      "Shipped in v1.4.0. Opens the release notes here; Ctrl or Cmd click opens it on the forge.",
+    );
+  }}
+/>
+
+<!-- The dark tokens; axe runs on it like on the light one. -->
+<Story
+  name="Dark"
+  beforeEach={dark}
+  play={async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("link", { name: "Shipped in v1.4.0" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
+  }}
+/>
+
+<!-- No repository to read from: a plain link to the forge. -->
+<Story
+  name="Plain link"
+  args={{ model: shippedModel([release("v1.4.0")]) }}
+  play={async ({ canvasElement }) => {
+    const pill = within(canvasElement).getByRole("link", {
+      name: "Shipped in v1.4.0",
+    });
+    await expect(pill).not.toHaveAttribute("aria-haspopup");
     await expect(pill).toHaveAttribute(
       "title",
       "Shipped in v1.4.0. Opens the release.",

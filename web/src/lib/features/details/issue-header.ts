@@ -61,7 +61,7 @@ export function createIssueHeader(page: IssueHeaderPage) {
       'Labels',
       labelChips(item.labels),
       popUpMilestone(item, popUpOpens),
-      shippedModel(item.shippedIn),
+      shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo }),
     );
     // The pull requests that close, reference or mention it sit in the
     // Related band. Links, so a modified click still opens the page in a new

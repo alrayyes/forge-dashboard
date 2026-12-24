@@ -111,7 +111,12 @@
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
-  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
+  import {
+    SHIPPED_OPEN,
+    type ShippedOpenRequest,
+    type ShippedRelease,
+    shippedModel,
+  } from "#lib/shipped-in.js";
   import { focusFirstDrawn } from "#lib/ui/dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -320,7 +325,12 @@
   // The release that shipped a pull request with no row behind it: the board
   // has no `shippedIn` to draw from, so its details say it (#8393).
   const foundShipped = $derived(
-    itemTarget && !itemTarget.status ? shippedModel(details?.shippedIn) : null,
+    itemTarget && !itemTarget.status
+      ? shippedModel(details?.shippedIn, {
+          forge: itemTarget.forge,
+          repo: itemTarget.repo,
+        })
+      : null,
   );
   // The status chip of a header with no row behind it: a pull request's from
   // the facts, an issue's from its details. Empty while they are on the way,
@@ -393,6 +403,21 @@
       el.addEventListener("close", () => resolve(), { once: true });
       el.close();
     });
+  }
+
+  // A "Shipped in" pill in this dialog opens its release in the release dialog,
+  // one dialog at a time: this one closes first, and focus goes back to what
+  // opened it once the release dialog closes (#8426).
+  function leaveForRelease(el: HTMLElement) {
+    const answer = (event: Event) => {
+      const request = (event as CustomEvent<ShippedOpenRequest>).detail;
+      request.leave = (then) => {
+        const back = returnFocusId;
+        void close().then(() => then(back));
+      };
+    };
+    el.addEventListener(SHIPPED_OPEN, answer);
+    return () => el.removeEventListener(SHIPPED_OPEN, answer);
   }
 
   export function isOpen(): boolean {
@@ -1248,6 +1273,7 @@
     : "Pull request details"}
   onclose={onClose}
   oncancel={onCancel}
+  {@attach leaveForRelease}
   onclick={onBackdrop}
   onpointerover={restOnReference}
   onpointerleave={() => dwell.cancel()}

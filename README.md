@@ -235,7 +235,8 @@ Read-only`**, a vulnerability someone reported to you privately and that
   after the next release. See
   [Read the package pill](docs/read-the-package-pill.md).
 - **Shipped in.** An issue or pull request that a release's notes name shows a
-  **Shipped in v1.4.0** pill that opens the release. See
+  **Shipped in v1.4.0** pill that opens the release dialog; a modified click
+  goes to the forge. See
   [Read the shipped-in pill](docs/read-the-shipped-in-pill.md).
 - **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
   repo's row gets a **Deployed** line with each environment, what it runs and

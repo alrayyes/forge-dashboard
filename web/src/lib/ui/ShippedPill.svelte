@@ -1,22 +1,72 @@
 <!--
 @component
-The release that shipped an issue or pull request (#8357): a link pill that
-says "Shipped in v1.4.0" and goes to the release. A row shows the first
+The release that shipped an issue or pull request (#8357): a pill that
+says "Shipped in v1.4.0". A plain click opens the release dialog (#8426); a
+modified click, Ctrl, Cmd, Shift or Alt, or a middle click, keeps the link to
+the release on the forge, which the pill still is. A pill drawn with no
+repository to read from stays a plain link. A row shows the first
 release, with a "+N" after the words when a backport put it in more, and the
 rest in the hover title. A dialog passes `all` and gets one pill for each.
 Nothing is drawn when no release shipped it.
 -->
 <script lang="ts">
-  import type { ShippedModel } from "../shipped-in.js";
+  import { openRelease } from "#lib/release-dialog.js";
+  import {
+    SHIPPED_OPEN,
+    type ShippedModel,
+    type ShippedOpenRequest,
+  } from "../shipped-in.js";
 
-  let { model, all = false }: { model: ShippedModel | null; all?: boolean } =
-    $props();
+  let {
+    model,
+    all = false,
+    idBase = "",
+  }: {
+    model: ShippedModel | null;
+    all?: boolean;
+    /** Stable across redraws, so focus can return to the pill. Without it the
+     * pill is given an id when it is first clicked. */
+    idBase?: string;
+  } = $props();
+
+  let clicked = 0;
+  const idOf = (i: number) => (idBase ? `${idBase}-${i}` : undefined);
+
+  function open(
+    event: MouseEvent & { currentTarget: HTMLAnchorElement },
+    tag: string,
+    href: string,
+  ) {
+    const where = model?.where;
+    const plain =
+      event.button === 0 &&
+      !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+    if (!where || !plain || event.defaultPrevented) return;
+    event.preventDefault();
+    const pill = event.currentTarget;
+    if (!pill.id)
+      pill.id = `shipped-pill-${++clicked}-${Math.random().toString(36).slice(2, 8)}`;
+    const request: ShippedOpenRequest = {};
+    pill.dispatchEvent(
+      new CustomEvent(SHIPPED_OPEN, {
+        bubbles: true,
+        detail: request,
+      }),
+    );
+    const show = (openerId: string) =>
+      void openRelease({ ...where, tag, url: href, openerId });
+    if (request.leave) request.leave(show);
+    else show(pill.id);
+  }
 </script>
 
 {#if model}<span class="shipped-pills" data-testid="shipped-pills">
     {#each all ? [model.first, ...model.rest] : [model.first] as pill, i (pill.href)}<a
         class="shipped-pill"
         href={pill.href}
+        id={idOf(i)}
+        aria-haspopup={model.where ? "dialog" : undefined}
+        onclick={(event) => open(event, pill.tag, pill.href)}
         target="_blank"
         rel="noopener noreferrer"
         title={i === 0 && !all && model.rest.length > 0
@@ -72,7 +122,7 @@ Nothing is drawn when no release shipped it.
     .shipped-pill::after {
       content: "";
       position: absolute;
-      inset: -10px -2px;
+      inset: -11px -2px;
     }
   }
 </style>
