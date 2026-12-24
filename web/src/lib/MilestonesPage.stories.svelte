@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { expect, userEvent, waitFor } from "storybook/test";
+  import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
   import { teachShippedForges } from "./forges-fixture";
   import MilestonesPage from "./MilestonesPage.svelte";
@@ -100,7 +100,16 @@
   beforeEach={() => mockFetch(answer(MILESTONES))}
   play={async ({ canvas }) => {
     await waitFor(() => expect(rows().length).toBe(3));
-    await userEvent.click(canvas.getByRole("radio", { name: /^Overdue/ }));
+    // On a phone the controls live in the Filters sheet, which sits outside
+    // the canvas; on a wide screen they are in the bar.
+    const filtersButton = canvas.queryByRole("button", {
+      name: "Filters",
+      exact: true,
+    });
+    if (filtersButton) await userEvent.click(filtersButton);
+    await userEvent.click(
+      within(document.body).getByRole("radio", { name: /^Overdue/ }),
+    );
     await waitFor(() => expect(rows().length).toBe(1));
   }}
 />
