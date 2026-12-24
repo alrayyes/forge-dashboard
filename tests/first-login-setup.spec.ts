@@ -47,6 +47,36 @@ test('a board with no forge linked is sent to the setup page', async ({
   ).toBeVisible();
 });
 
+// Uninstalling the App on GitHub leaves the signed-in account and no
+// installation. The board treats that as GitHub not being connected: it goes
+// back to setup at the install step, with no rows and no stale banner (#8407).
+test('GitHub uninstalled: the board returns to setup at the install step', async ({
+  page,
+}) => {
+  await answerWith(page, {
+    ...base,
+    github: {
+      ...base.github,
+      authorized: true,
+      account: 'octo-demo',
+      installations: [],
+      repositoryCount: 0,
+    },
+  });
+  await page.goto('/pull-requests.html');
+  await page.waitForURL('**/setup');
+
+  await expect(
+    page.getByRole('heading', { name: 'Install the app' }),
+  ).toBeVisible();
+  await expect(page.getByText('Not installed')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Install on GitHub/ }),
+  ).toBeVisible();
+  await expect(page.getByText(/last known status/)).toHaveCount(0);
+  await expectNoViolations(page);
+});
+
 test('a board with a forge linked is not sent anywhere', async ({ page }) => {
   await page.goto('/pull-requests.html');
   await expect(page).toHaveURL(/pull-requests\.html$/);
