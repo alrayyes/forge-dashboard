@@ -227,11 +227,47 @@ export function recheckNotice(app: {
   return `${checked} The app has every permission the board needs.`;
 }
 
+// Why GitHub did not take the webhook, as the server's fixed category. '' when
+// there is none to give, such as after a reload.
+export type WebhookFailure =
+  '' | 'bad_credentials' | 'not_found' | 'unavailable' | 'network' | 'other';
+
+// A value this page does not know reads as 'other'; a non-string as none.
+function webhookFailureOf(value: unknown): WebhookFailure {
+  if (typeof value !== 'string' || value === '') return '';
+  switch (value) {
+    case 'bad_credentials':
+    case 'not_found':
+    case 'unavailable':
+    case 'network':
+      return value;
+    default:
+      return 'other';
+  }
+}
+
+// The reason in plain words and what to check. Fixed text: nothing GitHub said
+// is shown.
+const WEBHOOK_REASON: Record<Exclude<WebhookFailure, ''>, string> = {
+  bad_credentials:
+    "GitHub did not accept the app's private key. Check that the App ID and the private key belong to the same app, and that the key was not deleted on GitHub.",
+  not_found:
+    'GitHub could not find this app, or would not let it change its webhook. Check the App ID, and that the app still exists on GitHub.',
+  unavailable:
+    'GitHub had a problem on its side. Wait a few minutes, then try again.',
+  network:
+    "The board could not reach GitHub. Check the board's network connection, then try again.",
+  other:
+    "GitHub refused the change. Check the app's settings on GitHub, then try again.",
+};
+
 // What to say about the app's webhook, or null when there is nothing to say
 // (never asked). `retry` is whether entering the app again can fix it.
+// `failure` is why it failed just now, when the server said.
 export function webhookNotice(
   app: AppView,
   publicAddress: boolean,
+  failure: WebhookFailure = '',
 ): { text: string; retry: boolean } | null {
   if (app.webhook === 'set') {
     return {
@@ -246,8 +282,9 @@ export function webhookNotice(
       retry: false,
     };
   }
+  const why = failure ? ` ${WEBHOOK_REASON[failure]}` : '';
   return {
-    text: 'The webhook could not be set, so instant updates are off. The board checks for changes on its own schedule instead, and everything else still works. You can try again.',
+    text: `The webhook could not be set, so instant updates are off.${why} The board checks for changes on its own schedule instead, and everything else still works. You can try again.`,
     retry: app.source === 'saved',
   };
 }
@@ -557,6 +594,7 @@ export type SaveResult =
       view: CardView;
       signInRemoved: boolean;
       revoked: Revocation;
+      webhookFailure: WebhookFailure;
     }
   // The server refused the content; `field` is the input to mark, or null.
   | { kind: 'invalid'; field: AppField | null; message: string }
@@ -589,7 +627,15 @@ export async function saveGitHubApp(
   if (res?.status === 401) return { kind: 'signed-out' };
   const body: unknown = res ? await res.json().catch(() => null) : null;
   const change = res?.ok ? changeOf(body) : null;
-  if (change) return { kind: 'saved', ...change };
+  if (change) {
+    return {
+      kind: 'saved',
+      ...change,
+      webhookFailure: webhookFailureOf(
+        isObject(body) ? body.webhookFailure : '',
+      ),
+    };
+  }
   return saveFailure(res?.status, body);
 }
 

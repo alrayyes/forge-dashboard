@@ -653,6 +653,24 @@ test('a webhook that was not set can be retried through the form, box ticked', a
   await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
 });
 
+test('a retried webhook that fails says why and what to check', async () => {
+  server(status({ app: { ...app, webhook: 'not_set' } }), {
+    body: {
+      ...change(status({ app: { ...app, webhook: 'not_set' } })),
+      webhookFailure: 'bad_credentials',
+    },
+  });
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Try the webhook again').click();
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect
+    .element(screen.getByText(/did not accept the app's private key/i))
+    .toBeVisible();
+  await expect.element(button(screen, 'Try the webhook again')).toBeVisible();
+});
+
 test('a saved app can have its secret or key replaced, keeping the sign-in', async () => {
   server(status(), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});

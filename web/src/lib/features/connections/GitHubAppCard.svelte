@@ -27,6 +27,7 @@
     savedNotice,
     saveGitHubApp,
     webhookNotice,
+    type WebhookFailure,
   } from "./github-app.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
@@ -183,8 +184,12 @@
     "privateKey",
   ];
 
+  // Why the webhook of the app just saved was not set, from that save's answer.
+  // A reload no longer has it.
+  let hookFailure = $state<WebhookFailure>("");
+
   const hookNotice = $derived(
-    view?.app ? webhookNotice(view.app, view.publicAddress) : null,
+    view?.app ? webhookNotice(view.app, view.publicAddress, hookFailure) : null,
   );
   const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
   const optional = $derived(view?.app ? optionalPermissionLines(view.app) : []);
@@ -314,6 +319,7 @@
       fields = empty();
       formFor = "";
       view = result.view;
+      hookFailure = result.webhookFailure;
       onapp?.(result.view);
       error = "";
       done = savedNotice(result.view.app?.name ?? "the app", result);
@@ -421,6 +427,7 @@
       return;
     }
     const was = confirmation.heading;
+    hookFailure = "";
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result, was.startsWith("Reset"));

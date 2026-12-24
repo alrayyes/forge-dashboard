@@ -519,6 +519,33 @@ describe('the webhook state', () => {
     expect(n?.retry).toBe(false);
   });
 
+  const notSet = () =>
+    viewOf(status({ app: { ...savedApp, webhook: 'not_set' } })).app;
+
+  test.each([
+    ['bad_credentials', /private key/i, /App ID/],
+    ['not_found', /find this app/i, /App ID/],
+    ['unavailable', /GitHub had a problem/i, /try again/i],
+    ['network', /could not reach GitHub/i, /network/i],
+    ['other', /refused/i, /settings on GitHub/i],
+  ] as const)(
+    'a %s failure says why and what to check',
+    (failure, why, check) => {
+      const app = notSet();
+      const n = app && webhookNotice(app, true, failure);
+      expect(n?.text).toMatch(why);
+      expect(n?.text).toMatch(check);
+      expect(n?.text).toContain('could not be set');
+      expect(n?.retry).toBe(true);
+    },
+  );
+
+  test('a failure is ignored once the webhook is set', () => {
+    const app = viewOf(status({ app: { ...savedApp, webhook: 'set' } })).app;
+    const n = app && webhookNotice(app, true, 'network');
+    expect(n?.text).toContain('Instant updates are on');
+  });
+
   test('a server app has no webhook to retry', () => {
     const app = viewOf(
       status({ app: { ...serverApp, webhook: 'not_set' } }),
@@ -719,6 +746,22 @@ describe('saveGitHubApp', () => {
       revoked: 'revoked',
     });
     if (r.kind === 'saved') expect(r.view.app?.name).toBe('demo-forge-board');
+  });
+
+  test.each([
+    ['bad_credentials', 'bad_credentials'],
+    ['not_found', 'not_found'],
+    ['unavailable', 'unavailable'],
+    ['network', 'network'],
+    ['other', 'other'],
+    ['something-new', 'other'],
+    [undefined, ''],
+    [42, ''],
+  ])('a save answering webhookFailure %p reads as %p', async (sent, read) => {
+    const r = await saveGitHubApp(fields, async () =>
+      json(change({ webhookFailure: sent })),
+    );
+    expect(r).toMatchObject({ kind: 'saved', webhookFailure: read });
   });
 
   test('a 400 names the field it is about', async () => {
