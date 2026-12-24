@@ -5,6 +5,7 @@
 import { findAction } from '#lib/allowed-actions.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { effectiveCiOf } from '#lib/live-folds.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
 import { readOnlyBecauseRateLimited } from './row-state.js';
@@ -47,7 +48,7 @@ export function createRerunCells(page: RerunCellsPage) {
     const live = page.live(item);
     return (
       live !== undefined &&
-      live.ci === 'failure' &&
+      effectiveCiOf(live).status === 'failure' &&
       live.updatedAt === entry.updatedAt &&
       Date.now() - entry.queuedAt <= page.holdMs
     );
@@ -80,11 +81,12 @@ export function createRerunCells(page: RerunCellsPage) {
     return button;
   }
 
-  // Offered where the server lists rerun_checks and something failed.
+  // Offered where the server lists rerun_checks and the pill says it failed.
   // The row says it shorter than the pop-up's footer does (#5886's table), and
   // its button has an id, so a draw that replaces it gives it the focus back.
   function cell(item: PullRequestItem, onRow = false): HTMLElement | null {
-    if (!findAction(item, 'rerun_checks') || item.ci !== 'failure') return null;
+    const failed = effectiveCiOf(item).status === 'failure';
+    if (!findAction(item, 'rerun_checks') || !failed) return null;
     const name = onRow ? 'Rerun failed' : 'Rerun failed checks';
     const locked = lockedCell(item, name);
     if (locked !== undefined) return locked;

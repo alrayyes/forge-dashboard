@@ -5,10 +5,6 @@
 // leave its entry behind.
 export const NOT_YET_MOVED: { file: string; why: string }[] = [
   {
-    file: 'web/src/lib/features/actions/rerun-cells.ts',
-    why: 'the rerun cell reads the snapshot CI',
-  },
-  {
     file: 'web/src/lib/features/rows/row-chips.ts',
     why: 'merge facts and the checking line read the snapshot (merge button slice)',
   },
