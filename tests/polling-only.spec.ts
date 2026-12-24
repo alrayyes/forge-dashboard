@@ -374,7 +374,10 @@ test.describe('branches: polling only', () => {
     await expect(rows).toHaveCount(2);
     await expect(chip('Status', /^All$/)).toBeVisible();
     await expect(chip('Status', /^Passing 1$/)).toBeVisible();
-    await expect(chip('Status', /^Running/)).toHaveCount(0);
+    await expect(chip('Status', /^Running 0$/)).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(chip('Forge', /^All$/)).toBeVisible();
     await expect(chip('Forge', /^GitHub 1$/)).toBeVisible();
     await expect(chip('Forge', /^Forgejo 1$/)).toBeVisible();

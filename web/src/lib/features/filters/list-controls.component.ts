@@ -120,6 +120,16 @@ test('a set Created filter stays over one row and can be undone', () => {
   expect(select('created-filter').hidden).toBe(true);
 });
 
+test('a date filter with no range to list is not drawn', () => {
+  bar();
+  const created = select('created-filter');
+  while (created.options.length > 1) created.remove(1);
+  draw(MANY);
+
+  expect(created.hidden).toBe(true);
+  expect(select('updated-filter').hidden).toBe(false);
+});
+
 test('a saved sort and grouping are kept while the selects are gone', () => {
   bar();
   draw(MANY, { sort: 'created', group: 'repo' });

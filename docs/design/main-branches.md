@@ -265,17 +265,19 @@ still see what switching would show.
 
 The Branches item in the navigation draws the status counts over every branch,
 whatever the filter, the unknown ones with the question-mark glyph and an
-"unknown" in its spoken name. A pill, and each forge in its group, is offered
-only when a row would show under it, given the search and the other pills, so
-none leads to an empty list; the one that is active always stays, so it can be
-cleared. The forge group and a search box narrow the list further; search
-(**Search repos, commit messages, authors, jobs**) matches the repo, branch,
-commit, author, and failing job names. Once the box holds text, a **Clear
-search** button appears inside it, and Escape with focus inside the box does the
-same: both empty the search alone, leave the other filters as they are, and keep
-focus inside the box. On a phone the button is a 44px target. The filter is
-saved with the other pages' filters, in the shared filter cookie and in the copy
-on the server, so it is still set after a reload and in another browser.
+"unknown" in its spoken name. A status pill that no row would show under, given
+the search and the other pills, is dimmed, says why and can still be pressed;
+the one that is active is never dimmed. A forge pill is offered only when a row
+would show under it, or while it is active. See [Choices with no
+results](pull-request-pages.md#choices-with-no-results). The forge group and a
+search box narrow the list further; search (**Search repos, commit messages,
+authors, jobs**) matches the repo, branch, commit, author, and failing job
+names. Once the box holds text, a **Clear search** button appears inside it,
+and Escape with focus inside the box does the same: both empty the search
+alone, leave the other filters as they are, and keep focus inside the box. On a
+phone the button is a 44px target. The filter is saved with the other pages'
+filters, in the shared filter cookie and in the copy on the server, so it is
+still set after a reload and in another browser.
 
 ### Unreleased work
 
@@ -302,9 +304,9 @@ meanwhile, since a lifted scope or a restored tag should show without a
 restart.
 
 The **Release** group (**Any**, **Unreleased work** and **Failed deployment**)
-works like the Advisories group. It's always drawn, and each pick is disabled
-while no row would show under it. **Failed deployment** keeps the rows with a
-failed entry in `deployments`.
+works like the Advisories group. It's always drawn, and a pick is dimmed while
+no row would show under it. **Failed deployment** keeps the rows with a failed
+entry in `deployments`.
 
 ### Deployed
 
@@ -347,14 +349,12 @@ The page shows two environments and "and N more"; a failed one is always shown.
 ### Advisories filter
 
 An advisories group (**Any**, **Has advisories**, **No advisories** and
-**Unknown**) has its own row under the forge group once a row would show under
-one of its choices. **Has** keeps rows with at least one open advisory and **No**
-keeps rows known to have none, and each is offered only when a row would show
-under it. **Unknown**, with the question-mark glyph, keeps the rows whose answer
-is unknown or that no source reads, so unknown is never counted as none. With no
-such row it stays in the group, disabled, and its tooltip says why; while it's
-the choice it stays enabled. Pressing **Clear filters** sets the group back to
-Any, along with the other groups.
+**Unknown**) has its own row under the forge group. **Has** keeps rows with at
+least one open advisory and **No** keeps rows known to have none. **Unknown**,
+with the question-mark glyph, keeps the rows whose answer is unknown or that no
+source reads, so unknown is never counted as none. All three are drawn, and one
+with no such row is dimmed, says why and can still be pressed. Pressing **Clear
+filters** sets the group back to Any, along with the other groups.
 
 ## Stale rows
 

@@ -66,35 +66,21 @@ const values = (page: Page, selector: string) =>
     .locator(`${selector} option`)
     .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
 
-const disabledValues = (page: Page, selector: string) =>
-  page
-    .locator(`${selector} option`)
-    .evaluateAll((os) =>
-      os
-        .filter((o) => (o as HTMLOptionElement).disabled)
-        .map((o) => (o as HTMLOptionElement).value),
-    );
-
 const CREATED = 'select[data-col="created"]';
 const UPDATED = 'select[data-col="updated"]';
 
 test.describe('age choices on the pull request page (#1427)', () => {
-  test('draw every age range and disable the ones nothing falls in', async ({
-    page,
-  }) => {
+  test('list only the age ranges something falls in', async ({ page }) => {
     await open(page, '/pull-requests.html', [
       pr(1, { ci: 'success', createdAt: ago(48), updatedAt: ago(2) }),
       pr(2, { ci: 'failure', createdAt: ago(72), updatedAt: ago(30) }),
     ]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
 
-    const all = ['', '60', '1440', '10080', '43200'];
     // Created 48h and 72h ago: nothing is under an hour or a day old.
-    expect(await values(page, CREATED)).toEqual(all);
-    expect(await disabledValues(page, CREATED)).toEqual(['60', '1440']);
+    expect(await values(page, CREATED)).toEqual(['', '10080', '43200']);
     // Updated 2h and 30h ago.
-    expect(await values(page, UPDATED)).toEqual(all);
-    expect(await disabledValues(page, UPDATED)).toEqual(['60']);
+    expect(await values(page, UPDATED)).toEqual(['', '1440', '10080', '43200']);
   });
 
   test('a quick pill narrows the age ranges too', async ({ page }) => {
@@ -103,12 +89,12 @@ test.describe('age choices on the pull request page (#1427)', () => {
       pr(2, { ci: 'failure', createdAt: ago(48) }),
     ]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-    expect(await disabledValues(page, CREATED)).not.toContain('60');
+    expect(await values(page, CREATED)).toContain('60');
 
     await page.getByRole('radio', { name: 'Failing' }).click();
 
     await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-    expect(await disabledValues(page, CREATED)).toEqual(['60', '1440']);
+    expect(await values(page, CREATED)).toEqual(['', '10080', '43200']);
   });
 
   test('has no axe-core violations with the narrowed choices', async ({

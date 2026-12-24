@@ -293,8 +293,6 @@
         ] as const),
   );
 
-  const NOTHING = "Nothing matches with the other filters";
-
   // A choice's count and how it is drawn (#7363's rule): nothing matching is
   // dimmed and still pressable, and a chosen one says so in words instead of
   // a 0. `all` is a choice that is every event: it shows no count, as on every
@@ -304,8 +302,7 @@
     if (n > 0) return { count: n };
     return {
       count: pressed ? undefined : 0,
-      "data-no-match": true,
-      title: NOTHING,
+      noMatch: true,
     };
   }
   const ruledOut = (n: number | undefined, pressed: boolean) =>

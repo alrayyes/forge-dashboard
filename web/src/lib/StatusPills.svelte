@@ -7,9 +7,9 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
-  // The status group of the Main branches filter (#1224): one pill per status
-  // that some row has, in this order, with its count. All has none (#8337): the
-  // list says the total.
+  // The status group of the Main branches filter (#1224): one pill per status,
+  // in this order, with its count. One no row has is dimmed (#8494). All has no
+  // count (#8337): the list says the total.
   const STATUS_PILLS: { key: StatusPill; label: string }[] = [
     { key: "all", label: "All" },
     { key: "failed", label: "Failing" },
@@ -36,10 +36,11 @@
 </script>
 
 <FilterGroup label="Status" id="mb-status">
-  {#each STATUS_PILLS.filter((p) => offered.has(p.key)) as { key, label } (key)}
+  {#each STATUS_PILLS as { key, label } (key)}
     <FilterPill
       status={key === "all" ? undefined : key}
       pressed={status === key}
+      noMatch={!offered.has(key)}
       count={key === "all" ? undefined : statusCount(counts, key)}
       onclick={() => onselect(key)}
     >

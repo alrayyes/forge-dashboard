@@ -182,14 +182,12 @@
 
   // A choice's count and how it is drawn (#7363's rule, as the audit log): All
   // and Any take none, a choice that would leave nothing is dashed and says so.
-  const NOTHING = "Nothing matches with the other filters";
   function tally(n: number, pressed: boolean, all = false) {
     if (all) return {};
     if (n > 0) return { count: n };
     return {
       count: pressed ? undefined : 0,
-      "data-no-match": true,
-      title: NOTHING,
+      noMatch: true,
     };
   }
   const ruledOut = (n: number, pressed: boolean) => pressed && n === 0;

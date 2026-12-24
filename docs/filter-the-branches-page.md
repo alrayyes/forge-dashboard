@@ -16,8 +16,7 @@ pick never narrows its own counts.
   A partly checked Forgejo repo with a count of zero is also under **Unknown**.
 - **Release**: Any, Unreleased work and Failed deployment. **Unreleased work**
   keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
-  rows whose newest deployment to an environment failed. Both are always
-  shown, and dimmed when no row has one.
+  rows whose newest deployment to an environment failed.
 - **Package**: Any, each package type the latest releases published, and None
   for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
@@ -25,9 +24,10 @@ pick never narrows its own counts.
   least two authors.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-A pill no row would show under isn't offered. The one you picked always stays.
-**Unknown** under Advisories, **Unreleased work**, **Failed deployment** and the
-package pills are dimmed instead.
+Every **Status**, **Advisories**, **Release** and **Package** pill is drawn.
+One with no rows is dimmed, and its tooltip and a screen reader say why. You can
+still press it, and your pick is never dimmed. A **Forge** pill is offered only
+when a row would show under it, or while picked.
 
 ## Search
 

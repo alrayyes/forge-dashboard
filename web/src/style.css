@@ -7119,9 +7119,9 @@ footer a[aria-current="page"] {
   .filter-pill-count {
   opacity: var(--pill-active-count-opacity);
 }
-/* A disabled pill is already in the faintest ink; fading its count too drops
-   it under 4.5:1 in dark. */
-.filter-pill:disabled .filter-pill-count {
+/* A dimmed pill is already in the faintest ink; fading its count too drops it
+   under 4.5:1 in dark. */
+.filter-pill[data-no-match="true"] .filter-pill-count {
   opacity: 1;
 }
 /* Forced colors drops the accent fill (#3377): a thicker system-colour border
@@ -7227,16 +7227,6 @@ footer a[aria-current="page"] {
     border-color: Highlight;
     box-shadow: none;
   }
-}
-
-/* A pill that would show nothing but is still drawn: dashed and faded, and
-   hover does not lift it. */
-.filter-pill:disabled,
-.filter-pill.ci-filter-pill[data-status]:disabled {
-  color: var(--ink-3);
-  border-color: var(--control-border);
-  border-style: dashed;
-  cursor: default;
 }
 
 /* A label in the Label filter, drawn as the chip a row shows: outlined, in the
