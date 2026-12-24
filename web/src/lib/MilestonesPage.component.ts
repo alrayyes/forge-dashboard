@@ -16,7 +16,11 @@ async function open(milestones: unknown[] = LIST, extra = {}) {
   const answer = reply(milestones, extra);
   window.fetch = ((url: string) => {
     asked.push(String(url));
-    return answer(url);
+    // The dialog is mounted once on the page and outlives a test, so a read of
+    // its own gets no answer: one that did could go on into a later test.
+    return String(url).includes('/issues?')
+      ? new Promise<Response>(() => {})
+      : answer(url);
   }) as unknown as typeof fetch;
   await page.viewport(1280, 900);
   await render(MilestonesPage);
@@ -156,11 +160,11 @@ test('pages hold 25', async () => {
 
 test('the milestone chip, and a click on the row body, open the milestone dialog (#8437)', async () => {
   await open();
-  window.fetch = realFetch;
   await userEvent.click(
     page.getByRole('button', { name: /Milestone: Overdue one/ }),
   );
   await expect.element(page.getByRole('dialog')).toBeVisible();
+  expect(asked.at(-1)).toContain('/milestones/github/demo-org/gadget-api/1/');
   // The dialog is mounted once for the page's life, so the row click is the
   // second step of this test and not a test of its own.
   const dialog = document.querySelector(
