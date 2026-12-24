@@ -57,14 +57,21 @@ const clearCookies = () => {
   }
 };
 
+let leaked: object[] = [];
+
 beforeEach(() => {
   clearCookies();
-  window.fetch = ((input: RequestInfo | URL) =>
-    String(input instanceof Request ? input.url : input).includes(
-      '/api/v1/packages',
-    )
-      ? Promise.resolve(new Response(JSON.stringify({ packages: [published] })))
-      : new Promise<Response>(() => {})) as unknown as typeof fetch;
+  leaked = [];
+  window.fetch = ((input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/api/v1/packages'))
+      return Promise.resolve(
+        new Response(JSON.stringify({ packages: [published] })),
+      );
+    if (url.includes('/api/v1/secret-alerts'))
+      return Promise.resolve(new Response(JSON.stringify({ alerts: leaked })));
+    return new Promise<Response>(() => {});
+  }) as unknown as typeof fetch;
 });
 
 afterEach(() => {
@@ -110,8 +117,9 @@ const mount = async () => {
 test.each([
   ['mb-status', 'Failing'],
   ['mb-status', 'No pipeline'],
-  ['mb-advisories', 'Has advisories'],
-  ['mb-advisories', 'No advisories'],
+  ['mb-advisories', 'Leaked secret'],
+  ['mb-advisories', 'Has alerts'],
+  ['mb-advisories', 'No alerts'],
   ['mb-release', 'Unreleased work'],
   ['mb-release', 'Failed deployment'],
   ['mb-package', 'None'],
@@ -147,4 +155,29 @@ test('a pill with rows is not dimmed, and the bar is axe clean', async () => {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   });
   expect(result.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('a row with a leaked secret is under Leaked secret and Has alerts', async () => {
+  leaked = [
+    {
+      forge: 'foundry',
+      fullName: 'acme/app',
+      number: 1,
+      secretType: 'RSA private key',
+      validity: 'unknown',
+      publiclyLeaked: false,
+      createdAt: new Date().toISOString(),
+      url: 'https://example.test/acme/app/security/secret-scanning/1',
+    },
+  ];
+  await mount();
+
+  for (const name of ['Leaked secret', 'Has alerts']) {
+    await expect
+      .poll(() => pill('mb-advisories', name).textContent)
+      .toContain('1');
+    expect(pill('mb-advisories', name).dataset.noMatch).toBeUndefined();
+    pill('mb-advisories', name).click();
+    await expect.poll(rows).toBe(1);
+  }
 });

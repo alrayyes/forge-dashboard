@@ -1,5 +1,36 @@
 # Changelog
 
+## [24.4.0](https://github.com/alrayyes/forge-dashboard/compare/v24.3.0...v24.4.0) (2026-12-24)
+
+
+### Features
+
+* filter the Branches page on every kind of alert ([#8565](https://github.com/alrayyes/forge-dashboard/issues/8565)) ([ea136e8](https://github.com/alrayyes/forge-dashboard/commit/ea136e8929680723c654f90e04d05c7baf66333e))
+
+
+### Bug Fixes
+
+* open the repository's row when a notification is tapped ([#8569](https://github.com/alrayyes/forge-dashboard/issues/8569)) ([ce45c00](https://github.com/alrayyes/forge-dashboard/commit/ce45c00f2993cb014399895409c47504e127356f))
+
+## [24.3.0](https://github.com/alrayyes/forge-dashboard/compare/v24.2.0...v24.3.0) (2026-12-24)
+
+
+### Features
+
+* **web:** offer a passkey from a set-up screen on a new board ([#8559](https://github.com/alrayyes/forge-dashboard/issues/8559)) ([043e25c](https://github.com/alrayyes/forge-dashboard/commit/043e25caf8d88d3469c9d60f1d9c217317c5c3b8))
+
+## [24.2.0](https://github.com/alrayyes/forge-dashboard/compare/v24.1.0...v24.2.0) (2026-12-24)
+
+
+### Features
+
+* list every alert in one list in the Security alerts dialog ([#8567](https://github.com/alrayyes/forge-dashboard/issues/8567)) ([87c9f4d](https://github.com/alrayyes/forge-dashboard/commit/87c9f4def09b7fecf90d6f896f3753abd167c455))
+
+
+### Bug Fixes
+
+* **web:** keep a touch tooltip open when Settings holds the toggle still ([#8575](https://github.com/alrayyes/forge-dashboard/issues/8575)) ([a3fc8b5](https://github.com/alrayyes/forge-dashboard/commit/a3fc8b5354f0e31c7125eb3ac192e5820c77b98e))
+
 ## [24.1.0](https://github.com/alrayyes/forge-dashboard/compare/v24.0.0...v24.1.0) (2026-12-24)
 
 

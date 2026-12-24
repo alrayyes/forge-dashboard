@@ -49,9 +49,15 @@ export function waitMessage(err: ApiError): string {
   return `Too many sign-in attempts. Try again in ${wait}.`;
 }
 
-/** The message for a registration that failed, a limited one included. */
+/**
+ * The message for a registration that failed, a limited one included. The
+ * browser reports a cancelled or timed-out prompt as NotAllowedError.
+ */
 export function registrationFailure(err: unknown): string {
   if (rateLimited(err)) return waitMessage(err);
+  if (err instanceof Error && err.name === 'NotAllowedError') {
+    return 'No passkey was created. Try again.';
+  }
   return (err instanceof Error && err.message) || 'Registration failed.';
 }
 

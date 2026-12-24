@@ -133,9 +133,8 @@ paths:
       x-mcp-excluded: "Pre-login: reports whether self-registration is open. An MCP client already has a token."
       summary: Whether self-registration is open
       description: |
-        Unauthenticated — a visitor deciding whether to show the login
-        page's own "Register a new passkey instead" button has no session
-        yet by definition. `open` is true only on a fresh instance with
+        Unauthenticated — a visitor whose login page is deciding whether
+        to show the setup screen has no session yet by definition. `open` is true only on a fresh instance with
         no owner. The first registration makes its user the
         owner, and registration stays closed from then on, also while they
         hold no passkey, until the host runs `reset-passkeys`. More passkeys

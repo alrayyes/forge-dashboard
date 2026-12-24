@@ -55,9 +55,7 @@ test('a lone forge pick names the forge', () => {
 });
 
 test('advisories and search have their own reset', () => {
-  expect(say({ advisories: 'has' }).resets[0].reset).toBe(
-    'Show any advisories',
-  );
+  expect(say({ advisories: 'has' }).resets[0].reset).toBe('Show any alerts');
   const view = say({ query: 'api' });
   expect(view.text).toBe('No branches match these filters: Search "api".');
   expect(view.resets[0].reset).toBe('Clear search');
@@ -66,8 +64,8 @@ test('advisories and search have their own reset', () => {
 test('the unknown advisories pick is named for what it is', () => {
   const view = say({ advisories: 'unknown' });
 
-  expect(view.text).toBe('Nothing has unknown advisories.');
-  expect(view.resets[0].reset).toBe('Show any advisories');
+  expect(view.text).toBe('Nothing has unknown alerts.');
+  expect(view.resets[0].reset).toBe('Show any alerts');
 });
 
 test('several picks are all named, each with its reset', () => {

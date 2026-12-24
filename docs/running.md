@@ -8,7 +8,7 @@ export ENCRYPTION_KEY="$(openssl rand -base64 32)"   # once; keep it for later r
 DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 ```
 
-Then open `http://localhost:8080` and register a passkey. `RP_ID` and
+Then open `http://localhost:8080` and create a passkey. `RP_ID` and
 `RP_ORIGIN` default to `localhost` and `http://localhost:8080`, which matches
 this local run with nothing extra to set. Then connect GitHub or Forgejo on the
 setup page that opens, or skip it and connect later in Settings.

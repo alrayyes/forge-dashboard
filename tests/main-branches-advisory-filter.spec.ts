@@ -4,7 +4,8 @@ import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
-// The Branches page filters on open advisories: any, has, none, or unknown. A
+// The Branches page filters on open alerts: any, leaked secret, has, none, or
+// unknown. A
 // row with no answer is under Unknown, never read as clean.
 // https://github.com/alrayyes/forge-dashboard/issues/2588
 
@@ -53,6 +54,15 @@ const BRANCHES = [
 
 async function open(page: Page, branches: object[] = BRANCHES) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // The other alert lists, all empty: a row is only clean once they are read.
+  for (const [path, body] of [
+    ['secret-alerts', { alerts: [] }],
+    ['vulnerability-reports', { reports: [] }],
+    ['code-scanning-alerts', { alerts: [] }],
+  ] as const)
+    await page.route(`**/api/v1/${path}`, (route: Route) =>
+      route.fulfill({ json: body }),
+    );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -81,7 +91,7 @@ async function open(page: Page, branches: object[] = BRANCHES) {
 }
 
 const group = (page: Page) =>
-  page.getByRole('radiogroup', { name: 'Advisories', exact: true });
+  page.getByRole('radiogroup', { name: 'Alerts', exact: true });
 const choice = (page: Page, name: RegExp) =>
   group(page).getByRole('radio', { name });
 const names = async (page: Page) =>
@@ -90,14 +100,14 @@ const names = async (page: Page) =>
   );
 
 test.describe('Branches advisories filter (#2588)', () => {
-  test('offers any, has, no and unknown advisories with counts, any by default', async ({
+  test('offers any, has, no and unknown alerts with counts, any by default', async ({
     page,
   }) => {
     await open(page);
 
     await expect(choice(page, /^Any$/)).toHaveAttribute('aria-checked', 'true');
-    await expect(choice(page, /^Has advisories 2$/)).toBeVisible();
-    await expect(choice(page, /^No advisories 1$/)).toBeVisible();
+    await expect(choice(page, /^Has alerts 2$/)).toBeVisible();
+    await expect(choice(page, /^No alerts 1$/)).toBeVisible();
     await expect(choice(page, /^Unknown 2$/)).toBeVisible();
   });
 
@@ -106,13 +116,13 @@ test.describe('Branches advisories filter (#2588)', () => {
   }) => {
     await open(page);
 
-    await choice(page, /^Has advisories/).click();
+    await choice(page, /^Has alerts/).click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
     expect(await names(page)).toEqual(
       expect.arrayContaining(['acme/vulnerable', 'acme/also-vulnerable']),
     );
 
-    await choice(page, /^No advisories/).click();
+    await choice(page, /^No alerts/).click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
     await expect(page.getByTestId('main-branch-row')).toContainText(
       'acme/clean',
@@ -124,7 +134,7 @@ test.describe('Branches advisories filter (#2588)', () => {
   }) => {
     await open(page);
 
-    for (const name of [/^Has advisories/, /^No advisories/]) {
+    for (const name of [/^Has alerts/, /^No alerts/]) {
       await choice(page, name).click();
       await expect(page.getByTestId('main-branch-row')).not.toContainText([
         'infra/unsure',
@@ -145,7 +155,7 @@ test.describe('Branches advisories filter (#2588)', () => {
   }) => {
     await open(page);
 
-    await choice(page, /^Has advisories/).click();
+    await choice(page, /^Has alerts/).click();
     await page
       .locator('.mb-bar')
       .getByRole('radio', { name: /^Failing/ })
@@ -167,27 +177,28 @@ test.describe('Branches advisories filter (#2588)', () => {
   test('the choice is saved and survives a reload', async ({ page }) => {
     await open(page);
 
-    await choice(page, /^No advisories/).click();
+    await choice(page, /^No alerts/).click();
     await page.reload();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
-    await expect(choice(page, /^No advisories/)).toHaveAttribute(
+    await expect(choice(page, /^No alerts/)).toHaveAttribute(
       'aria-checked',
       'true',
     );
   });
 
-  test('dims has and no advisories when no row has an answer', async ({
+  test('dims leaked, has and no alerts when no row has an answer', async ({
     page,
   }) => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
     await expect(group(page).getByRole('radio')).toHaveText([
       /^Any\s*$/,
-      /^Has advisories\s+0$/,
-      /^No advisories\s+0$/,
+      /^Leaked secret\s+0$/,
+      /^Has alerts\s+0$/,
+      /^No alerts\s+0$/,
       /^Unknown\s+2$/,
     ]);
-    for (const name of [/^Has advisories/, /^No advisories/]) {
+    for (const name of [/^Has alerts/, /^No alerts/]) {
       await expect(choice(page, name)).toHaveAttribute('data-no-match', 'true');
     }
   });
@@ -195,9 +206,9 @@ test.describe('Branches advisories filter (#2588)', () => {
   test('is keyboard operable and has no axe violations', async ({ page }) => {
     await open(page);
 
-    await choice(page, /^Has advisories/).focus();
+    await choice(page, /^Has alerts/).focus();
     await page.keyboard.press('Enter');
-    await expect(choice(page, /^Has advisories/)).toHaveAttribute(
+    await expect(choice(page, /^Has alerts/)).toHaveAttribute(
       'aria-checked',
       'true',
     );

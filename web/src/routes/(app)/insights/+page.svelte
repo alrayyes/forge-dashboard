@@ -1029,10 +1029,6 @@
        dataviz house rule. .filter-bar and the Forge FilterGroup's pills
        come from style.css, shared with the main dashboard's own filter
        bar. ---- */
-    .issue-only-filter {
-      flex: 1 1 100%;
-      margin: 0;
-    }
   </style>
 </svelte:head>
 
@@ -1057,40 +1053,17 @@
       <!-- The filter bar stays mounted on every tab, so its picks stay wired;
            the rate limits take no filter, so it is hidden there. -->
       <div
-        class="filter-bar"
+        class="filter-bar optional-narrow"
         hidden={id === "api-limits"}
         role="search"
         aria-label="Filter Insights charts"
         tabindex="-1"
         bind:this={filterBarEl}
       >
-        <div class="filter-controls" id="filter-controls">
-          <!-- Hidden until the snapshot says more than one forge is in scope, so a
-               single-forge view never draws it and then takes it away (#4273). -->
-          <FilterGroup
-            label="Forge"
-            id="insights-forge"
-            hidden={forgeOffer.hidden}
-          >
-            <FilterPill
-              data-forge-pill=""
-              pressed={forgePick === ""}
-              onclick={() => pickForge("")}
-            >
-              All
-            </FilterPill>
-            {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
-              <FilterPill
-                data-forge-pill={forge.id}
-                forge={forge.id}
-                pressed={forgePick === forge.id}
-                onclick={() => pickForge(forge.id)}
-              >
-                {forge.label}
-              </FilterPill>
-            {/each}
-          </FilterGroup>
-          <div id="shared-repo-filter" bind:this={repoHost}></div>
+        <div class="filter-bar-top">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Search
+          </span>
           <span class="search-wrap">
             <input
               class="col-filter filter-field"
@@ -1129,14 +1102,50 @@
           </span>
           <datalist id="shared-title-options" bind:this={sharedTitleDatalist}
           ></datalist>
-          <div id="shared-author-filter" bind:this={authorHost}></div>
-          <div id="shared-label-filter" bind:this={labelHost}></div>
-
-          <HeldPicks picks={heldList} onclear={releaseHeldPick} />
-
+        </div>
+        <div class="filter-controls" id="filter-controls">
+          <!-- Hidden until the snapshot says more than one forge is in scope, so a
+               single-forge view never draws it and then takes it away (#4273). -->
+          <FilterGroup
+            label="Forge"
+            id="insights-forge"
+            hidden={forgeOffer.hidden}
+          >
+            <FilterPill
+              data-forge-pill=""
+              pressed={forgePick === ""}
+              onclick={() => pickForge("")}
+            >
+              All
+            </FilterPill>
+            {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
+              <FilterPill
+                data-forge-pill={forge.id}
+                forge={forge.id}
+                pressed={forgePick === forge.id}
+                onclick={() => pickForge(forge.id)}
+              >
+                {forge.label}
+              </FilterPill>
+            {/each}
+          </FilterGroup>
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Narrow to
+          </span>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Repository</span>
+            <div id="shared-repo-filter" bind:this={repoHost}></div>
+          </div>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Author</span>
+            <div id="shared-author-filter" bind:this={authorHost}></div>
+          </div>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Label</span>
+            <div id="shared-label-filter" bind:this={labelHost}></div>
+          </div>
           <FilterToggle
             id="issue-hide-dependency-dashboard"
-            class="issue-only-filter"
             pressed={hideDependencyDashboard}
             hidden={id !== "issues" ||
               !issueSettingsKnown ||
@@ -1146,7 +1155,7 @@
               toggleHideDependencyDashboard();
             }}
           >
-            Hide Dependency Dashboard (issue charts only)
+            Hide Dependency Dashboard
           </FilterToggle>
         </div>
         <div class="result-bar" id="result-bar">
@@ -1167,6 +1176,11 @@
             onclick={clearFilters}
           />
         </div>
+      </div>
+
+      <!-- Saved picks not offered here (#1620), under the bar as on the list pages. -->
+      <div hidden={id === "api-limits"}>
+        <HeldPicks picks={heldList} onclear={releaseHeldPick} />
       </div>
 
       <FilterSheet />

@@ -24,7 +24,7 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
   ghcr.io/alrayyes/forge-dashboard:latest
 ```
 
-Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
+Open <http://localhost:8080>, create a passkey, then link GitHub or Forgejo
 on the setup page that opens, or skip that and do it later in Settings ([set up
 your board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
 instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs a GitHub
