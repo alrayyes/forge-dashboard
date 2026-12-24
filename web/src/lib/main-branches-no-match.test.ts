@@ -20,6 +20,7 @@ const clears = {
   query: noop,
   author: noop,
   committed: noop,
+  package: noop,
   polling: noop,
 };
 const say = (set: Partial<MainBranchFilter>, onlyPolling = false) =>
@@ -95,6 +96,7 @@ test('each reset clears only its own filter', () => {
       query: noop,
       author: noop,
       committed: noop,
+      package: noop,
       polling: noop,
     },
   );

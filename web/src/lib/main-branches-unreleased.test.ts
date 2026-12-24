@@ -175,6 +175,7 @@ describe('the Unreleased work filter', () => {
         query: noop,
         author: noop,
         committed: noop,
+        package: noop,
         polling: noop,
       }),
     );

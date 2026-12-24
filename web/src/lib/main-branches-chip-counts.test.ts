@@ -121,6 +121,7 @@ describe('chipCounts', () => {
       query: 'a',
       author: '',
       committed: '',
+      package: 'all',
     };
     const counts = chipCounts(ROWS, filter);
     const shown = (choice: Partial<MainBranchFilter>) =>

@@ -18,15 +18,16 @@ pick never narrows its own counts.
   keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
   rows whose newest deployment to an environment failed. Both are always
   shown, and dimmed when no row has one.
+- **Package**: Any, each package type the latest releases published, and None
+  for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
   commit. A bot shows a **bot** tag. The control appears once the rows have at
   least two authors.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-A pill is offered only when a row would show under it, so none leads to an empty
-list. The one you picked always stays, so you can clear it. **Unknown** under
-Advisories, **Unreleased work** and **Failed deployment** stay in place and can't
-be picked instead.
+A pill no row would show under isn't offered. The one you picked always stays.
+**Unknown** under Advisories, **Unreleased work**, **Failed deployment** and the
+package pills are dimmed instead.
 
 ## Search
 

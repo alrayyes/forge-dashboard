@@ -68,6 +68,7 @@ describe('the Failed deployment filter', () => {
         query: noop,
         author: noop,
         committed: noop,
+        package: noop,
         polling: noop,
       }),
     );
