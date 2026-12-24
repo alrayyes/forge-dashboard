@@ -2,6 +2,7 @@
 // per section, so a doc added to the list is searchable with nothing else
 // changed. MiniSearch ranks them in the browser, so a search asks no server.
 import MiniSearch from 'minisearch';
+import type { Range } from '../search-marks.ts';
 import type { HelpDoc } from './docs.ts';
 
 export interface SearchRecord {
@@ -15,21 +16,22 @@ export interface SearchRecord {
   text: string;
 }
 
-export interface Segment {
+/** A text and where the matcher matched in it, as Marked draws it. */
+export interface Marks {
   text: string;
-  match: boolean;
+  ranges: Range[];
 }
 
 export interface SectionHit {
   anchor: string | null;
   heading: string | null;
-  headingMarked: Segment[];
-  snippet: Segment[];
+  headingMarked: Marks;
+  snippet: Marks;
 }
 
 export interface DocHit {
   slug: string;
-  title: Segment[];
+  title: Marks;
   sections: SectionHit[];
 }
 
@@ -63,49 +65,79 @@ export function searchRecords(docs: readonly Searchable[]): SearchRecord[] {
   });
 }
 
-const PIECES = /[\p{L}\p{N}_]+|[^\p{L}\p{N}_]+/gu;
-const WORD = /^[\p{L}\p{N}_]/u;
+// Words as the matcher cuts them: MiniSearch splits at spaces and punctuation,
+// an underscore among it.
+const WORDS = /[^\n\r\p{Z}\p{P}]+/gu;
 
-// The text in pieces, a whole word marked when it starts with a matched term.
-export function highlight(text: string, terms: readonly string[]): Segment[] {
+// A whole word is marked when it starts with a matched term.
+export function highlight(text: string, terms: readonly string[]): Marks {
   const lower = terms.map((t) => t.toLowerCase()).filter(Boolean);
-  const out: Segment[] = [];
-  for (const piece of text.match(PIECES) ?? []) {
-    const match =
-      WORD.test(piece) && lower.some((t) => piece.toLowerCase().startsWith(t));
-    const last = out[out.length - 1];
-    if (last && last.match === match) last.text += piece;
-    else out.push({ text: piece, match });
-  }
-  return out;
+  const ranges: Range[] = [];
+  for (const { 0: word, index } of text.matchAll(WORDS))
+    if (lower.some((t) => word.toLowerCase().startsWith(t)))
+      ranges.push([index, index + word.length]);
+  return { text, ranges };
 }
 
-const REACH = 40;
-const LENGTH = 150;
+type Stretch = [start: number, end: number];
 
-// A stretch of text around the first matched word, cut at spaces.
-function snippetOf(text: string, terms: readonly string[]): Segment[] {
-  const first = highlight(text, terms);
-  let at = 0;
-  for (const s of first) {
-    if (s.match) break;
-    at += s.text.length;
-  }
-  if (at >= text.length) at = 0;
-  let start = Math.max(0, at - REACH);
+// A stretch of text around a position, cut at spaces.
+function around(
+  text: string,
+  at: number,
+  reach: number,
+  length: number,
+): Stretch {
+  let start = Math.max(0, at - reach);
   if (start > 0) {
     const space = text.indexOf(' ', start);
     start = space === -1 || space > at ? at : space + 1;
   }
-  let end = Math.min(text.length, start + LENGTH);
+  let end = Math.min(text.length, start + length);
   if (end < text.length) {
     const space = text.lastIndexOf(' ', end);
     if (space > at) end = space;
   }
-  const cut = highlight(text.slice(start, end), terms);
-  if (start > 0) cut.unshift({ text: '…', match: false });
-  if (end < text.length) cut.push({ text: '…', match: false });
-  return cut;
+  return [start, end];
+}
+
+function joined(stretches: Stretch[]): Stretch[] {
+  const out: Stretch[] = [];
+  for (const [start, end] of stretches.sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1];
+    if (last && start <= last[1] + 1) last[1] = Math.max(last[1], end);
+    else out.push([start, end]);
+  }
+  return out;
+}
+
+// The text around the first matched word, then around every search word that
+// stretch leaves out. `words` holds the terms each search word matched.
+function snippetOf(
+  text: string,
+  terms: readonly string[],
+  words: readonly (readonly string[])[],
+): Marks {
+  const first = around(
+    text,
+    highlight(text, terms).ranges[0]?.[0] ?? 0,
+    40,
+    150,
+  );
+  const stretches = [first];
+  for (const word of words) {
+    const found = highlight(text, word).ranges;
+    const shown = found.some(([from, to]) =>
+      stretches.some(([start, end]) => from >= start && to <= end),
+    );
+    if (found.length > 0 && !shown)
+      stretches.push(around(text, found[0][0], 30, 80));
+  }
+  const cuts = joined(stretches);
+  let cut = cuts.map(([start, end]) => text.slice(start, end)).join(' … ');
+  if (cuts[0][0] > 0) cut = `…${cut}`;
+  if (cuts[cuts.length - 1][1] < text.length) cut = `${cut}…`;
+  return highlight(cut, terms);
 }
 
 export function createSearch(
@@ -126,8 +158,16 @@ export function createSearch(
     records.filter((r) => r.title).map((r) => [r.slug, r.title]),
   );
 
+  // What each word of the query matched, record by record.
+  const termsByWord = (query: string) =>
+    (query.match(WORDS) ?? []).map(
+      (word) =>
+        new Map(index.search(word).map((hit) => [hit.id as string, hit.terms])),
+    );
+
   return (query) => {
     if (!query.trim()) return [];
+    const words = termsByWord(query);
     const groups = new Map<
       string,
       { terms: Set<string>; sections: SectionHit[] }
@@ -142,8 +182,12 @@ export function createSearch(
       group.sections.push({
         anchor: hit.anchor as string | null,
         heading,
-        headingMarked: heading ? highlight(heading, terms) : [],
-        snippet: snippetOf(hit.text as string, terms),
+        headingMarked: highlight(heading ?? '', terms),
+        snippet: snippetOf(
+          hit.text as string,
+          terms,
+          words.map((byId) => byId.get(hit.id as string) ?? []),
+        ),
       });
     }
     return [...groups].map(([slug, g]) => ({
