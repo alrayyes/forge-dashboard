@@ -229,17 +229,24 @@ test('the milestone title, by click, Enter and Space, and a click on the row bod
   const dialog = document.querySelector(
     '#milestone-dialog',
   ) as HTMLDialogElement;
-  dialog.close();
-  expect(dialog.open).toBe(false);
-  // Closing hands focus back to the title, however it was opened.
   const title = titleButton('Overdue one').element() as HTMLButtonElement;
+  // The close event is queued, so wait for it: opening again before it lands
+  // lets the late handler forget the new opener.
+  const closeWithEscape = async () => {
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener('close', resolve, { once: true }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await closed;
+    // Closing hands focus back to the title, however it was opened.
+    expect(document.activeElement).toBe(title);
+  };
+  await closeWithEscape();
   for (const press of ['{Enter}', ' ']) {
     title.focus();
     await userEvent.keyboard(press);
     await expect.poll(() => dialog.open).toBe(true);
-    await userEvent.keyboard('{Escape}');
-    await expect.poll(() => dialog.open).toBe(false);
-    await expect.poll(() => document.activeElement).toBe(title);
+    await closeWithEscape();
   }
   const note = rows()[0].querySelector('.mile-counts') as HTMLElement;
   await userEvent.click(page.elementLocator(note));
