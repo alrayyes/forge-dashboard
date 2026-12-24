@@ -6,10 +6,15 @@
 
   // No heading when the section's own control names it, as a folded bot
   // description does (#7284).
-  let { heading, children }: { heading?: string; children: Snippet } = $props();
+  // `section` names it for the dialog to land on (#8047).
+  let {
+    heading,
+    section,
+    children,
+  }: { heading?: string; section?: string; children: Snippet } = $props();
 </script>
 
-<section class="details-section">
+<section class="details-section" data-section={section}>
   {#if heading}<h3>{heading}</h3>{/if}
   {@render children()}
 </section>

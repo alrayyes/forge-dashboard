@@ -575,6 +575,23 @@
   // Opened from a row's "+N", which lands on the Related band once the details
   // are drawn: the band is brought into view, opened and focused.
   let pendingRelated = $state(false);
+  // Opened from a row's sub-issue or blocked chip, which lands on that
+  // section's heading once it is drawn (#8047).
+  let pendingSection = $state<string | null>(null);
+  function landOnSection() {
+    const head = dialogEl?.querySelector<HTMLElement>(
+      `.details-section[data-section="${pendingSection}"] > h3`,
+    );
+    if (!head) return;
+    pendingSection = null;
+    head.tabIndex = -1;
+    head.scrollIntoView({ block: "start" });
+    head.focus({ preventScroll: true });
+  }
+  $effect(() => {
+    if (pendingSection && phase === "ready" && details)
+      void tick().then(landOnSection);
+  });
   function landOnRelated() {
     pendingRelated = false;
     const head = dialogEl?.querySelector<HTMLButtonElement>(
@@ -645,12 +662,15 @@
     fallbackFocusId = "",
     atNewestComment = false,
     atRelated = false,
+    atSection?: "sub-issues" | "blocked-by",
   ) {
     // The browser keeps a closed dialog's scroll position. A jump made for one
     // open must not decide where the next one starts, and a new jump starts
     // from the top like a first open.
-    const fromTop = atNewestComment || atRelated || landedId !== null;
+    const fromTop =
+      atNewestComment || atRelated || !!atSection || landedId !== null;
     pendingRelated = atRelated;
+    pendingSection = atSection ?? null;
     landing = null;
     landedId = null;
     landOnRetry = false;

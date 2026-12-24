@@ -40,6 +40,7 @@
     pills,
     onOpenLinked,
     onOpenRelated,
+    onOpenSection,
     milestoneOpens,
     closed = false,
     closedBy,
@@ -72,6 +73,12 @@
     onOpenLinked: (linked: T, triggerId: string) => void;
     /** Opens the row's pop-up at its Related band, from the "+N" button. */
     onOpenRelated?: (triggerId: string) => void;
+    /** Opens the row's pop-up at its Sub-issues or Blocked by section, from
+     * the chip of that name (#8047). Absent: the chips are plain text. */
+    onOpenSection?: (
+      section: "sub-issues" | "blocked-by",
+      triggerId: string,
+    ) => void;
     /** What the milestone dialog asks of the page: open an issue's or a pull
      * request's pop-up. Rows that draw no milestone chip leave it out. */
     milestoneOpens?: Pick<
@@ -123,9 +130,17 @@
         {...milestoneOpens}
       />{/if}{#if item.subIssues}<SubIssuesChip
         {...item.subIssues}
+        id={onOpenSection && `sub-issues-chip-${domSafeId(rowKey)}`}
+        onpress={onOpenSection &&
+          (() =>
+            onOpenSection("sub-issues", `sub-issues-chip-${domSafeId(rowKey)}`))}
       />{/if}{#if item.blockedBy}<AttrChip
         name="blocked-by"
         label={blockedByLabel(item.blockedBy, item.repo)}
+        id={onOpenSection && `blocked-chip-${domSafeId(rowKey)}`}
+        onpress={onOpenSection &&
+          (() =>
+            onOpenSection("blocked-by", `blocked-chip-${domSafeId(rowKey)}`))}
       />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}<ItemPills
         rows={pills}
         onopen={onOpenLinked}

@@ -3,7 +3,8 @@
 An attribute chip: something set on a pull request that holds until someone
 changes it. A quiet outlined chip with a small icon and its word, no fill, no
 motion and no state colour (Out of date aside), so it never reads as a CI
-state. Not a button: there is nothing to press. While the forge can't be
+state. Not a button unless the caller gives it `onpress` (a row's sub-issue and
+blocked chips open the dialog at their section, #8047). While the forge can't be
 asked, it is marked as an earlier answer, with the reason as its tooltip and,
 after the words, as text for a screen reader.
 -->
@@ -22,7 +23,12 @@ after the words, as text for a screen reader.
     earlier,
     stale,
     glyph,
+    onpress,
+    id,
   }: AttrChipModel & {
+    /** Makes the chip a button, which opens a dialog. */
+    onpress?: (event: MouseEvent & { currentTarget: HTMLElement }) => void;
+    id?: string;
     /** A glyph of the caller's own, drawn where the icon goes. */
     glyph?: Snippet;
   } = $props();
@@ -32,13 +38,7 @@ after the words, as text for a screen reader.
 </script>
 
 <!-- No whitespace between the nodes. -->
-<span
-  class={name ? `attr-chip ${name}` : "attr-chip"}
-  {style}
-  data-claim={earlier ? "carried_over" : undefined}
-  data-forge={stale?.forge}
-  title={stale ? stale.message : earlier || undefined}
->
+{#snippet content()}
   {#if icon}<AttrIcon
       name={icon}
     />{/if}{@render glyph?.()}{#if parts?.scope}<span class="label-scope">
@@ -50,7 +50,29 @@ after the words, as text for a screen reader.
     </span>{/if}{#if earlier}<span class="sr-only">
       {` ${earlier}`}
     </span>{/if}
-</span>
+{/snippet}
+
+{#if onpress}<button
+    type="button"
+    aria-haspopup="dialog"
+    {id}
+    onclick={onpress}
+    class={[name ? `attr-chip ${name}` : "attr-chip", "pressable"]}
+    {style}
+    data-claim={earlier ? "carried_over" : undefined}
+    data-forge={stale?.forge}
+    title={stale ? stale.message : earlier || undefined}
+  >
+    {@render content()}
+  </button>{:else}<span
+    class={[name ? `attr-chip ${name}` : "attr-chip"]}
+    {style}
+    data-claim={earlier ? "carried_over" : undefined}
+    data-forge={stale?.forge}
+    title={stale ? stale.message : earlier || undefined}
+  >
+    {@render content()}
+  </span>{/if}
 
 <style>
   /* Plain :global(), with no :where() to scope by: the classes say exactly
@@ -65,6 +87,20 @@ after the words, as text for a screen reader.
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* Above the title's stretched-link overlay, like the milestone pill, and at
+     least 24px high (WCAG 2.2, 2.5.8). */
+  :global(.attr-chip.pressable) {
+    position: relative;
+    z-index: 1;
+    min-height: 24px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  :global(.attr-chip.pressable:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
 
   :global(.attr-chip) {

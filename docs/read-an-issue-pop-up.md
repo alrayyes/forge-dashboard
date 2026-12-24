@@ -1,8 +1,7 @@
 # Read an issue's pop-up
 
 Press an issue's title to open its pop-up. It shows the description and the
-comments, and it loads when it opens. Nothing in it is part of the regular
-refresh.
+comments. It loads when it opens.
 
 The header shows whether the issue is open or closed, who filed it with their
 avatar, and its labels. **Open on GitHub** (or **Open on Forgejo**) in the header

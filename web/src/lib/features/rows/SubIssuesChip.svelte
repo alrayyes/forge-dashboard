@@ -6,14 +6,31 @@ words carry it; the bar only draws them, so readers skip it.
 <script lang="ts">
   import AttrChip from "#lib/ui/AttrChip.svelte";
 
-  let { done, total }: { done: number; total: number } = $props();
+  let {
+    done,
+    total,
+    id,
+    onpress,
+  }: {
+    done: number;
+    total: number;
+    id?: string;
+    /** Opens the issue's dialog at its sub-issues. Absent: plain text. */
+    onpress?: () => void;
+  } = $props();
 </script>
 
 {#snippet bar()}<span class="bar" aria-hidden="true">
     <span style:width="{(done / total) * 100}%"></span>
   </span>{/snippet}
 
-<AttrChip name="sub-issues" label="{done} of {total} done" glyph={bar} />
+<AttrChip
+  name="sub-issues"
+  label="{done} of {total} done"
+  glyph={bar}
+  {id}
+  {onpress}
+/>
 
 <style>
   .bar {

@@ -133,6 +133,7 @@ export type RowPartsPage = Pick<
     triggerId: string,
     fallbackFocusId?: string,
     atRelated?: boolean,
+    atSection?: 'sub-issues' | 'blocked-by',
   ) => void;
   openLinkedPullRequest: (linked: LinkedPullRequest, triggerId: string) => void;
 };
@@ -543,6 +544,10 @@ export function createRowParts(page: RowPartsPage) {
       onOpenLinked: openLinkedPullRequest,
       onOpenRelated: (triggerId: string) =>
         openIssueDialog(issue, triggerId, '', true),
+      onOpenSection: (
+        section: 'sub-issues' | 'blocked-by',
+        triggerId: string,
+      ) => openIssueDialog(issue, triggerId, '', false, section),
       milestoneOpens,
     };
     return { kind: 'row', row };

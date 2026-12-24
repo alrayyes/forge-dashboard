@@ -251,6 +251,7 @@ export function createFollowing(page: Following) {
     triggerId: string,
     fallbackFocusId = '',
     atRelated = false,
+    atSection?: 'sub-issues' | 'blocked-by',
   ) {
     dialogOpens++;
     endChainUnlessSwap(triggerId);
@@ -292,6 +293,7 @@ export function createFollowing(page: Following) {
       fallbackFocusId,
       false,
       atRelated,
+      atSection,
     );
   }
 

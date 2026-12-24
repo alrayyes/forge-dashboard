@@ -20,7 +20,7 @@ that stand in this one's way (#8047). Nothing is drawn when none do.
 </script>
 
 {#if blockers.length > 0}
-  <DetailsSection heading="Blocked by">
+  <DetailsSection heading="Blocked by" section="blocked-by">
     <ul>
       {#each blockers as link (link.repo + "#" + link.number)}
         <li><IssueLinkRow {link} {forge} {repo} /></li>
