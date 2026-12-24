@@ -51,7 +51,8 @@ self.addEventListener('notificationclick', (event) => {
         );
         if (!open) return self.clients.openWindow(url);
         await open.focus();
-        return open.navigate(url);
+        // A page loaded before this worker took over refuses to be navigated.
+        return open.navigate(url).catch(() => self.clients.openWindow(url));
       }),
   );
 });

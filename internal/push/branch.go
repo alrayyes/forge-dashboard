@@ -127,7 +127,7 @@ func (s *Service) send(ctx context.Context, c dashboard.BranchStatusChange, even
 		s.notify(ctx, func(p Preferences) bool { return p.BranchRed }, Payload{
 			Title: fmt.Sprintf("%s: %s is red", c.Repo, c.Branch),
 			Body:  "Open Forge Board to see what failed",
-			Tag:   branchTag(c), URL: branchURL(c.Repo),
+			Tag:   branchTag(c), URL: branchURL(c.Forge, c.Repo),
 		})
 	case branchWentGreen:
 		body := "Open Forge Board to see it"
@@ -136,13 +136,13 @@ func (s *Service) send(ctx context.Context, c dashboard.BranchStatusChange, even
 		}
 		s.notify(ctx, func(p Preferences) bool { return p.BranchGreen }, Payload{
 			Title: fmt.Sprintf("%s: %s is green again", c.Repo, c.Branch),
-			Body:  body, Tag: branchTag(c), URL: branchURL(c.Repo),
+			Body:  body, Tag: branchTag(c), URL: branchURL(c.Forge, c.Repo),
 		})
 	case branchRunHeld:
 		s.notify(ctx, func(p Preferences) bool { return p.RunHeld }, Payload{
 			Title: c.Repo + ": a run needs your approval",
 			Body:  fmt.Sprintf("A run on %s is waiting to start", c.Branch),
-			Tag:   "held:" + branchTag(c), URL: branchURL(c.Repo),
+			Tag:   "held:" + branchTag(c), URL: branchURL(c.Forge, c.Repo),
 		})
 	case branchNothing:
 	}
@@ -154,9 +154,10 @@ func branchTag(c dashboard.BranchStatusChange) string {
 	return "branch:" + string(c.Forge) + ":" + c.Repo
 }
 
-// branchURL opens the board at the repository's row.
-func branchURL(repo string) string {
-	return "/?" + url.Values{"repo": {repo}}.Encode()
+// branchURL opens the Branches page filtered to the repository's row. The
+// page's address filter ignores a repository named without its forge.
+func branchURL(forge dashboard.Forge, repo string) string {
+	return "/?" + url.Values{"repo": {string(forge) + ":" + repo}}.Encode()
 }
 
 // sinceText is a duration the way a lock screen reads it: "1 minute",

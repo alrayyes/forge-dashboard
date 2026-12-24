@@ -26,7 +26,7 @@ func (s *Service) SecurityAlert(ctx context.Context, a dashboard.SecurityAlert) 
 	s.notify(ctx, func(p Preferences) bool { return p.SecurityAlert }, Payload{
 		Title: title, Body: body,
 		// A second alert on the same repository replaces the first.
-		Tag: fmt.Sprintf("alert:%s:%s", a.Forge, a.Repo), URL: branchURL(a.Repo),
+		Tag: fmt.Sprintf("alert:%s:%s", a.Forge, a.Repo), URL: branchURL(a.Forge, a.Repo),
 	})
 }
 

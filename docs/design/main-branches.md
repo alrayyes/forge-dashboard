@@ -313,7 +313,7 @@ meanwhile, since a lifted scope or a restored tag should show without a
 restart.
 
 The **Release** group (**Any**, **Unreleased work** and **Failed deployment**)
-works like the Advisories group. It's always drawn, and a pick is dimmed while
+works like the Alerts group. It's always drawn, and a pick is dimmed while
 no row would show under it. **Failed deployment** keeps the rows with a failed
 entry in `deployments`.
 
@@ -355,15 +355,20 @@ permission beyond reading the repository's contents.
 
 The page shows two environments and "and N more"; a failed one is always shown.
 
-### Advisories filter
+### Alerts filter
 
-An advisories group (**Any**, **Has advisories**, **No advisories** and
-**Unknown**) has its own row under the forge group. **Has** keeps rows with at
-least one open advisory and **No** keeps rows known to have none. **Unknown**,
-with the question-mark glyph, keeps the rows whose answer is unknown or that no
-source reads, so unknown is never counted as none. All three are drawn, and one
-with no such row is dimmed, says why and can still be pressed. Pressing **Clear
-filters** sets the group back to Any, along with the other groups.
+An alerts group (**Any**, **Leaked secret**, **Has alerts**, **No alerts** and
+**Unknown**) has its own row under the forge group. **Has alerts** keeps rows
+with an open alert of any kind, leaked secrets included, and **No alerts** keeps
+rows with none whose advisories are known. **Unknown**, with the question-mark
+glyph, keeps the other rows whose advisory answer is unknown or that no source
+reads, so unknown is never counted as none. While the leaked secrets, reports or
+code scanning list is unread, or its read failed, a row with no advisory is
+**Unknown** too. All four are drawn, and one with no
+such row is dimmed, says why and can still be pressed. Until the leaked secrets
+are read, **Leaked secret** doesn't narrow the list, so an empty result can't
+pass for "none leaked". The saved filter keeps the key `advisories`. Pressing
+**Clear filters** sets the group back to Any, along with the other groups.
 
 ## Stale rows
 
@@ -377,7 +382,7 @@ by itself: a lone status pick reads as an answer ("Nothing is failing."), and
 with several set the message names each (`No branches match these filters:
 Status Failing, Search "build".`), with one button for each filter that undoes
 only that one (**Show all statuses**, **Show all forges**, **Show any
-advisories**, **Show all authors**, **Show any commit date**, **Clear search**,
+alerts**, **Show all authors**, **Show any commit date**, **Clear search**,
 **Show all repos**). The other filters stay. Pressing a pill group's button puts
 focus on that group's first pill, **All** or **Any**. A message written into a
 status region tells a screen reader once when the list empties, and focus never
@@ -572,7 +577,7 @@ least this many". A module on the Forgejo host itself or a local `replace`
 directive counts as left out too. The pill then says "At least 3 advisories,
 high", and a count of zero says "None found, partly checked" instead of
 passing for a clean repo. In the filter a partly checked zero is under
-**Unknown**, since it proves neither **Has advisories** nor **No advisories**.
+**Unknown**, since it proves neither **Has alerts** nor **No alerts**.
 The MCP `get_main_branches` tool says the same in its description, so an
 agent doesn't read a partial zero as a clean repo.
 
