@@ -208,6 +208,7 @@
     createVulnerabilityReports,
     NeedsYou,
     isWaitingForRunner,
+    pollWhileVisible,
     runnerHolding,
     waitingRunCount,
     waitingSince,
@@ -1173,25 +1174,7 @@
     };
   });
 
-  // A runner going offline sends no event and has no webhook, so the page asks
-  // again about every minute while it is visible, and when it becomes visible
-  // after at least a minute away. Never faster than a minute.
-  $effect(() => {
-    const every = 60_000;
-    let readAt = Date.now();
-    const again = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - readAt < every) return;
-      readAt = Date.now();
-      readOfflineRunners();
-    };
-    const timer = setInterval(again, every);
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
-    };
-  });
+  $effect(() => pollWhileVisible(readOfflineRunners));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
