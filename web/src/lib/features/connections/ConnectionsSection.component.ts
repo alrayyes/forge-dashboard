@@ -18,7 +18,6 @@ const settings = {
   githubLogin: '',
   githubAppConfigured: false,
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUrl: 'https://forge.example',
 } as unknown as Schema<'SettingsResponse'>;

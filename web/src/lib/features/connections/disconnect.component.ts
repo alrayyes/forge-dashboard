@@ -16,7 +16,6 @@ const nothing = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUrl: '',
 };

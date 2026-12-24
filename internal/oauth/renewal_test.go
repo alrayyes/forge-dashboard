@@ -160,7 +160,7 @@ func TestForgejo_AFailedRenewal_IsRecordedAndLogged(t *testing.T) {
 	forge := newFakeForgejo(t)
 	forge.refuse = answer(503, ``)
 	store := &memoryTokens{instance: forge.server.URL, token: &oauth2.Token{AccessToken: "access-1", RefreshToken: "refresh-1", Expiry: time.Now().Add(-time.Minute)}}
-	conn := oauth.NewForgejo(t.Context(), "id", "secret", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
 	recorded := &renewals{}
 	conn.SetRenewalRecorder(recorded)
 

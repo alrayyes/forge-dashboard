@@ -249,27 +249,6 @@ func TestConnections_AFailedFirstSignInStoresNothing(t *testing.T) {
 	}
 }
 
-// The public client's id must not follow the link onto the server's client: a
-// refresh would then name the old client, with no secret.
-func TestConnections_MovingFromAPublicClientToTheServersForgetsTheClientID(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	c.signIn(t, c.forge, "owners-client")
-	other := newFakeForgejoInstance(t)
-
-	c.signIn(t, other, "")
-
-	t.Run("no client id is stored", func(t *testing.T) {
-		assert.Zero(t, c.storedClientIDs(t))
-	})
-	t.Run("the new link refreshes as the server's client", func(t *testing.T) {
-		require.NoError(t, c.refreshStored(t))
-		forms := other.received()
-		assert.Equal(t, "client-id", forms[len(forms)-1].Get("client_id"))
-	})
-}
-
 func TestConnectionsStart_SigningInAgainReusesTheStoredClientID(t *testing.T) {
 	t.Parallel()
 
@@ -316,18 +295,6 @@ func TestConnectionsStart_AnotherInstanceNeverGetsTheStoredClientID(t *testing.T
 	t.Run("naming the client id", func(t *testing.T) {
 		assert.Equal(t, "clientId", body["field"])
 	})
-}
-
-func TestConnectionsStart_AnotherInstanceUsesTheServersClient(t *testing.T) {
-	t.Parallel()
-
-	c := newConnFixture(t, true)
-	c.signIn(t, c.forge, "owners-client")
-
-	status, body := c.start(t, "https://other.example.com")
-
-	require.Equal(t, http.StatusOK, status, "%v", body)
-	assert.Equal(t, "client-id", authorizeURL(t, body).Query().Get("client_id"))
 }
 
 func TestConnections_SigningInToAnotherInstanceMovesTheLink(t *testing.T) {

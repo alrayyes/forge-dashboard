@@ -39,7 +39,7 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 	store := settingspkg.NewStore(db, cipher)
 	require.NoError(t, store.Init(t.Context()))
 
-	f := &overlapFixture{connFixture: &connFixture{forge: newFakeForgejoInstance(t), db: db, store: store}, gate: gate}
+	f := &overlapFixture{connFixture: &connFixture{forge: newFakeForgejoInstance(t), db: db, store: store, clientID: "client-id"}, gate: gate}
 	build := func(c settingspkg.Credentials) []dashboard.Source {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -49,7 +49,7 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 	}
 	srv, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.SettingsStore = store
-		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, store)
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, store)
 		d.ForgejoOAuth.UseClientStore(store)
 		f.conn = d.ForgejoOAuth
 	})

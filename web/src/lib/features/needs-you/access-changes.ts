@@ -26,7 +26,8 @@ export function createAccessChanges(
       const { changes } = (await res.json()) as Schema<'AccessChanges'>;
       if (mine < shown || !Array.isArray(changes)) return;
       shown = mine;
-      onRead(changes);
+      // A dismissed or hidden change is listed too, marked as hidden.
+      onRead(changes.filter((c) => !c.hidden));
     } catch {
       // The page's own read says when the server can't be reached.
     }

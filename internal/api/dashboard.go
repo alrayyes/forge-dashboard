@@ -721,7 +721,9 @@ type boardSettings struct {
 	queued            []dashboard.QueuedAction
 	// hidden are the pull requests the user hid, keyed by settings.AutoMergeKey (#841).
 	hidden map[string]settings.HiddenPullRequest
-	logins map[dashboard.Forge]string
+	// needsYouHides are the Needs you items the user hid (#8462).
+	needsYouHides needsYouHides
+	logins        map[dashboard.Forge]string
 	// renovateAuthors are the logins the user says are Renovate (#1062).
 	renovateAuthors []string
 }
@@ -777,9 +779,15 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 		hidden = nil
 	}
 
+	hides, err := loadHides(ctx, deps)
+	if err != nil {
+		deps.degrade(ctx, "could not load hidden Needs you items for dashboard response", degradedHiddenNeedsYou, err)
+		hides = nil
+	}
+
 	logins, renovateAuthors := ownLogins(ctx, deps)
 
-	return boardSettings{deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
+	return boardSettings{needsYouHides: hides, deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
 }
 
 // repoStatuses is the tracked-repo list with each repo's webhook coverage and

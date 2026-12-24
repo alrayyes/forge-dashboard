@@ -57,20 +57,20 @@ func NewService(wa *webauthn.WebAuthn, store *Store) *Service {
 }
 
 // BeginRegistration starts a registration ceremony for the owner of an
-// instance nobody has registered on yet. An instance has one owner, so once
-// any user holds a passkey this returns ErrRegistrationClosed. A user row with
-// no passkey doesn't count: it is reused here.
+// instance nobody owns yet. An instance has one owner, so once there is one,
+// with or without a passkey, this returns ErrRegistrationClosed. A row from a
+// registration never finished doesn't count: it is reused here.
 func (s *Service) BeginRegistration(ctx context.Context) (*protocol.CredentialCreation, error) {
-	registered, err := s.store.HasAnyRegisteredUser(ctx)
+	owned, err := s.store.HasOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if registered {
+	if owned {
 		return nil, ErrRegistrationClosed
 	}
 
-	// A row with no passkey is the owner's: a registration begun and never
-	// finished, or the passkeys an operator cleared. It is reused, so what
+	// A row with no passkey here is a registration begun and never finished, or
+	// an owner the operator reset. It is reused, so what
 	// hangs off its id survives. WebAuthnID has to be genuinely random and
 	// BeginRegistration only reads the User interface, so the row exists from
 	// this first step and FinishRegistration attaches to a persisted ID.
@@ -155,7 +155,8 @@ func (s *Service) BeginAddCredential(ctx context.Context, u *User) (*protocol.Cr
 // FinishAddCredential completes a ceremony BeginAddCredential started,
 // attaching a new passkey labeled label to u's account. label is
 // required — #355's whole point is that a nickname is prompted for at
-// registration time, not derived from the authenticator.
+// registration time, not derived from the authenticator. A context marked
+// OnlyFirstPasskey gets ErrPasskeyRegistered once another passkey exists.
 func (s *Service) FinishAddCredential(ctx context.Context, u *User, label string, r *http.Request) (*Credential, error) {
 	session, err := s.store.LoadCeremony(ctx, u.Username, kindRegister)
 	if err != nil {
@@ -167,7 +168,12 @@ func (s *Service) FinishAddCredential(ctx context.Context, u *User, label string
 	if err != nil {
 		return nil, fmt.Errorf("auth: finish add credential: %w", err)
 	}
-	if err := s.store.AddCredential(ctx, *cred); err != nil {
+	if OnlyFirstPasskey(ctx) {
+		err = s.store.AddOnlyPasskey(ctx, u.ID, *cred)
+	} else {
+		err = s.store.AddCredential(ctx, *cred)
+	}
+	if err != nil {
 		return nil, err
 	}
 	createdAt := time.Now().UTC()
@@ -264,15 +270,19 @@ func (s *Service) CreateSession(ctx context.Context) (token string, err error) {
 }
 
 // CreateForgeSession issues a session token for a sign-in through a connected
-// forge account. It can't add a passkey or disconnect a forge (RequirePasskeySession).
+// forge account. It can't disconnect a forge (RequirePasskeySession), or add a passkey while one
+// is registered (RequirePasskeySessionToAdd).
 func (s *Service) CreateForgeSession(ctx context.Context) (token string, err error) {
 	return s.store.CreateSessionOfKind(ctx, SessionTTL, SessionForge)
 }
 
-// HasAnyRegisteredUser reports whether any account has completed
-// registration — an exported wrapper around the Store method of the same
-// name, reachable from outside this package for the public
-// registration-status endpoint.
-func (s *Service) HasAnyRegisteredUser(ctx context.Context) (bool, error) {
-	return s.store.HasAnyRegisteredUser(ctx)
+// HasOwner is Store.HasOwner, for the endpoints that open or close
+// registration and forge sign-in.
+func (s *Service) HasOwner(ctx context.Context) (bool, error) {
+	return s.store.HasOwner(ctx)
+}
+
+// HasPasskey is Store.HasPasskey.
+func (s *Service) HasPasskey(ctx context.Context) (bool, error) {
+	return s.store.HasPasskey(ctx)
 }

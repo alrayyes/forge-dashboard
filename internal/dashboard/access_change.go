@@ -52,6 +52,7 @@ type AccessChange struct {
 	// URL is the forge's page for that repository's keys, collaborators or
 	// visibility.
 	URL string `json:"url"`
+	Hiding
 }
 
 // AccessChangeRetention is how long a stored access change is kept, dismissed

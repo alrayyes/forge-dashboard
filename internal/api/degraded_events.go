@@ -20,6 +20,7 @@ const (
 	degradedQueuedActions         = "queued_actions"
 	degradedAutoMergeIntents      = "auto_merge_intents"
 	degradedHiddenPullRequests    = "hidden_pull_requests"
+	degradedHiddenNeedsYou        = "hidden_needs_you"
 	degradedIssueSettings         = "issue_settings"
 	degradedIgnoredTitles         = "ignored_title_patterns"
 	degradedMilestones            = "milestones"

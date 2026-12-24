@@ -254,6 +254,8 @@ func TestLocalSettingChange_SendsNothingWhenTheWriteFails(t *testing.T) {
 	for name, tc := range map[string]struct{ table, path, body string }{
 		"hide":                     {"hidden_pull_requests", "/api/v1/pull-requests/hide", republishPR},
 		"unhide":                   {"hidden_pull_requests", "/api/v1/pull-requests/unhide", republishPR},
+		"needs you hide":           {"hidden_needs_you", "/api/v1/needs-you/hide", `{"items":[{"kind":"secretAlert","forge":"github","fullName":"o/r","id":"3"}]}`},
+		"needs you unhide":         {"hidden_needs_you", "/api/v1/needs-you/unhide", `{"items":[{"kind":"secretAlert","forge":"github","fullName":"o/r","id":"3"}]}`},
 		"ignore":                   {"ignored_repos", "/api/v1/repos/ignore", `{"forge":"github","fullName":"o/r","prs":true}`},
 		"unignore":                 {"ignored_repos", "/api/v1/repos/unignore", republishRepo},
 		"pull request auto-update": {"pull_request_auto_update", "/api/v1/pull-requests/auto-update", `{"forge":"github","fullName":"o/r","number":1,"enabled":true}`},

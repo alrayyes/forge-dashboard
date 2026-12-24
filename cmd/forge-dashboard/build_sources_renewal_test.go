@@ -35,7 +35,7 @@ func failingRenewal(t *testing.T, reply http.HandlerFunc) *httptest.Server {
 var linkedSources = map[dashboard.Forge]func(*testing.T, *httptest.Server, *pairStore) []dashboard.Source{
 	dashboard.ForgeForgejo: func(t *testing.T, srv *httptest.Server, store *pairStore) []dashboard.Source {
 		t.Helper()
-		conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
+		conn := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", store)
 
 		return buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoAccount: "alice"})
 	},

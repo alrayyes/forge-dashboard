@@ -299,7 +299,7 @@ func (f *fakeForgejo) clientOK(form url.Values) bool {
 		return form.Get("client_id") == f.publicClient && form.Get("client_secret") == ""
 	}
 
-	return form.Get("client_id") == "client-id" && form.Get("client_secret") == "client-secret"
+	return form.Get("client_id") == "client-id" && form.Get("client_secret") == ""
 }
 
 func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
@@ -345,7 +345,10 @@ func (f *fakeForgejo) refreshCount() int {
 func newForgejoConn(t *testing.T, store *memoryTokens) *oauth.Forgejo {
 	t.Helper()
 
-	return oauth.NewForgejo(t.Context(), "client-id", "client-secret", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
+	conn.UseClientStore(&memoryClients{id: "client-id"})
+
+	return conn
 }
 
 // finish completes a sign-in with a saver that keeps the pair in store, which is
@@ -362,7 +365,7 @@ func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, st
 func begun(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, instance string) url.Values {
 	t.Helper()
 
-	u, err := url.Parse(conn.Begin(instance, oauth.ReturnSetup))
+	u, err := url.Parse(conn.BeginPublic(instance, "client-id", oauth.ReturnSetup))
 	require.NoError(t, err)
 	forge.setChallenge(u.Query().Get("code_challenge"))
 
@@ -373,7 +376,7 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	t.Parallel()
 
 	conn := newForgejoConn(t, &memoryTokens{})
-	u, err := url.Parse(conn.Begin("https://git.example.com/", oauth.ReturnSetup))
+	u, err := url.Parse(conn.BeginPublic("https://git.example.com/", "client-id", oauth.ReturnSetup))
 	require.NoError(t, err)
 
 	assert.Equal(t, "git.example.com", u.Host)
@@ -381,7 +384,7 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	assert.Equal(t, testRedirect, u.Query().Get("redirect_uri"))
 	assert.Equal(t, "S256", u.Query().Get("code_challenge_method"))
 	assert.Equal(t, "client-id", u.Query().Get("client_id"))
-	assert.NotContains(t, u.String(), "client-secret")
+	assert.NotContains(t, u.String(), "client_secret")
 }
 
 func TestForgejo_FinishWith_StoresTheEncryptedPairsSourceAndNamesTheAccount(t *testing.T) {
@@ -585,15 +588,6 @@ func TestForgejo_Disconnect_DeletesTheTokensAndASlowRefreshCannotPutThemBack(t *
 	assert.False(t, ok)
 }
 
-func TestForgejo_Connected_IsFalseWithoutAClient(t *testing.T) {
-	t.Parallel()
-
-	var conn *oauth.Forgejo
-
-	assert.False(t, conn.Configured())
-	assert.False(t, oauth.NewForgejo(t.Context(), "", "", testRedirect, &memoryTokens{}).Configured())
-}
-
 func wrapFinish(err error) error {
 	if err != nil {
 		return fmt.Errorf("finish: %w", err)
@@ -685,7 +679,7 @@ func TestForgejo_TokenRequests_NeverFollowARedirect(t *testing.T) {
 		t.Run("the code exchange", func(t *testing.T) {
 			store := &memoryTokens{}
 			conn := newForgejoConn(t, store)
-			consent, err := url.Parse(conn.Begin(redirector.URL, oauth.ReturnSetup))
+			consent, err := url.Parse(conn.BeginPublic(redirector.URL, "client-id", oauth.ReturnSetup))
 			require.NoError(t, err)
 			_, _, err = finish(t.Context(), conn, store, consent.Query().Get("state"), goodCode)
 

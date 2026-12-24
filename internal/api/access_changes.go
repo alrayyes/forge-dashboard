@@ -17,16 +17,23 @@ type AccessChanges struct {
 }
 
 // handleAccessChanges serves the deploy keys, collaborators and public
-// repositories the owner hasn't dismissed. It is for a signed-in session only:
+// repositories, the dismissed ones marked hidden. It is for a signed-in session only:
 // MCP, API tokens, the snapshot and the logs never carry them.
 func handleAccessChanges(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		changes, err := deps.SettingsStore.AccessChanges(r.Context())
+		var hides needsYouHides
+		if err == nil {
+			hides, err = loadHides(r.Context(), deps)
+		}
 		if err != nil {
 			slog.Error("listing access changes failed", "error", err)
 			(&statusError{status: http.StatusInternalServerError, message: "could not read access changes", cause: err}).write(w, r)
 
 			return
+		}
+		for i := range changes {
+			hides.mark(&changes[i].Hiding, settings.HiddenAccessChange, changes[i].Forge, changes[i].Repo)
 		}
 		serveSessionList(w, r, nil, AccessChanges{Changes: changes})
 	}
