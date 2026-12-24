@@ -1255,7 +1255,8 @@ and the cost are in
   `ignoredTitleCounts` too, null per entry until the first refresh ends.
   Over HTTP the same body is `GET /api/v1/settings/summary`, which also
   creates and returns no webhook credentials.
-  Three tools write. `set_pull_request_auto_update` mirrors
+  Four tools write. `set_repo_default` mirrors `PUT /api/v1/repos/defaults`
+  and changes only this app's own setting. `set_pull_request_auto_update` mirrors
   `POST /api/v1/pull-requests/auto-update` and turns the automatic branch update
   on or off for one pull request, or hands it back to its repo with `enabled`
   null or omitted. It changes only this app's own setting, sends nothing to a

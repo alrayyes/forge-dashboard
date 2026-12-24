@@ -65,6 +65,8 @@ const repo = (name: string, hasWebhook: boolean) => ({
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
 });
 
 const dashboard = dashboardBody({

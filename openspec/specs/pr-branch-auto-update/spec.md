@@ -76,3 +76,32 @@ The system SHALL NOT automatically update a release-please, Dependabot or Renova
 
 - **WHEN** a behind pull request's author is neither a GitHub Renovate App slug nor a login the user listed
 - **THEN** the system treats it as an ordinary pull request and updates its branch the generic way
+
+### Requirement: Each automation control has one default that repos follow
+
+The system SHALL hold one default each for automatic branch updates and for rebasing bot pull requests, both off on a new install. The value in force for a repo is its own stored choice if it has one, and the default otherwise. Every reader of either setting (the automatic update pass, the pending-work read, the dashboard response and saving a pull request's own choice) SHALL resolve it the same way.
+
+#### Scenario: A default change reaches followers only
+
+- **WHEN** a user changes a default
+- **THEN** every repo with no choice of its own, including one first seen later, takes the new value, and a repo with its own choice keeps it
+
+#### Scenario: A per-repo change stores or clears a choice
+
+- **WHEN** a user enables or disables a control for one repo
+- **THEN** a value differing from the default is stored as the repo's own choice, and a matching value clears the choice, except that "on" is kept for an ignored repo or one whose forge has the control locked
+
+#### Scenario: A default never turns automation on where it must not
+
+- **WHEN** a default is on and a repo's pull requests are ignored, or the control is locked on its forge
+- **THEN** a repo following the default stays off
+
+#### Scenario: An existing install is upgraded
+
+- **WHEN** an install with repos enabled before defaults existed has read every connected forge completely
+- **THEN** each default takes the value more than half of the tracked repos have (a tie is off), repos that differ keep theirs as their own choice (including an off repo that is ignored or locked when the default is on), and no tracked repo's value changes, then or when it is un-ignored or unlocked
+
+#### Scenario: A self-hosted forge moves to another instance
+
+- **WHEN** the saved instance changes
+- **THEN** that forge's per-repo choices are forgotten and the defaults apply to its repos

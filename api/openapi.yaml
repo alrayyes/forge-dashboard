@@ -2373,6 +2373,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/repos/defaults:
+    put:
+      operationId: setRepoDefault
+      summary: Set the default for one per-repo automation control
+      description: |
+        Sets what a repo with no choice of its own follows, for automatic
+        branch updates or for rebasing bot pull requests, including repos the
+        dashboard first sees later. A repo that keeps its own choice is not
+        changed, even when that choice now equals the default. A repo whose
+        pull requests are ignored is never turned on by a default, and on a
+        forge where rebasing bot pull requests is locked a follower stays off
+        until the lock lifts. Both defaults start off on a new install.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepoDefaultRequest"
+      responses:
+        "204":
+          description: The default is set.
+        "400":
+          description: The request body wasn't valid JSON, `setting` wasn't a known control, or `enabled` was missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't write its own settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/repos/auto-update-branch/enable:
     post:
       operationId: enableAutoUpdateBranch
@@ -2382,8 +2424,11 @@ paths:
         behind its base branch gets updated automatically from then on, the same as clicking
         "Update branch" would, except that a Dependabot pull request gets
         its rebase comment and a Renovate one its rebase label instead, and
-        a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-        is a no-op, not an error.
+        a release-please pull request follows only its own switch. A value
+        equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+        repo's own, so the repo follows the default again; a different one is.
+        A repo whose pull requests are ignored keeps "on" as its own.
+        Idempotent: enabling an already-enabled repo is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2419,9 +2464,10 @@ paths:
       operationId: disableAutoUpdateBranch
       summary: Turn off automatic branch updates for one tracked repo
       description: |
-        The reverse of POST /api/v1/repos/auto-update-branch/enable.
-        Idempotent: disabling a repo that was never enabled is a no-op,
-        not an error.
+        The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+        turned off while the default is on keeps that as its own choice;
+        otherwise it follows the default again. Idempotent: disabling a repo
+        that was never enabled is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2463,8 +2509,10 @@ paths:
         rebase label. It is never given a generic branch update or a pushed
         commit. Human, draft and release-please pull requests are not
         touched, and a choice made on one pull request still wins. Works
-        with or without automatic branch updates on the repo. Idempotent:
-        enabling an already-enabled repo is a no-op, not an error.
+        with or without automatic branch updates on the repo. A value equal
+        to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+        own, except on an ignored repo or a forge where the control is locked.
+        Idempotent: enabling an already-enabled repo is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2500,8 +2548,10 @@ paths:
       operationId: disableRebaseBots
       summary: Stop rebasing Dependabot and Renovate pull requests for one tracked repo
       description: |
-        The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-        disabling a repo that was never enabled is a no-op, not an error.
+        The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+        off while the default is on keeps that as its own choice; otherwise it
+        follows the default again. Idempotent: disabling a repo that was never
+        enabled is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -11453,6 +11503,30 @@ components:
         mainBranch:
           $ref: "#/components/schemas/MainBranch"
 
+    RepoDefaults:
+      type: object
+      description: |
+        The value of each per-repo automation control for a repo with no
+        choice of its own (PUT /api/v1/repos/defaults).
+      required: [autoUpdateBranch, rebaseBots]
+      properties:
+        autoUpdateBranch:
+          type: boolean
+        rebaseBots:
+          type: boolean
+
+    RepoDefaultRequest:
+      type: object
+      required: [setting, enabled]
+      properties:
+        setting:
+          type: string
+          enum: [autoUpdateBranch, rebaseBots]
+          maxLength: 32
+          description: Which control.
+        enabled:
+          type: boolean
+
     BoardFacts:
       type: object
       description: |
@@ -11472,6 +11546,7 @@ components:
           navCounts,
           countsByKind,
           repos,
+          repoDefaults,
           hiddenDrafts,
           hiddenDraftsByPage,
           hiddenDraftsByKind,
@@ -11504,6 +11579,8 @@ components:
           $ref: "#/components/schemas/CountsByKind"
         repos:
           $ref: "#/components/schemas/Dashboard/properties/repos"
+        repoDefaults:
+          $ref: "#/components/schemas/RepoDefaults"
         webhookOriginProblem:
           $ref: "#/components/schemas/Dashboard/properties/webhookOriginProblem"
         hiddenDrafts:
@@ -14768,6 +14845,7 @@ components:
           mainBranchPage,
           mainBranches,
           repos,
+          repoDefaults,
           hiddenDrafts,
           hiddenDraftsByPage,
           hiddenDraftsByKind,
@@ -14937,6 +15015,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RepoStatus"
+        repoDefaults:
+          $ref: "#/components/schemas/RepoDefaults"
         webhookOriginProblem:
           type: string
           description: |
@@ -15958,6 +16038,8 @@ components:
           ignoredIssues,
           autoUpdateBranch,
           rebaseBots,
+          autoUpdateBranchOwn,
+          rebaseBotsOwn,
         ]
       description: |
         One tracked repository, whether or not it currently has anything
@@ -16111,19 +16193,29 @@ components:
             so a client shows it without doing the arithmetic, and a
             repository crosses the cutoff in what the client sees at the
             next refresh. Absent otherwise.
+        autoUpdateBranchOwn:
+          type: boolean
+          description: |
+            Whether this repo keeps a choice of its own for automatic branch
+            updates, rather than following `repoDefaults`. It says nothing
+            about whether the two differ.
+        rebaseBotsOwn:
+          type: boolean
+          description: |
+            The same for rebasing bot pull requests.
         rebaseBots:
           type: boolean
           description: |
-            Whether the signed-in user has turned on rebasing bot pull
-            requests for this repo. A behind Dependabot or Renovate pull
+            Whether rebasing bot pull requests is on for this repo: its own
+            choice, else the default. A behind Dependabot or Renovate pull
             request gets the bot's own rebase, whatever the repo's
             automatic branch update setting says. Human, draft and
             release-please pull requests are not covered.
         autoUpdateBranch:
           type: boolean
           description: |
-            Whether the signed-in user has turned on automatic branch
-            updates for this repo — any of its pull requests the
+            Whether automatic branch updates are on for this repo (its own
+            choice, else the default) — any of its pull requests the
             background refresh finds behind its base branch gets updated
             the same way a manual "Update branch" click would. A
             Dependabot pull request gets its own rebase comment instead,

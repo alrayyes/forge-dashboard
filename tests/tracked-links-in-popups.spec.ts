@@ -113,6 +113,8 @@ async function serve(page: Page, releaseNotes = false) {
             ignoredIssues: false,
             autoUpdateBranch: false,
             rebaseBots: false,
+            autoUpdateBranchOwn: false,
+            rebaseBotsOwn: false,
           },
         ],
       },

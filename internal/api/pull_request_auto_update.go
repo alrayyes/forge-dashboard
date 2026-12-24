@@ -95,11 +95,11 @@ func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRe
 	if req.Enabled == nil {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
 	}
-	repos, err := store.AutoUpdateBranchRepos(ctx)
+	repos, err := store.AutoUpdateBranchSetting(ctx)
 	if err != nil {
 		return wrapAutoUpdate(err)
 	}
-	_, repoEnabled := repos[settings.WebhookDeliveryKey(req.Forge, req.FullName)]
+	repoEnabled := repos.Enabled(settings.WebhookDeliveryKey(req.Forge, req.FullName))
 	// A release pull request ignores the repo's setting (#5433).
 	repoEnabled = repoEnabled && !release
 	if *req.Enabled == repoEnabled && (*req.Enabled || !armed) {

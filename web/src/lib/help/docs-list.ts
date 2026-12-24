@@ -68,6 +68,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'defaults-for-every-repository',
+    title: 'Defaults for every repository',
+    description: 'Set Auto-update and Rebase bots once for all repositories.',
+    group: 'merge',
+  },
+  {
     slug: 'update-branches-automatically',
     title: 'Update branches automatically',
     description: 'Let the dashboard bring behind branches up to date.',

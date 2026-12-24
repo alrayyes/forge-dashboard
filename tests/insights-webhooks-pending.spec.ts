@@ -25,8 +25,20 @@ const FULL = {
   ...EMPTY,
   forges: [forgeHealth('github', { repoCount: 2 })],
   repos: [
-    { forge: 'github', fullName: 'acme/web', hasWebhook: true },
-    { forge: 'github', fullName: 'acme/api', hasWebhook: false },
+    {
+      forge: 'github',
+      fullName: 'acme/web',
+      hasWebhook: true,
+      autoUpdateBranchOwn: false,
+      rebaseBotsOwn: false,
+    },
+    {
+      forge: 'github',
+      fullName: 'acme/api',
+      hasWebhook: false,
+      autoUpdateBranchOwn: false,
+      rebaseBotsOwn: false,
+    },
   ],
 };
 

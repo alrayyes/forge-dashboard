@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // ErrNotFound is returned when a user has never saved any credentials.
@@ -159,15 +161,17 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + pushSchema
+	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + pushSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	if err := s.keepReleaseRefs(ctx); err != nil {
-		return err
+	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.initCache} {
+		if err := step(ctx); err != nil {
+			return err
+		}
 	}
 
-	return s.initCache(ctx)
+	return nil
 }
 
 // Set replaces the entire credential row. A caller that builds c from the saved
@@ -541,38 +545,19 @@ func (s *Store) IgnoredRepos(ctx context.Context) (map[string]IgnoreScope, error
 // EnableAutoUpdateBranch turns on automatic branch updates for
 // forge/repoFullName (#365) — any of its pull requests the background
 // refresh finds behind its base branch gets updated the same way a
-// manual "Update branch" click would, from then on. Idempotent: enabling
-// an already-enabled repo is a no-op, not an error.
+// manual "Update branch" click would, from then on. Kept as the repo's own
+// choice only where the default wouldn't give it. Idempotent.
 func (s *Store) EnableAutoUpdateBranch(ctx context.Context, forge, repoFullName string) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO auto_update_branch_repos (forge, repo_full_name)
-		VALUES (?, ?)
-		ON CONFLICT (forge, repo_full_name) DO NOTHING`,
-		forge, repoFullName,
-	)
-	if err != nil {
-		return fmt.Errorf("settings: enable auto-update-branch: %w", err)
-	}
-
-	return nil
+	return s.setRepoChoice(ctx, dashboard.AutomationAutoUpdate, forge, repoFullName, true, false)
 }
 
-// DisableAutoUpdateBranch reverses EnableAutoUpdateBranch. Idempotent:
-// disabling a repo that was never enabled is a no-op, not an error.
+// DisableAutoUpdateBranch turns it off, under the same rule.
 func (s *Store) DisableAutoUpdateBranch(ctx context.Context, forge, repoFullName string) error {
-	_, err := s.db.ExecContext(ctx, `
-		DELETE FROM auto_update_branch_repos WHERE forge = ? AND repo_full_name = ?`,
-		forge, repoFullName,
-	)
-	if err != nil {
-		return fmt.Errorf("settings: disable auto-update-branch: %w", err)
-	}
-
-	return nil
+	return s.setRepoChoice(ctx, dashboard.AutomationAutoUpdate, forge, repoFullName, false, false)
 }
 
 // AutoUpdateBranchRepos returns the set of forge/repo pairs (keyed by
-// WebhookDeliveryKey) the user has turned automatic branch updates on for
+// WebhookDeliveryKey) whose own choice is automatic branch updates on
 // — empty, never an error, for a user who's never enabled any.
 func (s *Store) AutoUpdateBranchRepos(ctx context.Context) (map[string]struct{}, error) {
 	rows, err := s.db.QueryContext(ctx,
@@ -602,38 +587,25 @@ func (s *Store) AutoUpdateBranchRepos(ctx context.Context) (map[string]struct{},
 // pull requests for forge/repoFullName: one the background refresh finds
 // behind its base branch gets the bot's own rebase, from then on. It is a
 // separate switch from EnableAutoUpdateBranch, so human pull requests are
-// never touched by it. Idempotent: enabling an already-enabled repo is a
-// no-op, not an error.
+// never touched by it. Kept as the repo's own choice only where the default
+// wouldn't give it. Idempotent.
 func (s *Store) EnableRebaseBots(ctx context.Context, forge, repoFullName string) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO rebase_bots_repos (forge, repo_full_name)
-		VALUES (?, ?)
-		ON CONFLICT (forge, repo_full_name) DO NOTHING`,
-		forge, repoFullName,
-	)
-	if err != nil {
-		return fmt.Errorf("settings: enable rebase-bots: %w", err)
-	}
-
-	return nil
+	return s.setRepoChoice(ctx, dashboard.AutomationRebaseBots, forge, repoFullName, true, false)
 }
 
-// DisableRebaseBots reverses EnableRebaseBots. Idempotent: disabling a repo
-// that was never enabled is a no-op, not an error.
-func (s *Store) DisableRebaseBots(ctx context.Context, forge, repoFullName string) error {
-	_, err := s.db.ExecContext(ctx, `
-		DELETE FROM rebase_bots_repos WHERE forge = ? AND repo_full_name = ?`,
-		forge, repoFullName,
-	)
-	if err != nil {
-		return fmt.Errorf("settings: disable rebase-bots: %w", err)
-	}
+// EnableLockedRebaseBots is EnableRebaseBots for a repo whose forge has the
+// control locked, where a follower stays off.
+func (s *Store) EnableLockedRebaseBots(ctx context.Context, forge, repoFullName string) error {
+	return s.setRepoChoice(ctx, dashboard.AutomationRebaseBots, forge, repoFullName, true, true)
+}
 
-	return nil
+// DisableRebaseBots turns it off, under the same rule.
+func (s *Store) DisableRebaseBots(ctx context.Context, forge, repoFullName string) error {
+	return s.setRepoChoice(ctx, dashboard.AutomationRebaseBots, forge, repoFullName, false, false)
 }
 
 // RebaseBotsRepos returns the set of forge/repo pairs (keyed by
-// WebhookDeliveryKey) the user has turned automatic bot rebases on for:
+// WebhookDeliveryKey) whose own choice is bot rebases on:
 // empty, never an error, for a user who's never enabled any.
 func (s *Store) RebaseBotsRepos(ctx context.Context) (map[string]struct{}, error) {
 	rows, err := s.db.QueryContext(ctx,
