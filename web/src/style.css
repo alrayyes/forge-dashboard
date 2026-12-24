@@ -2230,7 +2230,6 @@ select.group-select,
    \`.col-filter { width: auto }\` would size it to its text and a long pick
    would run out of the host, under the control beside it. */
 .filter-bar .label-filter-button,
-.mb-bar .label-filter-button,
 .filter-sheet .label-filter-button {
   width: 100%;
 }
@@ -5624,8 +5623,7 @@ button.pipeline-check-link:disabled {
   .filter-bar > .from-group {
     display: none;
   }
-  .filter-bar .filter-controls,
-  .mb-bar > .filter-controls {
+  .filter-bar .filter-controls {
     display: none;
   }
 

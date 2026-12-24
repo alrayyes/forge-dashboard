@@ -75,6 +75,7 @@
     type PickFilterControl,
   } from "#lib/label-filter.js";
   import { branchCauses } from "#lib/main-branches-no-match.js";
+  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
@@ -913,6 +914,7 @@
   let searchBox: HTMLInputElement | undefined = $state();
   let searchClear: HTMLButtonElement | undefined = $state();
   // Clear button and Escape empty the search alone (#4144).
+  $effect(() => focusTitleSearchOnSlash(document, searchBox ?? null));
   $effect(() =>
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
@@ -1278,38 +1280,28 @@
       margin: -12px -18px 0;
       min-width: 0;
     }
+    /* The bar is a column there, so a basis would be a height. */
+    @media (width <= 760px), (max-height: 440px) and (orientation: landscape) {
+      .mb-bar > .mb-header {
+        flex: 0 0 auto;
+        margin: -10px -12px 0;
+      }
+    }
+    .mb-bar .filter-controls .label-filter {
+      flex: 0 1 180px;
+    }
+    /* "Narrow to" with nothing to narrow says nothing. */
+    .mb-bar
+      .filter-controls:not(
+        :has(> .sheet-field > div:not([hidden]), > select:not([hidden]))
+      )
+      > .bar-label {
+      display: none;
+    }
     .mb-loading {
       font-size: 0.84375rem;
       color: var(--ink-2);
       margin: 0 0 16px;
-    }
-    /* The pull request page's bar: the same padding, edge and shadow, a row
-       per group, then one controls row (#4612). */
-    .mb-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 16px;
-      align-items: center;
-      padding: 12px 18px;
-      margin-bottom: 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-    }
-    /* The search box and Clear filters share the last row, the button at the
-       end. On a narrow screen or at large text they wrap rather than squeeze
-       each other. */
-    .mb-controls {
-      display: flex;
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      gap: 10px 16px;
-      align-items: center;
-      min-width: 0;
-    }
-    .mb-controls :global(.clear-filters) {
-      margin-left: auto;
     }
     .mb-pagination {
       margin-top: 10px;
@@ -1322,49 +1314,6 @@
       .mb-pagination .pagination-size select {
         min-height: 44px;
       }
-    }
-    /* Each filter group is a row of its own, as the design draws it (#4279). */
-    .mb-bar .filter-group {
-      flex: 1 1 100%;
-    }
-    /* The Author pick and the Committed select share a row, and stack in the
-       phone's Filters sheet (#6163). */
-    .mb-picks {
-      display: flex;
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      gap: 10px;
-      min-width: 0;
-    }
-    .mb-bar .mb-picks .label-filter {
-      flex: 0 1 180px;
-    }
-    .mb-bar .mb-picks select {
-      max-width: 180px;
-    }
-    /* Neither is drawn: no empty row, no gap. */
-    .mb-picks:not(:has(> :not([hidden]))) {
-      display: none;
-    }
-    .filter-sheet .mb-picks {
-      flex-direction: column;
-      gap: 12px;
-    }
-    .mb-search {
-      flex: 1 1 220px;
-      min-width: 0;
-    }
-    /* The clear button (#4144) sits inside the box, so the wrap takes the
-       box's place in the bar and the box fills it. */
-    .mb-search-wrap {
-      position: relative;
-      display: flex;
-      flex: 1 1 220px;
-      min-width: 0;
-    }
-    .mb-search-wrap .mb-search {
-      flex: 1 1 auto;
-      padding-right: 32px;
     }
     /* The placeholder rows sit on a card, as on the list pages: the bars are
        the neutral fill, which is the page background itself in the light
@@ -1899,8 +1848,50 @@
         onpress={() => (onlyPolling = !onlyPolling)}
       />
 
-      <div class="mb-bar" {@attach wireFilterSheet}>
+      <div class="filter-bar mb-bar" {@attach wireFilterSheet}>
         {@render header(true)}
+        <!-- The search leads the bar, as on the list pages (#5870). -->
+        <div class="filter-bar-top">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Search
+          </span>
+          <span class="search-wrap">
+            <input
+              type="search"
+              id="mb-search"
+              class="mb-search col-filter filter-field"
+              aria-label="Search repos, commit messages, authors, jobs"
+              aria-keyshortcuts="/"
+              placeholder="Search repos, commit messages, authors, jobs"
+              value={filter.query}
+              oninput={setQuery}
+              bind:this={searchBox}
+            />
+            <kbd class="search-hint keyboard-only" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Clear search"
+              aria-controls="mb-search"
+              bind:this={searchClear}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+        </div>
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
           <StatusPills
@@ -1995,17 +1986,21 @@
               Failed deployment
             </FilterPill>
           </FilterGroup>
-          <div class="mb-picks">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Narrow to
+          </span>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Author</span>
             <div id="mb-author-filter" {@attach wireAuthors}></div>
-            <DateFilters
-              filters={[["committed", "Committed"]]}
-              value={filter.committed}
-              offered={ages}
-              onchange={setCommitted}
-            />
           </div>
+          <DateFilters
+            filters={[["committed", "Committed"]]}
+            value={filter.committed}
+            offered={ages}
+            onchange={setCommitted}
+          />
         </div>
-        <div class="mb-controls">
+        <div class="result-bar" id="result-bar">
           <button
             type="button"
             class="filters-trigger"
@@ -2016,40 +2011,6 @@
           >
             Filters
           </button>
-          <span class="search-wrap mb-search-wrap">
-            <input
-              type="search"
-              id="mb-search"
-              class="mb-search filter-field"
-              aria-label="Search repos, commit messages, authors, jobs"
-              placeholder="Search repos, commit messages, authors, jobs"
-              value={filter.query}
-              oninput={setQuery}
-              bind:this={searchBox}
-            />
-            <button
-              type="button"
-              class="search-clear"
-              aria-label="Clear search"
-              aria-controls="mb-search"
-              bind:this={searchClear}
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </span>
           <ClearFiltersButton
             id="clear-filters-button"
             disabled={!isFiltered(filter) && !onlyPolling}
