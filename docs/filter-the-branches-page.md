@@ -11,9 +11,9 @@ pick never narrows its own counts.
   approval, Unknown and No pipeline. Queued and Running are separate, so a
   branch sits under one of the two.
 - **Forge**: one pill for each forge you've connected.
-- **Advisories**: Any, Has advisories, No advisories and Unknown. **Unknown**
-  keeps the rows whose answer is unknown, so unknown is never counted as none.
-  A partly checked Forgejo repo with a count of zero is also under **Unknown**.
+- **Alerts**: Any, Leaked secret, Has alerts, No alerts and Unknown. **Has
+  alerts** counts every kind of open alert. **Unknown** holds rows not proven
+  clean: advisories or an alert list unread, or a partly checked Forgejo repo.
 - **Release**: Any, Unreleased work and Failed deployment. **Unreleased work**
   keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
   rows whose newest deployment to an environment failed.
@@ -24,7 +24,7 @@ pick never narrows its own counts.
   least two authors.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-Every **Status**, **Advisories**, **Release** and **Package** pill shows.
+Every **Status**, **Alerts**, **Release** and **Package** pill shows.
 One with no rows is dimmed, and its tooltip and a screen reader say why. You can
 still press it, and your pick is never dimmed. A **Forge** pill is offered only
 when a row would show under it, or while picked.

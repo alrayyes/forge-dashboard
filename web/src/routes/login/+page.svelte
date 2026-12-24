@@ -34,13 +34,13 @@
   const PASSKEY_ICON =
     "M120-160v-94q0-38 19-65t49-41q67-30 128.5-45T440-420q26 0 50.5 2.5T541-410q-5 58 21.5 109.5T640-220v60H120ZM760-13l-60-60v-186q-44-13-72-49.5T600-393q0-58 41-99t99-41q58 0 99 41t41 99q0 45-25.5 80T790-263l50 50-60 60 60 60-80 80ZM440-500q-63 0-106.5-43.5T290-650q0-63 43.5-106.5T440-800q63 0 106.5 43.5T590-650q0 63-43.5 106.5T440-500Zm328.5 115.5Q780-396 780-413t-11.5-28.5Q757-453 740-453t-28.5 11.5Q700-430 700-413t11.5 28.5Q723-373 740-373t28.5-11.5Z";
 
-  let mode = $state<"login" | "register">("login");
+  // "setup" is a board nobody owns yet, "taken" one that somebody else set up
+  // while this page was open. The prerendered page can't know, so it starts on
+  // the sign-in screen and changes once the server has answered.
+  let mode = $state<"login" | "setup" | "taken">("login");
 
-  // Self-registration is only ever open on a fresh instance (zero
-  // registered users). registration-status tells this page that, so the
-  // "Register a new passkey instead" button only shows once the server has
-  // confirmed it, not by default.
-  let registrationOpen = $state(false);
+  // Self-registration is only ever open on a board with no owner.
+  let registrationOpen = false;
 
   // Where signing in leads, and what the card calls it. Read after mount: the
   // prerendered page has no address to read.
@@ -65,7 +65,10 @@
     notice = expiredNotice(query.get("expired"));
     returningTo = returnPageName(destination);
     const failed = query.get("error");
-    const registration = checkRegistrationOpen();
+    void checkRegistrationOpen().then((open) => {
+      registrationOpen = open;
+      if (open) showSetup();
+    });
     const list = await fetchSignInForges();
     forges = list;
     if (failed) {
@@ -76,7 +79,6 @@
       forgeProblem = signInErrorMessage(failed, label);
       void focusAfterUpdate(() => forgeAlert);
     }
-    registrationOpen = await registration;
   });
 
   // Back from the forge with the page restored from the back-forward cache:
@@ -104,7 +106,7 @@
   const nextLoginFailure = loginFailureTracker();
 
   let loginSubmitting = $state(false);
-  let registerSubmitting = $state(false);
+  let creating = $state(false);
 
   let status = $state("");
   let statusKind = $state<"" | "error" | "ok">("");
@@ -114,6 +116,7 @@
   let statusLine = $state<HTMLElement>();
   let loginButton = $state<HTMLButtonElement>();
   let registerButton = $state<HTMLButtonElement>();
+  let heading = $state<HTMLElement>();
 
   // The button that was pressed is disabled or gone by now, which would leave
   // keyboard focus on the body. Waits for the card to redraw first.
@@ -172,7 +175,7 @@
       }
       const failure = nextLoginFailure(err, registrationOpen);
       if (failure.action === "register") {
-        mode = "register";
+        showSetup();
         status = failure.message;
         statusKind = "";
         await focusAfterUpdate(() => registerButton);
@@ -189,8 +192,11 @@
   async function submitRegister(e: SubmitEvent) {
     e.preventDefault();
 
-    registerSubmitting = true;
-    status = "Follow your browser or device prompt to create a passkey…";
+    // The button stays focusable while the prompt is open, so a second press
+    // is turned away here.
+    if (creating) return;
+    creating = true;
+    status = "";
     statusKind = "";
 
     try {
@@ -218,26 +224,32 @@
       // has just become the owner: the one time the setup page opens itself.
       leaveSignIn("/setup");
     } catch (err) {
-      status = registrationFailure(err);
-      statusKind = "error";
-      await focusAfterUpdate(() => statusLine);
+      // The server answers 403 once the board has an owner.
+      if (err instanceof ApiError && err.status === 403) {
+        mode = "taken";
+        await focusAfterUpdate(() => heading);
+      } else {
+        status = registrationFailure(err);
+        statusKind = "error";
+      }
     } finally {
-      registerSubmitting = false;
+      creating = false;
     }
   }
 
-  function showRegister() {
-    mode = "register";
+  function showSetup() {
+    mode = "setup";
+    // Setup has its own note about a browser with no passkeys.
     status = "";
     statusKind = "";
-    void focusAfterUpdate(() => registerButton);
   }
 
-  function showLogin() {
+  async function showLogin() {
     mode = "login";
-    status = "";
-    statusKind = "";
-    void focusAfterUpdate(() => loginButton);
+    registrationOpen = false;
+    await focusAfterUpdate(() => loginButton);
+    // An owned board may offer forge sign-ins that an unowned one does not.
+    forges = await fetchSignInForges();
   }
 
   if (typeof window !== "undefined" && !window.PublicKeyCredential) {
@@ -250,7 +262,7 @@
 <svelte:window onpageshow={restored} />
 
 <svelte:head>
-  <title>Sign in — Forge Board</title>
+  <title>{mode === "setup" ? "Set up" : "Sign in"} — Forge Board</title>
   <meta
     name="description"
     content="Sign in to Forge Board with a passkey, or register the first one on a new instance."
@@ -340,6 +352,15 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
+    .btn[aria-disabled="true"] {
+      cursor: progress;
+    }
+    .auth-note {
+      margin: 14px 0 0;
+      text-align: center;
+      font-size: 0.78125rem;
+      color: var(--ink-3);
+    }
     .status {
       margin-top: 14px;
       font-size: 0.78125rem;
@@ -359,6 +380,18 @@
   </style>
 </svelte:head>
 
+{#snippet passkeyMark()}
+  <svg
+    viewBox="0 -960 960 960"
+    width="20"
+    height="20"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d={PASSKEY_ICON} />
+  </svg>
+{/snippet}
+
 <div class="auth-wrap">
   <main class="auth-card">
     <div class="brand-mark" aria-hidden="true">
@@ -371,22 +404,34 @@
         <path d="M8.2 16.8 15.8 13.2" stroke="#eef1f6" stroke-width="1.6" />
       </svg>
     </div>
-    <h1>Sign in to Forge Board</h1>
-    <p class="sub">
-      {#if mode === "login"}
-        Use the passkey on this device, or scan a QR code with your phone.
+    <h1 bind:this={heading} tabindex="-1">
+      {#if mode === "setup"}
+        Set up Forge Board
+      {:else if mode === "taken"}
+        This board already has an owner
       {:else}
-        Registering creates a passkey for this board. You'll sign in with it
-        from now on.
+        Sign in to Forge Board
+      {/if}
+    </h1>
+    <p class="sub">
+      {#if mode === "setup"}
+        Choose how you'll sign in. Whoever finishes this step owns the board.
+      {:else if mode === "taken"}
+        Someone finished setting it up while this page was open. Sign in if that
+        was you.
+      {:else}
+        Use the passkey on this device, or scan a QR code with your phone.
       {/if}
     </p>
-    {#if notice}
-      <p class="sub" id="session-ended">{notice}</p>
-    {/if}
-    {#if returningTo}
-      <p class="sub" id="return-to">
-        After signing in you'll return to {returningTo}.
-      </p>
+    {#if mode === "login"}
+      {#if notice}
+        <p class="sub" id="session-ended">{notice}</p>
+      {/if}
+      {#if returningTo}
+        <p class="sub" id="return-to">
+          After signing in you'll return to {returningTo}.
+        </p>
+      {/if}
     {/if}
 
     {#if mode === "login"}
@@ -401,28 +446,9 @@
               loginSubmitting ||
               forgePending !== null}
           >
-            <svg
-              viewBox="0 -960 960 960"
-              width="20"
-              height="20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d={PASSKEY_ICON} />
-            </svg>
+            {@render passkeyMark()}
             Sign in with a passkey
           </button>
-          {#if registrationOpen}
-            <button
-              type="button"
-              class="btn btn-secondary"
-              id="show-register"
-              disabled={!passkeysSupported || forgePending !== null}
-              onclick={showRegister}
-            >
-              Register a new passkey instead
-            </button>
-          {/if}
         </div>
       </form>
       <ForgeSignInButtons
@@ -431,7 +457,7 @@
         disabled={loginSubmitting}
         onpick={signInWithForge}
       />
-    {:else}
+    {:else if mode === "setup"}
       <form id="register-form" onsubmit={submitRegister}>
         <div class="auth-actions">
           <button
@@ -439,20 +465,26 @@
             class="btn btn-primary"
             id="register-submit"
             bind:this={registerButton}
-            disabled={registerSubmitting}
+            disabled={!passkeysSupported}
+            aria-disabled={creating || undefined}
+            aria-describedby={passkeysSupported ? undefined : "no-passkeys"}
           >
-            Create passkey
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            id="show-login"
-            onclick={showLogin}
-          >
-            Back to sign in
+            {@render passkeyMark()}
+            {creating ? "Waiting for your passkey…" : "Create a passkey"}
           </button>
         </div>
+        {#if !passkeysSupported}
+          <p class="auth-note" id="no-passkeys">
+            This browser doesn't support passkeys.
+          </p>
+        {/if}
       </form>
+    {:else}
+      <div class="auth-actions">
+        <button type="button" class="btn btn-primary" onclick={showLogin}>
+          Go to sign in
+        </button>
+      </div>
     {/if}
 
     {#if forgeProblem}

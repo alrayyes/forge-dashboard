@@ -27,12 +27,10 @@ const ADVISORIES: Record<
   Exclude<MainBranchFilter['advisories'], 'all'>,
   { label: string; nothing: string }
 > = {
-  has: { label: 'Has advisories', nothing: 'Nothing has advisories' },
-  none: { label: 'No advisories', nothing: 'Nothing is without advisories' },
-  unknown: {
-    label: 'Unknown advisories',
-    nothing: 'Nothing has unknown advisories',
-  },
+  leaked: { label: 'Leaked secret', nothing: 'Nothing has a leaked secret' },
+  has: { label: 'Has alerts', nothing: 'Nothing has alerts' },
+  none: { label: 'No alerts', nothing: 'Nothing is without alerts' },
+  unknown: { label: 'Unknown alerts', nothing: 'Nothing has unknown alerts' },
 };
 
 export type BranchClears = {
@@ -101,7 +99,7 @@ export function branchCauses(
     causes.push({
       label: a.label,
       nothing: a.nothing,
-      reset: 'Show any advisories',
+      reset: 'Show any alerts',
       clear: clear.advisories,
       focus: focus.advisories,
     });
