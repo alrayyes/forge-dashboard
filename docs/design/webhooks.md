@@ -39,8 +39,7 @@ The page this replaced is gone. Its addresses, `/webhooks.html` and
 (Auto-update, bot-rebase and Ignore) live in that group. Auto-update and
 bot-rebase are described under [Update branches
 automatically](../update-branches-automatically.md). Settings has no Webhooks
-card, and old `#webhooks` and `#webhook-howto` links open Integrations and
-security.
+card.
 
 ## When the dashboard can't create a hook
 

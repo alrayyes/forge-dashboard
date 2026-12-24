@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
 import {
@@ -8,7 +7,7 @@ import {
 } from './dashboard-read.svelte.js';
 import FIXTURE from './settings-page.fixture.json';
 
-// The Connections card's token fields and hints, and the Webhooks anchors.
+// The Connections card's fields and hints.
 // Moved from tests/settings.spec.ts (#5931): none of these needs a server.
 
 const realFetch = window.fetch;
@@ -72,27 +71,7 @@ const el = <T extends HTMLElement>(selector: string) => {
 };
 const text = (selector: string) => el(selector).textContent ?? '';
 
-test('the token field is gone, and the card says the linked account posts Dependabot commands', async () => {
+test('the card says the linked account posts Dependabot commands', async () => {
   await open();
-  expect(document.querySelector('#github-token')).toBeNull();
   expect(text('#connections')).toMatch(/signed-in\s+GitHub account/);
-});
-
-test('there is no Webhooks card, and the old anchors open Integrations (#4801)', async () => {
-  for (const hash of ['integrations', 'webhooks', 'webhook-howto']) {
-    const screen = await open(hash);
-    await expect
-      .element(
-        page.getByRole('heading', { level: 2, name: 'Passkeys', exact: true }),
-      )
-      .toBeVisible();
-    expect(
-      page
-        .getByRole('heading', { level: 2, name: 'Webhooks', exact: true })
-        .elements(),
-    ).toHaveLength(0);
-    for (const id of ['webhooks', 'webhook-url-github', 'webhook-secret'])
-      expect(document.getElementById(id)).toBeNull();
-    await screen.unmount();
-  }
 });

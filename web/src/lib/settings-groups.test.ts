@@ -47,12 +47,6 @@ describe('settings groups', () => {
     }
   });
 
-  test('the removed Webhooks card anchors open Integrations and name no card', () => {
-    for (const id of ['webhooks', 'webhook-howto']) {
-      expect(groupFromHash(`#${id}`)).toEqual({ group: 'integrations' });
-    }
-  });
-
   test('an existing card anchor opens its group and names the card', () => {
     expect(groupFromHash('#issue-settings')).toEqual({
       group: 'behaviour',
@@ -72,8 +66,6 @@ describe('settings groups', () => {
       group: 'connections',
       anchor: 'forgejo-url',
     });
-    // The token field is gone; its old link still opens Connections.
-    expect(groupFromHash('#github-token')).toEqual({ group: 'connections' });
     expect(groupFromHash('#timezone-select')).toEqual({
       group: 'display',
       anchor: 'timezone-select',
