@@ -170,7 +170,8 @@ func TestService_AMainBranchGoingRedSendsOneNotificationToEveryDevice(t *testing
 	assert.Equal(t, "octo-demo/widgets: main is red", got.Title)
 	assert.Equal(t, "Open Forge Board to see what failed", got.Body)
 	assert.NotEmpty(t, got.Tag)
-	assert.Contains(t, got.URL, "octo-demo%2Fwidgets")
+	// The Branches page's own filter, which only reads a forge and a name.
+	assert.Equal(t, "/?repo=github%3Aocto-demo%2Fwidgets", got.URL)
 }
 
 func TestService_ABranchThatStaysRedIsNotAnnouncedAgain(t *testing.T) {

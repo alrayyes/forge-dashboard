@@ -42,7 +42,8 @@ func TestService_AReviewRequestedOfTheOwnerNamesTheRepoAndThePullRequestNumber(t
 	assert.Equal(t, "octo-demo/widgets: your review is requested", got.Title)
 	assert.Equal(t, "Pull request #7", got.Body)
 	assert.Equal(t, "review:github:octo-demo/widgets#7", got.Tag)
-	assert.Contains(t, got.URL, "octo-demo%2Fwidgets")
+	// The address the pull request's dialog opens from.
+	assert.Equal(t, "/pull-requests.html?pr=github/octo-demo/widgets/7", got.URL)
 }
 
 func TestService_AReviewRequestedOfSomeoneElseSendsNothing(t *testing.T) {
