@@ -305,9 +305,9 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(first).toContainText('main');
     await expect(first).toContainText('d98f3c2');
     await expect(first).toContainText('fix: change in acme/ingress-controller');
-    await expect(first).toContainText(
-      'fix: change in acme/ingress-controller by sre-dev',
-    );
+    // The author has their own column, so the subject no longer names them.
+    await expect(first).not.toContainText('by sre-dev');
+    await expect(first).toContainText('sre-dev');
     await expect(first).toContainText('lint');
     await expect(first).toContainText('e2e-playwright');
     await expect(first).toContainText('12 min ago (ran 4m 12s)');
@@ -1041,7 +1041,8 @@ test.describe('Main branches page (#1224, #1279)', () => {
       const card = await rows(page).first().boundingBox();
       return { slots, pills, card };
     };
-    // Same size in every state; the slot sits top right of its card.
+    // Same size in every state; the slot is the last column of its card,
+    // centred on the row like the others.
     await expect
       .poll(
         async () => {
@@ -1077,11 +1078,15 @@ test.describe('Main branches page (#1224, #1279)', () => {
       .poll(
         async () => {
           const { slots, card } = await readBoxes();
-          return (slots[0]?.y ?? 0) - ((card?.y ?? 0) + 24);
+          return Math.abs(
+            (slots[0]?.y ?? 0) +
+              (slots[0]?.height ?? 0) / 2 -
+              ((card?.y ?? 0) + (card?.height ?? 0) / 2),
+          );
         },
-        { message: 'the slot sits at the top of its card' },
+        { message: 'the slot is centred on its card' },
       )
-      .toBeLessThan(0);
+      .toBeLessThan(2);
   });
 
   test('a cancelled branch says Cancelled in words, links its run, and is not counted as failing (#1950)', async ({

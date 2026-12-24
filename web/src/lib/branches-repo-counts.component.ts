@@ -6,7 +6,7 @@ import Branches from '../routes/(app)/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
 import '../style.css';
 
-// The star and fork counts at the end of a Main branches row's last line
+// The star and fork counts ending a Main branches row's repository column
 // (the numbers themselves are main-branches-repo-counts.test.ts's).
 
 const realFetch = window.fetch;
@@ -83,25 +83,24 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test('the counts end the last line, read out in words', async () => {
+test('the counts end the repository column, read out in words', async () => {
   await draw(1280);
 
   const counts = countsOf('demo/widgets') as HTMLElement;
   expect(counts.parentElement?.lastElementChild).toBe(counts);
-  expect(counts.parentElement?.className).toContain('mb-when');
+  expect(counts.parentElement?.className).toContain('mb-top');
   expect(counts.innerText).toContain('1.2k');
   expect(counts.innerText).toContain('86');
   expect(counts.textContent).toContain('1200 stars');
   expect(counts.textContent).toContain('86 forks');
 });
 
-test('a row with no pipeline ends its note with them', async () => {
+test('a row with no pipeline keeps them in the same place', async () => {
   await draw(1280);
 
   const counts = countsOf('demo/quiet') as HTMLElement;
-  expect(counts.parentElement?.className).toContain('mb-none');
-  // Text stands before them, so they keep their distance from it.
-  expect(getComputedStyle(counts).marginLeft).toBe('12px');
+  expect(counts.parentElement?.className).toContain('mb-top');
+  expect(counts.parentElement?.lastElementChild).toBe(counts);
 });
 
 test('a private repository draws none', async () => {

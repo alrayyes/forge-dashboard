@@ -97,10 +97,10 @@ test("the number links to the item in the branch's repository", async () => {
   expect(el.textContent).toBe('#404');
   expect(
     screen.container
-      .querySelector('.mb-meta')
+      .querySelector('.mb-subject')
       ?.textContent?.replace(/\s+/g, ' ')
       .trim(),
-  ).toContain('fix: a change (#404), see other/repo#5 by somebody');
+  ).toContain('fix: a change (#404), see other/repo#5');
   expect(screen.container.querySelectorAll('.mb-ref')).toHaveLength(1);
   // Nothing is read about the item until it is asked for.
   expect(itemReads()).toEqual([]);

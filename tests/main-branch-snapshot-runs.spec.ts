@@ -144,7 +144,7 @@ test.describe('Main branches rows fold the snapshot runs', () => {
         await page.setViewportSize({ width, height: 900 });
         for (const repo of ['acme/running', 'acme/waiting']) {
           const line = rowOf(page, repo).locator('.mb-when');
-          await expect(line).toContainText('Running, commit made');
+          await expect(line).toContainText('committed');
           await expect(line).toContainText('Committed');
           await expect(rowOf(page, repo)).not.toContainText(/finished/i);
         }
