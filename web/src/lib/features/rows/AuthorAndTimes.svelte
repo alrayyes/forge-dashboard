@@ -5,6 +5,7 @@ narrow cell. The cell goes straight into a row's cells, so no whitespace sits
 between it and its neighbours: it would become text there.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { avatarSrc, drawOverInitial } from "#lib/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import type { FilterableItem } from "#lib/filters.js";
@@ -35,6 +36,8 @@ between it and its neighbours: it would become text there.
     dated?: Dated;
     /** Whether the list leaves the author out (#5857). */
     fields?: Pick<RowFields, "author">;
+    /** A page's own date line, drawn in place of the dated one. */
+    line?: Snippet;
   }
 
   let {
@@ -43,6 +46,7 @@ between it and its neighbours: it would become text there.
     titleHover,
     dated = "updated",
     fields = ALL_FIELDS,
+    line,
   }: Props = $props();
 
   // The avatar and the name are one link to the person's page on the forge,
@@ -101,12 +105,12 @@ that overflows, which the inline-flex link around bare text is not. -->
 <!-- One dated line with its own word and no caption: the list says which date
 it sorts by, and the tip gives both exact times. -->
 {#snippet when()}<div class="activity-when">
-    <ActivityDate
-      word={activityWord(dated)}
-      iso={dateIso}
-      age={ago(dateIso)}
-      tip={activityTip(item, formatTime)}
-    />
+    {#if line}{@render line()}{:else}<ActivityDate
+        word={activityWord(dated)}
+        iso={dateIso}
+        age={ago(dateIso)}
+        tip={activityTip(item, formatTime)}
+      />{/if}
   </div>{/snippet}
 
 <!-- No aria-label on the link: its name is the visible name, as WCAG 2.5.3

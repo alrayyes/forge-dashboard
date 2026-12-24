@@ -100,7 +100,12 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import {
+    AuthorAndTimes,
+    ListPager,
+    relativeTime,
+  } from "#lib/features/rows/index.js";
+  import { createTitleHover } from "#lib/title-hover.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -891,8 +896,15 @@
   // The filter is saved with the other pages' (#1620): the cookie at once for
   // the first paint, the server copy for another browser. The search box is
   // free text, so it takes the debounced path the other pages' title boxes use.
+  // A cut-off author name gets its full text on hover. No observer while the
+  // page is prerendered, where nothing is measured.
+  const titleHover =
+    typeof ResizeObserver === "undefined"
+      ? { track() {}, recheck() {}, prune() {}, destroy() {} }
+      : createTitleHover();
   let page = -1;
   onDestroy(() => {
+    titleHover.destroy();
     clearTimeout(coolingTimer);
     checkWarmer.destroy();
     advisoryWarmer.destroy();
@@ -1176,6 +1188,12 @@
     });
   }
 
+  // Rows that left the list take their watched names with them.
+  $effect(() => {
+    void shown.rows;
+    tick().then(() => titleHover.prune());
+  });
+
   // Any other link to an item of a listed repository opens here too (#7205).
   onMount(() =>
     catchItemLinks(
@@ -1185,16 +1203,10 @@
     ),
   );
 
-  function noRunText(b: MainBranch): string {
-    const last = ago(b.commit?.committedAt ?? null);
-    return last
-      ? `No run was found for this branch. Last commit ${last}.`
-      : "No run was found for this branch.";
-  }
   // The branch's one dated line, worded like a row's Activity cell: the word,
-  // the age in a <time>, and a tip with the exact times. A branch with checks
-  // still going is dated by its commit, a finished one by when the run
-  // finished. Null where there is no time to show.
+  // the age in a <time>, and a tip with the exact times. A finished run is
+  // dated by when it finished; a branch with checks still going, or no run, by
+  // its commit. Null where there is no time to show.
   // "3h" from "3h ago"; a minute or less has no age to give.
   const waitedFor = (iso: string) => {
     const since = ago(iso)?.replace(/ ago$/, "");
@@ -1208,13 +1220,11 @@
       ...exact("Committed", committed),
       ...exact("Finished", finished),
     ].join("\n");
-    if (unfinished) {
+    if (unfinished || b.status === "none") {
       const since = ago(committed);
       return since && committed
         ? {
-            word: isWaitingForRunner(b, offlineRunners)
-              ? "Waiting, commit made"
-              : "Running, commit made",
+            word: "committed",
             iso: committed,
             age: since,
             tip,
@@ -1373,7 +1383,14 @@
     }
     .mb-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      /* Each row is its own grid, so the tracks are fixed shares, never the
+         content's width: the columns line up from row to row (#8461). The
+         repository track is the Pull requests list's. */
+      grid-template-columns:
+        minmax(0, 280px) minmax(0, 1fr) minmax(0, max(200px, 12.5rem))
+        minmax(0, max(170px, 10.625rem));
+      grid-template-areas: "repo commit who ci";
+      align-items: center;
       gap: 6px 16px;
       padding: 12px 16px;
       background: var(--surface);
@@ -1391,17 +1408,58 @@
     .mb-row[data-status="passed"] {
       border-left-color: var(--good);
     }
-    .mb-main {
+    .mb-commit {
+      grid-area: commit;
       min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
+    .mb-subject {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    /* The branch, the hash, what is unreleased and where it is deployed share
+       a line, and wrap onto as many as they need. */
+    .mb-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 16px;
+    }
+    .mb-who {
+      grid-area: who;
+      min-width: 0;
+    }
+    /* The date may take two lines rather than be cut off. */
+    .mb-who .activity-when {
+      white-space: normal;
+    }
+    .mb-who .mb-when {
+      display: inline;
+    }
     .mb-top {
+      grid-area: repo;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+    }
+    .mb-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    /* In its column the name takes a line, and the pills go under it. */
+    @media (width > 1103px) {
+      .mb-name {
+        flex-basis: 100%;
+      }
     }
     .mb-forge {
       display: inline-flex;
@@ -1509,7 +1567,7 @@
       text-decoration: underline;
     }
     .mb-meta,
-    .mb-when,
+    .mb-who > .mb-when,
     .mb-waiting,
     .mb-unreleased,
     .mb-deployed,
@@ -1571,14 +1629,12 @@
       color: inherit;
       text-decoration: underline;
     }
-    /* A public repository's stars and forks, ending the row's last line. */
+    /* A public repository's stars and forks, ending the repository's column. */
     .mb-counts {
       white-space: nowrap;
+      font-size: 0.78125rem;
+      color: var(--ink-2);
       font-variant-numeric: tabular-nums;
-      margin-left: 12px;
-    }
-    .mb-counts.alone {
-      margin-left: 0;
     }
     .mb-count + .mb-count {
       margin-left: 8px;
@@ -1643,6 +1699,11 @@
       .mb-meta {
         margin-block: 2px;
       }
+      /* A number in the subject reaches 6px below its line and the Copy
+         button 7px above the next one, so the two are kept apart. */
+      .mb-subject:has(.mb-ref) {
+        margin-bottom: 8px;
+      }
     }
     .mb-empty {
       padding: 28px 16px;
@@ -1673,16 +1734,29 @@
       margin: 0;
       overflow-wrap: anywhere;
     }
-    /* The CI slot (#1563) sits top right; its look comes from CiPill.svelte. */
+    /* The CI slot (#1563) ends the row; its look comes from CiPill.svelte. */
     .mb-row .ci-slot {
-      grid-column: 2;
-      grid-row: 1;
-      align-self: start;
+      grid-area: ci;
       justify-self: end;
     }
-    .mb-row .mb-main {
-      grid-column: 1;
-      grid-row: 1 / span 2;
+    /* Narrower than four columns: name and pills, the commit, then who and
+       when on one line, with CI on the right. */
+    @media (width <= 1103px) {
+      .mb-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          "repo ci"
+          "commit ci"
+          "who ci";
+        align-items: start;
+      }
+      .mb-who .activity {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        align-items: center;
+        column-gap: 10px;
+      }
     }
     /* The pill is the row's one way to the pipeline. It is the same fixed-width
        pill the pull request board draws, so nothing here restyles it. */
@@ -1720,16 +1794,15 @@
          inside a word, so on a phone it sits above. */
       .mb-row {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "ci"
+          "repo"
+          "commit"
+          "who";
         padding: 12px;
       }
       .mb-row .ci-slot {
-        grid-column: 1;
-        grid-row: 1;
         justify-self: start;
-      }
-      .mb-row .mb-main {
-        grid-column: 1;
-        grid-row: 2;
       }
     }
   </style>
@@ -2141,12 +2214,12 @@
                   />
                 {/if}
               </div>
-              <div class="mb-main">
-                <div class="mb-top">
-                  <!-- The forge's logo leads the name, as the row's one forge
+              <div class="mb-top">
+                <!-- The forge's logo leads the name, as the row's one forge
                     cue, always: rows that lose it when a filter leaves one
                     forge look broken. Its name is the hidden text. A forge
                     with no logo keeps its tag. -->
+                <span class="mb-name">
                   <span class="mb-forge" data-testid="main-branch-forge-mark">
                     <ForgeMark
                       forge={b.forge}
@@ -2168,187 +2241,162 @@
                   >
                     {b.fullName}
                   </a>
-                  {#if pollingKeys.has(rowKey(b))}<span
-                      class="mb-chip mb-polling"
-                      data-testid="polling-only-chip"
+                </span>
+                {#if pollingKeys.has(rowKey(b))}<span
+                    class="mb-chip mb-polling"
+                    data-testid="polling-only-chip"
+                  >
+                    Polling only<a
+                      class="mb-polling-link"
+                      href="/settings.html#repositories"
                     >
-                      Polling only<a
-                        class="mb-polling-link"
-                        href="/settings.html#repositories"
-                      >
-                        See why in Settings<span class="sr-only">
-                          for {b.fullName}
-                        </span>
-                      </a>
-                    </span>{/if}
-                  {#if rerunQueued(b)}<span
-                      class="mb-chip mb-rerun-queued"
-                      data-testid="rerun-queued-chip"
-                    >
-                      Rerun queued
-                    </span>{/if}
-                  {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
-                    <InfoButton label="About stale {b.fullName}">
-                      {mainBranchClaim(
-                        b,
-                        b.staleSince ? formatTime(b.staleSince) : undefined,
-                      ).reason}
-                    </InfoButton>{/if}
-                  {#if b.latestRelease && httpHref(b.latestRelease.url)}
-                    {@const release = b.latestRelease}
-                    <!-- A native button, as the CI pill is: it opens the
+                      See why in Settings<span class="sr-only">
+                        for {b.fullName}
+                      </span>
+                    </a>
+                  </span>{/if}
+                {#if rerunQueued(b)}<span
+                    class="mb-chip mb-rerun-queued"
+                    data-testid="rerun-queued-chip"
+                  >
+                    Rerun queued
+                  </span>{/if}
+                {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
+                  <InfoButton label="About stale {b.fullName}">
+                    {mainBranchClaim(
+                      b,
+                      b.staleSince ? formatTime(b.staleSince) : undefined,
+                    ).reason}
+                  </InfoButton>{/if}
+                {#if b.latestRelease && httpHref(b.latestRelease.url)}
+                  {@const release = b.latestRelease}
+                  <!-- A native button, as the CI pill is: it opens the
                       release dialog, which carries the link to the forge. -->
-                    <RefChip
-                      icon="tag"
-                      text={release.tag}
-                      id={releaseTriggerId(b)}
-                      testid="main-branch-release"
-                      title={release.tag}
-                      haspopup
-                      label="Latest release {release.tag}, open details"
-                      onclick={() => openRelease(b)}
-                    />
-                    <PackagePill packages={packagePills(b, packages ?? [])} />
-                  {/if}
-                  {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
-                    <span
-                      class="mb-advisory-cue"
-                      data-testid="main-branch-advisories-cue"
-                      role="img"
-                      aria-label={advisoryRowHint(b)}
+                  <RefChip
+                    icon="tag"
+                    text={release.tag}
+                    id={releaseTriggerId(b)}
+                    testid="main-branch-release"
+                    title={release.tag}
+                    haspopup
+                    label="Latest release {release.tag}, open details"
+                    onclick={() => openRelease(b)}
+                  />
+                  <PackagePill packages={packagePills(b, packages ?? [])} />
+                {/if}
+                {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
+                  <span
+                    class="mb-advisory-cue"
+                    data-testid="main-branch-advisories-cue"
+                    role="img"
+                    aria-label={advisoryRowHint(b)}
+                  >
+                    <span aria-hidden="true">&#8211;</span>
+                  </span>
+                  {#if advisoryRowHint(b) !== "Advisories unknown"}
+                    <InfoButton
+                      label="About unknown advisories for {b.fullName}"
                     >
-                      <span aria-hidden="true">&#8211;</span>
-                    </span>
-                    {#if advisoryRowHint(b) !== "Advisories unknown"}
-                      <InfoButton
-                        label="About unknown advisories for {b.fullName}"
-                      >
-                        {advisoryRowHint(b)}
-                      </InfoButton>
-                    {/if}
+                      {advisoryRowHint(b)}
+                    </InfoButton>
                   {/if}
-                  {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
-                    <!-- One pill for the row: the leaked secrets first, then the
+                {/if}
+                {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
+                  <!-- One pill for the row: the leaked secrets first, then the
                       reports, then the advisories. The words carry it, not the
                       colour. -->
+                  <button
+                    type="button"
+                    class="mb-advisory"
+                    data-tone={leaked.length > 0 ? "critical" : "high"}
+                    data-testid="main-branch-secrets"
+                    aria-haspopup="dialog"
+                    aria-label="{pillText} (opens the security alerts)"
+                    onclick={(e) => {
+                      advisories?.open({
+                        forge: b.forge,
+                        fullName: b.fullName,
+                        branch: b.branch,
+                        advisories: b.advisories,
+                        secrets: leaked,
+                        reports: reported,
+                        codeAlerts: scanned,
+                        opener: e.currentTarget,
+                        onClose: leftList.bind(null, e.currentTarget),
+                      });
+                    }}
+                  >
+                    {pillText}
+                  </button>
+                {:else if adv}
+                  <!-- Severity is the word beside the count; the colour
+                      only echoes it. -->
+                  {#if advisoryPillOpensDialog(b.forge, adv)}
+                    <!-- A pill opens the list of the row's advisories here;
+                        each advisory there links on to the forge's page for it,
+                        or to OSV's. -->
                     <button
                       type="button"
                       class="mb-advisory"
-                      data-tone={leaked.length > 0 ? "critical" : "high"}
-                      data-testid="main-branch-secrets"
+                      data-tone={adv.tone}
+                      data-testid="main-branch-advisories"
+                      title={adv.hint}
+                      {@attach (el) =>
+                        intentOn(el, advisoryWarmer, () => rowKey(b))}
                       aria-haspopup="dialog"
-                      aria-label="{pillText} (opens the security alerts)"
+                      aria-label="{adv.text} (opens the advisories){adv.hint
+                        ? `. ${adv.hint}`
+                        : ''}"
                       onclick={(e) => {
                         advisories?.open({
                           forge: b.forge,
                           fullName: b.fullName,
                           branch: b.branch,
                           advisories: b.advisories,
+                          warm: advisoriesReadInFlight(b),
                           secrets: leaked,
                           reports: reported,
                           codeAlerts: scanned,
                           opener: e.currentTarget,
                           onClose: leftList.bind(null, e.currentTarget),
                         });
+                        advisoryWarmer.opened(rowKey(b));
                       }}
                     >
-                      {pillText}
+                      {adv.text}
                     </button>
-                  {:else if adv}
-                    <!-- Severity is the word beside the count; the colour
-                      only echoes it. -->
-                    {#if advisoryPillOpensDialog(b.forge, adv)}
-                      <!-- A pill opens the list of the row's advisories here;
-                        each advisory there links on to the forge's page for it,
-                        or to OSV's. -->
-                      <button
-                        type="button"
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        data-testid="main-branch-advisories"
-                        title={adv.hint}
-                        {@attach (el) =>
-                          intentOn(el, advisoryWarmer, () => rowKey(b))}
-                        aria-haspopup="dialog"
-                        aria-label="{adv.text} (opens the advisories){adv.hint
-                          ? `. ${adv.hint}`
-                          : ''}"
-                        onclick={(e) => {
-                          advisories?.open({
-                            forge: b.forge,
-                            fullName: b.fullName,
-                            branch: b.branch,
-                            advisories: b.advisories,
-                            warm: advisoriesReadInFlight(b),
-                            secrets: leaked,
-                            reports: reported,
-                            codeAlerts: scanned,
-                            opener: e.currentTarget,
-                            onClose: leftList.bind(null, e.currentTarget),
-                          });
-                          advisoryWarmer.opened(rowKey(b));
-                        }}
-                      >
-                        {adv.text}
-                      </button>
-                    {:else if adv.href}
-                      <a
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        data-testid="main-branch-advisories"
-                        href={adv.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="{adv.text} (opens in a new tab)"
-                      >
-                        {adv.text}
-                      </a>
-                    {:else}
-                      <span
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        title={adv.hint}
-                        data-testid="main-branch-advisories"
-                      >
-                        {adv.text}
-                      </span>
-                    {/if}
+                  {:else if adv.href}
+                    <a
+                      class="mb-advisory"
+                      data-tone={adv.tone}
+                      data-testid="main-branch-advisories"
+                      href={adv.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="{adv.text} (opens in a new tab)"
+                    >
+                      {adv.text}
+                    </a>
+                  {:else}
+                    <span
+                      class="mb-advisory"
+                      data-tone={adv.tone}
+                      title={adv.hint}
+                      data-testid="main-branch-advisories"
+                    >
+                      {adv.text}
+                    </span>
                   {/if}
-                </div>
-                <p class="mb-meta">
-                  {#if b.branch}<RefChip
-                      icon="branch"
-                      prefix="Branch"
-                      text={b.branch}
-                    />{" "}{/if}
-                  {#if b.commit}<span class="mb-sha">
-                      <CommitHash
-                        short={b.commit.sha}
-                        full={b.commit.fullSha}
-                        url={b.commit.url}
-                      />
-                    </span>{" "}{@render commitLine(b, b.commit)}{/if}
-                </p>
-                {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <div class="mb-failing">
-                    <FailedJobChips
-                      jobs={b.failingJobs}
-                      onopen={(button, job) => openPipeline(b, button, job)}
-                    />
-                  </div>
                 {/if}
+                {@render repoFigures(b)}
+              </div>
+              <div class="mb-commit">
+                {#if b.commit}<p class="mb-subject">
+                    {@render commitLine(b, b.commit)}
+                  </p>{/if}
                 {#if b.status === "none"}
-                  <p class="mb-none">{noRunText(b)}{@render repoFigures(b)}</p>
+                  <p class="mb-none">No run was found for this branch.</p>
                 {:else}
-                  {@const line = whenLine(b)}
-                  <p class="mb-when">
-                    {#if line}<ActivityDate
-                        {...line}
-                      />{:else if branchTimes(b).unfinished}Running{/if}{@render repoFigures(
-                      b,
-                      !line && !branchTimes(b).unfinished,
-                    )}
-                  </p>
                   {@const holder = runnerHolding(b, offlineRunners)}
                   {#if holder}
                     <p class="mb-waiting">
@@ -2358,9 +2406,34 @@
                     </p>
                   {/if}
                 {/if}
-                {@render unreleasedNote(b)}
-                {@render deployedNote(b)}
+                {#if b.status === "failed" && b.failingJobs.length > 0}
+                  <div class="mb-failing">
+                    <FailedJobChips
+                      jobs={b.failingJobs}
+                      onopen={(button, job) => openPipeline(b, button, job)}
+                    />
+                  </div>
+                {/if}
+                <div class="mb-line">
+                  <p class="mb-meta">
+                    {#if b.branch}<RefChip
+                        icon="branch"
+                        prefix="Branch"
+                        text={b.branch}
+                      />{" "}{/if}
+                    {#if b.commit}<span class="mb-sha">
+                        <CommitHash
+                          short={b.commit.sha}
+                          full={b.commit.fullSha}
+                          url={b.commit.url}
+                        />
+                      </span>{/if}
+                  </p>
+                  {@render unreleasedNote(b)}
+                  {@render deployedNote(b)}
+                </div>
               </div>
+              <div class="mb-who">{@render whoAndWhen(b)}</div>
             </li>
           {/each}
         </ul>
@@ -2408,8 +2481,8 @@
   {/if}
 </div>
 
-<!-- The subject, its numbers linked, and the author. No space between the
-  pieces: the subject's own are the only ones. -->
+<!-- The subject, its numbers linked. No space between the pieces: the
+  subject's own are the only ones. -->
 <!-- Merged work no release holds yet (#8046). -->
 {#snippet unreleasedNote(b: MainBranch)}
   {@const unreleased = unreleasedLine(b, openPulls)}
@@ -2490,10 +2563,37 @@
   {/if}
 {/snippet}
 
-{#snippet repoFigures(b: MainBranch, alone = false)}
+<!-- Who made the commit and when (#8461). A row with no commit has nobody to
+  name, so it keeps only a finished or unfinished run's own line. -->
+{#snippet whoAndWhen(b: MainBranch)}
+  {@const line = whenLine(b)}
+  {@const unfinished = branchTimes(b).unfinished}
+  {#snippet dated()}<span class="mb-when">
+      {#if line}<ActivityDate {...line} />{:else if unfinished}Running{/if}
+    </span>{/snippet}
+  {#if b.commit}
+    <AuthorAndTimes
+      item={{
+        forge: b.forge,
+        author: b.commit.author,
+        authorUrl: b.commit.authorUrl,
+        authorAvatarUrl: b.commit.authorAvatarUrl,
+        createdAt: "",
+        updatedAt: "",
+      }}
+      ago={relativeTime}
+      {titleHover}
+      line={dated}
+    />
+  {:else if line || unfinished}
+    {@render dated()}
+  {/if}
+{/snippet}
+
+{#snippet repoFigures(b: MainBranch)}
   {@const shown = repoCounts(b)}
   {#if shown.length > 0}
-    <span class="mb-counts" class:alone>
+    <span class="mb-counts">
       {#each shown as count (count.icon)}
         <span class="mb-count">
           <AttrIcon name={count.icon} /><span aria-hidden="true">
@@ -2524,9 +2624,7 @@
         onclick={(e) => openReference(e, b)}
       >
         {part.text}
-      </a>{:else}{part.text}{/if}{/each}{commit.author
-    ? ` by ${commit.author}`
-    : ""}
+      </a>{:else}{part.text}{/if}{/each}
 {/snippet}
 
 <PipelineDialog bind:this={pipeline} />

@@ -19,50 +19,54 @@ The pull request list is at `/pull-requests.html`.
 
 ## What a row shows
 
-Each row shows the status top right (on a phone it sits over the name, so a wide
-count capsule never squeezes the name), in the same slot the pull request rows
-use: a running branch is a state (Running, an amber spinner, a still clock under
-reduced motion) and a finished one an outcome (Failed, Passed or Cancelled),
-with the same glyphs and colours, so a run turns into its result without the row
-moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
-pipeline" note instead. The row also shows the repo, led by its forge's logo
-(its name is hidden text for a screen
-reader, and a forge with no logo keeps a name tag), the branch (a chip, below),
-the short SHA,
-subject and author of the newest commit, how long ago the run finished and how
-long it ran. The short SHA links to the commit on its forge, in a new tab. The
-button beside it, named "Copy full commit hash" and the short SHA, copies the
-whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
-when it can't, on screen and to a screen reader. Both are at least 24 pixels,
-and on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123`
-in the subject links to that issue or pull request in the branch's repository,
-at the same sizes. A click, tap or Enter opens the same read-only details dialog
-as elsewhere, which reads the item then, not with the page, and says so if it
-can't be loaded; closing it puts focus back on the number. A modified or middle
-click opens the forge in a new tab. A number whose item is closed or merged is
-struck through, with its underline kept, and a screen reader says the number,
-then "merged" or "closed", then the repository and "open details". The page asks
-the dashboard once for the numbers on the page shown, and once more for any a
-later page or a new commit adds, never one request for each. The dashboard
-answers only from what it already holds, so an item it knows nothing about, an
-open one, and every number when the request fails are drawn plain, never as
-closed. Most numbers in a squash-merge subject are the pull request that merged,
-so many read as struck. Another repository's `owner/repo#123` stays text. While
-any check is running or waiting, also after one has failed, the line
-says "Running, commit made" with the commit's age instead. That line is worded
-like the other lists' dates ("finished 12 min ago", then the run time): the age
-is a `<time>` element holding the exact value, and hovering it or tabbing to it
-shows a tip with the exact commit and finish times, which Escape hides. A GitHub
-repo with a published release also shows its tag (for example `v1.2.3`) as a
-button beside the repo name. It opens the same details dialog as the Releases
-page, showing the release's title and notes, with the repository and tag in its
-header as one link to the release itself. The notes are read when the dialog
-opens, not with the page. Escape or Close puts focus back on the tag. A screen
-reader hears it as "Latest
-release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
-underlined like the repo name, and a tag too long for the row is cut to one
-line, with the whole tag on hover. A repo with no release, or only drafts and
-pre-releases, shows no tag.
+Wider than 1103 pixels each row has four columns, lined up as on Pull requests:
+repository (with its pills, and its star and fork counts, under the name),
+commit, author and date, and CI. At 1103 pixels and below they stack as
+repository, commit, then author and date on one line, with CI on the right; at
+420 pixels and below CI sits on top. CI is in the same slot the pull request
+rows use: a running branch is a state (Running, an amber spinner, a still clock
+under reduced motion) and a finished one an outcome (Failed, Passed or
+Cancelled), with the same glyphs and colours, so a run turns into its result
+without the row moving. A branch with no pipeline is neither, so it gets a quiet
+outlined "No pipeline" note instead. The row also shows the repo, led by its
+forge's logo (its name is hidden text for a screen reader, and a forge with no
+logo keeps a name tag), the branch (a chip, below), the short SHA, subject of
+the newest commit, and its author (avatar, bot tag, initial when there is no
+avatar, profile link) with how long ago the run finished and how long it ran. A
+finished run reads "finished …", an unfinished one, or a commit with no run,
+"committed …" ("Running" when an unfinished run has no date). A row with no
+commit shows no author. The short SHA links to the commit on its forge, in a new
+tab. The button beside it, named "Copy full commit hash" and the short SHA,
+copies the whole SHA and says "Copied" once the clipboard has taken it, or
+"Couldn't copy" when it can't, on screen and to a screen reader. Both are at
+least 24 pixels, and on a phone they are drawn 32 pixels tall with a 44 pixel
+tap area. A `#123` in the subject links to that issue or pull request in the
+branch's repository, at the same sizes. A click, tap or Enter opens the same
+read-only details dialog as elsewhere, which reads the item then, not with the
+page, and says so if it can't be loaded; closing it puts focus back on the
+number. A modified or middle click opens the forge in a new tab. A number whose
+item is closed or merged is struck through, with its underline kept, and a
+screen reader says the number, then "merged" or "closed", then the repository
+and "open details". The page asks the dashboard once for the numbers on the page
+shown, and once more for any a later page or a new commit adds, never one
+request for each. The dashboard answers only from what it already holds, so an
+item it knows nothing about, an open one, and every number when the request
+fails are drawn plain, never as closed. Most numbers in a squash-merge subject
+are the pull request that merged, so many read as struck. Another repository's
+`owner/repo#123` stays text. While any check is running or waiting, also after
+one has failed, the line says "committed" with the commit's age instead. That
+line is worded like the other lists' dates ("finished 12 min ago", then the run
+time): the age is a `<time>` element holding the exact value, and hovering it or
+tabbing to it shows a tip with the exact commit and finish times, which Escape
+hides. A GitHub repo with a published release also shows its tag (for example
+`v1.2.3`) as a button beside the repo name. It opens the same details dialog as
+the Releases page, showing the release's title and notes, with the repository
+and tag in its header as one link to the release itself. The notes are read when
+the dialog opens, not with the page. Escape or Close puts focus back on the tag.
+A screen reader hears it as "Latest release v1.2.3, open details", and on a
+phone it is 44 pixels tall. It is underlined like the repo name, and a tag too
+long for the row is cut to one line, with the whole tag on hover. A repo with no
+release, or only drafts and pre-releases, shows no tag.
 
 A branch name, the latest release tag, the tag in "N commits since" and a
 deployed version are one **ref chip** (`RefChip`), in the package pill's shape:

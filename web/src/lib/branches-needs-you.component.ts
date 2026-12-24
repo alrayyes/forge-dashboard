@@ -191,7 +191,7 @@ test('a queued run says it waits when no runner is online, in the line and the r
   const row = page.getByTestId('main-branch-row');
   await expect
     .poll(() => row.element().textContent?.replace(/\s+/g, ' '))
-    .toContain('Waiting, commit made');
+    .toContain('committed just now');
   expect(row.element().textContent).not.toContain('Running');
 });
 

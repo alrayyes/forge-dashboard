@@ -132,9 +132,17 @@ for (const width of [1280, 1920, 390]) {
     expect(mark && name && mark.x + mark.width <= name.x + 1).toBe(true);
     expect(mark && name && Math.abs(mark.y - name.y) < 20).toBe(true);
 
-    // The version link keeps the name's line while the name is short.
+    // The repository column puts the version under the name. Narrow layouts
+    // keep it on the name's line while the name is short.
     const version = await shop.getByTestId('main-branch-release').boundingBox();
-    expect(version && name && Math.abs(version.y - name.y) < 20).toBe(true);
+    const under = width > 1103;
+    expect(
+      version &&
+        name &&
+        (under
+          ? version.y >= name.y + name.height - 1
+          : Math.abs(version.y - name.y) < 20),
+    ).toBe(true);
 
     // Nothing else moved: the rail is still the row's coloured left border,
     // and the version link is still drawn.
