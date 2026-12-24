@@ -21,6 +21,9 @@
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
   import { dependabotBlockedForForge } from "./forge-lock.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { textMarks } from "#lib/search-marks.js";
   import { forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
@@ -254,6 +257,8 @@
 
   // A person's filter change lets go of the rows kept after a toggle; the
   // automatic reset below keeps them.
+  const flashMarks = createMarkFlash();
+
   function changeFilter(releaseKept = true) {
     if (releaseKept) {
       kept = new Set();
@@ -887,7 +892,10 @@
               aria-label="Filter by repo name"
               autocomplete="off"
               bind:value={filter.search}
-              oninput={() => changeFilter()}
+              oninput={() => {
+                changeFilter();
+                flashMarks();
+              }}
             />
           </div>
         {/if}
@@ -985,15 +993,20 @@
                   url={repo.logoUrl}
                   name={repo.fullName}
                 /><span class="repo-line-name">
-                  {#if repo.url}<a
+                  {#snippet name()}<span>
+                      <Marked
+                        text={repo.fullName}
+                        ranges={textMarks(repo.fullName, filter.search)}
+                      />
+                    </span>{/snippet}{#if repo.url}<a
                       class="repo-link"
                       href={repo.url}
                       title={repo.fullName}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {repo.fullName}
-                    </a>{:else}{repo.fullName}{/if}
+                      {@render name()}
+                    </a>{:else}{@render name()}{/if}
                 </span>
                 {#if own.length > 0}
                   <span class="own-setting">
