@@ -10,7 +10,9 @@ under the title follows your filters.
 ## What a row shows
 
 - The milestone's name as a chip, with its closed and total issues, such as
-  `4/7`. Press it to [read the milestone](read-a-milestone-dialog.md).
+  `4/7`. Press it, or anywhere else on the row, to
+  [read the milestone](read-a-milestone-dialog.md). The repository link keeps
+  its own click.
 - The forge's mark and the repository, as a link to the milestone on the forge.
 - The due date. A milestone past its date says "Overdue since" on an amber
   chip. One with no date says "No due date".
