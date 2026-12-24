@@ -70,7 +70,7 @@
     <strong>The app is not installed yet.</strong>
     Until it is, the board reads with your account. For an organization, the app must
     be public.
-    <a href={ORG_GUIDE} target="_blank" rel="noopener">
+    <a class="org-link" href={ORG_GUIDE} target="_blank" rel="noopener">
       Install on an organization (opens in a new tab)
     </a>
   </WarningNote>
@@ -120,6 +120,9 @@
   .todo .marker {
     border-color: var(--control-border);
     color: var(--ink-2);
+  }
+  .org-link {
+    color: var(--accent-text);
   }
   .tag {
     padding: 0 8px;

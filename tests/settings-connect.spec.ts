@@ -118,7 +118,10 @@ for (const [width, scheme] of [
 // what only the real page shows, its width, theme and layout.
 for (const [width, scheme] of [
   [390, 'dark'],
+  [390, 'light'],
   [768, 'light'],
+  [1280, 'light'],
+  [1280, 'dark'],
 ] as const) {
   test(`the next step on a card without the app installed fits and passes axe, ${width}px ${scheme}`, async ({
     page,
