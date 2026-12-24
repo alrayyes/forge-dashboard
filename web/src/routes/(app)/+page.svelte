@@ -173,6 +173,7 @@
     supersedes,
     withLiveJobs,
     withSnapshotRuns,
+    searchMarks,
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
@@ -183,6 +184,10 @@
   } from "#lib/main-branch-packages.js";
   import PackagePill from "#lib/ui/PackagePill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
+  import { sliceMarks } from "#lib/search-marks.js";
   import {
     hideNeedsYou,
     unhideNeedsYou,
@@ -965,9 +970,28 @@
   $effect(() =>
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
+  const flashMarks = createMarkFlash();
+
+  // A branch or author name cut short opens where its matches are all past the
+  // cut: again after each search, each new read and a change of width.
+  function openMarkedCuts(list: HTMLElement) {
+    void filter.query;
+    void shown.rows;
+    let width = list.clientWidth;
+    fitMarkedCuts(list);
+    const observer = new ResizeObserver(() => {
+      if (list.clientWidth === width) return;
+      width = list.clientWidth;
+      fitMarkedCuts(list);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }
+
   function setQuery(event: Event) {
     filter.query = (event.currentTarget as HTMLInputElement).value;
     save(["query"], true);
+    flashMarks();
   }
   // Where a reset leaves focus (#6126): the pill, or on a phone with the sheet
   // shut, where no pill is drawn, the Filters button (#6820).
@@ -2163,7 +2187,11 @@
         view={emptyText}
       />
       {#if visible.length > 0}
-        <ul class="mb-list" aria-label="Default branches">
+        <ul
+          class="mb-list"
+          aria-label="Default branches"
+          {@attach openMarkedCuts}
+        >
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
             {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
@@ -2239,7 +2267,10 @@
                     rel="noopener noreferrer"
                     aria-label="{b.fullName} (opens in a new tab)"
                   >
-                    {b.fullName}
+                    <Marked
+                      text={b.fullName}
+                      ranges={searchMarks(b.fullName, filter.query)}
+                    />
                   </a>
                 </span>
                 {#if pollingKeys.has(rowKey(b))}<span
@@ -2410,6 +2441,7 @@
                   <div class="mb-failing">
                     <FailedJobChips
                       jobs={b.failingJobs}
+                      marks={(job) => searchMarks(job, filter.query)}
                       onopen={(button, job) => openPipeline(b, button, job)}
                     />
                   </div>
@@ -2420,12 +2452,14 @@
                         icon="branch"
                         prefix="Branch"
                         text={b.branch}
+                        marks={searchMarks(b.branch, filter.query)}
                       />{" "}{/if}
                     {#if b.commit}<span class="mb-sha">
                         <CommitHash
                           short={b.commit.sha}
                           full={b.commit.fullSha}
                           url={b.commit.url}
+                          marks={searchMarks(b.commit.sha, filter.query)}
                         />
                       </span>{/if}
                   </p>
@@ -2584,6 +2618,7 @@
       ago={relativeTime}
       {titleHover}
       line={dated}
+      authorMarks={searchMarks(b.commit.author, filter.query)}
     />
   {:else if line || unfinished}
     {@render dated()}
@@ -2606,11 +2641,19 @@
 {/snippet}
 
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
-  {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
-      ? itemUrl(b, part.number)
-      : null}{@const done = stateWord(
-      part.number ? refStates[refKey(b, part.number)] : undefined,
-    )}{#if url}<a
+  {@const found = searchMarks(commit.subject, filter.query)}
+  {@const parts = splitRefs(commit.subject)}
+  {#each parts as part, i (i)}{@const at = parts
+      .slice(0, i)
+      .map((p) => p.text)
+      .join("").length}{@const ranges = sliceMarks(
+      found,
+      at,
+      at + part.text.length,
+    )}{@const url = part.number ? itemUrl(b, part.number) : null}{@const done =
+      stateWord(
+        part.number ? refStates[refKey(b, part.number)] : undefined,
+      )}{#if url}<a
         id="commit-ref-{domRowKey(b)}-{i}"
         class="mb-ref"
         class:ref-struck={done}
@@ -2623,8 +2666,8 @@
         data-ref-url={url}
         onclick={(e) => openReference(e, b)}
       >
-        {part.text}
-      </a>{:else}{part.text}{/if}{/each}
+        <span><Marked text={part.text} {ranges} /></span>
+      </a>{:else}<Marked text={part.text} {ranges} />{/if}{/each}
 {/snippet}
 
 <PipelineDialog bind:this={pipeline} />

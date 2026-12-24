@@ -1353,3 +1353,30 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
   await page.waitForTimeout(200);
   expect(calls).toHaveLength(asked);
 });
+
+test('a search marks what made a row match', async ({ page }) => {
+  await mock(
+    page,
+    snapshot([
+      row('acme/ingress-controller', 'failed', {
+        failingJobs: ['lint', 'unit', 'build', 'deploy docs'],
+      }),
+      row('acme/billing', 'passed'),
+    ]),
+  );
+  await page.goto('/');
+  await expect(rows(page)).toHaveCount(2);
+
+  await page.getByRole('searchbox').fill('docs');
+
+  await expect(rows(page)).toHaveCount(1);
+  await expect(
+    page.getByRole('button', { name: 'deploy docs failed' }),
+  ).toBeVisible();
+  await expect(rows(page).locator('mark')).toHaveText(['docs']);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});

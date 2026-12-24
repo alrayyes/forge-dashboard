@@ -1674,6 +1674,11 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* A name a search matched shows whole: no match hides past the cut. */
+    .repo-line-name:has(:global(mark)) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     /* The ellipsis clips to the name, so the link's focus ring goes inside it. */
     .repo-line-name :global(.repo-link:focus-visible) {
       outline-offset: -2px;

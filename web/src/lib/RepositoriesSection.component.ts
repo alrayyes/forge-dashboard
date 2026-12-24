@@ -587,3 +587,22 @@ test('a search marks every occurrence in each listed name, and keeps focus', asy
   await searchbox().fill('');
   await expect.poll(marked).toEqual([]);
 });
+
+test('a phone shows a name whole when the match is past its cut', async () => {
+  const long = `${'a-long-repository-name-'.repeat(4)}needle`;
+  await open(320, [repo(long), ...four()]);
+
+  await searchbox().fill('needle');
+
+  await expect
+    .poll(() => {
+      const mark = document.querySelector('#repositories-rows mark');
+      const name = mark?.closest('.repo-line-name');
+      if (!mark || !name) return false;
+      return (
+        mark.getBoundingClientRect().right <=
+        name.getBoundingClientRect().right + 1
+      );
+    })
+    .toBe(true);
+});

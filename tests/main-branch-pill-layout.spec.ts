@@ -272,7 +272,10 @@ test.describe('Main branches pill', () => {
           const el = document.querySelector('.mb-repo');
           if (!el?.getClientRects().length) return null;
           const range = document.createRange();
-          const text = el.firstChild as Text;
+          // The name sits beside the anchors the marker leaves in the link.
+          const text = [...el.childNodes].find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent,
+          ) as Text;
           const out: string[] = [];
           let top = -1;
           let line = '';
