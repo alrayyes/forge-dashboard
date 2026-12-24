@@ -996,9 +996,8 @@ motion nothing animates.
 The pages start with their list, with no row of tiles repeating those numbers.
 The list's header says how many rows show: "12 pull requests"
 with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
-pill filters to failing pull requests, and All clears it. How many repositories
-are tracked is a quiet line under the Insights heading. A page with nothing open
-says so, even when its nav item is hidden.
+pill filters to failing pull requests, and All clears it. A page with nothing
+open says so, even when its nav item is hidden.
 
 When the filters on Insights leave no pull requests or no issues to chart while
 some are open, the page says so, announces it, and offers **Clear filters**,
