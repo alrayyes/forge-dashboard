@@ -78,6 +78,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 		row.Runs[i].JobsTruncated = cut[row.Runs[i].RunID]
 	}
 	row.Commit = c.branchCommit(ctx, repo, runs[0])
+	row.CommitMayTrail = true
 	switch {
 	case row.Status == dashboard.MainBranchFailed:
 		failed := failedRuns(runs)

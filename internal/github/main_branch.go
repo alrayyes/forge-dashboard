@@ -119,6 +119,9 @@ const defaultBranchSelection = `
 type graphqlBranchRef struct {
 	Name   string        `json:"name"`
 	Target graphqlCommit `json:"target"`
+	// tip is the branch's newest commit, kept when withCheckedCommits moves
+	// Target to an older one. Not part of the response.
+	tip string
 	// heldRunURL is the page of a workflow run held for approval on the newest
 	// commit, set by withCheckedCommits (#2024). Not part of the response.
 	heldRunURL string
@@ -249,6 +252,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 		return row
 	}
 	row.Branch = ref.Name
+	row.Tip = cmp.Or(ref.tip, ref.Target.OID)
 	target := ref.Target
 	if target.OID == "" {
 		return row
@@ -718,6 +722,7 @@ func (c *Client) withCheckedCommits(ctx context.Context, tracked []graphqlRepo) 
 				continue
 			}
 			if commit.StatusCheckRollup != nil && !commit.StatusCheckRollup.onlyDynamic() {
+				l.repo.ref.tip = l.repo.ref.Target.OID
 				l.repo.ref.Target = commit
 
 				continue

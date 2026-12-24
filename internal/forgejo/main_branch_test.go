@@ -196,6 +196,7 @@ func TestReadMainBranch(t *testing.T) {
 		assert.Equal(t, []string{"test"}, row.FailingJobs)
 		assert.Equal(t, "https://forge.example/alrayyes/a/actions/runs/3", row.RunURL, "the failed run's page")
 		assert.Equal(t, "main", row.Branch)
+		assert.True(t, row.CommitMayTrail, "the newest commit with a run may not be the newest commit")
 	})
 
 	t.Run("asks for the default branch, and ignores runs of other branches", func(t *testing.T) {
