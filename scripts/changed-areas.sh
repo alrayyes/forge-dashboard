@@ -19,6 +19,17 @@ go_checks=false web_checks=false
 
 all() { go=true web=true image=true hadolint=true prose=true api=true release=true; }
 
+paths=$(cat)
+
+# The release pull request holds the changelog entry and the version, nothing
+# else. Its code was checked on its own pull requests, and release-please
+# rewrites the branch on every releasable merge, so a long run never finishes.
+# The prose job still reads the changelog, and a push to main runs everything.
+if [ "$(sed '/^$/d' <<<"$paths" | LC_ALL=C sort)" = $'.release-please-manifest.json\nCHANGELOG.md' ]; then
+  printf 'go=false\nweb=false\nimage=false\ne2e=false\nhadolint=false\nprose=true\napi=false\nrelease=false\n'
+  exit 0
+fi
+
 while IFS= read -r path; do
   [ -n "$path" ] || continue
   case "$path" in
@@ -151,7 +162,7 @@ while IFS= read -r path; do
     # top of whatever area the path belongs to above (#884).
     scripts/lint-*.sh | scripts/vale.sh | scripts/hook-docker.sh | scripts/check-doc-ticket-refs.ts | scripts/check-doc-links.ts) prose=true ;;
   esac
-done
+done <<<"$paths"
 
 # The image and the end-to-end run build both halves of the app, so a change
 # to either one is a change to what they cover.

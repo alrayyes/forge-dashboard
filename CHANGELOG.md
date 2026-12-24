@@ -1,5 +1,38 @@
 # Changelog
 
+## [24.1.0](https://github.com/alrayyes/forge-dashboard/compare/v24.0.0...v24.1.0) (2026-12-24)
+
+
+### Features
+
+* **api:** defaults for Auto-update and Rebase bots ([#8539](https://github.com/alrayyes/forge-dashboard/issues/8539)) ([8a7c91a](https://github.com/alrayyes/forge-dashboard/commit/8a7c91a2af89376d7ff4423ae3121aa10803e687))
+* **auth:** keep one way to sign in through every removal ([#8548](https://github.com/alrayyes/forge-dashboard/issues/8548)) ([cd3e4d0](https://github.com/alrayyes/forge-dashboard/commit/cd3e4d00b2912edf538359b7416a6783b39a1951))
+* **forgejo:** mark issues blocked by an open issue ([#8566](https://github.com/alrayyes/forge-dashboard/issues/8566)) ([f189d64](https://github.com/alrayyes/forge-dashboard/commit/f189d643e3b41d5a0a1057fa4c0c6553aecfb8f3))
+* keep the GitHub App installations when the account is unlinked ([#8547](https://github.com/alrayyes/forge-dashboard/issues/8547)) ([055e93c](https://github.com/alrayyes/forge-dashboard/commit/055e93c03b4c66dc352534727a6149d489476a03))
+* list each installation's unaccepted optional permissions ([#8568](https://github.com/alrayyes/forge-dashboard/issues/8568)) ([c22eaa5](https://github.com/alrayyes/forge-dashboard/commit/c22eaa54227a051cc89b4ef7040ac30e5b263f5b))
+* **settings:** set one default for auto-update and rebase bots ([#8554](https://github.com/alrayyes/forge-dashboard/issues/8554)) ([2460bdf](https://github.com/alrayyes/forge-dashboard/commit/2460bdf91959363229f6dd1225e6ea964d26aac5))
+* show a package pill for PyPI and Packagist releases from their deployments ([#8543](https://github.com/alrayyes/forge-dashboard/issues/8543)) ([21a5045](https://github.com/alrayyes/forge-dashboard/commit/21a504562fcdfbc211a388f48e2f1a73f6e5b487))
+* stop requiring a connected forge ([#8556](https://github.com/alrayyes/forge-dashboard/issues/8556)) ([3ccd7f1](https://github.com/alrayyes/forge-dashboard/commit/3ccd7f1953d7b913c5124dc9baf48ab1ccb00946))
+* **web:** add Backlog and Time to merge for pull requests on Insights ([#8564](https://github.com/alrayyes/forge-dashboard/issues/8564)) ([475bf83](https://github.com/alrayyes/forge-dashboard/commit/475bf8391f757ec7fc67c4553e1ac2b80a47a17e))
+* **web:** hide one, several or all Needs you items from the card ([#8550](https://github.com/alrayyes/forge-dashboard/issues/8550)) ([50262c3](https://github.com/alrayyes/forge-dashboard/commit/50262c331b3101da0d3950e426c53e4637067ace))
+* **web:** lay out Branches rows in columns, with who made the commit ([#8551](https://github.com/alrayyes/forge-dashboard/issues/8551)) ([8d8446a](https://github.com/alrayyes/forge-dashboard/commit/8d8446a3ab056e4c6993cb2672e6915899a04582))
+* **web:** lead each Milestones row with its name and give progress a column ([#8549](https://github.com/alrayyes/forge-dashboard/issues/8549)) ([1550e57](https://github.com/alrayyes/forge-dashboard/commit/1550e57d8c6491c4c6927cd0c1591ea8734a683b))
+* **web:** link "repo's setting" in the pull request pop-up to Settings ([#8546](https://github.com/alrayyes/forge-dashboard/issues/8546)) ([4300b13](https://github.com/alrayyes/forge-dashboard/commit/4300b136a74e31f5e3be085c78badb12c4d49e3a))
+* **web:** mark what matched in a pull request search ([#8542](https://github.com/alrayyes/forge-dashboard/issues/8542)) ([28c673a](https://github.com/alrayyes/forge-dashboard/commit/28c673a4448554c9e7d99cada4a92ab0aadbd9a8))
+* **web:** mark what matched in Branches, Repositories, the repository picker and Help ([#8562](https://github.com/alrayyes/forge-dashboard/issues/8562)) ([1b51670](https://github.com/alrayyes/forge-dashboard/commit/1b516700a41c3891fd8a2fe45625238e6178cb8c))
+* **web:** put the search and filters inside the list's panel ([#8552](https://github.com/alrayyes/forge-dashboard/issues/8552)) ([71fd5cb](https://github.com/alrayyes/forge-dashboard/commit/71fd5cb5cdb6903ef83e7021fd504dd22057524e))
+* **web:** put Update branch with the other row buttons ([#8553](https://github.com/alrayyes/forge-dashboard/issues/8553)) ([32d6a3a](https://github.com/alrayyes/forge-dashboard/commit/32d6a3aa7a002ebd6038bb163145a184205f4d8e))
+* **web:** show the forge mark in forge badges and forge headings ([#8520](https://github.com/alrayyes/forge-dashboard/issues/8520)) ([82486df](https://github.com/alrayyes/forge-dashboard/commit/82486df1493b68ceb9cc4fca77e81173001fdcb7))
+* **web:** split Insights into Issues, Pull requests and API limits tabs ([#8555](https://github.com/alrayyes/forge-dashboard/issues/8555)) ([2c368b7](https://github.com/alrayyes/forge-dashboard/commit/2c368b782391705b6cac965d71d4840a9ca5ee22))
+* **web:** treat every filter choice with no results the same way ([#8527](https://github.com/alrayyes/forge-dashboard/issues/8527)) ([02e784a](https://github.com/alrayyes/forge-dashboard/commit/02e784aa52eec2553a5090484a761c8165aa02d0))
+
+
+### Bug Fixes
+
+* **dashboard:** compare a default branch push with the branch tip ([#8558](https://github.com/alrayyes/forge-dashboard/issues/8558)) ([c1fdbc3](https://github.com/alrayyes/forge-dashboard/commit/c1fdbc34881b0b35445dedfda7efeb338c40354d))
+* **web:** keep a waiting row's height from 761px to 819px ([#8563](https://github.com/alrayyes/forge-dashboard/issues/8563)) ([dcfc72f](https://github.com/alrayyes/forge-dashboard/commit/dcfc72ff7dce246564ce105960a26c43174489e0))
+* **web:** read one CI state across a row ([#8561](https://github.com/alrayyes/forge-dashboard/issues/8561)) ([2b95310](https://github.com/alrayyes/forge-dashboard/commit/2b9531075e8bdfcef71086356cce71b44df69b8e))
+
 ## [24.0.0](https://github.com/alrayyes/forge-dashboard/compare/v23.23.1...v24.0.0) (2026-12-24)
 
 
