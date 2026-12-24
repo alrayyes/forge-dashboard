@@ -25,8 +25,8 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
 ```
 
 Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
-on the setup page the board sends you to ([set up your
-board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
+on the setup page that opens, or skip that and do it later in Settings ([set up
+your board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
 instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs a GitHub
 App first, and [creating one](docs/create-a-github-app-from-settings.md) asks
 for an HTTPS address. Settings keeps the other options. On the next run, export
@@ -101,7 +101,7 @@ The pages:
 - **Branches on a phone**. A "Polling only" chip marks repos without a webhook,
   linking to Settings.
 - **Login**. Passkey sign-in.
-- **First-login setup**. Where a board with nothing linked lands. For GitHub or
+- **First-login setup**. Opens once, after the first passkey. For GitHub or
   Forgejo: authorize, install, then see the repositories. Shown waiting on the
   GitHub install.
 - **First-login setup, ready**. The same page once GitHub shows its repositories
@@ -196,7 +196,8 @@ notifications; it caches nothing. To turn them on, see
   It's what encrypts the forge tokens at rest; there's no
   sensible default for a secret like this one.
 - You link your forges by signing in to them on the setup page, after
-  registering. See [Connect GitHub](docs/connect-github.md) and
+  registering, or later in Settings. See
+  [Connect GitHub](docs/connect-github.md) and
   [Connect Forgejo](docs/connect-forgejo.md). GitHub sign-in needs a GitHub App:
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.

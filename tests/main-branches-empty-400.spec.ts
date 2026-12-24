@@ -71,6 +71,7 @@ async function open(
       body: JSON.stringify(
         mainBranchesBody({
           generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           counts: {},
           branches: tracked ? [branch('acme/a')] : [],
         }),

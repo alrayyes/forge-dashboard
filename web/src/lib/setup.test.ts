@@ -8,12 +8,12 @@ import {
   githubView,
   installationsFailureOver,
   installRows,
-  isLinked,
   listedInstallations,
   parseSetupQuery,
   readSetupFacts,
   type SetupFacts,
   setupErrorMessage,
+  setupInstallUrl,
   UNKNOWN_ERROR_MESSAGE,
 } from './setup';
 
@@ -294,16 +294,6 @@ describe('suspended installations (#5316)', () => {
     expect(v.ready).toBe(false);
   });
 
-  test('a suspended installation is not a link, one beside it is', () => {
-    const only = { ...authorized, installations: [suspended] };
-    expect(isLinked(withGitHub(only))).toBe(false);
-    expect(
-      isLinked(
-        withGitHub({ ...authorized, installations: [suspended, working] }),
-      ),
-    ).toBe(true);
-  });
-
   test('two installations on one login keep a row each', () => {
     const gh = withGitHub({
       ...authorized,
@@ -351,12 +341,6 @@ describe('installations GitHub could not list (#5316)', () => {
     expect(v.steps).toEqual(['done', 'done', 'current', 'todo']);
     expect(v.ready).toBe(false);
   });
-
-  // The board reads what is saved, so an outage sends nobody to setup.
-  test('the gate counts a saved installation that is not suspended', () => {
-    expect(isLinked(withGitHub(unavailable([saved])))).toBe(true);
-    expect(isLinked(withGitHub(unavailable([nameless])))).toBe(false);
-  });
 });
 
 describe('Forgejo steps', () => {
@@ -381,19 +365,32 @@ describe('Forgejo steps', () => {
 });
 
 describe('Continue', () => {
-  test('shut, with a hint that says what to do, when nothing is linked', () => {
-    const c = continueState(empty);
-    expect(c.enabled).toBe(false);
-    expect(c.hint).toContain('GitHub or Forgejo');
+  test('shut, saying either can wait, when nothing is linked', () => {
+    expect(continueState(empty)).toEqual({
+      enabled: false,
+      hint: 'You can connect either one later in Settings.',
+    });
   });
 
   test('shut, naming the steps left on the forge that was started', () => {
     expect(continueState(withGitHub(authorized)).hint).toBe(
-      'Finish steps 3 and 4 for GitHub, or set up Forgejo.',
+      'Steps 3 and 4 are still open for GitHub. You can finish them later in Settings.',
     );
     expect(
       continueState(withForgejo({ linked: true, account: 'demo' })).hint,
-    ).toBe('Finish step 3 for Forgejo, or set up GitHub.');
+    ).toBe(
+      'Step 3 is still open for Forgejo. You can finish it later in Settings.',
+    );
+  });
+
+  test('shut, naming both when both were started', () => {
+    const both = {
+      ...withGitHub(authorized),
+      forgejo: { ...empty.forgejo, linked: true },
+    };
+    expect(continueState(both).hint).toBe(
+      'Steps 3 and 4 are still open for GitHub. Step 3 is still open for Forgejo. You can finish them later in Settings.',
+    );
   });
 
   test('open when either forge is at its last step', () => {
@@ -408,26 +405,25 @@ describe('Continue', () => {
   });
 });
 
-describe('the gate', () => {
-  test('nothing linked, or only authorized, is not linked', () => {
-    expect(isLinked(empty)).toBe(false);
-    // What a disconnect leaves behind sets nothing up.
+describe('the install link from the setup page', () => {
+  test('says where the install started, for the way back', () => {
     expect(
-      isLinked(
-        withForgejo({
-          instanceUrl: 'https://git.example.com',
-          clientId: 'demo-client',
-        }),
-      ),
-    ).toBe(false);
-    expect(isLinked(withGitHub(authorized))).toBe(false);
+      setupInstallUrl('https://github.com/apps/demo/installations/new'),
+    ).toBe('https://github.com/apps/demo/installations/new?state=setup');
   });
 
-  test('a saved installation or a linked Forgejo is linked', () => {
-    expect(isLinked(withGitHub({ ...authorized, ...installed }))).toBe(true);
-    expect(isLinked(withForgejo({ linked: true }))).toBe(true);
+  test('keeps a query the address already has', () => {
+    expect(setupInstallUrl('https://git.example.com/new?x=1')).toBe(
+      'https://git.example.com/new?x=1&state=setup',
+    );
   });
 
+  test('leaves an address it cannot read as it is', () => {
+    expect(setupInstallUrl('')).toBe('');
+  });
+});
+
+describe('readSetupFacts', () => {
   test('an answer that is not the setup facts is read as nothing', () => {
     expect(readSetupFacts(null)).toBeNull();
     expect(readSetupFacts({ branches: [] })).toBeNull();

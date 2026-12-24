@@ -61,5 +61,5 @@ If no answer comes back, the card reads your settings again and shows what is
 still saved, so a later **Save** can't put anything back. If **Save** can't
 check, or something changed, it saves nothing and says so.
 
-If it leaves the board nothing to read, it opens
-[Set up your board](set-up-your-board.md).
+If it leaves the board nothing to read, you stay in Settings. The board then has
+no repositories until you connect one again.

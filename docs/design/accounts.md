@@ -269,9 +269,10 @@ budget.
 
 ## First-login setup
 
-A signed-in board with nothing linked sends every page to `/setup`, "Set up
-your board". It has one block per forge and one is enough. Continue opens once
-a forge has repositories to show, or is still counting them, and Sign out is
+`/setup`, "Set up your board", opens once, right after someone becomes the
+owner. No page sends anyone to it later, and no forge is required. It has
+one block per forge. **Continue** takes the place of **Skip for now** once a
+forge has repositories to show, or is still counting them, and Sign out is
 always there, even when the page cannot load its details.
 
 - **GitHub**: authorize with GitHub, install the App on your account or an
@@ -303,19 +304,17 @@ always there, even when the page cannot load its details.
 - **Installations that appear later**: when a read of the page lists one that
   isn't saved, such as one an organization owner just approved, it's saved. An
   installation you removed here stays removed until you sign in again.
-- **Why the board is not empty on upgrade**: a board that already reads a
-  linked account or an installation is never sent here.
 
 The page reads `GET /api/v1/setup`, which states facts only. It says of each
 GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
 it lists the saved installations as the server last stored them. Which step is
-current and whether Continue is open are worked out in the browser. A sign-in
-started here lands back on `/setup`, with `?error=<code>` after a failure. The
-App's Setup URL lands here too while the board is still in first-time setup,
-with `?install=requested` after an installation request. A board that has
-finished setup, meaning it has an installation saved or Forgejo linked, lands on
-Settings instead, so installing the App or changing its repositories on GitHub
-never walks you through setup again.
+current and whether a forge is ready are worked out in the browser. A sign-in
+started here lands back on `/setup`, with `?error=<code>` after a failure.
+
+GitHub has one Setup URL for the App, wherever the install started. The setup
+page's install link adds `state=setup`, which GitHub hands back, so only that
+install returns to `/setup`, with `?install=requested` after an installation
+request. Every other install lands on Settings, Connections.
 
 A sign-in can also be started to end on the Settings page: send
 `"returnTo": "settings"` when starting it
@@ -340,18 +339,17 @@ and signs you in from there. You don't need the setup page for it.
   installation, a plain **Install the app** link and no list). While an owner
   has to approve, the step says so and there's no install link. Once it is
   installed, the link is **Add or change repositories on GitHub**. Both open in
-  the same tab. GitHub always comes back to `/setup` from there, so the browser
-  notes that Settings started it and `/setup` sends you back. A browser that
-  blocks session storage stays on `/setup`. Signing in saves the installations
-  your account already has. If they can't be read, **Check again** retries and
-  saves them, and the card says if they still can't. After a server restart,
-  sign in again instead. **Check again**, or reopening the card, also saves an
-  installation GitHub lists for the first time, such as one just approved, and
-  leaves one you removed alone. A suspended installation reads **Suspended** and
-  isn't listed as installed: lift the suspension on GitHub, then open the setup
-  page or **Check again**: the next read GitHub answers lifts it, with no new
-  sign-in. While GitHub can't be asked, the card lists no installation as
-  connected, and one stored as suspended reads **Suspended when last checked**.
+  the same tab, and GitHub comes back to Settings. Signing in saves the
+  installations your account already has. If they can't be read, **Check again**
+  retries and saves them, and the card says if they still can't. After a server
+  restart, sign in again instead. **Check again**, or reopening the card, also
+  saves an installation GitHub lists for the first time, such as one just
+  approved, and leaves one you removed alone. A suspended installation reads
+  **Suspended** and isn't listed as installed: lift the suspension on GitHub,
+  then open the setup page or **Check again**: the next read GitHub answers
+  lifts it, with no new sign-in. While GitHub can't be asked, the card lists no
+  installation as connected, and one stored as suspended reads **Suspended when
+  last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. While an
   account is connected the **Instance URL** field is hidden, and the card's
@@ -401,10 +399,9 @@ Forge Board can't revoke the access you granted.
 - If GitHub can't confirm that it revoked the grant, the card says the link was
   removed all the same, and where to revoke the App yourself: GitHub's
   **Settings, Applications, Authorized GitHub Apps**.
-- A disconnect that leaves the board nothing to read opens the
-  [setup page](#first-login-setup), with that warning on it if it applies. A
-  browser that blocks session storage stays on Settings when there is a warning
-  to show.
+- A disconnect that leaves the board nothing to read stays on Settings, with
+  that warning on the card if it applies. The board is then empty and says what
+  to connect.
 
 ## Credentials
 

@@ -24,7 +24,11 @@ function repo(name: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-async function mockDashboard(page: Page, repos: Record<string, unknown>[]) {
+async function mockDashboard(
+  page: Page,
+  repos: Record<string, unknown>[],
+  forges: ReturnType<typeof forgeHealth>[] = [],
+) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -35,7 +39,7 @@ async function mockDashboard(page: Page, repos: Record<string, unknown>[]) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [],
+          forges,
           pullRequests: [],
           issues: [],
           repos,
@@ -403,7 +407,9 @@ test.describe('settings, repositories', () => {
   });
 
   test('the empty state says nothing is tracked yet', async ({ page }) => {
-    await mockDashboard(page, []);
+    // With no forge at all it says what to connect instead, which
+    // no-forge-connected.component.ts covers.
+    await mockDashboard(page, [], [forgeHealth('github')]);
     await open(page);
     await expect(page.locator('#repositories-empty')).toContainText(
       'Nothing tracked yet',

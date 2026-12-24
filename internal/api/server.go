@@ -436,7 +436,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppDelete(deps))))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
 	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps)))))
-	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, toSetup, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
+	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, installReturn, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
