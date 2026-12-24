@@ -8,9 +8,7 @@ import { refreshedBody } from './refreshed-body-helper';
 import { test } from './server-fixture';
 
 // One live control (status, updated time, Live updates switch, refresh)
-// leads the right-hand group of every list card header. Design: docs/ui-audit-2026-11/stitch/
-// live-control-live-desktop-1280.png, live-control-paused-desktop-1280.png and
-// live-control-bots-desktop-1280.png.
+// leads the right-hand group of every list card header.
 // https://github.com/alrayyes/forge-dashboard/issues/3699
 
 const SIZES = [

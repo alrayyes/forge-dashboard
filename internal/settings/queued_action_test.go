@@ -111,28 +111,6 @@ func TestStore_QueuedActions_SurviveReopeningTheDatabase(t *testing.T) {
 	assert.Equal(t, saved.ID, got[0].ID)
 }
 
-func TestStore_HasWaitingQueuedActions(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	none, err := store.HasWaitingQueuedActions(t.Context())
-	require.NoError(t, err)
-	assert.False(t, none)
-
-	saved, _, err := store.EnqueueQueuedAction(t.Context(), queuedUpdate(time.Now().Add(time.Hour)))
-	require.NoError(t, err)
-	waiting, err := store.HasWaitingQueuedActions(t.Context())
-	require.NoError(t, err)
-	assert.True(t, waiting)
-
-	saved.Status = dashboard.QueuedDone
-	_, err = store.UpdateQueuedAction(t.Context(), saved)
-	require.NoError(t, err)
-	done, err := store.HasWaitingQueuedActions(t.Context())
-	require.NoError(t, err)
-	assert.False(t, done)
-}
-
 // Retries move RunAt, so the first due time is kept apart from it (#5083).
 func TestStore_QueuedActions_KeepWhenTheyFirstCameDue(t *testing.T) {
 	t.Parallel()

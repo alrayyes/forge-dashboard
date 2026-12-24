@@ -76,17 +76,11 @@ var (
 	errNoModule   = errors.New("osv: go.mod has no module directive")
 )
 
-// ParsePackageLock reads the installed packages from an npm package-lock.json
+// readPackageLock reads the installed packages from an npm package-lock.json
 // (lockfile version 2 or 3). A version 1 file keeps its tree under
 // "dependencies" instead, and is refused rather than read as empty: no packages
 // would otherwise look like no advisories.
-func ParsePackageLock(data []byte) ([]Package, error) {
-	lf, err := readPackageLock(data)
-
-	return lf.Packages, err
-}
-
-// readPackageLock is ParsePackageLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readPackageLock(data []byte) (Lockfile, error) {
 	var lock struct {
 		Packages map[string]struct {
@@ -142,19 +136,13 @@ func fromRegistry(resolved string) bool {
 	})
 }
 
-// ParseGoMod reads the modules a go.mod builds, direct and indirect, at the
+// readGoMod reads the modules a go.mod builds, direct and indirect, at the
 // versions it pins. OSV's Go ecosystem writes versions without the leading "v".
 // A replace directive swaps the module that is built: one to another module
 // reads as that module and version, one to a local path leaves nothing to match
 // and drops the module. A file with no module directive is not a go.mod, and
 // is an error rather than a module with nothing to match.
-func ParseGoMod(data []byte) ([]Package, error) {
-	lf, err := readGoMod(data)
-
-	return lf.Packages, err
-}
-
-// readGoMod is ParseGoMod with the count of packages it left out.
+// It also counts the packages it left out.
 func readGoMod(data []byte) (Lockfile, error) {
 	requires, replaces, hasModule := goModLines(data)
 	if !hasModule {

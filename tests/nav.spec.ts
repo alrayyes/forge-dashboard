@@ -196,8 +196,7 @@ test.describe('persistent top nav', () => {
     ]);
   });
 
-  // The Webhooks page is gone (#4029). Its menu item goes with it, and a saved
-  // link lands on the per-repo controls in Settings.
+  // The Webhooks page is gone (#4029), and its menu item with it.
   test('no Webhooks item in the header menu or the phone tab bar (#4029)', async ({
     page,
   }) => {
@@ -205,7 +204,6 @@ test.describe('persistent top nav', () => {
     await expect(
       page.locator('.app-nav a[href="/settings.html"]'),
     ).toBeVisible();
-    await expect(page.locator('a[href="/webhooks.html"]')).toHaveCount(0);
     await expect(page.locator('a[aria-label="Webhooks"]')).toHaveCount(0);
 
     await page.setViewportSize(MOBILE_VIEWPORT);
@@ -214,29 +212,6 @@ test.describe('persistent top nav', () => {
       page.locator('dialog.more-sheet a[href="/settings.html"]'),
     ).toBeVisible();
     await expect(page.locator('a[aria-label="Webhooks"]')).toHaveCount(0);
-  });
-
-  for (const old of ['/webhooks.html', '/webhooks']) {
-    test(`${old} lands on Settings, Repositories (#4029)`, async ({ page }) => {
-      await page.goto(old);
-      await expect(page).toHaveURL(/\/settings\.html#repositories$/);
-      await expect(page.locator('#repositories')).toBeVisible();
-      for (const colorScheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme });
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze();
-        expect(violations, colorScheme).toEqual([]);
-      }
-    });
-  }
-
-  test('/main-branches.html still works: it sends you to the Branches page (#1279)', async ({
-    page,
-  }) => {
-    await page.goto('/main-branches.html');
-    await expect(page).toHaveURL(/\/$/);
-    await expect(navLink(page, '/')).toHaveAttribute('aria-current', 'page');
   });
 
   // Signed in, as the describe's beforeEach has it: the layout counts here

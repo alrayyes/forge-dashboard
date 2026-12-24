@@ -1,8 +1,6 @@
-// Package settings is each user's own GitHub/Forgejo credentials — saved
-// through the Settings page, encrypted at rest, and what
-// dashboard.Service builds the forge sources from. Replaces v1's
-// GITHUB_TOKEN/FORGEJO_* environment variables, which configured one
-// dashboard for everyone rather than one per signed-in user.
+// Package settings is what the owner saves: the forge connections and
+// preferences set through the Settings page, secrets encrypted at rest, and
+// what dashboard.Service builds the forge sources from.
 package settings
 
 import (

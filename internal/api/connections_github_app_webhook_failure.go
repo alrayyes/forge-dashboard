@@ -63,10 +63,3 @@ func webhookFailureOf(err error) (WebhookFailure, string) {
 
 	return WebhookOther, "none"
 }
-
-// WebhookFailureOf is webhookFailureOf for callers outside the package.
-func WebhookFailureOf(err error) WebhookFailure {
-	reason, _ := webhookFailureOf(err)
-
-	return reason
-}

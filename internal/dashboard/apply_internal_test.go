@@ -672,7 +672,7 @@ func TestApply_AMergedStackMemberStaysCountedAfterTheChildrenRetarget(t *testing
 	t.Parallel()
 	b := applyBoard()
 	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
-	AnnotateStacks(b.snap.PullRequests)
+	StackHistory{}.Annotate(b.snap.PullRequests)
 
 	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1, merged: true}, applyNow)
 	b, _ = apply(b, repoRead{
@@ -694,7 +694,7 @@ func TestApply_AClosedStackMemberIsNotCountedAsMerged(t *testing.T) {
 	t.Parallel()
 	b := applyBoard()
 	b.snap.PullRequests = []PullRequest{stackRow(1, "main", "a"), stackRow(2, "a", "b"), stackRow(3, "b", "c")}
-	AnnotateStacks(b.snap.PullRequests)
+	StackHistory{}.Annotate(b.snap.PullRequests)
 
 	b, _ = apply(b, removal{forge: ForgeGitHub, repo: "o/a", number: 1}, applyNow)
 	b, _ = apply(b, repoRead{

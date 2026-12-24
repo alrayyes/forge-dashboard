@@ -352,11 +352,11 @@ func TestAllowedActions_AChildIsNotLockedOnceItsParentHasMerged(t *testing.T) {
 	child := ghPR(func(p *dashboard.PullRequest) { p.Number, p.HeadBranch, p.BaseBranch = 2, "feat-2", "feat-1" })
 	parent := ghPR(func(p *dashboard.PullRequest) { p.Number, p.HeadBranch, p.BaseBranch = 1, "feat-1", "main" })
 	both := []dashboard.PullRequest{parent, child}
-	dashboard.AnnotateStacks(both)
+	dashboard.StackHistory{}.Annotate(both)
 	require.NotNil(t, both[1].StackedOn, "locked while the parent is open")
 
 	after := []dashboard.PullRequest{child}
-	dashboard.AnnotateStacks(after)
+	dashboard.StackHistory{}.Annotate(after)
 
 	var merge dashboard.ActionAvailability
 	for _, a := range dashboard.AllowedActions(after[0], nil) {

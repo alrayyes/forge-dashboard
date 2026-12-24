@@ -87,8 +87,8 @@ type githubAppReconciler interface {
 // forgotten, as when the app is changed in the board: the new app can't use
 // them. The old grant can't be revoked from here, since the old
 // client secret is gone, so the log says to revoke it by hand. With a saved app
-// that can't be opened nothing changes. The personal access token, the choices
-// and the webhook token and secret are never touched. The log names no secret.
+// that can't be opened nothing changes. The choices and the webhook token and
+// secret are never touched. The log names no secret.
 func reconcileGitHubApp(ctx context.Context, store githubAppReconciler, picked githubAppIdentity) error {
 	if picked.SavedUnreadable {
 		return nil
