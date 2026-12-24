@@ -309,6 +309,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'fix-github-app-webhook-errors',
+    title: 'Fix a GitHub App webhook that was not set',
+    description:
+      'Why saving an App could not set its webhook, and what to check.',
+    group: 'fix',
+  },
+  {
     slug: 'fix-github-app-sign-in-errors',
     title: 'Fix GitHub App start-up and sign-in errors',
     description:

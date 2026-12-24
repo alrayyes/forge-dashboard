@@ -25,8 +25,9 @@ secrets are write-only: the form clears, and nothing shows them again.
 **Set up instant updates** is empty to start with, and nothing changes on GitHub
 unless you tick it. It is off, with the reason, when GitHub can't reach the
 board's address. The card says whether the webhook was set. If it couldn't be,
-it offers **Try the webhook again**. Enter the App's details again with the same
-App ID: the sign-in and installations stay.
+it offers **Try the webhook again** with the same App ID: the sign-in and
+installations stay. [Fix a webhook that was not set](fix-github-app-webhook-errors.md)
+lists the reasons.
 
 ## Check the App's permissions
 
