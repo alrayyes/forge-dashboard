@@ -12,7 +12,6 @@ test.afterEach(async ({ page }) => {
 });
 
 const saved = {
-  source: 'saved',
   active: false,
   appId: 42,
   clientId: 'Iv1.demo',
@@ -20,21 +19,9 @@ const saved = {
   name: 'demo-forge-board',
   owner: 'octo-demo',
   settingsUrl: 'https://github.com/apps/demo-forge-board',
-  fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
   missingPermissions: null,
   installations: [],
   webhook: 'unmanaged',
-};
-
-const server = {
-  ...saved,
-  source: 'server',
-  active: true,
-  appId: 7,
-  slug: 'demo-server-app',
-  name: 'demo-server-app',
-  settingsUrl: 'https://github.com/apps/demo-server-app',
-  fallback: null,
 };
 
 const status = (over: Record<string, unknown>) => ({
@@ -83,25 +70,24 @@ for (const [width, scheme] of [
   [390, 'light'],
   [1280, 'dark'],
 ] as const) {
-  test(`a saved app is named and reset after a confirmation, ${width}px ${scheme}`, async ({
+  test(`a saved app is named and removed after a confirmation, ${width}px ${scheme}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
-    const methods = await answerApp(page, status({}), status({ app: server }));
+    const methods = await answerApp(page, status({}), status({ app: null }));
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
     await expect(section.getByText('demo-forge-board')).toBeVisible();
-    await expect(section.getByText('Saved here')).toBeVisible();
     await expectNoViolations(page);
 
-    await section.getByRole('button', { name: 'Reset to default' }).click();
+    await section.getByRole('button', { name: 'Remove saved app' }).click();
     await expect(
-      section.getByRole('heading', { name: 'Reset to demo-server-app?' }),
+      section.getByRole('heading', { name: 'Remove demo-forge-board?' }),
     ).toBeVisible();
     await expect(
-      section.getByRole('button', { name: 'Confirm reset' }),
+      section.getByRole('button', { name: 'Confirm removal' }),
     ).toBeFocused();
     await expectNoViolations(page);
     // No sideways scrolling at 390px.
@@ -112,12 +98,10 @@ for (const [width, scheme] of [
     ).toBe(true);
 
     await page.waitForTimeout(450);
-    await section.getByRole('button', { name: 'Confirm reset' }).click();
-    await expect(section.locator('.done')).toHaveText(
-      "Reset to the server's app.",
-    );
+    await section.getByRole('button', { name: 'Confirm removal' }).click();
+    await expect(section.locator('.done')).toHaveText('Removed the saved app.');
     await expect(
-      section.getByText("From the server's configuration"),
+      section.getByRole('button', { name: 'Create a GitHub App' }),
     ).toBeVisible();
     expect(methods).toEqual(['GET', 'DELETE']);
     await expectNoViolations(page);

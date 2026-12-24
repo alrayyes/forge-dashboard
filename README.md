@@ -392,7 +392,7 @@ phone](docs/filter-on-a-phone.md).
 - [Create a GitHub App from Settings](docs/create-a-github-app-from-settings.md)
   and [by hand](docs/create-a-github-app-by-hand.md): make the App, then
   [set its permissions](docs/set-the-github-app-permissions.md),
-  [give the server its secrets](docs/give-the-server-your-github-app.md),
+  [save it in the board](docs/use-a-github-app-you-already-have.md),
   [install it](docs/install-the-github-app.md),
   [replace or reset it](docs/replace-or-reset-a-github-app.md) and fix what
   goes wrong ([creation](docs/fix-github-app-creation-errors.md),

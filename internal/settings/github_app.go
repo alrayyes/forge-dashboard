@@ -36,8 +36,7 @@ const githubAppSchema = `
 	);
 `
 
-// GitHubApp is a GitHub App saved in the board, which takes over from the
-// server's GITHUB_APP_* variables.
+// GitHubApp is a GitHub App saved in the board, the only kind there is.
 type GitHubApp struct {
 	ID       int64
 	ClientID string

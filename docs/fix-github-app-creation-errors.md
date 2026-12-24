@@ -23,5 +23,5 @@ line is what you see, then what to do.
 - **"Something went wrong and nothing was saved. Try again."** Try again. The
   board had no more specific sentence for this failure.
 
-If the message isn't here, see [Fix GitHub App start-up and sign-in
+If the message isn't here, see [Fix GitHub App sign-in and install
 errors](fix-github-app-sign-in-errors.md).

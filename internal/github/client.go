@@ -372,20 +372,6 @@ func (c *Client) ProviderStatus(ctx context.Context) *dashboard.ProviderStatus {
 	return c.status.ProviderStatus(ctx)
 }
 
-// ValidateAppPrivateKey confirms privateKeyPEM parses as a usable GitHub
-// App private key for appID (#620). Meant to be called once at process
-// startup so a malformed GITHUB_APP_PRIVATE_KEY_BASE64 fails loudly there,
-// rather than surfacing confusingly the first time some user's Settings
-// save needs it. installationID 1 is a throwaway value — this never sends
-// a real request, it only exercises ghinstallation's own PEM-parsing step.
-func ValidateAppPrivateKey(appID int64, privateKeyPEM []byte) error {
-	if _, err := ghinstallation.New(http.DefaultTransport, appID, 1, privateKeyPEM); err != nil {
-		return fmt.Errorf("github: invalid app private key: %w", err)
-	}
-
-	return nil
-}
-
 // NewAppClient returns a Client authenticated as installationID's own
 // installation of the GitHub App identified by appID/privateKeyPEM
 // (#620) — draws from that installation's own independent rate-limit

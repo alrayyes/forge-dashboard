@@ -24,8 +24,7 @@ affected. If creating the App fails, step 1 says why, in the same words as
 Settings.
 
 If you already have installations, signing in saves them, so there is nothing to
-install again. With an App made by hand, the installation link needs
-`GITHUB_APP_SLUG` set on the server.
+install again.
 
 If an organization owner has to approve the installation, GitHub sends you back
 without naming the account. The page says one is waiting. Press **Check again**

@@ -274,12 +274,6 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
-    slug: 'give-the-server-your-github-app',
-    title: 'Give the server your GitHub App',
-    description: 'Generate the secrets and set the server variables.',
-    group: 'connect',
-  },
-  {
     slug: 'install-the-github-app',
     title: 'Install the GitHub App',
     description:
@@ -289,7 +283,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'use-a-github-app-you-already-have',
     title: 'Use a GitHub App you already have',
-    description: 'Save an existing App in the board, or swap the server one.',
+    description: 'Save an existing App in the board, or swap the saved one.',
     group: 'connect',
   },
   {
@@ -320,9 +314,8 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   },
   {
     slug: 'fix-github-app-sign-in-errors',
-    title: 'Fix GitHub App start-up and sign-in errors',
-    description:
-      "When the server won't start, or connecting and installing fail.",
+    title: 'Fix GitHub App sign-in and install errors',
+    description: 'What to do when connecting or installing the App fails.',
     group: 'fix',
   },
   {
@@ -681,7 +674,6 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'create-a-github-app-from-settings',
       'create-a-github-app-by-hand',
       'set-the-github-app-permissions',
-      'give-the-server-your-github-app',
       'install-the-github-app',
       'use-a-github-app-you-already-have',
       'replace-or-reset-a-github-app',
@@ -689,6 +681,10 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',
     ],
+  },
+  'give-the-server-your-github-app': {
+    title: 'Give the server your GitHub App',
+    replacedBy: ['use-a-github-app-you-already-have'],
   },
   issues: {
     title: 'Issues',

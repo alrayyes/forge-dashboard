@@ -8,8 +8,6 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const URL_PATH = '/api/v1/connections/github/app';
 
-type AppSource = 'saved' | 'server' | '';
-
 type MissingPermission = {
   name: string;
   need: 'read' | 'write';
@@ -29,8 +27,6 @@ export type AppView = {
   name: string;
   // The server gave a name or slug, so `name` is not just the App ID.
   named: boolean;
-  // '' when the server named a source this page does not know.
-  source: AppSource;
   // '' when unknown, or when it is not an https link.
   settingsUrl: string;
   // Whether the board set the app's webhook: '' when it was never asked, or
@@ -48,11 +44,6 @@ export type AppView = {
   // The installations there is something to say about: each one lacking a
   // permission, or that could not be checked.
   installations: InstallationView[];
-  // What the person may do to a saved app; null for anything else.
-  remove: {
-    label: 'Reset to default' | 'Remove saved app';
-    fallback: string | null;
-  } | null;
 };
 
 export type CardView = {
@@ -135,25 +126,11 @@ function installationsOf(raw: unknown): InstallationView[] {
   return out;
 }
 
-// What the person may do to a saved app, given the server app behind it.
-function removeOf(raw: unknown): AppView['remove'] {
-  const fallback = isObject(raw)
-    ? nameOf(raw.name, '', Number(raw.appId))
-    : null;
-  return {
-    label: fallback ? 'Reset to default' : 'Remove saved app',
-    fallback,
-  };
-}
-
 function appOf(raw: unknown): AppView | null {
   if (!isObject(raw) || typeof raw.appId !== 'number') return null;
-  const source: AppSource =
-    raw.source === 'saved' || raw.source === 'server' ? raw.source : '';
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
-    source,
     settingsUrl: httpsOnly(raw.settingsUrl),
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
@@ -161,7 +138,6 @@ function appOf(raw: unknown): AppView | null {
     optionalMissing: optionalNamesOf(raw.missingPermissions),
     checked: Array.isArray(raw.missingPermissions),
     installations: installationsOf(raw.installations),
-    remove: source === 'saved' ? removeOf(raw.fallback) : null,
   };
 }
 
@@ -285,7 +261,7 @@ export function webhookNotice(
   const why = failure ? ` ${WEBHOOK_REASON[failure]}` : '';
   return {
     text: `The webhook could not be set, so instant updates are off.${why} The board checks for changes on its own schedule instead, and everything else still works. You can try again.`,
-    retry: app.source === 'saved',
+    retry: true,
   };
 }
 
@@ -418,12 +394,13 @@ export function signInSentence(result: {
 
 // The line announced after a removal. The sign-in is mentioned only when one
 // was linked and removed.
-export function removedNotice(
-  result: { signInRemoved: boolean; revoked: Revocation },
-  reset: boolean,
-): string {
-  const base = reset ? "Reset to the server's app." : 'Removed the saved app.';
-  return [base, signInSentence(result)].filter(Boolean).join(' ');
+export function removedNotice(result: {
+  signInRemoved: boolean;
+  revoked: Revocation;
+}): string {
+  return ['Removed the saved app.', signInSentence(result)]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export type Confirmation = {
@@ -435,31 +412,17 @@ export type Confirmation = {
 
 // What removing the saved app loses and keeps. The name is null when the saved
 // app can't be opened, so it has none to give.
-export type RemoveTarget = { name: string | null; fallback: string | null };
+export type RemoveTarget = { name: string | null };
 
 export function removeConfirmation(app: RemoveTarget): Confirmation {
-  const applies = 'The change applies at once.';
   const stays = app.name
     ? `${app.name} stays on GitHub, installed. Delete it there if you no longer want it.`
     : 'The app stays on GitHub, installed. Delete it there if you no longer want it.';
-  const fallback = app.fallback;
-  if (fallback) {
-    return {
-      heading: `Reset to ${fallback}?`,
-      paragraphs: [
-        `The board goes back to ${fallback}, from the server's configuration. It forgets the app saved here, including its secrets.`,
-        applies,
-        stays,
-      ],
-      confirm: 'Confirm reset',
-      busy: 'Resetting…',
-    };
-  }
   return {
     heading: app.name ? `Remove ${app.name}?` : 'Remove the saved app?',
     paragraphs: [
-      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets. This server has no other app to go back to.`,
-      applies,
+      `The board forgets the ${app.name ? 'app' : 'saved app'}, including its secrets, and has no GitHub App until you add one.`,
+      'The change applies at once.',
       stays,
     ],
     confirm: 'Confirm removal',
@@ -467,28 +430,10 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
   };
 }
 
-// What moving off the server's app loses and keeps (#5341). Only a different
-// App ID ends the sign-in and installations (ApplyGitHubApp), and the server's
-// variables are never touched.
+// What moving off the app loses and keeps (#5341). The same App ID, entered on
+// the next screen, is Replace secret or key and keeps the sign-in; a different
+// one ends it (ApplyGitHubApp).
 export function differentAppConfirmation(name: string): Confirmation {
-  return {
-    heading: `Use a different app instead of ${name}?`,
-    paragraphs: [
-      'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
-      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again.`,
-      `To move ${name} itself into Settings, enter it on the next screen. The same App ID keeps your sign-in and installations.`,
-      `The server's configuration is not changed, so you can reset to ${name} later. ${name} stays on GitHub.`,
-    ],
-    confirm: 'Continue',
-    busy: 'Continue',
-  };
-}
-
-// What moving off a saved app loses and keeps (#5341). The same App ID, entered
-// on the next screen, is Replace secret or key and keeps the sign-in; a
-// different one ends it (ApplyGitHubApp). There is no server app to go back to
-// in what it says: the saved app is simply forgotten.
-export function differentSavedAppConfirmation(name: string): Confirmation {
   return {
     heading: `Use a different app instead of ${name}?`,
     paragraphs: [

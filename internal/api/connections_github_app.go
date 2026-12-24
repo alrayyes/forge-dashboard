@@ -20,8 +20,8 @@ type GitHubAppStatus struct {
 	PublicAddress bool          `json:"publicAddress"`
 	Urls          GitHubAppURLs `json:"urls"`
 	// SavedUnreadable is true when an app is saved but can't be opened (no
-	// ENCRYPTION_KEY, or not the key that sealed it). It is a fact: the app
-	// shown is then the server's, if any, and removing the saved one recovers.
+	// ENCRYPTION_KEY, or not the key that sealed it). It is a fact: no app is
+	// shown then, and removing the saved one recovers.
 	SavedUnreadable bool `json:"savedUnreadable"`
 }
 
@@ -35,7 +35,6 @@ type GitHubAppURLs struct {
 // GitHubApp matches components.schemas.GitHubApp. It holds no secret: the
 // client secret, private key and webhook secret have no field here.
 type GitHubApp struct {
-	Source string `json:"source"`
 	// Active is whether the running board reads with this app.
 	Active      bool   `json:"active"`
 	AppID       int64  `json:"appId"`
@@ -44,12 +43,9 @@ type GitHubApp struct {
 	Name        string `json:"name"`
 	Owner       string `json:"owner"`
 	SettingsURL string `json:"settingsUrl"`
-	// Fallback is what removing a saved app leaves; nil for none.
-	Fallback *GitHubAppFallback `json:"fallback"`
 	// MissingPermissions is null until permissions are checked.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
 	// Installations is each saved installation with what it has not accepted.
-	// It is empty for a server app without its key.
 	Installations []GitHubAppInstallation `json:"installations"`
 	Webhook       string                  `json:"webhook"`
 }
@@ -60,13 +56,6 @@ type GitHubAppInstallation struct {
 	AccountLogin string `json:"accountLogin"`
 	// MissingPermissions is null until the installation's permissions are read.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
-}
-
-// GitHubAppFallback matches components.schemas.GitHubAppFallback.
-type GitHubAppFallback struct {
-	Source string `json:"source"`
-	AppID  int64  `json:"appId"`
-	Name   string `json:"name"`
 }
 
 // GitHubAppPermission matches components.schemas.GitHubAppPermission.
@@ -87,14 +76,11 @@ type GitHubAppChange struct {
 }
 
 const (
-	appSourceSaved      = "saved"
-	appSourceServer     = "server"
 	appWebhookUnmanaged = "unmanaged"
 	appWebhookSet       = "set"
 )
 
-// githubAppStatus reads the app in effect: the saved one, else the server's
-// variables, else none.
+// githubAppStatus reads the saved app, if there is one.
 func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	origin := strings.TrimSuffix(deps.PublicOrigin, "/")
 	status := GitHubAppStatus{
@@ -117,43 +103,14 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		return GitHubAppStatus{}, fmt.Errorf("read the saved GitHub App: %w", err)
 	}
 
-	inUse := deps.githubAppInUse()
-
-	var server *GitHubApp
-	if s := inUse.Server; s.ID != 0 {
-		server = &GitHubApp{
-			Source: appSourceServer, Active: inUse.Source == appSourceServer,
-			AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug,
-			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged, Installations: []GitHubAppInstallation{},
-			Name: deps.appNames.nameOf(r.Context(), deps, s.ID, s.PrivateKeyPEM),
-		}
-	}
-
-	switch {
-	case found:
+	if found {
 		app := savedApp(saved)
-		app.Active = inUse.Source == appSourceSaved && inUse.ID == saved.ID
+		app.Active = deps.githubAppInUse().ID == saved.ID
 		app.MissingPermissions = checkSavedAppPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 
 		app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 
-		if server != nil {
-			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}
-		}
-
 		status.App = &app
-	case server != nil:
-		// The server's App is checked like a saved one. Without its key, or
-		// with nothing to ask GitHub with, there is nothing to check it by.
-		if key := inUse.Server.PrivateKeyPEM; key != "" {
-			// The App-wide permissions come with the name's read, so they cost
-			// GitHub no call of their own.
-			if _, granted, ok := deps.appNames.identityOf(r.Context(), deps, server.AppID, key); ok {
-				server.MissingPermissions = missingAppPermissions(granted)
-			}
-			server.Installations = checkInstallationPermissions(r.Context(), deps, server.AppID, key)
-		}
-		status.App = server
 	}
 
 	return status, nil
@@ -161,7 +118,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 
 func savedApp(s settings.GitHubApp) GitHubApp {
 	return GitHubApp{
-		Source: appSourceSaved, AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
+		AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
 		SettingsURL: githubAppPage(s.Slug), Webhook: savedWebhook(s), Installations: []GitHubAppInstallation{},
 	}
 }

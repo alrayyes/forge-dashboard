@@ -68,6 +68,23 @@ func TestGitHub_Reconfigure_KeepsTheLinkAndActsAsTheNewClientFromThenOn(t *testi
 	assert.Nil(t, store.current())
 }
 
+// With no client there is nothing to renew the pair with: asking GitHub anyway
+// could get it refused and the sign-in thrown away.
+func TestGitHub_Bearer_WithNoClient_LeavesAStoredSignInAlone(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	conn, store := linkedGitHub(t, gh, time.Now().Add(-time.Hour))
+	before := store.current()
+
+	conn.Reconfigure("", "")
+	bearer, linked := conn.Bearer(t.Context())
+
+	assert.False(t, linked)
+	assert.Nil(t, bearer)
+	assert.Equal(t, before, store.current(), "the sign-in waits for the App to be entered again")
+}
+
 // Begin racing Reconfigure: whatever interleaving happens, no sign-in made with
 // the old client can finish once Reconfigure has returned.
 func TestGitHub_Reconfigure_RacingBeginsLeaveNoOldClientSignInAlive(t *testing.T) {

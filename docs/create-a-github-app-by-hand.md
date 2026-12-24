@@ -1,8 +1,7 @@
 # Create a GitHub App by hand
 
-Make the App on GitHub yourself when you'd rather give its identity to the
-server in environment variables. Otherwise
-[let Settings create it](create-a-github-app-from-settings.md).
+Make the App on GitHub yourself when you'd rather fill in each setting.
+Otherwise [let Settings create it](create-a-github-app-from-settings.md).
 
 `<origin>` below means your `RP_ORIGIN`, such as `https://dash.example.com`,
 with no trailing slash. You need the same things as for the Settings way: HTTPS
@@ -38,6 +37,15 @@ at the real address, a passkey and `ENCRYPTION_KEY`.
 You should now see the App's settings page with its **App ID** and **Client
 ID** near the top.
 
+## Get its secrets
+
+On the App's settings page:
+
+1. Under **Client secrets**, choose **Generate a new client secret** and copy
+   the value. GitHub shows it once.
+2. Under **Private keys**, choose **Generate a private key**. GitHub downloads a
+   `.pem` file.
+
 ## Next
 
-[Give the server your GitHub App](give-the-server-your-github-app.md).
+[Save the App in the board](use-a-github-app-you-already-have.md).

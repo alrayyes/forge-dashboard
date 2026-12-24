@@ -103,7 +103,7 @@ func TestGitHubApp_Put_NeedsTheOwnersSession(t *testing.T) {
 func TestGitHubApp_Put_SavesTheCheckedAppEncryptedAndAppliesItAtOnce(t *testing.T) {
 	t.Parallel()
 
-	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222, ClientID: "Iv1.entered", Slug: "entered-app"}}
+	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222, ClientID: "Iv1.entered", Slug: "entered-app"}}
 	f := newSaveFixture(t, &fakeAppVerifier{identity: enteredIdentity()}, runtime)
 
 	resp := doJSON(t, http.MethodPut, f.srv+appURL, saveBody, f.cookie)
@@ -118,7 +118,6 @@ func TestGitHubApp_Put_SavesTheCheckedAppEncryptedAndAppliesItAtOnce(t *testing.
 	var change api.GitHubAppChange
 	require.NoError(t, json.Unmarshal([]byte(raw), &change))
 	require.NotNil(t, change.Status.App)
-	assert.Equal(t, "saved", change.Status.App.Source)
 	assert.True(t, change.Status.App.Active)
 	assert.Equal(t, "entered-app", change.Status.App.Slug)
 	assert.Equal(t, "Entered app", change.Status.App.Name)
@@ -137,8 +136,8 @@ func TestGitHubApp_Put_ReportsWhatChangingTheAppRemoved(t *testing.T) {
 
 	revoked := false
 	runtime := &fakeAppRuntime{
-		now:     api.GitHubAppInUse{Configured: true, Source: "saved", ID: 111},
-		next:    api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222},
+		now:     api.GitHubAppInUse{Configured: true, ID: 111},
+		next:    api.GitHubAppInUse{Configured: true, ID: 222},
 		applied: api.GitHubAppApplied{SignInRemoved: true, Revoked: &revoked},
 	}
 	f := newSaveFixture(t, &fakeAppVerifier{identity: enteredIdentity()}, runtime)
@@ -157,7 +156,7 @@ func TestGitHubApp_Put_ReportsWhatChangingTheAppRemoved(t *testing.T) {
 func TestGitHubApp_Put_SavingTheSameAppAgainKeepsItsWebhookSecret(t *testing.T) {
 	t.Parallel()
 
-	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222}}
 	f := newSaveFixture(t, &fakeAppVerifier{identity: enteredIdentity()}, runtime)
 	first := savedApp()
 	first.WebhookSecret = "KEPT-WEBHOOK-SECRET"
@@ -274,7 +273,7 @@ func TestGitHubApp_Put_WithoutAnEncryptionKeyIsAConflict(t *testing.T) {
 func TestGitHubApp_Put_AFailureToApplyAdmitsTheAppMayBeSaved(t *testing.T) {
 	t.Parallel()
 
-	runtime := &fakeAppRuntime{err: assert.AnError, next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+	runtime := &fakeAppRuntime{err: assert.AnError, next: api.GitHubAppInUse{Configured: true, ID: 222}}
 	f := newSaveFixture(t, &fakeAppVerifier{identity: enteredIdentity()}, runtime)
 
 	resp := doJSON(t, http.MethodPut, f.srv+appURL, saveBody, f.cookie)

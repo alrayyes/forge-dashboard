@@ -7,7 +7,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,8 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -300,7 +297,6 @@ func main() {
 var (
 	errNegativeInterval      = errors.New("interval must not be negative")
 	errEncryptionKeyRequired = errors.New("ENCRYPTION_KEY is required (generate one with `openssl rand -base64 32`)")
-	errAppPrivateKeyRequired = errors.New("GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set")
 )
 
 // errReadyzStatus is runHealthcheck's own sentinel - err113 wants a wrapped
@@ -402,23 +398,9 @@ func run() error {
 
 	keepGitHubAnswersAcrossRestarts(settingsStore)
 
-	githubAppID, githubAppPrivateKey, err := buildGitHubApp()
-	if err != nil {
-		return fmt.Errorf("github app setup failed: %w", err)
-	}
+	warnIgnoredGitHubAppEnv(os.Getenv)
 
-	githubAppSlug, err := resolveGitHubAppSlug(os.Getenv("GITHUB_APP_SLUG"))
-	if err != nil {
-		return err
-	}
-
-	// An app saved in the UI takes over from the server's variables.
-	serverApp := githubAppIdentity{
-		ID: githubAppID, PrivateKeyPEM: githubAppPrivateKey, Slug: githubAppSlug,
-		ClientID: os.Getenv("GITHUB_APP_CLIENT_ID"), ClientSecret: os.Getenv("GITHUB_APP_CLIENT_SECRET"),
-	}
-
-	githubApp, err := startGitHubApp(ctx, settingsStore, serverApp)
+	githubApp, err := startGitHubApp(ctx, settingsStore)
 	if err != nil {
 		return err
 	}
@@ -501,7 +483,7 @@ func run() error {
 	pushService.SetOwnLogins(func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
 	})
-	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
+	appRuntime := newGitHubAppRuntime(settingsStore, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
@@ -1172,57 +1154,6 @@ func buildSettingsStore(ctx context.Context, db *sql.DB) (*settings.Store, error
 	}
 
 	return store, nil
-}
-
-// buildGitHubApp reads the GitHub App server-wide identity (#620) — the
-// App itself is one thing shared by the whole instance, so this
-// is process-wide config, not the saved settings.Credentials, the same
-// split ENCRYPTION_KEY already draws for the settings cipher. Returns
-// appID == 0 when GITHUB_APP_ID is unset: App-mode is entirely optional,
-// and every existing PAT-only deployment must keep working with no env
-// changes at all.
-func buildGitHubApp() (appID int64, privateKeyPEM []byte, err error) {
-	raw := os.Getenv("GITHUB_APP_ID")
-	if raw == "" {
-		return 0, nil, nil
-	}
-	appID, err = strconv.ParseInt(raw, 10, 64)
-	if err != nil {
-		return 0, nil, fmt.Errorf("invalid GITHUB_APP_ID: %w", err)
-	}
-
-	keyB64 := os.Getenv("GITHUB_APP_PRIVATE_KEY_BASE64")
-	if keyB64 == "" {
-		return 0, nil, errAppPrivateKeyRequired
-	}
-	privateKeyPEM, err = base64.StdEncoding.DecodeString(keyB64)
-	if err != nil {
-		return 0, nil, fmt.Errorf("decode GITHUB_APP_PRIVATE_KEY_BASE64: %w", err)
-	}
-	if err := github.ValidateAppPrivateKey(appID, privateKeyPEM); err != nil {
-		return 0, nil, fmt.Errorf("validate GITHUB_APP_PRIVATE_KEY_BASE64: %w", err)
-	}
-
-	return appID, privateKeyPEM, nil
-}
-
-var githubAppSlugPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
-
-// resolveGitHubAppSlug checks GITHUB_APP_SLUG, the App's URL name. The setup
-// page builds a link from it, so only what GitHub itself allows in a slug gets
-// through. Unset is fine: the page then has no install link.
-var errBadGitHubAppSlug = errors.New("GITHUB_APP_SLUG must be the App's URL name: letters, digits and hyphens")
-
-func resolveGitHubAppSlug(raw string) (string, error) {
-	if raw == "" {
-		return "", nil
-	}
-
-	if !githubAppSlugPattern.MatchString(raw) {
-		return "", errBadGitHubAppSlug
-	}
-
-	return raw, nil
 }
 
 func envOr(key, fallback string) string {

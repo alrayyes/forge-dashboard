@@ -157,9 +157,17 @@ describe('the old webhooks address', () => {
   });
 });
 
+describe('the page for the removed server variables', () => {
+  test('moves to saving an app in the board', () => {
+    expect(
+      replacementsFor('give-the-server-your-github-app').map((d) => d.slug),
+    ).toEqual(['use-a-github-app-you-already-have']);
+  });
+});
+
 describe('the old GitHub App address', () => {
-  test('moves to the ten GitHub App pages', () => {
-    expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(10);
+  test('moves to the nine GitHub App pages', () => {
+    expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(9);
   });
 
   test('opens the list of its replacements, not a page', () => {

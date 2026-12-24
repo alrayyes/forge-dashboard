@@ -78,29 +78,18 @@ const states: Record<string, Facts> = {
 };
 
 // What GET /api/v1/connections/github/app says, the app card's own answer: the
-// server's app when the setup facts say one is configured, else none.
-const appBase = {
+// saved app when the setup facts say one is configured, else none.
+const savedApp = {
   active: true,
-  appId: 7,
+  appId: 42,
   clientId: 'Iv1.demo',
-  slug: 'demo-server-app',
-  name: 'demo-server-app',
+  slug: 'demo-forge-board',
+  name: 'demo-forge-board',
   owner: 'octo-demo',
-  settingsUrl: 'https://github.com/apps/demo-server-app',
-  fallback: null,
+  settingsUrl: 'https://github.com/apps/demo-forge-board',
   missingPermissions: null,
   webhook: 'unmanaged',
   installations: [],
-};
-const serverApp = { ...appBase, source: 'server' };
-const savedApp = {
-  ...appBase,
-  source: 'saved',
-  appId: 42,
-  slug: 'demo-forge-board',
-  name: 'demo-forge-board',
-  settingsUrl: 'https://github.com/apps/demo-forge-board',
-  fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
 };
 const appStatus = (app: object | null, over = {}) => ({
   app,
@@ -178,9 +167,7 @@ async function open(
   if (facts) answer = () => json(facts);
   const configured = (facts ?? ((await (await answer()).json()) as Facts))
     .github.configured;
-  appBody = appStatus(
-    app === undefined ? (configured ? serverApp : null) : app,
-  );
+  appBody = appStatus(app === undefined ? (configured ? savedApp : null) : app);
   await page.viewport(width, 900);
   window.fetch = stub as typeof fetch;
   history.replaceState(
@@ -661,23 +648,12 @@ test('no app: GitHub has four steps and the later ones say what comes first (#53
   expect(attr(button('Continue'), 'aria-disabled')).toBe('true');
 });
 
-test("the server's app finishes step 1 and still offers a different one", async () => {
-  await open(base);
-  expect(stepOf(1).getAttribute('data-state')).toBe('done');
-  expect(stepOf(2).getAttribute('aria-current')).toBe('step');
-  await expect.element(text("From the server's configuration")).toBeVisible();
-  await expect.element(button('Use a different app')).toBeVisible();
-  await expect.element(button('Authorize with GitHub')).toBeVisible();
-  expect(stepText(1)).not.toContain('App saved');
-  expect(await violations()).toEqual([]);
-});
-
 test('an app saved here waits for authorizing and says so (#5343)', async () => {
   await open(base, '', 1280, savedApp);
   await expect
     .element(text('App saved. Now authorize with GitHub.'))
     .toBeVisible();
-  await expect.element(text('Saved here')).toBeVisible();
+  await expect.element(button('Use a different app')).toBeVisible();
   await expect.element(button('Authorize with GitHub')).toBeVisible();
   expect(stepOf(2).getAttribute('aria-current')).toBe('step');
   expect(await violations()).toEqual([]);
@@ -685,7 +661,7 @@ test('an app saved here waits for authorizing and says so (#5343)', async () => 
 
 test('an app saved here and already authorized stops saying so', async () => {
   await open(installApp, '', 1280, savedApp);
-  await expect.element(text('Saved here')).toBeVisible();
+  await expect.element(button('Use a different app')).toBeVisible();
   expect(document.body.textContent).not.toContain('App saved. Now authorize');
 });
 
