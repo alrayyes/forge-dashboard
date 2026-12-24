@@ -1,12 +1,8 @@
 <script lang="ts">
   import type { UserDoc } from "./docs-list.ts";
 
-  // A list of Help pages. A description goes under the title only when asked
-  // for: the index shows titles alone.
-  let {
-    docs,
-    describe = false,
-  }: { docs: readonly UserDoc[]; describe?: boolean } = $props();
+  // A list of Help pages, titles alone.
+  let { docs }: { docs: readonly UserDoc[] } = $props();
 </script>
 
 <ul class="doc-list">
@@ -15,7 +11,6 @@
       <a href="/help/{doc.slug}">
         <span class="words">
           <span class="name">{doc.title}</span>
-          {#if describe}<span class="about">{doc.description}</span>{/if}
         </span>
         <span aria-hidden="true">→</span>
       </a>
@@ -53,8 +48,5 @@
   .name {
     color: var(--accent-text);
     text-decoration: underline;
-  }
-  .about {
-    color: var(--ink-2);
   }
 </style>

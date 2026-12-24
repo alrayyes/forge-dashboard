@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { docsIndex } from './docs';
-import { SHIPPED_DOCS } from './docs-list';
+import { USER_DOCS } from './docs-list';
 import { createSearch, highlight, searchRecords } from './search';
 
 const docs = [
@@ -135,7 +135,7 @@ describe('highlight', () => {
 describe('the shipped docs', () => {
   test('every doc is findable by its own title', async () => {
     const sources = Object.fromEntries(
-      SHIPPED_DOCS.map((d) => [
+      USER_DOCS.map((d) => [
         d.slug,
         readFileSync(
           join(import.meta.dir, '..', '..', '..', '..', 'docs', `${d.slug}.md`),
@@ -144,7 +144,7 @@ describe('the shipped docs', () => {
       ]),
     );
     const s = createSearch(searchRecords(await docsIndex(sources)));
-    for (const d of SHIPPED_DOCS) {
+    for (const d of USER_DOCS) {
       expect(s(d.title).map((h) => h.slug)).toContain(d.slug);
     }
   });
