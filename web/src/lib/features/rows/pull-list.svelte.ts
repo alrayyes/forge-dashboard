@@ -166,8 +166,9 @@ export function createPullRows() {
     // status in the markup, and on a phone and a narrow list that is the
     // order on screen (#3264). On a list wide enough for the one-line row the
     // status block moves under the title, so a bot's rebase button in it
-    // takes Tab before the CI and comment pills. That matches the screen.
-    // Update branch is in the action column and comes after the pills
+    // takes Tab before the CI pill. That matches the screen. The comment count
+    // is in the title cell (#8473), so it comes before all of them. Update
+    // branch is in the action column and comes after the pills
     // (tests/pr-row-centering.spec.ts pins it).
     const { built } = said;
     if (built.wait) waitSlot.appendChild(built.wait);

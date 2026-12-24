@@ -375,7 +375,7 @@ startup-state.spec.ts,3.367,3,2,A,,1.1
 status-banner-400.spec.ts,0.938,2,2,A,,0.0
 status-block-height.spec.ts,5.902,5,4,A,,1.2
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
-status-pills-one-line.spec.ts,4.207,4,1,C,,3.2
+status-pills-one-line.spec.ts,4.207,2,1,A,,2.1
 sticky-head-focus.spec.ts,4.279,1,1,A,,0.0
 stopped-blocked-reason.spec.ts,11.468,6,3,A,,5.7
 stopped-merge-chip.spec.ts,7.814,5,3,A,,3.1

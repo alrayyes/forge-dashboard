@@ -96,7 +96,8 @@ GitHub returns the oldest 30 review threads, so on a pull request with more than
 30 a newer comment in a later thread is missed and the time can read older than
 the truth.
 
-Each row shows that as a pill beside the other status pills. While threads
+Each row shows that as a pill under the title, after the labels, the linked
+issues and the shipped pill, at the same size as those chips. While threads
 are still unresolved it is outlined, with an amber dot and `2 open`: only the
 open count, since that's the part to act on. The total stays in the pill's
 accessible name, in its tip and in the pull request's pop-up. Otherwise, when

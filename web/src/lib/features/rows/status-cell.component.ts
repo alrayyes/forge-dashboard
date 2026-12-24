@@ -41,7 +41,6 @@ function props(over: Partial<Draw> = {}): Draw {
       conflict: {},
       earlier: '',
     },
-    review: { item: {}, triggerId: 'review-pill-7', onOpen: () => {} },
     ...over,
   };
 }
@@ -242,45 +241,17 @@ test.each(['', null, undefined])(
   },
 );
 
-test('the merge state and then the comment pill share one slot', () => {
+// The comment count is in the title cell (#8473), so the slot is the merge
+// state's alone.
+test('the merge state has the flags slot to itself', () => {
   const { cell } = draw({
     merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
-    review: {
-      item: { reviewComments: 2 },
-      triggerId: 'review-pill-7',
-      onOpen: () => {},
-    },
   });
   const flags = cell.querySelector('.status-flags') as HTMLElement;
 
   expect([...flags.children].map((c) => c.classList[0])).toEqual([
     'merge-pill',
-    'pill-tip-host',
   ]);
-});
-
-test('draws no comment pill and no slot without a comment', () => {
-  const { cell } = draw({
-    review: {
-      item: { reviewComments: 0, conversationComments: 0 },
-      triggerId: 'none',
-      onOpen: () => {},
-    },
-  });
-
-  expect(cell.querySelector('.status-flags, .review-pill')).toBeNull();
-});
-
-test('the comment pill alone makes the slot', () => {
-  const { cell } = draw({
-    review: {
-      item: { conversationComments: 1, reviewComments: null },
-      triggerId: 'review-pill-7',
-      onOpen: () => {},
-    },
-  });
-
-  expect(cell.querySelector('.status-flags')?.childElementCount).toBe(1);
 });
 
 test('brings its own look', async () => {

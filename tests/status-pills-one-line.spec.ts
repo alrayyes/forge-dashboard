@@ -3,9 +3,9 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// #6480: the check-status pill and the comment pill share one line, and a note
-// under the title does not move the status pills off the height they have in a
-// row without one. Stopped is the merge-state chip (#6482), which sits in its
+// #6480: a note under the title does not move the status pills off the height
+// they have in a row without one. The comment pill sits under the title now
+// (#8473), so the line it shared with the check pill is gone. Stopped is the merge-state chip (#6482), which sits in its
 // own slot under them, so it is checked for overlap only. Earlier fixes covered
 // other cases (#4502, #4517, #4602).
 // https://github.com/alrayyes/forge-dashboard/issues/6480
@@ -51,6 +51,9 @@ const STOPPED = {
 };
 
 // A row with all three pills, and one with a note under its title.
+// The note test leaves the comment pill off both: it is a line under the title
+// of its own, and the test is about the note's.
+const QUIET = { ...STOPPED, reviewComments: 0, unresolvedThreads: 0 };
 const ALL_THREE = makePR(1, STOPPED);
 const WITH_NOTE = makePR(2, {
   ...STOPPED,
@@ -62,8 +65,6 @@ const WITH_NOTE = makePR(2, {
   },
 });
 const PLAIN = makePR(3, STOPPED);
-// The pills that share a line, with no Stopped chip stacking under the CI pill.
-const TWO = makePR(4, { reviewComments: 3, unresolvedThreads: 1 });
 
 async function open(page: Page, width: number, prs: MockPR[]) {
   await page.setViewportSize({ width, height: 900 });
@@ -113,30 +114,13 @@ const mid = (b: Box) => (b.top + b.bottom) / 2;
 
 for (const width of [390, 768, 1280]) {
   test.describe(`at ${width}px`, () => {
-    if (width !== 768)
-      test(`the check and comment pills share one line`, async ({ page }) => {
-        // At 768px the status track is the plain 280px one. #6480 widened it only
-        // for a stopped wait chip, which is gone (#6482), so the comment pill
-        // wraps under the CI pill there.
-        await open(page, width, [TWO]);
-        for (const i of [0]) {
-          const p = await pills(page, i);
-          const boxes = [p.ci, p.review].filter((b): b is Box => b !== null);
-          expect(boxes.length, `row ${i} draws its pills`).toBe(2);
-          const centre = mid(boxes[0]);
-          for (const b of boxes) {
-            expect(
-              Math.abs(mid(b) - centre),
-              `row ${i} pill centres at ${width}px`,
-            ).toBeLessThanOrEqual(TOLERANCE);
-          }
-        }
-      });
-
     test('a note under the title leaves the pills at the height they have without one', async ({
       page,
     }) => {
-      await open(page, width, [WITH_NOTE, PLAIN]);
+      await open(page, width, [
+        makePR(2, { ...WITH_NOTE, reviewComments: 0, unresolvedThreads: 0 }),
+        makePR(3, QUIET),
+      ]);
       const note = await pills(page, 0);
       const plain = await pills(page, 1);
       if (!note.ci || !plain.ci) throw new Error('no CI pill');
@@ -185,15 +169,3 @@ for (const width of [390, 768, 1280]) {
     });
   });
 }
-
-test.describe('dark scheme', () => {
-  test.use({ colorScheme: 'dark' });
-  test('the check and comment pills still share one line at 1280px', async ({
-    page,
-  }) => {
-    await open(page, 1280, [TWO]);
-    const p = await pills(page, 0);
-    if (!p.ci || !p.review) throw new Error('missing pill');
-    expect(Math.abs(mid(p.review) - mid(p.ci))).toBeLessThanOrEqual(TOLERANCE);
-  });
-});
