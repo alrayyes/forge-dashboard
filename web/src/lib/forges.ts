@@ -3,6 +3,7 @@
 // module of its own so a page that needs just these (webhooks, Main branches)
 // doesn't pull in the filter module with them (#1366).
 
+import { createSubscriber } from 'svelte/reactivity';
 import type { Schema } from './data/api.js';
 
 // What a forge says it can do, as the API sends it in each forge's health
@@ -51,9 +52,21 @@ export function setOwn<T>(registry: Record<string, T>, key: string, value: T) {
 // chosen by the slug, never by the forge's name or label (#5698).
 let BRAND_MARKS: Record<string, string | null> = {};
 
+// Redraws whatever shows a forge's name or logo when a read changes one: a
+// page with a read of its own can draw before the dashboard read has named the
+// forges (#8511). Outside a component it does nothing.
+let redraw: (() => void) | undefined;
+const watchNames = createSubscriber((update) => {
+  redraw = update;
+  return () => {
+    redraw = undefined;
+  };
+});
+
 // The logo slug a forge says it has, or null when it has none or nobody
 // described it: the page then shows no logo.
 export function forgeBrandMarkOf(forge: string | undefined): string | null {
+  watchNames();
   return (forge && ownOf(BRAND_MARKS, forge)) || null;
 }
 
@@ -96,6 +109,7 @@ let FORGE_IDS: string[] = [];
 // The label to show for a forge: its own name when nobody gave it one, which
 // is also what a forge reads as before the first read.
 export function forgeLabelOf(forge: string): string {
+  watchNames();
   return ownOf(FORGE_LABELS, forge) || forge;
 }
 
@@ -189,11 +203,16 @@ export function registerForgeCapabilities(
     | readonly { forge: string; capabilities?: Partial<ForgeCapabilities> }[]
     | undefined,
 ) {
+  const before = namesAndMarks();
   for (const f of forges ?? []) {
     if (f.forge && !FORGE_IDS.includes(f.forge)) FORGE_IDS.push(f.forge);
     if (f.capabilities) learnCapabilities(f.forge, f.capabilities);
   }
+  // Only on a change: every poll teaches the same again.
+  if (namesAndMarks() !== before) redraw?.();
 }
+
+const namesAndMarks = () => JSON.stringify([FORGE_LABELS, BRAND_MARKS]);
 
 // Forgets what reads taught. For tests: the registries are module state, and
 // one test's forge must not leak into the next.
