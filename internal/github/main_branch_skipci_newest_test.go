@@ -84,6 +84,9 @@ func TestFetch_MainBranch_ACommitFoundBehindASkipCiCommitReadsItsNewestRun(t *te
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, dashboard.MainBranchPassed, result.MainBranches[0].Status)
+	assert.Equal(t, "322ca560e61ef0378ee010d60c6c71df9aff2650", result.MainBranches[0].Commit.FullSHA)
+	assert.Equal(t, "d77a71648ce53adf4e77dc02ce7c434f55538953", result.MainBranches[0].Tip,
+		"the branch is at the commit with no checks")
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Contains(t, commitQuery, "checkSuites(last: 50)", "the walk-back asks for the commit's suites")

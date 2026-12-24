@@ -19,7 +19,7 @@
   name="Missing permissions"
   args={{
     installations: [
-      { id: 1, name: "acme-demo", missing: [contents] },
+      { id: 1, name: "acme-demo", missing: [contents], optional: [] },
       {
         id: 2,
         name: "an-organization-with-a-very-long-demo-name",
@@ -27,6 +27,7 @@
           { name: "pull_requests", need: "write", have: "read" },
           contents,
         ],
+        optional: ["deployments"],
       },
     ],
   }}
@@ -41,7 +42,11 @@
 
 <Story
   name="Not checked"
-  args={{ installations: [{ id: 3, name: "globex-demo", missing: null }] }}
+  args={{
+    installations: [
+      { id: 3, name: "globex-demo", missing: null, optional: [] },
+    ],
+  }}
   play={async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByText(/couldn't be checked/),

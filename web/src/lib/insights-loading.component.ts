@@ -49,7 +49,7 @@ function holdClosed(answer: Answer) {
     release = resolve;
   });
   window.fetch = (async (input: RequestInfo | URL) => {
-    if (!String(input).endsWith('/api/v1/issues/closed'))
+    if (!/\/api\/v1\/(issues|pull-requests)\/closed$/.test(String(input)))
       return new Response('{}', { status: 404 });
     await gate;
     if (answer === 'fails') return new Response('', { status: 500 });
@@ -82,7 +82,7 @@ const box = (title: string) => {
   return { top: Math.round(top), height: Math.round(height) };
 };
 
-// The Issues tab, the only one the closed issues are read for (#8502).
+// The Issues tab's cards under the closed issues' read (#8502).
 const LATE_AND_BELOW = [
   'Backlog',
   'Time to close',
@@ -154,6 +154,36 @@ for (const width of WIDTHS) {
       expect(heights()).toEqual(before);
     });
   }
+}
+
+for (const width of WIDTHS) {
+  test(`nothing moves when the closed pull requests answer at ${width}`, async () => {
+    openTab('pull-requests');
+    const release = holdClosed('full');
+    await page.viewport(width, 844);
+    answerDashboard();
+    render(Insights);
+    await document.fonts.ready;
+    await expect
+      .poll(() => card('CI status')?.getAttribute('aria-busy'))
+      .toBeNull();
+    const titles = [
+      'Time to merge',
+      'Backlog',
+      'Pull request age',
+      'CI status',
+    ];
+    const at = () => titles.map(box);
+    expect(card('Time to merge').getAttribute('aria-busy')).toBe('true');
+    const before = at();
+
+    release();
+
+    await expect
+      .poll(() => card('Backlog').getAttribute('aria-busy'))
+      .toBeNull();
+    expect(at()).toEqual(before);
+  });
 }
 
 test('the placeholder is painted only after a wait, and says what loads', async () => {

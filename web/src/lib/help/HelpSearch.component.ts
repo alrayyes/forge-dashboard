@@ -106,3 +106,18 @@ test('takes focus on "/" outside a field', async () => {
     .element(screen.getByRole('textbox', { name: 'Search help' }))
     .toHaveFocus();
 });
+
+test('marks as the other searches do, flashing once after the typing stops', async () => {
+  const screen = await draw();
+  const box = screen.getByRole('textbox', { name: 'Search help' });
+
+  await box.fill('rebase');
+
+  const mark = () => screen.container.querySelector('mark') as HTMLElement;
+  await expect.poll(() => mark()?.hasAttribute('data-flash')).toBe(true);
+  expect(mark().className).toContain('search-mark');
+  expect(getComputedStyle(mark()).fontWeight).toBe(
+    getComputedStyle(mark().parentElement as HTMLElement).fontWeight,
+  );
+  await expect.element(box).toHaveFocus();
+});

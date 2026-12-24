@@ -90,7 +90,7 @@ request or a comment but never to that pull request's checks finishing.
 | An issue opening or closing                                                                     | Issues                                             | Issue                                                                                      |
 | A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: an issue event marks the list stale; a visit to the page reads a list 90 s old again |
 | A sub-issue being added to or removed from an issue                                             | Sub-issues                                         | none: Forgejo has no sub-issues                                                            |
-| A blocker being added or removed                                                                | Issue dependencies                                 | none: Forgejo's are not read yet                                                           |
+| A blocker being added or removed                                                                | Issue dependencies                                 | none: read at the next refresh                                                             |
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                        |
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment    |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                                |
@@ -393,6 +393,14 @@ the commit the read found (on every row that differed), the difference is
 taken back and counted nowhere, neither as a difference nor as an agreement. It
 is taken back once, and only within a day of the comparison. A difference left
 over is a cause the dashboard cannot yet name.
+
+The default branch's row shows the newest commit with CI, which is not always
+the one the branch is at: a `[skip ci]` commit has no checks, and a commit's
+checks can start after the push. GitHub's read also says which commit the
+branch is at, so a push is compared with that one. Forgejo's read takes the
+commit from the Actions runs and asking for the branch would cost a request on
+every read, so there a row at the pushed commit counts as agreement and a row
+at any other commit counts as nothing.
 
 ## Pull requests and issues that change state
 

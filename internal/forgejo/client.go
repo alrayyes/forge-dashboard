@@ -83,6 +83,10 @@ type clientState struct {
 	// time, so the comment read only repeats when the item changed (#8177).
 	comments *lastComments
 
+	// dependencies keeps what the last read of each open issue's dependencies
+	// said, so an issue with none isn't read again until it changes (#8047).
+	dependencies *dependencyCache
+
 	// retargeted is when this app last moved each pull request's base, by
 	// stackKey. See ReadStackMemberChecks.
 	retargeted sync.Map
@@ -209,6 +213,7 @@ func NewClient(instanceURL, token string, recorder ...requestlog.Recorder) *Clie
 		rawTransport:   rawTransport,
 		reviews:        map[string]cachedReview{},
 		comments:       newLastComments(),
+		dependencies:   newDependencyCache(),
 		schedule:       map[string]cachedSchedule{},
 		conflicts:      newConflictTracker(),
 		upToDate:       &dashboard.UpToDateRuleCache{},
@@ -1570,6 +1575,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	opt := gitea.ListIssueOption{State: gitea.StateOpen, Type: gitea.IssueTypeIssue, PageSize: pageLimit}
 	seen := map[int64]struct{}{}
 	budget := c.comments.take(owner, name)
+	dependencyBudget := dependencyReadBudget
 
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
@@ -1598,6 +1604,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				UpdatedAt:       i.Updated,
 				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
 				DueOn:           dashboard.DueDate(i.Deadline),
+				BlockedBy:       c.issueBlockedBy(ctx, owner, name, i.Index, i.Updated, &dependencyBudget),
 				CommentCount:    tail.count,
 				LastCommentAt:   tail.at,
 				LastCommentBy:   tail.by,
@@ -1608,7 +1615,9 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 		}
 		opt.Page = resp.NextPage
 	}
-	c.pruneLastComments("issue", owner, name, openIssueKeys(owner, name, seen))
+	open := openIssueKeys(owner, name, seen)
+	c.pruneLastComments("issue", owner, name, open)
+	c.dependencies.prune(owner, name, open)
 	c.issueMilestoneCounts(ctx, owner, name, issues)
 
 	return issues, nil

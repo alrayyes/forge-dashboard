@@ -44,7 +44,13 @@ async function serve(page: Page, failing: boolean) {
 const TABS = [
   {
     tab: 'Pull requests',
-    cards: ['Pull request age', 'CI status', 'Busiest repos'],
+    cards: [
+      'Backlog',
+      'Time to merge',
+      'Pull request age',
+      'CI status',
+      'Busiest repos',
+    ],
   },
   {
     tab: 'Issues',

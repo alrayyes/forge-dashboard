@@ -8,6 +8,7 @@
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
   import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
+  import { NoForgeConnected } from "#lib/features/connections/index.js";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";
@@ -21,6 +22,9 @@
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
   import { dependabotBlockedForForge } from "./forge-lock.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { textMarks } from "#lib/search-marks.js";
   import { forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
@@ -254,6 +258,8 @@
 
   // A person's filter change lets go of the rows kept after a toggle; the
   // automatic reset below keeps them.
+  const flashMarks = createMarkFlash();
+
   function changeFilter(releaseKept = true) {
     if (releaseKept) {
       kept = new Set();
@@ -773,6 +779,8 @@
     {#if showSkeleton}<ListSkeleton />{/if}
   {:else if readFailedEmpty}
     <!-- The alert above says why; an empty list must not read as a result. -->
+  {:else if loaded && repos.length === 0 && forges.length === 0}
+    <NoForgeConnected />
   {:else if loaded && repos.length === 0}
     <p class="empty-state" id="repositories-empty">{noReposCopy()}</p>
   {:else if loaded}
@@ -887,7 +895,10 @@
               aria-label="Filter by repo name"
               autocomplete="off"
               bind:value={filter.search}
-              oninput={() => changeFilter()}
+              oninput={() => {
+                changeFilter();
+                flashMarks();
+              }}
             />
           </div>
         {/if}
@@ -985,15 +996,20 @@
                   url={repo.logoUrl}
                   name={repo.fullName}
                 /><span class="repo-line-name">
-                  {#if repo.url}<a
+                  {#snippet name()}<span>
+                      <Marked
+                        text={repo.fullName}
+                        ranges={textMarks(repo.fullName, filter.search)}
+                      />
+                    </span>{/snippet}{#if repo.url}<a
                       class="repo-link"
                       href={repo.url}
                       title={repo.fullName}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {repo.fullName}
-                    </a>{:else}{repo.fullName}{/if}
+                      {@render name()}
+                    </a>{:else}{@render name()}{/if}
                 </span>
                 {#if own.length > 0}
                   <span class="own-setting">
@@ -1660,6 +1676,11 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    /* A name a search matched shows whole: no match hides past the cut. */
+    .repo-line-name:has(:global(mark)) {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     /* The ellipsis clips to the name, so the link's focus ring goes inside it. */
     .repo-line-name :global(.repo-link:focus-visible) {

@@ -21,6 +21,9 @@ export type InstallationView = {
   name: string;
   // Null when its permissions could not be checked.
   missing: MissingPermission[] | null;
+  // The optional permissions the app has and this installation has not
+  // accepted, by name.
+  optional: string[];
 };
 
 export type AppView = {
@@ -112,7 +115,11 @@ function optionalNamesOf(raw: unknown): string[] {
 
 // An installation with everything the board needs is left out, and so is an
 // entry this page can't read.
-function installationsOf(raw: unknown): InstallationView[] {
+function installationsOf(
+  raw: unknown,
+  // What the app as a whole lacks: no installation can accept that.
+  appLacks: string[],
+): InstallationView[] {
   if (!Array.isArray(raw)) return [];
   const out: InstallationView[] = [];
   for (const i of raw) {
@@ -120,9 +127,10 @@ function installationsOf(raw: unknown): InstallationView[] {
     const read = i.missingPermissions;
     if (read !== null && !Array.isArray(read)) continue;
     const missing = read === null ? null : missingOf(read);
-    if (missing?.length === 0) continue;
+    const optional = optionalNamesOf(read).filter((n) => !appLacks.includes(n));
+    if (missing?.length === 0 && optional.length === 0) continue;
     const name = text(i.accountLogin) || `Installation ${i.id}`;
-    out.push({ id: i.id, name, missing });
+    out.push({ id: i.id, name, missing, optional });
   }
   return out;
 }
@@ -138,7 +146,10 @@ function appOf(raw: unknown): AppView | null {
     missing: missingOf(raw.missingPermissions),
     optionalMissing: optionalNamesOf(raw.missingPermissions),
     checked: Array.isArray(raw.missingPermissions),
-    installations: installationsOf(raw.installations),
+    installations: installationsOf(
+      raw.installations,
+      optionalNamesOf(raw.missingPermissions),
+    ),
   };
 }
 
@@ -198,7 +209,7 @@ export function recheckNotice(app: {
     const n = app.missing.length;
     return `${checked} The app still lacks ${n} permission${n === 1 ? '' : 's'} the board needs.`;
   }
-  if (app.installations.length > 0) {
+  if (app.installations.some((i) => i.missing === null || i.missing.length)) {
     return `${checked} An installation still lacks a permission the board needs.`;
   }
   return `${checked} The app has every permission the board needs.`;

@@ -1579,20 +1579,26 @@ html:has(section.board) {
   }
 }
 
-/* #5064: Enable auto-merge is a row action, 131px wide, and the 232px track
-   holds the 123px chip beside it only 1px short of wrapping. A waiting row
-   that draws it takes a 282px track, so the chip (up to 139px) and the button
-   share the line under the CI pill and the row is no taller than one with
-   Merge. The title keeps its 160px from 820px; a narrower list has no room
-   to give. From 761px to 819px the 232px track stays and the button wraps
-   under the chip: the row is 120px, not 85px (limit, pinned in
-   tests/pr-list-columns.spec.ts). */
-@media (width >= 820px) and (width <= 860px) {
+/* #5064: the auto-merge switch is a row action, and the 232px track can't
+   hold it beside the chip (up to 139px). A waiting row that draws it takes a
+   282px track, so the two share the line under the CI pill and the row is no
+   taller than one with Merge. Up to 1024px the title spans the repository
+   track too (#6210), so it has the room to give (#5856). */
+@media (width > 760px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
       .status-cell > .row-action-bar > .row-action-enable
     ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
+    }
+    /* The check counts hang 4px into that line, and the chip is under them.
+       Offset, not spaced, so the row stays as tall. */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally):has(
+        > .row-action-bar > .row-action-enable
+      )
+      > .wait-slot {
+      top: 4px;
     }
   }
 }

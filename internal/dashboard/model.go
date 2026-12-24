@@ -585,7 +585,7 @@ type Issue struct {
 	// SubIssues is nil for an issue with none, and on a forge without them.
 	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
 	// BlockedBy is nil for an issue nothing open blocks, and on a forge
-	// without issue dependencies.
+	// without issue dependencies or a repository that has them turned off.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 }
 
