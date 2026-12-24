@@ -143,3 +143,90 @@ test('at 390px the API requests cards fit the page', async () => {
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   expect(await violations()).toEqual([]);
 });
+
+// The size scale every filter control shares (#8331), on this page's own bar.
+const box = (el: Element) => el.getBoundingClientRect();
+const bar = () => document.querySelector('.filter-bar') as HTMLElement;
+const custom = async () => {
+  await userEvent.click(
+    page
+      .getByRole('radiogroup', { name: 'When' })
+      .getByRole('radio', { name: 'Custom…' }),
+  );
+  await expect.element(page.getByLabelText('From')).toBeVisible();
+};
+const field = (name: string) =>
+  page.getByLabelText(name).element() as HTMLInputElement;
+
+for (const width of [1280, 768]) {
+  test(`at ${width}px Clear filters is as high as every other control`, async () => {
+    await open(width, 'light');
+    const clear = bar().querySelector('#clear-filters-button') as Element;
+    expect(box(clear).height).toBe(32);
+  });
+
+  test(`at ${width}px From and To are shared fields in a labelled row`, async () => {
+    await open(width, 'light');
+    await custom();
+    const range = page.getByRole('group', { name: 'Range' }).element();
+    const when = page.getByRole('radiogroup', { name: 'When' }).element();
+    const label = (g: Element) =>
+      box(g.querySelector('.filter-group-label') as Element);
+    expect(label(range).left).toBe(label(when).left);
+    expect(box(range.querySelector('.filter-pills') as Element).left).toBe(
+      box(when.querySelector('.filter-pills') as Element).left,
+    );
+    for (const name of ['From', 'To']) {
+      const input = field(name);
+      expect(input.classList, name).toContain('filter-field');
+      expect(box(input).height, name).toBe(32);
+      expect(getComputedStyle(input).fontSize, name).toBe('13px');
+      expect(getComputedStyle(input).borderRadius, name).toBe('6px');
+    }
+  });
+}
+
+test('on a phone From and To are 44px high with 16px text in the sheet', async () => {
+  await open(390, 'light');
+  await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+  await custom();
+  for (const name of ['From', 'To']) {
+    const input = field(name);
+    expect(box(input).height, name).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(input).fontSize, name).toBe('16px');
+  }
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+});
+
+test('at 320px From and To line up and the sheet does not scroll sideways', async () => {
+  await open(320, 'light');
+  await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+  await custom();
+  expect(box(field('From')).left).toBe(box(field('To')).left);
+  const body = document.querySelector('#filter-sheet-body') as HTMLElement;
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+});
+
+for (const [width, height] of [
+  [1280, 32],
+  [390, 44],
+] as const) {
+  test(`at ${width}px the empty state's Clear filters is ${height}px high`, async () => {
+    await page.viewport(width, 900);
+    window.fetch = (async () =>
+      new Response(JSON.stringify({ events: [], cut: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as unknown as typeof fetch;
+    history.replaceState(
+      history.state,
+      '',
+      `${location.pathname}?outcome=warnings`,
+    );
+    await render(AuditLog);
+    await expect.element(page.getByText('No events match.')).toBeVisible();
+    const reset = document.querySelector('.empty .clear-filters') as Element;
+    expect(box(reset).height).toBe(height);
+  });
+}
