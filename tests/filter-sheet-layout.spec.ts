@@ -207,13 +207,15 @@ for (const size of sizes) {
           expect(b.right).toBeLessThanOrEqual(box.right + 0.5);
           expect(b.h).toBe(32);
         }
-        // Compact: Any and both choices share one row, with short visible
-        // text and the full wording in the name (label in name).
+        // Short visible text, with the full wording in the title. Pills
+        // wrap as in every pill group: five with counts need two rows here.
+        // A button with a name of its own keeps its text in it (label in name).
         expect(buttons.length).toBeGreaterThanOrEqual(2);
-        expect(new Set(buttons.map((b) => Math.round(b.y))).size).toBe(1);
         for (const b of buttons.slice(1)) {
           const text = b.text.trim();
-          expect(b.name.toLowerCase()).toContain(text.toLowerCase());
+          if (b.name) {
+            expect(b.name.toLowerCase()).toContain(text.toLowerCase());
+          }
           expect(b.title.length).toBeGreaterThan(text.length);
         }
         expect(box.right).toBeLessThanOrEqual(size.width);

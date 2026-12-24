@@ -492,22 +492,32 @@ export function dateFilterOffered(rows: number, value: string): boolean {
   return rows > 1 || value !== '';
 }
 
-// The refs segment's Yes and No.
+// The refs group's choices. On pull requests each also shows how many it
+// would list (#8459); Any is the whole pool.
 export function offerRefs(
   groups: Iterable<HTMLElement>,
   pool: FilterableItem[],
   isPR: boolean,
   picked: string,
 ): void {
-  offerSegment(
-    groups,
-    'ref',
-    {
-      yes: pool.filter((i) => matchesRefs(i, isPR, 'yes')).length,
-      no: pool.filter((i) => matchesRefs(i, isPR, 'no')).length,
-    },
-    picked,
-  );
+  const count = (value: string) =>
+    pool.filter((i) => matchesRefs(i, isPR, value)).length;
+  const counts: Record<string, number> = {
+    yes: count('yes'),
+    no: count('no'),
+    ...(isPR ? { closes: count('closes'), refs: count('refs') } : {}),
+  };
+  const drawn = [...groups];
+  offerSegment(drawn, 'ref', counts, picked);
+  if (!isPR) return;
+  for (const group of drawn) {
+    for (const [value, n] of Object.entries({ any: pool.length, ...counts })) {
+      const shown = group
+        .querySelector<HTMLElement>(`[data-ref="${value}"]`)
+        ?.querySelector?.('.filter-pill-count');
+      if (shown) shown.textContent = String(n);
+    }
+  }
 }
 
 // The Blocked segment's Can start and Blocked, on the Issues page (#8047).

@@ -31,9 +31,11 @@ open pull requests.
 ## Auto-merge and Refs issue
 
 **Auto-merge** has Any, On and Off. On shows only pull requests with auto-merge
-armed, Off only those without. **Refs issue** has Any, **Has issue** and **No
-issue**. **Has issue** keeps the pull requests with a "Closes" or "Refs" pill,
-since a close is the strong form of a ref.
+armed, Off only those without. **Refs issue** has Any, **Has issue**,
+**Closes**, **Refs only** and **No issue**, each with the number of pull
+requests it would list. **Has issue** keeps the pull requests with a "Closes"
+or "Refs" pill. **Closes** keeps those that close an issue, even if they also
+ref another, and **Refs only** those that ref an issue and close none.
 
 The choice named **From** has Anyone and **Outside contributors**, which keeps
 the rows marked as
