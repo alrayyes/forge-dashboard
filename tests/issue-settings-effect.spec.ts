@@ -79,7 +79,6 @@ const dependencyBox = (page: Page) =>
 const patternBox = (page: Page) =>
   page.getByRole('textbox', { name: 'Hide titles matching (regex)' });
 const note = (page: Page) => page.locator('#issue-hidden-count');
-const insightsNote = (page: Page) => page.locator('#issue-settings-note');
 const rows = (page: Page) => page.locator('#issue-rows > .row');
 
 test.describe('Issues page follows the settings (#1630)', () => {
@@ -382,26 +381,19 @@ test.describe('Insights follows the settings (#1630)', () => {
     await expect(
       page.locator('#issue-hide-dependency-dashboard'),
     ).toBeVisible();
-    await expect(insightsNote(page)).toHaveCount(0);
   });
 
-  test('does not draw it with the setting on, and says how many are hidden', async ({
-    page,
-  }) => {
+  test('does not draw it with the setting on', async ({ page }) => {
     await standIn(page, { hideDependencyDashboard: true, hidden: 5 });
     await page.goto('/insights.html');
-    await expect(insightsNote(page)).toContainText('5 hidden by your settings');
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
     await page.reload();
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
   });
 
-  test('a list alone leaves the checkbox, and the note still shows', async ({
-    page,
-  }) => {
+  test('a list alone leaves the checkbox', async ({ page }) => {
     await standIn(page, { ignoredTitles: ['^Weekly report'], hidden: 1 });
     await page.goto('/insights.html');
-    await expect(insightsNote(page)).toContainText('1 hidden by your settings');
     await expect(
       page.locator('#issue-hide-dependency-dashboard'),
     ).toBeVisible();

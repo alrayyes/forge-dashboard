@@ -21,9 +21,8 @@ server refuses goes back to the **Pattern** box with its error.
 The server applies the rules, so the Issues badge in the navigation, the
 Issues page and the Insights issue charts all leave those issues out, open or
 closed. Repositories you ignore for issues are left out of them too. The Issues
-page shows "N hidden" in its header, a link back to Settings (plain text at 0),
-and Insights says "N hidden by your settings". The rules cover issues only, not
-pull requests.
+page shows "N hidden" in its header, a link back to Settings (plain text at 0).
+The rules cover issues only, not pull requests.
 
 While a rule applies, the page's own field for it isn't shown: the **Hide
 Dependency Dashboard** checkbox while the first is on, and the **Hide titles

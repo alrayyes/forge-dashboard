@@ -93,8 +93,8 @@ const FROM_READ = [
   {
     name: 'Insights',
     url: '/insights.html',
-    shows: '#insights-tracked',
-    text: '3 repositories tracked',
+    shows: '#issue-age-empty',
+    text: 'No open issues.',
   },
 ];
 

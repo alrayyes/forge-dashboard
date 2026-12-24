@@ -137,7 +137,7 @@ insights-chart-read-failure.spec.ts,2.807,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.476,1,0,C,web/src/lib/insights.test.ts,0.5
 insights-webhooks-pending.spec.ts,4.043,6,3,A,web/src/lib/insights.test.ts,2.0
 insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
-insights.spec.ts,28.096,25,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.0
+insights.spec.ts,28.096,26,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.4
 install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
 issue-close.spec.ts,25.376,22,12,A,,11.5
@@ -222,7 +222,7 @@ out-of-date-filter.spec.ts,13.667,8,2,C,,10.3
 overview-ci-filter-glyphs.spec.ts,29.248,11,4,C,,18.6
 page-landmarks.spec.ts,10.097,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,3.657,3,2,A,,1.2
-page-tops.spec.ts,9.005,11,1,C,,8.2
+page-tops.spec.ts,9.005,9,1,C,,8.0
 page-widths.spec.ts,1.733,1,1,A,,0.0
 pager-stepper.spec.ts,28.665,6,6,A,,0.0
 pagination-focus.spec.ts,1.803,1,1,A,,0.0

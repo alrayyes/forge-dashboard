@@ -165,7 +165,7 @@ test.describe('a saved forge pick nothing reports, on Insights (#4171)', () => {
         ),
       }),
     );
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
     await expect(page.locator('#repo-pr-ranking .rank-row')).not.toHaveCount(0);
     await expect(
       page
