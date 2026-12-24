@@ -95,13 +95,6 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
         }
       };
     });
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
     const answer = (route: Route) =>
       route.fulfill({
         status: 200,
