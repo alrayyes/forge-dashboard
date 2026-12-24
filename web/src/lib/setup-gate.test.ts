@@ -105,6 +105,13 @@ describe('boardNeedsSetup', () => {
     expect(await boardNeedsSetup(answering(unlinked), settings)).toBe(true);
   });
 
+  test('the Account page stays, whatever is linked (#8449)', async () => {
+    for (const pathname of ['/account', '/account.html']) {
+      const at = { pathname, search: '' };
+      expect(await boardNeedsSetup(answering(unlinked), at)).toBe(false);
+    }
+  });
+
   test('every other page goes to setup even with no GitHub App (#5988)', async () => {
     const noApp = {
       ...unlinked,

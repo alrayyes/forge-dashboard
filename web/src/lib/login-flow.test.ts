@@ -69,7 +69,7 @@ describe('loginFailure', () => {
     expect(got.action).toBe('show');
     expect(got.message).toContain('may have no passkey saved');
     expect(got.message).toContain('forge-dashboard reset-passkeys');
-    expect(got.message).toContain('Settings');
+    expect(got.message).toContain('Account page');
   });
 
   test('a repeat puts the reset command in a sentence of its own', () => {

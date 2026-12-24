@@ -131,5 +131,35 @@ Account share. They're global, and last only as long as a page that draws this.
       padding: 4px 0;
       text-align: left;
     }
+    .entry-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .card .entry-form input {
+      flex: 1;
+      min-width: 140px;
+      font-family: inherit;
+      font-size: 0.84375rem;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--control-border);
+      background: var(--surface-sunken);
+      color: var(--ink);
+    }
+    .card .entry-form input[aria-invalid="true"] {
+      border-color: var(--critical);
+    }
+    .api-token-meta {
+      font-size: 0.75rem;
+      color: var(--ink-3);
+    }
+    /* Why a control above is locked, read as part of the card, not as a hint. */
+    .card .locked-reason {
+      font-size: 0.78125rem;
+      color: var(--ink);
+      margin: 12px 0 0;
+    }
   </style>
 </svelte:head>

@@ -16,6 +16,7 @@
   import {
     DEFAULT_GROUP,
     groupFromHash,
+    movedAnchorPath,
     type SettingsGroupId,
   } from "#lib/settings-groups.js";
   import {
@@ -369,6 +370,12 @@
   });
 
   async function openFromHash() {
+    const moved = movedAnchorPath(window.location.hash);
+    if (moved) {
+      // Replaced, so Back doesn't return here and be sent on again.
+      window.location.replace(moved);
+      return;
+    }
     const target = groupFromHash(window.location.hash);
     group = target.group;
     if (!target.anchor) return;

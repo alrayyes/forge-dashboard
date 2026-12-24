@@ -30,6 +30,8 @@ func TestPages_RequireASession(t *testing.T) {
 		"/bots.html":              "/login.html?next=%2Fbots.html",
 		"/pull-requests.html?q=a": "/login.html?next=%2Fpull-requests.html%3Fq%3Da",
 		"/settings.html":          "/login.html?next=%2Fsettings.html",
+		"/account":                "/login.html?next=%2Faccount",
+		"/account.html":           "/login.html?next=%2Faccount.html",
 		"/setup":                  "/login.html?next=%2Fsetup",
 		"/setup.html":             "/login.html?next=%2Fsetup.html",
 		"/changelog.html":         "/login.html?next=%2Fchangelog.html",

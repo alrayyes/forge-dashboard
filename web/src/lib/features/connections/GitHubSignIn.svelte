@@ -20,7 +20,7 @@
     // The accessible name, where it differs from the label.
     name?: string;
     // Omitted means the setup page, as the API reads it.
-    returnTo?: "settings";
+    returnTo?: "settings" | "account";
     // Nothing may start now: leaving the page would lose what it has to say.
     blocked?: boolean;
     // Asked first; false starts nothing.

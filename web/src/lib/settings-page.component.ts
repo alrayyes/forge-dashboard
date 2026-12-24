@@ -38,7 +38,7 @@ const json = (body: unknown, status = 200) =>
   );
 
 // The API answers as a fresh server with an encryption key and no saved app
-// gives them, with one passkey. A request with no answer here fails the test,
+// gives them. A request with no answer here fails the test,
 // so no group can be measured in its error state unnoticed.
 const ANSWERS = new Map<string, unknown>(Object.entries(FIXTURE.answers));
 const tokens: object[] = [];
@@ -155,13 +155,10 @@ async function open({
       ),
     )
     .toBe(true);
-  // Connections and the passkey list are drawn from their answers.
+  // Connections is drawn from its answers.
   await expect
     .poll(() => document.getElementById(FIXTURE.appCreateTitleId))
     .not.toBeNull();
-  await expect
-    .poll(() => byId('passkey-list').textContent)
-    .toContain('Initial passkey');
   expect(document.body.textContent).not.toContain('could not be loaded');
   await document.fonts.ready;
   return screen;

@@ -1,8 +1,8 @@
 # Disconnect a forge
 
-**Disconnect** appears on a forge's card in Settings, then Connections, while
-you have a sign-in there. It says what happens and asks you to confirm on the
-card. **Cancel** or Escape backs out.
+**Disconnect** appears on a forge's card in Settings, then Connections, and on
+the Account page, while you have a sign-in there. It says what happens and asks
+you to confirm on the card. **Cancel** or Escape backs out.
 
 ## When it's refused
 

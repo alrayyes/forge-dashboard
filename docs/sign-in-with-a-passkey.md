@@ -12,15 +12,15 @@ has saved for the site.
 
 Registration closes once you have registered, and stays closed. The registration
 button shows only on an instance with no owner, and the server refuses a second
-registration even if you call it by hand. Add more passkeys from Settings while
-signed in.
+registration even if you call it by hand. Add more passkeys on the Account page
+while signed in.
 
 ## Add, rename and remove passkeys
 
-Settings lists each passkey by name. Give each one a name you will recognise,
-such as "laptop" or "YubiKey", with 1 to 64 characters. **Rename** and
-**Remove** sit beside each name. A passkey that never had a name shows the date
-it was added.
+The Account page (`/account.html`) lists each passkey by name. Give each one a
+name you will recognise, such as "laptop" or "YubiKey", with 1 to 64 characters.
+**Rename** and **Remove** sit beside each name. A passkey that never had a name
+shows the date it was added.
 
 You can remove your last passkey, from a passkey session, while a [forge
 account is allowed to sign in](sign-in-with-a-forge-account.md).
@@ -29,8 +29,8 @@ account is allowed to sign in](sign-in-with-a-forge-account.md).
 
 A key registered back when sign-in asked for a username, such as a YubiKey, may
 hold a passkey the browser can't offer on its own. Sign in on a device with a
-saved passkey, then add the key again from Settings. It now registers in a form
-sign-in can use.
+saved passkey, then add the key again on the Account page. It now registers in a
+form sign-in can use.
 
 The login page points here after a second failed prompt in a row. The browser
 reports a cancelled prompt and a missing passkey the same way, so the page can't

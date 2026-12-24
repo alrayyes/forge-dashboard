@@ -612,7 +612,8 @@ needs only one component still moves down.
 | Journey                                       | Spec files in `tests/`                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | Signing in and out with a passkey             | `auth-single-user.spec.ts`                                                     |
-| Managing passkeys and API tokens              | `settings.spec.ts`                                                             |
+| Managing passkeys                             | `account.spec.ts`                                                              |
+| Managing API tokens                           | `settings.spec.ts`                                                             |
 | Linking a forge and saving its connection     | `first-login-setup.spec.ts`, `settings.spec.ts`                                |
 | First run, before the first answer            | `first-login-setup.spec.ts`, `first-refresh-loading.spec.ts`                   |
 | Live updates, by stream or polling            | `stream-after-first-poll.spec.ts`, `pull-request-rows-live.spec.ts`            |

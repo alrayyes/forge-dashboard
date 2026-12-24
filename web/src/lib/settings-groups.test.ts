@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_GROUP,
   groupFromHash,
+  movedAnchorPath,
   SETTINGS_GROUPS,
 } from './settings-groups.js';
 
@@ -25,7 +26,7 @@ describe('settings groups', () => {
       'Notifications',
       'Connections',
       'Behaviour',
-      'Integrations and security',
+      'Integrations',
       'Repositories',
     ]);
   });
@@ -58,12 +59,10 @@ describe('settings groups', () => {
       group: 'behaviour',
       anchor: 'issue-settings',
     });
-    for (const id of ['passkeys', 'api-tokens']) {
-      expect(groupFromHash(`#${id}`)).toEqual({
-        group: 'integrations',
-        anchor: id,
-      });
-    }
+    expect(groupFromHash('#api-tokens')).toEqual({
+      group: 'integrations',
+      anchor: 'api-tokens',
+    });
     expect(groupFromHash('#forgejo-url')).toEqual({
       group: 'connections',
       anchor: 'forgejo-url',
@@ -72,6 +71,13 @@ describe('settings groups', () => {
       group: 'display',
       anchor: 'timezone-select',
     });
+  });
+
+  // Passkeys moved to the Account page (#8449); old links follow them.
+  test('the old Passkeys link leads to Account', () => {
+    expect(movedAnchorPath('#passkeys')).toBe('/account.html');
+    expect(movedAnchorPath('#api-tokens')).toBeNull();
+    expect(movedAnchorPath('')).toBeNull();
   });
 
   test('there is no Sharing group, and an old #sharing link opens Display', () => {

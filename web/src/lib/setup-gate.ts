@@ -39,6 +39,8 @@ export async function boardNeedsSetup(
   fetcher: Fetcher,
   at?: { pathname: string; search: string },
 ): Promise<boolean> {
+  // The Account page is where an account gets linked, so it never goes away.
+  if (/^\/account(\.html)?$/.test(at?.pathname ?? '')) return false;
   const onSettings = /^\/settings(\.html)?$/.test(at?.pathname ?? '');
   if (onSettings && hasWayBack(at?.search ?? '')) return false;
   try {

@@ -89,8 +89,10 @@ The pages:
   failed, the reason the server gave, and jump to its pull
   request; copy one event, or all the results with the query that asked, as JSON.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
-  integrations and security, and repositories (per-repo auto-update, rebase bots
+  integrations, and repositories (per-repo auto-update, rebase bots
   and ignore).
+- **Account**. Who is signed in, the passkeys, and the linked forge accounts
+  with their sign-in switch and Disconnect.
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
   and ignore as icon toggles, one default each for auto-update and rebase bots,
   filters, and a notice for repos that refresh on a schedule.
