@@ -155,6 +155,14 @@ type MainBranch struct {
 	Status   MainBranchStatus `json:"status"`
 	// Commit is nil when the forge named no commit.
 	Commit *MainBranchCommit `json:"commit"`
+	// Tip is the commit the branch is at, empty when the source didn't say.
+	// Commit is the newest one with CI, which can be older. A push is compared
+	// with it, and it is never sent.
+	Tip string `json:"-"`
+	// CommitMayTrail is set by a source that can't say Tip and reads Commit
+	// from the newest commit with a run: a push to another commit is then no
+	// difference. Never sent.
+	CommitMayTrail bool `json:"-"`
 	// FailingJobs names the failed jobs, or the failed workflow when its jobs
 	// couldn't be read. Never nil: the contract promises an array.
 	FailingJobs []string `json:"failingJobs"`
