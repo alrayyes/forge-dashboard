@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -96,4 +97,115 @@ func TestMilestoneReread_OverlappingCallsShareOneRead(t *testing.T) {
 	wg.Wait()
 
 	assert.Equal(t, 1, source.readsOf("o/a"))
+}
+
+func seedForgejoRead(t *testing.T, store interface {
+	StartMilestoneRead(context.Context, dashboard.Forge, string) error
+	SaveMilestoneRead(context.Context, dashboard.Forge, string, []dashboard.RepoMilestone, time.Time) error
+},
+) {
+	t.Helper()
+	require.NoError(t, store.StartMilestoneRead(t.Context(), dashboard.ForgeForgejo, "o/a"))
+	require.NoError(t, store.SaveMilestoneRead(t.Context(), dashboard.ForgeForgejo, "o/a", []dashboard.RepoMilestone{
+		{Forge: dashboard.ForgeForgejo, Repo: "o/a", Number: 1, Title: "v1", State: dashboard.MilestoneOpen},
+	}, time.Now().Add(-5*time.Minute)))
+}
+
+// A forge that hangs costs a visit its deadline and no more. The visit answers
+// from what is stored, and the read goes on without it.
+func TestMilestoneReread_AHungForgeOnlyCostsTheDeadline(t *testing.T) {
+	t.Parallel()
+	source := newCountingMilestoneSource(dashboard.ForgeForgejo)
+	agg, store := backfillOf(t, source)
+	seedForgejoRead(t, store)
+	source.block = make(chan struct{})
+	t.Cleanup(func() { close(source.block) })
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	started := time.Now()
+	read := agg.RereadMilestonesOlderThan(ctx, store, dashboard.ForgeForgejo, time.Minute)
+
+	assert.Less(t, time.Since(started), 5*time.Second)
+	assert.Zero(t, read)
+	got, err := store.Milestones(t.Context())
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, dashboard.MilestoneOpen, got[0].State)
+}
+
+// A read that errors leaves the stored list as it was, answers at once, and is
+// not tried again by the next visit.
+func TestMilestoneReread_AFailingReadKeepsTheStoredListAndBacksOff(t *testing.T) {
+	t.Parallel()
+	source := newCountingMilestoneSource(dashboard.ForgeForgejo)
+	source.fail = true
+	agg, store := backfillOf(t, source)
+	seedForgejoRead(t, store)
+
+	first := agg.RereadMilestonesOlderThan(t.Context(), store, dashboard.ForgeForgejo, time.Minute)
+	second := agg.RereadMilestonesOlderThan(t.Context(), store, dashboard.ForgeForgejo, time.Minute)
+
+	assert.Zero(t, first)
+	assert.Zero(t, second)
+	assert.Equal(t, 1, source.readsOf("o/a"), "the failure is not retried within the bound")
+	got, err := store.Milestones(t.Context())
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, dashboard.MilestoneOpen, got[0].State)
+}
+
+// Callers that share a failed read are told it failed.
+func TestMilestoneReread_OverlappingCallsShareAFailure(t *testing.T) {
+	t.Parallel()
+	source := newCountingMilestoneSource(dashboard.ForgeForgejo)
+	source.fail = true
+	agg, store := backfillOf(t, source)
+	seedForgejoRead(t, store)
+	source.block = make(chan struct{})
+
+	var mu sync.Mutex
+	var total int
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Go(func() {
+			n := agg.RereadMilestonesOlderThan(t.Context(), store, dashboard.ForgeForgejo, 0)
+			mu.Lock()
+			total += n
+			mu.Unlock()
+		})
+	}
+	require.Eventually(t, func() bool { return source.readsOf("o/a") >= 1 }, 5*time.Second, time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
+	close(source.block)
+	wg.Wait()
+
+	assert.Zero(t, total)
+}
+
+// heldForgejoSource is a Forgejo whose budget has nothing left until tomorrow.
+type heldForgejoSource struct {
+	*countingMilestoneSource
+}
+
+func (s heldForgejoSource) Fetch(ctx context.Context) dashboard.Result {
+	res := s.countingMilestoneSource.Fetch(ctx)
+	res.Health.RateLimitREST = &dashboard.RateLimit{Limit: 100, Remaining: 0, ResetsAt: time.Now().Add(24 * time.Hour)}
+
+	return res
+}
+
+// A repository whose forge's budget is held is not asked.
+func TestMilestoneReread_SkipsAForgeWhoseBudgetIsHeld(t *testing.T) {
+	t.Parallel()
+	source := newCountingMilestoneSource(dashboard.ForgeForgejo)
+	store := newTestStore(t)
+	agg := dashboard.NewAggregator([]dashboard.Source{heldForgejoSource{source}})
+	agg.Refresh(t.Context())
+	seedForgejoRead(t, store)
+
+	read := agg.RereadMilestonesOlderThan(t.Context(), store, dashboard.ForgeForgejo, time.Minute)
+
+	assert.Zero(t, read)
+	assert.Zero(t, source.readsOf("o/a"))
 }

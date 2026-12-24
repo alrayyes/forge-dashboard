@@ -15,6 +15,8 @@ const (
 	// milestoneFailureLimit is how many reads in a row may fail before a pass
 	// gives up on a forge: by then the forge itself is the likely cause.
 	milestoneFailureLimit = 3
+	// milestoneRereadWait is the longest a visit waits for the re-reads it began.
+	milestoneRereadWait = 3 * time.Second
 	// milestoneRereadLimit bounds one shared read, which no single visit owns.
 	milestoneRereadLimit = 30 * time.Second
 	// MilestoneStaleGap is the least time between two reads of one
@@ -155,6 +157,11 @@ func (a *Aggregator) readMilestones(ctx context.Context, store MilestoneStore, f
 // Milestones overview: a forge that sends no milestone webhook has no other way
 // to show a milestone closed with no issue event near it. Overlapping calls
 // share one read of a repository, and a forge whose budget is held is not asked.
+//
+// It waits for the reads only as long as ctx lasts, so a forge that hangs
+// slows a visit by that much and no more: the reads go on, and the list the
+// visit answers from is the store's. A repository whose read failed within
+// maxAge is left alone, so a forge that errors isn't asked on every visit.
 func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store MilestoneStore, forge Forge, maxAge time.Duration) int {
 	lister, ok := a.milestoneListerFor(forge)
 	if !ok {
@@ -162,39 +169,50 @@ func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store Milest
 	}
 	entered, snap := time.Now(), a.Get()
 	due := a.milestoneReadsOlderThan(ctx, store, snap, forge, maxAge)
-	ctx = apistats.WithKind(ctx, apistats.KindDetails)
+	reads := apistats.WithKind(ctx, apistats.KindDetails)
 	var (
 		mu   sync.Mutex
 		read int
 		wg   sync.WaitGroup
 	)
-	sem := make(chan struct{}, milestoneRereadParallel)
-	for _, repo := range due {
-		owner, name, ok := strings.Cut(repo, "/")
-		if !ok || ctx.Err() != nil {
-			continue
-		}
-		if _, held := a.holdFor(snap, forge, owner, name, apistats.KindDetails); held {
-			continue
-		}
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			if a.milestoneReread.do(string(forge)+"\x00"+repo, entered, func() bool {
-				// A shared read outlives the visit that began it, so one
-				// that leaves doesn't fail the others waiting on it.
-				shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), milestoneRereadLimit)
-				defer cancel()
-
-				return a.readMilestones(shared, store, forge, repo, lister, owner, name)
-			}) {
-				mu.Lock()
-				read++
-				mu.Unlock()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		sem := make(chan struct{}, milestoneRereadParallel)
+		for _, repo := range due {
+			owner, name, ok := strings.Cut(repo, "/")
+			key := string(forge) + "\x00" + repo
+			if !ok || ctx.Err() != nil || a.milestoneReread.failedWithin(key, maxAge) {
+				continue
 			}
-		})
+			if _, held := a.holdFor(snap, forge, owner, name, apistats.KindDetails); held {
+				continue
+			}
+			sem <- struct{}{}
+			wg.Go(func() {
+				defer func() { <-sem }()
+				if a.milestoneReread.do(key, entered, func() bool {
+					// A shared read outlives the visit that began it, so one
+					// that leaves doesn't fail the others waiting on it.
+					shared, cancel := context.WithTimeout(context.WithoutCancel(reads), milestoneRereadLimit)
+					defer cancel()
+
+					return a.readMilestones(shared, store, forge, repo, lister, owner, name)
+				}) {
+					mu.Lock()
+					read++
+					mu.Unlock()
+				}
+			})
+		}
+		wg.Wait()
+	}()
+	select {
+	case <-finished:
+	case <-ctx.Done():
 	}
-	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
 
 	return read
 }
@@ -222,10 +240,9 @@ func (a *Aggregator) milestoneReadsOlderThan(ctx context.Context, store Mileston
 
 // sharedReads lets overlapping callers of one key share a single run.
 type sharedReads struct {
-	mu      sync.Mutex
-	running map[string]*sharedRead
-	// finished is when the last run of each key ended.
-	finished map[string]time.Time
+	mu       sync.Mutex
+	running  map[string]*sharedRead
+	finished map[string]sharedEnd
 }
 
 type sharedRead struct {
@@ -233,15 +250,30 @@ type sharedRead struct {
 	ok   bool
 }
 
+// sharedEnd is when the last run of a key ended, and whether it succeeded.
+type sharedEnd struct {
+	at time.Time
+	ok bool
+}
+
+// failedWithin says the last run of key failed less than within ago.
+func (g *sharedReads) failedWithin(key string, within time.Duration) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	end, ok := g.finished[key]
+
+	return ok && !end.ok && time.Since(end.at) < within
+}
+
 // do runs fn unless a call with the same key is running, then waits for that
 // one, and returns what it returned. A caller that came in before the last run
 // of its key ended has that run's answer already, so it doesn't start another.
 func (g *sharedReads) do(key string, entered time.Time, fn func() bool) bool {
 	g.mu.Lock()
-	if end, ok := g.finished[key]; ok && !end.Before(entered) {
+	if end, ok := g.finished[key]; ok && !end.at.Before(entered) {
 		g.mu.Unlock()
 
-		return true
+		return end.ok
 	}
 	if r, running := g.running[key]; running {
 		g.mu.Unlock()
@@ -250,7 +282,7 @@ func (g *sharedReads) do(key string, entered time.Time, fn func() bool) bool {
 		return r.ok
 	}
 	if g.running == nil {
-		g.running, g.finished = map[string]*sharedRead{}, map[string]time.Time{}
+		g.running, g.finished = map[string]*sharedRead{}, map[string]sharedEnd{}
 	}
 	r := &sharedRead{done: make(chan struct{})}
 	g.running[key] = r
@@ -259,7 +291,7 @@ func (g *sharedReads) do(key string, entered time.Time, fn func() bool) bool {
 	defer func() {
 		g.mu.Lock()
 		delete(g.running, key)
-		g.finished[key] = time.Now()
+		g.finished[key] = sharedEnd{at: time.Now(), ok: r.ok}
 		g.mu.Unlock()
 		close(r.done)
 	}()

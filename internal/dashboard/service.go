@@ -470,6 +470,10 @@ func (s *Service) RereadStaleForgejoMilestones(ctx context.Context) int {
 		return 0
 	}
 
+	// A hung forge costs a visit this long at most.
+	ctx, cancel := context.WithTimeout(ctx, milestoneRereadWait)
+	defer cancel()
+
 	return agg.RereadMilestonesOlderThan(ctx, store, ForgeForgejo, ForgejoMilestoneViewMaxAge)
 }
 
