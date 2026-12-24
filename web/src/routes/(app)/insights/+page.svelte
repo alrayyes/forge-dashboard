@@ -40,10 +40,10 @@
   } from "#lib/insights-motion.js";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
   import BacklogCard from "#lib/BacklogCard.svelte";
-  import { readClosedIssues } from "#lib/closed-issues.js";
+  import { readClosedIssues } from "#lib/closed-items.js";
+  import { closedList } from "#lib/closed-list.svelte.js";
   import { insightsIssueFilters } from "#lib/insights-filters.js";
   import {
-    type ClosedIssue,
     type ClosePeriod,
     DEFAULT_CLOSE_PERIOD,
   } from "#lib/time-to-close.js";
@@ -282,39 +282,17 @@
   const issueAgeHistogram = $derived.by(() => bucketAges(issueItems));
 
   // Time to close (#7420): the closed issues the server keeps, which the
-  // page's filters narrow by each issue's own fields like the open ones. A
-  // failed read keeps what an earlier one brought.
-  let closedRead = $state<{
-    state: "loading" | "ready" | "failed";
-    items: ClosedIssue[];
-    filling: boolean;
-    windowDays: number;
-  }>({ state: "loading", items: [], filling: false, windowDays: 90 });
+  // page's filters narrow by each issue's own fields like the open ones.
+  const closedIssues = closedList(
+    readClosedIssues,
+    () =>
+      dashboardRead.state === "pending"
+        ? undefined
+        : (dashboardRead.data?.generatedAt ?? null),
+    () => void goToSignIn(),
+  );
+  const closedRead = $derived(closedIssues.current);
   let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
-  let closedAsked = 0;
-  async function loadClosedIssues() {
-    const asked = ++closedAsked;
-    const answer = await readClosedIssues((url, init) => fetch(url, init));
-    if (asked !== closedAsked) return;
-    if (answer.kind === "signed-out") return goToSignIn();
-    if (answer.kind === "error") {
-      if (closedRead.state !== "ready") closedRead.state = "failed";
-      return;
-    }
-    closedRead = {
-      state: "ready",
-      items: answer.reply.items,
-      filling: answer.reply.filling,
-      windowDays: answer.reply.windowDays,
-    };
-  }
-  // Again with each new answer of the dashboard read, so a close that lands, or
-  // a first fill that finishes, shows without a reload.
-  $effect(() => {
-    if (dashboardRead.state === "pending") return;
-    void dashboardRead.data?.generatedAt;
-    untrack(loadClosedIssues);
-  });
   // The dashboard's status line is done by the time this read runs, so it says
   // its own, and only for a wait long enough to notice (#8453).
   let closedWaited = $state(false);

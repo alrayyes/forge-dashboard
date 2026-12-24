@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { readClosedIssues } from './closed-issues';
+import { readClosedIssues } from './closed-items';
 
-// The read behind the Time to close card: what `GET /api/v1/issues/closed`
-// answered, in the three ways the card draws (#7420).
+// The read behind Time to close: what the closed issues endpoint answered, in
+// the ways the card draws it (#7420).
 
 const reply = { windowDays: 90, filling: false, items: [] };
 
