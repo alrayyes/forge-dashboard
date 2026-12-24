@@ -167,54 +167,100 @@ func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store Milest
 	if !ok {
 		return 0
 	}
-	entered, snap := time.Now(), a.Get()
+	// The reads belong to the Aggregator, not to the visit: they go on when
+	// the visit leaves, and end when the Aggregator is stopped.
+	end, ok := a.work.enter()
+	if !ok {
+		return 0
+	}
+	snap := a.Get()
 	due := a.milestoneReadsOlderThan(ctx, store, snap, forge, maxAge)
-	reads := apistats.WithKind(ctx, apistats.KindDetails)
-	var (
-		mu   sync.Mutex
-		read int
-		wg   sync.WaitGroup
-	)
+	launch, cancelLaunch := context.WithCancel(context.WithoutCancel(ctx))
+	stop := a.work.cancelOnStop(cancelLaunch)
+	batch := &milestoneReread{
+		agg: a, store: store, forge: forge, lister: lister, snap: snap, maxAge: maxAge, entered: time.Now(),
+		ctx: apistats.WithKind(launch, apistats.KindDetails),
+	}
 	finished := make(chan struct{})
 	go func() {
+		defer end()
+		defer cancelLaunch()
+		defer stop()
 		defer close(finished)
-		sem := make(chan struct{}, milestoneRereadParallel)
-		for _, repo := range due {
-			owner, name, ok := strings.Cut(repo, "/")
-			key := string(forge) + "\x00" + repo
-			if !ok || ctx.Err() != nil || a.milestoneReread.failedWithin(key, maxAge) {
-				continue
-			}
-			if _, held := a.holdFor(snap, forge, owner, name, apistats.KindDetails); held {
-				continue
-			}
-			sem <- struct{}{}
-			wg.Go(func() {
-				defer func() { <-sem }()
-				if a.milestoneReread.do(key, entered, func() bool {
-					// A shared read outlives the visit that began it, so one
-					// that leaves doesn't fail the others waiting on it.
-					shared, cancel := context.WithTimeout(context.WithoutCancel(reads), milestoneRereadLimit)
-					defer cancel()
-
-					return a.readMilestones(shared, store, forge, repo, lister, owner, name)
-				}) {
-					mu.Lock()
-					read++
-					mu.Unlock()
-				}
-			})
-		}
-		wg.Wait()
+		batch.run(due)
 	}()
 	select {
 	case <-finished:
 	case <-ctx.Done():
 	}
-	mu.Lock()
-	defer mu.Unlock()
+	batch.mu.Lock()
+	defer batch.mu.Unlock()
 
-	return read
+	return batch.read
+}
+
+// milestoneReread is one visit's re-reads of a forge's repositories.
+type milestoneReread struct {
+	agg     *Aggregator
+	store   MilestoneStore
+	forge   Forge
+	lister  MilestoneLister
+	snap    Snapshot
+	maxAge  time.Duration
+	entered time.Time
+	// ctx ends when the Aggregator is stopped, not when the visit leaves.
+	ctx context.Context //nolint:containedctx // the reads outlive the call that began them
+
+	mu   sync.Mutex
+	read int
+}
+
+// run reads each repository of due that may be read, a few at a time, and
+// returns when they are all done.
+func (b *milestoneReread) run(due []string) {
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, milestoneRereadParallel)
+	for _, repo := range due {
+		if !b.mayRead(repo) {
+			continue
+		}
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			if b.one(repo) {
+				b.mu.Lock()
+				b.read++
+				b.mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func (b *milestoneReread) key(repo string) string { return string(b.forge) + "\x00" + repo }
+
+// mayRead says repo is to be read now: the visit is still wanted, its last read
+// didn't fail within the bound, and its forge's budget isn't held.
+func (b *milestoneReread) mayRead(repo string) bool {
+	owner, name, ok := strings.Cut(repo, "/")
+	if !ok || b.ctx.Err() != nil || b.agg.milestoneReread.failedWithin(b.key(repo), b.maxAge) {
+		return false
+	}
+	_, held := b.agg.holdFor(b.snap, b.forge, owner, name, apistats.KindDetails)
+
+	return !held
+}
+
+// one reads repo, sharing the read with overlapping visits, and says it worked.
+func (b *milestoneReread) one(repo string) bool {
+	owner, name, _ := strings.Cut(repo, "/")
+
+	return b.agg.milestoneReread.do(b.key(repo), b.entered, func() bool {
+		shared, cancel := context.WithTimeout(b.ctx, milestoneRereadLimit)
+		defer cancel()
+
+		return b.agg.readMilestones(shared, b.store, b.forge, repo, b.lister, owner, name)
+	})
 }
 
 // milestoneReadsOlderThan lists the repositories of forge in snap that were
