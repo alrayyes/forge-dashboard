@@ -7620,3 +7620,13 @@ footer a[aria-current="page"] {
       color 120ms ease-out;
   }
 }
+
+/* A search never leaves a match hidden (#8468): a title whose matches all sit
+   past the cut shows whole (fit-marked-cuts.ts). */
+.row .title-cell .title-text[data-open-cut] {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}

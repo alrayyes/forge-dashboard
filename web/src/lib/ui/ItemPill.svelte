@@ -10,6 +10,7 @@
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import CiPill from "./CiPill.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
+  import Marked from "./Marked.svelte";
   import type { LinkPillModel, PillModel } from "./pill-model.js";
 
   let {
@@ -68,7 +69,9 @@
 
 {#snippet inner()}{#if pill.word}<span class="linked-pr-relation">
       {pill.word}
-    </span>{/if}{pill.text}{#if pill.repoRef}<span class="linked-pr-ref">
+    </span>{/if}{#if pill.marks?.length}<span class="linked-pr-text">
+      <Marked text={pill.text} ranges={pill.marks} />
+    </span>{:else}{pill.text}{/if}{#if pill.repoRef}<span class="linked-pr-ref">
       <span class="linked-pr-repo" title={pill.repoRef.repo}>
         {pill.repoRef.repo}
       </span><span class="linked-pr-number">{pill.repoRef.number}</span>

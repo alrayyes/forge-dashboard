@@ -25,6 +25,7 @@ import {
   snapshotWaitsOnCi,
   unconfirmedConflict,
 } from '#lib/features/rows/index.js';
+import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
 import type { createIdScope } from '#lib/id-scope.js';
 import { keepCancelFocus } from '#lib/list-announcer.js';
 import { watchRows } from '#lib/row-fit-watch.js';
@@ -193,8 +194,12 @@ export function wirePullActions(page: PullActionsPage) {
   // Rows are built anew on every render, so the armed group is checked against
   // the DOM: a pull request that left the board takes its armed state along.
   const prRowsEl = document.getElementById('pr-rows');
+  const fitRows = (list: HTMLElement) => {
+    fitArmedChips(list);
+    fitMarkedCuts(list);
+  };
   if (prRowsEl) {
-    watchRows(prRowsEl, signal, fitArmedChips, {
+    watchRows(prRowsEl, signal, fitRows, {
       layout: () => {
         const known = oneLineList();
         boardState.oneLineKnown = known;

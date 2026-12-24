@@ -18,6 +18,10 @@ export const DURATION = {
   leave: 150,
   // A row that glides to a new place.
   move: 250,
+  // A search's marks: the pause in typing before they flash, and the flash
+  // (#8468).
+  markPause: 200,
+  markFlash: 450,
 } as const;
 
 // How far a joining row drops into place.

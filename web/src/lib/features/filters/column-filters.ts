@@ -2,6 +2,8 @@
 // created, updated). They apply to both boards at once, so one wiring loop
 // serves the page, not one per board.
 
+import { createMarkFlash } from '../../mark-flash.js';
+
 export type ColumnFiltersPage = {
   // The control's new value, stored under its column.
   set: (col: string, value: string) => void;
@@ -14,6 +16,7 @@ export type ColumnFiltersPage = {
 };
 
 export function wireColumnFilters(page: ColumnFiltersPage): void {
+  const flashMarks = createMarkFlash();
   for (const c of document.querySelectorAll<
     HTMLInputElement | HTMLSelectElement
   >('.filter-bar .col-filter')) {
@@ -42,6 +45,7 @@ export function wireColumnFilters(page: ColumnFiltersPage): void {
       page.render();
     };
     c.addEventListener('input', apply);
+    if (c.dataset.col === 'title') c.addEventListener('input', flashMarks);
     c.addEventListener('change', apply);
   }
 }

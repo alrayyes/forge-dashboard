@@ -300,6 +300,28 @@ don't change.
 `web/src/lib/control-hover.component.ts` measures them in both themes at 390px,
 768px and 1280px, and the contrast tests pin the colours.
 
+## What a search matched
+
+A search marks what made each row match, so the reader can see why the row is
+there. It holds for every search box; Pull requests, Bots and Releases have it
+so far.
+
+- Each match sits in a `<mark>`: `--warning-bg` behind, `--ink` text and a 2px
+  `--warning` underline. No weight change, so marking moves nothing.
+- The marks follow the matcher. Numbers match from their start, so `41` marks
+  412 and not 1410, and every occurrence in a title is marked. One function
+  per search both matches and marks.
+- 200 ms after the last letter the marks flash once: 45% `--warning` mixed into
+  `--surface` and a 2px `--warning` ring, settling over 450 ms, ease-out. The
+  text colour never moves, and a live update doesn't flash again. Under
+  `prefers-reduced-motion: reduce` there is no flash. Forced colours use `Mark`
+  and `MarkText`.
+- A match is never hidden. A title whose matches all sit past the cut shows
+  whole, and a linked issue behind "+N" moves in among the shown ones.
+- On a filled milestone chip the mark sits above the fill.
+- The marks stay until the search is cleared. Focus stays in the box, and the
+  result count is the only announcement.
+
 ## Dialog chrome
 
 Every dialog is a native `<dialog>` opened with `showModal()`. Escape closes
