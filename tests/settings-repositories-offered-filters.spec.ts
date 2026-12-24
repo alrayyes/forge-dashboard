@@ -100,7 +100,7 @@ test.describe('1280x1440, light', () => {
 
     for (const count of [1, 0]) {
       await toggle.click();
-      await expect(group(page, 'Rebase bots')).toHaveCount(count);
+      await expect(group(page, 'Setting')).toHaveCount(count);
       await expectUnmoved(toggle, before);
     }
     // Back where it started, so no blank room is left over.
@@ -118,13 +118,12 @@ for (const width of [390, 1280]) {
       });
 
       await toggle.click();
-      await expect(pill(page, 'Auto-update', 'On')).toBeVisible();
-      await expect(pill(page, 'Auto-update', 'Off')).toBeVisible();
-      await expect(group(page, 'Rebase bots')).toHaveCount(0);
+      await expect(pill(page, 'Setting', 'Default')).toBeVisible();
+      await expect(pill(page, 'Setting', 'Own')).toBeVisible();
       await axe(page);
 
       await toggle.click();
-      await expect(group(page, 'Auto-update')).toHaveCount(0);
+      await expect(group(page, 'Setting')).toHaveCount(0);
       await expect(rows).toHaveText([/owner\/a/, /owner\/b/]);
     });
   });
@@ -141,11 +140,11 @@ test.describe('390px, light', () => {
     const before = await top(toggle);
 
     await toggle.click();
-    await expect(group(page, 'Rebase bots')).toBeVisible();
+    await expect(group(page, 'Setting')).toBeVisible();
     await expectUnmoved(toggle, before);
 
     await toggle.click();
-    await expect(group(page, 'Rebase bots')).toHaveCount(0);
+    await expect(group(page, 'Setting')).toHaveCount(0);
     await expectUnmoved(toggle, before);
   });
 });

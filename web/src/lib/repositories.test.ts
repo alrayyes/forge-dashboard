@@ -5,15 +5,21 @@ import { teachShippedForges } from './forges-fixture';
 import {
   autoUpdateName,
   barShown,
-  bulkTargets,
+  clearableSettings,
+  defaultConfirmText,
+  defaultFollowers,
   filterRepos,
   filtersAreClear,
+  followedValue,
   forgeChoices,
+  ignoredChoices,
   ignoreName,
   ignoreScopeOf,
   ignoreScopeWords,
   ignoreTip,
+  keepsOwnChoice,
   lockedTip,
+  ownSettingText,
   type RepoRow,
   type RepositoriesFilter,
   rebaseBotsName,
@@ -21,10 +27,10 @@ import {
   repoKey,
   repoScope,
   searchShown,
+  settingNoMatch,
+  settingOffered,
   sortRepos,
   toggleTip,
-  type ViewGroup,
-  viewChoices,
 } from './repositories';
 
 beforeEach(teachShippedForges);
@@ -144,29 +150,117 @@ describe('names an icon button keeps whatever its state', () => {
   });
 });
 
-describe('what a bulk button reaches', () => {
-  test('auto-update on reaches repos with it off, and off those with it on', () => {
-    const list = [
-      repo('github', 'a', { autoUpdateBranch: true }),
-      repo('github', 'b'),
-      repo('github', 'c', { ignored: true }),
-    ];
-    expect(bulkTargets(list, 'autoUpdate', true, () => null)).toEqual([
-      list[1],
-    ]);
-    expect(bulkTargets(list, 'autoUpdate', false, () => null)).toEqual([
-      list[0],
-    ]);
+describe('who follows a default', () => {
+  const lock = (r: RepoRow) => (r.forge === 'github' ? 'needs a token' : null);
+  const list = [
+    repo('forgejo', 'a'),
+    repo('forgejo', 'b', { autoUpdateBranchOwn: true }),
+    repo('forgejo', 'c', { ignored: true, ignoredPRs: true }),
+    // Only its issues are ignored, so the default still reaches its pulls.
+    repo('forgejo', 'd', { ignored: true, ignoredIssues: true }),
+    repo('github', 'e', { rebaseBotsOwn: true }),
+  ];
+
+  test('leaves out own choices and repos with ignored pull requests', () => {
+    expect(defaultFollowers(list, 'autoUpdateBranch', lock)).toBe(3);
   });
 
-  test('a locked repo is skipped when turning rebase bots on, not off', () => {
-    const list = [
-      repo('github', 'a', { rebaseBots: true }),
-      repo('github', 'b'),
-    ];
-    const lock = (r: RepoRow) => (r.fullName === 'b' ? 'needs a token' : null);
-    expect(bulkTargets(list, 'rebaseBots', true, lock)).toEqual([]);
-    expect(bulkTargets(list, 'rebaseBots', false, lock)).toEqual([list[0]]);
+  test('leaves out locked repos for rebase bots only', () => {
+    expect(defaultFollowers(list, 'rebaseBots', lock)).toBe(3);
+    expect(defaultFollowers(list, 'rebaseBots', () => null)).toBe(3);
+    expect(
+      defaultFollowers([list[4] as RepoRow], 'autoUpdateBranch', lock),
+    ).toBe(1);
+    expect(defaultFollowers([repo('github', 'f')], 'rebaseBots', lock)).toBe(0);
+  });
+
+  test('a follower is on only if the default is and nothing holds it off', () => {
+    const plain = repo('github', 'a');
+    expect(followedValue(plain, 'autoUpdateBranch', true, true)).toBe(true);
+    expect(followedValue(plain, 'rebaseBots', true, true)).toBe(false);
+    expect(followedValue(plain, 'rebaseBots', true, false)).toBe(true);
+    expect(followedValue(plain, 'rebaseBots', false, false)).toBe(false);
+    const ignored = repo('github', 'b', { ignored: true, ignoredPRs: true });
+    expect(followedValue(ignored, 'autoUpdateBranch', true, false)).toBe(false);
+  });
+});
+
+describe('asking before a default changes', () => {
+  test('says how many repos follow it', () => {
+    expect(defaultConfirmText('autoUpdateBranch', true, 9)).toBe(
+      'Turn auto-update on for the 9 repos that follow the default?',
+    );
+    expect(defaultConfirmText('rebaseBots', false, 2)).toBe(
+      'Turn rebase bots off for the 2 repos that follow the default?',
+    );
+  });
+
+  test('one follower reads in the singular', () => {
+    expect(defaultConfirmText('autoUpdateBranch', true, 1)).toBe(
+      'Turn auto-update on for the 1 repo that follows the default?',
+    );
+  });
+});
+
+describe('a repo with its own setting', () => {
+  const off = { autoUpdateBranch: false, rebaseBots: false };
+
+  test('a choice is kept when it differs from the default', () => {
+    const plain = repo('github', 'a');
+    expect(keepsOwnChoice(plain, 'autoUpdateBranch', true, false, false)).toBe(
+      true,
+    );
+    expect(keepsOwnChoice(plain, 'autoUpdateBranch', false, false, false)).toBe(
+      false,
+    );
+  });
+
+  test('on is kept over an ignore or a lock that would hold it off', () => {
+    const ignored = repo('github', 'a', { ignored: true, ignoredPRs: true });
+    expect(keepsOwnChoice(ignored, 'autoUpdateBranch', true, true, false)).toBe(
+      true,
+    );
+    const plain = repo('github', 'b');
+    expect(keepsOwnChoice(plain, 'rebaseBots', true, true, true)).toBe(true);
+    expect(keepsOwnChoice(plain, 'autoUpdateBranch', true, true, true)).toBe(
+      false,
+    );
+  });
+
+  test('names each stored choice, matching the default or not', () => {
+    const both = repo('github', 'a', {
+      autoUpdateBranch: true,
+      autoUpdateBranchOwn: true,
+      rebaseBotsOwn: true,
+    });
+    const names = clearableSettings(both, off, false);
+    expect(ownSettingText(both, names)).toBe(
+      'Own setting: auto-update on, rebase bots off',
+    );
+    const one = repo('github', 'b', { rebaseBotsOwn: true });
+    expect(ownSettingText(one, clearableSettings(one, off, false))).toBe(
+      'Own setting: rebase bots off',
+    );
+  });
+
+  // The server keeps an "on" it can't apply, so there is nothing to offer.
+  test('leaves out a choice that using the default could not clear', () => {
+    const on = { autoUpdateBranch: true, rebaseBots: true };
+    const own = { autoUpdateBranchOwn: true, rebaseBotsOwn: true };
+    expect(clearableSettings(repo('github', 'a', own), on, true)).toEqual([
+      'autoUpdateBranch',
+    ]);
+    expect(
+      clearableSettings(
+        repo('github', 'b', { ...own, ignored: true, ignoredPRs: true }),
+        on,
+        false,
+      ),
+    ).toEqual([]);
+    expect(clearableSettings(repo('github', 'c', own), off, true)).toEqual([
+      'autoUpdateBranch',
+      'rebaseBots',
+    ]);
   });
 });
 
@@ -298,91 +392,72 @@ describe('the ignored filter', () => {
   });
 });
 
-describe('the Auto-update and Rebase bots filters', () => {
+describe('the Setting filter', () => {
   const none = { forge: '', search: '' };
   const list = [
-    repo('github', 'a', { autoUpdateBranch: true, rebaseBots: true }),
-    repo('github', 'b', { autoUpdateBranch: true }),
-    repo('github', 'c', { rebaseBots: true }),
-    repo('github', 'd'),
+    repo('github', 'a', { autoUpdateBranchOwn: true }),
+    repo('github', 'b', { rebaseBotsOwn: true }),
+    repo('github', 'c', { autoUpdateBranch: true }),
+    repo('github', 'd', {
+      ignored: true,
+      ignoredPRs: true,
+      rebaseBotsOwn: true,
+    }),
   ];
   const names = (r: RepoRow[]) => r.map((x) => x.fullName);
 
-  test('unset and all keep every repo', () => {
-    expect(names(filterRepos(list, none))).toEqual(['a', 'b', 'c', 'd']);
-    expect(
-      names(
-        filterRepos(list, { ...none, autoUpdate: 'all', rebaseBots: 'all' }),
-      ),
-    ).toEqual(['a', 'b', 'c', 'd']);
+  test('unset and All keep every repo', () => {
+    expect(names(filterRepos(list, none))).toEqual(['a', 'b', 'c']);
+    expect(names(filterRepos(list, { ...none, setting: 'all' }))).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
   });
-  test('Auto-update on and off split the list', () => {
-    expect(names(filterRepos(list, { ...none, autoUpdate: 'on' }))).toEqual([
+
+  test('Default and Own go by the stored choice, not the value', () => {
+    expect(names(filterRepos(list, { ...none, setting: 'default' }))).toEqual([
+      'c',
+    ]);
+    expect(names(filterRepos(list, { ...none, setting: 'own' }))).toEqual([
       'a',
       'b',
     ]);
-    expect(names(filterRepos(list, { ...none, autoUpdate: 'off' }))).toEqual([
-      'c',
-      'd',
-    ]);
   });
-  test('Rebase bots on and off split the list', () => {
-    expect(names(filterRepos(list, { ...none, rebaseBots: 'on' }))).toEqual([
-      'a',
-      'c',
-    ]);
-    expect(names(filterRepos(list, { ...none, rebaseBots: 'off' }))).toEqual([
-      'b',
-      'd',
-    ]);
+
+  test('Own leaves out ignored repos even when they are shown', () => {
+    expect(
+      names(filterRepos(list, { ...none, ignored: 'all', setting: 'own' })),
+    ).toEqual(['a', 'b']);
   });
-  test('they combine with each other, the search and the forge', () => {
-    expect(
-      names(
-        filterRepos(list, { ...none, autoUpdate: 'on', rebaseBots: 'off' }),
-      ),
-    ).toEqual(['b']);
-    expect(
-      names(filterRepos(list, { ...none, autoUpdate: 'off', search: 'd' })),
-    ).toEqual(['d']);
-    expect(
-      names(filterRepos(list, { ...none, forge: 'forgejo', autoUpdate: 'on' })),
-    ).toEqual([]);
+
+  test('a toggled repo stays while its key is kept', () => {
+    const keep = new Set(['github:c']);
+    expect(names(filterRepos(list, { ...none, setting: 'own' }, keep))).toEqual(
+      ['a', 'b', 'c'],
+    );
   });
-  test('they combine with the ignored view', () => {
-    const withIgnored = [...list, repo('github', 'e', { ignored: true })];
-    expect(
-      names(
-        filterRepos(withIgnored, {
-          ...none,
-          ignored: 'all',
-          rebaseBots: 'off',
-        }),
-      ),
-    ).toEqual(['b', 'd', 'e']);
-    expect(
-      names(filterRepos(withIgnored, { ...none, rebaseBots: 'off' })),
-    ).toEqual(['b', 'd']);
-  });
-  test('a toggled repo stays while its key is kept, others still filter', () => {
-    const keep = new Set(['github:a']);
-    expect(
-      names(filterRepos(list, { ...none, autoUpdate: 'off' }, keep)),
-    ).toEqual(['a', 'c', 'd']);
-    expect(
-      names(
-        filterRepos(
-          list,
-          { ...none, forge: 'forgejo', autoUpdate: 'off' },
-          keep,
-        ),
-      ),
-    ).toEqual([]);
-  });
+
   test('a non-default choice is a filter that Clear filters can undo', () => {
-    expect(filtersAreClear({ ...none, autoUpdate: 'all' })).toBe(true);
-    expect(filtersAreClear({ ...none, autoUpdate: 'on' })).toBe(false);
-    expect(filtersAreClear({ ...none, rebaseBots: 'off' })).toBe(false);
+    expect(filtersAreClear({ ...none, setting: 'all' })).toBe(true);
+    expect(filtersAreClear({ ...none, setting: 'own' })).toBe(false);
+    expect(filtersAreClear({ ...none, setting: 'default' })).toBe(false);
+  });
+
+  test('the group is drawn only for an own setting or a picked choice', () => {
+    expect(settingOffered(list, none)).toBe(true);
+    const followers = [repo('github', 'a'), list[3] as RepoRow];
+    expect(settingOffered(followers, none)).toBe(false);
+    expect(settingOffered(followers, { ...none, setting: 'own' })).toBe(true);
+  });
+
+  test('a choice matches nothing by what the other filters leave', () => {
+    expect(settingNoMatch(list, none, 'own')).toBe(false);
+    expect(settingNoMatch(list, { ...none, search: 'c' }, 'own')).toBe(true);
+    expect(settingNoMatch(list, { ...none, search: 'a' }, 'default')).toBe(
+      true,
+    );
+    expect(settingNoMatch(list, { ...none, search: 'a' }, 'all')).toBe(false);
   });
 });
 
@@ -395,93 +470,44 @@ describe('the repo count', () => {
   });
 });
 
-describe('the forge choices under the Auto-update and Rebase bots filters', () => {
+describe('the forge choices under the Setting filter', () => {
   const list = [
-    repo('github', 'demo/a', { autoUpdateBranch: true }),
-    repo('forgejo', 'demo/b', { rebaseBots: true }),
+    repo('github', 'demo/a', { autoUpdateBranchOwn: true }),
+    repo('forgejo', 'demo/b'),
     repo('forgejo', 'demo/c'),
   ];
-  test('offer only forges with a row the toggles keep', () => {
+  test('offer only forges with a row the filter keeps', () => {
     const none = { forge: '', search: '' };
-    expect(forgeChoices(list, { ...none, autoUpdate: 'on' })).toEqual([]);
+    expect(forgeChoices(list, { ...none, setting: 'own' })).toEqual([]);
     expect(
-      forgeChoices(list, { ...none, forge: 'forgejo', autoUpdate: 'on' }),
+      forgeChoices(list, { ...none, forge: 'forgejo', setting: 'own' }),
     ).toEqual(['github', 'forgejo']);
   });
 });
 
-describe('the Ignored, Auto-update and Rebase bots choices', () => {
+describe('the Ignored choices', () => {
   const none = { forge: '', search: '' };
-  const offered = (
-    list: RepoRow[],
-    group: ViewGroup,
-    filter: Partial<RepositoriesFilter> = {},
-  ) => viewChoices(list, { ...none, ...filter }, group);
-
-  test('a group every repo agrees on is not drawn', () => {
-    for (const on of [true, false]) {
-      const list = [
-        repo('github', 'demo/a', { autoUpdateBranch: on, rebaseBots: on }),
-        repo('github', 'demo/b', { autoUpdateBranch: on, rebaseBots: on }),
-      ];
-      expect(offered(list, 'autoUpdate')).toEqual([]);
-      expect(offered(list, 'rebaseBots')).toEqual([]);
-    }
-  });
-
-  test('a mixed value offers All, On and Off', () => {
-    const list = [
-      repo('github', 'demo/a', { autoUpdateBranch: true }),
-      repo('github', 'demo/b'),
-    ];
-    expect(offered(list, 'autoUpdate')).toEqual(['all', 'on', 'off']);
-    expect(offered(list, 'rebaseBots')).toEqual([]);
-  });
-
-  test('the other filters decide which repos count', () => {
-    const list = [
-      repo('github', 'demo/a', { autoUpdateBranch: true }),
-      repo('forgejo', 'demo/b'),
-      repo('github', 'demo/c', { ignored: true }),
-    ];
-    expect(offered(list, 'autoUpdate', { forge: 'github' })).toEqual([]);
-    expect(offered(list, 'autoUpdate', { search: '/b' })).toEqual([]);
-  });
+  const offered = (list: RepoRow[], filter: Partial<RepositoriesFilter> = {}) =>
+    ignoredChoices(list, { ...none, ...filter });
 
   test('nothing ignored draws no Ignored group', () => {
-    expect(offered(rows.slice(2), 'ignored')).toEqual([]);
+    expect(offered(rows.slice(2))).toEqual([]);
   });
 
   test('a mix of ignored and active repos offers All, Hide and Only', () => {
-    expect(offered(rows, 'ignored')).toEqual(['all', 'active', 'only']);
+    expect(offered(rows)).toEqual(['all', 'active', 'only']);
   });
 
   test('every repo ignored still offers a way to see them', () => {
     const list = [repo('github', 'demo/a', { ignored: true })];
-    expect(offered(list, 'ignored')).toEqual(['all', 'active', 'only']);
+    expect(offered(list)).toEqual(['all', 'active', 'only']);
     // Only would list what All already does.
-    expect(offered(list, 'ignored', { ignored: 'all' })).toEqual([
-      'all',
-      'active',
-    ]);
+    expect(offered(list, { ignored: 'all' })).toEqual(['all', 'active']);
   });
 
   test('a picked choice stays, with the default to undo it', () => {
-    const list = [
-      repo('github', 'demo/a', { autoUpdateBranch: true }),
-      repo('github', 'demo/b', { autoUpdateBranch: true }),
-    ];
-    expect(offered(list, 'autoUpdate', { autoUpdate: 'on' })).toEqual([
-      'all',
-      'on',
-    ]);
-    // On empties the list, so the other value is a way out too.
-    expect(offered(list, 'autoUpdate', { autoUpdate: 'off' })).toEqual([
-      'all',
-      'on',
-      'off',
-    ]);
-    expect(offered(list, 'ignored', { ignored: 'only' })).toEqual([
+    const list = [repo('github', 'demo/a'), repo('github', 'demo/b')];
+    expect(offered(list, { ignored: 'only' })).toEqual([
       'all',
       'active',
       'only',
@@ -497,19 +523,19 @@ describe('the search box and the filter bar', () => {
     expect(searchShown(two, none)).toBe(true);
     expect(searchShown(two.slice(1), none)).toBe(false);
     const list = [
-      repo('github', 'demo/a', { autoUpdateBranch: true }),
+      repo('github', 'demo/a', { autoUpdateBranchOwn: true }),
       repo('github', 'demo/b'),
     ];
-    expect(searchShown(list, { ...none, autoUpdate: 'on' })).toBe(false);
+    expect(searchShown(list, { ...none, setting: 'own' })).toBe(false);
     expect(searchShown(list, { ...none, search: 'demo/a' })).toBe(true);
   });
 
   test('a row kept after a toggle still counts for the search box', () => {
     const list = [
-      repo('github', 'demo/a', { autoUpdateBranch: true }),
+      repo('github', 'demo/a', { autoUpdateBranchOwn: true }),
       repo('github', 'demo/b'),
     ];
-    const off = { ...none, autoUpdate: 'off' as const };
+    const off = { ...none, setting: 'default' as const };
     const kept = new Set([repoKey(list[0])]);
     expect(searchShown(list, off, kept)).toBe(true);
   });

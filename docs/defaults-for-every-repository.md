@@ -25,8 +25,24 @@ later get it.
 
 ## Set a default
 
-There is no screen for the defaults yet. Set one with
-`PUT /api/v1/repos/defaults` or the `set_repo_default` MCP tool.
+Open Settings, then Repositories. **Default for all repos** has a switch for
+**Auto-update** and one for **Rebase bots**. A switch asks first, saying how
+many repositories follow the default and so change with it. That count ignores
+the filters, and leaves out repositories whose pull requests you ignore and,
+for **Rebase bots**, locked ones. Nothing changes if you cancel, and it asks
+nothing when no repository follows.
+
+![The Default for all repos switches](pictures/defaults-for-all-repos.webp)
+
+You can also use `PUT /api/v1/repos/defaults` or the `set_repo_default` MCP
+tool.
+
+## Find the repositories with their own choice
+
+A repository with its own choice says so under its name, for example
+**Own setting: auto-update on**. **Use the default** there drops the choice.
+Once any repository has one, the **Setting** filter shows **All**, **Default**
+or **Own** repositories.
 
 Moving to another Forgejo instance forgets the choices made for its
 repositories. The defaults stay and apply to the new ones.

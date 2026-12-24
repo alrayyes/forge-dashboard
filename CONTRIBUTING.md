@@ -570,11 +570,12 @@ plus a dark twin beside it, `<name>-dark.webp`. The build copies both to
 itself. The page shows one by the system theme, or by the in-app theme when the
 reader has chosen one.
 
-Don't draw them by hand. `scripts/help-pictures.ts` crops the real row out of
+Don't draw them by hand. `scripts/help-pictures.ts` crops the real part out of
 the running app, in both themes, from the made-up facts in
 `scripts/help-pictures-facts.ts`. Those facts are shaped as the server sends
 them, and `bun test scripts` fails when one no longer matches the API schema or
-the words the page uses. To add a picture, add an entry to `PICTURES` there,
+the words the page uses. To add a picture, add an entry to `PICTURES` there
+(`SECTION_PICTURES` for part of a page that isn't a pull request row),
 start an empty server as under "The README screenshots", and run:
 
 ```bash

@@ -1,7 +1,7 @@
 // What the Settings Repositories section works out from the repos the
 // dashboard read carries: which rows a filter keeps, what an icon button is
-// called, and which repos a bulk button reaches. No DOM here, so the section
-// stays the one place that touches elements.
+// called, which repos follow a default and which have their own setting. No DOM
+// here, so the section stays the one place that touches elements.
 
 import type { Retyped } from './data/api.js';
 import { filterBarOffered, offerForges, searchOffered } from './filters';
@@ -17,6 +17,9 @@ export type RepoRow = Retyped<
     ignoredIssues?: boolean;
     autoUpdateBranch: boolean;
     rebaseBots: boolean;
+    // A choice stored for this repo, whether or not it matches the default.
+    autoUpdateBranchOwn?: boolean;
+    rebaseBotsOwn?: boolean;
     // Set by the dashboard read; the polling-only filter reads it (#4028).
     hasWebhook?: boolean;
   }
@@ -30,12 +33,11 @@ export type RepositoriesFilter = {
   pollingOnly?: boolean;
   // Which ignore state the list shows; unset is 'active', today's view (#4854).
   ignored?: IgnoredView;
-  // The per-repo settings the row toggles change; unset is 'all' (#4857).
-  autoUpdate?: ToggleView;
-  rebaseBots?: ToggleView;
+  // Repos that follow the defaults, or have their own setting; unset is 'all'.
+  setting?: SettingView;
 };
 
-export type ToggleView = 'all' | 'on' | 'off';
+export type SettingView = 'all' | 'default' | 'own';
 
 export type IgnoredView = 'active' | 'all' | 'only';
 export type IgnoreScope = '' | 'prs' | 'issues' | 'both';
@@ -50,8 +52,7 @@ export function filtersAreClear(filter: RepositoriesFilter): boolean {
     filter.search === '' &&
     !filter.pollingOnly &&
     (filter.ignored ?? 'active') === 'active' &&
-    (filter.autoUpdate ?? 'all') === 'all' &&
-    (filter.rebaseBots ?? 'all') === 'all'
+    (filter.setting ?? 'all') === 'all'
   );
 }
 
@@ -72,13 +73,14 @@ function matchesIgnored(r: RepoRow, filter: RepositoriesFilter): boolean {
   return view === 'all' || (view === 'only') === !!r.ignored;
 }
 
-function matchesToggles(r: RepoRow, filter: RepositoriesFilter): boolean {
-  const auto = filter.autoUpdate ?? 'all';
-  const rebase = filter.rebaseBots ?? 'all';
-  return (
-    (auto === 'all' || (auto === 'on') === r.autoUpdateBranch) &&
-    (rebase === 'all' || (rebase === 'on') === r.rebaseBots)
-  );
+const hasOwnSetting = (r: RepoRow) =>
+  !!(r.autoUpdateBranchOwn || r.rebaseBotsOwn);
+
+// Both go by what is stored, not by the value. Own leaves out ignored repos.
+function matchesSetting(r: RepoRow, filter: RepositoriesFilter): boolean {
+  const view = filter.setting ?? 'all';
+  if (view === 'all') return true;
+  return view === 'own' ? hasOwnSetting(r) && !r.ignored : !hasOwnSetting(r);
 }
 
 // How many repos the count is out of: those the Ignored view covers, plus any
@@ -102,8 +104,8 @@ export function repoCountText(shown: number, total: number): string {
 }
 
 // The repos the table shows. A repo whose key is in `keep` was just toggled,
-// so it stays where it is, whatever the ignored view and the Auto-update and
-// Rebase bots filters say, until the filter changes.
+// so it stays where it is, whatever the ignored view and the Setting filter
+// say, until the filter changes.
 export function filterRepos<T extends RepoRow>(
   repos: T[],
   filter: RepositoriesFilter,
@@ -112,7 +114,7 @@ export function filterRepos<T extends RepoRow>(
   return repos.filter(
     (r) =>
       (keep.has(repoKey(r)) ||
-        (matchesIgnored(r, filter) && matchesToggles(r, filter))) &&
+        (matchesIgnored(r, filter) && matchesSetting(r, filter))) &&
       matchesForge(r, filter) &&
       matchesSearch(r, filter) &&
       (!filter.pollingOnly || r.hasWebhook === false),
@@ -136,38 +138,24 @@ export function forgeChoices(
   return [...known, ...[...forges].filter((f) => !known.includes(f))];
 }
 
-// Each group's choices in the order they are drawn: All first in every group.
-const VIEWS = {
-  ignored: ['all', 'active', 'only'],
-  autoUpdate: ['all', 'on', 'off'],
-  rebaseBots: ['all', 'on', 'off'],
-} as const;
+// The Ignored group's choices in the order they are drawn: All first, as in
+// every group. Unset is 'active', which is not the first.
+const IGNORED_CHOICES: IgnoredView[] = ['all', 'active', 'only'];
 
-export type ViewGroup = keyof typeof VIEWS;
-
-// What a group shows when nothing is picked. Not always the first choice.
-const DEFAULT_VIEW: Record<ViewGroup, string> = {
-  ignored: 'active',
-  autoUpdate: 'all',
-  rebaseBots: 'all',
-};
-
-// The choices a group draws: one only when picking it would give a different,
+// The choices the group draws: one only when picking it would give a different,
 // non-empty list, or it is the active one. The default comes with them, so a
 // pick can be undone. Empty when the group is not drawn. Rows kept after a
 // toggle are left out: a pick lets go of them.
-export function viewChoices(
+export function ignoredChoices(
   repos: RepoRow[],
   filter: RepositoriesFilter,
-  group: ViewGroup,
-): string[] {
-  const fallback = DEFAULT_VIEW[group];
-  const others = VIEWS[group].filter((view) => view !== fallback);
-  const picked: string = filter[group] ?? fallback;
-  const list = (view: string) =>
-    filterRepos(repos, { ...filter, [group]: view });
+): IgnoredView[] {
+  const picked = filter.ignored ?? 'active';
+  const list = (ignored: IgnoredView) =>
+    filterRepos(repos, { ...filter, ignored });
   const shown = new Set(list(picked));
-  const offered = others.filter((view) => {
+  const offered = IGNORED_CHOICES.filter((view) => {
+    if (view === 'active') return false;
     if (view === picked) return true;
     const next = list(view);
     return (
@@ -176,8 +164,30 @@ export function viewChoices(
     );
   });
   if (offered.length === 0) return [];
-  const drawn = new Set([fallback, ...offered]);
-  return VIEWS[group].filter((view) => drawn.has(view));
+  return IGNORED_CHOICES.filter(
+    (view) => view === 'active' || offered.includes(view),
+  );
+}
+
+// The Setting group has something to tell apart only once a repo has its own
+// setting. A picked choice keeps it, so it can be undone.
+export function settingOffered(
+  repos: RepoRow[],
+  filter: RepositoriesFilter,
+): boolean {
+  return (
+    (filter.setting ?? 'all') !== 'all' ||
+    repos.some((r) => hasOwnSetting(r) && !r.ignored)
+  );
+}
+
+// All three are always drawn; one with no rows behind it is dimmed (#7363).
+export function settingNoMatch(
+  repos: RepoRow[],
+  filter: RepositoriesFilter,
+  view: SettingView,
+): boolean {
+  return filterRepos(repos, { ...filter, setting: view }).length === 0;
 }
 
 // A row kept after a toggle is still on screen, so it counts too.
@@ -252,21 +262,86 @@ export const ignoreTip = (scope: IgnoreScope) =>
     ? `Ignore: ${SCOPE_NOUN[scope]}. Choose another scope, or turn it off`
     : 'Ignore: off. Choose what to ignore';
 
-export type BulkControl = 'autoUpdate' | 'rebaseBots';
+// The two settings with a default, by the server's names for them.
+export type Automation = 'autoUpdateBranch' | 'rebaseBots';
+export type Automations = Record<Automation, boolean>;
 
-// Every tracked repo on the wrong side of the target state, whatever the
-// filters say. A locked repo can't be switched on, so the bulk "on" for rebase
-// bots skips it; "off" still reaches every repo that has it.
-export function bulkTargets<T extends RepoRow>(
+export const ownFlag = {
+  autoUpdateBranch: 'autoUpdateBranchOwn',
+  rebaseBots: 'rebaseBotsOwn',
+} as const satisfies Record<Automation, keyof RepoRow>;
+
+const WORDS: Record<Automation, string> = {
+  autoUpdateBranch: 'auto-update',
+  rebaseBots: 'rebase bots',
+};
+
+export const automationWords = (control: Automation) => WORDS[control];
+
+// What holds a repo off whatever the default says: its pull requests are
+// ignored, or its forge can't run rebase bots. Ignoring only the issues
+// doesn't.
+const heldOff = (r: RepoRow, control: Automation, locked: boolean) =>
+  !!r.ignoredPRs || (locked && control === 'rebaseBots');
+
+// The value of a repo with no choice of its own.
+export function followedValue(
+  r: RepoRow,
+  control: Automation,
+  byDefault: boolean,
+  locked: boolean,
+): boolean {
+  return byDefault && !heldOff(r, control, locked);
+}
+
+// Whether the server stores a choice for a repo set to `value` on its row. It
+// drops one that matches the default, unless that is an "on" something holds
+// off.
+export function keepsOwnChoice(
+  r: RepoRow,
+  control: Automation,
+  value: boolean,
+  byDefault: boolean,
+  locked: boolean,
+): boolean {
+  return value !== byDefault || (value && heldOff(r, control, locked));
+}
+
+// The stored choices "Use the default" can clear: setting the row to the
+// default drops a choice, but not where the server keeps it.
+export function clearableSettings(
+  r: RepoRow,
+  defaults: Automations,
+  locked: boolean,
+): Automation[] {
+  return (['autoUpdateBranch', 'rebaseBots'] as const).filter(
+    (control) =>
+      r[ownFlag[control]] &&
+      !keepsOwnChoice(r, control, defaults[control], defaults[control], locked),
+  );
+}
+
+export const ownSettingText = (r: RepoRow, controls: Automation[]) =>
+  `Own setting: ${controls
+    .map((c) => `${WORDS[c]} ${r[c] ? 'on' : 'off'}`)
+    .join(', ')}`;
+
+// How many repos a change to a default reaches, whatever the filters show.
+export function defaultFollowers<T extends RepoRow>(
   repos: T[],
-  control: BulkControl,
-  enable: boolean,
+  control: Automation,
   lockOf: (repo: T) => string | null,
-): T[] {
-  return repos.filter((r) => {
-    if (r.ignored) return false;
-    const on = control === 'autoUpdate' ? r.autoUpdateBranch : r.rebaseBots;
-    if (on === enable) return false;
-    return !(enable && control === 'rebaseBots' && lockOf(r));
-  });
+): number {
+  return repos.filter(
+    (r) => !r[ownFlag[control]] && !heldOff(r, control, lockOf(r) !== null),
+  ).length;
+}
+
+export function defaultConfirmText(
+  control: Automation,
+  enabled: boolean,
+  count: number,
+): string {
+  const who = count === 1 ? 'repo that follows' : 'repos that follow';
+  return `Turn ${WORDS[control]} ${enabled ? 'on' : 'off'} for the ${count} ${who} the default?`;
 }

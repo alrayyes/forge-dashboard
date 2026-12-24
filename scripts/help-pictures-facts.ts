@@ -140,8 +140,42 @@ export const PICTURES: readonly Picture[] = [
   },
 ];
 
+// A section needs a repository to list, or the page draws its empty state.
+const SECTION_REPO = {
+  forge: 'github',
+  fullName: 'example-org/shop',
+  url: 'https://github.com/example-org/shop',
+  hasWebhook: true,
+  canManageWebhooks: true,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
+};
+
+/** What the dashboard answers while a section is drawn. */
+export const sectionDashboard = () =>
+  dashboardWith(BEHIND_MAIN, [SECTION_REPO]);
+
+/** A picture of part of a page, not of a pull request row. */
+export const SECTION_PICTURES = [
+  {
+    name: 'defaults-for-all-repos',
+    /** The page that draws the part, and the part itself. */
+    page: '/settings.html#repositories',
+    selector: '.defaults',
+    words: 'Default for all repos',
+  },
+] as const;
+
 /** What GET /api/v1/dashboard answers with this one pull request. */
-export function dashboardWith(pullRequest: Picture['pullRequest']) {
+export function dashboardWith(
+  pullRequest: Picture['pullRequest'],
+  repos: readonly unknown[] = [],
+) {
   const { forge } = pullRequest as unknown as { forge: 'github' | 'forgejo' };
   const forges = [forgeHealth(forge)];
   const generatedAt = new Date().toISOString();
@@ -156,7 +190,7 @@ export function dashboardWith(pullRequest: Picture['pullRequest']) {
     readIntervalSeconds: 600,
     firstRefreshDone: true,
     forges,
-    repos: [],
+    repos,
     pullRequests: [pullRequest],
     issues: [],
     hiddenDrafts: 0,
