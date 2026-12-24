@@ -154,13 +154,59 @@ test('pages hold 25', async () => {
   await expect.poll(() => rows().length).toBe(5);
 });
 
-test('the milestone chip opens the milestone dialog', async () => {
+test('the milestone chip, and a click on the row body, open the milestone dialog (#8437)', async () => {
   await open();
   window.fetch = realFetch;
   await userEvent.click(
     page.getByRole('button', { name: /Milestone: Overdue one/ }),
   );
   await expect.element(page.getByRole('dialog')).toBeVisible();
+  // The dialog is mounted once for the page's life, so the row click is the
+  // second step of this test and not a test of its own.
+  const dialog = document.querySelector(
+    '#milestone-dialog',
+  ) as HTMLDialogElement;
+  dialog.close();
+  expect(dialog.open).toBe(false);
+  const note = rows()[0].querySelector('.mile-note') as HTMLElement;
+  await userEvent.click(page.elementLocator(note));
+  await expect.poll(() => dialog.open).toBe(true);
+});
+
+// The milestone dialog is mounted once, on the first open, so no dialog yet
+// counts as closed.
+const dialogOpen = () =>
+  document.querySelector<HTMLDialogElement>('#milestone-dialog')?.open ?? false;
+
+test('the repository link keeps its own click, and the chip is the only button in a row (#8437)', async () => {
+  await open();
+  const row = rows()[0];
+  const link = row.querySelector('a.repo-link') as HTMLAnchorElement;
+  link.addEventListener('click', (e) => e.preventDefault());
+  link.click();
+  expect(dialogOpen()).toBe(false);
+  expect(row.querySelectorAll('button')).toHaveLength(1);
+});
+
+test('selecting text in a row does not open the milestone (#8437)', async () => {
+  await open();
+  const row = rows()[0];
+  const note = row.querySelector('.mile-note') as HTMLElement;
+  // The dialog is mounted once and its element is torn down between tests, so
+  // count the row's hand-over to the chip, which is what opens it.
+  let handedOver = 0;
+  row
+    .querySelector('button.milestone-chip')
+    ?.addEventListener('click', () => handedOver++);
+  getSelection()?.selectAllChildren(note);
+  expect(getSelection()?.isCollapsed).toBe(false);
+  note.click();
+  expect(handedOver).toBe(0);
+  expect(dialogOpen()).toBe(false);
+  // With the selection gone, the same click goes to the chip.
+  getSelection()?.removeAllRanges();
+  note.click();
+  expect(handedOver).toBe(1);
 });
 
 test('says so when no repository has a milestone', async () => {

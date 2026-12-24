@@ -113,6 +113,19 @@
     filters = { ...filters, ...change };
     page = 1;
   }
+  // A click on the row's body is a click on its chip. Links, buttons and a
+  // text selection keep their own meaning.
+  function openFromRow(event: MouseEvent & { currentTarget: HTMLElement }) {
+    const target = event.target as HTMLElement;
+    if (target.closest("a, button") || getSelection()?.isCollapsed === false)
+      return;
+    // The dialog closes on a click that reaches the page outside it, and this
+    // one is still on its way up.
+    event.stopPropagation();
+    event.currentTarget
+      .querySelector<HTMLButtonElement>("button.milestone-chip")
+      ?.click();
+  }
   function clearFilters() {
     filters = defaultFilters();
     page = 1;
@@ -374,7 +387,16 @@
               {@const due =
                 m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
               {@const note = progressNote(m)}
-              <li class="mile-row" data-edge={edgeOf(m, today)}>
+              <!-- The row is a pointer shortcut to its chip: the chip stays the one
+                   control, so the keyboard and screen readers meet no second
+                   button, and a click on the row's own links or on selected
+                   text is left alone. -->
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+              <li
+                class="mile-row"
+                data-edge={edgeOf(m, today)}
+                onclick={openFromRow}
+              >
                 <div class="mile-line">
                   <MilestoneChip
                     title={m.title}
@@ -471,6 +493,13 @@
   }
   .mile-row[data-edge="closed"] {
     border-left-color: var(--border-strong);
+  }
+  .mile-row {
+    cursor: pointer;
+  }
+  .mile-row:hover,
+  .mile-row:has(:global(.milestone-chip:focus-visible)) {
+    background: var(--surface-sunken);
   }
   .mile-row:last-child {
     border-bottom: 0;
