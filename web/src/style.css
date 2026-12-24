@@ -5399,7 +5399,7 @@ button.pipeline-check-link:disabled {
 ) {
   border-style: dashed;
 }
-.filter-pill .nothing {
+.filter-pill-nothing {
   font-size: 0.75rem;
   font-style: italic;
 }

@@ -412,12 +412,14 @@
               </li>
             {/each}
           </ul>
-          <div class="pagination mb-pagination">
-            <ListPager
-              page={paged.page}
-              pages={paged.pages}
-              onpage={(next) => (page = next)}
-            />
+          <div class="pagination">
+            <div class="pagination-pages">
+              <ListPager
+                page={paged.page}
+                pages={paged.pages}
+                onpage={(next) => (page = next)}
+              />
+            </div>
           </div>
         {/if}
       {/if}
@@ -426,7 +428,7 @@
 </div>
 
 {#snippet nothing()}
-  <span class="nothing">matches nothing</span>
+  <span class="filter-pill-nothing">matches nothing</span>
 {/snippet}
 
 <style>

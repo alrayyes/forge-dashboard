@@ -148,3 +148,37 @@ for (const [width, height] of [
     });
   }
 }
+
+// The pager is the shared one: Previous, the page numbers and Next sit
+// together in .pagination-pages with the gap the other lists use, not spread
+// across the card (#8417).
+test('the pager groups Previous, the pages and Next, as the other lists do', async () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    ...LIST[0],
+    number: 100 + i,
+    title: `Milestone ${i}`,
+    dueOn: null,
+  }));
+  document.documentElement.setAttribute('data-theme', 'dark');
+  window.fetch = reply(many);
+  await page.viewport(1280, 900);
+  await render(MilestonesPage);
+  await expect.element(ready()).toBeVisible();
+  const group = document.querySelector('.pagination .pagination-pages');
+  expect(group, 'a .pagination-pages group').not.toBeNull();
+  const box = (el: Element) => el.getBoundingClientRect();
+  const buttons = [...(group as Element).querySelectorAll('button')];
+  expect(buttons.map((b) => b.textContent)).toEqual([
+    'Previous',
+    '1',
+    '2',
+    '3',
+    'Next',
+  ]);
+  const gap = Number.parseFloat(getComputedStyle(group as Element).columnGap);
+  for (let i = 1; i < buttons.length; i++) {
+    const between = box(buttons[i]).left - box(buttons[i - 1]).right;
+    expect(between, buttons[i].textContent ?? '').toBeCloseTo(gap, 0);
+  }
+  expect(document.querySelector('.mb-pagination')).toBeNull();
+});
