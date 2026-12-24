@@ -41,6 +41,9 @@ at the right of the row above the panel, beside the totals for the period.
 Every close counts, whatever its reason, including not planned. The 7, 30 and 90
 day buttons are the same ones Time to close uses.
 
+A chart that's still loading shows a placeholder, and the cards below it don't
+move.
+
 The two **Busiest repos** lists work like this too, with one difference. Their
 label gives the repo's share of everything open in that list, such as "31% of
 39 open", and it sits beside the count. They have no table, so a screen reader

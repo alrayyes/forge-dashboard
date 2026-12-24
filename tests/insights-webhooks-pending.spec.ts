@@ -66,10 +66,11 @@ const PAGES = [
     neutral: 'Checking tracked repositories...',
     zeroText: '0 repositories tracked',
     real: { selector: '#insights-tracked', text: '2 repositories tracked' },
-    // Time to close (#7420) adds a card of three rows beside Issue age, and
-    // Backlog (#7421, #7665) one more below it.
-    skeletons: 7,
-    busyRegions: 6,
+    // Time to close (#7420) adds a card beside Issue age, Backlog (#7421,
+    // #7665) one more below it, and API rate limits (#8453) one after that.
+    // Busiest repos has two lists in one region.
+    skeletons: 8,
+    busyRegions: 7,
   },
 ];
 
