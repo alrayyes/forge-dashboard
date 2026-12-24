@@ -36,8 +36,36 @@ func TestApply_APushToTheDefaultBranchIsComparedWithItsTip(t *testing.T) {
 	}
 }
 
+// A commit with a run on the branch is one the forge can answer for: a row at
+// another commit then says the branch moved on, or the delivery was late.
+func TestApply_ARowThatMayTrailDisprovesAPushItsRunsKnow(t *testing.T) {
+	ran := func(m *MainBranch) {
+		m.CommitMayTrail = true
+		m.RunCommits = []string{factSHA, factOtherSHA}
+	}
+
+	_, eff := apply(pushed(t, push("main", factOtherSHA, "older")), mainRead(ran), applyNow)
+
+	require.Len(t, eff.compared, 1)
+	assert.True(t, eff.compared[0].Differs)
+	assert.False(t, eff.compared[0].Behind)
+}
+
+// A force push back to a commit that ran before reads at the commit before
+// until the new run exists, which is no difference.
+func TestApply_ARowAtTheCommitBeforeAPushThatRanEarlierCountsNothing(t *testing.T) {
+	ran := func(m *MainBranch) {
+		m.CommitMayTrail = true
+		m.RunCommits = []string{factSHA, factOtherSHA}
+	}
+
+	_, eff := apply(pushed(t, push("main", factOtherSHA, factSHA)), mainRead(ran), applyNow)
+
+	assert.Empty(t, eff.compared)
+}
+
 // A source that can't say the tip can still show that a push was read, but a
-// row at another commit says nothing against it.
+// row at another commit says nothing against a push with no run.
 func TestApply_ARowThatMayTrailItsBranchOnlyAgrees(t *testing.T) {
 	trails := func(m *MainBranch) { m.CommitMayTrail = true }
 

@@ -398,9 +398,18 @@ The default branch's row shows the newest commit with CI, which is not always
 the one the branch is at: a `[skip ci]` commit has no checks, and a commit's
 checks can start after the push. GitHub's read also says which commit the
 branch is at, so a push is compared with that one. Forgejo's read takes the
-commit from the Actions runs and asking for the branch would cost a request on
-every read, so there a row at the pushed commit counts as agreement and a row
-at any other commit counts as nothing.
+commit from the Actions runs, so there a row at the pushed commit counts as
+agreement. A row at another commit counts as a difference when the same runs
+list also has a run of the pushed commit on the branch: the forge knows the
+commit, and what it shows is something else. Without such a run it counts as
+nothing, since a `[skip ci]` commit and a run not created yet look the same. It
+also counts as nothing when the row is still at the commit the branch was at
+before the push, because a force push back to a commit that ran earlier reads
+that way until its new run exists.
+
+Asking Forgejo for the branch would answer every push, and was turned down. It
+sends no ETag, so that read can't be cached or made conditional, and each one is
+a full request. The runs list is read anyway, so this check costs none.
 
 ## Pull requests and issues that change state
 

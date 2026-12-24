@@ -161,8 +161,11 @@ type MainBranch struct {
 	Tip string `json:"-"`
 	// CommitMayTrail is set by a source that can't say Tip and reads Commit
 	// from the newest commit with a run: a push to another commit is then no
-	// difference. Never sent.
+	// difference unless RunCommits has it. Never sent.
 	CommitMayTrail bool `json:"-"`
+	// RunCommits is the commits that source saw a run of on the branch, Commit's
+	// included. A push to one of them can be disproved. Never sent.
+	RunCommits []string `json:"-"`
 	// FailingJobs names the failed jobs, or the failed workflow when its jobs
 	// couldn't be read. Never nil: the contract promises an array.
 	FailingJobs []string `json:"failingJobs"`
