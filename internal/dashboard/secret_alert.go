@@ -2,7 +2,9 @@ package dashboard
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,19 +36,26 @@ type SecretAlert struct {
 	Validity   SecretValidity `json:"validity"`
 	CreatedAt  time.Time      `json:"createdAt"`
 	URL        string         `json:"url"`
+	Hiding
 }
+
+// ErrReadRefused is what a live read returns, with nothing, where the forge
+// won't let the account read a repository's list or has the feature off. It
+// says nothing about what is open there.
+var ErrReadRefused = errors.New("read refused")
 
 // SecretAlertReader is a Source that can read a repository's open secret
 // scanning alerts. A repository whose alerts can't be had, because the feature
-// is off or the permission isn't granted, has none and no error.
+// is off or the permission isn't granted, has none and ErrReadRefused.
 type SecretAlertReader interface {
 	ReadSecretAlerts(ctx context.Context, owner, name string) ([]SecretAlert, error)
 }
 
 // ReadSecretAlerts reads the open alerts of repos, given as owner/name, a few
 // at a time, newest first. A repository that fails keeps only what its reader
-// still returns with the error, so one failure never hides the others.
-func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []string) []SecretAlert {
+// still returns with the error, so one failure never hides the others. read is
+// the repositories that answered, the only ones whose list says what is open.
+func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []string) (alerts []SecretAlert, read []string) {
 	var (
 		mu  sync.Mutex
 		wg  sync.WaitGroup
@@ -62,10 +71,16 @@ func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []str
 		wg.Go(func() {
 			defer func() { <-slots }()
 			// The reader logs its own failures.
-			alerts, _ := reader.ReadSecretAlerts(ctx, owner, name)
+			got, err := reader.ReadSecretAlerts(ctx, owner, name)
 			mu.Lock()
 			defer mu.Unlock()
-			out = append(out, alerts...)
+			if err == nil {
+				read = append(read, owner+"/"+name)
+			}
+			for i := range got {
+				got[i].HideID = strconv.Itoa(got[i].Number)
+			}
+			out = append(out, got...)
 		})
 	}
 	wg.Wait()
@@ -80,5 +95,5 @@ func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []str
 		return b.Number - a.Number
 	})
 
-	return out
+	return out, read
 }

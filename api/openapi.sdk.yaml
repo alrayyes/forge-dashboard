@@ -11841,6 +11841,18 @@ components:
       required: [environment, state, sha, at]
       description: The newest finished deployment to one environment of a repository.
       properties:
+        hideId:
+          type: string
+          description: |
+            Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         environment:
           type: string
         state:

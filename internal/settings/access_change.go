@@ -43,11 +43,15 @@ func (s *Store) RecordAccessChange(ctx context.Context, c dashboard.AccessChange
 	return nil
 }
 
-// RemoveAccessChange forgets the change with id, dismissed or not: the access
+// RemoveAccessChange forgets the change with id, hidden or not: the access
 // it reported is gone, so a later return of it is news again. Idempotent.
 func (s *Store) RemoveAccessChange(ctx context.Context, id string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM access_changes WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("settings: remove access change: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM hidden_needs_you WHERE kind = ? AND item_id = ?`, string(HiddenAccessChange), id); err != nil {
+		return fmt.Errorf("settings: remove access change hide: %w", err)
 	}
 
 	return nil
@@ -83,6 +87,11 @@ func (s *Store) PruneAccessChanges(ctx context.Context, tracked []dashboard.Repo
 		}
 	}
 	out.Gone = len(gone)
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM hidden_needs_you
+		WHERE kind = ? AND item_id NOT IN (SELECT id FROM access_changes)`, string(HiddenAccessChange)); err != nil {
+		return out, fmt.Errorf("settings: prune access change hides: %w", err)
+	}
 	if err := pruneAccessBaselines(ctx, tx, tracked); err != nil {
 		return out, err
 	}
@@ -133,12 +142,12 @@ func goneAccessChanges(ctx context.Context, tx *sql.Tx, tracked []dashboard.Repo
 	return gone, nil
 }
 
-// AccessChanges lists the changes not dismissed, in board order. It is empty,
-// never nil, when there are none.
+// AccessChanges lists every change in board order, the dismissed ones marked
+// Hidden. It is empty, never nil, when there are none.
 func (s *Store) AccessChanges(ctx context.Context) ([]dashboard.AccessChange, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, forge, repo_full_name, kind, subject, can_write, at, url
-		FROM access_changes WHERE dismissed = 0`)
+		SELECT id, forge, repo_full_name, kind, subject, can_write, at, url, dismissed
+		FROM access_changes`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list access changes: %w", err)
 	}
@@ -149,10 +158,11 @@ func (s *Store) AccessChanges(ctx context.Context) ([]dashboard.AccessChange, er
 		var c dashboard.AccessChange
 		var forge, kind string
 		var at time.Time
-		if err := rows.Scan(&c.ID, &forge, &c.Repo, &kind, &c.Subject, &c.CanWrite, &at, &c.URL); err != nil {
+		if err := rows.Scan(&c.ID, &forge, &c.Repo, &kind, &c.Subject, &c.CanWrite, &at, &c.URL, &c.Hidden); err != nil {
 			return nil, fmt.Errorf("settings: scan access change: %w", err)
 		}
 		c.Forge, c.Kind, c.At = dashboard.Forge(forge), dashboard.AccessChangeKind(kind), at
+		c.HideID = c.ID
 		out = append(out, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -163,14 +173,13 @@ func (s *Store) AccessChanges(ctx context.Context) ([]dashboard.AccessChange, er
 	return out, nil
 }
 
-// DismissAccessChange hides the change with id from the list until it is
-// restored. ErrNotFound when no change has that id.
+// DismissAccessChange hides the change with id until it is restored. ErrNotFound when no change has that id.
 func (s *Store) DismissAccessChange(ctx context.Context, id string) error {
 	return s.setAccessDismissed(ctx, id, true)
 }
 
-// RestoreAccessChange undoes DismissAccessChange. ErrNotFound when no change
-// has that id.
+// RestoreAccessChange shows the change with id again, whether it was dismissed
+// or hidden for a while. ErrNotFound when no change has that id.
 func (s *Store) RestoreAccessChange(ctx context.Context, id string) error {
 	return s.setAccessDismissed(ctx, id, false)
 }
@@ -182,6 +191,10 @@ func (s *Store) setAccessDismissed(ctx context.Context, id string, dismissed boo
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM hidden_needs_you WHERE kind = ? AND item_id = ?`, string(HiddenAccessChange), id); err != nil {
+		return fmt.Errorf("settings: end access change hide: %w", err)
 	}
 
 	return nil

@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -86,6 +87,9 @@ type watchedRepo struct {
 	// orgUnknown is whether the last read could not list the runners of the
 	// organization that owns the repository, so no other runner can be ruled out.
 	orgUnknown bool
+	// listed is whether seen comes from a list of the repository's runners, not
+	// from nothing read yet or a refusal.
+	listed bool
 }
 
 // RunnerWatch remembers, in memory, which runners the last reads saw offline.
@@ -131,6 +135,7 @@ func (w *RunnerWatch) Read(ctx context.Context, reader RunnerReader, forge Forge
 			switch {
 			case errors.Is(err, ErrRunnersRefused):
 				w.record(key, nil, false)
+				w.unlisted(key)
 				w.askNextAfter(key, runnerRefusedFor)
 			case errors.Is(err, ErrOrgRunnersUnknown):
 				w.record(key, runners, true)
@@ -221,6 +226,31 @@ func (w *RunnerWatch) record(key string, runners []Runner, orgUnknown bool) {
 		seen[runner.ID] = prev
 	}
 	r.seen = seen
+	r.listed = true
+}
+
+func (w *RunnerWatch) unlisted(key string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.repos[key]; r != nil {
+		r.listed = false
+	}
+}
+
+// Listed returns, for each of repos whose runners have been listed, the IDs of
+// those its last list had offline, the ones not yet seen twice included. A
+// repository not in the result says nothing about what is offline there.
+func (w *RunnerWatch) Listed(forge Forge, repos []string) map[string][]string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := map[string][]string{}
+	for _, repo := range repos {
+		if r := w.repos[string(forge)+"/"+repo]; r != nil && r.listed {
+			out[repo] = slices.Collect(maps.Keys(r.seen))
+		}
+	}
+
+	return out
 }
 
 func (w *RunnerWatch) offline(forge Forge, repos []string, page func(string) string) []OfflineRunner {
