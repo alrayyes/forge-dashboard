@@ -5,7 +5,7 @@
     acceptHref,
     permissionsIntro,
     type UnacceptedAccount,
-  } from "#lib/unaccepted-permissions.js";
+  } from "#lib/features/connections/index.js";
 
   let {
     account,

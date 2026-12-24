@@ -62,7 +62,7 @@
     noticeKey,
     readUnaccepted,
     type UnacceptedAccount,
-  } from "#lib/unaccepted-permissions.js";
+  } from "#lib/features/connections/index.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";

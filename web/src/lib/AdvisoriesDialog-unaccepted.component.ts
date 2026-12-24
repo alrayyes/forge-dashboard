@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import { dialogAxe } from './dialog-axe';
-import type { UnacceptedAccount } from './unaccepted-permissions.js';
+import type { UnacceptedAccount } from './features/connections/index.js';
 
 // The dialog says why it may list only some kinds of alert (#8044).
 
