@@ -231,6 +231,12 @@ describe('a rate-limited sign-in', () => {
 });
 
 describe('registrationFailure', () => {
+  test('a cancelled prompt says no passkey was created', () => {
+    const err = new Error('The operation is not allowed.');
+    err.name = 'NotAllowedError';
+    expect(registrationFailure(err)).toBe('No passkey was created. Try again.');
+  });
+
   test('says to wait on a 429', () => {
     expect(registrationFailure(new ApiError('x', 429, 12))).toBe(
       'Too many sign-in attempts. Try again in 12 seconds.',

@@ -971,7 +971,6 @@ async function main() {
   // The first visit registers the owner, through a virtual passkey.
   await addVirtualAuthenticator(page);
   await page.goto(`${BASE_URL}/login.html`);
-  await page.click('#show-register');
   await page.click('#register-submit');
   await page.waitForURL(`${BASE_URL}/setup`, { timeout: 15_000 });
 

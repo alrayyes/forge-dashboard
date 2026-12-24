@@ -192,7 +192,6 @@ export const test = base.extend<
           const { client, authenticatorId } =
             await addVirtualAuthenticator(page);
           await page.goto(`${started.baseURL}/login.html`);
-          await page.click('#show-register');
           await page.click('#register-submit');
           // A new owner lands on the setup page.
           await page.waitForURL(`${started.baseURL}/setup`, {
