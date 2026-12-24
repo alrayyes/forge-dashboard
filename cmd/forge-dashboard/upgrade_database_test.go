@@ -147,6 +147,9 @@ func TestOpenUpgradedDatabase_FromV20_StartsAndKeepsWhatWasSaved(t *testing.T) {
 
 	db, store := startDatabase(t)
 
+	// The one change to a kept row: its passkey marks the user as the owner.
+	require.Len(t, before["users"], 1)
+	before["users"][0] += " claimed=1"
 	for _, table := range tables {
 		assert.NotEmpty(t, before[table], table)
 		assert.Equal(t, before[table], dump(t, db, table), table)

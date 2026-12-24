@@ -25,8 +25,9 @@ passkey](sign-in-with-a-passkey.md)).
 
 ## What a forge session can't do
 
-A session that began with a forge account can't add a passkey or disconnect a
-forge. Those controls show locked, with "sign in with a passkey to do this".
+A session that began with a forge account can't disconnect a forge, or add a
+passkey while one is registered. Those controls show locked, with "sign in with
+a passkey to do this". With no passkey registered, it can add one.
 
 ## What happens when you use it
 
