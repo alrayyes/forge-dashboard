@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.3.0](https://github.com/alrayyes/forge-dashboard/compare/v24.2.0...v24.3.0) (2026-12-24)
+
+
+### Features
+
+* **web:** offer a passkey from a set-up screen on a new board ([#8559](https://github.com/alrayyes/forge-dashboard/issues/8559)) ([043e25c](https://github.com/alrayyes/forge-dashboard/commit/043e25caf8d88d3469c9d60f1d9c217317c5c3b8))
+
 ## [24.2.0](https://github.com/alrayyes/forge-dashboard/compare/v24.1.0...v24.2.0) (2026-12-24)
 
 
