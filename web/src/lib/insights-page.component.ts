@@ -10,6 +10,7 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
 import { dialogAxe } from './dialog-axe';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // The Insights page, mounted with the app's styles over a stubbed API.
 
@@ -104,6 +105,7 @@ afterEach(() => {
   vi.useRealTimers();
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   // The filter state is a cookie, so one test's picks would reach the next.
   for (const cookie of document.cookie.split(';')) {
     const name = cookie.split('=')[0].trim();
@@ -2591,3 +2593,19 @@ test.each([
     expect(await axeViolations()).toEqual([]);
   },
 );
+
+test("each forge pill carries its forge's mark", async () => {
+  registerForgeCapabilities([
+    { forge: 'foundry', capabilities: { brandMark: 'forgejo' } },
+    { forge: 'citadel', capabilities: { brandMark: 'github' } },
+  ] as never);
+  await open({ pullRequests: [pull('foundry', 1), pull('citadel', 2)] });
+
+  await expect
+    .poll(() =>
+      all('[aria-labelledby="insights-forge-label"] svg.forge-mark')
+        .map((m) => m.getAttribute('data-mark'))
+        .sort(),
+    )
+    .toEqual(['forgejo', 'github']);
+});

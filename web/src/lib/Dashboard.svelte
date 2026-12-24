@@ -895,7 +895,7 @@
           {#each forgePills as pill (pill.id)}
             <FilterPill
               class="quick-pill"
-              data-pill={pill.id}
+              {...{ "data-pill": pill.id, forge: pill.id }}
               pressed={false}
               count={0}
               onclick={(e) => pillClick(e.currentTarget)}

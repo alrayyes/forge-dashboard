@@ -29,8 +29,11 @@ async function open(milestones: unknown[] = LIST, extra = {}) {
 
 beforeEach(() => {
   registerForgeCapabilities([
-    { forge: 'github', capabilities: { label: 'GitHub' } },
-    { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+    {
+      forge: 'forgejo',
+      capabilities: { label: 'Forgejo', brandMark: 'forgejo' },
+    },
   ] as never);
   document.documentElement.setAttribute('data-theme', 'light');
 });
@@ -336,4 +339,15 @@ test('Clear filters in the sheet puts every filter back', async () => {
   expect(rows()).toHaveLength(5);
   await userEvent.click(sheet.getByRole('button', { name: 'Clear filters' }));
   expect(rows()).toHaveLength(4);
+});
+
+test("each forge pill carries its forge's mark", async () => {
+  await open();
+  const marks = document.querySelectorAll(
+    '[aria-labelledby="milestones-forge-label"] svg.forge-mark',
+  );
+  expect([...marks].map((m) => m.getAttribute('data-mark')).sort()).toEqual([
+    'forgejo',
+    'github',
+  ]);
 });

@@ -7,6 +7,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // Main branches on a phone keeps its status, forge and advisory pills behind
 // the shared Filters sheet, with the Filters button the list pages have (#6820).
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   for (const cookie of document.cookie.split(';')) {
     const name = cookie.split('=')[0].trim();
     // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
@@ -170,4 +172,35 @@ test('Clear filters in the open sheet leaves focus on a pill inside it', async (
 
   document.getElementById('filter-sheet-clear')?.click();
   await expect.poll(() => sheet().contains(document.activeElement)).toBe(true);
+});
+
+test("each forge pill carries its forge's mark, in the sheet too", async () => {
+  registerForgeCapabilities([
+    { forge: 'foundry', capabilities: { brandMark: 'forgejo' } },
+    { forge: 'citadel', capabilities: { brandMark: 'github' } },
+  ] as never);
+  // One forge gets no pill of its own, so the rows need a second one.
+  const second = { ...row('acme/four', 'passed'), forge: 'citadel' };
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    repos: [],
+    pullRequests: [],
+    issues: [],
+    firstRefreshDone: true,
+    mainBranches: {
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      counts: { failed: 2, running: 0, none: 0, passed: 2, total: 4 },
+      branches: [...branches, second],
+    },
+  } as never);
+  await page.viewport(390, 844);
+  await render(Branches);
+  await expect.poll(rows).toBe(4);
+  button()?.click();
+
+  expect(
+    sheet().querySelector('[aria-labelledby="mb-forge-label"] svg.forge-mark'),
+  ).not.toBeNull();
 });

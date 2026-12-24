@@ -1939,6 +1939,7 @@
             </FilterPill>
             {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
               <FilterPill
+                {forge}
                 pressed={filter.forge === forge}
                 count={chips.forge[forge]}
                 onclick={() => setForge(forge)}
