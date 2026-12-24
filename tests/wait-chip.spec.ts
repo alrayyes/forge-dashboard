@@ -586,7 +586,6 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is waiting for checks to finish.',
     );
-    await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(firstRow(page)).not.toContainText('Waiting:');
   });
 
@@ -793,7 +792,6 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is on. GitHub merges it when the checks pass.',
     );
-    await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
 
   test('pressing the Auto-merge switch posts a cancel for that GitHub pull request', async ({

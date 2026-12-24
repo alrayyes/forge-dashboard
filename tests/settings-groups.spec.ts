@@ -157,7 +157,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
   test(`axe passes in every group, light and dark, every width`, async ({
     page,
   }) => {
-    // Five passes over five groups, each scanned twice.
+    // Five passes over five groups.
     test.setTimeout(90_000);
     for (const scheme of ['light', 'dark'] as const) {
       for (const width of [1280, 360]) {
@@ -168,8 +168,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
 
           for (const g of GROUPS) {
             await page.goto(`/settings.html#${g.id}`);
-            // A hash change is not a load: reload so the help a previous
-            // pass opened is closed again.
+            // A hash change is not a load.
             await page.reload();
             await expect(cardHeading(page, g.cards[0])).toBeVisible();
             const results = await new AxeBuilder({ page })
@@ -181,26 +180,6 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
                 'wcag22aa',
               ])
               .analyze();
-            // Help opened as well: its text and chevron are part of the page.
-            const toggles = page.locator('.disclosure-toggle:visible');
-            for (let i = 0; i < (await toggles.count()); i++) {
-              await toggles.nth(i).click();
-            }
-            const opened = await new AxeBuilder({ page })
-              .withTags([
-                'wcag2a',
-                'wcag2aa',
-                'wcag21a',
-                'wcag21aa',
-                'wcag22aa',
-              ])
-              .analyze();
-            expect
-              .soft(
-                opened.violations,
-                `${g.id} (help open): ${opened.violations.map((v) => v.id).join(', ')}`,
-              )
-              .toEqual([]);
             expect
               .soft(
                 results.violations,

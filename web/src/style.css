@@ -1852,7 +1852,6 @@ html:has(section.board) {
       padding-inline: 1px;
     }
     /* Sentences wrap inside the three tracks and never widen them. */
-    .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {
       contain: inline-size;
     }

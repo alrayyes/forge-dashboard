@@ -90,7 +90,6 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(chip).toHaveText('Stopped');
         await expect(row(page).locator('.merge-where')).toHaveText(SHOWN);
         await expect(row(page).locator('.wait-chip')).toHaveCount(0);
-        await expect(row(page).locator('.auto-merge-status')).toHaveCount(0);
         // Clear of the CI pill, and the row does not scroll sideways.
         const ci = await row(page).locator('.ci-pill').boundingBox();
         const box = await chip.boundingBox();
