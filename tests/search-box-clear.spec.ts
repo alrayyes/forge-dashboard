@@ -91,13 +91,21 @@ async function openInsights(page: Page) {
   await showInsightsFilters(page);
 }
 
-// A phone folds the controls behind a Filters button (#6213).
+// Search stays on the page on a phone too (#8418).
 async function showInsightsFilters(page: Page) {
-  const filters = page.getByRole('button', { name: 'Filters', exact: true });
-  const title = page.locator('input[data-col="title"]');
-  await expect(filters.or(title).filter({ visible: true })).toBeVisible();
-  if (await filters.isVisible()) await filters.click();
-  await expect(title).toBeVisible();
+  await expect(page.locator('input[data-col="title"]')).toBeVisible();
+}
+
+// On a phone every control but Search is in the Filters sheet (#8418).
+async function withInsightsControls(page: Page, use: () => Promise<void>) {
+  const trigger = page.getByRole('button', { name: /^Filters/ });
+  const phone = await trigger.isVisible();
+  if (phone) await trigger.click();
+  await use();
+  if (phone) {
+    await page.locator('#filter-sheet-close').click();
+    await expect(page.locator('#filter-sheet')).toBeHidden();
+  }
 }
 
 async function openBranches(page: Page) {
@@ -146,21 +154,26 @@ const BOXES = [
     text: 'Change 3',
     // A second control that the clear must leave alone.
     other: async (page: Page) => {
-      // The Forge group is drawn once the snapshot shows two forges (#4273).
-      await expect(
-        page.getByRole('radiogroup', { name: 'Forge', exact: true }),
-      ).toBeVisible();
-      await page
-        .getByRole('radiogroup', { name: 'Forge', exact: true })
-        .getByRole('radio', { name: 'Forgejo', exact: true })
-        .click();
+      await withInsightsControls(page, async () => {
+        // The Forge group is drawn once the snapshot shows two forges (#4273).
+        const forge = page.getByRole('radiogroup', {
+          name: 'Forge',
+          exact: true,
+        });
+        await expect(forge).toBeVisible();
+        await forge
+          .getByRole('radio', { name: 'Forgejo', exact: true })
+          .click();
+      });
     },
     otherKept: async (page: Page) => {
-      await expect(
-        page
-          .getByRole('radiogroup', { name: 'Forge', exact: true })
-          .getByRole('radio', { name: 'Forgejo', exact: true }),
-      ).toHaveAttribute('aria-checked', 'true');
+      await withInsightsControls(page, () =>
+        expect(
+          page
+            .getByRole('radiogroup', { name: 'Forge', exact: true })
+            .getByRole('radio', { name: 'Forgejo', exact: true }),
+        ).toHaveAttribute('aria-checked', 'true'),
+      );
     },
   },
   {

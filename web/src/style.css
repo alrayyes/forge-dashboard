@@ -5630,6 +5630,14 @@ button.pipeline-check-link:disabled {
 .sheet-field {
   display: contents;
 }
+/* "Narrow to" with nothing left to narrow says nothing (#8418). */
+.optional-narrow
+  .filter-controls:not(
+    :has(> .sheet-field > div:not([hidden]), > .filter-pill:not([hidden]))
+  )
+  > .bar-label {
+  display: none;
+}
 .sheet-field-label {
   display: none;
 }

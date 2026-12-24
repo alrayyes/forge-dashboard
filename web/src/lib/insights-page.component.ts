@@ -479,16 +479,19 @@ test('a phone folds the filters behind the shared Filters sheet', async () => {
 
   const trigger = page.getByRole('button', { name: 'Filters', exact: true });
   await expect.element(trigger).toBeVisible();
+  // Search stays on the page (#8418); the rest is in the sheet.
+  await expect.element(page.getByLabelText('Filter by title')).toBeVisible();
   await expect
-    .element(page.getByLabelText('Filter by title'))
-    .not.toBeVisible();
+    .element(page.getByLabelText('Repository', { exact: true }))
+    .not.toBeInTheDocument();
   expect(document.body.textContent).not.toContain('No filters');
   // The first card starts near the top, with the filters out of the way.
   expect(card('Backlog').top).toBeLessThan(400);
 
-  await trigger.click();
-  expect(sheet()?.open).toBe(true);
   await page.getByLabelText('Filter by title').fill('nothing like it');
+  // The button says how many filters are on by now.
+  await page.getByRole('button', { name: 'Filters (1)' }).click();
+  expect(sheet()?.open).toBe(true);
   // axe skips contrast inside the open sheet, so the helper keeps a copy of it
   // and checks that at the end, once the sheet has closed.
   const sheetAxe = dialogAxe(() => sheet() as HTMLDialogElement);
