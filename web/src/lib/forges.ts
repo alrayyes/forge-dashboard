@@ -64,11 +64,6 @@ export function autoMergeManagerOf(
   return (forge && ownOf(AUTO_MERGE_MANAGERS, forge)) || 'unknown';
 }
 
-// The forges, in display order, whose auto-merge manager is manager.
-export function forgesManagedBy(manager: AutoMergeManager): string[] {
-  return FORGE_IDS.filter((f) => autoMergeManagerOf(f) === manager);
-}
-
 // What a forge's advisories are, as a page needs it: where they come from, and
 // what the source is called, and whether an unknown answer is worth saying only
 // when the row names a reason. The label is empty when the server did not say:

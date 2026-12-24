@@ -35,8 +35,8 @@ const GROUPS = [
   {
     id: 'behaviour',
     label: 'Behaviour',
-    cards: ['Pull request behavior', 'Issues', 'Forgejo auto-merge'],
-    absent: ['GitHub', 'Webhooks'],
+    cards: ['Pull request behavior', 'Issues'],
+    absent: ['GitHub', 'Webhooks', 'Forgejo auto-merge'],
   },
   {
     id: 'integrations',
@@ -72,8 +72,7 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
   return json({ error: 'not stubbed' }, 404);
 }
 
-// The forges the dashboard would list when both are set up: the Forgejo
-// auto-merge card is drawn from what a read lists.
+// The forges the dashboard would list when both are set up.
 async function open(hash = '', width = 1280) {
   await page.viewport(width, 900);
   window.fetch = stub as typeof fetch;
