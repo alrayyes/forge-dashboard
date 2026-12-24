@@ -104,7 +104,6 @@
     // the canvas; on a wide screen they are in the bar.
     const filtersButton = canvas.queryByRole("button", {
       name: "Filters",
-      exact: true,
     });
     if (filtersButton) await userEvent.click(filtersButton);
     await userEvent.click(
