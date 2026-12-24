@@ -138,3 +138,21 @@ func TestMainBranchRerunChecks_RefusalNamesTheBranchAction(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, status)
 	assert.NotContains(t, body["code"], "pull_request")
 }
+
+// A run too big to list is not "no reason": it answers 409 under its own code
+// and its own plain sentence.
+func TestMainBranchRerunChecks_ARunTooLargeToRead_Answers409WithItsOwnCode(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeBranchRerunSource{
+		forge: dashboard.ForgeGitHub, tracked: []string{"alrayyes/tempus-fugit"},
+		err: &dashboard.RunTooLargeError{Reason: "This run has more jobs than the dashboard can read."},
+	}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	status, body := postMainBranchRerun(t, srvURL, cookie, `{"forge":"github","fullName":"alrayyes/tempus-fugit"}`)
+
+	assert.Equal(t, http.StatusConflict, status)
+	assert.Equal(t, "run_too_large", body["code"])
+	assert.Equal(t, "This run has more jobs than the dashboard can read.", body["message"])
+}

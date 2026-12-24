@@ -62,6 +62,9 @@ const (
 	// ActionRerunUnsupported: the forge has no route to rerun checks (a
 	// Forgejo older than version 17).
 	ActionRerunUnsupported ActionCode = "rerun_unsupported"
+	// ActionRunTooLarge: a run has more jobs than the dashboard can read, so it
+	// can't tell which failed. Asking again gives the same answer.
+	ActionRunTooLarge ActionCode = "run_too_large"
 	// ActionUnsupported: the dependency bot has no such action (Renovate
 	// has no recreate) or doesn't run on that forge (Dependabot on Forgejo).
 	ActionUnsupported ActionCode = "unsupported"
@@ -226,7 +229,17 @@ type RerunUnsupportedError struct{ Reason string }
 
 func (e *RerunUnsupportedError) Error() string { return e.Reason }
 
+// RunTooLargeError marks a rerun refused because a run's jobs could not all be
+// listed, so no failed job could be told from the rest. The refusal answers
+// ActionRunTooLarge. Reason is the sentence a person reads.
+type RunTooLargeError struct{ Reason string }
+
+func (e *RunTooLargeError) Error() string { return e.Reason }
+
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
+	if tooLarge, ok := errors.AsType[*RunTooLargeError](actionErr); ok {
+		return ActionRefusal{Code: ActionRunTooLarge, Message: tooLarge.Reason}
+	}
 	if unsupported, ok := errors.AsType[*RerunUnsupportedError](actionErr); ok {
 		return ActionRefusal{Code: ActionRerunUnsupported, Message: unsupported.Reason}
 	}

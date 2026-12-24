@@ -2761,7 +2761,10 @@ func (c *Client) listActionRunJobs(ctx context.Context, owner, name string, runI
 
 // errTooManyJobs is a run whose jobs were not all read. A caller that has to act
 // on every job, such as a rerun, takes this over a partial list.
-var errTooManyJobs = errors.New("forgejo: too many jobs to read")
+//
+// It is a dashboard.RunTooLargeError so a refusal built from it says why in
+// plain words under its own code, not "gave no reason".
+var errTooManyJobs error = &dashboard.RunTooLargeError{Reason: "This run has more jobs than the dashboard can read, so it can't tell which failed. Rerun it on the forge."}
 
 // errInvalidTargetURL stands in for url.Parse's error, which quotes the URL and
 // so the webhook token.
@@ -2775,15 +2778,19 @@ func (c *Client) listWholeRunJobs(ctx context.Context, owner, name string, runID
 		return nil, err
 	}
 	if !whole {
-		return nil, fmt.Errorf("%w: run %d has more jobs than are read", errTooManyJobs, runID)
+		return nil, fmt.Errorf("forgejo: run %d: %w", runID, errTooManyJobs)
 	}
 
 	return jobs, nil
 }
 
 // walkActionRunJobs is listActionRunJobs that also says whether the list is
-// whole. It isn't when the walk stopped on a page it had already read, which is
-// a forge that ignores the page parameter, or ran into maxJobPages. The jobs
+// whole. Forgejo's route lists no page or limit parameter, so an instance may
+// send every job at once and answer the same list for every page. A repeat of
+// more jobs than a page holds can only be that: the forge ignored the limit it
+// was given, so the list it sent is the run's. A repeat of a page or less proves
+// nothing, since it may be the first page of more, and a walk that ran into
+// maxJobPages has not reached the end either. Those two are not whole. The jobs
 // read so far are still returned: a caller that only wants the first jobs has
 // them, and one that keeps the list (readRunJobs) knows not to.
 func (c *Client) walkActionRunJobs(ctx context.Context, owner, name string, runID int64) ([]*gitea.ActionWorkflowJob, bool, error) {
@@ -2801,9 +2808,9 @@ func (c *Client) walkActionRunJobs(ctx context.Context, owner, name string, runI
 		// the walk goes on past a short page, as an instance can cap the page
 		// size below the one asked for; without one a short page is the last.
 		if fresh == 0 {
-			// An empty page is the end. A page of jobs already read is not: the
-			// forge answered the same page, so the rest was never seen.
-			whole := len(jobs) == 0 || (total > 0 && len(all) >= total)
+			// An empty page is the end. A page of jobs already read is not, unless
+			// it is more than a page held (see above).
+			whole := len(jobs) == 0 || (total > 0 && len(all) >= total) || (len(jobs) > pageLimit && len(jobs) == len(all))
 
 			return all, whole, nil
 		}

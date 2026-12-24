@@ -106,6 +106,7 @@ describe('every ActionError.code the spec lists', () => {
     stacked: 'locked',
     dependabot_unavailable: 'locked',
     rerun_unsupported: 'locked',
+    run_too_large: 'locked',
     unsupported: 'locked',
     not_open: 'failed',
     head_moved: 'failed',

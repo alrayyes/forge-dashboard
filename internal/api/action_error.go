@@ -51,7 +51,7 @@ func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, act
 
 	refusal := dashboard.ClassifyActionRefusalFor(action, actionErr, state)
 	status := clientErrorStatus(actionErr)
-	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable || refusal.Code == dashboard.ActionHeadMoved {
+	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable || refusal.Code == dashboard.ActionHeadMoved || refusal.Code == dashboard.ActionRunTooLarge {
 		status = http.StatusConflict
 	}
 	writeRefusal(w, status, refusal, actionErr, "action", string(action), "repo", owner+"/"+name, "number", number)
