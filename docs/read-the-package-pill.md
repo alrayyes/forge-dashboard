@@ -14,6 +14,11 @@ shows a small box. Press the pill to open the package.
 - The pill names the kind only. Your screen reader reads the package's name and
   version too.
 
+**The dashboard estimates this.** The forge reports the published
+package, but not which release it belongs to. The dashboard matches its version
+to the release tag, ignoring a leading `v`. A package numbered another way
+shows no pill.
+
 ## What it needs
 
 The pills come from the webhook of either forge. On GitHub, tick **Packages** in

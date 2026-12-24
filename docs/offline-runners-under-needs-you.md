@@ -23,6 +23,10 @@ being offline for the whole repository rather than guess. Only the repository's
 own runners and those of its organization are read, never a person's or the
 whole instance's.
 
+**The dashboard estimates this.** The forge says whether a
+runner is online, not since when or which run needs it. The age starts at the
+first time the dashboard saw it offline.
+
 ## What it needs
 
 Runner status has no webhook, so the page asks again about once a minute while it

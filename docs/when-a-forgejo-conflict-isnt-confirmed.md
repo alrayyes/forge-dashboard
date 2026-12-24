@@ -12,6 +12,10 @@ four different reasons: a conflict, a conflict check still running, a failed
 check, and a draft. The API adds no status beside it and no list of conflicted
 files.
 
+**The dashboard estimates this.** **Checking for
+conflicts** and **Conflict not confirmed** come from watching the flag over
+time, so a real conflict can sit unconfirmed.
+
 ## What you see
 
 - **Checking for conflicts**: the base branch moved, so Forgejo restarted its

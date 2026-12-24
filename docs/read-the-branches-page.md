@@ -2,12 +2,11 @@
 
 **Branches** is the first item in the navigation and the page you land on. It
 shows the CI status of the default branch of every repository you track, so a
-broken main shows. A repo you ignore for pull requests is left out, navigation
-count included.
+broken main shows. A repo you ignore for pull requests is left out.
 
 ## What a row shows
 
-The status sits top right, as on pull request rows. A
+The status sits top right. A
 running branch is amber with a spinner. A finished one reads **Passed**,
 **Failed** or **Cancelled**. A branch with no pipeline gets a quiet **No
 pipeline** note instead, which isn't a button.
@@ -16,8 +15,7 @@ Beside the status you get the repo, the branch, the short SHA, the subject and
 author of the newest commit, how long ago the run finished and how long it ran.
 Failing jobs show as chips that open the pipeline.
 
-- A branch whose only trouble is a cancelled run reads **Cancelled**, not
-  **Failed**. A real failure beside a cancelled run is **Failed**.
+- A branch whose only trouble is a cancelled run reads **Cancelled**.
 - On GitHub, the newest commit whose workflow runs wait for someone to approve
   them reads **Waiting for approval**. The pipeline panel links to GitHub's
   approve button. See [When a run is held or doesn't
@@ -33,6 +31,10 @@ start](when-a-run-is-held-or-doesnt-start.md).
 
 See [Leaked secrets under Needs
 you](leaked-secrets-under-needs-you.md).
+
+**The dashboard estimates this.** No forge marks work
+as unreleased, so the **Unreleased** line counts the commits since the latest
+published release. That includes commits that would never make a release.
 
 Press the status pill for every job of the newest
 pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
@@ -60,12 +62,12 @@ Hover the mark for the reason. See [When a forge can't be
 reached](when-a-forge-cant-be-reached.md) and [Read the rate limit
 gauges](read-the-rate-limit-gauges.md).
 
-The page updates on its own. If the live connection drops, it reads the list
+If the live connection drops, it reads the list
 again and reconnects. After five failed attempts in a row it shows what it last
 read until you reload.
 
 ## Next
 
-[Filter the Branches page](filter-the-branches-page.md) to narrow the list. To
+[Filter the Branches page](filter-the-branches-page.md). To
 start a failed pipeline again, see [Rerun or cancel a branch
 pipeline](rerun-or-cancel-a-branch-pipeline.md).

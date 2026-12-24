@@ -13,6 +13,11 @@ matches any one of them keeps the whole stack on screen and dims the rest. On a
 wide screen the chip sits in a band under the row, and on a phone it sits under
 the title.
 
+**The dashboard estimates this.** It works stacks out from
+the base and head branch names. It doesn't read GitHub's own stacked pull
+requests, and Forgejo has none. A chain of branches you didn't mean as a stack
+still reads as one, and pull requests from forks are left out.
+
 ## Merge them in order
 
 Start at the bottom. The pull request above it keeps Merge locked and says

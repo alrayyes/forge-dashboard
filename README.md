@@ -411,6 +411,8 @@ dashboard manage webhooks](docs/let-the-dashboard-manage-webhooks.md),
   for how the dashboard reads each delivery.
 - [What works differently on each forge](docs/what-works-differently-on-each-forge.md):
   where GitHub and Forgejo differ, and what the dashboard does instead.
+- [What the dashboard estimates](docs/what-the-dashboard-estimates.md): what
+  neither forge states, and where a guess can be wrong.
 - [When a Forgejo conflict isn't confirmed](docs/when-a-forgejo-conflict-isnt-confirmed.md):
   why Forgejo can only guess at a conflict, and what settles it.
 - [Error pages](docs/error-pages.md): the app's own 404 and 500 pages and what they

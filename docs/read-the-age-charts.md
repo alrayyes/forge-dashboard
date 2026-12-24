@@ -4,11 +4,9 @@ Insights has a **Pull request age** and an **Issue age** chart. Each row counts
 the open items that have waited that long.
 
 Point at a row, or tap it, to see its share of the total, such as "9 of 39 ·
-23%". The other bars fade while you do. Move the pointer away, or tap elsewhere,
-to clear it.
+23%". The other bars fade while you do. Tap elsewhere to clear it.
 
-A range with nothing in it keeps its row and shows a muted **0**. It opens its
-label and takes focus like any other row.
+A range with nothing in it keeps its row and shows a muted **0**.
 
 With a keyboard, each chart takes one press of Tab. The arrow keys move between
 its rows, Home and End jump to the first and last, and Escape hides the label.
@@ -31,6 +29,11 @@ the end of each day as a line, with the issues that opened each day as bars goin
 up and the ones that closed as bars going down from one zero line. **Open now**
 and **Typical age** sit above it: how the open count compares with the start of
 the period, and how old half of the open issues are.
+
+**The dashboard estimates this.** No forge keeps a history of
+open issues, so the Backlog line works back from today's open count. A reopened
+issue's earlier close isn't counted, and closes older than 90 days aren't
+known.
 
 A panel above the bars always shows one day: its date and how many issues were
 open, opened and closed. It sits over that day's bar. It starts on today. Point

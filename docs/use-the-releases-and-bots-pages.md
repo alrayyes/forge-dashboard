@@ -13,6 +13,11 @@ release-please's, found by its `autorelease:` label, or by its
 label the pull request, as long as the pull request is from the same repository
 and aimed at that base.
 
+**The dashboard estimates this.** Neither forge marks a pull
+request as a release, so one that release-please didn't open or label is
+missed. The same goes for the Bots page, which goes by author and branch names.
+It misses a self-hosted bot until you add its account in Settings.
+
 Each row leads with its forge's logo and shows the version being released next
 to the title, as a button named "Release v1.2.3, open details". It opens the
 pull request's details, as the title does.

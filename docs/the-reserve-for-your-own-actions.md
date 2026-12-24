@@ -20,6 +20,10 @@ A full refresh waits when one costing as much as the dearest of the last three
 would take the budget under the reserve. A low budget of either kind holds all
 of that work, even work that only uses the other.
 
+**The dashboard estimates this.** The cost of a refresh
+is only known afterwards, so the hold goes by the last three. A dearer one can
+still dip into the reserve.
+
 A refresh that a webhook delivery asks for waits too. It isn't dropped: it runs
 30 seconds after the budget resets, once per repository however many deliveries
 arrived. Each repository also has a share of its own, a tenth of the GraphQL

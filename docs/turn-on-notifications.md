@@ -2,17 +2,16 @@
 
 Notifications tell you about things that need you while the board is closed: a
 main branch going red, a review request, a new security alert, a run waiting
-for approval. Each device has its own switch.
+for approval. Each device has a switch.
 
 ## Turn them on
 
 1. Open **Settings**, then **Notifications**.
 2. Press **Notifications on this device**. Your browser asks if the board may
    send notifications. Choose **Allow**.
-3. Press **Send a test**. A notice should arrive within a moment.
+3. Press **Send a test**.
 
-The board never asks until you press the switch. Press it again to stop. That
-device stops getting notices at once.
+The board never asks until you press the switch. Press it again to stop.
 
 ## Choose what you hear about
 
@@ -32,6 +31,10 @@ These choices count for every device. A notice names the repository and what
 happened, never the title of a commit, pull request or alert. Tap it and the
 board opens.
 
+**The dashboard estimates this.** It compares one read of
+your repositories with the next to spot a change, so one that reverts in
+between can be missed.
+
 ## On an iPhone or iPad
 
 An iPhone or iPad only sends notifications to a web app on the Home Screen.
@@ -43,7 +46,7 @@ An iPhone or iPad only sends notifications to a web app on the Home Screen.
 
 ## If the browser is blocking them
 
-If you chose **Block** once, the browser won't ask again. Allow notifications
+After **Block**, the browser won't ask again. Allow notifications
 for the board in the browser's site settings, usually from the icon left of the
 address, then press the switch. The card shows the steps for your browser.
 
@@ -64,5 +67,4 @@ address, then press the switch. The card shows the steps for your browser.
   Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch on
   again there.
-- Your system's own settings can also silence a browser. Check that
-  notifications are allowed for it.
+- Your system's own settings can also silence a browser.
