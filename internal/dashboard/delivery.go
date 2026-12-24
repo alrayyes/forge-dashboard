@@ -50,6 +50,10 @@ type RepoChange struct {
 	// MilestonesStale says the delivery changed a milestone's issue counts
 	// without stating them, so the repository's milestones are read again.
 	MilestonesStale bool
+	// ClosedPullRequest is the pull request a "closed" delivery carries, for
+	// the list of recently closed ones. Nil for any other delivery, and for one
+	// that says too little to list.
+	ClosedPullRequest *ClosedPullRequest
 }
 
 // OnlyMilestone says the change carries a milestone and names no row, so the

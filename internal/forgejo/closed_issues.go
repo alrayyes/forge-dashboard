@@ -22,19 +22,28 @@ import (
 // again.
 func (c *Client) ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]dashboard.ClosedIssue, error) {
 	c = c.withContext(ctx)
-	var out []dashboard.ClosedIssue
+
+	return readClosedOf(repos, "issues", func(owner, name string) ([]dashboard.ClosedIssue, error) {
+		return c.readClosedIssuesOf(ctx, owner, name, since)
+	})
+}
+
+// readClosedOf reads each of repos ("owner/name") in turn. what names the kind
+// of thing, for the log.
+func readClosedOf[T any](repos []string, what string, read func(owner, name string) ([]T, error)) ([]T, error) {
+	var out []T
 	for _, full := range repos {
 		owner, name, ok := strings.Cut(full, "/")
 		if !ok {
-			slog.Warn("closed issues: not an owner/name repository", "repo", full)
+			slog.Warn("closed "+what+": not an owner/name repository", "repo", full)
 
 			continue
 		}
-		issues, err := c.readClosedIssuesOf(ctx, owner, name, since)
+		items, err := read(owner, name)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, issues...)
+		out = append(out, items...)
 	}
 
 	return out, nil
@@ -43,14 +52,36 @@ func (c *Client) ReadClosedIssues(ctx context.Context, repos []string, since tim
 // readClosedIssuesOf follows every page of one repo's closed issues.
 func (c *Client) readClosedIssuesOf(ctx context.Context, owner, name string, since time.Time) ([]dashboard.ClosedIssue, error) {
 	var out []dashboard.ClosedIssue
+	err := c.eachClosed(ctx, owner, name, gitea.IssueTypeIssue, since, func(i *gitea.Issue) {
+		out = append(out, dashboard.ClosedIssue{
+			Forge:           dashboard.ForgeForgejo,
+			Repo:            owner + "/" + name,
+			Number:          int(i.Index),
+			Title:           i.Title,
+			URL:             i.HTMLURL,
+			Author:          posterLogin(i.Poster),
+			AuthorAvatarURL: posterAvatarURL(i.Poster),
+			Labels:          toLabels(i.Labels),
+			CreatedAt:       i.Created,
+			ClosedAt:        *i.Closed,
+			CloseReason:     dashboard.CloseUnknown,
+		})
+	})
+
+	return out, err
+}
+
+// eachClosed follows every page of one repo's closed issues, or pull requests,
+// calling keep once for each that has a close time.
+func (c *Client) eachClosed(ctx context.Context, owner, name string, kind gitea.IssueType, since time.Time, keep func(*gitea.Issue)) error {
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
-	opt := gitea.ListIssueOption{State: gitea.StateClosed, Type: gitea.IssueTypeIssue, Since: since, PageSize: pageLimit}
+	opt := gitea.ListIssueOption{State: gitea.StateClosed, Type: kind, Since: since, PageSize: pageLimit}
 	seen := map[int64]struct{}{}
 	for {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.sdk.ListRepoIssues(owner, name, opt)
 		if err != nil {
-			return nil, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+			return c.forgejoError(ctx, http.MethodGet, path, resp, err)
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, i := range batch {
@@ -58,22 +89,10 @@ func (c *Client) readClosedIssuesOf(ctx context.Context, owner, name string, sin
 				continue
 			}
 			seen[i.Index] = struct{}{}
-			out = append(out, dashboard.ClosedIssue{
-				Forge:           dashboard.ForgeForgejo,
-				Repo:            owner + "/" + name,
-				Number:          int(i.Index),
-				Title:           i.Title,
-				URL:             i.HTMLURL,
-				Author:          posterLogin(i.Poster),
-				AuthorAvatarURL: posterAvatarURL(i.Poster),
-				Labels:          toLabels(i.Labels),
-				CreatedAt:       i.Created,
-				ClosedAt:        *i.Closed,
-				CloseReason:     dashboard.CloseUnknown,
-			})
+			keep(i)
 		}
 		if resp.NextPage == 0 {
-			return out, nil
+			return nil
 		}
 		opt.Page = resp.NextPage
 	}

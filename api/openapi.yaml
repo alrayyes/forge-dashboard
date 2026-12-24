@@ -4449,6 +4449,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/pull-requests/closed:
+    get:
+      operationId: listClosedPullRequests
+      x-mcp-excluded: "Not offered to MCP clients yet: the Insights page is its only reader."
+      summary: List the pull requests closed in the last 90 days
+      description: |
+        Every pull request the dashboard has read that was merged or closed
+        within `windowDays` days, from every connected forge, newest close
+        first. Bot and release pull requests are included. Each item keeps its
+        own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+        the time to merge, or count merges on a given day, without another
+        request.
+
+        The list is kept by the server. It grows from `closed` webhook
+        deliveries, and by reading only what changed since the last read, so
+        this request never reads a forge. One that is open again is gone from
+        the list until it closes once more. Anything that closed more than
+        `windowDays` days ago is dropped. A repository ignored for pull
+        requests, or no longer listed by the dashboard, is left out.
+
+        `filling` is true while a forge's first read of the window is still
+        running, so a list that looks short is not mistaken for a quiet period.
+
+        The list can be long, so the reply carries an `ETag`. Send it back as
+        `If-None-Match` and an unchanged list answers 304 with no body.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the list already held.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The closed pull requests kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedPullRequests"
+        "304":
+          description: The list is the one `If-None-Match` names.
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/references/states:
     post:
       operationId: getReferenceStates
@@ -11439,6 +11493,75 @@ components:
         "unknown" covers both a forge that hasn't determined this yet and
         this service being unable to determine it.
 
+    ClosedPullRequests:
+      type: object
+      required: [windowDays, filling, items]
+      properties:
+        windowDays:
+          type: integer
+          description: How many days back closed pull requests are kept.
+          examples: [90]
+        filling:
+          type: boolean
+          description: |
+            True while a forge's first read of the window has not finished, so
+            `items` may be missing pull requests that closed inside it.
+        items:
+          type: array
+          description: Newest close first.
+          items:
+            $ref: "#/components/schemas/ClosedPullRequest"
+    ClosedPullRequest:
+      type: object
+      required:
+        [
+          forge,
+          repo,
+          number,
+          title,
+          url,
+          author,
+          authorAvatarUrl,
+          labels,
+          createdAt,
+          closedAt,
+          mergedAt,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: The repository as "owner/name".
+        number:
+          type: integer
+        title:
+          type: string
+          description: Untrusted text from the forge.
+        url:
+          type: string
+        author:
+          type: string
+        authorAvatarUrl:
+          type: string
+          description: Empty where the forge supplies none.
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          description: |
+            When the pull request closed. For one reopened and closed again,
+            its latest close.
+        mergedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When it merged. Null for one closed without merging.
     ClosedIssues:
       type: object
       required: [windowDays, filling, items]

@@ -407,6 +407,10 @@ hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
 
+A `closed` delivery also adds the pull request to the list of those closed in
+the last 90 days, and a `reopened` one takes it off. One that doesn't say
+enough to list it is left to the next poll.
+
 An issue that a delivery closes or reopens is treated the same way, and so is
 one GitHub reports deleted or transferred, which Forgejo has no delivery for:
 the next complete read of its repository should no longer list it, or

@@ -169,14 +169,14 @@ reachable.
   memory outside the Go heap, such as the page cache or SQLite's own.
 
 `owners` lists the large in-memory stores, the biggest first, with `entries` and
-`bytes`, and `ownersBytes` is their sum. Job logs and images are counted
-exactly (`approximate: false`). The others (the snapshot, which is measured
-by encoding it as JSON, the check and webhook caches, the closed-issue ledger,
-the API counters, the event buffer and open check streams) are estimates from a
-size per entry, so read them to rank the stores, not to the byte. If
-`ownersBytes` is far below `heapLiveBytes`, the difference is in a store this
-list doesn't cover yet: the vulnerability-record client and the advisory
-caches of the forge clients.
+`bytes`, and `ownersBytes` is their sum. Job logs and images are counted exactly
+(`approximate: false`). The others (the snapshot, which is measured by encoding
+it as JSON, the check and webhook caches, the closed-issue and closed pull
+request ledgers, the API counters, the event buffer and open check streams) are
+estimates from a size per entry, so read them to rank the stores, not to the
+byte. If `ownersBytes` is far below `heapLiveBytes`, the difference is in a
+store this list doesn't cover yet: the vulnerability-record client and the
+advisory caches of the forge clients.
 
 `diskCaches` lists the caches kept on disk, which are not memory and are not in
 `ownersBytes`. The thumbnail cache (below) reports `enabled`, `entries`,
