@@ -564,3 +564,45 @@ test("a result row's Forge badge draws the forge's mark (#8510)", async () => {
   expect(cell.querySelector('.forge-badge svg.forge-mark')).not.toBeNull();
   expect(cell.textContent?.trim()).toBe('GitHub');
 });
+
+// What a repo name search matched is marked (#8470).
+test('a search marks every occurrence in each listed name, and keeps focus', async () => {
+  await open(1280, [repo('owl-owl'), repo('owl'), repo('cat')]);
+  const marked = () =>
+    [...document.querySelectorAll('#repositories-rows mark')].map(
+      (m) => m.textContent,
+    );
+
+  await searchbox().fill('OWL');
+
+  await expect.poll(marked).toEqual(['owl', 'owl', 'owl']);
+  await expect.element(searchbox()).toHaveFocus();
+  await expect
+    .element(page.getByRole('link', { name: 'owner/owl', exact: true }))
+    .toBeVisible();
+  expect(await clean()).toEqual([]);
+  await expect
+    .poll(() => document.querySelector('#repositories-rows mark[data-flash]'))
+    .not.toBeNull();
+  await searchbox().fill('');
+  await expect.poll(marked).toEqual([]);
+});
+
+test('a phone shows a name whole when the match is past its cut', async () => {
+  const long = `${'a-long-repository-name-'.repeat(4)}needle`;
+  await open(320, [repo(long), ...four()]);
+
+  await searchbox().fill('needle');
+
+  await expect
+    .poll(() => {
+      const mark = document.querySelector('#repositories-rows mark');
+      const name = mark?.closest('.repo-line-name');
+      if (!mark || !name) return false;
+      return (
+        mark.getBoundingClientRect().right <=
+        name.getBoundingClientRect().right + 1
+      );
+    })
+    .toBe(true);
+});

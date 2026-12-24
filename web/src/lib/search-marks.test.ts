@@ -1,5 +1,17 @@
 import { expect, test } from 'bun:test';
-import { markSegments, numberMarks, textMarks } from './search-marks.js';
+import {
+  markSegments,
+  numberMarks,
+  sliceMarks,
+  textMarks,
+} from './search-marks.js';
+
+test('marks are cut to one part of a text, counted from its start', () => {
+  const ranges = textMarks('fix (#404) here', '404) he');
+  expect(sliceMarks(ranges, 0, 5)).toEqual([]);
+  expect(sliceMarks(ranges, 5, 9)).toEqual([[1, 4]]);
+  expect(sliceMarks(ranges, 9, 15)).toEqual([[0, 4]]);
+});
 
 test('every occurrence is marked, whatever its case', () => {
   expect(textMarks('Merge the merge queue', 'merge')).toEqual([

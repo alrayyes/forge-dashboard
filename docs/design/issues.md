@@ -313,13 +313,21 @@ repository again. So does closing, deleting or transferring any issue, while
 that repository holds a blocked issue, since the closed one may have been its
 blocker. A blocker in another repository can close without the chip moving until
 the next full refresh. Pressing the chip opens the issue's dialog at its
-"Blocked by" section (see below). Forgejo's
-dependencies are not read yet, so its issues show no chip.
+"Blocked by" section (see below).
+
+Forgejo's issue list doesn't carry dependencies, so each open issue needs a read
+of its own. An issue with none is read again only once it changes. An issue
+with any is read at every refresh, since closing a blocker doesn't change the
+issue it blocked. One listing reads at most 50 new or changed issues per
+repository, so a large one fills in over the next refreshes. Forgejo sends no
+webhook for a dependency. A blocker the token may not see is left out, since
+Forgejo doesn't say whether it is still open. A repository with dependencies
+turned off shows no chip.
 
 ## Sub-issues and blockers in the dialog
 
-A GitHub issue's dialog lists its blockers above the description under
-"Blocked by", and its sub-issues after the description under "Sub-issues". A
+An issue's dialog lists its blockers above the description under "Blocked by",
+and a GitHub issue's sub-issues after the description under "Sub-issues". A
 blocker is named by number, in full from another repository, with its title.
 Sub-issues show "3 of 7 done", a bar, and the open ones as rows. A blocked
 sub-issue names its blocker on a second line. Finished sub-issues sit
@@ -329,10 +337,11 @@ does. Only open blockers are listed, as on the chip.
 
 The lists come with the one read the dialog already makes when it opens
 (`GET /api/v1/issues/details`): the first 50 of each, with the total in
-`subIssueProgress`. They cost no extra request. A copy the server kept without
-a live read carries no lists, so they show once the live read answers.
-Forgejo's issues carry neither list yet. A row's state is drawn as open or
-done only: GitHub's in-progress state has no glyph.
+`subIssueProgress`. They cost no extra request on GitHub. On Forgejo the
+blockers are read from the issue's dependency list when the dialog opens. A copy
+the server kept without a live read carries no lists, so they show once the live
+read answers. Forgejo has no sub-issues. A row's state is drawn as open or done
+only: GitHub's in-progress state has no glyph.
 
 ## Milestone
 

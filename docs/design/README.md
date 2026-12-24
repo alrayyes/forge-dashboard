@@ -301,8 +301,7 @@ don't change.
 ## What a search matched
 
 A search marks what made each row match, so the reader can see why the row is
-there. It holds for every search box; Pull requests, Bots and Releases have it
-so far.
+there. It holds for every search box.
 
 - Each match sits in a `<mark>`: `--warning-bg` behind, `--ink` text and a 2px
   `--warning` underline. No weight change, so marking moves nothing.
@@ -314,8 +313,11 @@ so far.
   text colour never moves, and a live update doesn't flash again. Under
   `prefers-reduced-motion: reduce` there is no flash. Forced colours use `Mark`
   and `MarkText`.
-- A match is never hidden. A title whose matches all sit past the cut shows
-  whole, and a linked issue behind "+N" moves in among the shown ones.
+- A match is never hidden. A title, branch or author name whose matches all sit
+  past the cut shows whole, and so does a repository name a phone cuts short. A
+  linked issue behind "+N", or a failed job behind "+N more", moves in among the
+  shown ones. A Help result's snippet adds a short piece for a search word its
+  first one misses.
 - On a filled milestone chip the mark sits above the fill.
 - The marks stay until the search is cleared. Focus stays in the box, and the
   result count is the only announcement.

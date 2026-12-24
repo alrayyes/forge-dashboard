@@ -24,7 +24,7 @@ pick never narrows its own counts.
   least two authors.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-Every **Status**, **Alerts**, **Release** and **Package** pill is drawn.
+Every **Status**, **Alerts**, **Release** and **Package** pill shows.
 One with no rows is dimmed, and its tooltip and a screen reader say why. You can
 still press it, and your pick is never dimmed. A **Forge** pill is offered only
 when a row would show under it, or while picked.
@@ -32,12 +32,13 @@ when a row would show under it, or while picked.
 ## Search
 
 **Search repos, commit messages, authors, jobs** matches the repo, branch,
-commit, author and failing job names. Press **/** to jump to it. Once the box has
-text, **Clear search** appears inside it. Escape does the same, and the cursor
-stays in the box. It empties only the search and leaves the other filters alone.
+commit, author and failing job names, and marks each match, even one behind
+**+N more**. Press **/** to jump to it. Once the box has text, **Clear search**
+appears inside it. Escape does the same, and the cursor stays in the box. Other
+filters stay set.
 
-Your filters are kept in the browser and on the server, so they're still set
-after a reload and in another browser. **Clear filters** puts everything back,
+Your filters are kept in the browser and on the server, so they survive
+a reload and follow you to another browser. **Clear filters** puts everything back,
 sort excluded. It's disabled while nothing is set.
 
 ## On a phone
