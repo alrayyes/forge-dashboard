@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -285,7 +284,7 @@ func handleServerEvents(deps Deps) http.HandlerFunc {
 		}
 		res, err := readServerEvents(r.Context(), deps, q)
 		if err != nil {
-			slog.ErrorContext(r.Context(), "server events: read failed", "error", err)
+			logRequestFailure(r.Context(), "server events: read failed", err)
 			serverError(w, r, err, "couldn't read the server events")
 
 			return

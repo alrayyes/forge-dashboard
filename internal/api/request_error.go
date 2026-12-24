@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 
+	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/logmask"
 )
 
@@ -39,6 +41,24 @@ func noteRequestError(ctx context.Context, err error) {
 func serverError(w http.ResponseWriter, r *http.Request, err error, message string) {
 	noteRequestError(r.Context(), err)
 	writeJSON(w, http.StatusInternalServerError, errorBody(message))
+}
+
+// clientGone reports whether the client cancelled the request that err ended:
+// err is context.Canceled and the request's own context is cancelled too.
+// DeadlineExceeded, a cancel the store made itself and any other error are
+// failures (#8424).
+func clientGone(ctx context.Context, err error) bool { return auth.ClientGone(ctx, err) }
+
+// logRequestFailure logs a handler's failure at error, or at debug when the
+// client cancelled the request: the failure then is the visitor leaving.
+func logRequestFailure(ctx context.Context, msg string, err error, attrs ...any) {
+	attrs = append(attrs, "error", err)
+	if clientGone(ctx, err) {
+		slog.DebugContext(ctx, msg+": the client went away", attrs...)
+
+		return
+	}
+	slog.ErrorContext(ctx, msg, attrs...)
 }
 
 // panicError is what a recovered panic is kept as, with the stack it came from.
