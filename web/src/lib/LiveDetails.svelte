@@ -5,6 +5,7 @@
   // sheet on a phone and a centred modal on desktop. It is a native modal <dialog>, so the browser traps focus, closes on Escape and the
   // close button, and focus goes back to the control that opened it.
   import { chartHover } from "#lib/chart-hover.js";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -111,7 +112,9 @@
         aria-labelledby="live-details-forge-{uid}-{i}"
       >
         <div class="live-details-forge-head">
-          <h3 id="live-details-forge-{uid}-{i}">{forgeLabelOf(row.forge)}</h3>
+          <h3 id="live-details-forge-{uid}-{i}">
+            <ForgeMark forge={row.forge} />{forgeLabelOf(row.forge)}
+          </h3>
           <span class="live-details-pill live-details-pill-{row.pill.tone}">
             <svg
               width="14"

@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { dialogAxe } from './dialog-axe';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 import LiveDetails from './LiveDetails.svelte';
 
 // The Live status gauges hover, focus and tap like the Insights rate limit
@@ -209,4 +210,19 @@ test('a forge with no limit reads "No limit." with no bar; one that sent none re
   expect(section('github').querySelector('.rate-limit-note')?.textContent).toBe(
     'Not reported.',
   );
+});
+
+test("each forge's heading leads with its mark (#8510)", async () => {
+  teachShippedForges();
+  await openDetails();
+  const headings = all('dialog .live-details-forge h3');
+  expect(headings.map((h) => h.textContent?.trim())).toEqual([
+    'Forgejo',
+    'GitHub',
+  ]);
+  for (const heading of headings) {
+    expect(
+      heading.querySelector('svg.forge-mark')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  }
 });

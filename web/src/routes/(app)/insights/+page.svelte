@@ -16,6 +16,7 @@
   } from "#lib/first-refresh.js";
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
   import {
     ClearFiltersButton,
@@ -1371,7 +1372,9 @@
       {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
         {@const label = forgeLabelOf(f.forge)}
         <div class="rate-limit-row" data-forge={f.forge}>
-          <h3 class="rate-limit-forge-name">{label}</h3>
+          <h3 class="rate-limit-forge-name">
+            <ForgeMark forge={f.forge} />{label}
+          </h3>
           <div class="rate-limit-budgets">
             {#each BUDGET_NAMES as name (name)}
               <RateLimitGauge
