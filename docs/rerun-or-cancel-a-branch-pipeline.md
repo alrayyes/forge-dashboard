@@ -14,7 +14,9 @@ replaced.
 The call returns once the forge has queued the jobs. The button then reads
 **Rerun queued** until the row's CI changes or ten minutes pass. The page reads
 the branch's checks again after a few seconds, and once more later, so the pill
-follows the new attempt.
+follows the new attempt. The row says **Rerun queued** beside the repository name
+for as long, even after you close the panel, and drops it when the row's commit,
+run or status changes.
 
 On Forgejo, jobs that need a failed job restart with it, and a job still going
 is cancelled first. Forgejo's rerun also marks all the run's artifacts for

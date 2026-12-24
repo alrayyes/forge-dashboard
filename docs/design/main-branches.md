@@ -788,7 +788,10 @@ the panel offers the button. The click answers with an error when the cut list
 belongs to a run whose jobs the rerun has to read. It has the same permission
 needs and the same reasons on a refusal as the pull request button (see
 [Fix a missing token permission](../fix-a-missing-token-permission.md)). The
-button reads "Rerun queued" until the row's CI changes or ten minutes pass.
+button reads "Rerun queued" until the row's CI changes or ten minutes
+pass. The row draws a neutral "Rerun queued" chip beside the repository name
+for the same hold, read from the row's commit, run and status, so it shows with
+the panel shut.
 When the row's forge
 can't be reached, or its REST rate limit is spent, the panel draws no button
 and says why in the pull request board's words. The button returns when the

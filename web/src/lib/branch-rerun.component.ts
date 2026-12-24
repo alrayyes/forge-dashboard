@@ -125,6 +125,57 @@ test('a refused rerun reads nothing again', async () => {
   }
 });
 
+// A branch row says a rerun is queued (#8423), as a pull request row does: the
+// same hold, read for the row, so it needs no open dialog.
+test('a queued rerun is held for the row until the row changes', async () => {
+  stubFetch();
+  let row = 'failed|1';
+  const changed = vi.fn();
+  const rerun = createBranchRerun({
+    rowSignature: () => row,
+    onChange: changed,
+  });
+  const control = document.body.appendChild(rerun.control(TARGET, () => 'a'));
+  expect(rerun.queued(TARGET)).toBe(false);
+
+  parts(control).button.click();
+  await expect.poll(() => rerun.queued(TARGET)).toBe(true);
+  expect(changed).toHaveBeenCalled();
+
+  // The dialog closing does not end it.
+  control.remove();
+  expect(rerun.queued(TARGET)).toBe(true);
+  expect(rerun.queued({ forge: 'github', fullName: 'acme/other' })).toBe(false);
+
+  row = 'running|1';
+  expect(rerun.queued(TARGET)).toBe(false);
+});
+
+test('the row hold ends after ten minutes and tells the page', async () => {
+  vi.useFakeTimers();
+  try {
+    stubFetch();
+    const changed = vi.fn();
+    const rerun = createBranchRerun({
+      rowSignature: () => 'failed|1',
+      onChange: changed,
+    });
+    const control = document.body.appendChild(rerun.control(TARGET, () => 'a'));
+    parts(control).button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    control.remove();
+    expect(rerun.queued(TARGET)).toBe(true);
+    changed.mockClear();
+
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 2);
+
+    expect(rerun.queued(TARGET)).toBe(false);
+    expect(changed).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('the branch subject names the branch and its repository', () => {
   expect(branchSubject(TARGET)).toEqual({
     kind: 'main_branch',

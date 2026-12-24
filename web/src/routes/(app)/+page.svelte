@@ -283,7 +283,23 @@
   const rerun = createBranchRerun({
     // The forge sends no event for the new attempt, so read the list again, twice.
     onQueued: (t) => void checkFeed.refresh(branchSubject(t)),
+    // The row's own cue (#8423) holds while its commit, run and status do.
+    rowSignature: (t) => {
+      const row = data?.branches.find(
+        (x) => x.forge === t.forge && x.fullName === t.fullName,
+      );
+      return row
+        ? [row.commit?.sha ?? "", row.runUrl ?? "", row.status].join("|")
+        : "";
+    },
+    onChange: () => rerunTick++,
   });
+  // Bumped when a queued rerun starts or ends, so the rows read it again.
+  let rerunTick = $state(0);
+  const rerunQueued = (b: MainBranch) => {
+    void rerunTick;
+    return rerun.queued(b);
+  };
   const REDRAW_NOTE =
     "The rerun control could not be updated, so it may be out of date. Reload the page if it looks wrong.";
   // The same note inside the open dialog, where a screen reader user is; the
@@ -2148,6 +2164,12 @@
                           for {b.fullName}
                         </span>
                       </a>
+                    </span>{/if}
+                  {#if rerunQueued(b)}<span
+                      class="mb-chip mb-rerun-queued"
+                      data-testid="rerun-queued-chip"
+                    >
+                      Rerun queued
                     </span>{/if}
                   {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
                     <InfoButton label="About stale {b.fullName}">

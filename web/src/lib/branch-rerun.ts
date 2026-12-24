@@ -28,7 +28,13 @@ const HOLD_MS = 10 * 60 * 1000;
 
 type State =
   | { phase: 'requesting' }
-  | { phase: 'queued'; queuedAt: number; signature: string }
+  | {
+      phase: 'queued';
+      queuedAt: number;
+      signature: string;
+      // What the branch's row showed then, for the row's own read (#8423).
+      rowSignature: string;
+    }
   | {
       phase: 'failed';
       message: string;
@@ -154,6 +160,11 @@ export const branchSubject = (t: RerunTarget) => ({
 export type BranchRerunOptions = {
   // Reads the branch's checks again, twice, after a rerun was accepted. No webhook says the forge started the new attempt.
   onQueued?: (target: RerunTarget) => void;
+  // What the branch's row shows of its CI: its commit, run and status. A
+  // queued rerun is held for the row only while this stays the same.
+  rowSignature?: (target: RerunTarget) => string;
+  // Something a row reads (queued) changed, so the page draws it again.
+  onChange?: () => void;
 };
 
 export function createBranchRerun(options: BranchRerunOptions = {}) {
@@ -185,7 +196,24 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
     );
   };
 
+  // A queued rerun as the branch's row reads it, with no dialog open: held
+  // until the row's CI moves on or the hold runs out. A pure read.
+  const queued = (t: RerunTarget) => {
+    const s = states.get(keyOf(t));
+    return (
+      s?.phase === 'queued' &&
+      s.rowSignature === (options.rowSignature?.(t) ?? '') &&
+      Date.now() - s.queuedAt <= HOLD_MS
+    );
+  };
+
   // Redraws every control on screen for key, and forgets the ones that left it.
+  // The row reads the same state, so the page hears of the change too.
+  function changed(key: string) {
+    syncAll(key);
+    options.onChange?.();
+  }
+
   function syncAll(key: string) {
     const live = views.get(key);
     if (!live) return;
@@ -195,9 +223,6 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
     }
     if (live.size === 0) {
       views.delete(key);
-      // No control is left to redraw, so the hold's timer has nothing to do.
-      clearTimeout(releases.get(key));
-      releases.delete(key);
       clearTimeout(unlocks.get(key)?.timer);
       unlocks.delete(key);
     }
@@ -298,14 +323,16 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
       // A snapshot may have locked the forge since the last draw.
       if (lock()) return sync();
       const sig = signature();
+      const rowSignature = options.rowSignature?.(t) ?? '';
       states.set(key, { phase: 'requesting' });
-      syncAll(key);
+      changed(key);
       post(t)
         .then(() => {
           states.set(key, {
             phase: 'queued',
             queuedAt: Date.now(),
             signature: sig,
+            rowSignature,
           });
           for (const timer of rereads.get(key) ?? []) clearTimeout(timer);
           rereads.set(
@@ -318,7 +345,7 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
           releases.set(
             key,
             // One past the hold, which `held` still counts as held at HOLD_MS.
-            setTimeout(() => syncAll(key), HOLD_MS + 1),
+            setTimeout(() => changed(key), HOLD_MS + 1),
           );
         })
         .catch((err: ActionRequestError) => {
@@ -334,7 +361,7 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
             }),
           });
         })
-        .finally(() => syncAll(key));
+        .finally(() => changed(key));
     });
 
     sync();
@@ -344,5 +371,5 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
   // Draws the controls for t again, when something outside them changed.
   const redraw = (t: RerunTarget) => syncAll(keyOf(t));
 
-  return { control, redraw };
+  return { control, redraw, queued };
 }
