@@ -172,11 +172,11 @@ func (l *switchableLister) enable(key string) {
 	l.enabled = map[string]struct{}{key: {}}
 }
 
-func (l *switchableLister) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
+func (l *switchableLister) AutoUpdateBranchSetting(context.Context) (dashboard.RepoSetting, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	return l.enabled, nil
+	return dashboard.OwnOn(l.enabled), nil
 }
 
 func (l *switchableLister) PullRequestAutoUpdates(context.Context) (map[string]bool, error) {

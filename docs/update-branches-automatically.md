@@ -18,7 +18,12 @@ the repository's setting: it is updated only if you switched it on yourself.
 Switch on **Rebase bots** beside Auto-update to rebase only bot pull
 requests. A behind Dependabot or Renovate pull request then gets its own
 rebase, the same one its button sends, never a generic update. Human, draft and
-release-please pull requests are left alone. It is off by default.
+release-please pull requests are left alone.
+
+## Set it for every repository
+
+Each switch also has a default that a repository follows until you choose
+otherwise: [Defaults for every repository](defaults-for-every-repository.md).
 
 ## Choose for one pull request
 

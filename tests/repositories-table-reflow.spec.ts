@@ -20,6 +20,8 @@ const repo = (forge: string, name: string) => ({
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
 });
 
 async function open(page: Page, width: number, scheme: 'light' | 'dark') {

@@ -101,6 +101,8 @@ async function open(
                 ignoredIssues: false,
                 autoUpdateBranch: false,
                 rebaseBots: false,
+                autoUpdateBranchOwn: false,
+                rebaseBotsOwn: false,
               }))
             : [],
           hiddenDrafts: 0,

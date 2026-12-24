@@ -25,6 +25,8 @@ const repo = (
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
   ...extra,
 });
 

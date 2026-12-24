@@ -30,6 +30,8 @@ var choiceTables = []string{
 	"ignored_repos",
 	"auto_update_branch_repos",
 	"rebase_bots_repos",
+	"auto_update_branch_off_repos",
+	"rebase_bots_off_repos",
 	"pull_request_auto_update",
 	"hidden_pull_requests",
 	"webhook_deliveries",

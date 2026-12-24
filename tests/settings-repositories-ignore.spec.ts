@@ -19,6 +19,8 @@ const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
   ...extra,
 });
 

@@ -81,8 +81,8 @@ func TestService_QueuedActions_AreScopedToTheInstanceTheSourcesTalkTo(t *testing
 // aggregator the service starts calls them from its own goroutine.
 type emptyLister struct{}
 
-func (emptyLister) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
-	return nil, nil
+func (emptyLister) AutoUpdateBranchSetting(context.Context) (dashboard.RepoSetting, error) {
+	return dashboard.RepoSetting{}, nil
 }
 
 func (emptyLister) PullRequestAutoUpdates(context.Context) (map[string]bool, error) { return nil, nil }

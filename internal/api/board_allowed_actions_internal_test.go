@@ -38,9 +38,9 @@ func TestBoardAllowedActions_ForgeThatCantBeAsked(t *testing.T) {
 			board boardSettings
 			pr    dashboard.PullRequest
 		}{
-			"auto-update on":             {boardSettings{autoUpdateBranch: repoAuto}, regular},
+			"auto-update on":             {boardSettings{autoUpdateBranch: dashboard.OwnOn(repoAuto)}, regular},
 			"release, no auto-update":    {boardSettings{}, release},
-			"release, auto-update":       {boardSettings{autoUpdateBranch: repoAuto}, release},
+			"release, auto-update":       {boardSettings{autoUpdateBranch: dashboard.OwnOn(repoAuto)}, release},
 			"auto-update chosen for one": {boardSettings{autoUpdateChoices: map[string]bool{settings.AutoMergeKey("github", "o/r", 1): true}}, regular},
 		}
 		for caseName, tc := range cases {

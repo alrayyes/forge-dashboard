@@ -15,15 +15,29 @@ const withShipped = (rows: unknown[]) =>
   rows.map((r) => ({ shippedIn: [] as unknown[], ...(r as Row) }));
 
 // `openIssueCount` is every issue except the housekeeping ones, which is what
-// the server counts. An issue that states no `milestone` is in none.
+// the server counts. An issue that states no `milestone` is in none. Both
+// automation defaults are off, and a repo follows them, unless a spec states
+// otherwise.
 export const dashboardBody = <
-  T extends { issues?: unknown[]; pullRequests?: unknown[] },
+  T extends {
+    issues?: unknown[];
+    pullRequests?: unknown[];
+    repos?: unknown;
+  },
 >(
   over: T,
 ) => ({
   openIssueCount: ((over.issues ?? []) as Row[]).filter((i) => !i.housekeeping)
     .length,
+  repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
   ...over,
+  ...(Array.isArray(over.repos) && {
+    repos: over.repos.map((r) => ({
+      autoUpdateBranchOwn: false,
+      rebaseBotsOwn: false,
+      ...(r as Row),
+    })) as T['repos'],
+  }),
   ...(over.issues && {
     issues: over.issues.map((i) => ({
       milestone: null,
