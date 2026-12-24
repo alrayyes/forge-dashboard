@@ -55,8 +55,14 @@ const installDocument = () => {
     },
   };
 };
-const { TOUCH_TIP_MS, cssTouchTip, resetTouchTips, tipTimer, touchTip } =
-  await import('./touch-tip');
+const {
+  TOUCH_TIP_MS,
+  cssTouchTip,
+  keepTipThroughScroll,
+  resetTouchTips,
+  tipTimer,
+  touchTip,
+} = await import('./touch-tip');
 
 class FakeClock {
   now = 0;
@@ -211,6 +217,36 @@ describe('touchTip', () => {
     host.fire('pointerover');
     docFire('scroll', {});
     expect(calls).toEqual(['show', 'hide']);
+  });
+
+  // The page scrolls itself to keep a pressed control still (#8554). Nothing
+  // moved under the finger, so the tip stays until the host does move.
+  test('a scroll that held the host still does not hide it', () => {
+    const { host, calls } = mount();
+    let top = 100;
+    Object.assign(host, {
+      getBoundingClientRect: () => ({ top, left: 10 }),
+    });
+    host.fire('pointerup');
+    keepTipThroughScroll();
+    docFire('scroll', {});
+    expect(calls).toEqual(['show']);
+    top = 60;
+    docFire('scroll', {});
+    expect(calls).toEqual(['show', 'hide']);
+  });
+
+  test('the next tip closes on any scroll again', () => {
+    const { host, calls } = mount();
+    Object.assign(host, {
+      getBoundingClientRect: () => ({ top: 100, left: 10 }),
+    });
+    host.fire('pointerup');
+    keepTipThroughScroll();
+    docFire('pointerdown', { target: {} });
+    host.fire('pointerup');
+    docFire('scroll', {});
+    expect(calls).toEqual(['show', 'hide', 'show', 'hide']);
   });
 
   test('Escape hides it and is consumed, other keys are not', () => {
