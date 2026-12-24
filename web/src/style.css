@@ -339,8 +339,12 @@ header,
 @view-transition {
   navigation: auto;
 }
+/* The view-transition name makes the header a stacking context, so it needs a
+   place above the page for the account panel to draw over it (#8450). */
 .wrap > header {
   view-transition-name: app-header;
+  position: relative;
+  z-index: 20;
 }
 .bottom-nav {
   view-transition-name: app-tab-bar;
@@ -4615,11 +4619,11 @@ footer a.mono:focus-visible {
 /* The phone bar (#6170) takes over from the header's own icons at the width
    the rest of the phone layout does: 760px, not the 420px it used to start at.
    display: none/block, not visibility/opacity, so the inactive surface's links
-   drop out of tab order too. The header's Sign out goes with them: it is the
-   last row of the More sheet. */
+   drop out of tab order too. The header's account button goes with them: the
+   More sheet has the account row first and Sign out last. */
 @media (width <= 760px) {
   .app-nav,
-  #logout-button {
+  .account-menu {
     display: none;
   }
   .bottom-nav {
@@ -4810,6 +4814,16 @@ button.bottom-nav-link {
 }
 .more-signout {
   color: var(--critical);
+}
+.more-account-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.more-account-note {
+  font-size: 0.75rem;
+  color: var(--ink-2);
 }
 .more-row:focus-visible {
   outline: 2px solid var(--accent);

@@ -22,6 +22,12 @@ such as "laptop" or "YubiKey", with 1 to 64 characters. **Rename** and
 **Remove** sit beside each name. A passkey that never had a name shows the date
 it was added.
 
+## Your account and signing out
+
+The round button in the header says who's signed in, and holds **Account**,
+where your passkeys are, and **Sign out**. On a phone, **More** has the account
+row first and **Sign out** last.
+
 ## A security key that sign-in can't use
 
 A key registered back when sign-in asked for a username, such as a YubiKey, may

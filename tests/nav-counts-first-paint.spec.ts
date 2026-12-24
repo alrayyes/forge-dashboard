@@ -264,7 +264,8 @@ test('signing out forgets the kept numbers', async ({ page }) => {
   await page.route(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/, () => {});
   await page.goto('/settings.html');
   await expect(pullsLink(page)).toContainText('7');
-  await page.locator('#logout-button').click();
+  await page.click('#account-button');
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await page.waitForURL(/\/login\.html/);
   expect(await storedHint(page)).toBeNull();
 });

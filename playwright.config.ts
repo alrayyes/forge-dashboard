@@ -408,6 +408,7 @@ const singleUserSpecs = [
   'tracked-links-in-dialogs.spec.ts',
   'tracked-links-in-popups.spec.ts',
   'tracked-links-in-related-band.spec.ts',
+  '**/account-menu.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
