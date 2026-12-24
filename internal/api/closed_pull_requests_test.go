@@ -40,7 +40,7 @@ func ledgeredPull(repo string, number int) dashboard.ClosedPullRequest {
 	}
 }
 
-func closedRepos(t *testing.T, body []byte) []string {
+func closedPullRequestRepos(t *testing.T, body []byte) []string {
 	t.Helper()
 
 	var reply struct {
@@ -104,7 +104,7 @@ func TestClosedPullRequests_WhatTheOpenListHidesIsHiddenHereToo(t *testing.T) {
 	require.Eventually(t, func() bool {
 		_, got := record(t, http.MethodGet, srv+closedPullsPath, cookie)
 
-		return len(closedRepos(t, got.body)) == 2
+		return len(closedPullRequestRepos(t, got.body)) == 2
 	}, pollBudget, 10*time.Millisecond, "a repository no longer listed should drop out")
 
 	req, err := http.NewRequest(http.MethodPost, srv+"/api/v1/repos/ignore",
@@ -118,7 +118,7 @@ func TestClosedPullRequests_WhatTheOpenListHidesIsHiddenHereToo(t *testing.T) {
 
 	_, got := record(t, http.MethodGet, srv+closedPullsPath, cookie)
 
-	assert.Equal(t, []string{"alrayyes/a"}, closedRepos(t, got.body))
+	assert.Equal(t, []string{"alrayyes/a"}, closedPullRequestRepos(t, got.body))
 }
 
 func TestClosedPullRequests_AnUnchangedListIsNotSentAgain(t *testing.T) {
@@ -179,7 +179,7 @@ func TestGitHubWebhook_AClosedDelivery_IsListedAsClosedUntilItReopens(t *testing
 	listed := func() bool {
 		_, got := record(t, http.MethodGet, srv+closedPullsPath, cookie)
 
-		return len(closedRepos(t, got.body)) == 1
+		return len(closedPullRequestRepos(t, got.body)) == 1
 	}
 
 	fake.merge(0)
