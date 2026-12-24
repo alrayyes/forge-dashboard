@@ -29,6 +29,11 @@ func TestGitHubApp_Put_AFailedWebhookSaysWhyWithoutTheCauseOrTheKey(t *testing.T
 		{"GitHub is down", http.StatusBadGateway, "unavailable", "5xx"},
 		{"GitHub is not reached", 0, "network", "none"},
 		{"GitHub answers something else", http.StatusUnprocessableEntity, "other", "4xx"},
+		{"lowest client error", http.StatusBadRequest, "other", "4xx"},
+		{"highest client error", 499, "other", "4xx"},
+		{"highest server error", 599, "unavailable", "5xx"},
+		{"a redirect", http.StatusFound, "other", "none"},
+		{"just under the client errors", 399, "other", "none"},
 	}
 
 	for _, tc := range cases {
