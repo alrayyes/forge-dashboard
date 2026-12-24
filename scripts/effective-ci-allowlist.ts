@@ -3,9 +3,4 @@
 // then loses its line here: the list only shrinks. check-effective-ci.ts fails
 // on a file listed here that no longer reads them, so a finished move can't
 // leave its entry behind.
-export const NOT_YET_MOVED: { file: string; why: string }[] = [
-  {
-    file: 'web/src/lib/features/rows/row-chips.ts',
-    why: 'merge facts and the checking line read the snapshot (merge button slice)',
-  },
-];
+export const NOT_YET_MOVED: { file: string; why: string }[] = [];

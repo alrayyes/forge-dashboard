@@ -211,7 +211,8 @@ export function createRowChips(page: RowChipsPage) {
   function mergeFacts(item: PullRequestItem, onRow: boolean): MergeFacts {
     return {
       status: item.mergeStatus,
-      ci: item.ci,
+      // Beside the pill, so it reads what the pill reads.
+      ci: ciRead(item, liveFold(item)).status,
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
@@ -432,7 +433,8 @@ export function createRowChips(page: RowChipsPage) {
     const counting = item.checksIncomplete === true && status !== 'none';
     // Only a pull request with nothing to say keeps the plain pill. A
     // cancelled, all-skipped or unknown one has counts, so it keeps its word.
-    const counted = checkSegments(item.checks).length > 0;
+    const { counts } = ciRead(item, liveFold(item)).read;
+    const counted = checkSegments(counts).length > 0;
     if (!counted && !awaiting && !counting) return null;
     return {
       badge: { model, earlier: page.stateClaim(item).earlier },

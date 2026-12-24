@@ -275,3 +275,23 @@ describe('which words say why a conflict locks a button', () => {
     expect(chips().conflictReasonOf(pr())).toBe(undefined);
   });
 });
+
+describe('what stands beside the pill reads the same CI (#8114)', () => {
+  const counts = { passed: 0, running: 1, waiting: 0, failed: 0 };
+  const running = { ci: 'pending', awaiting: false, counts } as never;
+  const watched = () =>
+    chips({ rowFolds: () => new Map([[prKey(pr()), running]]) });
+
+  test('the merge-state facts', () => {
+    expect(watched().mergeFacts(pr(), true).ci).toBe('pending');
+    expect(chips().mergeFacts(pr(), true).ci).toBe('success');
+  });
+
+  test("a linked pull request's pill, counted from the live jobs", () => {
+    const linked = { forge: 'github', repo: 'demo-owner/demo-repo', number: 7 };
+
+    expect(
+      watched().linkedCi({ ...linked, ci: 'success' } as never)?.label,
+    ).toBe('Running');
+  });
+});
