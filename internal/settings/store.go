@@ -94,6 +94,8 @@ func (c Credentials) RenovateRebaseLabelOrDefault() string {
 type Store struct {
 	db     *sql.DB
 	cipher *Cipher
+	// passkeys is read before a forge sign-in ends (see SetPasskeys).
+	passkeys func(context.Context, *sql.Tx) (bool, error)
 	// etagMu guards the two fields below and serialises ETag saves, so the
 	// byte total stays in step with the table.
 	etagMu sync.Mutex

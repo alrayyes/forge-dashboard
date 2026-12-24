@@ -59,6 +59,36 @@ type Store struct {
 	// registrationMu serialises claiming the owner's row and writing the first
 	// passkey, the two read-then-write steps of a registration.
 	registrationMu sync.Mutex
+
+	// forgeSignIns says whether a connected forge account may sign in. Nil
+	// means none can, which refuses the removal of the last passkey.
+	forgeSignIns func(context.Context, *sql.Tx) (bool, error)
+}
+
+// SetForgeSignIns wires up what RemoveCredential asks before it removes the
+// last passkey. It is read inside the removal's own transaction, so it must
+// read through the one it is given. Call it before serving.
+func (s *Store) SetForgeSignIns(allowed func(context.Context, *sql.Tx) (bool, error)) {
+	s.forgeSignIns = allowed
+}
+
+// inTx runs do in one transaction. The database's transactions take the write
+// lock as they begin, so what do reads holds until it commits.
+func (s *Store) inTx(ctx context.Context, do func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("auth: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := do(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("auth: commit: %w", err)
+	}
+
+	return nil
 }
 
 // NewStore wraps db. Init must be called once before any other method.
@@ -89,7 +119,8 @@ const schema = `
 		token TEXT PRIMARY KEY,
 		expires_at TIMESTAMP NOT NULL,
 		created_at TIMESTAMP NOT NULL,
-		kind TEXT NOT NULL DEFAULT 'passkey'
+		kind TEXT NOT NULL DEFAULT 'passkey',
+		forge TEXT NOT NULL DEFAULT ''
 	);
 
 	CREATE TABLE IF NOT EXISTS api_tokens (
@@ -129,7 +160,27 @@ func (s *Store) Init(ctx context.Context) error {
 		return fmt.Errorf("auth: create schema: %w", err)
 	}
 
+	if err := s.keepSessionForge(ctx); err != nil {
+		return err
+	}
+
 	return s.keepClaim(ctx)
+}
+
+// keepSessionForge adds the column naming the forge a session began with to a
+// database made before it existed. A session from then has none.
+func (s *Store) keepSessionForge(ctx context.Context) error {
+	var has int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'forge'`).Scan(&has); err != nil {
+		return fmt.Errorf("auth: look for the session forge: %w", err)
+	}
+	if has == 0 {
+		if _, err := s.db.ExecContext(ctx, `ALTER TABLE sessions ADD COLUMN forge TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("auth: add the session forge: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // keepClaim records who owns the board, apart from the passkeys they hold. It
@@ -320,9 +371,19 @@ func (s *Store) HasPasskey(ctx context.Context) (bool, error) {
 	return s.hasUser(ctx, `SELECT 1 FROM users WHERE credentials_json != '[]' LIMIT 1`)
 }
 
+// PasskeyRegistered is HasPasskey read inside tx, for a change elsewhere that
+// must not commit on a stale answer.
+func (s *Store) PasskeyRegistered(ctx context.Context, tx *sql.Tx) (bool, error) {
+	return queryHasUser(ctx, tx, `SELECT 1 FROM users WHERE credentials_json != '[]' LIMIT 1`)
+}
+
 func (s *Store) hasUser(ctx context.Context, query string) (bool, error) {
+	return queryHasUser(ctx, s.db, query)
+}
+
+func queryHasUser(ctx context.Context, q rowQueryer, query string) (bool, error) {
 	var exists int
-	err := s.db.QueryRowContext(ctx, query).Scan(&exists)
+	err := q.QueryRowContext(ctx, query).Scan(&exists)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return false, nil
@@ -341,7 +402,15 @@ const OwnerOrder = `ORDER BY claimed = 0 AND credentials_json = '[]', created_at
 // Owner returns the instance's one user (see OwnerOrder), or ErrNotFound on an
 // instance nobody has started registering on.
 func (s *Store) Owner(ctx context.Context) (*User, error) {
-	row := s.db.QueryRowContext(ctx,
+	return ownerFrom(ctx, s.db)
+}
+
+type rowQueryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func ownerFrom(ctx context.Context, q rowQueryer) (*User, error) {
+	row := q.QueryRowContext(ctx,
 		`SELECT id, username, display_name, credentials_json, created_at FROM users `+OwnerOrder,
 	)
 
@@ -452,13 +521,15 @@ func scanUser(row rowScanner) (*User, error) {
 // AddCredential appends cred to the owner's stored credentials — a brand-new
 // passkey, from a just-finished registration ceremony.
 func (s *Store) AddCredential(ctx context.Context, cred webauthn.Credential) error {
-	u, err := s.Owner(ctx)
-	if err != nil {
-		return err
-	}
-	u.Credentials = append(u.Credentials, cred)
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		u, err := ownerFrom(ctx, tx)
+		if err != nil {
+			return err
+		}
+		u.Credentials = append(u.Credentials, cred)
 
-	return s.saveCredentials(ctx, u)
+		return saveCredentials(ctx, tx, u)
+	})
 }
 
 // AddFirstCredential attaches the passkey of a registration that began on an
@@ -553,27 +624,33 @@ func (s *Store) AddOnlyPasskey(ctx context.Context, userID []byte, cred webauthn
 // successful login, and that has to be persisted to catch a cloned
 // authenticator on a later login.
 func (s *Store) UpdateCredential(ctx context.Context, cred webauthn.Credential) error {
-	u, err := s.Owner(ctx)
-	if err != nil {
-		return err
-	}
-	for i, existing := range u.Credentials {
-		if string(existing.ID) == string(cred.ID) {
-			u.Credentials[i] = cred
-
-			return s.saveCredentials(ctx, u)
+	// One transaction, so a sign-in finishing while the passkey is removed
+	// can't write it back.
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		u, err := ownerFrom(ctx, tx)
+		if err != nil {
+			return err
 		}
-	}
+		for i, existing := range u.Credentials {
+			if string(existing.ID) == string(cred.ID) {
+				u.Credentials[i] = cred
 
-	return fmt.Errorf("auth: credential %x not found for user: %w", cred.ID, errCredentialNotFound)
+				return saveCredentials(ctx, tx, u)
+			}
+		}
+
+		return fmt.Errorf("auth: credential %x not found for user: %w", cred.ID, errCredentialNotFound)
+	})
 }
 
-func (s *Store) saveCredentials(ctx context.Context, u *User) error {
+// saveCredentials never takes the owner's claim away: removing the last
+// passkey must not reopen registration.
+func saveCredentials(ctx context.Context, tx *sql.Tx, u *User) error {
 	credsJSON, err := json.Marshal(u.Credentials)
 	if err != nil {
 		return fmt.Errorf("auth: encode credentials: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE users SET credentials_json = ?, claimed = MAX(claimed, ?) WHERE id = ?`,
+	_, err = tx.ExecContext(ctx, `UPDATE users SET credentials_json = ?, claimed = MAX(claimed, ?) WHERE id = ?`,
 		string(credsJSON), len(u.Credentials) > 0, encodeID(u.ID))
 	if err != nil {
 		return fmt.Errorf("auth: save credentials: %w", err)
@@ -708,45 +785,66 @@ func (s *Store) RenameCredential(ctx context.Context, credID, label string) (*Cr
 	return &Credential{ID: credID, Label: label, CreatedAt: createdAt}, nil
 }
 
-// ErrLastCredential is returned by RemoveCredential when credID is
-// the owner's only remaining passkey — this app is WebAuthn-only with no
-// password fallback, so deleting it would lock the account out
-// entirely (#355).
-var ErrLastCredential = errors.New("auth: can't remove the account's last remaining passkey")
+// Why RemoveCredential kept the last passkey.
+var (
+	// ErrLastCredential: no connected forge account may sign in either, so
+	// removing it would leave no way in.
+	ErrLastCredential = errors.New("auth: can't remove the account's last remaining passkey")
+	// ErrLastCredentialNeedsPasskey: the session began with a forge sign-in.
+	ErrLastCredentialNeedsPasskey = errors.New("auth: a forge session can't remove the last passkey")
+	// ErrWaysUnreadable: the other ways in couldn't be read. Worth retrying.
+	ErrWaysUnreadable = errors.New("auth: couldn't read the other ways to sign in")
+)
 
-// RemoveCredential deletes credID from the owner's account. Idempotent for an
-// id that's unknown or already gone (matching DeleteAPIToken), but never for
-// the account's last one: that's always
-// ErrLastCredential, not silently skipped, so a caller (or a stale
-// list somehow down to one) can't accidentally lock the account out.
-func (s *Store) RemoveCredential(ctx context.Context, credID string) error {
-	u, err := s.Owner(ctx)
-	if err != nil {
-		return err
-	}
-
-	idx := -1
-	for i, cred := range u.Credentials {
-		if credentialIDKey(cred.ID) == credID {
-			idx = i
-
-			break
+// RemoveCredential deletes credID from the owner's account, for a request whose
+// session began the way by says. Idempotent for an id that's unknown or already
+// gone (matching DeleteAPIToken). The last passkey goes only from a passkey
+// session and only while a forge account may sign in; the check and the write
+// are one transaction, so two removals can't both take the last way in.
+func (s *Store) RemoveCredential(ctx context.Context, credID string, by SessionKind) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		u, err := ownerFrom(ctx, tx)
+		if err != nil {
+			return err
 		}
-	}
-	if idx == -1 {
+
+		idx := slices.IndexFunc(u.Credentials, func(c webauthn.Credential) bool {
+			return credentialIDKey(c.ID) == credID
+		})
+		if idx == -1 {
+			return nil
+		}
+		if len(u.Credentials) == 1 {
+			if err := s.mayRemoveLast(ctx, tx, by); err != nil {
+				return err
+			}
+		}
+
+		u.Credentials = slices.Delete(u.Credentials, idx, idx+1)
+		if err := saveCredentials(ctx, tx, u); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM credential_metadata WHERE credential_id = ?`, credID); err != nil {
+			return fmt.Errorf("auth: delete credential metadata: %w", err)
+		}
+
 		return nil
+	})
+}
+
+func (s *Store) mayRemoveLast(ctx context.Context, tx *sql.Tx, by SessionKind) error {
+	if by == SessionForge {
+		return ErrLastCredentialNeedsPasskey
 	}
-	if len(u.Credentials) <= 1 {
+	if s.forgeSignIns == nil {
 		return ErrLastCredential
 	}
-
-	u.Credentials = slices.Delete(u.Credentials, idx, idx+1)
-	if err := s.saveCredentials(ctx, u); err != nil {
-		return err
-	}
-	_, err = s.db.ExecContext(ctx, `DELETE FROM credential_metadata WHERE credential_id = ?`, credID)
+	allowed, err := s.forgeSignIns(ctx, tx)
 	if err != nil {
-		return fmt.Errorf("auth: delete credential metadata: %w", err)
+		return fmt.Errorf("%w: %w", ErrWaysUnreadable, err)
+	}
+	if !allowed {
+		return ErrLastCredential
 	}
 
 	return nil
@@ -835,6 +933,31 @@ func (s *Store) CreateSession(ctx context.Context, ttl time.Duration) (token str
 // CreateSessionOfKind is CreateSession for a session that began the way kind
 // says. The kind is fixed for the life of the session.
 func (s *Store) CreateSessionOfKind(ctx context.Context, ttl time.Duration, kind SessionKind) (token string, err error) {
+	return s.createSession(ctx, ttl, kind, "")
+}
+
+// CreateForgeSession is CreateSessionOfKind for a sign-in with forge's linked
+// account, which the session remembers.
+func (s *Store) CreateForgeSession(ctx context.Context, ttl time.Duration, forge string) (token string, err error) {
+	return s.createSession(ctx, ttl, SessionForge, forge)
+}
+
+// SessionForgeName is the forge the session behind token began with, "" for a
+// passkey session and for one from before it was recorded.
+func (s *Store) SessionForgeName(ctx context.Context, token string) (string, error) {
+	var forge string
+	err := s.db.QueryRowContext(ctx, `SELECT forge FROM sessions WHERE token = ?`, token).Scan(&forge)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("auth: load session forge: %w", err)
+	}
+
+	return forge, nil
+}
+
+func (s *Store) createSession(ctx context.Context, ttl time.Duration, kind SessionKind, forge string) (token string, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", fmt.Errorf("auth: generate session token: %w", err)
@@ -843,8 +966,8 @@ func (s *Store) CreateSessionOfKind(ctx context.Context, ttl time.Duration, kind
 
 	now := time.Now().UTC()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token, expires_at, created_at, kind) VALUES (?, ?, ?, ?)`,
-		token, now.Add(ttl), now, string(kind),
+		`INSERT INTO sessions (token, expires_at, created_at, kind, forge) VALUES (?, ?, ?, ?, ?)`,
+		token, now.Add(ttl), now, string(kind), forge,
 	)
 	if err != nil {
 		return "", fmt.Errorf("auth: create session: %w", err)

@@ -356,7 +356,7 @@ func lastPasskeyRemoval(t *testing.T) (serverevent.Event, string) {
 	require.NoError(t, readJSON(resp, &creds))
 	_ = resp.Body.Close()
 	require.Len(t, creds, 1)
-	require.Equal(t, http.StatusBadRequest, authStatus(t, http.MethodDelete, srv+"/api/v1/auth/credentials/"+creds[0].ID, "", cookie))
+	require.Equal(t, http.StatusConflict, authStatus(t, http.MethodDelete, srv+"/api/v1/auth/credentials/"+creds[0].ID, "", cookie))
 
 	return waitAuth(t, sink, "passkey_remove", 1)[0], creds[0].ID
 }

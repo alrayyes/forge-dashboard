@@ -107,6 +107,11 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		// Before the save: another App ends the GitHub sign-in.
+		if writeWayInRefusal(ctx, w, deps, githubForge, checkAppChange(ctx, deps, in.AppID)) {
+			return
+		}
+
 		hookFailure, err := storeGitHubApp(ctx, deps, in, identity)
 		if err != nil {
 			if errors.Is(err, settings.ErrEncryptionKeyMissing) {
@@ -122,6 +127,9 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 		}
 
 		applied, err := ApplyGitHubApp(ctx, deps)
+		if writeWayInRefusal(ctx, w, deps, githubForge, err) {
+			return
+		}
 		if err != nil {
 			// The app is saved, and the switch may have happened before the
 			// step that failed.
@@ -143,6 +151,20 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 			Status: status, SignInRemoved: applied.SignInRemoved, Revoked: applied.Revoked, WebhookFailure: hookFailure,
 		})
 	}
+}
+
+// checkAppChange refuses, before anything is stored, a change to another
+// GitHub App while the sign-in it would end is the only way in. nextAppID is 0
+// for an App that doesn't exist yet.
+func checkAppChange(ctx context.Context, deps Deps, nextAppID int64) error {
+	if deps.GitHubAppRuntime == nil {
+		return nil
+	}
+	if cur := deps.GitHubAppRuntime.Current(); !cur.Configured || cur.ID == nextAppID {
+		return nil
+	}
+
+	return deps.SettingsStore.CheckDisconnect(ctx, githubForge, false) //nolint:wrapcheck // matched by the caller
 }
 
 // verifyGitHubApp checks the input against GitHub and writes the refusal when

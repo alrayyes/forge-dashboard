@@ -169,6 +169,11 @@ func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		// Better refused here than after the App exists on GitHub.
+		if writeWayInRefusal(r.Context(), w, deps, githubForge, checkAppChange(r.Context(), deps, 0)) {
+			return
+		}
+
 		token, _, err := deps.SettingsStore.EnsureWebhookCredentials(r.Context())
 		if err != nil {
 			slog.Error("github app: could not read the webhook address", "error", err)
@@ -231,6 +236,17 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 			ID: created.ID, ClientID: created.ClientID, Slug: created.Slug, Name: created.Name, Owner: created.Owner,
 			ClientSecret: created.ClientSecret, PrivateKeyPEM: created.PrivateKeyPEM,
 			WebhookRequested: attempt.webhook,
+		}
+
+		if err := checkAppChange(ctx, deps, app.ID); err != nil {
+			slog.Warn("github app: created on GitHub, but not saved", "error", errorChain(err))
+			code := setupErrAppSaveFailed
+			if errors.Is(err, settings.ErrLastWayIn) {
+				code = setupErrLastWayIn
+			}
+			redirectSignInError(w, r, attempt.to, githubForge, code)
+
+			return
 		}
 
 		hookSet := true

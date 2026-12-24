@@ -53,7 +53,11 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, sealedToken{Instance: link.Instance, AccountID: link.AccountID, AvatarURL: link.AvatarURL, Token: link.Token}); err != nil {
+	next := sealedToken{Instance: link.Instance, AccountID: link.AccountID, AvatarURL: link.AvatarURL, Token: link.Token}
+	if err := s.keepSignIn(ctx, tx, forgejoForge, &next); err != nil {
+		return fmt.Errorf("settings: save oauth link: %w", err)
+	}
+	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, next); err != nil {
 		return err
 	}
 
