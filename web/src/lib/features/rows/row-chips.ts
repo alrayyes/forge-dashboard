@@ -18,6 +18,7 @@ import {
 import {
   type EffectiveCi,
   effectiveCi,
+  liveRunHoldsMerge,
   standingFold,
 } from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
@@ -148,7 +149,8 @@ export function createRowChips(page: RowChipsPage) {
       // queued and nothing has run.
       reportsQueued: read.reportsQueued,
     });
-    return { status, awaiting, model };
+    const holdsMerge = liveRunHoldsMerge(item, live);
+    return { status, awaiting, model, holdsMerge };
   }
 
   // What a pull request's CI pill is drawn from, on a row and in the dialog's

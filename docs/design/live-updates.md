@@ -124,6 +124,12 @@ watched row's jobs arrived, and they still fold to pending, the row and the menu
 pill read the snapshot until the jobs are listed again. A list that arrives
 afterwards stands, a queued rerun for one.
 
+The other way round, the jobs can show a run the snapshot doesn't know of yet.
+The pill reads Running then, so Merge waits with it: the row draws none and the
+dialog says it waits for CI. A snapshot that already says pending keeps the
+server's answer, and so does an unstable pull request, which GitHub merges while
+optional checks run.
+
 When the live stream drops, a watched row reads the refresh again, so it doesn't
 show a pill the stream can no longer vouch for. The row stays watched, and it
 folds live again once the stream is back and lists it. A watch the server

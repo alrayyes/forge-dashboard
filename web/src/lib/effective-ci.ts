@@ -75,6 +75,23 @@ export function standingFold(
   return open ?? (kept ? watched : null) ?? null;
 }
 
+// Whether the live jobs hold back a Merge the server still offers: they show a
+// run the snapshot does not know of, a rerun for one, so the pill reads running.
+// A snapshot that says pending has had its say on Merge already, and GitHub's
+// unstable state merges while optional checks run (#8087). Only a job that can
+// still finish counts, so an ungradable one cannot hold Merge for good.
+export function liveRunHoldsMerge(
+  item: SnapshotCi & { mergeStatus?: string },
+  fold: PullRequestFold | null,
+): boolean {
+  if (!fold || item.ci === 'pending' || item.mergeStatus === 'unstable')
+    return false;
+
+  const { running, waiting } = fold.counts;
+
+  return fold.ci === 'pending' && running + waiting > 0;
+}
+
 export function effectiveCi(
   item: SnapshotCi,
   fold: PullRequestFold | null,

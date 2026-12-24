@@ -23,6 +23,8 @@ export type MergeOfferPage = {
   retryLockedAction: () => void;
   updateRequested: (item: PullRequestItem) => boolean;
   ciStatus: (item: PullRequestItem) => Parameters<typeof dropsFailingMerge>[0];
+  /** The live jobs run again, which the snapshot doesn't know yet (#8114). */
+  liveRunHoldsMerge: (item: PullRequestItem) => boolean;
   stoppedReason: (item: PullRequestItem) => string | null;
   /** What the row's own chip is waiting on. */
   rowWait: (item: PullRequestItem) => unknown;
@@ -202,6 +204,17 @@ export function createMergeOffer(page: MergeOfferPage) {
     };
   }
 
+  // The pill can read a run the server's answer hasn't caught up with, so Merge
+  // waits with it: the pill says so on a row, the footer in words.
+  function unblockedOffer(
+    item: PullRequestItem,
+    idle: boolean,
+  ): MergeOffer | null {
+    if (idle && !page.proactiveLock(item) && page.liveRunHoldsMerge(item))
+      return page.scope() === '' ? null : waitOffer(item, 'ci');
+    return stateOffer(item);
+  }
+
   // What Merge is on a pull request that is still open, said once for the row
   // and the pop-up's footer, which each draw it. Always offered while open
   // (#705): clickable when nothing holds it, else locked with a reason.
@@ -224,7 +237,9 @@ export function createMergeOffer(page: MergeOfferPage) {
     // three surfaces agree with it (#4953, #4975).
     if (idle && dropsFailingMerge(page.ciStatus(item), merge.blocked?.code))
       return null;
-    return merge.blocked ? blockedOffer(item, merge.blocked) : stateOffer(item);
+    return merge.blocked
+      ? blockedOffer(item, merge.blocked)
+      : unblockedOffer(item, idle);
   }
 
   return { offer, cell };
