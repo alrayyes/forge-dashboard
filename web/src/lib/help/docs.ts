@@ -3,7 +3,7 @@
 // the index and on the page.
 import { createRenderer, unlink } from '../markdown.ts';
 import { anchor } from './anchor.ts';
-import { SHIPPED_DOCS } from './docs-list.ts';
+import { USER_DOCS } from './docs-list.ts';
 
 export interface DocHeading {
   /** The anchor GitHub gives the heading, so the docs' own links work. */
@@ -51,7 +51,7 @@ const DOC_LINK = /^(?:\.\/)?([a-z0-9-]+)\.md(#.*)?$/;
 export function resolveDocLink(href: string): string | null {
   if (WEB.test(href) || href.startsWith('#')) return href;
   const [, slug, anchor = ''] = DOC_LINK.exec(href) ?? [];
-  return SHIPPED_DOCS.some((d) => d.slug === slug)
+  return USER_DOCS.some((d) => d.slug === slug)
     ? `/help/${slug}${anchor}`
     : null;
 }
@@ -207,7 +207,7 @@ export async function renderDoc(markdown: string): Promise<RenderedDoc> {
 export async function docsIndex(
   sources: Record<string, string>,
 ): Promise<HelpDoc[]> {
-  const listed = SHIPPED_DOCS.filter((d) => d.slug in sources);
+  const listed = USER_DOCS.filter((d) => d.slug in sources);
   return Promise.all(
     listed.map(async (doc) => {
       const { headings, text, sections } = await renderDoc(sources[doc.slug]);

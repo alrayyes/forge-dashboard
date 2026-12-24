@@ -449,7 +449,7 @@ header,
   gap: 8px;
 }
 
-/* aria-current="page" (nav.js) is the WAI-ARIA Authoring Practices way
+/* aria-current="page" is the WAI-ARIA Authoring Practices way
    to mark the current nav item (ARIA26) — this is the visual half,
    kept in sync with the same attribute rather than a separate class,
    so a screen reader and a sighted user get the same "you are here"
@@ -1852,7 +1852,6 @@ html:has(section.board) {
       padding-inline: 1px;
     }
     /* Sentences wrap inside the three tracks and never widen them. */
-    .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {
       contain: inline-size;
     }
@@ -3238,8 +3237,7 @@ select.group-select,
      of them rather than the stretched-link gap between. */
   gap: 8px;
 }
-/* Wired up via aria-describedby (lockedActionButton's own comment in
-   app.js), not a native title attribute or a native disabled button —
+/* Wired up via aria-describedby, not a native title attribute or a native disabled button —
    both drop the reason from keyboard/screen-reader reach. That's still
    true here: .row-action-reason stays a real, permanent DOM node the
    button's own aria-describedby points at, so a screen reader announces
@@ -3407,7 +3405,7 @@ select.group-select,
 /* An author-stylesheet display rule always wins over the UA's default
    [hidden] { display: none }, regardless of selector specificity — the
    flex rule above needs this explicit override or the hidden attribute
-   toggled in app.js has no visual effect. */
+   has no visual effect. */
 .pagination[hidden] {
   display: none;
 }

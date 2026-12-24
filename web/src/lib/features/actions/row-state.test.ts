@@ -6,7 +6,6 @@ import {
   actionRef,
   botLineInfo,
   botRequestOf,
-  cancelAutoMergeLabel,
   detailsContext,
   lockOf,
   queuedBotLabel,
@@ -91,20 +90,6 @@ describe('what a row action says about itself', () => {
     expect(
       of({ ...item, botRequest: { bot: 'dependabot' } } as PullRequestItem),
     ).toBeUndefined();
-  });
-
-  test('cancelling says where the merge is scheduled', () => {
-    const held = {
-      ...item,
-      forge: 'forgejo',
-      autoMergeManager: 'dashboard',
-      autoMergeHeldBy: 'forge',
-    } as PullRequestItem;
-    expect(cancelAutoMergeLabel(held, true)).toBe('Cancelling auto-merge');
-    expect(cancelAutoMergeLabel(item, false)).toBe('Cancel auto-merge');
-    expect(cancelAutoMergeLabel(held, false)).toStartWith(
-      'Cancel auto-merge scheduled on ',
-    );
   });
 
   test('a bot is waited on while queued or rebasing', () => {

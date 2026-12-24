@@ -60,13 +60,6 @@ async function open(page: Page, prs: Record<string, unknown>[]) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: false }),
-    }),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,

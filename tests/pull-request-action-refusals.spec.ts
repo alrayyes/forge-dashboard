@@ -86,13 +86,6 @@ async function mockBoard(page: Page, prs: MockPR[]) {
       body: snapshot(prs),
     }),
   );
-  await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: false }),
-    }),
-  );
 }
 
 // The action is locked and says why. A button is aria-disabled and described

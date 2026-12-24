@@ -129,17 +129,11 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
   ).toBeFocused();
 });
 
-// Settings-01 (#5341): with no app the card explains the choices, and the
-// GitHub card has no token field.
-test('with no app the card has no Token for Dependabot commands heading', async ({
-  page,
-}) => {
+// Settings-01 (#5341): with no app the card explains the choices.
+test('with no app the card passes an accessibility check', async ({ page }) => {
   await answerApp(page, status({ app: null }));
   await page.goto('/settings.html#connections');
 
-  await expect(
-    page.getByRole('heading', { name: 'Token for Dependabot commands' }),
-  ).toHaveCount(0);
   await expect(page.getByText(/no GitHub App configured/)).toHaveCount(0);
   await expectNoViolations(page);
 });

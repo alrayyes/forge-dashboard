@@ -1,14 +1,13 @@
 # web
 
-The frontend, migrated incrementally to SvelteKit off the handwritten
-vanilla-JS pages still living in `../internal/api/static`. See the root
+The frontend, a SvelteKit app. See the root
 `README.md` and [`../docs/running.md`](../docs/running.md) for how the whole app
 runs, and `../CONTRIBUTING.md` for the
 full toolchain and hooks.
 
 ## What's here
 
-A route under `src/routes/` per migrated page — `settings/` is one. Each
+A route under `src/routes/` per page — `settings/` is one. Each
 prerenders to a plain static file via `@sveltejs/adapter-static` (no Node
 server at request time), matching the shape the Go binary already
 embeds and serves.

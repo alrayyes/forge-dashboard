@@ -146,13 +146,6 @@ const OLD_TEXT =
 
 async function bots(page: Page, pr: MockPR, current: () => MockPR) {
   await installHooks(page);
-  await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: false }),
-    }),
-  );
   const answer = (route: Route) =>
     route.fulfill({
       status: 200,
@@ -593,7 +586,6 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is waiting for checks to finish.',
     );
-    await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(firstRow(page)).not.toContainText('Waiting:');
   });
 
@@ -800,7 +792,6 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is on. GitHub merges it when the checks pass.',
     );
-    await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
 
   test('pressing the Auto-merge switch posts a cancel for that GitHub pull request', async ({

@@ -68,16 +68,6 @@ function mockDashboard(page: Page, forge: Forge, pr?: MockPR) {
   );
 }
 
-function mockSettings(page: Page, allowBotPrUpdates?: boolean) {
-  return page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: allowBotPrUpdates || false }),
-    }),
-  );
-}
-
 // Renovate: Rebase is in the row's details dialog (#527) — this opens it
 // and returns the footer, same as a person clicking through.
 async function openFooter(row: Locator) {
@@ -90,7 +80,6 @@ test.describe('pull request Renovate rebase button', () => {
     // stays open against the server, and
     // a real snapshot can't be pushed over the mock.
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    await mockSettings(page);
     // Each test installs its dashboard mock, then loads the Bots page once:
     // bot pull requests live there, not on the main list (#1192).
   });

@@ -499,16 +499,14 @@ for (const scheme of SCHEMES) {
   }
 }
 
-// --- The Connections card without a token field ---------------------------
+// --- The Connections card -------------------------------------------------
 
-// Dependabot commands go out as the signed-in account, so the card has no
-// token input and no saved hint, and says so in one line (#8125).
+// Dependabot commands go out as the signed-in account, and the card says so in
+// one line (#8125).
 for (const width of [320, 390, 1280]) {
   for (const scheme of SCHEMES) {
-    test(`the Connections card has no token field at ${width}px, ${scheme}`, async () => {
+    test(`the Connections card names the signed-in account at ${width}px, ${scheme}`, async () => {
       await open({ width, scheme, group: 'connections' });
-      expect(document.getElementById('github-token')).toBeNull();
-      expect(document.getElementById('github-token-saved')).toBeNull();
       expect(document.getElementById('connections')?.textContent).toMatch(
         /signed-in\s+GitHub account/,
       );

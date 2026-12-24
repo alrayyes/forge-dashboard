@@ -140,13 +140,6 @@ for (const b of bots) {
           }
         };
       });
-      await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ allowBotPrUpdates: false }),
-        }),
-      );
       const answer = (route: Route) =>
         route.fulfill({
           status: 200,
@@ -539,13 +532,6 @@ test.describe('bot rebase pickup with another row still queued', () => {
         }
       };
     });
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
     const first = makePR({ number: 42 });
     const second = makePR({ number: 43 });
     const asked = (pr: MockPR, phase: 'queued' | 'rebasing') => ({

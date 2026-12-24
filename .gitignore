@@ -40,10 +40,9 @@ CHANGELOG.md
 # Types generated from api/openapi.yaml (`bun run --filter web types`).
 /web/src/lib/data/api-schema.d.ts
 
-# The merged output of a migrated Svelte page — scripts/sync-web-build.sh
-# writes these paths into internal/api/static, which //go:embed reads at
-# compile time; not committed, same as any other build output. A page not
-# yet migrated has no entry here and stays a tracked, hand-written file.
+# The merged web build — scripts/sync-web-build.sh writes these paths into
+# internal/api/static, which //go:embed reads at compile time; not committed,
+# same as any other build output.
 /internal/api/static/settings.html
 /internal/api/static/setup.html
 /internal/api/static/privacy.html

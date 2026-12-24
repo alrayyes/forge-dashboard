@@ -132,14 +132,6 @@ export function isKnownForge(forge: unknown): forge is string {
     : FORGE_IDS.includes(forge);
 }
 
-// The forges as an error message names them: "a", "b" or "c".
-export function forgeListText(): string {
-  const quoted = FORGE_IDS.map((f) => `"${f}"`);
-  const last = quoted.pop();
-
-  return quoted.length ? `${quoted.join(', ')} or ${last}` : (last ?? '');
-}
-
 // The label of each forge, as the server last said. Nothing is seeded.
 export const FORGE_LABELS: Record<string, string> = {};
 

@@ -36,10 +36,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-# Overwrite with the real build — the COPY above already has this
-# directory's hand-written pages, plus whatever stale merge output a
-# previous local build left there; web-build's output is the source of
-# truth for anything Svelte owns.
+# Overwrite with the real build — the COPY above already has this directory's
+# tracked static files, plus whatever stale merge output a previous local
+# build left there; web-build's output is the source of truth.
 COPY --from=web-build /src/internal/api/static/ internal/api/static/
 
 # Unset by default, so Go uses what it's given. `scripts/hook-docker.sh build`

@@ -88,13 +88,6 @@ async function openMenu(row: Locator) {
 test.describe('Dependabot Recreate beside Rebase on the Bots page row', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
   });
 
   test('Rebase is the main button and a chevron opens a menu with Recreate', async ({

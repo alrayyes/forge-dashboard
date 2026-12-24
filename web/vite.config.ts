@@ -4,7 +4,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { transform } from 'lightningcss';
 import { defineConfig, type Plugin } from 'vite';
 import { docsIndex } from './src/lib/help/docs.ts';
-import { SHIPPED_DOCS } from './src/lib/help/docs-list.ts';
+import { USER_DOCS } from './src/lib/help/docs-list.ts';
 import { searchRecords } from './src/lib/help/search.ts';
 
 // style.css is the app's one global stylesheet, linked from app.html at a
@@ -50,7 +50,7 @@ function helpDocs(): Plugin {
     async load(resolved) {
       if (resolved === `\0${search}`) {
         const sources = Object.fromEntries(
-          SHIPPED_DOCS.map(({ slug }) => {
+          USER_DOCS.map(({ slug }) => {
             const file = new URL(`../docs/${slug}.md`, import.meta.url);
             this.addWatchFile(file.pathname);
             return [slug, readFileSync(file, 'utf8')];
@@ -60,13 +60,13 @@ function helpDocs(): Plugin {
         return `export default ${JSON.stringify(records)};`;
       }
       if (resolved === `\0${all}`) {
-        const entries = SHIPPED_DOCS.map(
+        const entries = USER_DOCS.map(
           ({ slug }) =>
             `${JSON.stringify(slug)}: () => import('${one}${slug}')`,
         );
         return `export default {${entries.join(',')}};`;
       }
-      const slug = SHIPPED_DOCS.find(
+      const slug = USER_DOCS.find(
         (d) => resolved === `\0${one}${d.slug}`,
       )?.slug;
       if (!slug) return null;
@@ -160,15 +160,12 @@ export default defineConfig({
       // visit revalidates it with a 304, for no measurable gain (#1288).
       inlineStyleThreshold: 8192,
 
-      // Every page has migrated (#352) — the layout's own links (nav,
-      // footer, brand) now all resolve inside this app's own route
-      // tree, so a broken one is a real error again. The one standing
-      // exception is style.css/favicon.svg: plain static assets that
-      // live in internal/api/static and were never part of this
-      // SvelteKit build at all (merged in later by
-      // scripts/sync-web-build.sh) — the prerender crawler's own
-      // dev-preview server has nothing to answer them with and never
-      // will, regardless of how complete the migration is.
+      // The layout's own links (nav, footer, brand) all resolve inside this
+      // app's own route tree, so a broken one is a real error. The exception
+      // is style.css/favicon.svg: plain static assets that live in
+      // internal/api/static and were never part of this SvelteKit build at all
+      // (merged in later by scripts/sync-web-build.sh) — the prerender
+      // crawler's own dev-preview server has nothing to answer them with.
       prerender: {
         handleHttpError: ({
           path,

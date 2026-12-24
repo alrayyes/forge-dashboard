@@ -448,23 +448,11 @@ function trimPicks(state: SharedFilterState): void {
     if (pick === undefined) continue;
     if (typeof pick !== 'string') delete state.shared[key];
     else {
-      const { kept, dropped } = splitLabels(
-        key === 'author' ? withoutBareLogins(pick) : pick,
-      );
+      const { kept, dropped } = splitLabels(pick);
       state.shared[key] = joinLabels(kept);
       if (dropped.length > 0) droppedPicks.push({ key, names: dropped });
     }
   }
-}
-
-// An Author pick is forge-qualified ("github:ann"), because one login on two
-// forges is two people. A bare login is what an old release saved; it is no
-// longer rewritten into the qualified choices (#5182), so it is dropped rather
-// than held aside and saved again.
-function withoutBareLogins(pick: string): string {
-  return parsePick(pick)
-    .filter((value) => value.includes(':'))
-    .join('\n');
 }
 
 // Picks cut because they no longer fit, noted as the saved filters are read so
