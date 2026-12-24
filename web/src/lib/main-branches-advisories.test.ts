@@ -161,7 +161,12 @@ describe('advisoryPill on a partly checked lock file', () => {
       b({ state: 'known', count: 0 }),
       b({ state: 'known', count: 2, partial: true }),
     ];
-    expect(advisoryCounts(rows)).toEqual({ has: 1, none: 1, unknown: 1 });
+    expect(advisoryCounts(rows)).toEqual({
+      leaked: 0,
+      has: 1,
+      none: 1,
+      unknown: 1,
+    });
     expect(
       applyFilter(rows, { ...DEFAULT_FILTER, advisories: 'none' }),
     ).toEqual([rows[1]]);
@@ -331,7 +336,12 @@ describe('the advisories filter', () => {
   });
 
   test('the counts say how many rows are left out as unknown', () => {
-    expect(advisoryCounts(rows)).toEqual({ has: 1, none: 1, unknown: 2 });
+    expect(advisoryCounts(rows)).toEqual({
+      leaked: 0,
+      has: 1,
+      none: 1,
+      unknown: 2,
+    });
   });
 
   test('a choice is a filter, so reset is offered', () => {

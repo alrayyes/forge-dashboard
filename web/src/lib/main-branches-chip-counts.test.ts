@@ -56,7 +56,13 @@ describe('chipCounts', () => {
 
     expect(status).toMatchObject({ total: 6, failed: 2, passed: 2 });
     expect(forge).toEqual({ all: 6, github: 3, forgejo: 3 });
-    expect(advisories).toEqual({ all: 6, has: 3, none: 2, unknown: 1 });
+    expect(advisories).toEqual({
+      all: 6,
+      leaked: 0,
+      has: 3,
+      none: 2,
+      unknown: 1,
+    });
   });
 
   test('the status counts follow the forge, All included', () => {
@@ -84,7 +90,13 @@ describe('chipCounts', () => {
 
     expect(status).toMatchObject({ total: 3, failed: 1, running: 0 });
     expect(forge).toEqual({ all: 3, github: 0, forgejo: 3 });
-    expect(advisories).toEqual({ all: 3, has: 1, none: 1, unknown: 1 });
+    expect(advisories).toEqual({
+      all: 3,
+      leaked: 0,
+      has: 1,
+      none: 1,
+      unknown: 1,
+    });
   });
 
   test('the advisory choice narrows the status and forge counts', () => {
@@ -97,6 +109,7 @@ describe('chipCounts', () => {
   test('the advisory counts follow the status and the forge', () => {
     expect(counted({ status: 'failed', forge: 'forgejo' }).advisories).toEqual({
       all: 1,
+      leaked: 0,
       has: 0,
       none: 1,
       unknown: 0,

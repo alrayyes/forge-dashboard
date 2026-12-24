@@ -125,6 +125,22 @@ describe('notificationclick', () => {
     expect(opened).toEqual([]);
   });
 
+  // A page loaded before the worker took over can be focused but not
+  // navigated: the browser refuses.
+  test('opens a new window when the open one cannot be navigated', async () => {
+    const { listeners, opened } = boot([
+      {
+        url: 'https://board.example.test/settings',
+        focus: async () => {},
+        navigate: async () => {
+          throw new TypeError('not controlled');
+        },
+      },
+    ]);
+    await fire(listeners.notificationclick, click('/?repo=forge'));
+    expect(opened).toEqual(['/?repo=forge']);
+  });
+
   test('falls back to the board when the notice names no page', async () => {
     const { listeners, opened } = boot();
     await fire(listeners.notificationclick, click());
