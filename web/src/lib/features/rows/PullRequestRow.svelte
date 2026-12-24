@@ -132,7 +132,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn)} />{#if release}<ReleaseDetails {item} />{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}

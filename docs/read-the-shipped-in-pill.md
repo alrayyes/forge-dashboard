@@ -1,8 +1,12 @@
 # Read the shipped-in pill
 
 A pill reading **Shipped in v1.4.0** on an issue or pull request row, and in its
-pop-up, says which release carried it. Press it to open that release on the
-forge.
+pop-up, says which release carried it. Press it to open that release's notes in
+the release dialog, with an **Open on forge** link. Hold a modifier key (Ctrl,
+Shift or the Command key) while you press it, middle-click it, or choose "open
+in new tab" to go straight to the release on the forge instead. When you press
+it inside an issue or pull request pop-up, that pop-up closes first, and
+closing the release returns you to where you were.
 
 - The dashboard reads each release's notes. A release that names the issue or
   pull request, as a link or as `#12` or `owner/repo#12`, counts as

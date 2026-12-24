@@ -26,6 +26,7 @@ test('one release is a pill that links to it', () => {
     href: 'https://example.com/demo/portal/releases/tag/v1.4.0',
     title: 'Shipped in v1.4.0. Opens the release.',
     version: 'v1.4.0',
+    tag: 'v1.4.0',
   });
   expect(model?.rest).toEqual([]);
   expect(model?.moreTitle).toBe('');
@@ -52,6 +53,18 @@ test('a tag with no v gets one, a named release says its name', () => {
   expect(model?.first.title).toBe(
     'Shipped in v2.0.0, Spring. Opens the release.',
   );
+});
+
+test('given where it shipped, the pill says a click opens the dialog', () => {
+  const where = { forge: 'github', repo: 'demo/portal' };
+  const model = shippedModel([release('v1.4.0'), release('v1.3.2')], where);
+  expect(model?.where).toEqual(where);
+  expect(model?.first.title).toBe(
+    'Shipped in v1.4.0. Opens the release notes here; Ctrl or Cmd click opens it on the forge.',
+  );
+  expect(model?.rest[0]?.tag).toBe('v1.3.2');
+  // Without it there is nothing to open, so the pill stays a plain link.
+  expect(shippedModel([release('v1.4.0')])?.where).toBeUndefined();
 });
 
 test('a release without a web address is left out', () => {

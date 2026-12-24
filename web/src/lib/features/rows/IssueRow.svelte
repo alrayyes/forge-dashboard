@@ -147,7 +147,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked pull ${count === 1 ? 'request' : 'requests'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn)} /></div><div class="row-meta"><AuthorAndTimes
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" /></div><div class="row-meta"><AuthorAndTimes
       {item}
       {fields}
       {ago}

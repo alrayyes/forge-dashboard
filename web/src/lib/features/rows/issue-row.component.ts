@@ -595,6 +595,7 @@ test('a shipped issue draws a pill to its release, and an unreleased one none', 
   const pill = shipped.querySelector('.title-cell a.shipped-pill');
   expect(pill?.textContent).toContain('Shipped in v1.4.0');
   expect(pill?.getAttribute('href')).toBe(release('v1.4.0').url);
+  expect(pill?.getAttribute('aria-haspopup')).toBe('dialog');
 
   const unreleased = draw({ item: { ...item, shippedIn: [] } }).row;
   expect(unreleased.querySelector('.shipped-pills')).toBeNull();

@@ -89,7 +89,7 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
       'Attributes',
       chips,
       null,
-      shippedModel(item.shippedIn),
+      shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo }),
     );
     return { state, attributes, related: page.related(item) };
   }
