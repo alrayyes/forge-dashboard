@@ -111,7 +111,7 @@ func (s listedThen) MilestoneReads(ctx context.Context) ([]dashboard.MilestoneRe
 	reads, err := s.Store.MilestoneReads(ctx)
 	s.then()
 
-	return reads, err
+	return reads, err //nolint:wrapcheck // passes the store's answer through
 }
 
 // A visit whose list predates another's finished read shares that read.
