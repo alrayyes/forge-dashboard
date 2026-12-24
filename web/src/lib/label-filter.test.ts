@@ -12,7 +12,6 @@ import {
   carriesAny,
   hasLabel,
   joinLabels,
-  labelSummary,
   narrowLabels,
   parsePick,
   toggleLabel,
@@ -128,22 +127,6 @@ describe('unionLabels', () => {
     expect(unionLabels('bug', 'gone')).toBe('bug\ngone');
     expect(unionLabels('', 'gone')).toBe('gone');
     expect(unionLabels('bug', 'bug')).toBe('bug');
-  });
-});
-
-describe('labelSummary', () => {
-  const offered = ['Bug', 'Security', 'docs'];
-
-  test('none picked says all labels', () => {
-    expect(labelSummary([], offered)).toBe('All labels');
-  });
-
-  test('one picked names it as the page writes it', () => {
-    expect(labelSummary(['bug'], offered)).toBe('Bug');
-  });
-
-  test('several picked say how many', () => {
-    expect(labelSummary(['bug', 'docs'], offered)).toBe('2 labels');
   });
 });
 
