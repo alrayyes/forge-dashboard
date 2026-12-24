@@ -257,7 +257,7 @@ func TestGitHubState_DashboardAgreesWithGitHub(t *testing.T) {
 	client := github.NewClient(token, "")
 	prs, _, err := client.FetchRepo(t.Context(), fixtureOwner, fixtureRepo, fixtureOwner+"/"+fixtureRepo)
 	require.NoError(t, err)
-	dashboard.AnnotateStacks(prs)
+	dashboard.StackHistory{}.Annotate(prs)
 	byNumber := map[int]dashboard.PullRequest{}
 	for _, pr := range prs {
 		byNumber[pr.Number] = pr

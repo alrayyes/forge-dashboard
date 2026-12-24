@@ -364,7 +364,7 @@ type PullRequest struct {
 	// repository (a fork). Such a pull request is never part of a stack.
 	CrossRepository bool `json:"crossRepository"`
 	// Stack, StackedOn and StackChildren say where the pull request sits in
-	// a stack of pull requests (#860); AnnotateStacks fills them. Stack and
+	// a stack of pull requests (#860); StackHistory.Annotate fills them. Stack and
 	// StackedOn are null when there is none, and StackChildren is always a
 	// list.
 	Stack         *StackPosition `json:"stack"`

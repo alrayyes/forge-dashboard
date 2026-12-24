@@ -47,16 +47,3 @@ func (s *Store) PruneQueuedActions(ctx context.Context, cutoff time.Time) error 
 
 	return nil
 }
-
-// HasWaitingQueuedActions reports whether any queued action still waits, so a
-// restarted server can start the dashboard and keep the promise to run it at
-// the reset.
-func (s *Store) HasWaitingQueuedActions(ctx context.Context) (bool, error) {
-	var waiting bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM queued_actions WHERE status = ?)`, string(dashboard.QueuedWaiting)).Scan(&waiting)
-	if err != nil {
-		return false, fmt.Errorf("settings: look for waiting queued actions: %w", err)
-	}
-
-	return waiting, nil
-}

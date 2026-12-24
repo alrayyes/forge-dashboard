@@ -31,7 +31,7 @@ func factBoard() board {
 		{Forge: ForgeGitHub, Repo: "o/a", Number: 6, BaseBranch: "release/1.0", HeadBranch: "feature"},
 		{Forge: ForgeForgejo, Repo: "o/a", Number: 10, ClosesIssues: []IssueRef{{Repo: "o/a", Number: 7}}},
 	}
-	AnnotateStacks(prs)
+	StackHistory{}.Annotate(prs)
 
 	b := newBoard()
 	b.snap.Forges = []ForgeHealth{{Forge: ForgeGitHub, Reachable: true}}

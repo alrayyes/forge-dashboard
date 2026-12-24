@@ -13,7 +13,7 @@ import (
 
 // maxMentionScan bounds how many references one description is read for. The
 // lists show maxClosingRefs of them once the closed ones are off
-// (PullRequest.MentionedOnly), so the scan leaves room for those.
+// (PullRequest.MentionedPlainly), so the scan leaves room for those.
 //
 // It is a bound on work and memory, not a promise: 100 early references (a
 // long changelog) leave a later one unread even when the early ones turn out
@@ -77,7 +77,7 @@ var mentionGHPattern = regexp.MustCompile(`(?i)(?:^|[\s\x0B\p{Z}\x{85}(\[{,;:>"'
 // baseURL ("https://git.example.com"); also GH-N where the forge's
 // capabilities say it links that form (IssueRefSyntax). A closing
 // reference is a mention here too: whether it closes depends on the branch
-// the pull request aims at, so PullRequest.MentionedOnly takes the closed ones
+// the pull request aims at, so PullRequest.MentionedPlainly takes the closed ones
 // off. The pull request itself (number in repo) is not one. Code and HTML
 // comments count for nothing, as for closing references; a quoted line still
 // counts, since both forges link a reference inside a quote. The text of a
