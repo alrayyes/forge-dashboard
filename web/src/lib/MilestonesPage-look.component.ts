@@ -65,7 +65,12 @@ for (const [width, height] of SIZES) {
 test('axe finds nothing on the empty state, light and dark', async () => {
   for (const scheme of SCHEMES) {
     await open(390, 844, scheme);
+    // On a phone the search box lives in the Filters sheet.
+    await userEvent.click(
+      page.getByRole('button', { name: 'Filters', exact: true }),
+    );
     await userEvent.fill(page.getByLabelText('Search milestones'), 'roadmap');
+    await userEvent.click(page.getByRole('button', { name: /^Show/ }));
     await expect
       .element(page.getByText(/No open milestone matches/).first())
       .toBeVisible();
@@ -78,7 +83,7 @@ test('at 390px every control is at least 44px', async () => {
   await open(390, 844, 'light');
   const small = [
     ...document.querySelectorAll(
-      'button, select, input, .mile-row a, .pagination a',
+      'button:not(.filter-pill), select, input, .mile-row a, .pagination a',
     ),
   ]
     .filter((el) => (el as HTMLElement).offsetParent !== null)
@@ -102,3 +107,44 @@ test('an overdue row has an amber left edge, a done row a green one', async () =
   expect(edge(rows[3])).not.toBe(edge(rows[1]));
   expect(edge(rows[3])).not.toBe(edge(rows[0]));
 });
+
+test('the filter controls are the shared sizes: 32px pills and fields above a phone, a 44px hit area on one', async () => {
+  await open(1280, 900, 'light');
+  for (const el of document.querySelectorAll(
+    '.filter-bar .filter-pill, .filter-bar .filter-field, .filter-bar .clear-filters',
+  )) {
+    expect(el.getBoundingClientRect().height, el.className).toBe(32);
+  }
+  document.body.replaceChildren();
+  await open(390, 844, 'light');
+  await userEvent.click(
+    page.getByRole('button', { name: 'Filters', exact: true }),
+  );
+  await expect
+    .element(page.getByRole('dialog', { name: 'Filters' }))
+    .toBeVisible();
+  const field = document.querySelector('#milestones-search') as HTMLElement;
+  expect(field.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  for (const el of document.querySelectorAll('.filter-pill')) {
+    expect(el.getBoundingClientRect().height).toBe(32);
+  }
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [768, 900],
+] as const) {
+  for (const scheme of SCHEMES) {
+    test(`${width}x${height}, ${scheme}: axe finds nothing with the Filters sheet open`, async () => {
+      await open(width, height, scheme);
+      if (width > 760) return;
+      await userEvent.click(
+        page.getByRole('button', { name: 'Filters', exact: true }),
+      );
+      await expect
+        .element(page.getByRole('dialog', { name: 'Filters' }))
+        .toBeVisible();
+      expect(await violations()).toEqual([]);
+    });
+  }
+}
