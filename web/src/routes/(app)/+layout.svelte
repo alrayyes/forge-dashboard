@@ -414,6 +414,7 @@
           sessionOkAt = Date.now();
           sessionState.signedIn = true;
           sessionState.kind = session.kind;
+          sessionState.signedInWith = session.signedInWith ?? "";
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();

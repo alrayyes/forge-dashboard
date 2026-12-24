@@ -35,7 +35,7 @@ type contextKey int
 const (
 	userContextKey contextKey = iota
 	accessLogUsernameKey
-	firstPasskeyKey
+	noPasskeyKey
 )
 
 // UserFromContext returns the authenticated user a RequireAuth-wrapped
@@ -149,12 +149,12 @@ func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
 	})
 }
 
-// RequirePasskeySessionToAdd guards the ceremony that adds a passkey. It is
-// RequirePasskeySession with one exception: while no passkey is registered a
-// forge session gets through, since the owner could otherwise never have one
-// again. The request is marked (OnlyFirstPasskey) so that what is saved is
-// only ever that first one.
-func RequirePasskeySessionToAdd(store *Store) func(http.Handler) http.Handler {
+// RequirePasskeySessionOnceRegistered is RequirePasskeySession with one
+// exception: while no passkey is registered a forge session gets through, for
+// what the owner could otherwise never do again, adding a passkey and
+// disconnecting a forge. The request is marked (OnlyWhileNoPasskey), and the
+// write it leads to must check again in its own transaction.
+func RequirePasskeySessionOnceRegistered(store *Store) func(http.Handler) http.Handler {
 	return guardForgeSession(store, func(w http.ResponseWriter, r *http.Request, next http.Handler) {
 		registered, err := store.HasPasskey(r.Context())
 		if err != nil {
@@ -169,14 +169,14 @@ func RequirePasskeySessionToAdd(store *Store) func(http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), firstPasskeyKey, true)))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), noPasskeyKey, true)))
 	})
 }
 
-// OnlyFirstPasskey reports whether this request may save a passkey only while
-// none is registered (see RequirePasskeySessionToAdd).
-func OnlyFirstPasskey(ctx context.Context) bool {
-	only, _ := ctx.Value(firstPasskeyKey).(bool)
+// OnlyWhileNoPasskey reports whether this request may change anything only
+// while no passkey is registered (see RequirePasskeySessionOnceRegistered).
+func OnlyWhileNoPasskey(ctx context.Context) bool {
+	only, _ := ctx.Value(noPasskeyKey).(bool)
 
 	return only
 }

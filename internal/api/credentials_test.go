@@ -236,9 +236,9 @@ func TestCredentialsDelete_WithAnotherRemaining_RemovesIt(t *testing.T) {
 	require.Len(t, creds, 1)
 }
 
-// TestCredentialsDelete_LastOne_Returns400 is #355's core safety
+// TestCredentialsDelete_OnlyWayIn_Returns409 is #355's core safety
 // property, exercised through the real HTTP handler.
-func TestCredentialsDelete_LastOne_Returns400(t *testing.T) {
+func TestCredentialsDelete_OnlyWayIn_Returns409(t *testing.T) {
 	t.Parallel()
 
 	srv := newTestServer(t)
@@ -261,7 +261,7 @@ func TestCredentialsDelete_LastOne_Returns400(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = delResp.Body.Close() }()
 
-	assert.Equal(t, http.StatusBadRequest, delResp.StatusCode)
+	assert.Equal(t, http.StatusConflict, delResp.StatusCode)
 
 	// The credential really does survive the refused delete — still logs in.
 	getReq, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/auth/credentials", nil)

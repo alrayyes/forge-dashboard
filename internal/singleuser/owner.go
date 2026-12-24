@@ -15,10 +15,10 @@ type user struct {
 	createdAt time.Time
 }
 
-const ownerQuery = `SELECT id, username, created_at FROM users WHERE credentials_json != '[]' ORDER BY created_at, rowid LIMIT 1`
+const ownerQuery = `SELECT id, username, created_at FROM users WHERE claimed = 1 OR credentials_json != '[]' ORDER BY created_at, rowid LIMIT 1`
 
-// OwnerUsername is the username of the owner: the oldest user holding a
-// passkey. The e2e reset calls it, so it agrees with the server on who the owner
+// OwnerUsername is the username of the owner: the oldest user who has
+// registered, whether or not a passkey is left. The e2e reset calls it, so it agrees with the server on who the owner
 // is. found is false until someone has registered.
 func OwnerUsername(ctx context.Context, db *sql.DB) (string, bool, error) {
 	u, found, err := oldestRegistered(ctx, db)
@@ -26,8 +26,8 @@ func OwnerUsername(ctx context.Context, db *sql.DB) (string, bool, error) {
 	return u.username, found, err
 }
 
-// oldestRegistered is the owner's row. A row with no passkey is an abandoned
-// registration, not the first user.
+// oldestRegistered is the owner's row. A row that never held a passkey is an
+// abandoned registration, not the first user.
 func oldestRegistered(ctx context.Context, db *sql.DB) (user, bool, error) {
 	var u user
 	err := db.QueryRowContext(ctx, ownerQuery).Scan(&u.id, &u.username, &u.createdAt)

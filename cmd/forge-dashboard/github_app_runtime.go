@@ -16,6 +16,7 @@ import (
 type githubAppRuntimeStore interface {
 	githubAppStore
 	HasOAuthToken(ctx context.Context, forge string) (bool, error)
+	CheckDisconnect(ctx context.Context, forge string, forgeSession bool) error
 	ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) error
 	DeleteGitHubApp(ctx context.Context) error
 	ReconcileGitHubApp(ctx context.Context, appID int64) (settings.GitHubAppReconcile, error)
@@ -171,6 +172,11 @@ func (r *githubAppRuntime) forgetGrants(ctx context.Context, prev githubAppIdent
 	linked, err := r.store.HasOAuthToken(ctx, "github")
 	if err != nil {
 		return api.GitHubAppApplied{}, fmt.Errorf("read the GitHub sign-in: %w", err)
+	}
+
+	// Before the revocation: remove refuses to end the only way in, too.
+	if err := r.store.CheckDisconnect(ctx, "github", false); err != nil {
+		return api.GitHubAppApplied{}, fmt.Errorf("remove what the old GitHub App granted: %w", err)
 	}
 
 	applied := api.GitHubAppApplied{SignInRemoved: linked}

@@ -635,9 +635,10 @@ paths:
       x-sdk-excluded: "Passkey management for a browser session."
       summary: Remove one of the signed-in user's own passkeys
       description: |
-        Refused on the account's last remaining passkey — this
-        app is WebAuthn-only with no password fallback, so deleting it
-        would lock the account out entirely.
+        The last passkey can be removed only while a connected forge account
+        is allowed to sign in, and only from a passkey session or with a
+        personal API token. Otherwise the board would be left with no way in,
+        or a forge session would gain what only a passkey session may do.
       tags: [auth]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -649,8 +650,26 @@ paths:
       responses:
         "204":
           description: Removed.
-        "400":
-          description: This is the account's last remaining passkey.
+        "403":
+          description: |
+            The session began with a forge sign-in and this is the last passkey
+            (`code` `passkey_required`): sign in with it first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1285,7 +1304,8 @@ paths:
         saved later. Forgejo has no token revocation endpoint, so the grant
         stays at the instance until it is removed under Settings, Applications,
         Authorized OAuth2 Applications. Webhooks registered there stay too.
-        Passkey sign-in is unaffected.
+        Passkey sign-in is unaffected. A link allowed to sign in can't be
+        disconnected while it is the only way in.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -1293,8 +1313,25 @@ paths:
           description: Disconnected, or there was nothing to disconnect.
         "403":
           description: |
-            The session began with a forge sign-in, which can't disconnect a forge. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't disconnect a forge. The error's `code` is
+            `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1378,11 +1415,13 @@ paths:
       summary: Allow, or stop allowing, sign-in with a connected forge account
       description: |
         The per-forge opt-in for signing in to the dashboard with the account
-        linked for that forge. Off for every new link, and reset when
-        the forge is linked again. Turning it on needs the account id recorded
+        linked for that forge. Off for every new link. Linking the same account
+        again (on Forgejo, on the same instance) keeps it; another account
+        starts with it off. Turning it on needs the account id recorded
         at link time; a link from before that was recorded answers 409 and
         needs reconnecting. Turning it off answers 409 while it is the only way
-        in: no other forge is on and no passkey is registered. A browser session
+        in: no other forge is on and no passkey is registered, with `code`
+        `last_way_in`. A browser session
         only: a personal API token is refused with 403.
       tags: [settings]
       security: [{ cookieAuth: [] }]
@@ -1429,7 +1468,16 @@ paths:
         "409":
           description: >-
             The link has no account recorded, so reconnect the forge first, or
-            this is the only way to sign in and no passkey is registered.
+            this is the only way to sign in and no passkey is registered
+            (`code` `last_way_in`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1495,7 +1543,8 @@ paths:
         all the same and the answer is 200 with `revoked: false`; nothing is
         retried. Forgejo, the webhook token and secret, and the choices made per
         repository stay. The App stays installed on GitHub and webhooks
-        registered there stay too. Passkey sign-in is unaffected.
+        registered there stay too. Passkey sign-in is unaffected. A link
+        allowed to sign in can't be disconnected while it is the only way in.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -1519,8 +1568,25 @@ paths:
           description: Disconnected and the grant revoked, or there was nothing to disconnect.
         "403":
           description: |
-            The session began with a forge sign-in, which can't disconnect a forge. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't disconnect a forge. The error's `code` is
+            `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1734,6 +1800,8 @@ paths:
         checking on GitHub; `null` when no revocation was tried: there was no
         sign-in, or no app in effect to revoke it as).
 
+        Refused with 409 while that sign-in is the only way in.
+
         A 500 means the change may already be applied: the app and its
         grants can be gone while a later step, such as rebuilding the
         sources, failed. Send the same request again; a repeat is safe, but
@@ -1762,6 +1830,22 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1803,7 +1887,8 @@ paths:
         revocation still makes the change (`revoked: false`). Saving the same
         `appId` again, with a new secret or key, keeps the sign-in and the
         installations. The webhook secret already saved for the same app is
-        kept.
+        kept. Another `appId` is refused with 409 while the GitHub sign-in is
+        the only way in.
 
         A 500 means the change may already be applied: the app can be saved
         and in effect while a later step failed. Read `GET` to see, and send
@@ -1850,7 +1935,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved.
+          description: |
+            The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
+            another app would end the only way to sign in (`code` `last_way_in`).
+            Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1909,6 +2005,10 @@ paths:
         `GET /api/v1/connections/github/app`); otherwise the webhook is
         inactive and nothing else changes.
 
+        Refused while an app is in effect and its GitHub sign-in is the only
+        way in, since the new app would end it: better here than after the app
+        exists on GitHub.
+
         Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -1946,7 +2046,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The server has no `ENCRYPTION_KEY`, so the app's secrets could not be stored.
+          description: |
+            The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
+            stored, or a new app would end the only way to sign in (`code`
+            `last_way_in`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1992,6 +2103,8 @@ paths:
         Where the browser goes was fixed when the attempt started
         (`returnTo`); nothing in this request can change it. A `setup` attempt
         goes to `/setup`, a `settings` one to `/settings.html#connections`.
+        `error=last_way_in` means the new app would end the only way to sign
+        in, so it was not stored: it exists on GitHub only.
         A state that is missing, unknown, used, expired or another session's
         goes to `/setup?error=app_invalid_state`, and the app is not touched.
         Any other failure stores nothing and goes to the page the attempt
@@ -8052,8 +8165,11 @@ components:
           description: |
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
-            which can't disconnect a forge, or add a passkey while one is
-            registered.
+            which can't disconnect a forge, add a passkey while one is
+            registered, or remove the last one.
+            `last_way_in` means the change would leave no way to sign in, and
+            `ways_in_unreadable` that the ways in couldn't be read, so the
+            change is worth trying again.
             `stream_unknown` means the stream a watch named is gone, as after
             a restart: open a new stream and watch again.
             `installation_permission` is a read a GitHub App installation
@@ -8370,14 +8486,19 @@ components:
           type: string
         displayName:
           type: string
+        signedInWith:
+          type: string
+          description: |
+            The name of the forge a `forge` session started with, to show as it
+            is. Absent for a passkey session.
         kind:
           type: string
           enum: [passkey, forge]
           x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
-            forge account and can't disconnect a forge, or add a passkey while one
-            is registered. A request with a personal API token and no cookie
+            forge account and can't disconnect a forge or add a passkey while one
+            is registered, or remove the last passkey. A request with a personal API token and no cookie
             reports `passkey`, since a token can do both.
 
     SettingsResponse:
@@ -9071,7 +9192,9 @@ components:
         `apply_failed` (from creating the GitHub App) did store the app, which
         may already be in effect. `needs_reconnect` is no failure: a sign-in to
         the dashboard worked and a session started, but the forge had rejected
-        the link stored for that account. A client treats a
+        the link stored for that account. `last_way_in` means the new link or
+        app would have ended the only way to sign in, so it was refused. A
+        client treats a
         value it doesn't know as a generic failure.
       x-extensible-enum:
         - access_denied
@@ -9087,6 +9210,7 @@ components:
         - app_save_failed
         - apply_failed
         - needs_reconnect
+        - last_way_in
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]

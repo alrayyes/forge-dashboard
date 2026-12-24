@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
@@ -12,10 +13,39 @@ type SessionUser struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Kind        string `json:"kind"`
+	// SignedInWith is the label of the forge a forge session started with.
+	SignedInWith string `json:"signedInWith,omitempty"`
 }
 
 func sessionUserOf(u *auth.User, kind auth.SessionKind) SessionUser {
 	return SessionUser{Username: u.Username, DisplayName: u.DisplayName, Kind: string(kind)}
+}
+
+// sessionKindOf is how the request authenticated: an API token counts as a
+// passkey session.
+func sessionKindOf(r *http.Request, store *auth.Store) (auth.SessionKind, error) {
+	token, ok := auth.SessionToken(r)
+	if !ok {
+		return auth.SessionPasskey, nil
+	}
+
+	kind, err := store.SessionKind(r.Context(), token)
+	if err != nil {
+		return "", fmt.Errorf("api: read the session kind: %w", err)
+	}
+
+	return kind, nil
+}
+
+// forgeLabel is the name a forge is shown under, "" for one not known.
+func forgeLabel(forge string) string {
+	for _, f := range signInForges {
+		if f.Forge == forge {
+			return f.Label
+		}
+	}
+
+	return ""
 }
 
 func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
@@ -149,21 +179,29 @@ func handleGetSession(store *auth.Store) http.HandlerFunc {
 			return
 		}
 
-		kind := auth.SessionPasskey
-		if token, ok := auth.SessionToken(r); ok {
-			var err error
-			if kind, err = store.SessionKind(r.Context(), token); err != nil {
-				if errors.Is(err, auth.ErrNotFound) {
-					writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
+		kind, err := sessionKindOf(r, store)
+		if errors.Is(err, auth.ErrNotFound) {
+			writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
 
-					return
-				}
+			return
+		}
+		if err != nil {
+			serverError(w, r, err, "could not read session")
+
+			return
+		}
+
+		res := sessionUserOf(u, kind)
+		if token, ok := auth.SessionToken(r); ok && kind == auth.SessionForge {
+			forge, err := store.SessionForgeName(r.Context(), token)
+			if err != nil && !errors.Is(err, auth.ErrNotFound) {
 				serverError(w, r, err, "could not read session")
 
 				return
 			}
+			res.SignedInWith = forgeLabel(forge)
 		}
-		writeJSON(w, http.StatusOK, sessionUserOf(u, kind))
+		writeJSON(w, http.StatusOK, res)
 	}
 }
 

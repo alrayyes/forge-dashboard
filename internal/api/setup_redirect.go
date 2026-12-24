@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // setupPath is where the browser lands after a sign-in or an install. The
@@ -27,6 +28,7 @@ const (
 	setupErrAppCreationFailed        = "app_creation_failed"
 	setupErrAppSaveFailed            = "app_save_failed"
 	setupErrApplyFailed              = "apply_failed"
+	setupErrLastWayIn                = "last_way_in"
 	// setupErrNeedsReconnect is no failure: a dashboard sign-in worked, and
 	// Settings is told the stored link needs a new sign-in.
 	setupErrNeedsReconnect = "needs_reconnect"
@@ -44,6 +46,8 @@ func setupErrorFor(forge string, err error) string {
 	switch {
 	case errors.Is(err, oauth.ErrInvalidState):
 		return setupErrInvalidState
+	case errors.Is(err, settings.ErrLastWayIn):
+		return setupErrLastWayIn
 	case errors.Is(err, oauth.ErrExchange):
 		slog.Warn(forge + " oauth: code exchange refused")
 

@@ -1,4 +1,6 @@
 // Disconnecting a forge from Settings, and what to believe afterwards.
+
+import { wayInRefusal } from './refusal.js';
 import {
   FORGE_NAMES,
   type Forge,
@@ -66,6 +68,18 @@ function refused(res: Response | null): boolean {
   );
 }
 
+// Why the server said no, when its own words are the ones to show.
+async function refusalReason(res: Response | null): Promise<string | null> {
+  if (!res || res.ok) return null;
+  const body = await res
+    .clone()
+    .json()
+    .catch(() => null);
+  return body?.code === 'passkey_required'
+    ? String(body.error)
+    : wayInRefusal(body);
+}
+
 // No timeout of its own: with the forge hanging the server can take well over
 // 45 seconds, and giving up would not stop it.
 export async function disconnect<S extends SavedConnection>(
@@ -83,19 +97,10 @@ export async function disconnect<S extends SavedConnection>(
     // The answer was lost, which says nothing about what the server did.
   }
   if (res?.status === 401) return { kind: 'signed-out' };
-  if (res?.status === 403) {
-    const body = await res
-      .clone()
-      .json()
-      .catch(() => null);
-    if (body?.code === 'passkey_required') {
-      const now = await readSettings<S>(fetcher);
-      return {
-        kind: 'failed',
-        settings: now,
-        message: String(body.error),
-      };
-    }
+  const reason = await refusalReason(res);
+  if (reason !== null) {
+    const now = await readSettings<S>(fetcher);
+    return { kind: 'failed', settings: now, message: reason };
   }
 
   const answer = res ? await readAnswer(res) : null;

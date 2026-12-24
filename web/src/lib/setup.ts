@@ -27,6 +27,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   // connection stored for it was rejected by the forge earlier.
   needs_reconnect:
     'You are signed in, but the forge rejected the saved connection. Use Sign in again below to reconnect it.',
+  last_way_in:
+    'Saving that would have left no way to sign in, so it was not saved. Add a passkey or allow another account first, then try again. A GitHub App just created for this can be deleted on GitHub.',
   save_failed:
     'Something went wrong saving the link. Nothing was saved. Try again.',
   not_connected: 'Authorize first, then install the app. Nothing was saved.',

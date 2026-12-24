@@ -5,6 +5,15 @@ there is something to remove: a sign-in, and for GitHub an App
 installation too. It says what it removes and asks you to
 confirm on the card. **Cancel** or Escape backs out.
 
+## When it's refused
+
+- The forge's account is allowed to sign in and is the only way in. Add a
+  passkey or allow the other account first.
+- You signed in with a forge account and a passkey is registered. Sign in with
+  the passkey.
+- The board can't read what other ways in there are. Nothing changed, so try
+  again.
+
 ## What it removes
 
 What gives the dashboard access to that forge, however it was set up:

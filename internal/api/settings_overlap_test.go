@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
+	authpkg "github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/alrayyes/forge-dashboard/internal/sqlinterleave"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,6 +51,12 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 	}
 	srv, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.SettingsStore = store
+		// One database for both, as the server has: a disconnect reads the passkeys.
+		d.AuthStore = authpkg.NewStore(db)
+		require.NoError(t, d.AuthStore.Init(t.Context()))
+		wa, err := webauthn.New(&webauthn.Config{RPID: testRPID, RPDisplayName: "Forge Board Test", RPOrigins: []string{testOrigin}})
+		require.NoError(t, err)
+		d.AuthService = authpkg.NewService(wa, d.AuthStore)
 		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, store)
 		d.ForgejoOAuth.UseClientStore(store)
 		f.conn = d.ForgejoOAuth

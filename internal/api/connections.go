@@ -200,6 +200,9 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 		}
 
 		if err := disconnect(r.Context(), deps, forgejoForge, end); err != nil {
+			if writeWayInRefusal(r.Context(), w, deps, forgejoForge, err) {
+				return
+			}
 			serverError(w, r, err, "could not disconnect")
 
 			return

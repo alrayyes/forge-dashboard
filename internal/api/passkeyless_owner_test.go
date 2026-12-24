@@ -126,12 +126,3 @@ func TestPasskeylessOwner_ForgeSessionCannotFinishOnceAPasskeyExists(t *testing.
 	assert.Equal(t, http.StatusForbidden, status)
 	assert.Contains(t, body, "passkey_required")
 }
-
-// The disconnect exception ships with the last-way-in rule (#8446).
-func TestPasskeylessOwner_ForgeSessionStillCannotDisconnect(t *testing.T) {
-	t.Parallel()
-	c := passkeylessFixture(t)
-
-	expectPasskeyRequired(t, c, http.MethodDelete, "/api/v1/connections/github", "")
-	expectPasskeyRequired(t, c, http.MethodDelete, "/api/v1/connections/forgejo", "")
-}

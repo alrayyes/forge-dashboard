@@ -38,13 +38,12 @@ func handleConnectionSignIn(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if !*req.Enabled && lastWayIn(r.Context(), deps, forge) {
-			writeJSON(w, http.StatusConflict, errorBody("register a passkey first: this is the only way to sign in"))
-
+		err := deps.SettingsStore.SetSignIn(r.Context(), forge, *req.Enabled)
+		if writeWayInRefusal(r.Context(), w, deps, forge, err) {
 			return
 		}
 
-		switch err := deps.SettingsStore.SetSignIn(r.Context(), forge, *req.Enabled); {
+		switch {
 		case errors.Is(err, settings.ErrNotFound):
 			writeJSON(w, http.StatusNotFound, errorBody("that forge is not connected"))
 		case errors.Is(err, settings.ErrAccountNotRecorded):
@@ -71,33 +70,4 @@ func signInOptIns(ctx context.Context, deps Deps) (forgejo, github bool, err err
 	}
 
 	return forgejo, github, nil
-}
-
-// lastWayIn says whether turning forge's sign-in off would leave no way to log
-// in: it is on now, no other forge is on and no passkey is registered. A
-// failed read counts as not the last way, so the owner is never stuck behind a
-// guard that can't tell.
-func lastWayIn(ctx context.Context, deps Deps, forge string) bool {
-	if _, on := signInLink(ctx, deps, forge); !on {
-		return false
-	}
-
-	for _, f := range signInForges {
-		if f.Forge == forge {
-			continue
-		}
-		if _, other := signInLink(ctx, deps, f.Forge); other {
-			return false
-		}
-	}
-
-	registered, err := deps.AuthService.HasPasskey(ctx)
-	if err != nil {
-		slog.Warn("sign-in guard: reading the registered passkeys failed", "err", err)
-		recordAuthFailure(ctx, deps, stepSignInGuard, forge, authError)
-
-		return false
-	}
-
-	return !registered
 }

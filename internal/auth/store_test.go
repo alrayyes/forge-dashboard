@@ -1,8 +1,10 @@
 package auth_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -682,7 +684,7 @@ func TestStore_RemoveCredential_WithAnotherRemaining_RemovesIt(t *testing.T) {
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk2")}))
 	require.NoError(t, store.SetCredentialLabel(t.Context(), []byte("cred-2"), "YubiKey"))
 
-	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1"))))
+	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey))
 
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
@@ -706,7 +708,7 @@ func TestStore_RemoveCredential_LastOne_RefusedWithErrLastCredential(t *testing.
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	err = store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")))
+	err = store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey)
 
 	//nolint:testifylint // deliberately assert, not require: whether the
 	// credential survived is worth checking independently of which exact
@@ -725,9 +727,88 @@ func TestStore_RemoveCredential_UnknownID_IsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	err = store.RemoveCredential(t.Context(), "not-a-real-credential-id")
+	err = store.RemoveCredential(t.Context(), "not-a-real-credential-id", auth.SessionPasskey)
 
 	assert.NoError(t, err)
+}
+
+// ownerWithOnePasskey is an owner holding cred-1, on a board whose forge
+// sign-ins answer allowed and err.
+func ownerWithOnePasskey(t *testing.T, allowed bool, err error) *auth.Store {
+	t.Helper()
+	store := newTestStore(t)
+	store.SetForgeSignIns(func(context.Context, *sql.Tx) (bool, error) { return allowed, err })
+	_, createErr := store.CreateUser(t.Context(), "ryan", "Ryan")
+	require.NoError(t, createErr)
+	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.SetCredentialLabel(t.Context(), []byte("cred-1"), "Laptop"))
+
+	return store
+}
+
+func TestStore_RemoveCredential_LastOneWithAForgeSignIn_RemovesItAndKeepsTheOwner(t *testing.T) {
+	t.Parallel()
+	store := ownerWithOnePasskey(t, true, nil)
+
+	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey))
+
+	passkey, err := store.HasPasskey(t.Context())
+	require.NoError(t, err)
+	assert.False(t, passkey)
+	// The claim must outlive the passkey, or registration reopens to anybody.
+	owned, err := store.HasOwner(t.Context())
+	require.NoError(t, err)
+	assert.True(t, owned)
+}
+
+func TestStore_RemoveCredential_LastOneRefused_KeepsThePasskey(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		allowed bool
+		readErr error
+		by      auth.SessionKind
+		want    error
+	}{
+		"no other way in":  {by: auth.SessionPasskey, want: auth.ErrLastCredential},
+		"forge session":    {allowed: true, by: auth.SessionForge, want: auth.ErrLastCredentialNeedsPasskey},
+		"ways unreadable":  {readErr: errors.New("boom"), by: auth.SessionPasskey, want: auth.ErrWaysUnreadable},
+		"forge, no way in": {by: auth.SessionForge, want: auth.ErrLastCredentialNeedsPasskey},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := ownerWithOnePasskey(t, tc.allowed, tc.readErr)
+
+			err := store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), tc.by)
+
+			require.ErrorIs(t, err, tc.want)
+			passkey, hasErr := store.HasPasskey(t.Context())
+			require.NoError(t, hasErr)
+			assert.True(t, passkey)
+		})
+	}
+}
+
+func TestStore_RemoveCredential_BothAtOnce_OnlyOneSucceeds(t *testing.T) {
+	t.Parallel()
+
+	for range 20 {
+		store := ownerWithOnePasskey(t, false, nil)
+		require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk2")}))
+
+		results := make(chan error, 2)
+		for _, id := range []string{"cred-1", "cred-2"} {
+			go func() {
+				results <- store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte(id)), auth.SessionPasskey)
+			}()
+		}
+
+		first, second := <-results, <-results
+		require.NotEqual(t, first == nil, second == nil, "exactly one removal succeeds: %v, %v", first, second)
+		passkey, err := store.HasPasskey(t.Context())
+		require.NoError(t, err)
+		require.True(t, passkey)
+	}
 }
 
 func newOwnerWithEverything(t *testing.T, store *auth.Store) *auth.User {

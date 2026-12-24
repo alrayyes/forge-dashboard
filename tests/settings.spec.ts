@@ -414,7 +414,7 @@ test.describe('settings page', () => {
   });
 
   test.describe('Passkeys (#355)', () => {
-    test('the initial passkey from registration is already listed, with its Remove button disabled', async ({
+    test('the initial passkey from registration is listed, and removing the only way in is refused', async ({
       page,
     }) => {
       await page.goto('/settings.html#integrations');
@@ -423,9 +423,11 @@ test.describe('settings page', () => {
       await expect(items).toHaveCount(1);
       await expect(items.first()).toContainText('Initial passkey');
       await expect(items.first()).toContainText('Created');
-      await expect(
-        items.first().getByRole('button', { name: 'Remove' }),
-      ).toBeDisabled();
+      await items.first().getByRole('button', { name: 'Remove' }).click();
+      await expect(page.locator('#passkey-status')).toContainText(
+        'add a passkey or allow another account first',
+      );
+      await expect(items).toHaveCount(1);
       await expect(page.locator('#passkey-empty')).toBeHidden();
     });
 
@@ -540,9 +542,6 @@ test.describe('settings page', () => {
       const items = page.locator('#passkey-list li');
       await expect(items).toHaveCount(1);
       await expect(items.first()).toContainText('Initial passkey');
-      await expect(
-        items.first().getByRole('button', { name: 'Remove' }),
-      ).toBeDisabled();
     });
 
     // Renaming: the owner keeps a password manager and a security key and
