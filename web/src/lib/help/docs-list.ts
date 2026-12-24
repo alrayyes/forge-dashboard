@@ -936,7 +936,6 @@ export const NOT_IN_HELP: readonly string[] = [
   'api/',
   'design/',
   'e2e-audit/',
-  'ui-audit-2026-11/',
   'api.md',
   'changelog-page.md',
   'configuration.md',

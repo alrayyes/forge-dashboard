@@ -287,31 +287,11 @@ disk second.
   another writable mount. Without a volume, the cache lives and dies with the
   container, which is safe but saves nothing across a restart.
 
-## Before you upgrade
-
-**Run v20.0.0 first.** This release can only open a database that v20.0.0 or
-later has already run on. If yours is older, the server says
-`run v20.0.0 first, then start this release` and doesn't start. It writes
-nothing, so the database stays as it was. A new install needs none of this.
-
-1. Copy the database. Copy `DB_PATH` together with its `-wal` and `-shm` files,
-   with the server stopped, so the copy is complete.
-2. Start v20.0.0 once, with the same `DB_PATH` and `ENCRYPTION_KEY`, and let it
-   finish starting. If it says to run an earlier release first, do that.
-3. Start this release.
-
-Coming from an older release, you can lose some saved connections on the
-way. v19.0.0 deletes the stored Forgejo token and any installation that came
-from a pasted GitHub installation ID. v20.0.0 deletes saved usernames. The
-first start of the release that retires the saved GitHub token erases it, and
-Dependabot commands then go out as your linked account. Sign in again under
-Settings, Connections.
-
-An instance has one owner. Whoever finishes the first passkey registration on an
-empty instance becomes its owner, so register yours as soon as a new instance
-is up.
-
 ## Lost your only passkey
+
+An instance has one owner. Whoever finishes the first passkey registration on
+an empty instance becomes its owner, so register yours as soon as a new instance
+is up.
 
 An instance has no email or SMS recovery. Whoever controls the host can reopen
 registration with a command of the same binary, run with the same `DB_PATH`
@@ -366,9 +346,10 @@ that completed, the log says why, and the server does not start. A new instance
 has nothing to run and takes no copy.
 
 The steps of releases up to v20.0.0 are gone from the code, so an older database
-is refused: see [Before you upgrade](#before-you-upgrade). A database from a
-newer release is refused too. To go back to an older release, restore a copy of
-the database from before the upgrade.
+is refused with `run v20.0.0 first, then start this release`, and nothing is
+written. Start v20.0.0 once with the same `DB_PATH` and `ENCRYPTION_KEY`, then
+this release. A database from a newer release is refused too. To go back to an
+older release, restore a copy of the database from before the upgrade.
 
 The server never deletes a copy it made, so delete them once you are satisfied.
 That includes any `.before-single-user-` or `.before-migration-` file an earlier

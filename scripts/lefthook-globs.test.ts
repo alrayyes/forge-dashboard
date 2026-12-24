@@ -506,7 +506,7 @@ test('unit skips images under docs', () => {
   for (const f of [
     'docs/design/a.png',
     'docs/design/github-app-setup/b.jpg',
-    'docs/ui-audit-2026-11/stitch/c.webp',
+    'docs/design/c/d.webp',
   ])
     expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
 });
