@@ -822,11 +822,11 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   code, strings, markup and CSS. Comments aren't read. Each exception is a path
   or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
 - A pull request's CI has one home: `web/src/lib/effective-ci.ts` combines the
-  snapshot with the live fold of its jobs, and the row's pill and the menu
-  counts read that. Code elsewhere doesn't read `ci`, `checks`, `failingCi` or
-  `queuedOnly` off a pull request item. `bun run lint:effective-ci` fails on
-  it, and the files not yet moved are listed in
-  `scripts/effective-ci-allowlist.ts`, a list that only shrinks. The rule is
+  snapshot with the live fold of its jobs, and the row's pill, its buttons and
+  the menu counts read that. Code elsewhere doesn't read `ci`, `checks`,
+  `failingCi` or `queuedOnly` off a pull request item. `bun run
+  lint:effective-ci` fails on it. Its exception list,
+  `scripts/effective-ci-allowlist.ts`, only shrinks and is empty. The rule is
   in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
