@@ -1,5 +1,5 @@
-// A search never leaves a match hidden (#8468): a cut title or milestone name
-// whose marks all sit past the cut shows whole. It reads the layout, so it runs
+// A search never leaves a match hidden (#8468): a cut title, milestone, branch
+// or author name whose marks all sit past the cut shows whole. It reads the layout, so it runs
 // wherever the rows are fitted again.
 
 const OPEN = 'data-open-cut';
@@ -7,7 +7,8 @@ const OPEN = 'data-open-cut';
 function pastTheCut(box: Element, mark: Element) {
   const b = box.getBoundingClientRect();
   const m = mark.getBoundingClientRect();
-  if (m.bottom > b.bottom + 1) return true;
+  // By its middle: a mark's own box is taller than a tight line.
+  if ((m.top + m.bottom) / 2 > b.bottom) return true;
   const cut =
     box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight;
   // The ellipsis takes the end of the last line.
@@ -28,11 +29,15 @@ function hides(box: Element) {
 export function fitMarkedCuts(list: HTMLElement) {
   for (const open of list.querySelectorAll(`[${OPEN}]`))
     open.removeAttribute(OPEN);
-  const titles = [...list.querySelectorAll('.title-text')].filter(hides);
-  // The filled chip draws its name twice, so the chip is opened, not the name.
-  const chips = [...list.querySelectorAll('.milestone-chip')].filter((chip) => {
-    const name = chip.querySelector('.milestone-chip-name');
-    return name && hides(name);
-  });
-  for (const cut of [...titles, ...chips]) cut.setAttribute(OPEN, '');
+  const own = [...list.querySelectorAll('.title-text, .author-name')];
+  // A chip is opened, not the name in it: a filled milestone chip draws its name
+  // twice.
+  const chips = [...list.querySelectorAll('.milestone-chip, .ref-chip')].filter(
+    (chip) => {
+      const name = chip.querySelector('.milestone-chip-name, .ref-chip-text');
+      return name && hides(name);
+    },
+  );
+  for (const cut of [...own.filter(hides), ...chips])
+    cut.setAttribute(OPEN, '');
 }

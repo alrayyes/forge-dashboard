@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { textMarks } from "#lib/search-marks.js";
+  import Marked from "#lib/ui/Marked.svelte";
+
   // An editable combobox that picks one name from a list (the W3C APG "list
   // autocomplete with manual selection" pattern, #7570). Typing only narrows
   // the list: `value` changes when a listed name is chosen, so a partial name
@@ -33,6 +37,7 @@
   let open = $state(false);
   let active = $state(-1);
   let input = $state<HTMLInputElement>();
+  const flashMarks = createMarkFlash();
 
   // A repository's name is the same in any case, so find the chosen one that way.
   const ruledOut = $derived.by(() => {
@@ -43,14 +48,12 @@
     );
   });
   const shown = $derived(typed ? text : value);
-  const needle = $derived(typed ? text.trim().toLowerCase() : "");
-  const matches = $derived(
-    options.filter((o) => !needle || o.toLowerCase().includes(needle)),
-  );
+  const needle = $derived(typed ? text.trim() : "");
+  // One function both narrows the list and marks what it narrowed by.
+  const matching = (name: string) => textMarks(name, needle).length > 0;
+  const matches = $derived(options.filter((o) => !needle || matching(o)));
   // A `#number` is not a repository, so it narrows to nothing.
-  const typedLeftOut = $derived(
-    needle ? leftOut.find((n) => n.toLowerCase().includes(needle)) : undefined,
-  );
+  const typedLeftOut = $derived(needle ? leftOut.find(matching) : undefined);
 
   function choose(name: string) {
     typed = false;
@@ -123,6 +126,7 @@
         typed = true;
         open = true;
         active = -1;
+        flashMarks();
       }}
       onfocus={() => {
         open = true;
@@ -178,7 +182,9 @@
         onmousedown={(e) => e.preventDefault()}
         onclick={() => choose(name)}
       >
-        <span class="name">{name}</span>
+        <span class="name">
+          <Marked text={name} ranges={textMarks(name, needle)} />
+        </span>
         {#if counts}
           <span class="count">{counts[name] || "matches nothing"}</span>
         {/if}
