@@ -5,24 +5,26 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import ReservedSpace from "#lib/ReservedSpace.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
+  import { type ClosedKind, TIME_KINDS } from "#lib/closed-kind.js";
   import {
     CLOSE_PERIODS,
-    type ClosedIssue,
+    type ClosedItem,
     type ClosePeriod,
-    closeHint,
     closeRowLabel,
     formatSpan,
-    timeToClose,
+    type TimeToClose,
   } from "#lib/time-to-close.js";
 
-  // The Time to close card on Insights (#7420): how long the issues closed in
-  // the last 7, 30 or 90 days had been open, in the same ranges as Issue age.
-  // The page reads the closed issues and applies its filters; this only works
-  // out and draws the answer (time-to-close.ts). Its look comes from the
+  // The Time to close card on Insights (#7420), and Time to merge on the Pull
+  // requests tab (#8504): how long the issues closed, or the pull requests
+  // merged, in the last 7, 30 or 90 days had been open, in the same ranges as
+  // Issue age. The page reads the closed ones and applies its filters; this
+  // only works out and draws the answer (time-to-close.ts). Its look comes from the
   // page's own card and bar rules, which it shares with Issue age.
   let {
+    kind,
     read,
-    issues,
+    items,
     filling,
     windowDays,
     unfiltered,
@@ -30,37 +32,42 @@
     now,
     view,
   }: {
-    // Whether the closed issues have been read, or the read failed.
+    kind: ClosedKind;
+    // Whether the closed ones have been read, or the read failed.
     read: "loading" | "ready" | "failed";
-    // The closed issues the page's filters let through.
-    issues: ClosedIssue[];
+    // The closed ones the page's filters let through.
+    items: ClosedItem[];
     // The server is still reading the window for the first time.
     filling: boolean;
     windowDays: number;
-    // Every closed issue read, before the page's filters. With `issues` it
+    // Every closed one read, before the page's filters. With `items` it
     // tells a quiet period from filters that hid what the window held.
-    unfiltered: ClosedIssue[];
+    unfiltered: ClosedItem[];
     period: ClosePeriod;
     now: number;
     // The page's filters, so a change of them is told from a live update.
     view: string;
   } = $props();
 
-  const result = $derived(timeToClose(issues, period, now, effectiveZone()));
+  const of = $derived(TIME_KINDS[kind]);
+  const result = $derived(of.measure(items, period, now, effectiveZone()));
+  // What the window holds: for pull requests the unmerged ones count too.
+  const held = (r: TimeToClose) => r.total + r.unmerged;
+  const quiet = $derived(held(result) === 0);
   // The filters, not a quiet period, left the card nothing to count: judged on
   // the chosen window only, not the whole 90 days.
   const narrowed = $derived(
-    result.total === 0 &&
-      timeToClose(unfiltered, period, now, effectiveZone()).total > 0,
+    quiet && held(of.measure(unfiltered, period, now, effectiveZone())) > 0,
   );
 
   // What stands in for the figures while there are none, sized like a real
   // answer so the card keeps its height (#8453).
   const sample = $derived({
-    ...timeToClose([], period, now, effectiveZone()),
+    ...of.measure([], period, now, effectiveZone()),
     median: 3 * 86_400_000,
     p85: 12 * 86_400_000,
     total: 100,
+    unmerged: 10,
   });
   const ready = $derived(read === "ready");
 
@@ -71,35 +78,41 @@
     bars: Object.fromEntries(
       result.rows.map((row) => [row.key, size(row.count)]),
     ),
-    texts:
-      result.total === 0
-        ? {}
-        : Object.fromEntries([
-            ["median", formatSpan(result.median)],
-            ["p85", formatSpan(result.p85)],
-            ["total", String(result.total)],
-            ...result.rows.flatMap((row) => [
-              [`count ${row.key}`, String(row.count)],
-              [`share ${row.key}`, `${row.share}%`],
-            ]),
+    texts: quiet
+      ? {}
+      : Object.fromEntries([
+          ["median", formatSpan(result.median)],
+          ["p85", formatSpan(result.p85)],
+          ["total", String(result.total)],
+          ["unmerged", String(result.unmerged)],
+          ...result.rows.flatMap((row) => [
+            [`count ${row.key}`, String(row.count)],
+            [`share ${row.key}`, `${row.share}%`],
           ]),
+        ]),
   }));
 </script>
 
 {#snippet ghost()}
   <dl class="ttc-figures">
     <div>
-      <dt>Half closed within</dt>
+      <dt>Half {of.ended} within</dt>
       <dd><span class="ph">{formatSpan(sample.median)}</span></dd>
     </div>
     <div>
-      <dt>85% closed within</dt>
+      <dt>85% {of.ended} within</dt>
       <dd><span class="ph">{formatSpan(sample.p85)}</span></dd>
     </div>
     <div>
-      <dt>Closed</dt>
+      <dt>{of.Ended}</dt>
       <dd><span class="ph">{sample.total}</span></dd>
     </div>
+    {#if kind === "pulls"}
+      <div>
+        <dt>Closed without merging</dt>
+        <dd><span class="ph">{sample.unmerged}</span></dd>
+      </div>
+    {/if}
   </dl>
   <div class="age-bars" data-chart>
     {#each sample.rows as row (row.key)}
@@ -117,11 +130,11 @@
 
 <div
   class="card half ttc"
-  id="time-to-close"
+  id={of.id}
   aria-busy={read === "loading" ? "true" : undefined}
 >
   <div class="ttc-head">
-    <h2>Time to close</h2>
+    <h2>{of.title}</h2>
     <!-- Drawn in every state, so the header keeps its height (#8453). -->
     <div
       class="filter-pills"
@@ -138,28 +151,28 @@
   </div>
 
   {#if !ready}
-    <p class="hint">{closeHint(period, false)}</p>
+    <p class="hint">{of.hint(sample, period)}</p>
     <ReservedSpace loading={read === "loading"}>
       {#snippet message()}<p class="empty-state">Data unavailable</p>{/snippet}
       {@render ghost()}
     </ReservedSpace>
   {:else}
-    <p class="hint">{closeHint(period, result.reasonUnknown)}</p>
+    <p class="hint">{of.hint(result, period)}</p>
     <!-- Always here, so a screen reader hears it arrive and go. -->
     <p class="ttc-filling" role="status">
       {filling
-        ? `Still filling: the server is reading the last ${windowDays} days of closed issues, so these counts may grow.`
+        ? `Still filling: the server is reading the last ${windowDays} days of closed ${of.plural}, so these counts may grow.`
         : ""}
     </p>
 
-    {#if result.total === 0}
+    {#if quiet}
       <ReservedSpace loading={false}>
         {#snippet message()}
           {#if !filling}
             <p class="empty-state">
               {narrowed
-                ? `No issues closed in the last ${period} days match your filters.`
-                : `No issues closed in the last ${period} days.`}
+                ? `No ${of.plural} ${of.ended} in the last ${period} days match your filters.`
+                : `No ${of.plural} ${of.ended} in the last ${period} days.`}
             </p>
           {/if}
         {/snippet}
@@ -168,7 +181,7 @@
     {:else}
       <dl class="ttc-figures">
         <div>
-          <dt>Half closed within</dt>
+          <dt>Half {of.ended} within</dt>
           <dd>
             <CountUp
               value={formatSpan(result.median)}
@@ -177,26 +190,34 @@
           </dd>
         </div>
         <div>
-          <dt>85% closed within</dt>
+          <dt>85% {of.ended} within</dt>
           <dd>
             <CountUp value={formatSpan(result.p85)} step={motion.text("p85")} />
           </dd>
         </div>
         <div>
-          <dt>Closed</dt>
+          <dt>{of.Ended}</dt>
           <dd>
             <CountUp value={result.total} step={motion.text("total")} />
           </dd>
         </div>
+        {#if kind === "pulls"}
+          <div>
+            <dt>Closed without merging</dt>
+            <dd>
+              <CountUp value={result.unmerged} step={motion.text("unmerged")} />
+            </dd>
+          </div>
+        {/if}
       </dl>
 
       <!-- Hover and focus show a running total (#7422); the table below
            gives a screen reader every share (#6203). -->
       <div
         class="age-bars"
-        id="time-to-close-chart"
+        id={`${of.id}-chart`}
         role="group"
-        aria-label="Time to close"
+        aria-label={of.title}
         data-chart
         {@attach chartHover}
       >
@@ -208,7 +229,7 @@
             data-chart-row
             data-empty={row.count === 0 ? "" : undefined}
             role="img"
-            aria-label={`${row.label}: ${row.count} closed, ${row.share}%`}
+            aria-label={`${row.label}: ${row.count} ${of.ended}, ${row.share}%`}
           >
             <span class="age-bar-label">{row.label}</span>
             <div class="age-bar-track" data-chart-track>
@@ -238,13 +259,13 @@
       </div>
 
       <div class="sr-only">
-        <table id="time-to-close-table">
+        <table id={`${of.id}-table`}>
           <caption class="sr-only">
-            Closed issue counts by time to close
+            {of.caption}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Time to close</th>
+              <th scope="col">{of.title}</th>
               <th scope="col">Count</th>
               <th scope="col">Share</th>
             </tr>

@@ -7,7 +7,9 @@ import {
   closeRowLabel,
   DEFAULT_CLOSE_PERIOD,
   formatSpan,
+  mergeHint,
   timeToClose,
+  timeToMerge,
   windowStart,
   zoneClock,
 } from './time-to-close';
@@ -259,5 +261,68 @@ describe('the label a Time to close row shows on hover (#7422)', () => {
 
   test('is the count of the whole on the last row, which has no end', () => {
     expect(closeRowLabel(rows, 4, 240)).toBe('4 of 240');
+  });
+});
+
+// What the Time to merge card works out from the closed pull requests (#8504):
+// only the merged ones have a time, the rest are counted beside them.
+describe('timeToMerge', () => {
+  // A pull request merged (or only closed) `agoHours` before NOW, open for `hours`.
+  const pull = (hours: number, merged = true, agoHours = 1) => {
+    const closedAt = new Date(NOW - agoHours * HOUR).toISOString();
+    return {
+      createdAt: new Date(NOW - (agoHours + hours) * HOUR).toISOString(),
+      closedAt,
+      mergedAt: merged ? closedAt : null,
+    };
+  };
+
+  test('times and ranges are the merged ones; the others are counted apart', () => {
+    const result = timeToMerge(
+      [pull(2), pull(4), pull(10 * 24), pull(500, false)],
+      30,
+      NOW,
+      'UTC',
+    );
+    expect(result.total).toBe(3);
+    expect(result.unmerged).toBe(1);
+    expect(result.median).toBe(4 * HOUR);
+    expect(result.p85).toBe(10 * DAY);
+    expect(result.rows.reduce((sum, row) => sum + row.count, 0)).toBe(3);
+    expect(result.rows.reduce((sum, row) => sum + row.share, 0)).toBe(100);
+  });
+
+  test('the window is on the merge for merged ones and the close for others', () => {
+    const old = 40 * 24;
+    const result = timeToMerge(
+      [pull(2, true, old), pull(2, false, old), pull(2), pull(2, false)],
+      30,
+      NOW,
+      'UTC',
+    );
+    expect(result.total).toBe(1);
+    expect(result.unmerged).toBe(1);
+  });
+
+  test('nothing merged has no times, and still counts the closed ones', () => {
+    const result = timeToMerge([pull(2, false)], 30, NOW, 'UTC');
+    expect(result).toMatchObject({
+      total: 0,
+      unmerged: 1,
+      median: null,
+      p85: null,
+      maxCount: 0,
+    });
+  });
+
+  test('a merge stamped before the creation takes no time', () => {
+    const result = timeToMerge([pull(-5)], 30, NOW, 'UTC');
+    expect(result.median).toBe(0);
+  });
+
+  test('the hint names the period and what is left out', () => {
+    expect(mergeHint(7)).toBe(
+      'How long pull requests merged in the last 7 days had been open. Leaves out ones closed without merging.',
+    );
   });
 });
