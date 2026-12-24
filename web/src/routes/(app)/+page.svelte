@@ -129,6 +129,7 @@
   import {
     ago,
     applyFilter,
+    withAlerts,
     branchTimes,
     isStale,
     mainBranchClaim,
@@ -238,13 +239,17 @@
     secretAlertsLoaded = true;
   });
   let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
-  const readVulnerabilityReports = createVulnerabilityReports(
-    (reports) => (vulnerabilityReports = reports),
-  );
+  let vulnerabilityReportsLoaded = $state(false);
+  const readVulnerabilityReports = createVulnerabilityReports((reports) => {
+    vulnerabilityReports = reports;
+    vulnerabilityReportsLoaded = true;
+  });
   let codeAlerts = $state.raw<CodeScanningAlert[]>([]);
-  const readCodeAlerts = createCodeScanningAlerts(
-    (alerts) => (codeAlerts = alerts),
-  );
+  let codeAlertsLoaded = $state(false);
+  const readCodeAlerts = createCodeScanningAlerts((alerts) => {
+    codeAlerts = alerts;
+    codeAlertsLoaded = true;
+  });
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
@@ -382,11 +387,20 @@
   });
   // The rows the filter bar works over: "Polling only" is a choice of its own,
   // so the rows, the chips offered and their counts all start from these.
+  // What the Alerts filter counts besides advisories.
+  const alertLists = $derived({
+    secrets: secretAlertsLoaded ? secretAlerts : null,
+    reports: vulnerabilityReportsLoaded ? vulnerabilityReports : null,
+    code: codeAlertsLoaded ? codeAlerts : null,
+  });
   const scoped = $derived(
-    scopeToPolling(
-      withPackageTypes(branches, packages),
-      onlyPolling,
-      pollingKeys,
+    withAlerts(
+      scopeToPolling(
+        withPackageTypes(branches, packages),
+        onlyPolling,
+        pollingKeys,
+      ),
+      alertLists,
     ),
   );
   const visible = $derived(applyFilter(scoped, filter));
@@ -431,10 +445,13 @@
     rowsToWatch(
       pageOfRows(
         applyFilter(
-          scopeToPolling(
-            withPackageTypes(refreshed, packages),
-            onlyPolling,
-            pollingKeys,
+          withAlerts(
+            scopeToPolling(
+              withPackageTypes(refreshed, packages),
+              onlyPolling,
+              pollingKeys,
+            ),
+            alertLists,
           ),
           filter,
         ),
@@ -2065,14 +2082,14 @@
               </FilterPill>
             {/each}
           </FilterGroup>
-          <FilterGroup label="Advisories" id="mb-advisories">
+          <FilterGroup label="Alerts" id="mb-advisories">
             <FilterPill
               pressed={filter.advisories === "all"}
               onclick={() => setAdvisories("all")}
             >
               Any
             </FilterPill>
-            {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
+            {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
               <FilterPill
                 pressed={filter.advisories === key}
                 count={chips.advisories[key]}
