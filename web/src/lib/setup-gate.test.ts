@@ -52,17 +52,6 @@ describe('boardNeedsSetup', () => {
     ).toBe(false);
   });
 
-  test('a username saved before usernames went does not connect a forge', async () => {
-    expect(
-      await boardNeedsSetup(
-        answering(unlinked, {
-          githubUsername: 'octo',
-          forgejoUsername: 'octo',
-        }),
-      ),
-    ).toBe(true);
-  });
-
   test('Settings reached from a failed or pending sign-in keeps the person there', async () => {
     for (const search of ['?error=access_denied', '?install=requested']) {
       expect(

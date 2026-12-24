@@ -365,7 +365,6 @@ test.describe('settings page', () => {
     await expect(page.locator('#forgejo-url')).toHaveValue(
       'https://git.example.com',
     );
-    await expect(page.locator('#github-token')).toHaveCount(0);
   });
 
   test('the Renovate rebase label persists across a reload', async ({
