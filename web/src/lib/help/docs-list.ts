@@ -232,7 +232,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'disconnect-a-forge',
     title: 'Disconnect a forge',
-    description: 'What Disconnect removes, and what it leaves on the forge.',
+    description: 'What Disconnect unlinks, and what it keeps.',
     group: 'connect',
   },
   {

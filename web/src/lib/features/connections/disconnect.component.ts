@@ -129,10 +129,9 @@ async function arm(screen: Screen, forge: Forge) {
 for (const forge of ['GitHub', 'Forgejo'] as const) {
   const kept =
     forge === 'GitHub'
-      ? { githubAppInstalled: true }
+      ? { githubOAuthConnected: true }
       : { forgejoOAuthConnected: true };
-  const beside =
-    forge === 'GitHub' ? `Connect ${forge}` : `Sign in again to ${forge}`;
+  const beside = `Sign in again to ${forge}`;
 
   test(`${forge}: Disconnect is there only when something is saved`, async () => {
     const { screen } = await card(forge, nothing);
@@ -156,9 +155,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     const confirm = button(screen, `Confirm disconnect from ${forge}`);
     await expect.element(confirm).toHaveFocus();
     await expect.element(confirm).toHaveTextContent('Confirm disconnect');
-    await expect
-      .element(confirm)
-      .toHaveAccessibleDescription(/This removes from Forge Board/);
+    await expect.element(confirm).toHaveAccessibleDescription(/This unlinks /);
     await expect
       .element(button(screen, `Sign in again to ${forge}`))
       .toBeVisible();
@@ -168,7 +165,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       .element(button(screen, `Disconnect from ${forge}`))
       .toHaveFocus();
     await expect
-      .element(screen.getByText(/This removes from Forge Board/))
+      .element(screen.getByText(/This unlinks /))
       .not.toBeInTheDocument();
 
     await button(screen, `Disconnect from ${forge}`).click();
@@ -501,4 +498,32 @@ test('Forgejo: only the confirmation says the grant cannot be revoked', async ()
   await expect.element(note).not.toBeInTheDocument();
   await button(screen, 'Disconnect from Forgejo').click();
   await expect.element(note).toBeVisible();
+});
+
+test('GitHub: an installation alone offers no Disconnect', async () => {
+  const { screen } = await card('GitHub', {
+    ...nothing,
+    githubAppInstalled: true,
+  });
+  await expect
+    .element(button(screen, 'Disconnect from GitHub'))
+    .not.toBeInTheDocument();
+});
+
+test('GitHub: the confirmation follows the sign-in opt-in as it is changed', async () => {
+  restore = mockFetch([
+    { match: /\/api\/v1\/connections\/github\/app$/, hang: true },
+    { match: /sign-in/, status: 204 },
+  ]);
+  const { screen } = await card('GitHub', {
+    ...signedIn,
+    githubSignInEnabled: false,
+  });
+  const lost = screen.getByText(/you can't sign in with GitHub/);
+  await button(screen, 'Disconnect from GitHub').click();
+  await expect.element(lost).not.toBeInTheDocument();
+
+  await screen.getByRole('checkbox', { name: /Allow signing in/ }).click();
+
+  await expect.element(lost).toBeVisible();
 });

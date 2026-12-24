@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -95,6 +96,35 @@ func TestMilestoneReread_OverlappingCallsShareOneRead(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	close(source.block)
 	wg.Wait()
+
+	assert.Equal(t, 1, source.readsOf("o/a"))
+}
+
+// listedThen runs then once the reads have been listed, before the caller sees
+// the list.
+type listedThen struct {
+	*settings.Store
+	then func()
+}
+
+func (s listedThen) MilestoneReads(ctx context.Context) ([]dashboard.MilestoneRead, error) {
+	reads, err := s.Store.MilestoneReads(ctx)
+	s.then()
+
+	return reads, err //nolint:wrapcheck // passes the store's answer through
+}
+
+// A visit whose list predates another's finished read shares that read.
+func TestMilestoneReread_AReadFinishedWhileListingIsShared(t *testing.T) {
+	t.Parallel()
+	source := newCountingMilestoneSource(dashboard.ForgeForgejo)
+	agg, store := backfillOf(t, source)
+	seedForgejoRead(t, store)
+	late := listedThen{Store: store, then: func() {
+		agg.RereadMilestonesOlderThan(t.Context(), store, dashboard.ForgeForgejo, time.Minute)
+	}}
+
+	agg.RereadMilestonesOlderThan(t.Context(), late, dashboard.ForgeForgejo, time.Minute)
 
 	assert.Equal(t, 1, source.readsOf("o/a"))
 }

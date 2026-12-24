@@ -150,7 +150,7 @@ func TestConnectionsDelete_WithNoClientConfiguredAnyMore_KeepsTheClientIDAndNoTo
 	assert.Zero(t, c.storedRows(t))
 }
 
-func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testing.T) {
+func TestGitHubConnectionsDelete_WithOnlyAnInstallation_KeepsEveryOne(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, false)
@@ -159,13 +159,12 @@ func TestGitHubConnectionsDelete_WithOnlyAnInstallation_RemovesEveryOne(t *testi
 
 	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
 
-	assert.Empty(t, c.installationRows(t))
 	got, err := c.store.Get(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, got.GitHubAppInstallationIDs)
+	assert.Equal(t, []int64{100, 200}, got.GitHubAppInstallationIDs)
 }
 
-func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEverything(t *testing.T) {
+func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillUnlinks(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, true)
@@ -177,7 +176,7 @@ func TestGitHubConnectionsDelete_WhenGitHubRefusesTheRevocation_StillRemovesEver
 
 	require.Equal(t, http.StatusOK, ghDisconnect(t, c))
 
-	assert.Empty(t, c.installationRows(t))
+	assert.Len(t, c.installationRows(t), 1)
 	assert.Zero(t, c.rows(t))
 }
 
@@ -220,7 +219,7 @@ func boardForges(t *testing.T, srv *httptest.Server, cookie *http.Cookie) []stri
 	return out
 }
 
-func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *testing.T) {
+func TestConnectionsDelete_TheBoardDropsForgejoAndKeepsTheInstallations(t *testing.T) {
 	t.Parallel()
 
 	var store *settingspkg.Store
@@ -245,15 +244,16 @@ func TestConnectionsDelete_TheBoardStopsShowingThatForgeDownToTheLastOne(t *test
 	require.Equal(t, http.StatusOK, status)
 	require.Eventually(t, func() bool { return len(boardForges(t, srv, cookie)) == 4 }, pollBudget, 10*time.Millisecond)
 
-	require.Equal(t, http.StatusNoContent, deleteConnection(t, srv, cookie, "github"))
-
-	require.Eventually(t, func() bool {
-		return assert.ObjectsAreEqual([]string{"health:forgejo", "issue:forgejo"}, boardForges(t, srv, cookie))
-	}, pollBudget, 10*time.Millisecond, "the other forge stays")
-
 	require.Equal(t, http.StatusNoContent, deleteConnection(t, srv, cookie, "forgejo"))
 
-	assert.Empty(t, boardForges(t, srv, cookie), "the last forge leaves an empty board")
+	require.Eventually(t, func() bool {
+		return assert.ObjectsAreEqual([]string{"health:github", "issue:github"}, boardForges(t, srv, cookie))
+	}, pollBudget, 10*time.Millisecond, "the other forge stays")
+
+	require.Equal(t, http.StatusNoContent, deleteConnection(t, srv, cookie, "github"))
+
+	assert.ElementsMatch(t, []string{"health:github", "issue:github"}, boardForges(t, srv, cookie),
+		"the installations are still read")
 }
 
 func TestConnectionsDelete_DropsASignInStartedBeforeIt(t *testing.T) {
@@ -449,7 +449,7 @@ func TestGitHubConnectionsDelete_ASignInFinishingDuringTheRevocation_IsRefused(t
 // The revocation has time limits of its own, which together can outlast the one
 // on the removal: here an expired token has to be refreshed at a GitHub that
 // does not answer. The removal still happens.
-func TestGitHubConnectionsDelete_ARevocationOutlastingTheTimeLimit_StillRemovesEverything(t *testing.T) {
+func TestGitHubConnectionsDelete_ARevocationOutlastingTheTimeLimit_StillUnlinks(t *testing.T) {
 	t.Parallel()
 
 	const limit = time.Second
@@ -468,6 +468,6 @@ func TestGitHubConnectionsDelete_ARevocationOutlastingTheTimeLimit_StillRemovesE
 
 	assert.Equal(t, http.StatusOK, (<-disconnected).status, "removed, not revoked")
 	assert.Zero(t, c.rows(t))
-	assert.Empty(t, c.installationRows(t))
+	assert.Len(t, c.installationRows(t), 1)
 	assert.Greater(t, c.builds.Load(), built, "the sources are rebuilt without it")
 }

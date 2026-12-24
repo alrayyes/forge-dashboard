@@ -41,7 +41,7 @@ async function open(
     answers.set('/api/v1/settings', {
       ...FIXTURE.answers['/api/v1/settings'],
       // Something is saved for GitHub, so Disconnect shows.
-      githubAppInstalled: true,
+      githubOAuthConnected: true,
     });
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
