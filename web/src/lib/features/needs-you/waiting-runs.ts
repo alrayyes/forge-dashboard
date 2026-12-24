@@ -3,7 +3,7 @@
 // is online; the page says which rows only wait. Nothing here matches a run's
 // labels to a runner, so a repository with another runner online says nothing.
 
-import type { MainBranch } from '#lib/main-branches.js';
+import { ago, type MainBranch } from '#lib/main-branches.js';
 import type { OfflineRunner } from './offline-runners.js';
 
 type Row = Pick<MainBranch, 'forge' | 'fullName' | 'status' | 'queuedOnly'> & {
@@ -53,4 +53,51 @@ export function waitingSince(row: Row, runner: OfflineRunner): string {
   return committed && Date.parse(committed) > Date.parse(runner.offlineSince)
     ? committed
     : runner.offlineSince;
+}
+
+export const noRunnerNotice = 'No runner is online to take this run.';
+
+// "3 h" from "3 h ago"; a minute or less has no age to give.
+export function waitedFor(iso: string, now?: number): string {
+  const since = ago(iso, now).replace(/ ago$/, '');
+  return !since || since === 'just now' ? 'under a minute' : since;
+}
+
+type Pull = { forge: string; repo: string; updatedAt?: string | null };
+
+type Queued = Pick<Pull, 'forge' | 'repo'>;
+
+const pullRow = (pull: Queued, queued: boolean): Row => ({
+  forge: pull.forge as Row['forge'],
+  fullName: pull.repo,
+  status: 'running',
+  queuedOnly: queued,
+});
+
+// What the pipeline dialog of a pull request says under its pill.
+export const pullRunnerNotice = (
+  pull: Queued,
+  queued: boolean,
+  runners: readonly OfflineRunner[],
+): string | undefined =>
+  isWaitingForRunner(pullRow(pull, queued), runners)
+    ? noRunnerNotice
+    : undefined;
+
+// A pull request row has no commit date, so the time it last changed stands in
+// for it. Any push changes it, so the wait is never said to be longer than the
+// head commit has existed.
+export function pullRunnerWait(
+  pull: Pull,
+  queued: boolean,
+  runners: readonly OfflineRunner[],
+  now?: number,
+): string | undefined {
+  const row: Row = {
+    ...pullRow(pull, queued),
+    commit: { committedAt: pull.updatedAt },
+  };
+  const holder = runnerHolding(row, runners);
+  if (!holder) return undefined;
+  return `${noRunnerNotice} Waiting for ${waitedFor(waitingSince(row, holder), now)}.`;
 }

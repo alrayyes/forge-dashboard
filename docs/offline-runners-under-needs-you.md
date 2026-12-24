@@ -15,6 +15,11 @@ for it, such as "1 run is waiting for it". A row on the
 and says "No runner is online to take this run" with how long it has waited. The
 pipeline dialog says the same under its pill.
 
+A queued pull request says it too, on the Pull requests, Releases, and Bots
+pages and in its pipeline dialog. A pull request row has no commit date, so its
+wait is counted from when the pull request last changed, or from when the runner
+was first seen offline if that is later. A comment starts the count again.
+
 The dashboard can't tell which runner a run needs. A repository with any runner
 online says nothing of the kind, even if the run needs the one that is offline.
 An online runner of the organization that owns the repository counts too. Where

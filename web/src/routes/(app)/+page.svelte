@@ -208,8 +208,10 @@
     createVulnerabilityReports,
     NeedsYou,
     isWaitingForRunner,
+    noRunnerNotice,
     pollWhileVisible,
     runnerHolding,
+    waitedFor,
     waitingRunCount,
     waitingSince,
     type AccessChange,
@@ -693,7 +695,7 @@
       }),
       notice: () =>
         isWaitingForRunner(latest(b), offlineRunners)
-          ? "No runner is online to take this run."
+          ? noRunnerNotice
           : undefined,
       failureUrl: () => {
         const row = latest(b);
@@ -1232,11 +1234,6 @@
   // the age in a <time>, and a tip with the exact times. A finished run is
   // dated by when it finished; a branch with checks still going, or no run, by
   // its commit. Null where there is no time to show.
-  // "3h" from "3h ago"; a minute or less has no age to give.
-  const waitedFor = (iso: string) => {
-    const since = ago(iso)?.replace(/ ago$/, "");
-    return !since || since === "just now" ? "under a minute" : since;
-  };
   function whenLine(b: MainBranch) {
     const { unfinished, committed, finished } = branchTimes(b);
     const exact = (label: string, iso: string | null) =>
@@ -2441,7 +2438,7 @@
                   {@const holder = runnerHolding(b, offlineRunners)}
                   {#if holder}
                     <p class="mb-waiting">
-                      No runner is online to take this run. Waiting for {waitedFor(
+                      {noRunnerNotice} Waiting for {waitedFor(
                         waitingSince(b, holder),
                       )}.
                     </p>

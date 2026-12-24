@@ -17,6 +17,7 @@ import {
   wireBulkActions,
 } from '#lib/features/bulk-actions/index.js';
 import { focusFilterBar } from '#lib/features/filters/index.js';
+import { pullRunnerNotice } from '#lib/features/needs-you/index.js';
 import {
   createPullChecks,
   createRowFolds,
@@ -79,6 +80,7 @@ export type BulkQueueChecksPage = {
   dashboard: {
     readonly forges: ReturnType<BulkPage['forges']>;
     readonly pulls: readonly PullRequestItem[];
+    readonly offlineRunners: Parameters<typeof pullRunnerNotice>[2];
   };
   // Read when used: the page's own state, or made later by the page.
   bulkButtons: () => BulkButtons | undefined;
@@ -209,6 +211,8 @@ export function wireBulkQueueChecks(page: BulkQueueChecksPage) {
     draw: () => renderPRBoard(),
     folds: rowFolds,
     pillFor: (item, fold) => ciModel(item, fold).model,
+    notice: (item, pill) =>
+      pullRunnerNotice(item, pill?.word === 'Queued', dashboard.offlineRunners),
     rerunState: reruns.state,
     rerunQueued: reruns.queued,
     sendRerun: reruns.send,

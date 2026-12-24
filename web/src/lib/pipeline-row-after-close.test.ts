@@ -72,6 +72,7 @@ function board(item: PullRequestItem) {
       proactiveLock: () => null,
       hiddenByRateLimit: () => false,
       lockedButton: () => ({}) as never,
+      notice: () => undefined,
     }).open(item);
   } finally {
     globalThis.document = globalDocument;

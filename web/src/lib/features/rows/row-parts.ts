@@ -119,6 +119,8 @@ export type RowPartsPage = Pick<
   mergeBusy: (pr: Item) => boolean;
   rowUpdateBranch: (pr: Item) => UpdateBranchOffer | null;
   rowCloseOffer: (pr: Item) => CloseOffer | null;
+  /** The line of a row whose queued checks no runner can take (#8058). */
+  runnerWait: (pr: Item, queued: boolean) => string | undefined;
   queueOffer: (pr: Item) => QueueOffer | null;
   openDetailsDialog: (
     pr: Item,
@@ -176,6 +178,7 @@ export function createRowParts(page: RowPartsPage) {
     rowRenovateRebase,
     rowUpdateBranch,
     rowWaitOf,
+    runnerWait,
     statusFixCell,
     statusModel,
     stoppedFacts,
@@ -547,6 +550,7 @@ export function createRowParts(page: RowPartsPage) {
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci,
+        runnerWait: runnerWait(pr, !settledRow && ci.model.word === 'Queued'),
         merge: mergeFacts(pr, true),
         milestoneOpens,
       },
