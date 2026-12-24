@@ -90,7 +90,7 @@ func TestImageLimits_QueuedDuplicatesAreServedFromTheCache(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
-	require.Eventually(t, func() bool { return fetches.Load() == 1 }, 5*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return fetches.Load() == 1 }, pollBudget, 5*time.Millisecond)
 	time.Sleep(100 * time.Millisecond) // let the rest queue behind the slot
 	close(release)
 	wg.Wait()

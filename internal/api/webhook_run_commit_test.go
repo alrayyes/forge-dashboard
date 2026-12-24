@@ -22,7 +22,7 @@ func TestWebhook_AWorkflowRunDeliveryMarksItsCommitAndNotTheCheckClass(t *testin
 	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	basis := dashboard.CheckBasis{Head: headSHA, Signature: "x"}
@@ -45,7 +45,7 @@ func TestWebhook_AWorkflowRunDeliveryMarksItsCommitAndNotTheCheckClass(t *testin
 		_, ok := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis)
 
 		return !ok
-	}, time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 	_, checksSeen := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/runs", dashboard.EventClassCheck)
 	assert.False(t, checksSeen)
 }

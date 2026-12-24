@@ -63,7 +63,7 @@ func TestDashboardStream_SendsTheWholeSnapshotOnlyFirstThenOneMessagePerChangedS
 
 	calls := &atomic.Int64{}
 	srvURL, sessionCookie := newTestServerWithSource(t, &titledSource{calls: calls})
-	require.Eventually(t, func() bool { return calls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	webhookToken, webhookSecret := webhookCredentials(t, srvURL, sessionCookie)
 	// A read of the dashboard holds until the first refresh is in, so the
 	// stream's first snapshot has the pull request.

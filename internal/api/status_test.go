@@ -64,7 +64,7 @@ func TestStatus_WhileTheFirstLiveReadRuns_IsStartingThenReady(t *testing.T) {
 		_, got := statusOf(t, url)
 
 		return got.Phase == "ready"
-	}, 5*time.Second, 20*time.Millisecond)
+	}, pollBudget, 20*time.Millisecond)
 }
 
 func TestStatus_AFailedFirstRead_StillEndsStarting(t *testing.T) {
@@ -78,7 +78,7 @@ func TestStatus_AFailedFirstRead_StillEndsStarting(t *testing.T) {
 		_, got := statusOf(t, url)
 
 		return got.Phase == "ready"
-	}, 5*time.Second, 20*time.Millisecond)
+	}, pollBudget, 20*time.Millisecond)
 }
 
 func noDebounce(_ time.Duration, f func()) func() bool {

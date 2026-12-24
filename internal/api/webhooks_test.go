@@ -297,7 +297,7 @@ func TestGitHubWebhook_ValidSignature_TriggersRefreshAndReturns204(t *testing.T)
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond, "a verified webhook delivery should trigger an immediate refresh")
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond, "a verified webhook delivery should trigger an immediate refresh")
 }
 
 // dashboardRepoStatus mirrors the API's per-repo shape on
@@ -471,7 +471,7 @@ func TestForgejoWebhook_ValidForgejoSignatureHeader_TriggersRefresh(t *testing.T
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond)
 }
 
 func TestForgejoWebhook_ValidGiteaSignatureHeaderFallback_TriggersRefresh(t *testing.T) {
@@ -492,7 +492,7 @@ func TestForgejoWebhook_ValidGiteaSignatureHeaderFallback_TriggersRefresh(t *tes
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond)
 }
 
 func TestForgejoWebhook_MissingSignature_Refused(t *testing.T) {
@@ -554,7 +554,7 @@ func TestGitHubWebhook_PayloadNamesARepo_TriggersOnlyAScopedRefresh(t *testing.T
 	// of re-fetching every tracked repo.
 	source := &repoCountingSource{fetchCalls: &atomic.Int64{}}
 	srvURL, sessionCookie := newTestServerWithSource(t, source)
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond, "Ensure should have fetched at least once already")
 	fetchesBeforeWebhook := source.fetchCalls.Load()
 
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
@@ -567,7 +567,7 @@ func TestGitHubWebhook_PayloadNamesARepo_TriggersOnlyAScopedRefresh(t *testing.T
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/tempus-fugit") >= 1 }, time.Second, 10*time.Millisecond,
+	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/tempus-fugit") >= 1 }, pollBudget, 10*time.Millisecond,
 		"a webhook naming a repo should trigger a scoped refresh for it")
 	assert.Equal(t, fetchesBeforeWebhook, source.fetchCalls.Load(), "a scoped refresh must not also trigger a full account-wide fetch")
 }
@@ -592,7 +592,7 @@ func TestGitHubWebhook_PayloadWithNoRepository_FallsBackToFullRefresh(t *testing
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond,
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond,
 		"a payload with no repository field should still fall back to a full refresh")
 }
 
@@ -615,7 +615,7 @@ func TestWebhook_RefreshSurvivesTheTriggeringRequestEnding(t *testing.T) {
 	})
 	// A delivery landing while the first refresh runs would be folded into that
 	// run, on its context rather than the one the handler chose.
-	require.Eventually(t, service.FirstRefreshDone, hang, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	require.Eventually(t, service.FirstRefreshDone, pollBudget, 5*time.Millisecond, "Ensure should have fetched at least once already")
 	// FirstRefreshDone turns true before that run has ended. A synchronous
 	// refresh returns only once none is running.
 	require.True(t, service.RefreshNow(t.Context()))
@@ -650,7 +650,7 @@ func TestWebhook_RefreshSurvivesTheTriggeringRequestEnding(t *testing.T) {
 		forges := service.Get().Forges
 
 		return calls.Load() > before && len(forges) == 1 && forges[0].Reachable && forges[0].RepoCount == int(before)+1
-	}, hang, 5*time.Millisecond, "the refresh should complete, and reach the board, after the request that triggered it ends")
+	}, pollBudget, 5*time.Millisecond, "the refresh should complete, and reach the board, after the request that triggered it ends")
 }
 
 // TestGitHubWebhook_InvalidSignature_LogsForgeEventAndDeliveryID is a
@@ -722,7 +722,7 @@ func TestWebhook_CommentDelivery_TriggersOnlyAScopedRefresh(t *testing.T) {
 
 			source := &repoCountingSource{fetchCalls: &atomic.Int64{}, forge: dashboard.Forge(tc.forge)}
 			srvURL, sessionCookie := newTestServerWithSource(t, source)
-			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 			fetchesBefore := source.fetchCalls.Load()
 
 			token, secret := webhookCredentials(t, srvURL, sessionCookie)
@@ -736,7 +736,7 @@ func TestWebhook_CommentDelivery_TriggersOnlyAScopedRefresh(t *testing.T) {
 			defer func() { _ = resp.Body.Close() }()
 
 			assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-			require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/tempus-fugit") >= 1 }, time.Second, 10*time.Millisecond,
+			require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/tempus-fugit") >= 1 }, pollBudget, 10*time.Millisecond,
 				"a comment delivery should trigger a scoped refresh for its repo")
 			assert.Equal(t, fetchesBefore, source.fetchCalls.Load(), "a scoped refresh must not also trigger a full fetch")
 		})
@@ -783,7 +783,7 @@ func TestGitHubWebhook_TenDeliveriesForOneRepo_CauseOneScopedRefresh(t *testing.
 	timers := &heldTimers{}
 	source := &repoCountingSource{fetchCalls: &atomic.Int64{}}
 	srvURL, sessionCookie := newTestServerWithDebounceTimer(t, source, timers.After)
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond, "Ensure should have fetched at least once already")
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond, "Ensure should have fetched at least once already")
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	body := []byte(`{"action":"synchronize","repository":{"full_name":"alrayyes/burst","name":"burst","owner":{"login":"alrayyes"}}}`)
@@ -810,11 +810,11 @@ func TestGitHubWebhook_TenDeliveriesForOneRepo_CauseOneScopedRefresh(t *testing.
 		}
 
 		return len(timers.armed) >= 10 && live == 1
-	}, 5*time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 
 	timers.fireAll()
 
-	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/burst") >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/burst") >= 1 }, pollBudget, 5*time.Millisecond)
 	assert.Equal(t, int64(1), source.repoFetchCallCount("alrayyes/burst"), "ten deliveries in one window are one scoped refresh")
 }
 
@@ -844,7 +844,7 @@ func TestGitHubWebhook_NoDashboardRunning_StartsOneAndRefreshesTheRepo(t *testin
 		defer timers.mu.Unlock()
 
 		return len(timers.armed) >= 1
-	}, 5*time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 	timers.fireAll()
-	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/a") >= 1 }, 5*time.Second, 5*time.Millisecond, "the refresh the delivery asked for runs")
+	require.Eventually(t, func() bool { return source.repoFetchCallCount("alrayyes/a") >= 1 }, pollBudget, 5*time.Millisecond, "the refresh the delivery asked for runs")
 }

@@ -18,7 +18,7 @@ func TestSettleFromDelivery_NeedsARepository(t *testing.T) {
 
 	source := &repoCountingSource{fetchCalls: &atomic.Int64{}}
 	_, _, service := newTestServerWithService(t, source, (&heldTimers{}).After)
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	snapshots, unsubscribe, ok := service.Subscribe()
 	require.True(t, ok)
 	defer unsubscribe()

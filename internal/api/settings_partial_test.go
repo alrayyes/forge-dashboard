@@ -143,7 +143,7 @@ func TestSettingsPut_TellsAnOpenStreamAboutAChangedChoice(t *testing.T) {
 
 	calls := &atomic.Int64{}
 	srvURL, cookie := newTestServerWithSource(t, &titledSource{calls: calls})
-	require.Eventually(t, func() bool { return calls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 
 	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)
 	require.NoError(t, err)

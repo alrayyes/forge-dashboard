@@ -214,6 +214,6 @@ func TestMCPCallEvents_ASlowAnonymousBodyIsNotWaitedFor(t *testing.T) {
 	_, err = io.ReadFull(conn, status)
 	require.NoError(t, err, "the refusal must not wait for the rest of the body")
 	assert.Equal(t, "HTTP/1.1 401", string(status))
-	require.Eventually(t, func() bool { return len(sink.mcpCalls()) == 1 }, 5*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return len(sink.mcpCalls()) == 1 }, pollBudget, 10*time.Millisecond)
 	assert.Equal(t, "unknown", sink.mcpCalls()[0].Subject)
 }

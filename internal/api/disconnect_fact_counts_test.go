@@ -47,7 +47,7 @@ func TestConnectionsDelete_AComparisonBeforeTheRebuild_SavesNothing(t *testing.T
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://pasted.test"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
-	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, 5*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 	compare(service, 1)
 	saved, err := store.LoadFactCounts(t.Context(), dashboard.ForgeGitHub, "token:a")
 	require.NoError(t, err)
