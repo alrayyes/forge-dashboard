@@ -111,6 +111,7 @@ func TestWaysIn_LinkingAnotherAccountOverTheOnlyWayInIsRefused(t *testing.T) {
 
 	resp := c.callback(t, "code=good-code&state="+url.QueryEscape(c.begin(t)))
 
+	defer func() { _ = resp.Body.Close() }()
 	assert.Equal(t, "last_way_in", setupErrorOf(t, resp))
 	_, id, err := c.store.LinkedAccount(t.Context(), "github")
 	require.NoError(t, err)

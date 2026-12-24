@@ -781,7 +781,7 @@ func TestStore_RemoveCredential_LastOneRefused_KeepsThePasskey(t *testing.T) {
 
 			err := store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), tc.by)
 
-			assert.ErrorIs(t, err, tc.want)
+			require.ErrorIs(t, err, tc.want)
 			passkey, hasErr := store.HasPasskey(t.Context())
 			require.NoError(t, hasErr)
 			assert.True(t, passkey)

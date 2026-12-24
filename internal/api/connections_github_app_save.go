@@ -114,27 +114,14 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 
 		hookFailure, err := storeGitHubApp(ctx, deps, in, identity)
 		if err != nil {
-			if errors.Is(err, settings.ErrEncryptionKeyMissing) {
-				writeJSON(w, http.StatusConflict, errorBody(err.Error()))
-
-				return
-			}
-
-			slog.Error("github app: could not save the app", "error", err)
-			serverError(w, r, err, messageSaveApp)
+			writeAppSaveFailure(w, r, err)
 
 			return
 		}
 
 		applied, err := ApplyGitHubApp(ctx, deps)
-		if writeWayInRefusal(ctx, w, deps, githubForge, err) {
-			return
-		}
 		if err != nil {
-			// The app is saved, and the switch may have happened before the
-			// step that failed.
-			slog.Error("github app: saved, but applying it failed", "error", err)
-			serverError(w, r, err, messageApplyApp)
+			writeAppApplyFailure(ctx, w, r, deps, err)
 
 			return
 		}
@@ -153,6 +140,29 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 	}
 }
 
+func writeAppSaveFailure(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, settings.ErrEncryptionKeyMissing) {
+		writeJSON(w, http.StatusConflict, errorBody(err.Error()))
+
+		return
+	}
+
+	slog.Error("github app: could not save the app", "error", err)
+	serverError(w, r, err, messageSaveApp)
+}
+
+// writeAppApplyFailure answers for an App that was saved and not applied. The
+// switch may have happened before the step that failed.
+func writeAppApplyFailure(ctx context.Context, w http.ResponseWriter, r *http.Request, deps Deps, err error) {
+	// The other way in went away between the check and here.
+	if writeWayInRefusal(ctx, w, deps, githubForge, err) {
+		return
+	}
+
+	slog.Error("github app: saved, but applying it failed", "error", err)
+	serverError(w, r, err, messageApplyApp)
+}
+
 // checkAppChange refuses, before anything is stored, a change to another
 // GitHub App while the sign-in it would end is the only way in. nextAppID is 0
 // for an App that doesn't exist yet.
@@ -165,6 +175,22 @@ func checkAppChange(ctx context.Context, deps Deps, nextAppID int64) error {
 	}
 
 	return deps.SettingsStore.CheckDisconnect(ctx, githubForge, false) //nolint:wrapcheck // matched by the caller
+}
+
+// appRefusalCode is checkAppChange for an App that now exists on GitHub: the
+// code the browser is sent back with, "" to go on.
+func appRefusalCode(ctx context.Context, deps Deps, appID int64) string {
+	err := checkAppChange(ctx, deps, appID)
+	if err == nil {
+		return ""
+	}
+
+	slog.Warn("github app: created on GitHub, but not saved", "error", errorChain(err))
+	if errors.Is(err, settings.ErrLastWayIn) {
+		return setupErrLastWayIn
+	}
+
+	return setupErrAppSaveFailed
 }
 
 // verifyGitHubApp checks the input against GitHub and writes the refusal when

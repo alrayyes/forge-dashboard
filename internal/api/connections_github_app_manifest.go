@@ -238,39 +238,40 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 			WebhookRequested: attempt.webhook,
 		}
 
-		if err := checkAppChange(ctx, deps, app.ID); err != nil {
-			slog.Warn("github app: created on GitHub, but not saved", "error", errorChain(err))
-			code := setupErrAppSaveFailed
-			if errors.Is(err, settings.ErrLastWayIn) {
-				code = setupErrLastWayIn
-			}
-			redirectSignInError(w, r, attempt.to, githubForge, code)
+		if refused := appRefusalCode(ctx, deps, app.ID); refused != "" {
+			redirectSignInError(w, r, attempt.to, githubForge, refused)
 
 			return
 		}
 
-		hookSet := true
-		if attempt.webhook {
-			hookSet, _ = setAppWebhook(ctx, deps, &app)
-		}
-
-		if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
-			slog.Error("github app: created on GitHub, but could not be saved", "error", err)
-			redirectSignInError(w, r, attempt.to, githubForge, setupErrAppSaveFailed)
-
-			return
-		}
-
-		applied, err := ApplyGitHubApp(ctx, deps)
-		if err != nil {
-			slog.Error("github app: saved, but applying it failed", "error", err)
-			redirectAppNotApplied(w, r, attempt.to, applied)
-
-			return
-		}
-
-		redirectAppCreated(w, r, attempt.to, hookSet, applied)
+		saveCreatedApp(ctx, w, r, deps, attempt.to, attempt.webhook, app)
 	}
+}
+
+// saveCreatedApp sets the webhook when one was asked for, stores and applies
+// app, and sends the browser back to to.
+func saveCreatedApp(ctx context.Context, w http.ResponseWriter, r *http.Request, deps Deps, to oauth.ReturnTo, webhook bool, app settings.GitHubApp) {
+	hookSet := true
+	if webhook {
+		hookSet, _ = setAppWebhook(ctx, deps, &app)
+	}
+
+	if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
+		slog.Error("github app: created on GitHub, but could not be saved", "error", err)
+		redirectSignInError(w, r, to, githubForge, setupErrAppSaveFailed)
+
+		return
+	}
+
+	applied, err := ApplyGitHubApp(ctx, deps)
+	if err != nil {
+		slog.Error("github app: saved, but applying it failed", "error", err)
+		redirectAppNotApplied(w, r, to, applied)
+
+		return
+	}
+
+	redirectAppCreated(w, r, to, hookSet, applied)
 }
 
 // redirectAppCreated sends the browser back once the App is saved. A webhook
