@@ -905,10 +905,11 @@
     {/if}
   </FilterGroup>
   {#if f.when === "custom"}
-    <div class="range">
+    <FilterGroup label="Range" id="audit-range" multiple class="filter-range">
       <label>
         From
         <input
+          class="filter-field"
           type="datetime-local"
           bind:value={f.from}
           onchange={changeRange}
@@ -919,6 +920,7 @@
       <label>
         To
         <input
+          class="filter-field"
           type="datetime-local"
           bind:value={f.to}
           onchange={changeRange}
@@ -929,7 +931,7 @@
       {#if err}
         <p role="alert" id="audit-range-error">{err}</p>
       {/if}
-    </div>
+    </FilterGroup>
   {/if}
 {/snippet}
 
@@ -1165,20 +1167,6 @@
     align-self: center;
     color: var(--ink-3);
     font-size: 0.8125rem;
-  }
-  .range {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1.5rem;
-  }
-  .range label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .range input,
-  :global(.clear-filters) {
-    min-height: var(--tap, 44px);
   }
   .note {
     margin: 0 0 1rem;

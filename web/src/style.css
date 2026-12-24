@@ -2119,6 +2119,29 @@ select.col-filter {
 .filter-field::placeholder {
   color: var(--ink-3);
 }
+/* The two ends of a custom date range, a row of the bar or the sheet: each
+   field follows its name, and a refused range says why on a line under both. */
+.filter-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--filter-font);
+  color: var(--ink-2);
+}
+/* In the sheet each end takes a line of its own, the two fields in step. */
+@media (width <= 760px) {
+  .filter-range label {
+    display: grid;
+    grid-template-columns: 2.5em minmax(0, 1fr);
+    flex: 1 1 100%;
+  }
+}
+.filter-range [role="alert"] {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--critical);
+}
 
 /* One shared bar above both boards, driving them from the same values —
    see the .board-head-controls comment above for why forge used to live
