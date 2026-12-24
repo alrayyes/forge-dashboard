@@ -160,15 +160,12 @@ export default defineConfig({
       // visit revalidates it with a 304, for no measurable gain (#1288).
       inlineStyleThreshold: 8192,
 
-      // Every page has migrated (#352) — the layout's own links (nav,
-      // footer, brand) now all resolve inside this app's own route
-      // tree, so a broken one is a real error again. The one standing
-      // exception is style.css/favicon.svg: plain static assets that
-      // live in internal/api/static and were never part of this
-      // SvelteKit build at all (merged in later by
-      // scripts/sync-web-build.sh) — the prerender crawler's own
-      // dev-preview server has nothing to answer them with and never
-      // will, regardless of how complete the migration is.
+      // The layout's own links (nav, footer, brand) all resolve inside this
+      // app's own route tree, so a broken one is a real error. The exception
+      // is style.css/favicon.svg: plain static assets that live in
+      // internal/api/static and were never part of this SvelteKit build at all
+      // (merged in later by scripts/sync-web-build.sh) — the prerender
+      // crawler's own dev-preview server has nothing to answer them with.
       prerender: {
         handleHttpError: ({
           path,

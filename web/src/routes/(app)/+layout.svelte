@@ -73,10 +73,7 @@
     onretry: () => location.reload(),
   });
 
-  // SvelteKit's own reactive current-URL, replacing nav.js's
-  // `a.pathname === window.location.pathname` DOM query (design.md -
-  // Decisions: "Current-page detection uses SvelteKit's own
-  // $page.url.pathname").
+  // SvelteKit's own reactive current-URL.
   const currentPath = $derived(page.url.pathname);
 
   // route is the route this layout's own links mean ("/insights"). The links
@@ -99,13 +96,8 @@
 
   // Disclaimer, privacy and Help are inside this (app) route
   // group by file location, but are meant to stay reachable without a
-  // session (nav.js's old behavior read a document.body.dataset.
-  // pageRequiresAuth = "false" flag these pages set, and skipped
-  // its redirect-to-login on a 401 — see the fetch below). Rather than
-  // that DOM flag (a mount-order race between this layout's onMount and
-  // each page's own, and nothing sets it once nav.js is retired here),
-  // this reuses isCurrentRoute's own tolerant path matching against
-  // currentPath directly: no child-to-parent signaling needed.
+  // session, so this checks the path directly with isCurrentRoute's own
+  // tolerant matching: no child-to-parent signaling needed.
   const PUBLIC_ROUTES = ["/disclaimer", "/licence", "/privacy"];
 
   // Help and its docs: the header icon and the More sheet's row are current
@@ -181,11 +173,6 @@
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
-  // nav.js used to be a plain DOM-query IIFE — its own logic is ported
-  // above/below as real Svelte state now. footer.js's own injection is
-  // gone too: Footer.svelte (imported above) is rendered directly at the
-  // end of this layout's template instead (alrayyes/forge-dashboard's
-  // shared-footer-component change).
   // Where this page was opened, query and all. Taken now because Settings
   // drops a sign-in's query before the gate below has answered.
   const openedAt =
@@ -489,17 +476,7 @@
   });
 </script>
 
-<!--
-  The header/nav/footer chrome every page shares — ported from the vanilla
-  pages' duplicated HTML (internal/api/static/*.html) rather than redesigned,
-  so footer.js keeps working unmodified: it's a plain DOM-query script with
-  no framework coupling, matching the same ids/classes this markup still
-  carries. nav.js itself is no longer loaded here — its session fetch,
-  current-page highlight and sign-out are all real
-  Svelte state now (see the script block above and the mobile bottom tab
-  bar below); nav.js stays in the tree only for the three unauthenticated
-  pages that still load it directly.
--->
+<!-- The header, nav and footer chrome every page shares. -->
 <div class="wrap">
   <header>
     <a class="brand" href="/" aria-label="Forge Board home">

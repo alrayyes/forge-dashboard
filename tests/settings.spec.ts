@@ -109,7 +109,7 @@ test.describe('settings page', () => {
     // fires and forgets, so a reload issued before it lands can beat it
     // to the server. The root layout's syncThemeFromServer then runs on
     // the fresh page's mount, GETs the still-unsaved (stale) theme, finds
-    // it disagrees with the cookie theme.js just applied, and "reconciles"
+    // it disagrees with the cookie the pre-paint script just applied, and "reconciles"
     // by overwriting the cookie and clearing data-theme back out — a
     // permanent wrong value, not a slow-to-arrive correct one, so no
     // amount of extra timeout on the later assertion would have fixed it

@@ -1,9 +1,6 @@
 // Browser-side WebAuthn plumbing: base64url <-> ArrayBuffer conversions
 // between the server's JSON and the browser's binary
-// PublicKeyCredential/AuthenticatorResponse types. Ported from
-// login.js — the only page that needs it once login.html migrates,
-// since Settings' own passkey management (#355) hasn't landed on this
-// branch yet.
+// PublicKeyCredential/AuthenticatorResponse types.
 
 function base64urlToBuffer(base64url: string): ArrayBuffer {
   const padded = base64url.replace(/-/g, '+').replace(/_/g, '/');
