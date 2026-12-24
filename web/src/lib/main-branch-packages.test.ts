@@ -4,6 +4,7 @@ import {
   createPackages,
   type PublishedPackage,
   packagePills,
+  withPackageTypes,
 } from './main-branch-packages';
 
 // The package pill beside a branch row's release tag (#8051).
@@ -148,5 +149,33 @@ describe('createPackages', () => {
     await read();
 
     expect(got).toHaveLength(1);
+  });
+});
+
+describe('a release inferred from a deployment', () => {
+  const inferred = pkg('pypi', 'v2.4.1', { name: '', url: undefined });
+  const publishedRow = { ...row('v2.4.1'), registryReleases: [inferred] };
+
+  test('gets a pill from the row itself, before the packages are read again', () => {
+    const { pills } = packagePills(publishedRow, []);
+
+    expect(pills).toEqual([
+      { type: 'pypi', href: null, label: 'pypi package v2.4.1' },
+    ]);
+  });
+
+  test('makes one pill with the same kind from a package event', () => {
+    const { pills, more } = packagePills(publishedRow, [pkg('pypi', '2.4.1')]);
+
+    expect(pills.map((p) => p.href)).toEqual([
+      'https://github.com/demo-lab/portal/packages/pypi',
+    ]);
+    expect(more).toBe(0);
+  });
+
+  test('counts in the Branches filter', () => {
+    expect(withPackageTypes([publishedRow], [])[0]?.packageTypes).toEqual([
+      'pypi',
+    ]);
   });
 });

@@ -25,6 +25,8 @@ type Subject = {
   forge: string;
   fullName: string;
   latestRelease?: { tag: string } | null;
+  // Releases the server infers from deployments to PyPI or Packagist (#8442).
+  registryReleases?: readonly PublishedPackage[];
 };
 
 const bare = (v: string) => v.replace(/^v/i, '');
@@ -36,7 +38,8 @@ function releasePackages(
 ): PublishedPackage[] {
   const tag = row.latestRelease?.tag;
   if (!tag) return [];
-  return packages.filter(
+  // A webhook's package comes first, so its link wins over an inferred one.
+  return [...packages, ...(row.registryReleases ?? [])].filter(
     (p) =>
       p.forge === row.forge &&
       p.fullName === row.fullName &&
@@ -70,7 +73,8 @@ export function packagePills(
     byType.set(p.type, {
       type: p.type,
       href: href || null,
-      label: `${p.type} package ${p.name} ${p.version}${href ? ', open' : ''}`,
+      // An inferred release may have no name.
+      label: `${[p.type, 'package', p.name, p.version].filter(Boolean).join(' ')}${href ? ', open' : ''}`,
     });
   }
   const all = [...byType.values()].sort((a, z) => a.type.localeCompare(z.type));

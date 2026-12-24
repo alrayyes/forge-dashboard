@@ -6345,6 +6345,11 @@ paths:
         dropped. A container image is listed by its tag, never its digest. Newest first, and the newest 20 versions of each package are
         kept.
 
+        It also lists the `registryReleases` of the default branches the page
+        shows: releases inferred from deployments to PyPI or Packagist, which
+        send no package event. One a webhook already reported is not listed
+        twice.
+
         A signed-in browser session only: a personal API token is refused with
         403, and the answer is sent with `Cache-Control: no-store`.
       tags: [dashboard]
@@ -15137,6 +15142,18 @@ components:
             ones first. Absent when there are none, when the read was refused
             and for a Forgejo row. Kept with the row, so reading it costs no
             forge request.
+        registryReleases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublishedPackage"
+          description: |
+            Releases the dashboard takes to be published to PyPI (type `pypi`)
+            or Packagist (type `composer`), inferred from a successful
+            deployment to an environment named `pypi` or `packagist` of a
+            release's tag or commit. It is a guess: the deployment may not have
+            published anything. Among the newest 50 deployments and 30 releases.
+            Absent when there are none, when the read was refused and for a
+            Forgejo row. Read with the deployments, so it costs no forge request.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -15305,7 +15322,8 @@ components:
       type: object
       description: |
         One version of a package a repository published, as a webhook delivery
-        said. Nothing of the delivery beyond these fields is kept.
+        said. Nothing of the delivery beyond these fields is kept. A release
+        inferred from a deployment (`registryReleases`) has the same shape.
       required: [forge, fullName, type, name, version, at]
       properties:
         forge:
@@ -15318,13 +15336,19 @@ components:
           description: The registry's own word in lower case, such as npm, container, maven, nuget or rubygems.
         name:
           type: string
-          description: The package's name. A pill shows only the type, and the name goes in its link's accessible name.
+          description: |
+            The package's name. A pill shows only the type, and the name goes in
+            its link's accessible name. Empty on an inferred release whose
+            registry address is unknown.
         version:
           type: string
           description: The version published. For a container image, the tag.
         url:
           type: string
-          description: The package's page on the forge. Always an http or https address, absent when the delivery gave none.
+          description: |
+            The package's page on the forge, or on pypi.org or packagist.org for
+            an inferred release. Always an http or https address, absent when
+            none is known.
         at:
           type: string
           format: date-time

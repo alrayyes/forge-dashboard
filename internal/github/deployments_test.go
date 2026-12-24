@@ -16,10 +16,11 @@ import (
 // deploymentForge serves one repository and what it has deployed, and keeps
 // the deployment reads asked of it.
 type deploymentForge struct {
-	mu      sync.Mutex
-	nodes   []map[string]any
-	refuse  bool
-	queries []graphqlRequestBody
+	mu       sync.Mutex
+	nodes    []map[string]any
+	releases []map[string]any
+	refuse   bool
+	queries  []graphqlRequestBody
 	// ahead is how far the head is ahead of each deployed commit, by the
 	// commit's id. A commit it doesn't hold answers 404, and compareStatus
 	// overrides the answer.
@@ -107,7 +108,10 @@ func (f *deploymentForge) answerDeployments(t *testing.T, w http.ResponseWriter)
 	}
 	writeJSON(t, w, map[string]any{"data": map[string]any{
 		"rateLimit": map[string]any{"cost": 1},
-		"r0":        map[string]any{"deployments": map[string]any{"nodes": f.nodes}},
+		"r0": map[string]any{
+			"deployments": map[string]any{"nodes": f.nodes},
+			"releases":    map[string]any{"nodes": f.releases},
+		},
 	}})
 }
 
