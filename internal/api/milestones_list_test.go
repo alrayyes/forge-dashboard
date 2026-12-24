@@ -96,6 +96,96 @@ func milestoneListServer(t *testing.T) (string, *http.Cookie, *milestoneListSour
 	return srvURL, cookie, source
 }
 
+// forgejoMilestoneSource is a Forgejo with one repository whose one milestone
+// is open until closed is set, and whose reads it counts.
+type forgejoMilestoneSource struct {
+	milestoneListSource
+
+	closed atomic.Bool
+}
+
+func (s *forgejoMilestoneSource) Forge() dashboard.Forge { return dashboard.ForgeForgejo }
+
+func (s *forgejoMilestoneSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true, RepoCount: 1},
+		Repos:  []dashboard.Repo{{Forge: dashboard.ForgeForgejo, FullName: "o/r"}},
+	}
+}
+
+func (s *forgejoMilestoneSource) ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
+	list, err := s.milestoneListSource.ListMilestones(ctx, owner, name)
+	for i := range list {
+		list[i].Forge = dashboard.ForgeForgejo
+		if s.closed.Load() {
+			list[i].State = dashboard.MilestoneClosed
+		}
+	}
+
+	return list, err
+}
+
+func forgejoMilestoneServer(t *testing.T) (string, *http.Cookie, *forgejoMilestoneSource) {
+	t.Helper()
+
+	source := &forgejoMilestoneSource{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source, func(d *api.Deps) {
+		d.Service.SetMilestones(d.SettingsStore, time.Hour)
+	})
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	require.Eventually(t, func() bool {
+		return len(listMilestonesOver(t, srvURL, cookie, "").Milestones) == 1
+	}, 10*time.Second, 10*time.Millisecond)
+
+	return srvURL, cookie, source
+}
+
+// backdateMilestoneRead makes the last read of o/r the given age, as if no
+// issue event or hourly read had come since.
+func backdateMilestoneRead(t *testing.T, srvURL string, forge dashboard.Forge, age time.Duration) {
+	t.Helper()
+
+	stored, ok := testSettingsStores.Load(srvURL)
+	require.True(t, ok)
+	store, ok := stored.(*settingspkg.Store)
+	require.True(t, ok)
+	require.NoError(t, store.StartMilestoneRead(t.Context(), forge, "o/r"))
+	list, err := store.Milestones(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, store.SaveMilestoneRead(t.Context(), forge, "o/r", list, time.Now().Add(-age)))
+}
+
+func TestMilestonesList_ForgejoClosedMilestoneShowsOnTheVisitAfterTheBound(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, source := forgejoMilestoneServer(t)
+	source.closed.Store(true)
+
+	fresh := listMilestonesOver(t, srvURL, cookie, "?state=open")
+	assert.Equal(t, []int{1}, milestoneNumbers(fresh), "a list read just now is served as it is")
+	assert.Equal(t, int64(1), source.milestoneReads.Load())
+
+	backdateMilestoneRead(t, srvURL, dashboard.ForgeForgejo, 5*time.Minute)
+	open := listMilestonesOver(t, srvURL, cookie, "?state=open")
+	closed := listMilestonesOver(t, srvURL, cookie, "?state=closed")
+
+	assert.Empty(t, open.Milestones)
+	assert.Equal(t, []int{1}, milestoneNumbers(closed))
+	assert.Equal(t, int64(2), source.milestoneReads.Load(), "one read, shared by the visits after it")
+}
+
+func TestMilestonesList_GitHubListIsNotReadOnAVisit(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, source := milestoneListServer(t)
+	backdateMilestoneRead(t, srvURL, dashboard.ForgeGitHub, 5*time.Minute)
+
+	listMilestonesOver(t, srvURL, cookie, "")
+
+	assert.Equal(t, int64(1), source.milestoneReads.Load())
+}
+
 func milestoneEvent(t *testing.T, srvURL, action, state string) {
 	t.Helper()
 

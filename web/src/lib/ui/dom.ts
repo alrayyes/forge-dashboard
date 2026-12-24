@@ -66,7 +66,9 @@ export function focusFirstDrawn(preferred: (Element | null | undefined)[]) {
   [
     ...preferred,
     ...document.querySelectorAll(
-      '.filter-bar :is(button, select, input):not(:disabled)',
+      // Main branches names its own fallback (BRANCH_ROW_CANDIDATES), and
+      // its bar holds the page heading's controls too.
+      '.filter-bar:not(.mb-bar) :is(button, select, input):not(:disabled)',
     ),
     ...document.querySelectorAll(
       ':is(#pr-rows, #issue-rows) .row button.title',

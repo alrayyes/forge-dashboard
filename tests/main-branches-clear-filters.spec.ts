@@ -187,7 +187,7 @@ test('the empty state names the search and leaves Clear filters to the bar', asy
   await expect(page.getByTestId('main-branch-row')).toHaveCount(3);
 });
 
-test('the bar is laid out like the pull request page: a row per group, then the controls', async ({
+test('the bar is laid out like the pull request page: search, a row per group, then the button', async ({
   page,
 }) => {
   await open(page);
@@ -203,23 +203,14 @@ test('the bar is laid out like the pull request page: a row per group, then the 
       forge: top(bar.querySelector('[aria-labelledby="mb-forge-label"]')),
       search: top(bar.querySelector('.mb-search')),
       clearTop: top(bar.querySelector('.clear-filters')),
-      searchRight: bar.querySelector('.mb-search')?.getBoundingClientRect()
-        .right,
-      clearLeft: bar.querySelector('.clear-filters')?.getBoundingClientRect()
-        .left,
-      barRight: bar.getBoundingClientRect().right,
-      clearRight: bar.querySelector('.clear-filters')?.getBoundingClientRect()
-        .right,
     };
   });
   expect(rows.padding).toBe('12px 18px');
   expect(rows.shadow).toBe(true);
+  // Search leads and the button closes the bar, in the result bar.
+  expect(rows.search).toBeLessThan(rows.status);
   expect(rows.forge).toBeGreaterThan(rows.status + 30);
-  expect(rows.search).toBeGreaterThan(rows.forge + 30);
-  // The search and the button share the controls row, the button at the end.
-  expect(Math.abs(rows.clearTop - rows.search)).toBeLessThan(20);
-  expect(rows.clearLeft).toBeGreaterThan(rows.searchRight ?? 0);
-  expect(rows.barRight - (rows.clearRight ?? 0)).toBeLessThan(24);
+  expect(rows.clearTop).toBeGreaterThan(rows.forge + 30);
 });
 
 for (const width of [390, 320]) {

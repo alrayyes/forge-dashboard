@@ -18,6 +18,12 @@ and the open and closed counts. The page decides what is overdue or done, and
 filters, sorts and pages them itself. It reads again every minute and when the
 tab comes back to the front.
 
+Asking for the list reads a Forgejo repository's milestones again first when
+its last read is 90 seconds old or more, since Forgejo sends no webhook for a
+milestone being closed, edited or deleted. A closed one therefore leaves the
+open list within about two minutes of the page's own minute poll. GitHub's list
+is never read for a request. See [Webhooks](webhooks.md).
+
 A forge that can't be read is named above the list. The filters, counts and
 list stay as they were for the forges that answered.
 

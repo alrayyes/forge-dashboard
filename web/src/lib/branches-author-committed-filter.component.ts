@@ -170,7 +170,10 @@ test('Committed is not drawn when no row is in any range', async () => {
   await expect.poll(rows).toBe(1);
 
   expect(committed().query()).toBeNull();
-  expect(document.querySelector('.mb-picks')?.checkVisibility()).toBe(false);
+  const narrow = [...document.querySelectorAll<HTMLElement>('.bar-label')].find(
+    (label) => label.textContent?.trim() === 'Narrow to',
+  );
+  expect(narrow?.checkVisibility()).toBe(false);
 });
 
 test('the search names what it searches', async () => {

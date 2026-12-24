@@ -1,8 +1,9 @@
 # Filter the Branches page
 
-The filter bar sits above the list. Each group is a row of pills, and each pill
-shows how many rows choosing it would give. A group's own pick never narrows its
-own counts, so you can see what switching would show.
+The filter bar sits above the list and reads like the one on the other pages:
+search, a labelled row per group, the pickers under **Narrow to**, then **Clear
+filters**. Each pill shows how many rows choosing it would give. A group's own
+pick never narrows its own counts.
 
 ## The groups
 
@@ -30,7 +31,8 @@ be picked instead.
 ## Search
 
 **Search repos, commit messages, authors, jobs** matches the repo, branch,
-commit, author and failing job names. Once the box has text, **Clear search**
+commit, author and failing job names. Press **/** to jump to it. Once the box has
+text, **Clear search**
 appears inside it. Escape does the same, and the cursor stays in the box. It empties
 only the search and leaves the other filters alone.
 
@@ -43,8 +45,8 @@ sort excluded. It's disabled while nothing is set.
 On a screen 760 pixels wide or narrower, the groups move behind a **Filters**
 button, which reads **Filters (2)** while two are set. It opens the same sheet
 as the pull request pages. A pick applies at once, **Show N results** closes the
-sheet and its own **Clear filters** does what the one on the page does. The
-search box stays on the page.
+sheet and its own **Clear filters** does the same. The person picker there is
+named **Author**. The search box stays on the page.
 
 ## When nothing matches
 
@@ -56,4 +58,4 @@ the page says so.
 
 ## Next
 
-[Read the Branches page](read-the-branches-page.md) explains what a row shows.
+See [Read the Branches page](read-the-branches-page.md) for what a row shows.
