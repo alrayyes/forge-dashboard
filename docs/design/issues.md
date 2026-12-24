@@ -295,7 +295,9 @@ they cost no request per issue. Adding or removing a sub-issue reads the
 repository again. Closing, deleting or transferring any issue does too, while
 that repository has a parent with sub-issues open, since the closed one may be
 among them. A sub-issue in another repository can close without the number
-moving until the next full refresh.
+moving until the next full refresh. Pressing the chip opens the issue's dialog at
+its "Sub-issues" section. The chip sits above the row's title button, as the
+milestone chip does, so it can be pressed without opening the issue from the top.
 
 ## Blocked by
 
@@ -310,8 +312,8 @@ they cost no request per issue. Adding or removing a blocker reads the
 repository again. So does closing, deleting or transferring any issue, while
 that repository holds a blocked issue, since the closed one may have been its
 blocker. A blocker in another repository can close without the chip moving until
-the next full refresh. The chip is only drawn: it opens nothing, and there is no
-filter yet. The issue's dialog lists the blockers (see below). Forgejo's
+the next full refresh. Pressing the chip opens the issue's dialog at its
+"Blocked by" section (see below). Forgejo's
 dependencies are not read yet, so its issues show no chip.
 
 ## Sub-issues and blockers in the dialog

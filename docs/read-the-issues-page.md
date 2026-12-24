@@ -16,7 +16,7 @@ layout drops that cell, avatar included.
 
 - The avatar and name are one link to the person's page on the forge, in a new
   tab. A deleted account has no link.
-- When the forge sends no picture, the row draws the person's initial on a
+- Without a picture, the row draws the person's initial on a
   neutral circle. Your browser never contacts the forge for avatars: the
   server fetches them.
 - On Forgejo, avatars load only from your instance, Gravatar and Libravatar.
@@ -30,10 +30,10 @@ layout drops that cell, avatar included.
   and up to 80 when every repository has a working webhook. The
   `REFRESH_INTERVAL` setting changes it.
 - A milestone shows as a dashed chip with a flag, after the labels. Press it
-  to [read the milestone](read-a-milestone-dialog.md). It doesn't open the
-  issue.
+  to [read the milestone](read-a-milestone-dialog.md).
 - An issue with sub-issues shows "3 of 7 done" and a bar after the labels. An
-  open blocker shows "Blocked by" and its number. Both are GitHub only.
+  open blocker shows "Blocked by" and its number. GitHub only.
+  Press one to open the pop-up there.
 
 Press the title to open the [issue's pop-up](read-an-issue-pop-up.md).
 

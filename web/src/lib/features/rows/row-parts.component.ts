@@ -120,6 +120,28 @@ test("a pull request row's +N opens its dialog at the Related band", () => {
   expect(openDetailsDialog).toHaveBeenCalledWith(pr, 'x', '', false, true);
 });
 
+test("an issue row's progress and blocked chips open its dialog at that section", () => {
+  const { parts: p, openIssueDialog } = parts();
+  const part = p.issuePart(issue);
+  if (part.kind !== 'row') throw new Error('expected a row');
+  part.row.onOpenSection?.('sub-issues', 'x');
+  part.row.onOpenSection?.('blocked-by', 'y');
+  expect(openIssueDialog).toHaveBeenCalledWith(
+    issue,
+    'x',
+    '',
+    false,
+    'sub-issues',
+  );
+  expect(openIssueDialog).toHaveBeenCalledWith(
+    issue,
+    'y',
+    '',
+    false,
+    'blocked-by',
+  );
+});
+
 test("an issue row's +N opens its dialog at the Related band", () => {
   const { parts: p, openIssueDialog } = parts();
   const part = p.issuePart(issue);

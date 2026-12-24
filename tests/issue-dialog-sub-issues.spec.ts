@@ -13,7 +13,7 @@ import { test } from './server-fixture';
 const NOW = new Date().toISOString();
 const REPO = 'demo-lab/portal';
 
-const issue = (number: number, title: string) => ({
+const issue = (number: number, title: string, over: object = {}) => ({
   forge: 'github',
   repo: REPO,
   number,
@@ -24,6 +24,7 @@ const issue = (number: number, title: string) => ({
   labels: [],
   createdAt: NOW,
   updatedAt: NOW,
+  ...over,
 });
 
 const noReactions = {
@@ -75,7 +76,16 @@ async function mock(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        fullDashboard([], [issue(7, 'Parent'), issue(61, 'Step 61')]),
+        fullDashboard(
+          [],
+          [
+            issue(7, 'Parent', {
+              subIssues: { done: 2, total: 4 },
+              blockedBy: { open: 1, blockers: [{ repo: REPO, number: 9 }] },
+            }),
+            issue(61, 'Step 61'),
+          ],
+        ),
       ),
     }),
   );
@@ -170,6 +180,26 @@ test.describe('the issue dialog lists sub-issues and blockers', () => {
       `Issue details: ${REPO} #61`,
     );
     await expect(dialog(page).getByText('A step.')).toBeVisible();
+  });
+
+  test('the row chips open the dialog at their section', async ({ page }) => {
+    await mock(page);
+    await page.goto('/issues.html');
+    const row = page.locator('#issue-rows .row').first();
+    await row.getByRole('button', { name: '2 of 4 done' }).click();
+    await expect(dialog(page)).toBeVisible();
+    const heading = dialog(page).getByRole('heading', { name: 'Sub-issues' });
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await dialog(page).getByRole('button', { name: 'Close details' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(
+      row.getByRole('button', { name: '2 of 4 done' }),
+    ).toBeFocused();
+    await row.getByRole('button', { name: /^Blocked by/ }).click();
+    await expect(
+      dialog(page).getByRole('heading', { name: 'Blocked by' }),
+    ).toBeFocused();
   });
 
   for (const scheme of ['light', 'dark'] as const) {

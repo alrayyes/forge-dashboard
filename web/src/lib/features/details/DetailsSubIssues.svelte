@@ -32,7 +32,7 @@ drawn for an issue with none.
 </script>
 
 {#if subIssues.length > 0}
-  <DetailsSection heading="Sub-issues">
+  <DetailsSection heading="Sub-issues" section="sub-issues">
     <p class="progress">{progressText(counts)}</p>
     <div
       class="bar"

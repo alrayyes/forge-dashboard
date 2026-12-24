@@ -376,6 +376,54 @@ test('the sub-issue bar is filled by the share done and hidden from readers', ()
   ).toBeCloseTo(0.25, 1);
 });
 
+test('the progress chip opens the dialog at the sub-issues, when asked to', () => {
+  const sections: [string, string][] = [];
+  const { row } = draw({
+    item: { ...item, subIssues: { done: 3, total: 7 } },
+    onOpenSection: (section, id) => sections.push([section, id]),
+  });
+  const chip = row.querySelector<HTMLButtonElement>(
+    'button.attr-chip.sub-issues',
+  );
+
+  expect(chip?.textContent?.trim()).toBe('3 of 7 done');
+  expect(chip?.getAttribute('aria-haspopup')).toBe('dialog');
+  chip?.click();
+  expect(sections).toEqual([['sub-issues', chip?.id]]);
+  expect(chip?.id).toMatch(/^sub-issues-chip-/);
+});
+
+test('the blocked chip opens the dialog at the blockers, when asked to', () => {
+  const sections: [string, string][] = [];
+  const { row, opened } = draw({
+    item: {
+      ...item,
+      blockedBy: { open: 1, blockers: [{ repo: item.repo, number: 46 }] },
+    },
+    onOpenSection: (section, id) => sections.push([section, id]),
+  });
+  const chip = row.querySelector<HTMLButtonElement>(
+    'button.attr-chip.blocked-by',
+  );
+
+  expect(chip?.textContent?.trim()).toBe('Blocked by #46');
+  chip?.click();
+  expect(sections).toEqual([['blocked-by', chip?.id]]);
+  expect(opened).toEqual([]);
+});
+
+test('the chips stay plain text where nothing opens a section', () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      subIssues: { done: 1, total: 2 },
+      blockedBy: { open: 1, blockers: [{ repo: item.repo, number: 46 }] },
+    },
+  });
+
+  expect(row.querySelector('button.attr-chip')).toBeNull();
+});
+
 test('an issue with no sub-issues draws no progress chip', () => {
   const { row } = draw();
 

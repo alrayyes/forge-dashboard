@@ -10,6 +10,8 @@
     component: SubIssuesChip,
   });
 
+  let opened = 0;
+
   const STATES = [
     { done: 0, total: 4 },
     { done: 3, total: 7 },
@@ -25,6 +27,25 @@
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
 </script>
+
+<Story
+  asChild
+  name="Pressable, opens the dialog at the sub-issues"
+  play={async ({ canvasElement }) => {
+    const chip = canvasElement.querySelector<HTMLButtonElement>(
+      "button.attr-chip.sub-issues",
+    );
+    await expect(chip?.getAttribute("aria-haspopup")).toBe("dialog");
+    chip?.click();
+    await expect(opened).toBe(1);
+    const { violations } = await axe.run(canvasElement);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  }}
+>
+  <div style="padding: 24px 12px">
+    <SubIssuesChip done={3} total={7} id="chip" onpress={() => (opened += 1)} />
+  </div>
+</Story>
 
 <Story
   asChild
