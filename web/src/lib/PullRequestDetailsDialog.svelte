@@ -90,7 +90,7 @@
   import RelatedBand from "#lib/RelatedBand.svelte";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
-  import type { ActionsMenu } from "#lib/features/details/actions-menu.js";
+  import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import {
     AutomationCard,

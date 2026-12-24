@@ -131,6 +131,11 @@ method. The page reads it when it loads, again on a `needsYou` event on the
 dashboard stream, and again after the stream was down or the tab was hidden. The
 event carries no data, so no alert is ever on the stream.
 
+Each item carries `hideId`, `hidden` and `hiddenUntil`, and the card hides and
+restores it with `POST /api/v1/needs-you/hide` and `/unhide`. The page reads the
+lists again after a write. Hiding is the card's alone: the counts on the rows
+and the navigation still include hidden items.
+
 The server asks GitHub for open alerts with `hide_secret=true`, keeps only the
 number, type, validity, time and link, and holds them in memory for fifteen
 minutes. The replies are kept out of the cache of GitHub responses that the

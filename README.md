@@ -200,6 +200,9 @@ notifications; it caches nothing. To turn them on, see
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
+  the lot, for good or for 7 days, and restore it later. See
+  [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
 - **Optional: vulnerability reports.** With **`Repository security advisories:
 Read-only`**, a vulnerability someone reported to you privately and that
   awaits your answer shows under **Needs you** with its repository, severity
@@ -224,8 +227,8 @@ Read-only`**, a vulnerability someone reported to you privately and that
   counts the runs waiting for it, and those rows say so. See
   [Offline runners under Needs you](docs/offline-runners-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
-  repository made public shows under **Needs you** with an **Open** link and a
-  **Dismiss** button. On GitHub these come from the webhook and need the
+  repository made public shows under **Needs you** with an **Open** link. On
+  GitHub these come from the webhook and need the
   **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
   permissions for the first two. On Forgejo they come from an hourly read of
   repositories the account owns or administers. Nothing of a key is stored. See

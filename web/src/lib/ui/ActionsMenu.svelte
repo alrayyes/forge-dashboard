@@ -1,11 +1,20 @@
 <script lang="ts">
-  // The ⋯ button beside Close and the menu it opens (#7282): the dialog's
-  // rarely used actions. Opens, moves and closes like the state pill's menu;
+  // A ⋯ button and the menu it opens (#7282): the rarely used actions of the
+  // dialog, or of a "Needs you" line (#8463). Opens, moves and closes like the state pill's menu;
   // focus comes back to the button.
   import { tick } from "svelte";
-  import type { ActionsMenu } from "./actions-menu.js";
+  import type { ActionsMenu } from "./actions-menu-types.js";
 
-  let { groups }: { groups: ActionsMenu } = $props();
+  let {
+    groups,
+    label = "More actions",
+    id,
+  }: {
+    groups: ActionsMenu;
+    // The name of the button and its menu, to tell two menus apart.
+    label?: string;
+    id?: string;
+  } = $props();
 
   const listId = $props.id();
   let open = $state(false);
@@ -86,9 +95,9 @@
   <button
     type="button"
     class="actions-menu-button"
-    id="details-actions-button"
+    {id}
     bind:this={button}
-    aria-label="More actions"
+    aria-label={label}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={open ? listId : undefined}
@@ -119,12 +128,7 @@
     </svg>
   </button>
   {#if open}
-    <div
-      class="actions-menu-list"
-      id={listId}
-      role="menu"
-      aria-label="More actions"
-    >
+    <div class="actions-menu-list" id={listId} role="menu" aria-label={label}>
       {#each groups as group, at (at)}
         {#if at > 0}<div
             class="actions-menu-divider"

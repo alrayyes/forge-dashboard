@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import ActionsMenu from './ActionsMenu.svelte';
-import type { ActionsMenu as Groups } from './actions-menu.js';
+import type { ActionsMenu as Groups } from './actions-menu-types.js';
 
 // The ⋯ menu beside Close (#7282): it opens, moves and closes like the state
 // pill's menu, and focus comes back to the button.

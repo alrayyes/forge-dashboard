@@ -1,10 +1,27 @@
 <!--
 @component
-What needs the person now, one line each, above the default branches. It draws
-nothing where there is nothing to say.
+What needs the person now, one line each, above the default branches. Lines can
+be hidden and brought back (#8463). It draws nothing where there is nothing to
+say.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
+  import FilterToggle from "#lib/ui/FilterToggle.svelte";
+  import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
+  import {
+    backIn,
+    type HideItem,
+    type HideKind,
+    type Hiding,
+    hiddenSentence,
+    inDays,
+    isSettled,
+    KIND_PLURALS,
+    type Override,
+    resolveHiding,
+  } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
   import type { OfflineRunner } from "./offline-runners.js";
@@ -15,7 +32,7 @@ nothing where there is nothing to say.
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, access
   // changes and failing
-  // push mirrors last. `ondismiss` and `onundo` say whether the server kept the
+  // push mirrors last. `onhide` and `onrestore` say whether the server kept the
   // answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
@@ -28,8 +45,8 @@ nothing where there is nothing to say.
     mirrors = [],
     ago,
     onSync = async () => ({ result: "failed" }),
-    ondismiss = async () => true,
-    onundo = async () => true,
+    onhide = async () => true,
+    onrestore = async () => true,
   }: {
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
@@ -41,32 +58,10 @@ nothing where there is nothing to say.
     mirrors?: PushMirror[];
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
-    ondismiss?: (id: string) => Promise<boolean>;
-    onundo?: (id: string) => Promise<boolean>;
+    onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
+    onrestore?: (items: HideItem[]) => Promise<boolean>;
   } = $props();
 
-  // Changes answered here, kept whole so the note and Undo outlive the next
-  // read, which no longer lists them.
-  let dismissed = $state.raw<Record<string, AccessChange>>({});
-  const forget = (id: string) => {
-    const { [id]: _, ...rest } = dismissed;
-    dismissed = rest;
-  };
-  const dismiss = async (change: AccessChange) => {
-    dismissed = { ...dismissed, [change.id]: change };
-    if (!(await ondismiss(change.id))) forget(change.id);
-  };
-  const undo = async (change: AccessChange) => {
-    forget(change.id);
-    if (!(await onundo(change.id)))
-      dismissed = { ...dismissed, [change.id]: change };
-  };
-  const accessRows = $derived([
-    ...access,
-    ...Object.values(dismissed).filter(
-      (d) => !access.some((a) => a.id === d.id),
-    ),
-  ]);
   const KIND_WORDS = {
     public: "the visibility settings of",
     deployKey: "the deploy key page of",
@@ -107,7 +102,7 @@ nothing where there is nothing to say.
       key: `deployment:${deployment.forge}:${deployment.fullName}/${deployment.environment}`,
       deployment,
     })),
-    ...accessRows.map((change) => ({
+    ...access.map((change) => ({
       kind: "access" as const,
       key: `access:${change.id}`,
       change,
@@ -194,11 +189,6 @@ nothing where there is nothing to say.
         return "";
     }
   };
-  // Dismissed rows stay drawn, as a note, but no longer need the person.
-  const open = $derived(
-    visible.filter((l) => l.kind !== "access" || !dismissed[l.change.id])
-      .length,
-  );
   // "3h ago" reads "for 3h"; a time too short to count ("just now") stands alone.
   const seen = (iso: string) => {
     const age = ago(iso);
@@ -209,11 +199,185 @@ nothing where there is nothing to say.
   const word = (severity: string) =>
     severity.charAt(0).toUpperCase() + severity.slice(1);
 
+  // What a line is hidden by, and what the card calls it when it says so.
+  function hidingOf(
+    line: Line,
+  ): [HideKind, Hiding & { forge: string; fullName: string }, string] {
+    switch (line.kind) {
+      case "secret":
+        return [
+          "secretAlert",
+          line.alert,
+          `leaked secret in ${line.alert.fullName}`,
+        ];
+      case "report":
+        return [
+          "vulnerabilityReport",
+          line.report,
+          `vulnerability report for ${line.report.fullName}`,
+        ];
+      case "runner":
+        return [
+          "offlineRunner",
+          line.runner,
+          `offline runner “${line.runner.name}”`,
+        ];
+      case "deployment":
+        return [
+          "failedDeployment",
+          line.deployment,
+          `failed deployment to ${line.deployment.environment} of ${line.deployment.fullName}`,
+        ];
+      case "access":
+        return ["accessChange", line.change, what(line.change)];
+      case "mirror":
+        return [
+          "pushMirror",
+          line.mirror,
+          `failing push mirror of ${line.mirror.fullName}${forTheHost(line.mirror.host)}`,
+        ];
+    }
+  }
+
+  // What was asked for here and the lists may not say yet, by item.
+  let overrides = $state.raw<Record<string, Override>>({});
+  const keyOf = (i: HideItem) => `${i.kind}|${i.forge}|${i.fullName}|${i.id}`;
+  const rows = $derived(
+    visible.map((line) => {
+      const [kind, server, name] = hidingOf(line);
+      // No id, no menu: there is nothing to name the item to the server by.
+      const item: HideItem | undefined = server.hideId
+        ? {
+            kind,
+            forge: server.forge as HideItem["forge"],
+            fullName: server.fullName,
+            id: server.hideId,
+          }
+        : undefined;
+      return {
+        line,
+        key: line.key,
+        kind,
+        name,
+        item,
+        server,
+        ...resolveHiding(server, item && overrides[keyOf(item)]),
+      };
+    }),
+  );
+  type Row = (typeof rows)[number];
+  // An answer the lists agree with is dropped, so a later change of theirs, such
+  // as a hide running out, shows.
+  $effect(() => {
+    const done = rows.flatMap(({ item, server }) => {
+      const override = item && overrides[keyOf(item)];
+      return override && isSettled(server, override) ? [keyOf(item)] : [];
+    });
+    if (done.length === 0) return;
+    const next = { ...overrides };
+    for (const key of done) delete next[key];
+    overrides = next;
+  });
+
+  const openRows = $derived(rows.filter((r) => !r.hidden));
+  const hiddenRows = $derived(rows.filter((r) => r.hidden));
+  const open = $derived(openRows.length);
+
   const phone = new MediaQuery("max-width: 760px");
   const kept = $derived(phone.current ? 2 : 3);
   let all = $state(false);
-  const shown = $derived(all ? visible : visible.slice(0, kept));
-  const more = $derived(visible.length - kept);
+  const shown = $derived(all ? openRows : openRows.slice(0, kept));
+  const more = $derived(open - kept);
+  let showHidden = $state(false);
+  const showingHidden = $derived(showHidden && hiddenRows.length > 0);
+
+  // What was last hidden, with what Undo would bring back, or what failed.
+  let told = $state.raw<{ text: string; undo?: HideItem[] }>({ text: "" });
+  let heading = $state<HTMLElement>();
+  let undoButton = $state<HTMLButtonElement>();
+
+  // One write at a time, so an Undo pressed early can't overtake its hide.
+  let writes: Promise<unknown> = Promise.resolve();
+  async function ask(
+    items: HideItem[],
+    override: Omit<Override, "pending">,
+    send: () => Promise<boolean>,
+  ): Promise<boolean> {
+    const mine = { ...override, pending: true };
+    const next = { ...overrides };
+    for (const item of items) next[keyOf(item)] = mine;
+    overrides = next;
+    const sent = writes.then(send);
+    writes = sent.catch(() => false);
+    const ok = await sent;
+    const after = { ...overrides };
+    for (const item of items) {
+      // A later answer for the same item stands.
+      if (after[keyOf(item)] !== mine) continue;
+      if (ok) after[keyOf(item)] = { ...mine, pending: false };
+      else delete after[keyOf(item)];
+    }
+    overrides = after;
+    return ok;
+  }
+
+  async function hide(targets: Row[], days?: number, kind?: HideKind) {
+    const items = targets.flatMap((r) => r.item ?? []);
+    const names = targets.map((r) => r.name);
+    const said = { text: hiddenSentence(names, days, kind), undo: items };
+    told = said;
+    const until = days ? inDays(days, Date.now()) : undefined;
+    const sent = ask(items, { hidden: true, until }, () => onhide(items, days));
+    await tick();
+    undoButton?.focus();
+    if (!(await sent) && told === said) {
+      told = { text: "Couldn't hide. Try again." };
+      await tick();
+      heading?.focus();
+    }
+  }
+
+  async function restore(items: HideItem[]) {
+    const said = { text: "" };
+    told = said;
+    const sent = ask(items, { hidden: false }, () => onrestore(items));
+    await tick();
+    heading?.focus();
+    if (await sent) {
+      // With nothing left hidden, the next hide starts with the group closed.
+      if (hiddenRows.length === 0) showHidden = false;
+    } else if (told === said) {
+      told = { text: "Couldn't restore. Try again." };
+    }
+  }
+
+  const entry = (id: string, label: string, run: () => void) => ({
+    id,
+    label,
+    pending: false,
+    reason: "",
+    run,
+  });
+  const hideable = $derived(openRows.filter((r) => r.item));
+  const headingMenu = $derived<ActionsMenuItem[]>([
+    entry("hide-all", `Hide all ${hideable.length}`, () => void hide(hideable)),
+    entry(
+      "hide-all-week",
+      `Hide all ${hideable.length} for 7 days`,
+      () => void hide(hideable, 7),
+    ),
+  ]);
+  function lineMenu(row: Row): ActionsMenuItem[][] {
+    const one = [
+      entry("hide", "Hide this", () => void hide([row])),
+      entry("hide-week", "Hide for 7 days", () => void hide([row], 7)),
+    ];
+    const kin = hideable.filter((r) => r.kind === row.kind);
+    if (kin.length < 2) return [one];
+    const label = `Hide all ${kin.length} ${KIND_PLURALS[row.kind]}`;
+    const run = () => void hide(kin, undefined, row.kind);
+    return [one, [entry("hide-kind", label, run)]];
+  }
 </script>
 
 {#each notes as note (note.fullName)}
@@ -225,209 +389,269 @@ nothing where there is nothing to say.
   </p>
 {/each}
 
-{#if open > 0 || Object.keys(dismissed).length > 0}
-  <section class="needs-you" aria-labelledby="needs-you-heading">
-    <h2 id="needs-you-heading">
-      Needs you <span class="needs-you-count">{open}</span>
-    </h2>
-    <ul>
-      {#each shown as line (line.key)}
-        <li>
-          <span class="needs-you-icon" aria-hidden="true">
-            <svg viewBox="0 0 16 16" focusable="false">
-              {#if line.kind === "secret"}
-                <circle cx="5" cy="8" r="3" />
-                <path d="M8 8h6.5M12 8v3M14.5 8v2" />
-              {:else if line.kind === "mirror"}
-                <path d="M2.5 8a5.5 5.5 0 0 1 9.4-3.9L13.5 5.5M13.5 2v3.5H10" />
-                <path
-                  d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.5M2.5 14v-3.5H6"
-                />
-              {:else if line.kind === "deployment"}
-                <circle cx="8" cy="8" r="6" />
-                <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
-              {:else if line.kind === "runner"}
-                <rect x="2" y="2.5" width="12" height="4" rx="1" />
-                <rect x="2" y="9.5" width="12" height="4" rx="1" />
-                <path d="M5 4.5v.01M5 11.5v.01" />
-              {:else if line.kind === "access"}
-                {#if line.change.kind === "public"}
-                  <path
-                    d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"
-                  />
-                  <circle cx="8" cy="8" r="2" />
-                {:else if line.change.kind === "deployKey"}
-                  <circle cx="5" cy="8" r="3" />
-                  <path d="M8 8h6.5M12 8v3M14.5 8v2" />
-                {:else}
-                  <circle cx="6" cy="5" r="2.5" />
-                  <path
-                    d="M1.5 14c0-2.7 2-4.5 4.5-4.5s4.5 1.8 4.5 4.5M13 4v4M11 6h4"
-                  />
-                {/if}
-              {:else}
-                <path
-                  d="M8 1.5 13.5 3.5v4c0 3-2.3 5.6-5.5 7-3.2-1.4-5.5-4-5.5-7v-4z"
-                />
-                <path d="M8 5.5v3M8 10.5v.01" />
-              {/if}
-            </svg>
-          </span>
-          {#if line.kind === "secret"}
-            <p>
-              <strong>Leaked secret in {line.alert.fullName}.</strong>
-              {line.alert.secretType}. {SECRET_WORKS[line.alert.validity]} Revoke
-              it where it was issued, then close the alert.
-              <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
-            </p>
-            <a href={line.alert.url} target="_blank" rel="noopener noreferrer">
-              Show
-              <span class="sr-only">
-                the leaked secret in {line.alert.fullName}
-              </span>
-            </a>
-          {:else if line.kind === "runner"}
-            {@const waiting = waitingRuns(line.runner)}
-            <p>
-              <strong>Runner “{line.runner.name}” is offline.</strong>
-              {#if waiting > 0}
-                {waiting === 1 ? "1 run is" : `${waiting} runs are`} waiting for it.
-              {:else}
-                In {line.runner.fullName}.
-              {/if}
-              {seen(line.runner.offlineSince)}
-            </p>
-            <a href={line.runner.url} target="_blank" rel="noopener noreferrer">
-              Open
-              <span class="sr-only">
-                the runners of {line.runner.fullName}
-              </span>
-            </a>
-          {:else if line.kind === "deployment"}
-            <p>
-              <strong>
-                Deployment to {line.deployment.environment} failed for {line
-                  .deployment.fullName}.
-              </strong>
-              {#if line.deployment.stillOn}Still on {line.deployment
-                  .stillOn}.{/if}
-              {#if line.deployment.at}
-                <span class="needs-you-age">{ago(line.deployment.at)}</span>
-              {/if}
-            </p>
-            {#if line.deployment.url}
-              <a
-                href={line.deployment.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open run
-                <span class="sr-only">
-                  the failed deployment to {line.deployment.environment} of {line
-                    .deployment.fullName}
-                </span>
-              </a>
-            {/if}
-          {:else if line.kind === "access" && dismissed[line.change.id]}
-            <p>Dismissed: {what(line.change)}.</p>
-            <button type="button" onclick={() => undo(line.change)}>
-              Undo
-              <span class="sr-only">dismissing {what(line.change)}</span>
-            </button>
-          {:else if line.kind === "access"}
-            <p>
-              <strong>
-                {#if line.change.kind === "public"}
-                  {line.change.fullName} is now public.
-                {:else if line.change.kind === "deployKey"}
-                  New deploy key on {line.change.fullName}: "{line.change
-                    .subject}".
-                {:else}
-                  {line.change.subject} can now access {line.change.fullName}.
-                {/if}
-              </strong>
-              {#if line.change.kind === "public"}
-                Anyone can read its code and history.
-              {:else if line.change.kind === "deployKey"}
-                {line.change.canWrite
-                  ? "It can write to the repository."
-                  : "It can only read the repository."}
-              {:else}
-                Added as a collaborator.
-              {/if}
-              <span class="needs-you-age">{ago(line.change.at)}</span>
-            </p>
-            <span class="needs-you-actions">
-              <a
-                href={line.change.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open
-                <span class="sr-only">
-                  {KIND_WORDS[line.change.kind]}
-                  {line.change.fullName}
-                </span>
-              </a>
-              <button type="button" onclick={() => dismiss(line.change)}>
-                Dismiss
-                <span class="sr-only">{what(line.change)}</span>
-              </button>
-            </span>
-          {:else if line.kind === "mirror"}
-            <p>
-              <strong>
-                Push mirror of {line.mirror.fullName}{forTheHost(
-                  line.mirror.host,
-                )} is failing.
-              </strong>
-              {line.mirror.error}
-              {failingFor(line.mirror.failingSince)}
-              {#if SAYS(outcomes[line.mirror.fullName])}
-                <span class="needs-you-said" role="status">
-                  {SAYS(outcomes[line.mirror.fullName])}
-                </span>
-              {/if}
-            </p>
-            <button
-              type="button"
-              class="needs-you-sync"
-              disabled={syncing.includes(line.mirror.fullName)}
-              onclick={() => sync(line.mirror)}
-            >
-              {#if syncing.includes(line.mirror.fullName)}
-                Syncing…
-              {:else if line.mirror.mirrors > 1}
-                Sync all {line.mirror.mirrors} now
-              {:else}
-                Sync now
-              {/if}
-              <span class="sr-only">
-                the push mirror of {line.mirror.fullName}
-              </span>
-            </button>
+{#snippet item(row: Row)}
+  {@const line = row.line}
+  <li class:needs-you-hidden={row.hidden}>
+    <span class="needs-you-icon" aria-hidden="true">
+      <svg viewBox="0 0 16 16" focusable="false">
+        {#if line.kind === "secret"}
+          <circle cx="5" cy="8" r="3" />
+          <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+        {:else if line.kind === "mirror"}
+          <path d="M2.5 8a5.5 5.5 0 0 1 9.4-3.9L13.5 5.5M13.5 2v3.5H10" />
+          <path d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.5M2.5 14v-3.5H6" />
+        {:else if line.kind === "deployment"}
+          <circle cx="8" cy="8" r="6" />
+          <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+        {:else if line.kind === "runner"}
+          <rect x="2" y="2.5" width="12" height="4" rx="1" />
+          <rect x="2" y="9.5" width="12" height="4" rx="1" />
+          <path d="M5 4.5v.01M5 11.5v.01" />
+        {:else if line.kind === "access"}
+          {#if line.change.kind === "public"}
+            <path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z" />
+            <circle cx="8" cy="8" r="2" />
+          {:else if line.change.kind === "deployKey"}
+            <circle cx="5" cy="8" r="3" />
+            <path d="M8 8h6.5M12 8v3M14.5 8v2" />
           {:else}
-            <p>
-              <strong>
-                New vulnerability report for {line.report.fullName}.
-              </strong>
-              {line.report.severity
-                ? word(line.report.severity)
-                : "Reported to you"}, waiting for your answer.
-              <span class="needs-you-age">{ago(line.report.createdAt)}</span>
-            </p>
-            <a href={line.report.url} target="_blank" rel="noopener noreferrer">
-              Show
-              <span class="sr-only">
-                the vulnerability report in {line.report.fullName}
-              </span>
-            </a>
+            <circle cx="6" cy="5" r="2.5" />
+            <path
+              d="M1.5 14c0-2.7 2-4.5 4.5-4.5s4.5 1.8 4.5 4.5M13 4v4M11 6h4"
+            />
           {/if}
-        </li>
-      {/each}
-    </ul>
+        {:else}
+          <path
+            d="M8 1.5 13.5 3.5v4c0 3-2.3 5.6-5.5 7-3.2-1.4-5.5-4-5.5-7v-4z"
+          />
+          <path d="M8 5.5v3M8 10.5v.01" />
+        {/if}
+      </svg>
+    </span>
+    {#if line.kind === "secret"}
+      <p>
+        <strong>Leaked secret in {line.alert.fullName}.</strong>
+        {line.alert.secretType}. {SECRET_WORKS[line.alert.validity]} Revoke it where
+        it was issued, then close the alert.
+        <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
+      </p>
+    {:else if line.kind === "runner"}
+      {@const waiting = waitingRuns(line.runner)}
+      <p>
+        <strong>Runner “{line.runner.name}” is offline.</strong>
+        {#if waiting > 0}
+          {waiting === 1 ? "1 run is" : `${waiting} runs are`} waiting for it.
+        {:else}
+          In {line.runner.fullName}.
+        {/if}
+        {seen(line.runner.offlineSince)}
+      </p>
+    {:else if line.kind === "deployment"}
+      <p>
+        <strong>
+          Deployment to {line.deployment.environment} failed for {line
+            .deployment.fullName}.
+        </strong>
+        {#if line.deployment.stillOn}Still on {line.deployment.stillOn}.{/if}
+        {#if line.deployment.at}
+          <span class="needs-you-age">{ago(line.deployment.at)}</span>
+        {/if}
+      </p>
+    {:else if line.kind === "access"}
+      <p>
+        <strong>
+          {#if line.change.kind === "public"}
+            {line.change.fullName} is now public.
+          {:else if line.change.kind === "deployKey"}
+            New deploy key on {line.change.fullName}: "{line.change.subject}".
+          {:else}
+            {line.change.subject} can now access {line.change.fullName}.
+          {/if}
+        </strong>
+        {#if line.change.kind === "public"}
+          Anyone can read its code and history.
+        {:else if line.change.kind === "deployKey"}
+          {line.change.canWrite
+            ? "It can write to the repository."
+            : "It can only read the repository."}
+        {:else}
+          Added as a collaborator.
+        {/if}
+        <span class="needs-you-age">{ago(line.change.at)}</span>
+      </p>
+    {:else if line.kind === "mirror"}
+      <p>
+        <strong>
+          Push mirror of {line.mirror.fullName}{forTheHost(line.mirror.host)} is failing.
+        </strong>
+        {line.mirror.error}
+        {failingFor(line.mirror.failingSince)}
+        {#if SAYS(outcomes[line.mirror.fullName])}
+          <span class="needs-you-said" role="status">
+            {SAYS(outcomes[line.mirror.fullName])}
+          </span>
+        {/if}
+      </p>
+    {:else}
+      <p>
+        <strong>
+          New vulnerability report for {line.report.fullName}.
+        </strong>
+        {line.report.severity ? word(line.report.severity) : "Reported to you"},
+        waiting for your answer.
+        <span class="needs-you-age">{ago(line.report.createdAt)}</span>
+      </p>
+    {/if}
+    {#if row.hidden}
+      <span class="needs-you-tag">
+        <span class="needs-you-chip">{backIn(row.until, Date.now())}</span>
+      </span>
+    {/if}
+    <span class="needs-you-actions">
+      {#if line.kind === "secret"}
+        <a href={line.alert.url} target="_blank" rel="noopener noreferrer">
+          Show
+          <span class="sr-only">
+            the leaked secret in {line.alert.fullName}
+          </span>
+        </a>
+      {:else if line.kind === "runner"}
+        <a href={line.runner.url} target="_blank" rel="noopener noreferrer">
+          Open
+          <span class="sr-only">
+            the runners of {line.runner.fullName}
+          </span>
+        </a>
+      {:else if line.kind === "deployment"}
+        {#if line.deployment.url}
+          <a
+            href={line.deployment.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open run
+            <span class="sr-only">
+              the failed deployment to {line.deployment.environment} of {line
+                .deployment.fullName}
+            </span>
+          </a>
+        {/if}
+      {:else if line.kind === "access"}
+        <a href={line.change.url} target="_blank" rel="noopener noreferrer">
+          Open
+          <span class="sr-only">
+            {KIND_WORDS[line.change.kind]}
+            {line.change.fullName}
+          </span>
+        </a>
+      {:else if line.kind === "mirror"}
+        <button
+          type="button"
+          class="needs-you-sync"
+          disabled={syncing.includes(line.mirror.fullName)}
+          onclick={() => sync(line.mirror)}
+        >
+          {#if syncing.includes(line.mirror.fullName)}
+            Syncing…
+          {:else if line.mirror.mirrors > 1}
+            Sync all {line.mirror.mirrors} now
+          {:else}
+            Sync now
+          {/if}
+          <span class="sr-only">
+            the push mirror of {line.mirror.fullName}
+          </span>
+        </button>
+      {:else}
+        <a href={line.report.url} target="_blank" rel="noopener noreferrer">
+          Show
+          <span class="sr-only">
+            the vulnerability report in {line.report.fullName}
+          </span>
+        </a>
+      {/if}
+      {#if row.item && row.hidden}
+        {@const target = row.item}
+        <button
+          type="button"
+          class="needs-you-restore"
+          onclick={() => restore([target])}
+        >
+          Restore
+          <span class="sr-only">{row.name}</span>
+        </button>
+      {:else if row.item}
+        <ActionsMenu
+          label="More actions for {row.name}"
+          groups={lineMenu(row)}
+        />
+      {/if}
+    </span>
+  </li>
+{/snippet}
+
+{#if open > 0 || hiddenRows.length > 0 || told.text}
+  <section
+    class="needs-you"
+    class:needs-you-quiet={open === 0}
+    aria-labelledby="needs-you-heading"
+  >
+    <div class="needs-you-head">
+      <h2 id="needs-you-heading" tabindex="-1" bind:this={heading}>
+        Needs you <span class="needs-you-count">{open}</span>
+      </h2>
+      {#if hiddenRows.length > 0}
+        <FilterToggle
+          pressed={showingHidden}
+          onclick={() => (showHidden = !showingHidden)}
+        >
+          {hiddenRows.length} hidden
+        </FilterToggle>
+      {/if}
+      {#if hideable.length > 1}
+        <ActionsMenu
+          label="More actions for Needs you"
+          groups={[headingMenu]}
+        />
+      {/if}
+    </div>
+    <div class="needs-you-told" class:needs-you-told-empty={!told.text}>
+      <span class="needs-you-said-hidden" role="status">{told.text}</span>
+      {#if told.undo}
+        {@const undo = told.undo}
+        <button
+          type="button"
+          bind:this={undoButton}
+          onclick={() => restore(undo)}
+        >
+          Undo
+          <span class="sr-only">hiding</span>
+        </button>
+      {/if}
+    </div>
+    {#if showingHidden}
+      <h3>Hidden ({hiddenRows.length})</h3>
+      <ul>
+        {#each hiddenRows as row (row.key)}
+          {@render item(row)}
+        {/each}
+      </ul>
+      {#if open > 0}<h3>Open ({open})</h3>{/if}
+    {/if}
+    {#if open > 0}
+      <ul>
+        {#each shown as row (row.key)}
+          {@render item(row)}
+        {/each}
+      </ul>
+    {/if}
     {#if more > 0}
-      <button type="button" aria-expanded={all} onclick={() => (all = !all)}>
+      <button
+        type="button"
+        class="needs-you-more"
+        aria-expanded={all}
+        onclick={() => (all = !all)}
+      >
         {all ? "Show fewer" : `Show ${more} more`}
       </button>
     {/if}
@@ -442,14 +666,50 @@ nothing where there is nothing to say.
     box-shadow: var(--shadow);
     margin-bottom: 14px;
   }
-  h2 {
-    margin: 0;
-    padding: 12px 18px;
+  .needs-you-quiet {
+    border-color: var(--border);
+  }
+  .needs-you-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    min-height: 44px;
+    padding: 6px 18px;
     border-bottom: 1px solid var(--border);
+  }
+  .needs-you-head:has(+ .needs-you-told-empty:last-child) {
+    border-bottom: 0;
+  }
+  h2 {
+    flex: 1;
+    margin: 0;
     font-size: 0.875rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ink-2);
+  }
+  h3 {
+    margin: 0;
+    padding: 8px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 0.8125rem;
+  }
+  .needs-you-told {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 18px;
+    font-size: 0.8125rem;
+  }
+  .needs-you-told-empty {
+    padding: 0;
+  }
+  h3 + ul,
+  .needs-you-told:not(.needs-you-told-empty) + ul {
+    border-top: 1px solid var(--border);
   }
   .needs-you-count,
   .needs-you-age {
@@ -522,14 +782,32 @@ nothing where there is nothing to say.
     display: flex;
     flex: none;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: 8px;
   }
-  .needs-you-actions button,
-  li > button {
-    margin: 0;
-  }
-  .needs-you-sync {
+  .needs-you-tag {
     flex: none;
+  }
+  .needs-you-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .needs-you-hidden p {
+    color: var(--ink-2);
+  }
+  .needs-you-hidden .needs-you-icon {
+    background: var(--surface-sunken);
+    color: var(--ink-2);
+  }
+  .needs-you-restore {
+    border-color: var(--accent);
+    color: var(--accent-text);
   }
   .needs-you-said {
     display: block;
@@ -542,12 +820,14 @@ nothing where there is nothing to say.
     border-radius: var(--radius);
     background: var(--surface);
   }
-  section > button {
+  .needs-you-more {
     margin: 0 18px 12px;
   }
   @media (max-width: 760px) {
-    h2 {
-      padding: 12px;
+    .needs-you-head,
+    .needs-you-told:not(.needs-you-told-empty),
+    h3 {
+      padding-inline: 12px;
     }
     li {
       gap: 10px;
@@ -558,8 +838,24 @@ nothing where there is nothing to say.
       min-width: 44px;
       min-height: 44px;
     }
-    section > button {
+    .needs-you-more {
       margin: 0 12px 12px;
+    }
+  }
+  @media (width <= 480px) {
+    li {
+      flex-wrap: wrap;
+    }
+    p {
+      flex-basis: 0;
+    }
+    /* Under the text, past the icon and its gap. */
+    .needs-you-tag {
+      flex-basis: 100%;
+      padding-inline-start: 42px;
+    }
+    .needs-you-actions {
+      flex-basis: 100%;
     }
   }
 </style>
