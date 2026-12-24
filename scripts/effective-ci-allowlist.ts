@@ -8,8 +8,4 @@ export const NOT_YET_MOVED: { file: string; why: string }[] = [
     file: 'web/src/lib/features/rows/row-chips.ts',
     why: 'merge facts and the checking line read the snapshot (merge button slice)',
   },
-  {
-    file: 'web/src/lib/insights.ts',
-    why: 'the Insights bars bucket by the snapshot CI',
-  },
 ];
