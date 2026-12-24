@@ -32,5 +32,5 @@ func signedInGitHub(t *testing.T) *oauth.GitHub {
 func signedInForgejo(t *testing.T, instance string) *oauth.Forgejo {
 	t.Helper()
 
-	return oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", freshPair(instance))
+	return oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", freshPair(instance))
 }

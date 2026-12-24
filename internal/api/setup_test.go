@@ -33,7 +33,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 			d.GitHubAppSlug = slug
 			d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 				oauth.GitHubURLs{Web: ghHost.server.URL, API: ghHost.server.URL})
-			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 			store = d.SettingsStore
 		})
@@ -41,7 +41,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 
 	return &setupFixture{
 		gh: &ghConnFixture{srv: srv, cookie: cookie, gh: ghHost, db: db},
-		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db, store: store},
+		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db, store: store, clientID: "client-id"},
 	}
 }
 

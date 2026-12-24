@@ -21,7 +21,7 @@ func newPublicConnFixture(t *testing.T) *connFixture {
 	c := &connFixture{forge: newFakeForgejoInstance(t)}
 	srv, _, _, _, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
-			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 			c.store, c.conn = d.SettingsStore, d.ForgejoOAuth
 		})

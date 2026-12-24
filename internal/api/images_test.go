@@ -37,7 +37,7 @@ const imagesToken = "forgejo-token-for-images" //nolint:gosec // a fixture, not 
 func imagesServer(t *testing.T, forge *httptest.Server, opts ...func(*api.Deps)) (srv string, cookie *http.Cookie) {
 	t.Helper()
 	linked := func(d *api.Deps) {
-		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 	}
 	testSrv, _, _, store := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0, append(opts, linked)...)
 	cookie, _, _ = registerViaRealCeremony(t, testSrv)

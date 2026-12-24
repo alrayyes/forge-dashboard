@@ -347,16 +347,14 @@ and signs you in from there. You don't need the setup page for it.
   sign-in. While GitHub can't be asked, the card lists no installation as
   connected, and one stored as suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
-  register there, as on the setup page, then **Connect Forgejo**. Where the
-  deployment has its own Forgejo client, the
-  Client ID can stay empty. While an account is connected the **Instance URL**
-  field is hidden, and the card's "Connected as" line names the host: disconnect
-  to bring it back and use a different instance.
+  register there, as on the setup page, then **Connect Forgejo**. While an
+  account is connected the **Instance URL** field is hidden, and the card's
+  "Connected as" line names the host: disconnect to bring it back and use a
+  different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
   first. The old link stays until the new one is saved. On GitHub, it needs the
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
-  instance, with the Client ID saved for it or the deployment's own, so there is
-  nothing to type.
+  instance, with the Client ID saved for it, so there is nothing to type.
 - **A sign-in the forge rejected** is named on the card. When GitHub or the
   Forgejo instance refuses the saved refresh token (revoked, expired or access
   removed), the card's status line says the forge rejected the saved sign-in
@@ -483,15 +481,15 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 
 ### Forgejo
 
-- **Linked account** (operator opt-in): if this deployment has a Forgejo
-  OAuth client configured, you can link your account.
+- **Linked account**: you can link your account with an OAuth app you
+  register on your instance.
   The access token renews itself. Disconnect removes
   [everything saved for Forgejo](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
   grant stays valid at the instance until you remove it under Settings,
   Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
   are never in
-  `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
+  `GET /api/v1/settings`, which only reports
   `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
   also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
   instance that is only unreachable or failing doesn't set it. The board asks

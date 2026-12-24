@@ -31,10 +31,7 @@
     ondisconnected,
   }: {
     settings: SavedConnection &
-      Pick<
-        Schema<"SettingsResponse">,
-        "forgejoLogin" | "forgejoOAuthConfigured" | "forgejoSignInEnabled"
-      >;
+      Pick<Schema<"SettingsResponse">, "forgejoLogin" | "forgejoSignInEnabled">;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
@@ -130,8 +127,7 @@
     statusLine?.focus();
   }
 
-  // No Client ID: the server reuses the one saved for this instance, or its
-  // own.
+  // No Client ID: the server reuses the one saved for this instance.
   async function signInAgain() {
     if (!(await mayLeave())) return;
     starting = true;
@@ -204,11 +200,7 @@
   {#if factsFailed}
     <SetupDetailsFailed forge="Forgejo" onretry={retry} />
   {/if}
-  {#if settings.forgejoOAuthConfigured}
-    <p>
-      This server has its own Forgejo app, so the Client ID can be left empty.
-    </p>
-  {:else if facts}
+  {#if facts}
     <ForgejoAppGuide
       appsUrl={forgejoAppsUrl(address)}
       redirectUri={facts.forgejo.redirectUri}
@@ -221,7 +213,6 @@
     bind:instanceUrl={() => address, (value) => (typed = value)}
     bind:clientId={() => clientId, (value) => (typedClientId = value)}
     returnTo="settings"
-    serverClient={settings.forgejoOAuthConfigured}
     blocked={blocked || disconnecting}
     confirm={mayLeave}
     label="Connect Forgejo"

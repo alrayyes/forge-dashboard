@@ -5510,7 +5510,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5541,12 +5540,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoOAuthConfigured:
-          type: boolean
-          description: |
-            Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-            and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-            can work at all.
         forgejoOAuthConnected:
           type: boolean
           description: |
@@ -5714,7 +5707,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5739,8 +5731,6 @@ components:
           type: boolean
         forgejoUrl:
           type: string
-        forgejoOAuthConfigured:
-          type: boolean
         forgejoOAuthConnected:
           type: boolean
         githubOAuthConfigured:

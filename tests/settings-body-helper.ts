@@ -7,7 +7,6 @@ export const settingsBody = <T extends object>(over: T) => ({
   githubAppConfigured: false,
   forgejoUrl: '',
   forgejoLogin: '',
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   githubOAuthConfigured: false,
   githubOAuthConnected: false,

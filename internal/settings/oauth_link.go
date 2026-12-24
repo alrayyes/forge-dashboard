@@ -21,6 +21,25 @@ type ForgejoLink struct {
 	Token    *oauth2.Token
 }
 
+// DropForgejoLinkWithoutClient removes a Forgejo link that no client id is on
+// file for, and says whether there was one. The instance address stays.
+func (s *Store) DropForgejoLinkWithoutClient(ctx context.Context) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `
+		DELETE FROM oauth_tokens
+		WHERE forge = ? AND NOT EXISTS (SELECT 1 FROM oauth_clients WHERE oauth_clients.forge = oauth_tokens.forge)`,
+		forgejoForge)
+	if err != nil {
+		return false, fmt.Errorf("settings: drop oauth link: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("settings: drop oauth link: %w", err)
+	}
+
+	return n > 0, nil
+}
+
 // SaveForgejoLink stores a sign-in and the settings that name its account in one
 // transaction, so a failure leaves an earlier link exactly as it was. Of the
 // settings it writes the Forgejo address and account name. Every other setting keeps

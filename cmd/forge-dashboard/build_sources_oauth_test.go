@@ -95,7 +95,7 @@ func TestBuildSources_ALinkedForgejoAccountSendsItsAccessToken(t *testing.T) {
 
 	srv, headers := authHeaders(t)
 	store := &pairStore{instance: srv.URL, token: &oauth2.Token{AccessToken: "linked", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}}
-	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
+	conn := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", store)
 
 	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL})
 	require.Len(t, sources, 1)
@@ -110,7 +110,7 @@ func TestBuildSources_ALinkedForgejoAccountSendsItsAccessToken(t *testing.T) {
 func TestBuildSources_WithoutALinkedAccountForgejoGetsNoSource(t *testing.T) {
 	t.Parallel()
 
-	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", &pairStore{})
+	conn := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", &pairStore{})
 
 	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: "https://git.example.com"})
 
@@ -124,7 +124,7 @@ func TestBuildSources_APairGrantedByAnotherInstanceIsNeverSentToThisOne(t *testi
 
 	srv, headers := authHeaders(t)
 	store := &pairStore{instance: "https://granted.example.com", token: &oauth2.Token{AccessToken: "linked", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}}
-	conn := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
+	conn := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", store)
 
 	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, conn, nil)(settings.Credentials{ForgejoURL: srv.URL, ForgejoAccount: "alice"})
 	assert.Empty(t, sources)
