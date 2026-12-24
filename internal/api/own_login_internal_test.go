@@ -46,6 +46,6 @@ func TestOwnLogin_IsTheLinkedGitHubLoginOnceGitHubHasAnswered(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		return OwnLogin(t.Context(), deps, dashboard.ForgeGitHub) == "octo-owner"
-	}, 5*time.Second, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 	assert.Empty(t, OwnLogin(t.Context(), deps, dashboard.ForgeForgejo), "no Forgejo account is saved")
 }

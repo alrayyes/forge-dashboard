@@ -232,7 +232,7 @@ func TestInstallationWebhook_DeletingTheLastInstallation_ReplacesTheSourcesWithN
 	require.NoError(t, h.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 501, AccountLogin: "acme-org"}))
 	src := &replacedSource{}
 	h.service.Ensure(t.Context(), []dashboard.Source{src})
-	require.Eventually(t, func() bool { return src.fetches.Load() > 0 }, time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return src.fetches.Load() > 0 }, pollBudget, time.Millisecond)
 
 	h.deliver(t, "installation", hookBody("deleted", 501, "acme-org"))
 	src.replaced.Store(true)
@@ -336,7 +336,7 @@ func TestInstallationRepositoriesWebhook_KnownInstallation_RefreshesTheBoard(t *
 
 	h.deliver(t, "installation_repositories", hookBody("added", 501, "acme-org"))
 
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond)
 }
 
 func TestInstallationRepositoriesWebhook_UnknownInstallation_DoesNotRefresh(t *testing.T) {

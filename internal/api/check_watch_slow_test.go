@@ -117,7 +117,7 @@ func TestCheckWatch_ASlowListingIsRecordedWhenTheStreamClosesDuringTheRead(t *te
 
 	w.Set([]api.CheckSubject{watchedPR}, false)
 
-	require.Eventually(t, func() bool { return len(sink.got()) == 1 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(sink.got()) == 1 }, pollBudget, 5*time.Millisecond)
 	e := sink.got()[0]
 	assert.Equal(t, "failed", e.Attrs["outcome"])
 	assert.Equal(t, int64(5000), e.DurationMS)

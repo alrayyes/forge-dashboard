@@ -19,7 +19,7 @@ func keptMilestone(t *testing.T, repos []dashboard.Repo, deliver func(srvURL str
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, fn func()) func() bool {
 		return time.AfterFunc(time.Millisecond, fn).Stop
 	})
-	require.Eventually(t, func() bool { return svc.Running() && len(svc.Get().Repos) == len(repos) }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return svc.Running() && len(svc.Get().Repos) == len(repos) }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, cookie)
 	get := func(query url.Values) map[string]any {
 		resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", query)

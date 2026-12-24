@@ -26,7 +26,7 @@ func waitForLeakedSecrets(t *testing.T, srvURL string, cookie *http.Cookie, want
 		n, ok := leakedSecretsOf(t, fetchDashboard(t, srvURL, cookie))
 
 		return ok && n == want
-	}, 10*time.Second, 20*time.Millisecond, "countsByKind.leakedSecrets should reach %v", want)
+	}, pollBudget, 20*time.Millisecond, "countsByKind.leakedSecrets should reach %v", want)
 }
 
 func TestDashboard_CountsByKindCarriesTheOpenLeakedSecrets(t *testing.T) {

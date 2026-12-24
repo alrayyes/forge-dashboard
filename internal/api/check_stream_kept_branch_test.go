@@ -79,7 +79,7 @@ func openKeptBranchStreamOver(t *testing.T, source *keptBranchSource) *keptBranc
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(svc.Get().MainBranches) == 1 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(svc.Get().MainBranches) == 1 }, pollBudget, 5*time.Millisecond)
 	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream?sid="+keptBranchSID, nil)
 	require.NoError(t, err)
 	req.AddCookie(cookie)

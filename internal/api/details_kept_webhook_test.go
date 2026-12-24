@@ -42,7 +42,7 @@ func currentAfter(t *testing.T, event, body string) bool {
 	srvURL, cookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, cookie)
 	q := url.Values{"forge": {"github"}, "fullName": {targetedRepo}, "number": {"1"}}
 	get := func(extra string) map[string]any {

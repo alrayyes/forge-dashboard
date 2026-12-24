@@ -85,7 +85,7 @@ func TestForgejoRow_FollowsReleaseDeliveriesWithoutAForgeRead(t *testing.T) {
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source, func(d *api.Deps) {
 		d.Service.SetReleases(d.SettingsStore, time.Hour)
 	})
-	require.Eventually(t, func() bool { return rowRelease(t, srvURL, cookie) == "v1.0.0" }, 10*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return rowRelease(t, srvURL, cookie) == "v1.0.0" }, pollBudget, 10*time.Millisecond)
 
 	forgejoReleaseDelivery(t, srvURL, "published", secondRelease)
 	published := rowRelease(t, srvURL, cookie)

@@ -292,7 +292,7 @@ func TestTokenExpired_RejectedLikeAnInvalidToken(t *testing.T) {
 		defer func() { _ = resp.Body.Close() }()
 
 		return resp.StatusCode == http.StatusUnauthorized
-	}, time.Second, 20*time.Millisecond, "an expired token should stop authenticating once its expiresAt passes")
+	}, pollBudget, 20*time.Millisecond, "an expired token should stop authenticating once its expiresAt passes")
 }
 
 func TestTokenCreated_AuthenticatesAsBearerAgainstARealEndpoint(t *testing.T) {

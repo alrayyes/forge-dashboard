@@ -81,7 +81,7 @@ func milestoneListServer(t *testing.T) (string, *http.Cookie, *milestoneListSour
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
 	require.Eventually(t, func() bool {
 		return len(listMilestonesOver(t, srvURL, cookie, "").Milestones) == 1
-	}, 10*time.Second, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 
 	return srvURL, cookie, source
 }
@@ -172,7 +172,7 @@ func TestMilestonesList_IsFillingWhileATrackedRepositoryIsUnread(t *testing.T) {
 		list := listMilestonesOver(t, srvURL, cookie, "")
 
 		return len(list.Forges) == 1 && list.Filling
-	}, 5*time.Second, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 }
 
 func TestMilestonesList_LeavesOutARepositoryIgnoredForPullRequests(t *testing.T) {
