@@ -88,8 +88,11 @@ const FIVE_FORGES = [
 
 // The values differ, so every filter group has something to offer.
 const OFFERED = [
-  repo('foundry', 'app', { autoUpdateBranch: true }),
-  repo('citadel', 'wiki', { rebaseBots: true }),
+  repo('foundry', 'app', {
+    autoUpdateBranch: true,
+    autoUpdateBranchOwn: true,
+  }),
+  repo('citadel', 'wiki', { rebaseBots: true, rebaseBotsOwn: true }),
   repo('harbour', 'tools'),
   repo('bastion', 'docs'),
   repo('lantern', 'site'),
@@ -412,9 +415,8 @@ for (const scheme of SCHEMES) {
         });
         const bar = document.querySelector('.filter-bar') as HTMLElement;
         const pills = all('.filter-pill', bar);
-        // Six Forge pills and the three each of Ignored, Auto-update and
-        // Rebase bots.
-        expect(pills).toHaveLength(15);
+        // Six Forge pills and the three each of Ignored and Setting.
+        expect(pills).toHaveLength(12);
         if (width === 320 && text === 175) {
           // Five forges at the narrowest width and largest text must wrap
           // inside the Forge group, so this keeps exercising the wrapped
@@ -480,7 +482,7 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    test(`${width}px, ${scheme}: six controls share one width, axe clean`, async () => {
+    test(`${width}px, ${scheme}: five controls share one width, axe clean`, async () => {
       await openRepositories({ width, scheme, repos: OFFERED });
       if (width <= 760) {
         const boxes = [
@@ -488,7 +490,7 @@ for (const scheme of SCHEMES) {
           ...all('.filter-bar .search-field'),
           ...all('.filter-bar .repositories-sort'),
         ].map(box);
-        expect(boxes).toHaveLength(6);
+        expect(boxes).toHaveLength(5);
         for (const b of boxes) {
           expect(Math.abs(b.left - boxes[0].left)).toBeLessThanOrEqual(0.5);
           expect(Math.abs(b.right - boxes[0].right)).toBeLessThanOrEqual(0.5);
