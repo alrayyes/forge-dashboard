@@ -260,7 +260,7 @@ const families: Family[] = [
           pr({ number: 3, repo: 'alrayyes/other' }),
         ],
       });
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
       await page.locator('#repo-pr-ranking [data-chart-row]').first().waitFor();
     },
     host: (page) => page.locator('#repo-pr-ranking [data-chart-row]').first(),

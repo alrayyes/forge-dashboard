@@ -608,11 +608,11 @@ account and applied by the server, so they follow you to another browser:
 Because the server applies them, the Issues badge in the navigation, the
 Issues page and the Insights issue charts all leave those issues out, and the
 Issues page shows "N hidden" in its header, before Sort and Group (a link back
-to Settings, plain text at 0) and Insights says "N hidden by your settings"
-with a link. They cover issues only, not pull requests. The server checks the
-patterns with Go's own syntax (RE2), which cannot look ahead or refer
-to an earlier match, unlike the filter box on the Issues page. A pattern it
-refuses is shown beside the list with the reason, and nothing is saved.
+to Settings, plain text at 0). Insights shows no such count. They cover issues
+only, not pull requests. The server checks the patterns with Go's own syntax
+(RE2), which cannot look ahead or refer to an earlier match, unlike the filter
+box on the Issues page. A pattern it refuses is shown beside the list with the
+reason, and nothing is saved.
 
 While a setting applies, the page's own field for it is not shown: the **Hide
 Dependency Dashboard** checkbox on the Issues page and Insights while the first

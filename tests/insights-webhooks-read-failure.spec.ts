@@ -4,8 +4,8 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // Insights used to show nothing when the dashboard read failed,
-// so an empty page read as "0 repositories tracked". They now
-// show a role="alert" message with a Retry that re-runs the layout's read.
+// so an empty page read as a real zero. It now
+// shows a role="alert" message with a Retry that re-runs the layout's read.
 // https://github.com/alrayyes/forge-dashboard/issues/3212
 
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
@@ -50,9 +50,9 @@ const PAGES = [
   {
     name: 'Insights',
     url: '/insights.html',
-    data: '#insights-tracked',
-    shown: '2 repositories tracked',
-    falseZero: '0 repositories tracked',
+    data: '#issue-age-empty',
+    shown: 'No open issues.',
+    falseZero: 'No open issues.',
   },
 ];
 
