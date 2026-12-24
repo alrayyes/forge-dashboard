@@ -360,12 +360,7 @@ func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, runs [
 func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, run failedRun, progress *rerunProgress, laterRuns int) error {
 	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.id)
 	if err != nil {
-		err = withPartial(err, progress.partial(nil, laterRuns+1, "", false))
-		if len(progress.restarted) == 0 {
-			return dashboard.NotSent(err)
-		}
-
-		return err
+		return c.unreadableRun(ctx, owner, name, run, err, progress, laterRuns)
 	}
 	failed := run.toRerun(jobs)
 	for i, jobID := range failed {
@@ -391,6 +386,48 @@ func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, r
 		}
 		progress.restarted = append(progress.restarted, jobNames(jobs, []int64{jobID})...)
 	}
+
+	return nil
+}
+
+// unreadableRun is the answer for a run whose jobs could not be listed whole.
+// A run whose failed jobs can't be told from the rest goes again as a whole: a
+// job that passed runs once more, which beats no rerun. Any other error ends the
+// rerun, with what was restarted before it.
+func (c *Client) unreadableRun(ctx context.Context, owner, name string, run failedRun, err error, progress *rerunProgress, laterRuns int) error {
+	if errors.Is(err, errTooManyJobs) && run.standing == nil {
+		return c.rerunWholeRun(ctx, owner, name, run.id, progress, laterRuns)
+	}
+	err = withPartial(err, progress.partial(nil, laterRuns+1, "", false))
+	if len(progress.restarted) == 0 {
+		return dashboard.NotSent(err)
+	}
+
+	return err
+}
+
+// rerunWholeRun asks Forgejo to rerun every job of a run, for a run whose jobs
+// can't all be listed. Forgejo accepts it only for a run that has finished, and
+// its refusal is the answer when the run is still going.
+func (c *Client) rerunWholeRun(ctx context.Context, owner, name string, runID int64, progress *rerunProgress, laterRuns int) error {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/rerun", owner, name, runID)
+	slog.Debug("forgejo request", "method", http.MethodPost, "url", path)
+	_, resp, err := c.rawRequest(ctx, http.MethodPost, path, nil)
+	if err != nil {
+		mayHaveQueued := requestMayHaveQueued(resp, err)
+		err = c.forgejoError(ctx, http.MethodPost, path, resp, err)
+		partial := progress.partial(nil, laterRuns+1, "", false)
+		if mayHaveQueued {
+			partial = progress.partial(nil, laterRuns, "every job of run "+strconv.FormatInt(runID, 10), false)
+		}
+		err = withPartial(err, partial)
+		if len(progress.restarted) == 0 && !mayHaveQueued {
+			return dashboard.NotSent(err)
+		}
+
+		return err
+	}
+	progress.restarted = append(progress.restarted, "every job of run "+strconv.FormatInt(runID, 10))
 
 	return nil
 }

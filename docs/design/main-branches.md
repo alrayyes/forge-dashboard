@@ -775,7 +775,16 @@ one with a failed and a cancelled job as cancelled, so the jobs of those runs
 are read and the failed ones restart too. A blocked or unknown run is handled
 like a waiting one. A run with no failed job isn't touched, nor is one that a
 newer run of its workflow replaced on the row. When one of those job lists
-can't be read, or is cut short, nothing restarts. The call answers 204 when the
+can't be read, nothing restarts. Forgejo's job route lists no page or limit
+parameter, so an instance may send every job of a run at once and answer the
+same list for any page. A list that repeats with more jobs than a page holds is
+that, and is read whole. One that repeats a page or less, or that runs past 20
+pages of 50, can't be proven whole. A failed run then goes again as a whole,
+passed jobs included, through Forgejo's run rerun route, which takes only a
+finished run. A cancelled or still-going run, or one a newer run partly
+replaced, can't be told job by job: the call answers 409 with the code
+`run_too_large` and says in plain words that the run has more jobs than the
+dashboard can read, and nothing restarts. The call answers 204 when the
 forge has queued the jobs, and the page then reads that branch's checks again
 after a few seconds, and once more later, since no event arrives for the new
 attempt, so the pill follows it. The pipeline panel offers it as

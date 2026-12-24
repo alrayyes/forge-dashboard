@@ -40,6 +40,7 @@ export type ActionCode =
   | 'stacked'
   | 'dependabot_unavailable'
   | 'rerun_unsupported'
+  | 'run_too_large'
   | 'unsupported'
   | 'unknown';
 
@@ -102,6 +103,7 @@ const CODES: ReadonlySet<string> = new Set<ActionCode>([
   'stacked',
   'dependabot_unavailable',
   'rerun_unsupported',
+  'run_too_large',
   'unsupported',
   'unknown',
 ]);

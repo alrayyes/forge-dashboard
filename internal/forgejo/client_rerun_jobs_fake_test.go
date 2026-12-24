@@ -30,9 +30,15 @@ type fakeJobs struct {
 	// answers 404. singleFail makes the route answer that status instead.
 	single     map[int]map[string]any
 	singleFail int
+	// listAs maps a run id to how its job list is served; see jobListing. A run
+	// not in it gets every job with a total_count, whatever page is asked.
+	listAs map[int]jobListing
+	// runRerunStatus is what the whole-run rerun route answers (0 for 204).
+	runRerunStatus int
 
 	mu       sync.Mutex
 	rerun    []string
+	runRerun []string
 	listings int
 	reads    int
 }
@@ -64,7 +70,20 @@ func (f *fakeJobs) register(t *testing.T, mux *http.ServeMux) {
 
 			return
 		}
-		writeJSON(t, w, map[string]any{"total_count": len(jobs), "jobs": jobs})
+		f.serveJobs(t, w, r, jobs, f.listAs[run])
+	})
+	mux.HandleFunc("POST /api/v1/repos/alrayyes/a/actions/runs/{run}/rerun", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.runRerun = append(f.runRerun, r.PathValue("run"))
+		status := f.runRerunStatus
+		f.mu.Unlock()
+		if status != 0 {
+			w.WriteHeader(status)
+			writeJSON(t, w, map[string]any{"message": "the run is not finished"})
+
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/jobs/{job}", f.jobHandler(t))
 	mux.HandleFunc("POST /api/v1/repos/alrayyes/a/actions/jobs/{job}/rerun", f.rerunHandler(t))
@@ -140,6 +159,60 @@ func (f *fakeJobs) restart(id int) {
 			}
 		}
 	}
+}
+
+// jobListing is how an instance serves a run's job list. Forgejo's route has no
+// page or limit parameter in its API description, so instances differ.
+type jobListing int
+
+const (
+	// The zero value, not named, sends every job with a total_count and ignores
+	// the page.
+	//
+	// listBareAll sends every job as a bare array, ignoring page and limit.
+	listBareAll jobListing = iota + 1
+	// listBareRepeatsPage sends the first limit jobs as a bare array whatever
+	// page is asked: it honours the limit but not the page.
+	listBareRepeatsPage
+	// listBarePaged honours page and limit but sends a bare array, no total.
+	listBarePaged
+	// listPagedWithTotal honours page and limit and sends a total_count.
+	listPagedWithTotal
+)
+
+// serveJobs answers one job list request the way the instance mode does.
+func (f *fakeJobs) serveJobs(t *testing.T, w http.ResponseWriter, r *http.Request, jobs []map[string]any, mode jobListing) {
+	t.Helper()
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	page = max(page, 1)
+	window := func(from int) []map[string]any {
+		if limit <= 0 || from >= len(jobs) {
+			return []map[string]any{}
+		}
+
+		return jobs[from:min(from+limit, len(jobs))]
+	}
+	switch mode {
+	case listBareAll:
+		writeJSON(t, w, jobs)
+	case listBareRepeatsPage:
+		writeJSON(t, w, window(0))
+	case listBarePaged:
+		writeJSON(t, w, window((page-1)*limit))
+	case listPagedWithTotal:
+		writeJSON(t, w, map[string]any{"total_count": len(jobs), "jobs": window((page - 1) * limit)})
+	default:
+		writeJSON(t, w, map[string]any{"total_count": len(jobs), "jobs": jobs})
+	}
+}
+
+// wholeRunRerunsSeen is the run ids asked to rerun as a whole, in order.
+func (f *fakeJobs) wholeRunRerunsSeen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]string(nil), f.runRerun...)
 }
 
 // rerunsSeen is the job ids asked to rerun, in order.
