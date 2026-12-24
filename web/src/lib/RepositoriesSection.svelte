@@ -28,6 +28,7 @@
   import { forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
+  import { keepTipThroughScroll } from "./touch-tip.js";
   import {
     pollingFilterHolds,
     pollingOnlyCount,
@@ -159,6 +160,7 @@
     room = { above, below: below > 0 ? below + tail : 0 };
     await tick();
     window.scrollTo({ top: scrollTo, behavior: "instant" });
+    keepTipThroughScroll();
     const off = control.getBoundingClientRect().top - target;
     // More than a pixel is not rounding, and must not be made up later.
     leftOver.set(control, Math.abs(off) <= 1 ? off : 0);
