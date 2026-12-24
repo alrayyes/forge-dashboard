@@ -1,5 +1,16 @@
 # Changelog
 
+## [23.23.1](https://github.com/alrayyes/forge-dashboard/compare/v23.23.0...v23.23.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **api:** keep a request the browser cancelled out of the audit log ([#8431](https://github.com/alrayyes/forge-dashboard/issues/8431)) ([0cd5550](https://github.com/alrayyes/forge-dashboard/commit/0cd55501f6cd87b9604ccbbdc1b4236c96f57ee1))
+* **api:** offer Rerun failed on a stacked pull request with failing checks ([#8433](https://github.com/alrayyes/forge-dashboard/issues/8433)) ([6ed58e2](https://github.com/alrayyes/forge-dashboard/commit/6ed58e2075d8a1039367bf6c5d153006dee45c14))
+* **forgejo:** rerun failed checks on a run with many jobs ([#8432](https://github.com/alrayyes/forge-dashboard/issues/8432)) ([48a051e](https://github.com/alrayyes/forge-dashboard/commit/48a051ef43a55c72879589626e78eb296a5768d0))
+* say why the GitHub App webhook could not be set ([#8422](https://github.com/alrayyes/forge-dashboard/issues/8422)) ([893761c](https://github.com/alrayyes/forge-dashboard/commit/893761ce6bf1e1bc7e315ab378167d01fbcbe3b3))
+* **web:** say Rerun queued on a branch row ([#8430](https://github.com/alrayyes/forge-dashboard/issues/8430)) ([2a06ffa](https://github.com/alrayyes/forge-dashboard/commit/2a06ffa22a53fb4915caaea70037574e82760e29))
+
 ## [23.23.0](https://github.com/alrayyes/forge-dashboard/compare/v23.22.1...v23.23.0) (2026-12-24)
 
 
