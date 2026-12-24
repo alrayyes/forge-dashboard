@@ -340,7 +340,6 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         return {
           number: row.getAttribute('data-pr-key')?.split('#').at(-1),
           chip: at('.merge-pill'),
-          comment: at('.review-pill'),
           wait: at('.wait-chip'),
         };
       }),
@@ -359,8 +358,7 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         expect.soft(row.chip.y, `chip ${row.number} at 390`).toBeGreaterThan(0);
       // A chip too wide for the line starts the next one; else it sits
       // exactly where a plain card's does.
-      // The comment pill is narrower now ("1 open", not "4 · 1 open"), so a
-      // short chip (Conflict) can fit beside the CI pill at 320px where the
+      // A short chip (Conflict) can fit beside the CI pill at 320px where the
       // plain card's wider Behind chip cannot (#5892).
       const plain = ['1', '2'].includes(row.number!) ? withUpdate : narrow;
       if (row.chip.x !== 0 && !(width === 320 && row.chip.y < plain.y))
@@ -368,18 +366,10 @@ test('on a phone the merge-state chip starts at the same place on every card', a
           .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
           .toEqual([plain.x, plain.y]);
       else expect.soft(row.chip.y, `chip ${row.number}`).toBeGreaterThan(0);
-      for (const pill of [row.chip, row.comment])
-        if (pill && row.wait)
-          expect
-            .soft(row.wait.y, `wait chip ${row.number} at ${width}`)
-            .toBeGreaterThanOrEqual(pill.bottom);
-      if (row.comment)
+      if (row.wait)
         expect
-          .soft(
-            row.comment.x >= row.chip.right || row.comment.y >= row.chip.bottom,
-            `comment ${row.number} at ${width}`,
-          )
-          .toBe(true);
+          .soft(row.wait.y, `wait chip ${row.number} at ${width}`)
+          .toBeGreaterThanOrEqual(row.chip.bottom);
     }
     const overflow = await page.evaluate(
       () =>
@@ -421,10 +411,11 @@ test('on a phone the merge-state chip starts at the same place on every card', a
   }
 });
 
-// The chip is shorter than the comments button beside it, and was drawn flush
-// with its top, above the CI pill's middle (#7302).
+// The chip was drawn flush with the top of what sat beside it, above the CI
+// pill's middle (#7302). The comment button that sat there is under the title
+// now (#8473).
 for (const width of [360, 390]) {
-  test(`on a ${width}px phone the Behind chip sits under the CI pill and, at 390px, shares a centre line with the comments button`, async ({
+  test(`on a ${width}px phone the Behind chip is never above the CI pill's middle`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 830 });
@@ -436,28 +427,11 @@ for (const width of [360, 390]) {
       const box = await row.locator(selector).boundingBox();
       return (box?.y ?? 0) + (box?.height ?? 0) / 2;
     };
-    await expect(row.locator('.review-pill')).toBeVisible();
-    const ci = await middle('.ci-pill');
-    // The chip and its Update button are one capsule (#7280): never above the
-    // CI pill's middle (#7302), whether it fits beside the pill or takes the
-    // line under it.
-    expect(await middle('.merge-pill.behind')).toBeGreaterThanOrEqual(ci - 1);
-    // At 360px the comments button has no room beside the capsule and takes
-    // the next line.
-    if (width === 390) {
-      // Where they share a line, they share a centre (#7302); the capsule is
-      // wide enough now (#7280) that the button may take the line under it.
-      const chip = await row.locator('.merge-pill.behind').boundingBox();
-      const comments = await row.locator('.review-pill').boundingBox();
-      const apart = Math.abs(
-        (await middle('.review-pill')) - (await middle('.merge-pill.behind')),
-      );
-      const below =
-        !!chip && !!comments && comments.y >= chip.y + chip.height - 1;
-      expect(apart <= 1 || below, `apart ${apart}`).toBe(true);
-    }
-    const hit = await row.locator('.review-pill').boundingBox();
-    // Drawn 28px; the 44px target is its ::after (#5892).
-    expect(hit?.height).toBe(28);
+    await expect(row.locator('.merge-pill.behind')).toBeVisible();
+    // The chip and its Update button are one capsule (#7280), whether it fits
+    // beside the pill or takes the line under it.
+    expect(await middle('.merge-pill.behind')).toBeGreaterThanOrEqual(
+      (await middle('.ci-pill')) - 1,
+    );
   });
 }

@@ -1,5 +1,6 @@
 // On the one-line list an armed row's chip ends against Cancel, on the CI
-// pill's line (#4971). Where it would lie over the CI pill or a flags pill, the
+// pill's line (#4971). Where it would lie over the CI pill or the merge-state
+// chip, the
 // chip and Cancel make a second line. Only the browser knows how wide the three
 // are, so this measures them; CSS acts on the class.
 

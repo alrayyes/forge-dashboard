@@ -14,6 +14,8 @@
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
+  import ReviewPill from "./ReviewPill.svelte";
+  import { commentCount } from "./review-pill-tip.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
@@ -74,6 +76,7 @@
         TimesProps["item"] &
         ReleaseProps["item"] &
         StatusProps["item"] &
+        ComponentProps<typeof ReviewPill>["item"] &
         Waiting & {
           shippedIn?: readonly ShippedRelease[];
           milestone?:
@@ -86,6 +89,8 @@
         "onOpenIssue" | "onOpenLinked"
       >;
       logoUrl: RepoProps["logoUrl"];
+      /** The title cell's comment count; none is drawn without a comment. */
+      review: ComponentProps<typeof ReviewPill>;
       /** What the list leaves out of the row (#5857). */
       fields?: RowFields;
       ago: TimesProps["ago"];
@@ -132,7 +137,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if release}<ReleaseDetails {item} />{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
@@ -162,7 +167,6 @@
       {rerun}
       {ci}
       {merge}
-      {review}
     /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
         class="stack-info"
       ><StackLines {...stack} /></div></div>{/if}</div>{/if}

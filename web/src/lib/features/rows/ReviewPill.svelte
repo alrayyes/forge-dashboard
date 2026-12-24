@@ -6,7 +6,8 @@ the number on screen, and the open state is a dot and "open", never colour alone
 It opens the pull request's dialog (#3744); hover or focus shows a tip with the
 counts and when the newest comment was written (#4539). Conversation comments
 join the count (#1953); the word is "review comment" only while every one of
-them is. The caller draws none at zero.
+them is. The caller draws none at zero. A row draws it in its title cell, among
+the chips (#8473).
 -->
 <script lang="ts">
   import {
@@ -111,8 +112,8 @@ them is. The caller draws none at zero.
      Quiet (the icon and the total in --ink-2, no fill or border) while no thread is
      known to be open; outlined, with an amber dot and "N open", when some are,
      so the state is never colour alone (#1335). Text, icon and dot are the size of
-     the filter pills' (#8254). 28px drawn, with a transparent
-     border so the outline moves nothing (#5892). */
+     the filter pills' (#8254). 28px drawn, 24px among a title's chips, with a
+     transparent border so the outline moves nothing (#5892). */
   :global(.review-pill) {
     display: inline-flex;
     align-items: center;
@@ -154,15 +155,15 @@ them is. The caller draws none at zero.
     text-decoration: underline;
   }
 
-  /* The comment pill sits at the right of its cell, so its tip opens leftwards
-     and stays inside the viewport on a phone (#4539). */
-  :global(.status-flags .pill-tip-host > .pill-tip) {
-    left: auto;
-    right: 0;
+  /* In a row it is one of the title's chips, so it takes their height and text
+     size (#8473). */
+  :global(.title-cell .review-pill) {
+    min-height: 24px;
+    font-size: 0.75rem;
   }
 
   @media (width <= 760px) {
-    /* Drawn 28px still; the target is 44px, as .filter-pill does (#1753). The
+    /* Drawn no taller; the target is 44px, as .filter-pill does (#1753). The
        margin keeps the 44px line the card's other pills sit on, and the ::after
        fills it. It stops at the padding box sideways, or the pill would scroll. */
     :global(.review-pill) {
@@ -174,6 +175,15 @@ them is. The caller draws none at zero.
       /* From the padding box, inside the 1px border: 9px reaches 8px past the
          drawn edge, 44px in all. */
       inset: -9px 0;
+    }
+    /* The same reach from a 24px chip, with no margin: the line under the
+       title stays a line of chips, and the reach runs into the gaps around it
+       (#8473). */
+    :global(.title-cell .review-pill) {
+      margin-block: 0;
+    }
+    :global(.title-cell .review-pill::after) {
+      inset: -11px 0;
     }
   }
 </style>

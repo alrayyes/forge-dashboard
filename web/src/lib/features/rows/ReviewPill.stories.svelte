@@ -4,7 +4,7 @@
   import { expect, fn } from "storybook/test";
   import ReviewPill from "./ReviewPill.svelte";
 
-  // The row's comment pill (#5892): outlined with an amber dot and "N open"
+  // The row's comment pill (#5892), 24px in the title cell (#8473): outlined with an amber dot and "N open"
   // while threads are open, quiet with the total otherwise. Dummy data only.
   const { Story } = defineMeta({
     title: "Rows/ReviewPill",
@@ -87,7 +87,7 @@
       await expect(buttons[i].querySelector(".dot") !== null).toBe(
         s.shown.endsWith("open"),
       );
-      await expect(buttons[i].getBoundingClientRect().height).toBe(28);
+      await expect(buttons[i].getBoundingClientRect().height).toBe(24);
     }
     const { violations } = await axe.run(el);
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
@@ -95,7 +95,11 @@
 </script>
 
 {#snippet states()}
-  <div style="display: flex; gap: 12px; flex-wrap: wrap; padding: 24px 12px">
+  <!-- Drawn as a row draws it, in the title cell (#8473). -->
+  <div
+    class="title-cell"
+    style="display: flex; gap: 12px; flex-wrap: wrap; padding: 24px 12px"
+  >
     {#each STATES as s, i (s.name)}
       <ReviewPill
         item={{ lastCommentAt: minutesAgo(14), ...s.item }}
