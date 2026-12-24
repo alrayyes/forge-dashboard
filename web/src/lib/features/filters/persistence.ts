@@ -394,19 +394,19 @@ function dropUnknownBlocked(state: SharedFilterState): void {
     delete state.issue.blocked;
 }
 
-// The refs choice is only 'yes' or 'no', and on pull requests also 'closes'
-// or 'refs' (#8459). The closing-link choice that used to
-// sit beside it is gone (#3655), so a copy that still carries one loses it.
+// The refs choice is only 'yes', 'no', 'closes' or 'refs' (#8459, #8489).
+// The closing-link choice that used to sit beside it is gone (#3655), so a
+// copy that still carries one loses it.
 function dropUnknownClosing(state: SharedFilterState): void {
   delete state.pr.closes;
   delete state.issue.closedBy;
-  for (const [group, key, known] of [
-    [state.pr, 'refs', ['yes', 'no', 'closes', 'refs']],
-    [state.issue, 'refBy', ['yes', 'no']],
+  const known = ['yes', 'no', 'closes', 'refs'];
+  for (const [group, key] of [
+    [state.pr, 'refs'],
+    [state.issue, 'refBy'],
   ] as const) {
     const value = group[key];
-    if (value !== undefined && !(known as readonly string[]).includes(value))
-      delete group[key];
+    if (value !== undefined && !known.includes(value)) delete group[key];
   }
 }
 

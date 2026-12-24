@@ -492,8 +492,8 @@ export function dateFilterOffered(rows: number, value: string): boolean {
   return rows > 1 || value !== '';
 }
 
-// The refs group's choices. On pull requests each also shows how many it
-// would list (#8459); Any is the whole pool.
+// The refs group's choices, each with how many it would list (#8459, #8489);
+// Any is the whole pool.
 export function offerRefs(
   groups: Iterable<HTMLElement>,
   pool: FilterableItem[],
@@ -502,14 +502,14 @@ export function offerRefs(
 ): void {
   const count = (value: string) =>
     pool.filter((i) => matchesRefs(i, isPR, value)).length;
-  const counts: Record<string, number> = {
+  const counts = {
     yes: count('yes'),
+    closes: count('closes'),
+    refs: count('refs'),
     no: count('no'),
-    ...(isPR ? { closes: count('closes'), refs: count('refs') } : {}),
   };
   const drawn = [...groups];
   offerSegment(drawn, 'ref', counts, picked);
-  if (!isPR) return;
   for (const group of drawn) {
     for (const [value, n] of Object.entries({ any: pool.length, ...counts })) {
       const shown = group

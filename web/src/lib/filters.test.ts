@@ -1021,9 +1021,30 @@ describe('the Closes and Refs only choices', () => {
     expect(kept('refs')).toEqual([false, true, false, false]);
   });
 
-  test('neither narrows an issue', () => {
-    expect(matchesRefs(none, false, 'closes')).toBe(true);
-    expect(matchesRefs(none, false, 'refs')).toBe(true);
+  test('on issues, closes keeps what a pull request will close, refs what is only referenced', () => {
+    const closing = choiceItem({ linkedPullRequests: [link] });
+    const referenced = choiceItem({ referencedByPullRequests: [link] });
+    const each = choiceItem({
+      linkedPullRequests: [link],
+      referencedByPullRequests: [link],
+    });
+    const kept = (value: string) =>
+      [closing, referenced, each, none].map((i) =>
+        matchesRefs(i, false, value),
+      );
+    expect(kept('closes')).toEqual([true, false, true, false]);
+    expect(kept('refs')).toEqual([false, true, false, false]);
+  });
+
+  test('on issues each has a full and a short name', () => {
+    expect(refsChoiceLabel(false, 'closes')).toBe(
+      'A pull request will close it',
+    );
+    expect(refsChoiceLabel(false, 'refs')).toBe(
+      'Referenced, but no pull request will close it',
+    );
+    expect(refsChoiceShort(false, 'closes')).toBe('Closes');
+    expect(refsChoiceShort(false, 'refs')).toBe('Refs only');
   });
 
   test('each has a full and a short name', () => {
@@ -1035,41 +1056,58 @@ describe('the Closes and Refs only choices', () => {
     expect(refsChoiceShort(true, 'refs')).toBe('Refs only');
   });
 
-  test('each button counts what it would list, and dims at none', () => {
-    const buttons = new Map(
-      ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
-        const count = { textContent: '' };
-        return [
-          value,
-          {
-            count,
-            dataset: {} as Record<string, string>,
-            title: '',
-            setAttribute() {},
-            removeAttribute() {},
-            querySelector: () => count,
-          },
-        ];
-      }),
-    );
-    const group = {
-      hidden: true,
-      querySelector: (selector: string) =>
-        buttons.get(/"(.*)"/.exec(selector)?.[1] ?? '') ?? null,
-    } as unknown as HTMLElement;
+  test.each([
+    ['pull requests', true, [closer, both, none]],
+    [
+      'issues',
+      false,
+      [
+        choiceItem({ linkedPullRequests: [link] }),
+        choiceItem({
+          linkedPullRequests: [link],
+          referencedByPullRequests: [link],
+        }),
+        choiceItem({}),
+      ],
+    ],
+  ])(
+    'on %s each button counts what it would list, and dims at none',
+    (_, isPR, pool) => {
+      const buttons = new Map(
+        ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
+          const count = { textContent: '' };
+          return [
+            value,
+            {
+              count,
+              dataset: {} as Record<string, string>,
+              title: '',
+              setAttribute() {},
+              removeAttribute() {},
+              querySelector: () => count,
+            },
+          ];
+        }),
+      );
+      const group = {
+        hidden: true,
+        querySelector: (selector: string) =>
+          buttons.get(/"(.*)"/.exec(selector)?.[1] ?? '') ?? null,
+      } as unknown as HTMLElement;
 
-    offerRefs([group], [closer, both, none], true, '');
+      offerRefs([group], pool, isPR, '');
 
-    expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
-      '3',
-      '2',
-      '2',
-      '0',
-      '1',
-    ]);
-    expect(buttons.get('refs')?.dataset.noMatch).toBe('true');
-    expect(buttons.get('closes')?.dataset.noMatch).toBeUndefined();
-  });
+      expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
+        '3',
+        '2',
+        '2',
+        '0',
+        '1',
+      ]);
+      expect(buttons.get('refs')?.dataset.noMatch).toBe('true');
+      expect(buttons.get('closes')?.dataset.noMatch).toBeUndefined();
+    },
+  );
 });
 
 describe('refsChoiceShort', () => {

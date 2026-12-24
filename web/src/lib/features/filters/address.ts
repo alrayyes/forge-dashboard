@@ -53,17 +53,12 @@ const SINGLES: Single[] = [
   // Pull requests read `refs`, issues `refBy`; each page reads its own.
   {
     param: 'refs',
-    accepts: isYesNo,
+    accepts: (value) =>
+      isYesNo(value) || value === 'closes' || value === 'refs',
     into: [
       ['pr', 'refs'],
       ['issue', 'refBy'],
     ],
-  },
-  // Only a pull request can close or only reference.
-  {
-    param: 'refs',
-    accepts: (value) => value === 'closes' || value === 'refs',
-    into: [['pr', 'refs']],
   },
   // What an Insights count leaves out or lets in (#6197).
   {
