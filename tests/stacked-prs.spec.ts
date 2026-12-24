@@ -75,7 +75,11 @@ const PRS = [
   }),
 ];
 
-async function open(page: Page, size = { width: 1280, height: 900 }) {
+async function open(
+  page: Page,
+  size = { width: 1280, height: 900 },
+  prs: ReturnType<typeof pr>[] = PRS,
+) {
   await page.setViewportSize(size);
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -95,7 +99,7 @@ async function open(page: Page, size = { width: 1280, height: 900 }) {
         dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
-          pullRequests: PRS,
+          pullRequests: prs,
           issues: [],
           repos: [],
           hiddenDrafts: 0,
@@ -104,7 +108,7 @@ async function open(page: Page, size = { width: 1280, height: 900 }) {
     }),
   );
   await page.goto('/pull-requests.html');
-  await expect(page.locator('#pr-rows .row')).toHaveCount(PRS.length);
+  await expect(page.locator('#pr-rows .row')).toHaveCount(prs.length);
 }
 
 const rowFor = (page: Page, n: number) =>
@@ -168,6 +172,40 @@ test.describe('stacked pull requests (#861)', () => {
     ).toHaveAttribute('aria-disabled', 'true');
 
     await expect(rowFor(page, 838).locator('.stack-note')).toHaveCount(0);
+  });
+
+  // #8419: a stacked pull request has checks of its own. Its failed run is
+  // worth rerunning while Merge stays blocked by the stack.
+  test('a failing stacked row offers Rerun failed and still says what it is stacked on', async ({
+    page,
+  }) => {
+    await open(page, { width: 1280, height: 900 }, [
+      pr(838, {
+        ci: 'failure',
+        stack: { position: 1, size: 2 },
+        stackChildren: [839],
+      }),
+      pr(839, {
+        ci: 'failure',
+        mergeStatus: 'blocked',
+        stack: { position: 2, size: 2 },
+        stackedOn: { number: 838, url: 'https://example.com/838' },
+        baseBranch: 'branch-838',
+        allowedActions: [
+          ...blockedMerge(838),
+          { action: 'rerun_checks', primary: true },
+        ],
+      }),
+    ]);
+
+    const child = rowFor(page, 839);
+    await expect(
+      child.getByRole('button', { name: 'Rerun failed' }),
+    ).toBeVisible();
+    await expect(
+      child.getByRole('button', { name: 'Merge', exact: true }),
+    ).toHaveCount(0);
+    await expect(child).toContainText('Stacked on #838. Merge that one first.');
   });
 
   test('a filter that matches one member keeps the whole stack and dims the others', async ({

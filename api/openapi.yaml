@@ -13712,9 +13712,10 @@ components:
             message and a `next` of their own, so none is primary and a client
             draws each locked with the reason. `rerun_checks` when checks
             are failing and nothing above applies, unless the pull request
-            has a conflict a person has to fix, is a draft or a stack
-            parent, or only waits for workflow approval. Every other state
-            has none: checks running, a conflict, a draft, a stack parent,
+            has a conflict a person has to fix, is a draft, or only waits for
+            workflow approval. A stacked pull request has checks of its own, so
+            it gets `rerun_checks` too, with Merge still blocked by the stack.
+            Every other state has none: checks running, a conflict, a draft,
             or the forge's own block. `status` gives the reason there.
         blocked:
           type: object

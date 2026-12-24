@@ -131,6 +131,54 @@ const mixedProbes: Probes = {
   },
 };
 
+// #8419: a stacked pull request has checks of its own, so Rerun failed checks
+// counts it and reruns it beside the one it is stacked on.
+test('a failing pull request stacked on another is counted and rerun with it', async ({
+  page,
+}) => {
+  const stack = (number: number, over: Record<string, unknown> = {}) =>
+    pr(number, {
+      stack: {
+        position: Math.min(number, 2),
+        size: 2,
+        id: 'github:acme/app#1',
+        members: [1, 2, 3],
+        state: 'failure',
+      },
+      ...over,
+    });
+  const { posts } = await open(
+    page,
+    '/pull-requests.html',
+    [
+      stack(1, { stackChildren: [2] }),
+      stack(2, {
+        stackedOn: { number: 1, url: 'https://example.com/pull/1' },
+        allowedActions: [
+          {
+            action: 'merge',
+            blocked: {
+              code: 'stacked',
+              message: 'Stacked on #1. Merge that one first.',
+            },
+          },
+          { action: 'rerun_checks', primary: true },
+        ],
+      }),
+      stack(3, { ci: 'success', allowedActions: [] }),
+    ],
+    {},
+  );
+  await page.getByRole('button', { name: 'Rerun failed checks (2)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rerun 2 pull requests?' });
+  await expect(dialog.locator('#rerun-all-list > li')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Rerun 2 pull requests' }).click();
+  await expect(page.locator('#rerun-all-status')).toHaveText(
+    'Rerun queued for 2.',
+  );
+  expect(posts).toEqual([1, 2]);
+});
+
 for (const [name, path, rows] of [
   ['Pull requests', '/pull-requests.html', mixed],
   [
