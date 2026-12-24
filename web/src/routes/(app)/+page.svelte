@@ -913,8 +913,8 @@
   }
   let searchBox: HTMLInputElement | undefined = $state();
   let searchClear: HTMLButtonElement | undefined = $state();
-  // Clear button and Escape empty the search alone (#4144).
   $effect(() => focusTitleSearchOnSlash(document, searchBox ?? null));
+  // Clear button and Escape empty the search alone (#4144).
   $effect(() =>
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
