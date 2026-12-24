@@ -22,8 +22,9 @@ release-please pull requests are left alone.
 
 ## Set it for every repository
 
-Each switch also has a default that a repository follows until you choose
-otherwise: [Defaults for every repository](defaults-for-every-repository.md).
+Each switch also has a default, under **Default for all repos** above the list.
+A repository follows it until you choose otherwise on its row:
+[Defaults for every repository](defaults-for-every-repository.md).
 
 ## Choose for one pull request
 

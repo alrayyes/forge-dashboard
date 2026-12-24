@@ -91,8 +91,8 @@ The pages:
   integrations and security, and repositories (per-repo auto-update, rebase bots
   and ignore).
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
-  and ignore as icon toggles, filters for each, and a notice for repos that
-  refresh on a schedule.
+  and ignore as icon toggles, one default each for auto-update and rebase bots,
+  filters, and a notice for repos that refresh on a schedule.
 - **Repositories on a phone**. The same list as cards at 390px, with the label
   on the left and the toggle on the right.
 - **Branches on a phone**. A "Polling only" chip marks repos without a webhook,

@@ -55,7 +55,7 @@ button on Bots and dims it on Releases.
 ## Settings, Repositories
 
 This list offers only what would change it. A choice in the **Forge**,
-**Ignored**, **Auto-update** or **Rebase bots** group appears only if picking
+**Ignored** or **Setting** group appears only if picking
 it gives a different, non-empty list, or it's the active one. The default
 stays beside what's offered. The search box goes while one repo or fewer is
 listed. The whole bar goes when only one repo is tracked, unless it's ignored

@@ -34,6 +34,7 @@ export type DashboardReadData = Retyped<
   'Dashboard',
   {
     repos?: unknown[];
+    repoDefaults?: import('./data/api.js').Schema<'RepoDefaults'>;
     forges?: Retyped<
       'ForgeHealth',
       { forge: string; capabilities?: Partial<ForgeCapabilities> }

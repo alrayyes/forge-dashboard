@@ -369,6 +369,8 @@ test.describe('hybrid device', () => {
     }) => {
       await family.open(page);
       const host = family.host(page);
+      // The mouse only reaches what the viewport shows.
+      await host.scrollIntoViewIfNeeded();
       const box = await host.boundingBox();
       if (!box) throw new Error('no box');
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
