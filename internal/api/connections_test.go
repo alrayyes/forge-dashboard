@@ -43,7 +43,13 @@ type fakeForgejoInstance struct {
 	// Forgejo, a client's next code exchange or refresh retires its last one.
 	refresh map[string]string
 	forms   []url.Values // every token request, as received
+	down    atomic.Bool
 }
+
+// hangUp makes the fake drop every request unanswered, as an unreachable
+// instance would. It keeps the port: a closed server's port can be taken by a
+// parallel test's server, which would then answer (#8538).
+func (f *fakeForgejoInstance) hangUp() { f.down.Store(true) }
 
 func (f *fakeForgejoInstance) received() []url.Values {
 	f.mu.Lock()
@@ -118,7 +124,12 @@ func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
 	})
-	f.server = httptest.NewServer(mux)
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f.down.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		mux.ServeHTTP(w, r)
+	}))
 	t.Cleanup(f.server.Close)
 
 	return f

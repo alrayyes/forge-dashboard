@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -176,6 +177,7 @@ type fakeForgejo struct {
 	// noUserID makes /user answer with a login and no id.
 	noUserID bool
 	hits     int
+	down     atomic.Bool
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
@@ -201,6 +203,9 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 	mux.HandleFunc("/login/oauth/access_token", f.token)
 	mux.HandleFunc("/api/v1/user", f.user)
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f.down.Load() {
+			panic(http.ErrAbortHandler)
+		}
 		f.mu.Lock()
 		f.hits++
 		f.mu.Unlock()
@@ -210,6 +215,11 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 
 	return f
 }
+
+// hangUp makes the fake drop every request unanswered, as an unreachable
+// instance would. It keeps the port: a closed server's port can be taken by a
+// parallel test's server, which would then answer (#8538).
+func (f *fakeForgejo) hangUp() { f.down.Store(true) }
 
 func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()

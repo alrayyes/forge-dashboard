@@ -27,8 +27,8 @@ func TestUnreadableReply_AQuietReadWarnsOnce(t *testing.T) {
 		_, _ = io.WriteString(w, "<html>")
 	}))
 	t.Cleanup(cutOff.Close)
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
+	// Nothing serves port 1, and no test server can be given it (#8538).
+	const gone = "http://127.0.0.1:1"
 	repo := dashboard.RepoRef{Owner: "o", Name: "r", FullName: "o/r", DefaultBranch: "main"}
 
 	for name, tc := range map[string]struct {
@@ -80,7 +80,7 @@ func TestUnreadableReply_AQuietReadWarnsOnce(t *testing.T) {
 				assert.Contains(t, lines[0], field)
 			}
 
-			for _, url := range []string{cutOff.URL, gone.URL} {
+			for _, url := range []string{cutOff.URL, gone} {
 				without, none := read(url)
 				assert.Empty(t, none)
 				assert.Equal(t, without, got)

@@ -92,11 +92,9 @@ func TestUnreadableReply_ACutOffReplyOrNoneIsNotWarnedAbout(t *testing.T) {
 		_, _ = io.WriteString(w, `{"a":`)
 	}))
 	t.Cleanup(cutOff.Close)
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
 	logs := swapLogger(t)
 
-	for _, url := range []string{cutOff.URL, gone.URL} {
+	for _, url := range []string{cutOff.URL, unreachableURL} {
 		require.Error(t, github.NewClient("token", url).ClosePullRequest(t.Context(), "o", "r", 1))
 		github.NewClient("token", url).Fetch(t.Context())
 	}

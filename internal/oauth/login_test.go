@@ -18,7 +18,7 @@ func TestForgejo_FinishLogin_InstanceNotAnswering_IsUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	u, err := url.Parse(raw)
 	require.NoError(t, err)
-	forge.server.Close()
+	forge.hangUp()
 
 	_, err = f.FinishLogin(t.Context(), u.Query().Get("state"), browser, goodCode)
 

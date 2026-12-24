@@ -80,9 +80,7 @@ func TestAppManifests_OtherFailuresAreUnreachableAndNameNoCode(t *testing.T) {
 	_, err := github.NewAppManifests(srv.URL).Convert(t.Context(), "SECRET-CODE")
 	require.ErrorIs(t, err, github.ErrManifestUnreachable)
 
-	srv.Close()
-
-	_, err = github.NewAppManifests(srv.URL).Convert(t.Context(), "SECRET-CODE")
+	_, err = github.NewAppManifests(unreachableURL).Convert(t.Context(), "SECRET-CODE")
 	require.ErrorIs(t, err, github.ErrManifestUnreachable)
 	assert.NotContains(t, err.Error(), "SECRET-CODE")
 
