@@ -132,9 +132,9 @@ export function autoUpdateHasRoom(bar: {
 // run) has no Auto-merge in the left slot, so Auto-update takes it and Merge
 // keeps the right-hand one (#7714). Where Auto-merge is there too, three
 // controls do not fit the 216px column, and Auto-update stays in the dialog.
-// The same goes for a row with open review threads: at 768px its "N open"
-// pill, the switch and Merge are 30px more than the 232px cell, so the row
-// would grow. The chip keeps saying the choice there.
+// The same goes for a row with open review threads, whose marker keeps saying
+// the choice. That was for room, while the "N open" pill sat in this cell; it
+// is in the title cell now (#8473) and the rule has not been revisited.
 export function autoUpdateBesideMerge(bar: {
   autoMerge: unknown;
   /** The row's Merge, when it is the live solid button. */

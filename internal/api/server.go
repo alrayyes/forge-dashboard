@@ -74,8 +74,9 @@ type Deps struct {
 
 	SettingsStore *settings.Store
 
-	// ForgejoOAuth links a Forgejo account with OAuth (#3951). Nil, or one with
-	// no client id and secret, leaves the connection routes answering 400.
+	// ForgejoOAuth links a Forgejo account with OAuth (#3951). It has no
+	// client of its own: the owner names one. Nil leaves the connection routes
+	// answering 400.
 	ForgejoOAuth *oauth.Forgejo
 
 	// GitHubOAuth links a GitHub account through the GitHub App's user flow
@@ -386,6 +387,9 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/access-changes", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAccessChanges(deps))))
 	mux.Handle("POST /api/v1/access-changes/{id}/dismiss", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, false))))
 	mux.Handle("POST /api/v1/access-changes/{id}/restore", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, true))))
+	// A session only, as the lists these items come from are.
+	mux.Handle("POST /api/v1/needs-you/hide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouHide(deps))))
+	mux.Handle("POST /api/v1/needs-you/unhide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouUnhide(deps))))
 	// A session only: which versions were published is read where the page
 	// shows a row, and the webhook is the only source.
 	mux.Handle("GET /api/v1/packages", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePackages(deps))))
@@ -449,8 +453,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStateGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStatePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/auth/credentials", auth.RequireAuth(deps.AuthStore)(handleCredentialsGet(deps.AuthStore)))
-	mux.Handle("POST /api/v1/auth/credentials/begin", auth.RequirePasskeySession(deps.AuthStore)(handleCredentialsAddBegin(deps.AuthService)))
-	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequirePasskeySession(deps.AuthStore)(deps.authStep(stepPasskeyAdd, fixedProvider(providerPasskey), recordSuccess, handleCredentialsAddFinish(deps))))
+	mux.Handle("POST /api/v1/auth/credentials/begin", auth.RequirePasskeySessionToAdd(deps.AuthStore)(handleCredentialsAddBegin(deps.AuthService)))
+	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequirePasskeySessionToAdd(deps.AuthStore)(deps.authStep(stepPasskeyAdd, fixedProvider(providerPasskey), recordSuccess, handleCredentialsAddFinish(deps))))
 	mux.Handle("PATCH /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(handleCredentialsRename(deps.AuthStore)))
 	mux.Handle("DELETE /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepPasskeyRemove, fixedProvider(providerPasskey), recordSuccess, handleCredentialsDelete(deps.AuthStore))))
 	mux.Handle("GET /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(handleTokensGet(deps.AuthStore)))

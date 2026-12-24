@@ -34,6 +34,7 @@ var choiceTables = []string{
 	"rebase_bots_off_repos",
 	"pull_request_auto_update",
 	"hidden_pull_requests",
+	"hidden_needs_you",
 	"webhook_deliveries",
 }
 

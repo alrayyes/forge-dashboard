@@ -3,6 +3,7 @@
 Dependabot
 Codecov
 GitHub
+Codeberg
 Forgejo
 Gitea
 Sigstore

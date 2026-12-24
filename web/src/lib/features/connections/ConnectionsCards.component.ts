@@ -19,7 +19,6 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUrl: '',
 } as unknown as Schema<'SettingsResponse'>;
@@ -202,7 +201,6 @@ const connected = {
   ...settings,
   githubOAuthConnected: true,
   githubLogin: 'octo-demo',
-  forgejoOAuthConfigured: true,
   forgejoOAuthConnected: true,
   forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
@@ -318,7 +316,7 @@ test('Forgejo: tells the page when a sign-in form holds something typed', async 
   const onpending = vi.fn();
   await render(ConnectionsCards, {
     ...base,
-    savedSettings: { ...settings, forgejoOAuthConfigured: true },
+    savedSettings: settings,
     setupFacts,
     onpending,
   });

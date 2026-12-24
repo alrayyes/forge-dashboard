@@ -22,7 +22,6 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoLogin: 'octo-demo',
   forgejoUrl: '',
@@ -334,28 +333,26 @@ test('Forgejo: the server refusal is shown and the button works again', async ()
     .toBeEnabled();
 });
 
-test('Forgejo: with a server client the Client ID is optional and left out when empty', async () => {
+test('Forgejo: the saved address is there, with a Client ID to fill in and how to get one', async () => {
   const sent = answer({});
-  const screen = await forgejo({
-    forgejoOAuthConfigured: true,
-    forgejoUrl: 'https://git.example.com',
-  });
+  const screen = await forgejo({ forgejoUrl: 'https://git.example.com' });
 
-  // The saved address is there already.
   await expect
     .element(screen.getByLabelText('Instance address'))
     .toHaveValue('https://git.example.com');
   await expect
-    .element(screen.getByLabelText('Client ID (optional)'))
+    .element(screen.getByRole('button', { name: 'Copy redirect URI' }))
     .toBeVisible();
-  await expect
-    .element(screen.getByText('Redirect URI:'))
-    .not.toBeInTheDocument();
+  await screen.getByLabelText('Client ID', { exact: true }).fill('demo-client');
   await screen.getByRole('button', { name: 'Connect Forgejo' }).click();
 
   await expect.poll(() => sent.length).toBe(1);
   expect(sent).toEqual([
-    { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
+    {
+      instanceUrl: 'https://git.example.com',
+      clientId: 'demo-client',
+      returnTo: 'settings',
+    },
   ]);
 });
 

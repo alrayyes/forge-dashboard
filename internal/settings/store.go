@@ -161,7 +161,7 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + publishedPackagesSchema + pushSchema
+	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + pushSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}

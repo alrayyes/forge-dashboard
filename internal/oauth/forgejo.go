@@ -78,8 +78,7 @@ type Link struct {
 	AccountID int64
 	// AvatarURL is where the account's picture is.
 	AvatarURL string
-	// ClientID is the public client the sign-in used, empty for the server's
-	// own.
+	// ClientID is the public client the sign-in used.
 	ClientID string
 	Token    *oauth2.Token
 }
@@ -105,8 +104,7 @@ type Forgejo struct {
 	cfg   oauth2.Config
 	flow  *Flow
 	store TokenStore
-	// clients holds a public client's id. Nil when only a server-configured
-	// client is in use.
+	// clients holds the public client's id.
 	clients ClientStore
 	// renewals is set once, before use. Nil records nothing.
 	renewals RenewalRecorder
@@ -134,17 +132,17 @@ type Forgejo struct {
 	onSignInWait func()
 }
 
-// NewForgejo builds the connection for an OAuth client registered on the
-// owner's Forgejo with redirectURL as its redirect URI. ctx is the process's
-// own context. A blank client id or secret makes Configured false.
-func NewForgejo(ctx context.Context, clientID, clientSecret, redirectURL string, store TokenStore) *Forgejo {
-	cfg := oauth2.Config{ClientID: clientID, ClientSecret: clientSecret, RedirectURL: redirectURL}
+// NewForgejo builds the connection for the public OAuth clients owners
+// register on their Forgejo with redirectURL as the redirect URI. ctx is the
+// process's own context.
+func NewForgejo(ctx context.Context, redirectURL string, store TokenStore) *Forgejo {
+	cfg := oauth2.Config{RedirectURL: redirectURL}
 
 	return &Forgejo{ctx: ctx, cfg: cfg, flow: NewFlow(cfg, attemptTTL, time.Now), store: store, now: time.Now}
 }
 
-// UseClientStore turns on public clients: the owner names a Client ID on the
-// setup page and it is kept here, with no secret, for refreshes.
+// UseClientStore sets where the Client ID the owner names is kept, with no
+// secret, for refreshes.
 func (f *Forgejo) UseClientStore(c ClientStore) {
 	f.clients = c
 }
@@ -157,12 +155,6 @@ func (f *Forgejo) BeginPublic(instance, clientID string, to ReturnTo) string {
 	return f.flow.BeginAs(endpoint(instance), instance, clientID, ForgejoScopes(), to)
 }
 
-// Configured reports whether this server has an OAuth client to sign in with.
-// It is safe on a nil *Forgejo.
-func (f *Forgejo) Configured() bool {
-	return f != nil && f.cfg.ClientID != "" && f.cfg.ClientSecret != ""
-}
-
 // endpoint is Forgejo's own OAuth routes on instance. Credentials go in the
 // form body: an authorization code is single use, so a first attempt in the
 // wrong style that the instance answers with a failure would burn it.
@@ -172,13 +164,6 @@ func endpoint(instance string) oauth2.Endpoint {
 		TokenURL:  instance + "/login/oauth/access_token",
 		AuthStyle: oauth2.AuthStyleInParams,
 	}
-}
-
-// Begin starts a sign-in against instance and returns the consent page URL.
-func (f *Forgejo) Begin(instance string, to ReturnTo) string {
-	instance = strings.TrimSuffix(instance, "/")
-
-	return f.flow.BeginWith(endpoint(instance), instance, to)
 }
 
 // FinishWith completes the sign-in the browser returns from. It checks the state
@@ -239,8 +224,7 @@ func (f *Forgejo) storedClientID(ctx context.Context) (string, error) {
 }
 
 // LinkedClientID is the public client id of the account linked on instance. It
-// is empty when nothing is linked, the link is on another address, or it uses
-// the server's own client.
+// is empty when nothing is linked or the link is on another address.
 func (f *Forgejo) LinkedClientID(ctx context.Context, instance string) (string, error) {
 	if f == nil {
 		return "", nil
@@ -595,8 +579,8 @@ func readAccount(ctx context.Context, instance, accessToken string) (Account, er
 	return Account{ID: body.ID, Login: body.Login, AvatarURL: body.AvatarURL}, nil
 }
 
-// refreshConfig is the client config a refresh for instance runs under. A
-// public client refreshes under its own id, with no secret.
+// refreshConfig is the client config a refresh for instance runs under: the
+// public client's own id, with no secret.
 func (f *Forgejo) refreshConfig(ctx context.Context, instance string) oauth2.Config {
 	cfg := f.cfg
 	cfg.Endpoint = endpoint(instance)
@@ -606,12 +590,11 @@ func (f *Forgejo) refreshConfig(ctx context.Context, instance string) oauth2.Con
 
 		switch {
 		case err != nil:
-			// Falling back to the server's client is the only way to try at all,
-			// but a refresh under the wrong client will fail: say why.
-			slog.Warn("oauth: could not read the stored client id, refreshing as the server's client",
+			// A refresh with no client id will fail: say why.
+			slog.Warn("oauth: could not read the stored client id, refreshing without one",
 				"error", logmask.Text(err.Error()))
 		case id != "":
-			cfg.ClientID, cfg.ClientSecret = id, ""
+			cfg.ClientID = id
 		}
 	}
 

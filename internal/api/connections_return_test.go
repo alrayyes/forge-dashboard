@@ -56,10 +56,10 @@ func forgejoSignInFlow(t *testing.T) signInFlow {
 		stored: c.storedRows,
 		body: func(returnTo string) string {
 			if returnTo == "" {
-				return `{"instanceUrl":"` + c.forge.server.URL + `"}`
+				return `{"instanceUrl":"` + c.forge.server.URL + `","clientId":"client-id"}`
 			}
 
-			return `{"instanceUrl":"` + c.forge.server.URL + `","returnTo":` + returnTo + `}`
+			return `{"instanceUrl":"` + c.forge.server.URL + `","clientId":"client-id","returnTo":` + returnTo + `}`
 		},
 	}
 }
@@ -284,7 +284,7 @@ func TestSignIn_UnreadableSettingsUseTheAttemptUp(t *testing.T) {
 	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	status, out := startWith(t, c.srv.URL+"/api/v1/connections/forgejo",
-		`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
+		`{"instanceUrl":"`+c.forge.server.URL+`","clientId":"client-id","returnTo":"settings"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status, "%v", out)
 	query := "code=good-code&state=" + consent(t, c.forge, out)
 	exec(t, c, `UPDATE settings SET hide_dependency_dashboard = 'not-encrypted'`)

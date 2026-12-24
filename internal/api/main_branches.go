@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -22,11 +23,59 @@ type mainBranchesResponse struct {
 // mainBranchRows is snap's default branches without the repos the user ignored
 // for pull requests, so Branches, and the nav badge the page counts from it,
 // follow the same ignore list as the pull requests page (#1337). A repo ignored
-// only for issues stays.
+// only for issues stays. Failed deployments say whether they are hidden.
 func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch) []dashboard.MainBranch {
-	return slices.DeleteFunc(slices.Clone(rows), func(r dashboard.MainBranch) bool {
+	out := slices.DeleteFunc(slices.Clone(rows), func(r dashboard.MainBranch) bool {
 		return b.ignored[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)].PRs
 	})
+	for i := range out {
+		// The snapshot keeps its own deployments as they are.
+		out[i].Deployments = slices.Clone(out[i].Deployments)
+		for j := range out[i].Deployments {
+			d := &out[i].Deployments[j]
+			if d.State != dashboard.DeploymentFailed {
+				continue
+			}
+			d.HideID = deploymentHideID(*d)
+			b.needsYouHides.mark(&d.Hiding, settings.HiddenFailedDeployment, out[i].Forge, out[i].FullName)
+		}
+	}
+
+	return out
+}
+
+// deploymentHideID names one failure of one environment: the environment and
+// when it failed, or where the forge gave no time, what was deployed.
+func deploymentHideID(d dashboard.MainBranchDeployment) string {
+	switch {
+	case d.At != nil:
+		return d.Environment + "@" + d.At.UTC().Format(time.RFC3339)
+	case d.SHA != "":
+		return d.Environment + "@" + d.SHA
+	default:
+		return d.Environment + "@" + d.URL
+	}
+}
+
+// forgetResolvedDeployments drops the hides of failures a row no longer lists.
+// A row carried over from an earlier read, or with no deployments read, says
+// nothing about them.
+func forgetResolvedDeployments(ctx context.Context, deps Deps, rows []dashboard.MainBranch) {
+	open := openItems{}
+	for _, r := range rows {
+		if len(r.Deployments) == 0 || r.StaleSince != nil {
+			continue
+		}
+		open[hideRepo{r.Forge, r.FullName}] = nil
+		for _, d := range r.Deployments {
+			if d.HideID != "" {
+				open.add(r.Forge, r.FullName, d.HideID)
+			}
+		}
+	}
+	if _, err := hidesFor(ctx, deps, settings.HiddenFailedDeployment, open); err != nil {
+		slog.WarnContext(ctx, "forgetting resolved hidden deployments failed", "error", err)
+	}
 }
 
 // buildMainBranchesResponse leaves the rows in the order the snapshot holds
@@ -89,6 +138,7 @@ func withoutRunFacts(page mainBranchesResponse) mainBranchesResponse {
 // two can't drift.
 func resolveMainBranchesFor(ctx context.Context, deps Deps) mainBranchesResponse {
 	snap, rows := followedSnapshot(ctx, deps)
+	forgetResolvedDeployments(ctx, deps, rows)
 
 	return buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, rows, snap.Repos)
 }

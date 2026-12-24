@@ -185,7 +185,7 @@ const CELLS = {
   author: '.author',
   activity: '.activity',
   'check pill': '.ci-pill',
-  'comment pill': '.status-flags',
+  'merge chip': '.status-flags',
   action: '.row-action-bar',
 };
 
@@ -215,7 +215,6 @@ function measure(page: Page): Promise<Row[]> {
         '.activity-when',
         '.ci-pill',
         '.wait-chip',
-        '.status-flags .review-pill',
         '.status-flags .merge-pill',
         '.row-action-bar .row-action',
         '.go',
@@ -350,7 +349,8 @@ for (const { list, scheme, width, path, prs } of JOURNEYS) {
         expect(
           rows.filter((r) => name in r.lefts).length,
           name,
-        ).toBeGreaterThan(2);
+          // Only a row with a merge state draws the flags slot (#8473).
+        ).toBeGreaterThan(name === 'merge chip' ? 1 : 2);
       await expect
         .poll(async () => misaligned(await measure(page)))
         .toEqual([]);
@@ -533,12 +533,15 @@ for (const width of [1280]) {
 // two buttons shared one in the action tier.
 // The long check pill's row is 5px taller where the comment pill sits on a
 // line of its own: the pill is 28px drawn, not 23 (#5892).
+// On a phone the comment pill is under the title (#8473), so a row with nothing
+// else there (the 4th) is a 30px line taller, and one whose labels leave it no
+// room (the 6th) is 6px taller.
 const HEIGHTS = {
   1190: [85, 83, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
   861: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
   820: [113, 111, 113, 114, 113, 113, 149, 172.5, 77, 112],
-  390: [233, 218, 233, 233, 233, 257, 233, 280, 168, 299],
+  390: [233, 218, 233, 263, 233, 263, 233, 280, 168, 299],
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {

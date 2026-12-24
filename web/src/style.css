@@ -1647,8 +1647,7 @@ html:has(section.board) {
 
 /* #4502: from 1191px of list width (a 1280px window) a pull request row is
    one centred line. The status area holds three slots: the CI pill, the
-   merge-state and comment pills (a Conflicting pill takes the same slot as the
-   comment pill, and both stack there when a row has both), and the action,
+   merge-state chip, and the action,
    with the labels, the attribute chips and the note under the title. The chips
    and the note are moved into the title cell by
    lib/features/rows/place-notes.ts, and Dashboard.svelte measures the same
@@ -1678,10 +1677,10 @@ html:has(section.board) {
          one track, where the author and the two dates had three. The three
          status tracks hold what the widest row puts in them (#6726): the CI
          capsule (8.75rem and 4px) with a 8px gutter, the wait chip and the
-         comment pill beside the CI pill ("Still waiting" is 173px, so 8.75rem
+         merge-state chip beside the CI pill ("Still waiting" is 173px, so 8.75rem
          for the two tracks to hold it on one line) and the action column's
          floor, 8.5rem, each less its share of the 12px gap, which the status
-         cell narrows to 4px. The comment track is the same with or without a
+         cell narrows to 4px. The middle track is the same with or without a
          chip, so a chip arriving or going moves no title. Each grows only for
          content that does not fit it: the CI track to a long pill, as far as
          the title can keep 200px (#4541, #4795), after which the pill wraps.
@@ -1873,21 +1872,15 @@ html:has(section.board) {
       text-align: left;
     }
     /* The flags slot is 120px, so the pills in it fit it instead of the other
-       way round: a merge-state label wraps to a second line (the row is
-       already as tall as two stacked pills), and the comment pill gives up a
-       little padding. Without this "Conflict not confirmed" ran 30px past the
-       slot under the buttons (#4518). */
+       way round: a merge-state label wraps to a second line. Without this
+       "Conflict not confirmed" ran 30px past the slot under the buttons
+       (#4518). */
     .row:not(.issue-row) .status-flags .merge-pill {
       max-width: 100%;
       min-width: 0;
       white-space: normal;
       border-radius: 14px;
       padding-inline: 8px;
-    }
-    .row:not(.issue-row) .status-flags .review-pill {
-      max-width: 100%;
-      /* 5px and the 1px border: the 6px it took before the outline (#5892). */
-      padding-inline: 5px;
     }
     .row:not(.issue-row) .status-cell > .wait-slot:empty {
       display: none;
@@ -2019,7 +2012,7 @@ html:has(section.board) {
 
 /* #4517: on a list narrower than the one-line row (761px to 1190px, or any
    width at a large root font size) the status cell is a stack: the CI pill, the
-   comment pill, the action and the note each on a line of their own, which is
+   merge-state chip, the action and the note each on a line of their own, which is
    as much as 280px holds. The title, repo and arrow were centred on the
    whole stack, so the CI pill, the first thing in it, sat above them by half
    the stack's height. They start at the top of the row instead, each on a line
@@ -2059,7 +2052,7 @@ html:has(section.board) {
     .row:not(.issue-row) .title-cell {
       align-content: flex-start;
     }
-    /* #4663: with a comment pill and a chip, the CI pill and the pill share
+    /* #4663: with a flags chip and a wait chip, the CI pill and the pill share
        the first line and the chip takes the next, so the cell holds the same
        number of lines as one with a Merge button. */
     .row:not(.issue-row)
@@ -4399,7 +4392,7 @@ footer a.mono:focus-visible {
     flex-wrap: wrap;
   }
   /* The merge-state chip sits beside the CI pill on every card. The pills'
-     box takes what the line has left and wraps the comment pill inside it, so
+     box takes what the line has left and wraps inside itself, so
      the chip starts in one place and whatever follows the box stays under it
      (#7108). A chip too wide for what is left starts the next line. */
   .row:not(.issue-row) .status-cell > .status-flags {
@@ -4419,14 +4412,13 @@ footer a.mono:focus-visible {
     min-width: min-content;
   }
   /* The chip is shorter than the CI pill's 44px line, and sat flush with its
-     top. The margin keeps it on that line's middle, also where the comment
-     pill wraps under it (#7302). */
+     top. The margin keeps it on that line's middle (#7302). */
   .row:not(.issue-row) .status-cell > .status-flags > .merge-pill,
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
   }
   /* The Behind chip with its Update button is the 44px line itself (#7280):
-     no margin, and the comment pill beside it keeps its middle. */
+     no margin. */
   .row:not(.issue-row) .status-cell > .status-flags > .behind-widget {
     margin-block: 0;
   }
@@ -4497,8 +4489,8 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell-armed:has(> .status-flags) > .state-group {
     flex: 0 0 auto !important;
   }
-  /* One line of pills: the CI pill, then the merge-state and comment pills
-     (#4502). The attribute chips are in the title cell, under the labels. */
+  /* One line of pills: the CI pill, then the merge-state chip (#4502). The
+     attribute chips and the comment count are in the title cell. */
   /* A row with no attribute to show still builds the cluster. Empty, it is a
      zero-height flex item that takes a whole wrapped line and the gap above
      it (#3834). Phone only: on desktop the empty box is part of the layout. */

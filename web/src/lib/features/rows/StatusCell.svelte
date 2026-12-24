@@ -2,7 +2,7 @@
 @component
 A pull request row's status cell: the CI pill and its counts, the attribute chip cluster, the
 link that approves a held run, the merge-state chip (a stopped
-auto-merge's Stopped among them) and comment pill, the status block, the wait chip's slot, the action bar and
+auto-merge's Stopped among them), the status block, the wait chip's slot, the action bar and
 the cue for a locked Close, and the queue button. Merge, Close, the Renovate and
 Dependabot controls and Update branch are drawn here, in the bar or the status
 block's fix slot;
@@ -27,7 +27,6 @@ values.
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
-  import ReviewPill from "./ReviewPill.svelte";
   import AutoMergeButton from "./AutoMergeButton.svelte";
   import AutoUpdateButton from "./AutoUpdateButton.svelte";
   import CloseButton from "./CloseButton.svelte";
@@ -45,7 +44,6 @@ values.
   import UpdateBranchButton from "#lib/ui/UpdateBranchButton.svelte";
   import type { UpdateBranchOffer } from "#lib/offers.js";
   import { parseRunAwaitingApproval } from "#lib/pr-fold.js";
-  import { commentCount } from "./review-pill-tip.js";
 
   interface Props {
     item: {
@@ -101,8 +99,6 @@ values.
     queue: QueueOffer | null;
     ci: ComponentProps<typeof CiPill>;
     merge: MergeFacts;
-    /** The comment pill; none is drawn without a comment. */
-    review: ComponentProps<typeof ReviewPill>;
   }
 
   let {
@@ -127,7 +123,6 @@ values.
     queue,
     ci,
     merge,
-    review,
   }: Props = $props();
 
   const mergeState = $derived(mergeParts(merge));
@@ -161,7 +156,6 @@ values.
   const openLink = $derived(
     openShown ? { ...openLinkCopy(item.forge), href: item.url } : null,
   );
-  const commented = $derived(commentCount(review.item) > 0);
 
   // A link out to the checks page, where GitHub's own button approves the
   // held runs (#1280). Nothing here approves anything.
@@ -194,9 +188,9 @@ values.
       target="_blank"
       rel="noopener noreferrer"
       aria-label={approve.ariaLabel}
-    >{approve.text}</a>{/if}{#if mergeState || commented}<div class="status-flags">{#if mergeState}<MergeState
+    >{approve.text}</a>{/if}{#if mergeState}<div class="status-flags"><MergeState
           merge={mergeState}
-        />{/if}{#if commented}<ReviewPill {...review} />{/if}</div>{/if}{#if status}<div
+        /></div>{/if}{#if status}<div
       class={`status-area${status.stacked ? " status-area-stacked" : ""}`}
       data-claim={status.earlier ? "carried_over" : undefined}
       title={status.earlier ?? undefined}
@@ -269,7 +263,7 @@ values.
       min-width: 44px;
     }
   }
-  /* The merge-state and comment pills share one slot after the CI pill. */
+  /* The merge-state chip's slot, after the CI pill. */
   :global(.status-flags):where(*) {
     display: flex;
     flex-direction: column;

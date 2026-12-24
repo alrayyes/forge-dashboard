@@ -35,6 +35,7 @@ type contextKey int
 const (
 	userContextKey contextKey = iota
 	accessLogUsernameKey
+	firstPasskeyKey
 )
 
 // UserFromContext returns the authenticated user a RequireAuth-wrapped
@@ -143,6 +144,56 @@ func RequireSession(store *Store) func(http.Handler) http.Handler {
 // forge session can neither make itself permanent nor cut the owner off. A
 // personal API token and a passkey session pass as under RequireAuth.
 func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
+	return guardForgeSession(store, func(w http.ResponseWriter, _ *http.Request, _ http.Handler) {
+		WritePasskeyRequired(w)
+	})
+}
+
+// RequirePasskeySessionToAdd guards the ceremony that adds a passkey. It is
+// RequirePasskeySession with one exception: while no passkey is registered a
+// forge session gets through, since the owner could otherwise never have one
+// again. The request is marked (OnlyFirstPasskey) so that what is saved is
+// only ever that first one.
+func RequirePasskeySessionToAdd(store *Store) func(http.Handler) http.Handler {
+	return guardForgeSession(store, func(w http.ResponseWriter, r *http.Request, next http.Handler) {
+		registered, err := store.HasPasskey(r.Context())
+		if err != nil {
+			logAuthFailure(w, r, "passkey lookup failed", err)
+			http.Error(w, "internal error", http.StatusInternalServerError)
+
+			return
+		}
+		if registered {
+			WritePasskeyRequired(w)
+
+			return
+		}
+
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), firstPasskeyKey, true)))
+	})
+}
+
+// OnlyFirstPasskey reports whether this request may save a passkey only while
+// none is registered (see RequirePasskeySessionToAdd).
+func OnlyFirstPasskey(ctx context.Context) bool {
+	only, _ := ctx.Value(firstPasskeyKey).(bool)
+
+	return only
+}
+
+// WritePasskeyRequired answers 403 with the code passkey_required.
+func WritePasskeyRequired(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusForbidden)
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"error": "sign in with a passkey to do this",
+		"code":  "passkey_required",
+	})
+}
+
+// guardForgeSession is RequireAuth with forge handling the requests of a
+// session that began with a forge account.
+func guardForgeSession(store *Store, forge func(http.ResponseWriter, *http.Request, http.Handler)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		// RequireAuth runs first, so an expired or unknown session is a plain
 		// 401 and only a live forge session reaches the kind check.
@@ -157,12 +208,7 @@ func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
 				}
 
 				if kind == SessionForge {
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusForbidden)
-					_ = json.NewEncoder(w).Encode(map[string]string{
-						"error": "sign in with a passkey to do this",
-						"code":  "passkey_required",
-					})
+					forge(w, r, next)
 
 					return
 				}

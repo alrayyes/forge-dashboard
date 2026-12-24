@@ -107,7 +107,9 @@ func TestAccessChanges_DismissedStaysGoneAfterARedeliveryAndUndoBringsItBack(t *
 	status, _, _ := accessCall(t, http.MethodPost, srvURL+"/api/v1/access-changes/"+id+"/dismiss", cookie, "")
 	require.Equal(t, http.StatusNoContent, status)
 	deliver("member", body)
-	assert.Empty(t, listAccess(t, srvURL, cookie).Changes)
+	dismissed := listAccess(t, srvURL, cookie).Changes
+	require.Len(t, dismissed, 1)
+	assert.True(t, dismissed[0].Hidden)
 
 	status, _, _ = accessCall(t, http.MethodPost, srvURL+"/api/v1/access-changes/"+id+"/restore", cookie, "")
 	require.Equal(t, http.StatusNoContent, status)

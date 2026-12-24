@@ -10,8 +10,8 @@ Neither registering nor signing in asks for a username. The sign-in button
 starts the passkey prompt straight away, and the browser offers the passkey it
 has saved for the site.
 
-Registration closes for good once a passkey exists. The registration button
-shows only on an instance with no users, and the server refuses a second
+Registration closes once you have registered, and stays closed. The registration
+button shows only on an instance with no owner, and the server refuses a second
 registration even if you call it by hand. Add more passkeys from Settings while
 signed in.
 
@@ -45,7 +45,7 @@ forge-dashboard reset-passkeys
 ```
 
 It clears your passkeys and reopens registration. Settings and the webhook
-token stay.
+token stay. Run it with `--yes` to go ahead.
 
 ## Pages you were on
 

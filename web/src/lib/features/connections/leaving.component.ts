@@ -14,7 +14,6 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoLogin: 'octo-demo',
   forgejoUrl: '',

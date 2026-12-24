@@ -108,7 +108,7 @@ func (l *leakedSecrets) read(deps Deps) {
 	changed := false
 	for {
 		revision := deps.Service.Get().SecretAlertsRevision
-		alerts, serr := readFollowedSecretAlerts(ctx, deps)
+		alerts, _, serr := readFollowedSecretAlerts(ctx, deps)
 
 		moved := l.record(revision, len(alerts), serr == nil && ctx.Err() == nil)
 		changed = changed || moved

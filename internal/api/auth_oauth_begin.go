@@ -76,14 +76,14 @@ func handleAuthOAuthBegin(deps Deps) http.HandlerFunc {
 // offeredToVisitor is whether forge may be offered to someone with no session:
 // there is an owner, and the forge is linked and opted in.
 func offeredToVisitor(r *http.Request, deps Deps, forge string) (string, bool) {
-	registered, err := deps.AuthService.HasAnyRegisteredUser(r.Context())
+	owned, err := deps.AuthService.HasOwner(r.Context())
 	if err != nil {
 		slog.Warn("forge sign-in: reading whether an owner exists failed", "err", err)
 
 		return "", false
 	}
 
-	if !registered {
+	if !owned {
 		return "", false
 	}
 

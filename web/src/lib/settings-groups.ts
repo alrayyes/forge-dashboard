@@ -29,7 +29,7 @@ export const SETTINGS_GROUPS: {
   {
     id: 'behaviour',
     label: 'Behaviour',
-    caption: () => 'Pull requests, issues, auto-merge',
+    caption: () => 'Pull requests, issues',
   },
   {
     id: 'integrations',
@@ -67,10 +67,9 @@ export function groupFromHash(hash: string): {
   }
   const direct = SETTINGS_GROUPS.find((g) => g.id === id);
   if (direct) return { group: direct.id };
-  // One auto-merge card per forge that holds the merge: `<forge>-auto-merge`.
-  const group = /^[\w-]+-auto-merge$/.test(id)
-    ? 'behaviour'
-    : ANCHOR_GROUPS[id];
+  // The removed per-forge cards, `<forge>-auto-merge`, sat in Behaviour.
+  if (/^[\w-]+-auto-merge$/.test(id)) return { group: 'behaviour' };
+  const group = ANCHOR_GROUPS[id];
   if (group) return { group, anchor: id };
   return { group: DEFAULT_GROUP };
 }

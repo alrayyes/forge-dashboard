@@ -410,6 +410,12 @@ func run() error {
 		return err
 	}
 
+	warnIgnoredForgejoOAuthEnv(os.Getenv)
+
+	if err := dropServerClientForgejoLink(ctx, settingsStore); err != nil {
+		return err
+	}
+
 	closedIssues := &dashboard.ClosedIssues{}
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetClosedIssues(closedIssues, closedIssuesPollInterval)
@@ -474,10 +480,7 @@ func run() error {
 			os.Getenv("IMAGE_CACHE_DIR"), os.Getenv("IMAGE_CACHE_MAX_MB"), os.Getenv("IMAGE_CACHE_TTL"), databasePath())),
 	}
 	// Forgejo links with a public client the owner names on the setup page.
-	// A server-wide client from the environment still works and wins when the
-	// owner names none (see docs/configuration.md).
 	deps.ForgejoOAuth = oauth.NewForgejo(ctx,
-		os.Getenv("FORGEJO_OAUTH_CLIENT_ID"), os.Getenv("FORGEJO_OAUTH_CLIENT_SECRET"),
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/forgejo/callback", settingsStore)
 	deps.ForgejoOAuth.UseClientStore(settingsStore)
 	// The GitHub App's own OAuth client, for linking a GitHub account. Without

@@ -144,7 +144,6 @@ async function measure(page: Page): Promise<Measure[]> {
       const centres: Record<string, number> = {};
       for (const s of [
         '.ci-pill',
-        '.review-pill',
         '.activity',
         '.wait-chip',
         '.merge-pill',
@@ -169,51 +168,35 @@ for (const width of [1280, 390]) {
       await open(page, width);
     });
 
-    test('the pills and the action area share one vertical centre', async ({
-      page,
-    }) => {
-      // A phone card stacks the action under a divider and keeps its own
-      // tiers, so only its pills share a line.
-      const phone = width < 600;
-      // On the one-line layout a chip beside pills has a line of its own,
-      // because every row shares the columns (#5006). The author and dates
-      // then centre on both lines.
-      await expect
-        .poll(async () =>
-          (await measure(page)).flatMap((m) => {
-            const pill = m.centres['.ci-pill'];
-            const chip = m.centres['.wait-chip'] ?? m.centres['.merge-pill'];
-            const stacked = chip - pill > TOLERANCE;
-            // The Behind chip over the review pill: the CI pill centres on
-            // the pair, so neither is on its line.
-            const pair =
-              Math.abs(
-                (m.centres['.merge-pill'] ?? NaN) -
-                  (m.centres['.review-pill'] ?? NaN),
-              ) > TOLERANCE;
-            // A phone's Behind capsule, wider now that it carries Update
-            // (#7280), drops to a line with the review pill: the CI pill
-            // keeps the line above.
-            const withChip =
-              phone &&
-              stacked &&
-              Math.abs((m.centres['.review-pill'] ?? NaN) - chip) <= TOLERANCE;
-            const beside = ['.review-pill', '.row-action-bar'];
-            return Object.entries(m.centres)
-              .filter(([n]) => !stacked || beside.includes(n))
-              .filter(
-                ([n]) => !pair || !['.merge-pill', '.review-pill'].includes(n),
-              )
-              .filter(([n]) => !withChip || n !== '.review-pill')
-              .filter(([n]) => !phone || ['.review-pill'].includes(n))
-              .filter(
-                ([n, c]) => n !== '.ci-pill' && Math.abs(c - pill) > TOLERANCE,
-              )
-              .map(([n, c]) => `${m.title}: ${n} ${c} vs status pill ${pill}`);
-          }),
-        )
-        .toEqual([]);
-    });
+    // A phone card stacks the action under a divider and keeps its own
+    // tiers, so this is a wide row's.
+    if (width >= 600) {
+      test('the pills and the action area share one vertical centre', async ({
+        page,
+      }) => {
+        // On the one-line layout a chip beside pills has a line of its own,
+        // because every row shares the columns (#5006). The author and dates
+        // then centre on both lines.
+        await expect
+          .poll(async () =>
+            (await measure(page)).flatMap((m) => {
+              const pill = m.centres['.ci-pill'];
+              const chip = m.centres['.wait-chip'] ?? m.centres['.merge-pill'];
+              const stacked = chip - pill > TOLERANCE;
+              return Object.entries(m.centres)
+                .filter(([n]) => !stacked || n === '.row-action-bar button')
+                .filter(
+                  ([n, c]) =>
+                    n !== '.ci-pill' && Math.abs(c - pill) > TOLERANCE,
+                )
+                .map(
+                  ([n, c]) => `${m.title}: ${n} ${c} vs status pill ${pill}`,
+                );
+            }),
+          )
+          .toEqual([]);
+      });
+    }
 
     // A phone card has its own tiers.
 
@@ -494,8 +477,7 @@ for (const width of [1000, 1280, 1503]) {
         // A row with a reason line (under the title, or in a wrapped cell) is
         // taller by that line.
         // The Behind chip is a line of its own here too, where it can't sit
-        // beside the pills. The comment pill is 28px drawn, 5px taller than
-        // it was, which the Behind line carries (#5892).
+        // beside the pills.
         if (!r.under)
           expect(
             r.height - merge.height,
@@ -1252,7 +1234,14 @@ for (const anchoring of ['without', 'with']) {
       };
     });
     const prs = Array.from({ length: 40 }, (_, i) =>
-      pr(i + 1, { ...CHIPPED, ...COMMENTS }),
+      // The Conflict chip is what leaves the wait chip no room on the CI
+      // pill's line.
+      pr(i + 1, {
+        ...CHIPPED,
+        ...COMMENTS,
+        mergeStatus: 'conflicting',
+        conflictConfirmed: true,
+      }),
     );
     await open(page, 1280, prs.slice(0, 25));
     const push = (pullRequests: unknown[]) =>

@@ -44,6 +44,35 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
 });
 
+// The list can be read before the dashboard has named any forge (#8511).
+test('names and marks the forges a later read teaches', async () => {
+  resetForgeCapabilities();
+  await open();
+  const forge = () => page.getByRole('radiogroup', { name: 'Forge' });
+  await expect
+    .element(forge().getByRole('radio', { name: /^github/ }))
+    .toBeVisible();
+  expect(document.querySelector('.mile-repo .forge-mark')).toBeNull();
+
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+    {
+      forge: 'forgejo',
+      capabilities: { label: 'Forgejo', brandMark: 'forgejo' },
+    },
+  ] as never);
+
+  await expect
+    .element(forge().getByRole('radio', { name: /^GitHub/ }))
+    .toBeVisible();
+  await expect
+    .element(forge().getByRole('radio', { name: /^Forgejo/ }))
+    .toBeVisible();
+  await expect
+    .poll(() => document.querySelectorAll('.mile-repo .forge-mark').length)
+    .toBe(rows().length);
+});
+
 const rows = () => [...document.querySelectorAll('.mile-row')] as HTMLElement[];
 const titles = () =>
   rows().map((r) => r.querySelector('button.milestone-chip')?.textContent);

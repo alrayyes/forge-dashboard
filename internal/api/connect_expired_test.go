@@ -91,7 +91,7 @@ func TestForgeReturn_WithoutASession_ReturnsToWhereTheSignInStarted(t *testing.T
 
 		c := newConnFixture(t, true)
 		state := startedState(t, c.srv.URL+"/api/v1/connections/forgejo",
-			`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
+			`{"instanceUrl":"`+c.forge.server.URL+`","clientId":"client-id","returnTo":"settings"}`, c.cookie)
 
 		back := comeBack(t, c.srv.URL+"/api/v1/connections/forgejo/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
 
