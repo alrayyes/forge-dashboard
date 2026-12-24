@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -22,11 +23,20 @@ type milestoneListSource struct {
 	releaseListSource
 
 	milestoneReads atomic.Int64
+	// release, when set, holds every read until it is closed.
+	release chan struct{}
 }
 
 func (s *milestoneListSource) ReadsMilestones() bool { return true }
 
-func (s *milestoneListSource) ListMilestones(context.Context, string, string) ([]dashboard.RepoMilestone, error) {
+func (s *milestoneListSource) ListMilestones(ctx context.Context, _, _ string) ([]dashboard.RepoMilestone, error) {
+	if s.release != nil {
+		select {
+		case <-s.release:
+		case <-ctx.Done():
+			return nil, fmt.Errorf("held read: %w", ctx.Err())
+		}
+	}
 	s.milestoneReads.Add(1)
 
 	return []dashboard.RepoMilestone{{
@@ -70,13 +80,13 @@ func listMilestonesOver(t *testing.T, srvURL string, cookie *http.Cookie, query 
 	return list
 }
 
+func readingMilestones(d *api.Deps) { d.Service.SetMilestones(d.SettingsStore, time.Hour) }
+
 func milestoneListServer(t *testing.T) (string, *http.Cookie, *milestoneListSource) {
 	t.Helper()
 
 	source := &milestoneListSource{}
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, func(d *api.Deps) {
-		d.Service.SetMilestones(d.SettingsStore, time.Hour)
-	})
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, readingMilestones)
 	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
 	require.Eventually(t, func() bool {

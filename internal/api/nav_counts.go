@@ -55,6 +55,9 @@ type countsByKind struct {
 	// as the key on its Branches link. Zero where the forge has no secret
 	// scanning. It is only a number: the alerts are served to a session alone.
 	LeakedSecrets int `json:"leakedSecrets"`
+	// Milestones is how many milestones are open, left out while there is no
+	// number to give (#8441).
+	Milestones *issueCount `json:"milestones,omitempty"`
 }
 
 // navCounts is countsByKind under the names of the web app's pages, kept while
