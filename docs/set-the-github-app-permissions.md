@@ -41,7 +41,7 @@ lists each permission the App has less of than the board needs, for example
 "Pull requests: needs write access, has read access". It also lists each
 installation that hasn't accepted something. An organization that never
 accepted a change still lacks it while the App's own list is complete. Accept
-it on that installation's page on GitHub. Optional permissions aren't listed.
+it on that installation's page on GitHub. Optional ones are listed apart.
 
 ## Not Found on a repository
 
