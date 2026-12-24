@@ -65,12 +65,15 @@
   import {
     type AdvisoryItem,
     type AdvisoryList,
-    type SeverityFilter,
+    type AlertRow,
+    type ShowFilter,
+    alertRows,
     chipsOf,
     cvssBand,
     epssText,
-    filterBySeverity,
+    filterRows,
     forgeWords,
+    keyOf,
     listNote,
     olderNote,
     sameContent,
@@ -79,7 +82,7 @@
     readAdvisoryList,
     type AdvisoryRead,
     referenceLinks,
-    severityCounts,
+    showCounts,
   } from "#lib/advisories-dialog.js";
 
   let dialog: HTMLDialogElement;
@@ -96,7 +99,7 @@
   let older = $state("");
   // The server holds no list for this row, so the first read is a real wait.
   let cold = $state(true);
-  let filter = $state<SeverityFilter>("all");
+  let filter = $state<ShowFilter>("all");
   let selected = $state<string | null>(null);
   // The vulnerability report whose own page is open, by id.
   let openedReport = $state<string | null>(null);
@@ -112,11 +115,6 @@
   // The row moved while a read was out that must not be dropped.
   let moved = false;
 
-  // What stays the same across reads: the advisory's own id where the server
-  // sends one (its number may then be only a place in the list), else the
-  // alert's number.
-  const keyOf = (i: AdvisoryItem) => i.id ?? String(i.number);
-
   const secrets = $derived(target?.secrets ?? []);
   // A repository with a leaked secret and no advisories to show: the dialog
   // holds only the secrets the page already has, so it reads nothing.
@@ -129,8 +127,11 @@
   const reports = $derived(target?.reports ?? []);
   const codeAlerts = $derived(target?.codeAlerts ?? []);
   const items = $derived(list?.advisories ?? []);
-  const counts = $derived(severityCounts(items));
-  const shown = $derived(filterBySeverity(items, filter));
+  const rows = $derived(alertRows(secrets, reports, codeAlerts, items));
+  const counts = $derived(showCounts(rows));
+  // The last alert of the chosen kind can go while the dialog is open.
+  const active = $derived(counts[filter] > 0 ? filter : "all");
+  const shown = $derived(filterRows(rows, active));
   const current = $derived(
     selected === null
       ? null
@@ -149,8 +150,10 @@
   const forgeUrl = $derived(list?.url ?? target?.advisories?.url ?? "");
   const forgeName = $derived(target ? forgeLabelOf(target.forge) : "");
   const words = $derived(forgeWords(target?.forge ?? ""));
-  const FILTERS: { key: SeverityFilter; label: string }[] = [
+  const FILTERS: { key: ShowFilter; label: string }[] = [
     { key: "all", label: "All open" },
+    { key: "leaked", label: "Leaked secret" },
+    { key: "reported", label: "Reported to you" },
     { key: "critical", label: "Critical" },
     { key: "high", label: "High" },
     { key: "medium", label: "Medium" },
@@ -158,8 +161,6 @@
   ];
   const partialNote =
     "Some packages were left out because they may be private, so this list covers only the rest.";
-  const countOf = (key: SeverityFilter) =>
-    key === "all" ? items.length : counts[key];
 
   export function open(next: AdvisoriesTarget) {
     if (dialog.open) return;
@@ -317,9 +318,12 @@
   // Put a changed list on screen, then scroll so the first row that was in
   // view sits where it did.
   async function swap(next: AdvisoryList) {
-    const rows = [...(body?.querySelectorAll<HTMLElement>(".adv-row") ?? [])];
+    const drawn = [
+      ...(body?.querySelectorAll<HTMLElement>(".adv-list > li > [data-key]") ??
+        []),
+    ];
     const edge = body?.getBoundingClientRect().top ?? 0;
-    const anchor = rows.find((r) => r.getBoundingClientRect().bottom > edge);
+    const anchor = drawn.find((r) => r.getBoundingClientRect().bottom > edge);
     const key = anchor?.dataset.key;
     const offset = anchor ? anchor.getBoundingClientRect().top - edge : 0;
     list = next;
@@ -382,7 +386,7 @@
       ?.focus({ preventScroll: true });
   }
 
-  function pick(key: SeverityFilter) {
+  function pick(key: ShowFilter) {
     filter = key;
   }
 
@@ -470,121 +474,64 @@
   {/if}
 
   <div class="adv-body" bind:this={body} aria-busy={phase === "loading"}>
-    {#if !inDetail && secrets.length > 0}
-      {@render leaked(secrets)}
-    {/if}
-    {#if !inDetail && reports.length > 0}
-      {@render reported(reports)}
-    {/if}
-    {#if !inDetail && codeAlerts.length > 0}
-      {@render scanned(codeAlerts)}
-    {/if}
     {#if reportOpen}
       {@render reportDetail(reportOpen)}
-    {:else if secretsOnly}
-      <!-- Only the secrets above: there is no advisory list to wait on. -->
-    {:else if phase === "loading"}
-      {#if cold}
-        <p class="adv-status" data-testid="advisories-loading" role="status">
-          {updating ? UPDATING_MESSAGE : "Loading advisories\u2026"}
-        </p>
-      {/if}
-    {:else if phase === "error"}
-      <p class="adv-status adv-error" role="alert">{message}</p>
-      {#snippet retryButton()}
-        <button
-          type="button"
-          class="adv-ghost"
-          data-testid="advisories-retry"
-          onclick={() => target && load(target)}
-        >
-          Try again
-        </button>
-      {/snippet}
-      <LoadFailureActions
-        failure={{
-          error: message,
-          forge: forgeName,
-          repository: target?.fullName,
-          branch: target?.branch,
-        }}
-        retry={retryButton}
-      />
-    {:else if list?.state === "unknown"}
-      <p class="adv-status" data-testid="advisories-unknown" role="status">
-        The advisories could not be read. {unreadableText(
-          target?.forge ?? "",
-          list.reason,
-        )}
-      </p>
     {:else if current}
       {@render detail(current)}
-    {:else if items.length === 0}
-      <p class="adv-status" data-testid="advisories-empty" role="status">
-        {words.empty}
-      </p>
-      {#if list?.partial}
-        <p class="adv-status" data-testid="advisories-partial" role="status">
-          {partialNote}
-        </p>
-      {/if}
     {:else}
-      <div class="adv-filters">
-        <FilterGroup label="Severity" id="adv-severity">
-          {#each FILTERS as f (f.key)}
-            {#if f.key === "all" || counts[f.key] > 0}
-              <FilterPill
-                data-testid="advisory-filter-{f.key}"
-                pressed={filter === f.key}
-                count={f.key === "all" ? undefined : countOf(f.key)}
-                onclick={() => pick(f.key)}
-              >
-                {f.label}
-              </FilterPill>
-            {/if}
-          {/each}
-        </FilterGroup>
-        <span class="adv-sorted">Sorted by severity, then age</span>
-      </div>
-      {#if list?.partial}
-        <p class="adv-status" data-testid="advisories-partial" role="status">
-          {partialNote}
+      <!-- What is left to say about the advisory read. The alerts the page
+           already holds are listed whatever it did. -->
+      {#if secretsOnly}
+        <!-- There is no advisory list to wait on. -->
+      {:else if phase === "loading"}
+        {#if cold}
+          <p class="adv-status" data-testid="advisories-loading" role="status">
+            {updating ? UPDATING_MESSAGE : "Loading advisories…"}
+          </p>
+        {/if}
+      {:else if phase === "error"}
+        <p class="adv-status adv-error" role="alert">{message}</p>
+        {#snippet retryButton()}
+          <button
+            type="button"
+            class="adv-ghost"
+            data-testid="advisories-retry"
+            onclick={() => target && load(target)}
+          >
+            Try again
+          </button>
+        {/snippet}
+        <LoadFailureActions
+          failure={{
+            error: message,
+            forge: forgeName,
+            repository: target?.fullName,
+            branch: target?.branch,
+          }}
+          retry={retryButton}
+        />
+      {:else if list?.state === "unknown"}
+        <p class="adv-status" data-testid="advisories-unknown" role="status">
+          The advisories could not be read. {unreadableText(
+            target?.forge ?? "",
+            list.reason,
+          )}
         </p>
+      {:else}
+        {#if items.length === 0}
+          <p class="adv-status" data-testid="advisories-empty" role="status">
+            {words.empty}
+          </p>
+        {/if}
+        {#if list?.partial}
+          <p class="adv-status" data-testid="advisories-partial" role="status">
+            {partialNote}
+          </p>
+        {/if}
       {/if}
-      <ul class="adv-list">
-        {#each shown as item (keyOf(item))}
-          <li>
-            <button
-              type="button"
-              class="adv-row"
-              data-testid="advisory-row"
-              data-number={item.number}
-              data-key={keyOf(item)}
-              onclick={() => show(item)}
-            >
-              {@render sev(item.severity)}
-              <span class="adv-row-main">
-                <span class="adv-row-title">{item.summary}</span>
-                <span class="adv-chips">
-                  {#each chipsOf(item) as chip (chip.kind)}
-                    <span class="adv-chip adv-chip-{chip.kind}">
-                      {chip.text}{chip.detail ? ` · ${chip.detail}` : ""}
-                    </span>
-                    {" "}
-                  {/each}
-                </span>
-                <span class="adv-row-meta">
-                  {#if item.manifestPath}{words.foundIn}
-                    <code>{item.manifestPath}</code>{/if}
-                  {#if item.openedAt}{item.manifestPath
-                      ? " · "
-                      : ""}{`${words.dateWord} ${ago(item.openedAt)}`}{/if}
-                </span>
-              </span>
-            </button>
-          </li>
-        {/each}
-      </ul>
+      {#if rows.length > 0}
+        {@render alerts()}
+      {/if}
     {/if}
   </div>
 
@@ -617,111 +564,148 @@
   </div>
 {/snippet}
 
-<!-- A leaked secret is urgent in words and a key, not by colour alone. The
-     secret itself never reaches the page: the alert has no field for it. -->
-{#snippet leaked(alerts: SecretAlert[])}
-  <ul class="adv-secrets" aria-label="Leaked secrets">
-    {#each alerts as alert (alert.number)}
-      <li class="adv-secret" data-testid="secret-alert-row">
-        <span class="adv-secret-badge">
-          <svg
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            focusable="false"
+{#snippet alerts()}
+  <div class="adv-filters">
+    <FilterGroup label="Show" id="adv-show">
+      {#each FILTERS as f (f.key)}
+        {#if f.key === "all" || counts[f.key] > 0}
+          <FilterPill
+            data-testid="advisory-filter-{f.key}"
+            pressed={active === f.key}
+            count={f.key === "all" ? undefined : counts[f.key]}
+            onclick={() => pick(f.key)}
           >
-            <circle cx="5" cy="8" r="3" />
-            <path d="M8 8h6.5M12 8v3M14.5 8v2" />
-          </svg>
-          Leaked secret
-        </span>
-        <span class="adv-row-main">
-          <span class="adv-row-title">{alert.secretType}</span>
-          <span class="adv-row-meta">
-            {SECRET_WORKS[alert.validity]} Revoke it where it was issued, then close
-            the alert. Found {ago(alert.createdAt)}.
-          </span>
-        </span>
-        {#if httpHref(alert.url)}
-          <a
-            class="adv-ghost"
-            href={alert.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open<span class="sr-only">
-              {" "}the leaked secret {alert.secretType} on {forgeName} (opens in a
-              new tab)
-            </span>
-          </a>
+            {f.label}
+          </FilterPill>
         {/if}
-      </li>
+      {/each}
+    </FilterGroup>
+    <span class="adv-sorted">Most urgent first</span>
+  </div>
+  <ul class="adv-list" aria-label="Alerts">
+    {#each shown as row (`${row.kind} ${row.key}`)}
+      <li>{@render alertRow(row)}</li>
     {/each}
   </ul>
 {/snippet}
 
-<!-- A vulnerability someone reported privately and nobody has answered. The
-     badge says so in words and a shield, not by colour alone. The reporter's
-     description never reaches the page, so only their own summary shows. -->
-{#snippet reported(items: VulnerabilityReport[])}
-  <ul class="adv-secrets" aria-label="Vulnerability reports">
-    {#each items as item (item.id)}
-      <li class="adv-secret" data-testid="report-row">
-        <span class="adv-report-badge">
-          <svg
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M8 1.5 13.5 3.5v4c0 3-2.3 5.5-5.5 7-3.2-1.5-5.5-4-5.5-7v-4z"
-            />
-          </svg>
-          Reported to you
+{#snippet alertRow(row: AlertRow)}
+  {#if row.kind === "secret"}
+    {@render leaked(row.alert, row.key)}
+  {:else if row.kind === "report"}
+    {@render reported(row.report)}
+  {:else if row.kind === "code"}
+    {@render scanned(row.alert, row.key)}
+  {:else}
+    {@render advisory(row.item)}
+  {/if}
+{/snippet}
+
+<!-- A leaked secret is urgent in words and a key, not by colour alone. The
+     secret itself never reaches the page: the alert has no field for it. -->
+{#snippet leaked(alert: SecretAlert, key: string)}
+  <div class="adv-card" data-testid="secret-alert-row" data-key={key}>
+    <span class="adv-secret-badge">
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="5" cy="8" r="3" />
+        <path d="M8 8h6.5M12 8v3M14.5 8v2" />
+      </svg>
+      Leaked secret
+    </span>
+    <span class="adv-card-side">
+      <span class="adv-row-main">
+        <span class="adv-row-title">{alert.secretType}</span>
+        <span class="adv-row-meta">
+          {SECRET_WORKS[alert.validity]} Revoke it where it was issued, then close
+          the alert. Found {ago(alert.createdAt)}.
         </span>
-        <button
-          type="button"
-          class="adv-report-open"
-          data-testid="report-open"
-          data-key={item.id}
-          onclick={() => showReport(item)}
+      </span>
+      {#if httpHref(alert.url)}
+        <a
+          class="adv-ghost"
+          href={alert.url}
+          target="_blank"
+          rel="noopener noreferrer"
         >
-          <span class="adv-row-main">
-            <span class="adv-row-title">{item.title}</span>
-            <span class="adv-row-meta">
-              {#if item.severity}{@render sev(item.severity)}{" "}{/if}Waiting
-              for you. Reported {ago(item.createdAt)}.
-            </span>
+          Open<span class="sr-only">
+            {" "}the leaked secret {alert.secretType} on {forgeName} (opens in a new
+            tab)
           </span>
-        </button>
-        {#if httpHref(item.url)}
-          <a
-            class="adv-ghost"
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open<span class="sr-only">
-              {" "}the report {item.title} on {forgeName} (opens in a new tab)
+        </a>
+      {/if}
+    </span>
+  </div>
+{/snippet}
+
+<!-- A vulnerability someone reported privately and nobody has answered. The
+     chip says so in words and a shield, not by colour alone. The reporter's
+     description never reaches the page, so only their own summary shows. -->
+{#snippet reported(item: VulnerabilityReport)}
+  <div class="adv-card" data-testid="report-row">
+    <span class="adv-badge-cell">
+      {#if item.severity}{@render sev(item.severity)}{/if}
+    </span>
+    <span class="adv-card-side">
+      <button
+        type="button"
+        class="adv-report-open"
+        data-testid="report-open"
+        data-key={item.id}
+        onclick={() => showReport(item)}
+      >
+        <span class="adv-row-main">
+          <span class="adv-row-title">{item.title}</span>
+          <span class="adv-chips">
+            <span class="adv-report-badge">
+              <svg
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M8 1.5 13.5 3.5v4c0 3-2.3 5.5-5.5 7-3.2-1.5-5.5-4-5.5-7v-4z"
+                />
+              </svg>
+              Reported to you
             </span>
-          </a>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+            {" "}
+            <span class="adv-chip">Waiting for you</span>
+          </span>
+          <span class="adv-row-meta">Reported {ago(item.createdAt)}</span>
+        </span>
+      </button>
+      {#if httpHref(item.url)}
+        <a
+          class="adv-ghost"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open<span class="sr-only">
+            {" "}the report {item.title} on {forgeName} (opens in a new tab)
+          </span>
+        </a>
+      {/if}
+    </span>
+  </div>
 {/snippet}
 
 <!-- A report's own page. Only what the list already holds shows: the
@@ -764,33 +748,65 @@
 
 <!-- A finding of the code scanner. Only its rule, severity and age reach the
      page: the server keeps no code, path or message. -->
-{#snippet scanned(items: CodeScanningAlert[])}
-  <ul class="adv-secrets" aria-label="Code scanning alerts">
-    {#each items as item (item.number)}
-      <li class="adv-secret" data-testid="code-alert-row">
-        {#if item.severity}{@render sev(item.severity)}{/if}
-        <span class="adv-row-main">
-          <span class="adv-row-title">{item.rule}</span>
-          <span class="adv-row-meta">
-            Code scanning. Opened {ago(item.createdAt)}.
-          </span>
+{#snippet scanned(item: CodeScanningAlert, key: string)}
+  <div class="adv-card" data-testid="code-alert-row" data-key={key}>
+    <span class="adv-badge-cell">
+      {#if item.severity}{@render sev(item.severity)}{/if}
+    </span>
+    <span class="adv-card-side">
+      <span class="adv-row-main">
+        <span class="adv-row-title">{item.rule}</span>
+        <span class="adv-chips">
+          <span class="adv-chip">Code scanning</span>
         </span>
-        {#if httpHref(item.url)}
-          <a
-            class="adv-ghost"
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open<span class="sr-only">
-              {" "}the code scanning alert {item.rule} on {forgeName} (opens in a
-              new tab)
-            </span>
-          </a>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+        <span class="adv-row-meta">Opened {ago(item.createdAt)}</span>
+      </span>
+      {#if httpHref(item.url)}
+        <a
+          class="adv-ghost"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open<span class="sr-only">
+            {" "}the code scanning alert {item.rule} on {forgeName} (opens in a new
+            tab)
+          </span>
+        </a>
+      {/if}
+    </span>
+  </div>
+{/snippet}
+
+{#snippet advisory(item: AdvisoryItem)}
+  <button
+    type="button"
+    class="adv-row"
+    data-testid="advisory-row"
+    data-number={item.number}
+    data-key={keyOf(item)}
+    onclick={() => show(item)}
+  >
+    {@render sev(item.severity)}
+    <span class="adv-row-main">
+      <span class="adv-row-title">{item.summary}</span>
+      <span class="adv-chips">
+        {#each chipsOf(item) as chip (chip.kind)}
+          <span class="adv-chip adv-chip-{chip.kind}">
+            {chip.text}{chip.detail ? ` · ${chip.detail}` : ""}
+          </span>
+          {" "}
+        {/each}
+      </span>
+      <span class="adv-row-meta">
+        {#if item.manifestPath}{words.foundIn}
+          <code>{item.manifestPath}</code>{/if}
+        {#if item.openedAt}{item.manifestPath
+            ? " · "
+            : ""}{`${words.dateWord} ${ago(item.openedAt)}`}{/if}
+      </span>
+    </span>
+  </button>
 {/snippet}
 
 {#snippet sev(severity: string | undefined)}
@@ -1022,26 +1038,6 @@
       min-height: 2.8em;
     }
   }
-  .adv-secrets {
-    list-style: none;
-    margin: 0 0 12px;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .adv-secret {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-  .adv-secret .adv-row-main {
-    flex: 1 1 auto;
-  }
   .adv-report-badge {
     display: inline-flex;
     align-items: center;
@@ -1055,7 +1051,7 @@
     color: var(--ink);
   }
   .adv-report-open {
-    flex: 1 1 auto;
+    flex: 1 1 14rem;
     min-width: 0;
     min-height: 32px;
     padding: 0;
@@ -1086,12 +1082,10 @@
     white-space: nowrap;
     background: var(--ink);
     color: var(--surface);
+    justify-self: start;
   }
   @media (width <= 760px) {
-    .adv-secret {
-      flex-wrap: wrap;
-    }
-    .adv-secret .adv-ghost {
+    .adv-card .adv-ghost {
       min-height: 44px;
     }
   }
@@ -1205,7 +1199,8 @@
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
-  .adv-row {
+  .adv-row,
+  .adv-card {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
@@ -1223,6 +1218,23 @@
   }
   .adv-row:hover {
     background: var(--surface-sunken);
+  }
+  /* A row that is no single button: its text and Open sit side by side, and
+     Open drops under the text when there is no room. */
+  /* The severity fills the badge column, as it does in an advisory's row. */
+  .adv-badge-cell {
+    display: grid;
+    align-content: start;
+  }
+  .adv-card-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .adv-card-side > .adv-row-main {
+    flex: 1 1 14rem;
   }
   .adv-row-main {
     display: flex;

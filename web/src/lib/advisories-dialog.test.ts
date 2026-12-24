@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   type AdvisoryItem,
   type AdvisoryList,
+  alertRows,
   chipsOf,
   cvssBand,
   epssText,
-  filterBySeverity,
+  filterRows,
   forgeWords,
   listNote,
   olderNote,
@@ -14,9 +15,15 @@ import {
   referenceLinks,
   sameContent,
   severityCounts,
+  showCounts,
   summaryOf,
   unreadableText,
 } from './advisories-dialog';
+import type {
+  CodeScanningAlert,
+  SecretAlert,
+  VulnerabilityReport,
+} from './features/needs-you';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
@@ -32,7 +39,7 @@ const item = (over: Partial<AdvisoryItem> = {}): AdvisoryItem => ({
   ...over,
 });
 
-describe('severityCounts and filterBySeverity', () => {
+describe('severityCounts', () => {
   const items = [
     item({ number: 1, severity: 'critical' }),
     item({ number: 2, severity: 'high' }),
@@ -49,14 +56,60 @@ describe('severityCounts and filterBySeverity', () => {
       low: 1,
     });
   });
+});
 
-  test('all keeps every row, a level keeps only its own, in order', () => {
-    expect(filterBySeverity(items, 'all').map((i) => i.number)).toEqual([
-      1, 2, 3, 4, 5,
+describe('the one list of alerts', () => {
+  const secret = (number: number) => ({ number }) as SecretAlert;
+  const report = (id: string, severity?: AdvisoryItem['severity']) =>
+    ({ id, severity }) as VulnerabilityReport;
+  const finding = (number: number, severity?: AdvisoryItem['severity']) =>
+    ({ number, severity }) as CodeScanningAlert;
+  const rows = alertRows(
+    [secret(7)],
+    [report('GHSA-r', 'high'), report('GHSA-u')],
+    [finding(3, 'high'), finding(4, 'critical')],
+    [
+      item({ number: 1, severity: 'critical' }),
+      item({ number: 2, severity: 'high' }),
+      item({ number: 5, severity: 'high' }),
+      item({ number: 6, severity: 'low' }),
+    ],
+  );
+  const keys = (list: typeof rows) => list.map((r) => r.key);
+
+  // Leaked secrets, then the worst severity. Inside one severity: a report,
+  // then a code finding, then a dependency advisory, each in the order given.
+  test('puts the most urgent first', () => {
+    expect(keys(rows)).toEqual([
+      'secret-7',
+      'code-4',
+      '1',
+      'GHSA-r',
+      'code-3',
+      '2',
+      '5',
+      '6',
+      'GHSA-u',
     ]);
-    expect(filterBySeverity(items, 'high').map((i) => i.number)).toEqual([
-      2, 3,
-    ]);
+  });
+
+  test('counts every alert, and each severity across the kinds', () => {
+    expect(showCounts(rows)).toEqual({
+      all: 9,
+      leaked: 1,
+      reported: 2,
+      critical: 2,
+      high: 4,
+      medium: 0,
+      low: 1,
+    });
+  });
+
+  test('a choice keeps only its own rows, in the same order', () => {
+    expect(keys(filterRows(rows, 'all'))).toEqual(keys(rows));
+    expect(keys(filterRows(rows, 'leaked'))).toEqual(['secret-7']);
+    expect(keys(filterRows(rows, 'reported'))).toEqual(['GHSA-r', 'GHSA-u']);
+    expect(keys(filterRows(rows, 'critical'))).toEqual(['code-4', '1']);
   });
 });
 
