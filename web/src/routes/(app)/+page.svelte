@@ -128,6 +128,7 @@
   import {
     ago,
     applyFilter,
+    withAlerts,
     branchTimes,
     isStale,
     mainBranchClaim,
@@ -376,11 +377,20 @@
   });
   // The rows the filter bar works over: "Polling only" is a choice of its own,
   // so the rows, the chips offered and their counts all start from these.
+  // What the Alerts filter counts besides advisories.
+  const alertLists = $derived({
+    secrets: secretAlertsLoaded ? secretAlerts : null,
+    reports: vulnerabilityReports,
+    code: codeAlerts,
+  });
   const scoped = $derived(
-    scopeToPolling(
-      withPackageTypes(branches, packages),
-      onlyPolling,
-      pollingKeys,
+    withAlerts(
+      scopeToPolling(
+        withPackageTypes(branches, packages),
+        onlyPolling,
+        pollingKeys,
+      ),
+      alertLists,
     ),
   );
   const visible = $derived(applyFilter(scoped, filter));
@@ -425,10 +435,13 @@
     rowsToWatch(
       pageOfRows(
         applyFilter(
-          scopeToPolling(
-            withPackageTypes(refreshed, packages),
-            onlyPolling,
-            pollingKeys,
+          withAlerts(
+            scopeToPolling(
+              withPackageTypes(refreshed, packages),
+              onlyPolling,
+              pollingKeys,
+            ),
+            alertLists,
           ),
           filter,
         ),
@@ -2031,14 +2044,14 @@
               </FilterPill>
             {/each}
           </FilterGroup>
-          <FilterGroup label="Advisories" id="mb-advisories">
+          <FilterGroup label="Alerts" id="mb-advisories">
             <FilterPill
               pressed={filter.advisories === "all"}
               onclick={() => setAdvisories("all")}
             >
               Any
             </FilterPill>
-            {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
+            {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
               <FilterPill
                 pressed={filter.advisories === key}
                 count={chips.advisories[key]}

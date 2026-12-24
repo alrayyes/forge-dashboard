@@ -22,9 +22,9 @@ that basis.
 
 ## Dimmed choices
 
-The quick pills, the **Auto-merge** and **Refs** groups and the Branches
-**Status**, **Advisories**, **Release** and **Package** pills never change
-shape: every choice is drawn. One that matches nothing with the other filters is
+The quick pills and the **Auto-merge** and **Refs** groups never change shape,
+and neither do the groups on the Branches page apart from **Forge**: every choice
+is drawn. One that matches nothing with the other filters is
 dimmed, and its tooltip and a screen reader say why. The picked one is never
 dimmed, so you can take it off.
 

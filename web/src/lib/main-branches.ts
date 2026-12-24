@@ -75,6 +75,10 @@ export type MainBranch = Omit<
     // Not on the wire: the package types its release published, set by the
     // page once it has read the packages (withPackageTypes).
     packageTypes?: string[];
+    // Not on the wire: the row's open alerts that aren't advisories, set by the
+    // page (withAlerts). leakedSecrets is absent until they are read.
+    leakedSecrets?: number;
+    otherAlerts?: number;
   };
 
 // The count of a status keeps its own name, but awaiting_approval is
@@ -293,9 +297,11 @@ export function supersedes(
 export type StatusPill = 'all' | MainBranchStatus | 'queued';
 export type ForgeFilter = string;
 
-// Any row, only rows with open advisories, only rows known to have none, or
-// only rows with no answer. Unknown is its own choice and never zero.
-export type AdvisoryFilter = 'all' | 'has' | 'none' | 'unknown';
+// Any row, only rows with a leaked secret, only rows with an open alert of any
+// kind, only rows known to have none, or only rows with no answer. Unknown is
+// its own choice and never zero. Saved as `advisories`, its name from before
+// the other kinds.
+export type AdvisoryFilter = 'all' | 'leaked' | 'has' | 'none' | 'unknown';
 
 // Any row, or only rows with merged work that no release holds (#8046).
 export type ReleaseFilter = 'all' | 'unreleased' | 'failed';
@@ -632,13 +638,50 @@ function packageCounts(branches: readonly MainBranch[]) {
   };
 }
 
-// Whether the row is under the forge, advisory and release picks.
+type RepoRef = { forge: string; fullName: string };
+
+// Each row with its open alerts that aren't advisories, what the Alerts filter
+// counts (#8044). Null secrets are not read yet, and say nothing.
+export function withAlerts<T extends RepoRef>(
+  rows: T[],
+  alerts: {
+    secrets: readonly RepoRef[] | null;
+    reports: readonly RepoRef[];
+    code: readonly RepoRef[];
+  },
+): (T & { leakedSecrets?: number; otherAlerts: number })[] {
+  const key = (r: RepoRef) => `${r.forge}:${r.fullName}`;
+  const count = (list: readonly RepoRef[]) => {
+    const by = new Map<string, number>();
+    for (const item of list) by.set(key(item), (by.get(key(item)) ?? 0) + 1);
+    return (row: T) => by.get(key(row)) ?? 0;
+  };
+  const secrets = alerts.secrets ? count(alerts.secrets) : null;
+  const reports = count(alerts.reports);
+  const code = count(alerts.code);
+  return rows.map((row) => ({
+    ...row,
+    leakedSecrets: secrets?.(row),
+    otherAlerts: reports(row) + code(row),
+  }));
+}
+
+// Rows whose secrets are not read yet are not narrowed to the leaked ones.
+const matchesAlerts = (b: MainBranch, pick: AdvisoryFilter) => {
+  if (pick === 'all') return true;
+  if (pick === 'leaked') return b.leakedSecrets !== 0;
+  return advisoryChoice(b) === pick;
+};
+
+const hasLeakedSecret = (b: MainBranch) => (b.leakedSecrets ?? 0) > 0;
+
+// Whether the row is under the forge, alert and release picks.
 const matchesChoices = (
   b: MainBranch,
   { forge, advisories, release }: MainBranchFilter,
 ) =>
   (forge === 'all' || b.forge === forge) &&
-  (advisories === 'all' || advisoryChoice(b) === advisories) &&
+  matchesAlerts(b, advisories) &&
   (release === 'all' ||
     (release === 'unreleased' ? hasUnreleased(b) : hasFailedDeployment(b)));
 
@@ -672,9 +715,13 @@ export function applyFilter(
   });
 }
 
-// Which advisory choice a row falls under. An absent answer is unknown too: no
-// source reading a repo says nothing about it.
-function advisoryChoice(b: MainBranch): Exclude<AdvisoryFilter, 'all'> {
+// Which alert choice a row falls under, leaked secrets aside. An absent
+// advisory answer is unknown too: no source reading a repo says nothing about
+// it.
+function advisoryChoice(
+  b: MainBranch,
+): Exclude<AdvisoryFilter, 'all' | 'leaked'> {
+  if (hasLeakedSecret(b) || (b.otherAlerts ?? 0) > 0) return 'has';
   if (b.advisories?.state !== 'known') return 'unknown';
   if (b.advisories.count > 0) return 'has';
   // A zero over part of the lock files is not a clean bill.
@@ -683,8 +730,11 @@ function advisoryChoice(b: MainBranch): Exclude<AdvisoryFilter, 'all'> {
 
 // How many rows each choice holds.
 export function advisoryCounts(branches: readonly MainBranch[]) {
-  const counts = { has: 0, none: 0, unknown: 0 };
-  for (const b of branches) counts[advisoryChoice(b)]++;
+  const counts = { leaked: 0, has: 0, none: 0, unknown: 0 };
+  for (const b of branches) {
+    counts[advisoryChoice(b)]++;
+    if (hasLeakedSecret(b)) counts.leaked++;
+  }
   return counts;
 }
 
@@ -697,6 +747,7 @@ export function offeredAdvisories(
   const offered = new Set<AdvisoryFilter>(['all', filter.advisories]);
   for (const b of applyFilter(branches, { ...filter, advisories: 'all' })) {
     offered.add(advisoryChoice(b));
+    if (hasLeakedSecret(b)) offered.add('leaked');
   }
   return offered;
 }
@@ -803,7 +854,7 @@ export const MAIN_BRANCH_STATUSES = [
   'unknown',
   'none',
 ];
-const ADVISORY_CHOICES = ['all', 'has', 'none', 'unknown'];
+const ADVISORY_CHOICES = ['all', 'leaked', 'has', 'none', 'unknown'];
 
 export function filterFromState(
   saved: Record<string, string> | undefined,
