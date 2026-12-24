@@ -1453,6 +1453,11 @@
       align-items: baseline;
       gap: 4px 16px;
     }
+    /* A branch name longer than the row is cut inside it. */
+    .mb-meta {
+      min-width: 0;
+      max-width: 100%;
+    }
     .mb-who {
       grid-area: who;
       min-width: 0;

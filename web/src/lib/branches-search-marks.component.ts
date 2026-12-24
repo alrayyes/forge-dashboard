@@ -153,3 +153,10 @@ test('flashes the marks once the typing stops, and axe is clean', async () => {
     ).violations,
   ).toEqual([]);
 });
+
+test('a phone keeps a long branch name inside its row', async () => {
+  await search('owl', 390);
+
+  await expect.poll(() => marks('.mb-repo')).toBe('owl');
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
