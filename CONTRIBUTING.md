@@ -126,6 +126,11 @@ A path the script doesn't know runs everything, and so does every push to
 satisfies a required check. Add a case to `scripts/test-changed-areas.sh`
 when you add a rule.
 
+The release pull request is the one exception to the table. Its diff is
+`CHANGELOG.md` and `.release-please-manifest.json` and nothing else, and it sets
+`prose` only, which includes reading the changelog. Releasing doesn't wait for
+`main`'s run, so if `main` goes red afterwards, fix forward.
+
 A script under `scripts/` skips `image` and `e2e` unless the image build or a
 browser job runs it. `changed-areas.sh` lists those, and its test fails when the
 list misses one or names a file that is gone. The Go programs there and the

@@ -154,6 +154,13 @@ check "web prose" "docs/e2e-audit/classify.py"
 check "web image e2e prose" "docs/pictures/row.webp"
 check "web image e2e prose" "docs/pictures/row-dark.webp"
 
+# The release pull request's diff and nothing else: its code was checked on its
+# own pull requests and main runs everything after the merge.
+check "prose" $'.release-please-manifest.json\nCHANGELOG.md'
+check "prose" $'CHANGELOG.md\n.release-please-manifest.json'
+# Anything more is an ordinary change.
+check "web image e2e prose" $'.release-please-manifest.json\nCHANGELOG.md\nweb/src/lib/filters.ts'
+
 # Files no job reads.
 check "" "openspec/changes/archive/.gitkeep"
 check "prose" ".github/dependabot.yml"
