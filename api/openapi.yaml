@@ -1236,10 +1236,8 @@ paths:
         while an account is connected. The owner
         creates a public OAuth client on their own instance
         and names its Client ID in `clientId`: no secret, PKCE only, scopes
-        asked for explicitly (`SetupForgejo.scopes`). A server that has
-        `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
-        that client when `clientId` is omitted; see
-        `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+        asked for explicitly (`SetupForgejo.scopes`). The server has no client of
+        its own. When the connected link was
         made with a `clientId` and `instanceUrl` is that link's instance,
         omitting `clientId` reuses the stored one. It is never reused for
         another instance. `returnTo` says which page the callback sends the
@@ -1260,7 +1258,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ConnectionAuthorizeResponse"
         "400":
-          description: The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId`, no stored one for this instance and no server-configured client.
+          description: The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId` and no stored one for this instance.
           content:
             application/json:
               schema:
@@ -8339,7 +8337,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -8370,12 +8367,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoOAuthConfigured:
-          type: boolean
-          description: |
-            Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-            and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-            can work at all.
         forgejoOAuthConnected:
           type: boolean
           description: |
@@ -8556,7 +8547,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -8581,8 +8571,6 @@ components:
           type: boolean
         forgejoUrl:
           type: string
-        forgejoOAuthConfigured:
-          type: boolean
         forgejoOAuthConnected:
           type: boolean
         githubOAuthConfigured:
@@ -8754,9 +8742,8 @@ components:
           maxLength: 256
           description: |-
             The Client ID of a public OAuth client (Confidential client unticked,
-            PKCE, no secret) the owner created on their own Forgejo. Required
-            when the server has no Forgejo OAuth client configured, except
-            when signing in again to the connected instance, which reuses the
+            PKCE, no secret) the owner created on their own Forgejo. Required,
+            except when signing in again to the connected instance, which reuses the
             stored one. The id is public, and is kept so refreshes can name it.
     StartGitHubConnectionRequest:
       type: object

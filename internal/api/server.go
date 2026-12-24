@@ -74,8 +74,9 @@ type Deps struct {
 
 	SettingsStore *settings.Store
 
-	// ForgejoOAuth links a Forgejo account with OAuth (#3951). Nil, or one with
-	// no client id and secret, leaves the connection routes answering 400.
+	// ForgejoOAuth links a Forgejo account with OAuth (#3951). It has no
+	// client of its own: the owner names one. Nil leaves the connection routes
+	// answering 400.
 	ForgejoOAuth *oauth.Forgejo
 
 	// GitHubOAuth links a GitHub account through the GitHub App's user flow

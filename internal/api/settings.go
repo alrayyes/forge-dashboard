@@ -30,18 +30,17 @@ type SettingsResponse struct {
 	ForgejoURL         string `json:"forgejoUrl"`
 	// ForgejoLogin is the linked account's name, "" when none is linked.
 	ForgejoLogin string `json:"forgejoLogin"`
-	// ForgejoOAuthConfigured and ForgejoOAuthConnected (#3951) say whether this
-	// server has an OAuth client, and whether an account is linked with it.
-	// Never the tokens themselves.
-	ForgejoOAuthConfigured bool `json:"forgejoOAuthConfigured"`
-	ForgejoOAuthConnected  bool `json:"forgejoOAuthConnected"`
+	// ForgejoOAuthConnected (#3951) says whether an account is linked. Never the
+	// tokens themselves.
+	ForgejoOAuthConnected bool `json:"forgejoOAuthConnected"`
 	// ForgejoOAuthNeedsSignIn (#5075) is true when the linked account's refresh
 	// token was rejected, so only signing in again revives it. Absent otherwise,
 	// and never set by a forge that was merely unreachable.
 	ForgejoOAuthNeedsSignIn bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
 
-	// GitHubOAuthConfigured and GitHubOAuthConnected (#3951) are the same two
-	// facts for the GitHub App's user sign-in. Never the tokens themselves.
+	// GitHubOAuthConfigured and GitHubOAuthConnected (#3951) say whether there
+	// is a GitHub App to sign in through, and whether an account is linked.
+	// Never the tokens themselves.
 	GitHubOAuthConfigured bool `json:"githubOAuthConfigured"`
 	GitHubOAuthConnected  bool `json:"githubOAuthConnected"`
 	// GitHubOAuthNeedsSignIn is ForgejoOAuthNeedsSignIn for GitHub.
@@ -720,7 +719,6 @@ type SettingsSummary struct {
 	GitHubAppInstalled        bool     `json:"githubAppInstalled"`
 	ForgejoURL                string   `json:"forgejoUrl"`
 	ForgejoLogin              string   `json:"forgejoLogin"`
-	ForgejoOAuthConfigured    bool     `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected     bool     `json:"forgejoOAuthConnected"`
 	GitHubOAuthConfigured     bool     `json:"githubOAuthConfigured"`
 	GitHubOAuthConnected      bool     `json:"githubOAuthConnected"`
@@ -855,7 +853,6 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		GitHubAppInstalled:        full.GitHubAppInstalled,
 		ForgejoURL:                full.ForgejoURL,
 		ForgejoLogin:              onlyLinked(connected, full.ForgejoLogin),
-		ForgejoOAuthConfigured:    deps.ForgejoOAuth.Configured(),
 		ForgejoOAuthConnected:     connected,
 		GitHubOAuthConfigured:     deps.GitHubOAuth.Configured(),
 		GitHubOAuthConnected:      githubConnected,
