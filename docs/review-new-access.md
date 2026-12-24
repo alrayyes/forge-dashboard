@@ -42,4 +42,8 @@ already there, so it raises nothing. The token's account must be the
 repository's owner or an admin: where Forgejo refuses the read, nothing is
 drawn for that repository. A change is seen within the hour, not at once.
 
+**The dashboard estimates this.** On Forgejo it compares one
+read with the next, so something added and removed between two reads is never
+seen.
+
 The list is for a signed-in browser only: API tokens and AI clients can't read it.

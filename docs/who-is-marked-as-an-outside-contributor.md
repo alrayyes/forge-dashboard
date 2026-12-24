@@ -30,6 +30,10 @@ conversation or on a line of code. A review that carries no comment doesn't
 count as a reply. Without a configured account for the forge, it can't tell
 whether you answered, so the wait still shows.
 
+**The dashboard estimates this.** Neither forge tracks whose turn it is, so
+**no reply for N days** goes by the newest comment. A reaction, or a review with
+no comment, doesn't count as an answer.
+
 ## Show only these
 
 Pull requests and Issues have a choice named **From**: **Anyone** or **Outside

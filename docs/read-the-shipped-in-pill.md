@@ -14,6 +14,10 @@ read](how-references-and-mentions-are-read.md).
   their versions. The pop-up shows one pill for each release.
 - A tag with no leading letter, such as `2.0.0`, reads as **v2.0.0**.
 
+**The dashboard estimates this.** No forge field links an issue to
+a release, so a release that only mentions an item counts too, and one that
+leaves it out doesn't.
+
 ## What it needs
 
 Releases come from the webhook of either forge, so the pill fills in as

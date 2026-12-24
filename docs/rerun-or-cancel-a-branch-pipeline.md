@@ -18,6 +18,10 @@ follows the new attempt. The row says **Rerun queued** beside the repository nam
 for as long, even after you close the panel, and drops it when the row's commit,
 run or status changes.
 
+**The dashboard estimates this.** **Rerun queued** is its
+memory of your press, not something it reads from the forge. It can end before
+a job starts.
+
 On Forgejo, jobs that need a failed job restart with it, and a job still going
 is cancelled first. Forgejo's rerun also marks all the run's artifacts for
 deletion, so a job of that run can fail to download one an earlier job uploaded.

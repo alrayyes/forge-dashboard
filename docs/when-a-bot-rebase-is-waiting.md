@@ -19,6 +19,10 @@ that it saw your comment with a thumbs-up, and the chip then reads
 `Dependabot got it`. When the bot pushes, the chip changes to `Rebasing`, and
 it clears once checks start again, or two minutes after the push.
 
+**The dashboard estimates this.** A bot reports no progress, so the
+chip goes by time, the thumbs-up and new pushes. A timeout doesn't prove the
+bot refused: it may still be queued.
+
 You can't send a second request while one is waiting. For Dependabot that also
 holds back `Dependabot: Recreate`, because recreating would throw away a
 rebase in progress.

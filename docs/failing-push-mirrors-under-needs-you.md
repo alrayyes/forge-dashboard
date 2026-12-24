@@ -8,6 +8,9 @@ The reason is one of a few fixed phrases such as "Authentication failed.", or
 "The last sync failed." when the text can't be cleaned safely. The line never
 shows the mirror's address, a name or a password.
 
+**The dashboard estimates this.** The failing time can be
+longer than it says, since it starts when the dashboard first saw the failure.
+
 **Sync now** asks Forgejo to sync the mirror and waits up to ten seconds for the
 result. A repository with several push mirrors gets **Sync all 3 now**, which
 syncs every one of them. If it fails again, the line adds "Tried just now,

@@ -147,6 +147,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'what-the-dashboard-estimates',
+    title: 'What the dashboard estimates',
+    description:
+      "What the forge doesn't state, and where a guess can be wrong.",
+    group: 'understand',
+  },
+  {
     slug: 'what-works-differently-on-each-forge',
     title: 'What works differently on each forge',
     description: 'The differences between GitHub and Forgejo that you notice.',

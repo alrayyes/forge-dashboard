@@ -2,11 +2,11 @@
 
 Press the CI pill on a row to open the pipeline panel. It lists every check on
 the head commit, each with its state, its name and a link to its page
-on the forge. It is read fresh each time you open it, and may first show the
-checks the forge already reported, marked "Still loading the full list".
+on the forge. It is read fresh each time, and may first show the
+checks already reported, marked "Still loading the full list".
 
 Under the title sits the same pill the row shows, with its done-over-total
-count, and a **Live** pill. Neither is a button. The list follows the checks as
+count, and a **Live** pill. The list follows the checks as
 they change. The Live pill goes away while updates are paused, and after a
 refresh that failed, because the checks on screen may then be old. A note says
 why in its place.
@@ -16,8 +16,7 @@ a rerun, for a minute or until newer checks arrive.
 
 ## What the states mean
 
-A **Skipped** check never ran, so it is never counted as passed. Four skipped
-checks among 44 read "40 checks passed, 4 skipped".
+A **Skipped** check never ran, so it is never counted as passed.
 
 A pull request whose only trouble is a cancelled job reads **Cancelled**, not
 **Failed**. It isn't a pass either, so Merge and auto-merge
@@ -28,6 +27,9 @@ On GitHub, a cancelled run that a later run replaced doesn't count. Two events
 can start one workflow twice, and the second run cancels the first. When the
 later run of the same workflow has a check of the same name that passed, failed
 or is still going, the row follows the later one.
+
+**The dashboard estimates this.** The one word on the pill comes
+from the rules above, not the forge. It can differ from the forge's page.
 
 ## Failed output
 
@@ -55,6 +57,6 @@ picks the first of these that any run has, and says which:
    for approval.
 4. **Open latest run on** the forge.
 
-The choice follows the checks as they change, as on the main branches page. A
+The choice follows the checks as they change. A
 failed check that belongs to no run, such as a commit status, gets **Open failed
 check page** when no run has a failed check.

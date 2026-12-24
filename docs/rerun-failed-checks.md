@@ -10,13 +10,17 @@ locked, keeps that button instead.
 
 You can also press the **Failed** pill to open the pipeline panel. At the top is
 **Rerun failed checks**, with the number it will start, such as **Rerun failed
-checks (2)**. A line before it says how many checks will rerun on your forge.
+checks (2)**.
 
-It reruns only the failed jobs. A job that passed isn't started again. When the
+A job that passed isn't started again. When the
 forge has queued them, the button reads **Rerun queued** and stays that way
 until the pull request stops failing, is updated, or ten minutes pass. That
 keeps the same rerun from being queued twice. The new results show after the
 next refresh.
+
+**The dashboard estimates this.** **Rerun queued** is its
+memory of your press, not something it reads from the forge. It can end before
+a job starts.
 
 A failed check that isn't a workflow job, such as one from an outside CI, can't
 be rerun here. The panel says how many can't. With none left to rerun there is

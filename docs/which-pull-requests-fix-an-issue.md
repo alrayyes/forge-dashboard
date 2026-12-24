@@ -1,8 +1,7 @@
 # Which pull requests fix an issue
 
-An issue's row shows the open pull requests that point at it. The dashboard
-works out the link from the pull requests it already holds, so it costs the
-forge no request.
+An issue's row shows the open pull requests that point at it, at no extra
+request to the forge.
 
 ## The three relations
 
@@ -25,6 +24,11 @@ if it also links `#12`.
 
 When a pull request merges or closes, its pill goes with the next refresh.
 
+**The dashboard estimates this.** On GitHub, **Closed by**
+follows the forge's own closing links. On Forgejo, and for **Refs** and
+**Mentioned by**, it reads the pull request's text, since the forge states no
+such relation. A link made only in a comment or commit is missed.
+
 ## Where each one shows
 
 - **On the row**: **Closed by** once, then the numbers of the pull requests,
@@ -40,8 +44,7 @@ this issue, does not close it" for a **Refs** pill, leading with the pull
 request's title when known. The same text shows under the pill when it has
 keyboard focus, and Escape hides it.
 
-Settings repeats this under **Behaviour**, in the Issues card: a pill that
-closes the issue when it merges, and one that does not.
+Settings repeats this under **Behaviour**, in the Issues card.
 
 ## Open a pull request from a pill
 

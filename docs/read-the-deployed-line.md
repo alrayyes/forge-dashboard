@@ -17,6 +17,10 @@ production failed for demo/gadgets. Still on v1.12.0." with the same
 **Open run** link. It shows whatever filters are set, and it goes away when the
 next deploy to that environment succeeds.
 
+**The dashboard estimates this.** The forge lists each
+deployment, but not what is live after a failure. "Still on" is the last
+success among the newest 50 deployments, so an older one is missed.
+
 ## Many environments
 
 The line names two environments and counts the rest, as "and 2 more". A failed
