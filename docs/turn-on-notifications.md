@@ -28,8 +28,8 @@ Under **Tell me when**, each switch saves as you press it:
 - **A run waits for approval.**
 
 These choices count for every device. A notice names the repository and what
-happened, never the title of a commit, pull request or alert. Tap it and the
-board opens.
+happened, never the title of a commit, pull request or alert. Tap it to open
+that repository's row on **Branches**. A review request opens the pull request.
 
 **The dashboard estimates this.** It compares one read of
 your repositories with the next to spot a change, so one that reverts in
