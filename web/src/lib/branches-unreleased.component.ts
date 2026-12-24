@@ -121,18 +121,11 @@ test('the line stays on one column of text at 390px with no axe findings', async
   expect((await axe.run(lines()[0])).violations).toEqual([]);
 });
 
-test('the filter is drawn and disabled when nothing is unreleased', async () => {
+test('the filter is drawn and dimmed when nothing is unreleased', async () => {
   await draw([row('demo/quiet', {})]);
 
-  await expect.element(pill()).toBeDisabled();
-});
-
-// WCAG exempts a disabled control, but the count is still read: it says why.
-test('the disabled count is not faded below its own colour', async () => {
-  await draw([row('demo/quiet', {})]);
-
-  const count = pill().element().querySelector('.filter-pill-count');
-  expect(getComputedStyle(count as Element).opacity).toBe('1');
+  await expect.element(pill()).toHaveAttribute('data-no-match', 'true');
+  await expect.element(pill()).toBeEnabled();
 });
 
 test('picking the filter keeps only the rows with unreleased work', async () => {

@@ -16,6 +16,7 @@ const STATUSES = [
   { key: 'failed', label: 'Failing', glyph: 'cross' },
   { key: 'passed', label: 'Passing', glyph: 'check' },
   { key: 'running', label: 'Running', glyph: 'arc' },
+  { key: 'queued', label: 'Queued', glyph: 'hourglass' },
   { key: 'cancelled', label: 'Cancelled', glyph: 'stop' },
   { key: 'awaiting_approval', label: 'Waiting for approval', glyph: 'pause' },
   { key: 'unknown', label: 'Unknown', glyph: 'question' },
@@ -53,7 +54,9 @@ async function seed(page: Page) {
             fullName: `acme/r${i}`,
             url: `https://example.com/acme/r${i}`,
             branch: 'main',
-            status: key,
+            // Queued is a running branch that only waits for a runner.
+            status: key === 'queued' ? 'running' : key,
+            queuedOnly: key === 'queued',
             commit:
               key === 'none'
                 ? null
@@ -111,7 +114,7 @@ test('each status pill shows its glyph before the word, and nothing else does', 
   page,
 }) => {
   await open(page);
-  await expect(statusGroup(page).locator('.filter-pill')).toHaveCount(8);
+  await expect(statusGroup(page).locator('.filter-pill')).toHaveCount(9);
   for (const { label, glyph } of STATUSES) {
     const button = pill(page, label);
     const svgs = button.locator('svg.check-glyph');
@@ -173,7 +176,7 @@ test('only the glyph is coloured until the pill is pressed', async ({
       };
     })
     .toEqual({
-      count: 7,
+      count: 8,
       sameWord: true,
       sameBg: true,
       manyGlyphs: true,

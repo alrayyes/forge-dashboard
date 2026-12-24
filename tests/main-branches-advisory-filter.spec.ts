@@ -176,15 +176,20 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
   });
 
-  test('offers only any and unknown when no row has an answer', async ({
+  test('dims has and no advisories when no row has an answer', async ({
     page,
   }) => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
     await expect(group(page).getByRole('radio')).toHaveText([
       /^Any\s*$/,
+      /^Has advisories\s+0$/,
+      /^No advisories\s+0$/,
       /^Unknown\s+2$/,
     ]);
+    for (const name of [/^Has advisories/, /^No advisories/]) {
+      await expect(choice(page, name)).toHaveAttribute('data-no-match', 'true');
+    }
   });
 
   test('is keyboard operable and has no axe violations', async ({ page }) => {

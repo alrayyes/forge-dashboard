@@ -44,7 +44,8 @@ the rows marked as
 All three are drawn as labelled pill groups, like Forge, CI, Merge and Review.
 They are saved with your other filters, come back after a reload and are
 emptied by **Clear filters**. Every choice is drawn, and one no row has is
-disabled with a reason. The active one stays enabled so you can clear it.
+dimmed and says why. You can still press it, and the active one is never
+dimmed.
 
 ## On a phone
 

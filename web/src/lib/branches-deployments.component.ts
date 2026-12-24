@@ -124,10 +124,11 @@ test('a failure says what is still live and links the run', async () => {
 
 const pill = () => page.getByRole('radio', { name: /Failed deployment/ });
 
-test('the Failed deployment pick is drawn and disabled with no failure', async () => {
+test('the Failed deployment pick is drawn and dimmed with no failure', async () => {
   await draw([row('demo/quiet', { deployments: deployed })]);
 
-  await expect.element(pill()).toBeDisabled();
+  await expect.element(pill()).toHaveAttribute('data-no-match', 'true');
+  await expect.element(pill()).toBeEnabled();
 });
 
 test('picking Failed deployment keeps only the rows that failed', async () => {

@@ -121,34 +121,25 @@ describe('ageChoices', () => {
   });
 });
 
-// Every range is drawn; one nothing falls in is disabled, the picked one
-// excepted (#6171).
+// A range nothing falls in is left out, the picked one excepted (#8494).
 describe('ageRanges', () => {
-  const disabled = (items: FilterableItem[], picked = '') =>
-    ageRanges(items, 'createdAt', picked)
-      .filter((c) => c.disabled)
-      .map((c) => c.value);
+  const values = (items: FilterableItem[], picked = '') =>
+    ageRanges(items, 'createdAt', picked).map((c) => c.value);
 
-  test('draws all four ranges and disables the ones nothing falls in', () => {
+  test('lists only the ranges something falls in', () => {
     const items = [choiceItem({ createdAt: minutesOld(2000) })];
 
-    expect(ageRanges(items, 'createdAt', '').map((c) => c.value)).toEqual([
-      '60',
-      '1440',
-      '10080',
-      '43200',
-    ]);
-    expect(disabled(items)).toEqual(['60', '1440']);
+    expect(values(items)).toEqual(['10080', '43200']);
   });
 
-  test('draws every range, all disabled, over no items', () => {
-    expect(disabled([])).toEqual(['60', '1440', '10080', '43200']);
+  test('lists nothing over no items', () => {
+    expect(values([])).toEqual([]);
   });
 
-  test('the picked range stays enabled although nothing falls in it', () => {
+  test('the picked range stays listed, in its place, although nothing falls in it', () => {
     const items = [choiceItem({ createdAt: minutesOld(2000) })];
 
-    expect(disabled(items, '60')).toEqual(['1440']);
+    expect(values(items, '60')).toEqual(['60', '10080', '43200']);
   });
 });
 
