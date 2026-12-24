@@ -61,7 +61,9 @@ test('Settings offers to install once the browser says it can', async ({
 }) => {
   await page.goto('/settings.html');
   const card = page.locator('#install-help');
-  await expect(card).toBeVisible();
+  // Nothing to offer yet, so no card (#8500).
+  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+  await expect(card).toHaveCount(0);
 
   // Stands in for Chrome's own event, which a test browser never fires.
   await page.evaluate(() => {
@@ -81,4 +83,6 @@ test('Settings offers to install once the browser says it can', async ({
   await card.getByRole('button', { name: 'Install app' }).click();
 
   await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeFocused();
 });

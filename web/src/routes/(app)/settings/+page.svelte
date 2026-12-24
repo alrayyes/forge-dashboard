@@ -313,6 +313,7 @@
   // any radio it checked would hide a pick of that one, or undo a pick of
   // another (#7289). onMount seeds it from the cookie (#548).
   let theme = $state<ThemePreference | null>(null);
+  let displaySection = $state<DisplaySection>();
   // Taken before hydration applies a choice made ahead of it.
   const picksAtStart = themePickCount();
 
@@ -954,8 +955,8 @@
     <SettingsNav current={group} unsaved={unsavedIds} />
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
-        <DisplaySection bind:theme />
-        <InstallHelp />
+        <DisplaySection bind:this={displaySection} bind:theme />
+        <InstallHelp ongone={() => displaySection?.focusHeading()} />
       </div>
 
       <div class="group" id="notifications" hidden={group !== "notifications"}>
