@@ -132,6 +132,10 @@ func TestAllowedActions(t *testing.T) {
 			p.StackedOn = &dashboard.StackRef{Number: 840}
 			p.CI = dashboard.CIPending
 		}), []string{"cancel_run", "close", "merge:stacked"}},
+		{"stacked with failing CI still offers rerunning the failed checks (#8419)", ghPR(func(p *dashboard.PullRequest) {
+			p.StackedOn = &dashboard.StackRef{Number: 840}
+			p.CI = dashboard.CIFailure
+		}), []string{"close", "merge:stacked", "rerun_checks"}},
 		{"empty beats stacked", ghPR(func(p *dashboard.PullRequest) { p.StackedOn = &dashboard.StackRef{Number: 840}; p.Empty = true }), []string{"close"}},
 		{"the bottom of a stack merges as usual", ghPR(func(p *dashboard.PullRequest) { p.StackChildren = []int{853} }), []string{"close", "merge"}},
 		{"empty and behind: no update branch", ghPR(func(p *dashboard.PullRequest) { p.Empty = true; p.Behind = true }), []string{"close"}},
