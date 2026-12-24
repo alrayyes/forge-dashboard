@@ -50,7 +50,7 @@ func newRuntime(t *testing.T, store *settings.Store, urls oauth.GitHubURLs, star
 
 	gh := oauth.NewGitHubAt(t.Context(), start.ClientID, start.ClientSecret, "https://dash.example.com/cb", store, urls)
 
-	return newGitHubAppRuntime(store, serverIdentity, start, gh), gh
+	return newGitHubAppRuntime(store, start, gh), gh
 }
 
 func linkGitHub(t *testing.T, store *settings.Store, instance string) {
@@ -77,16 +77,15 @@ func TestGitHubAppRuntime_SavingAnAppWhenThereWasNone_AppliesItAtOnce(t *testing
 	assert.Equal(t, int64(2), id)
 	assert.Equal(t, []byte("saved-key"), key)
 	cur := rt.Current()
-	assert.Equal(t, "saved", cur.Source)
 	assert.True(t, cur.Configured)
-	assert.Equal(t, int64(1), cur.Server.ID)
+	assert.Equal(t, int64(2), cur.ID)
 }
 
 func TestGitHubAppRuntime_ANewAppIDRevokesAndForgetsWhatTheOldOneGranted(t *testing.T) {
 	t.Parallel()
 	store := savedSettings(t)
 	urls, asked := revokeServer(t, http.StatusNoContent)
-	rt, _ := newRuntime(t, store, urls, serverIdentity)
+	rt, _ := newRuntime(t, store, urls, otherIdentity)
 	linkGitHub(t, store, urls.Web)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 
@@ -109,7 +108,7 @@ func TestGitHubAppRuntime_ARefusedRevocationStillForgetsAndSaysSo(t *testing.T) 
 	t.Parallel()
 	store := savedSettings(t)
 	urls, _ := revokeServer(t, http.StatusForbidden)
-	rt, _ := newRuntime(t, store, urls, serverIdentity)
+	rt, _ := newRuntime(t, store, urls, otherIdentity)
 	linkGitHub(t, store, urls.Web)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 
@@ -130,7 +129,7 @@ func TestGitHubAppRuntime_ChangingOnlyTheSecretsKeepsTheSignIn(t *testing.T) {
 	urls, asked := revokeServer(t, http.StatusNoContent)
 	app := runtimeSavedApp()
 	require.NoError(t, store.SaveGitHubApp(t.Context(), app))
-	rt, gh := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Slug: "saved", Source: "saved"})
+	rt, gh := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Slug: "saved"})
 	linkGitHub(t, store, urls.Web)
 	app.ClientSecret, app.PrivateKeyPEM = "s2b", "new-key"
 	require.NoError(t, store.SaveGitHubApp(t.Context(), app))
@@ -149,23 +148,21 @@ func TestGitHubAppRuntime_ChangingOnlyTheSecretsKeepsTheSignIn(t *testing.T) {
 	assert.True(t, gh.Configured())
 }
 
-func TestGitHubAppRuntime_RemovingTheSavedAppFallsBackToTheServersAtOnce(t *testing.T) {
+func TestGitHubAppRuntime_ApplyingWithNothingSavedLeavesNoApp(t *testing.T) {
 	t.Parallel()
 	store := savedSettings(t)
 	urls, _ := revokeServer(t, http.StatusNoContent)
-	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
-	rt, gh := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Source: "saved"})
-	require.NoError(t, store.DeleteGitHubApp(t.Context()))
+	rt, gh := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key")})
 
 	applied, err := rt.Apply(t.Context())
 
 	require.NoError(t, err)
 	assert.False(t, applied.SignInRemoved, "no sign-in was linked, so none was removed")
 	id, key := rt.app()
-	assert.Equal(t, int64(1), id)
-	assert.Equal(t, []byte("server-key"), key)
-	assert.Equal(t, "server", rt.Current().Source)
-	assert.True(t, gh.Configured())
+	assert.Zero(t, id)
+	assert.Empty(t, key)
+	assert.False(t, rt.Current().Configured)
+	assert.False(t, gh.Configured())
 }
 
 var _ api.GitHubAppRuntime = (*githubAppRuntime)(nil)
@@ -175,7 +172,7 @@ func TestGitHubAppRuntime_RemoveRevokesThenDeletesTheAppAndItsGrants(t *testing.
 	store := savedSettings(t)
 	urls, asked := revokeServer(t, http.StatusNoContent)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
-	rt, _ := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Source: "saved"})
+	rt, _ := newRuntime(t, store, urls, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key")})
 	linkGitHub(t, store, urls.Web)
 
 	applied, err := rt.Remove(t.Context())
@@ -191,62 +188,81 @@ func TestGitHubAppRuntime_RemoveRevokesThenDeletesTheAppAndItsGrants(t *testing.
 	linked, err := store.HasOAuthToken(t.Context(), "github")
 	require.NoError(t, err)
 	assert.False(t, linked)
-	assert.Equal(t, "server", rt.Current().Source)
+	assert.False(t, rt.Current().Configured)
 }
 
-func TestGitHubAppRuntime_RemoveWithTheServersOwnIDKeepsTheSignIn(t *testing.T) {
+// An upgrade from a board configured by GITHUB_APP_*: no App is in use, and what
+// it granted waits in the store. The same App entered in Settings keeps it.
+func TestGitHubAppRuntime_EnteringTheSameAppAfterAnUpgradeKeepsWhatItGranted(t *testing.T) {
+	t.Parallel()
+
+	for name, bound := range map[string]int64{"recorded under this app": 2, "nothing recorded": 0} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := savedSettings(t)
+			urls, asked := revokeServer(t, http.StatusNoContent)
+			_, err := store.ReconcileGitHubApp(t.Context(), bound)
+			require.NoError(t, err)
+			linkGitHub(t, store, urls.Web)
+			start, err := startGitHubApp(t.Context(), store)
+			require.NoError(t, err)
+			rt, gh := newRuntime(t, store, urls, start)
+			require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+
+			applied, err := rt.Apply(t.Context())
+
+			require.NoError(t, err)
+			assert.False(t, applied.SignInRemoved)
+			assert.Nil(t, applied.Revoked)
+			assert.Empty(t, asked())
+			assert.True(t, gh.Configured())
+			linked, err := store.HasOAuthToken(t.Context(), "github")
+			require.NoError(t, err)
+			assert.True(t, linked)
+			rows, err := store.Installations(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, rows, 1)
+			recorded, known, err := store.BoundGitHubApp(t.Context())
+			require.NoError(t, err)
+			assert.True(t, known)
+			assert.Equal(t, int64(2), recorded)
+		})
+	}
+}
+
+// With no App in use there is no client to revoke as: what another App granted
+// is removed and revoked stays null, not false.
+func TestGitHubAppRuntime_EnteringAnotherAppAfterAnUpgradeRemovesWhatTheOldOneGranted(t *testing.T) {
 	t.Parallel()
 	store := savedSettings(t)
 	urls, asked := revokeServer(t, http.StatusNoContent)
-	saved := runtimeSavedApp()
-	saved.ID = serverIdentity.ID
-	require.NoError(t, store.SaveGitHubApp(t.Context(), saved))
-	rt, _ := newRuntime(t, store, urls, githubAppIdentity{ID: serverIdentity.ID, ClientID: "c2", ClientSecret: "s2", Source: "saved"})
+	_, err := store.ReconcileGitHubApp(t.Context(), 1)
+	require.NoError(t, err)
 	linkGitHub(t, store, urls.Web)
-
-	applied, err := rt.Remove(t.Context())
-
-	require.NoError(t, err)
-	assert.False(t, applied.SignInRemoved)
-	assert.Nil(t, applied.Revoked)
-	assert.Empty(t, asked())
-	linked, err := store.HasOAuthToken(t.Context(), "github")
-	require.NoError(t, err)
-	assert.True(t, linked)
-	_, found, err := store.GitHubApp(t.Context())
-	require.NoError(t, err)
-	assert.False(t, found)
-}
-
-// With no App in use there is no client to revoke as: the sign-in is removed
-// and revoked stays null, not false.
-func TestGitHubAppRuntime_ASignInWithNoAppInUseIsRemovedWithoutARevocation(t *testing.T) {
-	t.Parallel()
-	store := savedSettings(t)
-	urls, asked := revokeServer(t, http.StatusNoContent)
 	rt, _ := newRuntime(t, store, urls, githubAppIdentity{})
-	linkGitHub(t, store, urls.Web)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 
 	applied, err := rt.Apply(t.Context())
 
 	require.NoError(t, err)
-	assert.True(t, applied.SignInRemoved, "what was removed, not whether an app was in use")
+	assert.True(t, applied.SignInRemoved)
 	assert.Nil(t, applied.Revoked)
 	assert.Empty(t, asked())
 	linked, err := store.HasOAuthToken(t.Context(), "github")
 	require.NoError(t, err)
 	assert.False(t, linked)
+	rows, err := store.Installations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, rows)
 }
 
-// An App saved but unreadable stands in as the server's: its sign-in is still
-// the saved App's, so removing it forgets that sign-in although the IDs match.
+// An App saved but unreadable leaves none in use: its sign-in is still stored,
+// so removing the App forgets that sign-in although the IDs match.
 func TestGitHubAppRuntime_RemovingAnUnreadableSavedAppForgetsItsSignIn(t *testing.T) {
 	t.Parallel()
 	store := savedSettings(t)
 	urls, _ := revokeServer(t, http.StatusNoContent)
-	start := serverIdentity
-	start.Source, start.SavedUnreadable = "server", true
+	start := githubAppIdentity{SavedUnreadable: true}
 	rt, _ := newRuntime(t, store, urls, start)
 	linkGitHub(t, store, urls.Web)
 
@@ -278,7 +294,7 @@ func TestGitHubAppRuntime_AStoreFailureAfterTheRevocationLeavesTheAppInUse(t *te
 	urls, _ := revokeServer(t, http.StatusNoContent)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 	gh := oauth.NewGitHubAt(t.Context(), "c2", "s2", "https://dash.example.com/cb", store, urls)
-	rt := newGitHubAppRuntime(failingForget{store}, serverIdentity, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key"), Source: "saved"}, gh)
+	rt := newGitHubAppRuntime(failingForget{store}, githubAppIdentity{ID: 2, ClientID: "c2", ClientSecret: "s2", PrivateKeyPEM: []byte("saved-key")}, gh)
 	linkGitHub(t, store, urls.Web)
 
 	_, err := rt.Remove(t.Context())
@@ -299,7 +315,7 @@ func TestGitHubAppRuntime_ALiveChangeRecordsTheNewApp_SoTheNextStartFindsNothing
 	t.Parallel()
 	store := savedSettings(t)
 	urls, _ := revokeServer(t, http.StatusNoContent)
-	rt, _ := newRuntime(t, store, urls, serverIdentity)
+	rt, _ := newRuntime(t, store, urls, otherIdentity)
 	linkGitHub(t, store, urls.Web)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 
@@ -309,17 +325,6 @@ func TestGitHubAppRuntime_ALiveChangeRecordsTheNewApp_SoTheNextStartFindsNothing
 	result, err := store.ReconcileGitHubApp(t.Context(), 2)
 	require.NoError(t, err)
 	assert.Equal(t, settings.GitHubAppReconcile{}, result)
-}
-
-func TestGitHubAppRuntime_CurrentCarriesTheServersKeyForTheNameLookup(t *testing.T) {
-	t.Parallel()
-
-	rt := &githubAppRuntime{server: serverIdentity}
-
-	got := rt.Current()
-
-	assert.Equal(t, "server-key", got.Server.PrivateKeyPEM)
-	assert.EqualValues(t, 1, got.Server.ID)
 }
 
 func TestGitHubAppRuntime_OwnBotSlugFollowsTheAppInUse(t *testing.T) {
@@ -337,37 +342,4 @@ func TestGitHubAppRuntime_OwnBotSlugFollowsTheAppInUse(t *testing.T) {
 	slug, inUse = rt.ownBot()
 	assert.Equal(t, "saved", slug, "an app saved in the UI is the one excluded")
 	assert.True(t, inUse)
-}
-
-// Moving the server's App into Settings (#5341): the first save of an App with
-// the server App's own ID is the same App, so what it granted stays, now and at
-// the next start.
-func TestGitHubAppRuntime_SavingTheServersOwnAppForTheFirstTimeKeepsWhatItGranted(t *testing.T) {
-	t.Parallel()
-	store := savedSettings(t)
-	urls, asked := revokeServer(t, http.StatusNoContent)
-	rt, _ := newRuntime(t, store, urls, serverIdentity)
-	_, err := store.ReconcileGitHubApp(t.Context(), serverIdentity.ID)
-	require.NoError(t, err)
-	linkGitHub(t, store, urls.Web)
-	saved := runtimeSavedApp()
-	saved.ID = serverIdentity.ID
-	require.NoError(t, store.SaveGitHubApp(t.Context(), saved))
-
-	applied, err := rt.Apply(t.Context())
-
-	require.NoError(t, err)
-	assert.False(t, applied.SignInRemoved)
-	assert.Nil(t, applied.Revoked)
-	assert.Empty(t, asked())
-	assert.Equal(t, "saved", rt.Current().Source)
-	next, err := store.ReconcileGitHubApp(t.Context(), saved.ID)
-	require.NoError(t, err)
-	assert.False(t, next.Forgot)
-	linked, err := store.HasOAuthToken(t.Context(), "github")
-	require.NoError(t, err)
-	assert.True(t, linked)
-	rows, err := store.Installations(t.Context())
-	require.NoError(t, err)
-	assert.Len(t, rows, 1)
 }

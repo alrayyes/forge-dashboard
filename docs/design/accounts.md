@@ -272,8 +272,7 @@ always there, even when the page cannot load its details.
   press **Check again** once they approve. Settings says the same when the
   installation was started there. The notice is temporary, so a reload drops it.
   Use **Check again** after any step done on GitHub: it saves an installation
-  approved since. The installation link needs `GITHUB_APP_SLUG`
-  set on the server.
+  approved since.
 - **Forgejo**: register an OAuth app on your own Forgejo (Settings,
   Applications), leave **Confidential client** off, set the redirect URI
   the page shows, then paste the instance address and the app's Client ID. The

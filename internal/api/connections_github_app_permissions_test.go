@@ -119,46 +119,6 @@ func TestGitHubApp_WhenGitHubIsSlow_PermissionsAreUncheckedWithinTheBound(t *tes
 	assert.Less(t, time.Since(started), time.Second)
 }
 
-// Without its key the server's app cannot be asked anything.
-func TestGitHubApp_TheServersOwnApp_WithNoKey_IsNotChecked(t *testing.T) {
-	t.Parallel()
-
-	verifier := &fakeAppVerifier{}
-	srv, _, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
-		serverApp(d)
-		d.GitHubAppVerifier = verifier
-	})
-	cookie, _, _ := registerViaRealCeremony(t, srv)
-
-	got, raw := getApp(t, srv.URL, cookie)
-
-	require.NotNil(t, got.App)
-	assert.Equal(t, "server", got.App.Source)
-	assert.Contains(t, raw, `"missingPermissions":null`)
-	assert.Equal(t, 0, verifier.callCount())
-}
-
-func TestGitHubApp_TheServersOwnApp_ChecksEachInstallation(t *testing.T) {
-	t.Parallel()
-
-	verifier := &fakeAppVerifier{
-		identity: api.GitHubAppIdentity{Permissions: map[string]string{}},
-		accepted: map[int64]map[string]string{7: {}},
-	}
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(verifier))
-	cookie, _, _ := registerViaRealCeremony(t, srv)
-	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 7, AccountLogin: "acme", Enabled: true}))
-
-	got, _ := getApp(t, srv.URL, cookie)
-
-	require.NotNil(t, got.App)
-	assert.Equal(t, "server", got.App.Source)
-	assert.NotEmpty(t, got.App.MissingPermissions)
-	require.Len(t, got.App.Installations, 1)
-	assert.Equal(t, "acme", got.App.Installations[0].AccountLogin)
-	assert.NotEmpty(t, got.App.Installations[0].MissingPermissions)
-}
-
 func TestGitHubApp_Put_AnswersWithTheMissingPermissions(t *testing.T) {
 	t.Parallel()
 
@@ -177,28 +137,6 @@ func TestGitHubApp_Put_AnswersWithTheMissingPermissions(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(readAll(t, resp)), &got))
 	require.NotNil(t, got.Status.App)
 	assert.NotEmpty(t, got.Status.App.MissingPermissions, "an app granted nothing is told what it lacks")
-}
-
-func TestGitHubApp_Delete_AnswersWithTheServersAppChecked(t *testing.T) {
-	t.Parallel()
-
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, serverAppWithKey(&fakeAppVerifier{}))
-	cookie, _, _ := registerViaRealCeremony(t, srv)
-	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
-
-	resp := doJSON(t, http.MethodDelete, srv.URL+appURL, "", cookie)
-	defer func() { _ = resp.Body.Close() }()
-
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-
-	raw := readAll(t, resp)
-
-	var got api.GitHubAppChange
-
-	require.NoError(t, json.Unmarshal([]byte(raw), &got))
-	require.NotNil(t, got.Status.App)
-	assert.Equal(t, "server", got.Status.App.Source)
-	assert.NotEmpty(t, got.Status.App.MissingPermissions)
 }
 
 func TestGitHubApp_WhenGitHubIsDownForSeveralReads_ThePermissionWarningIsLoggedOnce(t *testing.T) {

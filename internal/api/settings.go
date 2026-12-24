@@ -21,7 +21,7 @@ import (
 // SettingsResponse matches components.schemas.SettingsResponse in
 // api/openapi.yaml.
 type SettingsResponse struct {
-	// GitHubAppConfigured (#620) says the server has a GitHub App of its own.
+	// GitHubAppConfigured (#620) says the board has a GitHub App.
 	GitHubAppConfigured bool `json:"githubAppConfigured"`
 	// GitHubAppInstalled says a saved, enabled installation is shown on the
 	// board, so GitHub is read through the App.

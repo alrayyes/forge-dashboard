@@ -607,8 +607,8 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser. The GitHub App in effect is the one saved in the
-  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), else the
-  server's `GITHUB_APP_*` variables, else none. `cmd/forge-dashboard` picks it at
+  `github_app` table (secrets sealed with `ENCRYPTION_KEY`, write-only), or none:
+  no environment variable configures one. `cmd/forge-dashboard` picks it at
   start-up and again whenever one is saved or removed, with no restart: the OAuth
   client is reconfigured, the sources are rebuilt on fresh caches, and the
   aggregator they replace is retired so a refresh still running writes nothing.

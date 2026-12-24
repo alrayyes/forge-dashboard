@@ -1,31 +1,22 @@
-# Fix GitHub App start-up and sign-in errors
+# Fix GitHub App sign-in and install errors
 
-What to do when the dashboard won't start with App variables set, or when
-connecting and installing the App goes wrong.
-
-## The dashboard won't start
-
-- **`GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`.** Set
-  the key, or unset `GITHUB_APP_ID`.
-- **`invalid GITHUB_APP_ID`.** Use the numeric App ID, not the client ID or the
-  slug.
-- **`decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`.** Encode the whole
-  `.pem` file again with `base64 -w0`, from this App's key.
-- **`GITHUB_APP_SLUG must be the App's URL name`.** Use letters, digits and
-  hyphens only, and don't start with a hyphen.
+What to do when connecting and installing the App goes wrong. Upgrading from
+the `GITHUB_APP_*` variables? See [Use a GitHub App you already
+have](use-a-github-app-you-already-have.md).
 
 ## Connecting
 
-- **Connect GitHub is missing in Settings.** Set both
-  `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.
+- **Connect GitHub is missing in Settings.** No App is saved, or the saved one
+  can't be opened with the current `ENCRYPTION_KEY`. The GitHub card says
+  which, and the log does too.
 - **GitHub's own page refuses the sign-in over the redirect address.** Make
   **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.
 - **"Authorization was cancelled or denied, so nothing was saved."** Start again
   when you're ready.
 - **"That sign-in link had expired or was not started here."** Start again. A
   link lasts ten minutes and works once.
-- **"The forge did not accept the sign-in."** Check `GITHUB_APP_CLIENT_ID`, the
-  client secret and the Callback URL.
+- **"The forge did not accept the sign-in."** Check the saved App's Client ID and
+  client secret, and the Callback URL.
 - **"The sign-in worked but the account could not be read," or "Something went
   wrong saving the link."** Try again. If it keeps failing, check the
   dashboard's log.

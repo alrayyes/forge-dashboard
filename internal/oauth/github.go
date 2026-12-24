@@ -287,6 +287,8 @@ func (g *GitHub) client() (id, secret string) {
 
 // Bearer returns a function that yields a current user access token,
 // refreshing it when it has expired, and whether an account is linked at all.
+// With no client configured it answers no and leaves the stored pair alone:
+// there is nothing to renew it with (#8438).
 func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 	if g == nil {
 		return nil, false
@@ -294,6 +296,10 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
+	if g.cfg.ClientID == "" || g.cfg.ClientSecret == "" {
+		return nil, false
+	}
 
 	if g.source == nil {
 		grantedBy, stored, err := g.store.OAuthToken(ctx, githubForge)

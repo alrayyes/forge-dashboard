@@ -259,11 +259,7 @@
     <InstallSteps stage="sign-in" />
   {/if}
   {#if !settings.githubOAuthConfigured}
-    <p>
-      Sign-in with GitHub is not set up on this server. It needs
-      <code>GITHUB_APP_CLIENT_ID</code> and
-      <code>GITHUB_APP_CLIENT_SECRET</code>.
-    </p>
+    <p>Sign-in with GitHub needs a GitHub App. Add one under GitHub App.</p>
   {/if}
 {:else if install}
   {@const unavailable = install.state === "unavailable"}

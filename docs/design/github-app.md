@@ -1,70 +1,60 @@
 # How the GitHub App is chosen and kept
 
 Reference for anyone checking an App they already made, or calling the board's
-API. The Help pages cover the steps:
-[Create a GitHub App from Settings](../create-a-github-app-from-settings.md),
-[Create a GitHub App by hand](../create-a-github-app-by-hand.md),
-[Set the GitHub App's permissions](../set-the-github-app-permissions.md),
-[Give the server your GitHub App](../give-the-server-your-github-app.md),
-[Install the GitHub App](../install-the-github-app.md),
-[Use a GitHub App you already have](../use-a-github-app-you-already-have.md),
-[Replace or reset a GitHub App](../replace-or-reset-a-github-app.md),
-[GitHub App webhooks and addresses](../github-app-webhooks.md),
-[Fix GitHub App creation errors](../fix-github-app-creation-errors.md) and
-[Fix GitHub App start-up and sign-in errors](../fix-github-app-sign-in-errors.md).
+API. The Help pages cover the steps: [Create a GitHub App from
+Settings](../create-a-github-app-from-settings.md), [Create a GitHub App by
+hand](../create-a-github-app-by-hand.md), [Set the GitHub App's
+permissions](../set-the-github-app-permissions.md), [Install the GitHub
+App](../install-the-github-app.md), [Use a GitHub App you already
+have](../use-a-github-app-you-already-have.md), [Replace or reset a GitHub
+App](../replace-or-reset-a-github-app.md), [GitHub App webhooks and
+addresses](../github-app-webhooks.md), [Fix GitHub App creation
+errors](../fix-github-app-creation-errors.md) and [Fix GitHub App sign-in and
+install errors](../fix-github-app-sign-in-errors.md).
 
 ## Reference
 
 ### Which app is used
 
-One app is in effect at a time:
+The only App is the one saved in the board, with its client secret, private key
+and webhook secret stored encrypted with `ENCRYPTION_KEY`. They are write-only:
+no response, log line or error returns them. No App is built in, and no
+environment variable configures one. A saved App that can't be opened leaves
+GitHub not configured, and the log says so.
 
-1. An app saved in the board, with its client secret, private key and webhook
-   secret stored encrypted with `ENCRYPTION_KEY`. They are write-only: no
-   response, log line or error returns them.
-2. Otherwise the app the server's `GITHUB_APP_*` variables describe.
-3. Otherwise none. No app is built in.
-
-`GET /api/v1/connections/github/app` reports which one applies (`saved` or
-`server`) and, for a saved app, the server's app it would fall back to.
-`PUT` on the same path saves an app you already have, from its App ID, client
-ID, client secret and private key (the whole `.pem` text). `DELETE` removes
-the saved app, so the server's applies again. All three need a browser
-session; a personal API token is refused. The board
-applies a saved or removed app at once, with no restart: the next read,
+`GET /api/v1/connections/github/app` reports that App. `PUT` on the same path
+saves an app you already have, from its App ID, client ID, client secret and
+private key (the whole `.pem` text). `DELETE` removes the saved app, leaving
+none. All three need a browser session; a personal API token is refused. The
+board applies a saved or removed app at once, with no restart: the next read,
 installation token and sign-in uses it, and nothing cached for the old app is
 used again. A refresh that was running when the app changed is dropped, so it
 can't write the old app's data back.
 
-If the new app has a different ID than the one in use, the linked GitHub
-sign-in and the installations belonged to the old app and are removed. The
-board asks GitHub to revoke the sign-in's grant first and says whether GitHub
-confirmed it. With no app in use before, there is nothing to revoke it as, so
-the sign-in is removed without a revocation. Removing a saved app that can't be
-opened with the current `ENCRYPTION_KEY` also forgets its sign-in, even when
-the server's app has the same ID. The app and what it granted are removed in
-one step, but a 500 means the change may already be applied: the app and its
-grants can be gone while a later step, such as rebuilding the sources, failed.
-Send the same request again. A repeat is safe, but it may report
-`signInRemoved: false` and `revoked: null`, since the first attempt already
-removed the sign-in. Two cases answer `revoked: false` on the repeat, which
-errs on the cautious side: a revocation that succeeded before the store
-failed is tried again with a token GitHub no longer knows, and for a saved
-app that can't be opened the revocation runs as the server's own app, which
-GitHub likely refuses. Check the grant on GitHub then. Changing only the
-secrets or the private key of the same app keeps the sign-in and the
-installations. Environment variables are still read only when the board
-starts.
+If the new app has a different ID than the one in use, the linked GitHub sign-in
+and the installations belonged to the old app and are removed. The board asks
+GitHub to revoke the sign-in's grant first and says whether GitHub confirmed it.
+With no app in use before, there is nothing to revoke it as, so the sign-in is
+removed without a revocation. Removing a saved app that can't be opened with the
+current `ENCRYPTION_KEY` also forgets its sign-in. The app and what it granted
+are removed in one step, but a 500 means the change may already be applied: the
+app and its grants can be gone while a later step, such as rebuilding the
+sources, failed. Send the same request again. A repeat is safe, but it may
+report `signInRemoved: false` and `revoked: null`, since the first attempt
+already removed the sign-in. A revocation that succeeded before the store failed
+answers `revoked: false` on the repeat, since GitHub no longer knows the token;
+for a saved app that can't be opened there is nothing to revoke as. Check the
+grant on GitHub then. Changing only the secrets or the private key of the same
+app keeps the sign-in and the installations.
 
 ### At start-up
 
 The sign-in and installations belong to one App ID, which the board records
 every time it applies a change, in the same step. At start-up it compares that
-ID with the App now in effect. When `GITHUB_APP_ID` changed while a sign-in for
-another App is stored, the board forgets what the old App granted, the same as
-a live change, and keeps the per-repository
-choices, the webhook token and secret, and your passkeys. Nothing is deleted or
-uninstalled on GitHub.
+ID with the App now in effect. When the saved App differs from the one a stored
+sign-in belongs to, the board forgets what the old App granted, the same as a
+live change, and keeps the per-repository choices, the webhook token and secret,
+and your passkeys. Nothing is deleted or uninstalled on GitHub.
 
 The old App's secret is gone by then, so the grant can't be revoked and the log
 says to do it by hand: under GitHub's **Settings, Applications, Authorized
@@ -114,8 +104,8 @@ again. A repeat is safe, but it may report `signInRemoved: false` and
 ### Creating the App from the board
 
 GitHub can build an App from a manifest, a JSON description of the App, so you
-don't fill in the form above. This follows
-[GitHub's manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest).
+don't fill in the form above. This follows [GitHub's manifest
+flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest).
 It needs `ENCRYPTION_KEY` and `RP_ORIGIN`, and a browser session like the other
 routes.
 
@@ -202,10 +192,10 @@ the webhook under the App's settings, or leave it off.
 
 A saved app is sealed with the `ENCRYPTION_KEY` it was saved under. If that key
 is later changed or lost, the board can't open it. It doesn't refuse to start:
-it logs an error, ignores the saved app, and uses the server's variables or
-none. The status then reads `savedUnreadable: true`. To recover, either set the
-key the app was saved with back, or remove the saved app with `DELETE` on the
-same path (**Remove saved app** in the GitHub card) and save it again.
+it logs an error, ignores the saved app and leaves GitHub not configured. The
+status then reads `savedUnreadable: true`. To recover, either set the key the
+app was saved with back, or remove the saved app with `DELETE` on the same path
+(**Remove saved app** in the GitHub card) and save it again.
 
 ### Which credential wins
 

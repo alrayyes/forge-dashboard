@@ -96,8 +96,8 @@ func testAppKey(t *testing.T) string {
 }
 
 // refusedFixture is a board whose one installation, acme's, has listed acme/b
-// on the fake. server says the App comes from the server's variables, not Settings.
-func refusedFixture(t *testing.T, fake *refusingGitHub, server bool, opts ...func(*api.Deps)) (string, *http.Cookie) {
+// on the fake.
+func refusedFixture(t *testing.T, fake *refusingGitHub, opts ...func(*api.Deps)) (string, *http.Cookie) {
 	t.Helper()
 
 	key := testAppKey(t)
@@ -110,21 +110,15 @@ func refusedFixture(t *testing.T, fake *refusingGitHub, server bool, opts ...fun
 		func(settingspkg.Credentials) []dashboard.Source { return []dashboard.Source{client} }, false, 0,
 		func(d *api.Deps) {
 			d.GitHubAppVerifier = verifier
-			d.GitHubAppConfigured, d.GitHubAppID, d.GitHubAppSource = true, 222, "saved"
-			if server {
-				d.GitHubAppSource = "server"
-				d.GitHubServerApp = api.ServerGitHubApp{ID: 222, PrivateKeyPEM: key}
-			}
+			d.GitHubAppConfigured, d.GitHubAppID = true, 222
 			for _, opt := range opts {
 				opt(d)
 			}
 		})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	if !server {
-		app := savedApp()
-		app.PrivateKeyPEM = key
-		require.NoError(t, store.SaveGitHubApp(t.Context(), app))
-	}
+	app := savedApp()
+	app.PrivateKeyPEM = key
+	require.NoError(t, store.SaveGitHubApp(t.Context(), app))
 	require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 7, AccountLogin: "acme", Enabled: true}))
 
 	return srv.URL, cookie
@@ -145,24 +139,18 @@ func readRefused(t *testing.T, srv string, cookie *http.Cookie) (body map[string
 func TestReadRefused_NamesTheMissingPermissionAndTheAccount(t *testing.T) {
 	t.Parallel()
 
-	for name, server := range map[string]bool{"saved app": false, "server app": true} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	srv, cookie := refusedFixture(t, newRefusingGitHub(t, noContents))
 
-			srv, cookie := refusedFixture(t, newRefusingGitHub(t, noContents), server)
+	body := readRefused(t, srv, cookie)
 
-			body := readRefused(t, srv, cookie)
-
-			assert.Contains(t, body["error"], "the acme installation is missing Contents: needs write access, has no access")
-			assert.Equal(t, "installation_permission", body["code"])
-		})
-	}
+	assert.Contains(t, body["error"], "the acme installation is missing Contents: needs write access, has no access")
+	assert.Equal(t, "installation_permission", body["code"])
 }
 
 func TestReadRefused_AnInstallationWithEverythingAddsNothing(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie := refusedFixture(t, newRefusingGitHub(t, fullyGranted), false)
+	srv, cookie := refusedFixture(t, newRefusingGitHub(t, fullyGranted))
 
 	body := readRefused(t, srv, cookie)
 
@@ -173,7 +161,7 @@ func TestReadRefused_AnInstallationWithEverythingAddsNothing(t *testing.T) {
 func TestReadRefused_UnreadablePermissionsSayTheInstallationMayLackOne(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie := refusedFixture(t, newRefusingGitHub(t, ""), false)
+	srv, cookie := refusedFixture(t, newRefusingGitHub(t, ""))
 
 	body := readRefused(t, srv, cookie)
 
@@ -185,7 +173,7 @@ func TestReadRefused_AsksForTheInstallationsPermissionsOncePerWindow(t *testing.
 	t.Parallel()
 
 	fake := newRefusingGitHub(t, noContents)
-	srv, cookie := refusedFixture(t, fake, false)
+	srv, cookie := refusedFixture(t, fake)
 
 	readRefused(t, srv, cookie)
 	readRefused(t, srv, cookie)
@@ -199,7 +187,7 @@ func TestReadRefused_AnUnlistedRepoIsNotBlamedOnAPermission(t *testing.T) {
 	t.Parallel()
 
 	fake := newRefusingGitHub(t, noContents)
-	srv, cookie := refusedFixture(t, fake, false)
+	srv, cookie := refusedFixture(t, fake)
 
 	resp := doJSON(t, http.MethodGet, srv+"/api/v1/pull-requests/checks?forge=github&fullName=acme/typo&number=1", "", cookie)
 	defer func() { _ = resp.Body.Close() }()
@@ -217,7 +205,7 @@ func TestReadRefused_AFailedPermissionReadIsKeptForTheWindow(t *testing.T) {
 
 	fake := newRefusingGitHub(t, "")
 	var later atomic.Int64
-	srv, cookie := refusedFixture(t, fake, false, func(d *api.Deps) {
+	srv, cookie := refusedFixture(t, fake, func(d *api.Deps) {
 		d.ManifestNow = func() time.Time { return time.Now().Add(time.Duration(later.Load())) }
 	})
 
@@ -238,7 +226,7 @@ func TestReadRefused_ConcurrentColdReadsShareOneAsk(t *testing.T) {
 
 	fake := newRefusingGitHub(t, noContents)
 	fake.slow = 500 * time.Millisecond
-	srv, cookie := refusedFixture(t, fake, false)
+	srv, cookie := refusedFixture(t, fake)
 
 	statuses := make([]int, 5)
 	errs := make([]error, len(statuses))

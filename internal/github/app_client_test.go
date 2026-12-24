@@ -39,22 +39,6 @@ func generateTestAppPrivateKeyPEM() []byte {
 	})
 }
 
-func TestValidateAppPrivateKey_MalformedKey_ReturnsError(t *testing.T) {
-	t.Parallel()
-
-	err := github.ValidateAppPrivateKey(1, []byte("not a pem"))
-
-	require.Error(t, err)
-}
-
-func TestValidateAppPrivateKey_ValidKey_ReturnsNil(t *testing.T) {
-	t.Parallel()
-
-	err := github.ValidateAppPrivateKey(1, testAppPrivateKeyPEM)
-
-	require.NoError(t, err)
-}
-
 func TestNewAppClient_MalformedKey_ReturnsError(t *testing.T) {
 	t.Parallel()
 
