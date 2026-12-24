@@ -362,7 +362,9 @@ An alerts group (**Any**, **Leaked secret**, **Has alerts**, **No alerts** and
 with an open alert of any kind, leaked secrets included, and **No alerts** keeps
 rows with none whose advisories are known. **Unknown**, with the question-mark
 glyph, keeps the other rows whose advisory answer is unknown or that no source
-reads, so unknown is never counted as none. All four are drawn, and one with no
+reads, so unknown is never counted as none. While the leaked secrets, reports or
+code scanning list is unread, or its read failed, a row with no advisory is
+**Unknown** too. All four are drawn, and one with no
 such row is dimmed, says why and can still be pressed. Until the leaked secrets
 are read, **Leaked secret** doesn't narrow the list, so an empty result can't
 pass for "none leaked". The saved filter keeps the key `advisories`. Pressing

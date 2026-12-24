@@ -12,8 +12,8 @@ pick never narrows its own counts.
   branch sits under one of the two.
 - **Forge**: one pill for each forge you've connected.
 - **Alerts**: Any, Leaked secret, Has alerts, No alerts and Unknown. **Has
-  alerts** counts every kind of open alert. **Unknown** holds the other rows
-  whose advisories are unknown, a partly checked Forgejo repo included.
+  alerts** counts every kind of open alert. **Unknown** holds rows not proven
+  clean: advisories or an alert list unread, or a partly checked Forgejo repo.
 - **Release**: Any, Unreleased work and Failed deployment. **Unreleased work**
   keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
   rows whose newest deployment to an environment failed.
