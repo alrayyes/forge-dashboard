@@ -71,6 +71,12 @@ test('not installed: install is the next step, under a warning, as the solid but
     .toMatchTextContent(
       /The app is not installed yet\.\s+Until it is, the board reads with your account\./,
     );
+  await expect
+    .element(screen.getByRole('link', { name: /Install on an organization/ }))
+    .toHaveAttribute(
+      'href',
+      '/help/install-the-github-app#install-on-an-organization',
+    );
   const install = screen.getByRole('link', {
     name: 'Install the app on GitHub',
   });

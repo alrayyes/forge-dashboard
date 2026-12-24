@@ -17,6 +17,7 @@
     onfollow?: (e: MouseEvent) => void;
   } = $props();
 
+  const ORG_GUIDE = "/help/install-the-github-app#install-on-an-organization";
   const signIn = $derived(stage === "sign-in");
   const steps = $derived([
     { name: "Set up the app", state: "done" },
@@ -67,7 +68,11 @@
 {:else if !waiting}
   <WarningNote>
     <strong>The app is not installed yet.</strong>
-    Until it is, the board reads with your account.
+    Until it is, the board reads with your account. For an organization, the app must
+    be public.
+    <a class="org-link" href={ORG_GUIDE} target="_blank" rel="noopener">
+      Install on an organization (opens in a new tab)
+    </a>
   </WarningNote>
   {#if url && onfollow}
     <PrimaryLink href={url} {onfollow}>Install the app on GitHub</PrimaryLink>
@@ -115,6 +120,9 @@
   .todo .marker {
     border-color: var(--control-border);
     color: var(--ink-2);
+  }
+  .org-link {
+    color: var(--accent-text);
   }
   .tag {
     padding: 0 8px;

@@ -66,9 +66,9 @@ permissions are in the order of docs/set-the-github-app-permissions.md.
   </li>
   <li>
     “Where can this GitHub App be installed?”: “Only on this account”. Choose
-    “Any account” only to install it on another account too; anyone can then
-    install it, and the board reads only installations your own GitHub account
-    can see.
+    “Any account” if the app must be installed on an organization you belong to;
+    an organization owner may need to approve it. Anyone can then install it,
+    and the board reads only installations your own GitHub account can see.
   </li>
   <li>
     Copy the App ID and Client ID, generate a client secret and a private key,
