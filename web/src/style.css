@@ -5414,6 +5414,22 @@ button.pipeline-check-link:disabled {
 .filter-pill[data-no-match="true"][aria-disabled="true"] {
   cursor: not-allowed;
 }
+/* Chosen and ruled out by the other filters: still pressed, with the dashed
+   edge every choice that matches nothing has, and the words. */
+.filter-pill[data-no-match="true"]:is(
+  [aria-pressed="true"],
+  [aria-checked="true"]
+) {
+  border-style: dashed;
+}
+.filter-pill-nothing {
+  font-size: 0.75rem;
+  font-style: italic;
+}
+/* A search box in a filter group stays a sensible width, as the Target box. */
+.filter-group .search-wrap {
+  max-width: 28rem;
+}
 /* The reason a locked choice gives when it is pressed (#7341). */
 .filter-note {
   flex-basis: 100%;

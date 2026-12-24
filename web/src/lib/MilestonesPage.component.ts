@@ -205,3 +205,85 @@ test('a failed read says why', async () => {
   await render(MilestonesPage);
   await expect.element(page.getByText('The forge is down.')).toBeVisible();
 });
+
+// ---- the shared filter bar and sheet (#8417) ----
+
+const radio = (group: string, name: RegExp | string) =>
+  page.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
+
+test('the filters sit in the shared bar, with Clear filters disabled until one is chosen', async () => {
+  await open();
+  const bar = document.querySelector('.filter-bar') as HTMLElement;
+  expect(bar.getAttribute('role')).toBe('search');
+  for (const id of ['milestones-state', 'milestones-due', 'milestones-forge']) {
+    expect(bar.querySelector('#' + id + '-label'), id).not.toBeNull();
+  }
+  expect(
+    bar.querySelector('input.filter-field#milestones-search'),
+  ).not.toBeNull();
+  const clear = page.getByRole('button', { name: 'Clear filters' });
+  await expect.element(clear).toBeDisabled();
+  await userEvent.click(radio('State', /^Closed/));
+  await expect.element(clear).toBeEnabled();
+});
+
+test('All and Any carry no count, a narrowing choice does, after its words', async () => {
+  await open();
+  await expect.element(radio('State', 'All')).toBeVisible();
+  await expect.element(radio('Due', 'Any')).toBeVisible();
+  await expect.element(radio('Forge', 'All')).toBeVisible();
+  await expect.element(radio('State', 'Closed 1')).toBeVisible();
+  await expect.element(radio('Due', 'Overdue 1')).toBeVisible();
+});
+
+test('a chosen pill the other filters leave empty says it matches nothing', async () => {
+  await open();
+  await userEvent.click(radio('State', /^Closed/));
+  await userEvent.click(radio('Due', /^Overdue/));
+  // Unanchored: while the pointer rests on the pill its hover note is
+  // drawn in front of the words.
+  const chosen = radio('Due', /Overdue/);
+  await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
+  await expect.element(chosen).toHaveTextContent('Overdue matches nothing');
+  await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a phone gets the Filters button, and the shared sheet applies as it changes', async () => {
+  await open();
+  await page.viewport(390, 844);
+  const button = page.getByRole('button', { name: 'Filters', exact: true });
+  await expect.element(button).toBeVisible();
+  await userEvent.click(button);
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await expect.element(sheet).toBeVisible();
+  await userEvent.click(
+    sheet
+      .getByRole('radiogroup', { name: 'Due' })
+      .getByRole('radio', { name: /^Overdue/ }),
+  );
+  expect(titles()).toEqual(['Overdue one']);
+  await expect
+    .element(page.getByRole('button', { name: 'Show 1 result' }))
+    .toBeVisible();
+  await userEvent.click(page.getByRole('button', { name: 'Show 1 result' }));
+  await expect
+    .element(page.getByRole('button', { name: 'Filters (1)' }))
+    .toBeVisible();
+});
+
+test('Clear filters in the sheet puts every filter back', async () => {
+  await open();
+  await page.viewport(390, 844);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Filters', exact: true }),
+  );
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await userEvent.click(
+    sheet
+      .getByRole('radiogroup', { name: 'State' })
+      .getByRole('radio', { name: /^All/ }),
+  );
+  expect(rows()).toHaveLength(5);
+  await userEvent.click(sheet.getByRole('button', { name: 'Clear filters' }));
+  expect(rows()).toHaveLength(4);
+});

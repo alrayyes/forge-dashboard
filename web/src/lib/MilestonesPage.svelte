@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import {
     ClearFiltersButton,
+    createFilterSheet,
     EmptyResults,
+    FilterSheet,
     SortSelect,
   } from "#lib/features/filters/index.js";
   import { dueChip, ListPager } from "#lib/features/rows/index.js";
@@ -129,10 +131,55 @@
         label: "Filters",
         reset: "Clear filters",
         clear: clearFilters,
+        focus: () => filterBar ?? null,
       },
     ],
   });
   const filtered = $derived(!isDefault(filters));
+
+  // The shared Filters sheet (#828): on a phone, or a short window held
+  // sideways, the controls move into it while it is open and apply as they
+  // change, as on the list pages (#8417). The bar and the sheet exist only
+  // once the list has been read, so the sheet is wired then.
+  let sheet: ReturnType<typeof createFilterSheet> | undefined = $state();
+  let filterBar: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (phase !== "ready") return;
+    const made = createFilterSheet();
+    sheet = made;
+    return () => {
+      made.destroy();
+      sheet = undefined;
+    };
+  });
+
+  const activeCount = $derived(
+    (filters.state === "open" ? 0 : 1) +
+      (filters.due === "any" ? 0 : 1) +
+      (filters.forge ? 1 : 0) +
+      (filters.search.trim() ? 1 : 0),
+  );
+  $effect(() => {
+    sheet?.render({
+      filters: activeCount,
+      results: shown.length,
+      unfiltered: !filtered,
+    });
+  });
+
+  // A choice's count and how it is drawn (#7363's rule, as the audit log): All
+  // and Any take none, a choice that would leave nothing is dashed and says so.
+  const NOTHING = "Nothing matches with the other filters";
+  function tally(n: number, pressed: boolean, all = false) {
+    if (all) return {};
+    if (n > 0) return { count: n };
+    return {
+      count: pressed ? undefined : 0,
+      "data-no-match": true,
+      title: NOTHING,
+    };
+  }
+  const ruledOut = (n: number, pressed: boolean) => pressed && n === 0;
 
   const key = (m: ListedMilestone) => `${m.forge}/${m.repo}/${m.number}`;
 
@@ -181,87 +228,126 @@
         {/snippet}
       </SectionHeader>
 
-      <div class="filters">
-        <FilterGroup label="State" id="milestones-state">
-          {#each STATES as option (option.value)}
-            <FilterPill
-              pressed={filters.state === option.value}
-              count={counts.state[option.value]}
-              onclick={() => pick({ state: option.value })}
-            >
-              {option.label}
-            </FilterPill>
-          {/each}
-        </FilterGroup>
-        <FilterGroup label="Due" id="milestones-due">
-          {#each DUES as option (option.value)}
-            <FilterPill
-              pressed={filters.due === option.value}
-              count={counts.due[option.value]}
-              onclick={() => pick({ due: option.value })}
-            >
-              {option.label}
-            </FilterPill>
-          {/each}
-        </FilterGroup>
-        {#if forgeIds.length > 1}
-          <FilterGroup label="Forge" id="milestones-forge">
-            <FilterPill
-              pressed={filters.forge === ""}
-              count={counts.forge[""]}
-              onclick={() => pick({ forge: "" })}
-            >
-              All
-            </FilterPill>
-            {#each forgeIds as id (id)}
+      <div
+        class="filter-bar"
+        role="search"
+        aria-label="Filter milestones"
+        tabindex="-1"
+        bind:this={filterBar}
+      >
+        <div class="filter-controls" id="filter-controls">
+          <FilterGroup label="State" id="milestones-state">
+            {#each STATES as option (option.value)}
+              {@const n = counts.state[option.value]}
+              {@const pressed = filters.state === option.value}
               <FilterPill
-                pressed={filters.forge === id}
-                count={counts.forge[id]}
-                onclick={() => pick({ forge: id })}
+                {pressed}
+                onclick={() => pick({ state: option.value })}
+                {...tally(n, pressed, option.value === "all")}
               >
-                {forgeLabelOf(id)}
+                {option.label}
+                {#if option.value !== "all" && ruledOut(n, pressed)}
+                  {@render nothing()}
+                {/if}
               </FilterPill>
             {/each}
           </FilterGroup>
-        {/if}
-        <span class="search-wrap">
-          <input
-            type="search"
-            class="col-filter"
-            id="milestones-search"
-            aria-label="Search milestones"
-            placeholder="Search milestones, repos, descriptions"
-            autocomplete="off"
-            value={filters.search}
-            oninput={(event) => pick({ search: event.currentTarget.value })}
-          />
+          <FilterGroup label="Due" id="milestones-due">
+            {#each DUES as option (option.value)}
+              {@const n = counts.due[option.value]}
+              {@const pressed = filters.due === option.value}
+              <FilterPill
+                {pressed}
+                onclick={() => pick({ due: option.value })}
+                {...tally(n, pressed, option.value === "any")}
+              >
+                {option.label}
+                {#if option.value !== "any" && ruledOut(n, pressed)}
+                  {@render nothing()}
+                {/if}
+              </FilterPill>
+            {/each}
+          </FilterGroup>
+          {#if forgeIds.length > 1}
+            <FilterGroup label="Forge" id="milestones-forge">
+              <FilterPill
+                pressed={filters.forge === ""}
+                onclick={() => pick({ forge: "" })}
+              >
+                All
+              </FilterPill>
+              {#each forgeIds as id (id)}
+                {@const n = counts.forge[id]}
+                {@const pressed = filters.forge === id}
+                <FilterPill
+                  {pressed}
+                  onclick={() => pick({ forge: id })}
+                  {...tally(n, pressed)}
+                >
+                  {forgeLabelOf(id)}
+                  {#if ruledOut(n, pressed)}
+                    {@render nothing()}
+                  {/if}
+                </FilterPill>
+              {/each}
+            </FilterGroup>
+          {/if}
+          <FilterGroup label="Search" id="milestones-search-group" multiple>
+            <span class="search-wrap">
+              <input
+                type="search"
+                class="col-filter filter-field"
+                id="milestones-search"
+                aria-label="Search milestones"
+                placeholder="Milestones, repos, descriptions"
+                autocomplete="off"
+                value={filters.search}
+                oninput={(event) => pick({ search: event.currentTarget.value })}
+              />
+              <button
+                type="button"
+                class="search-clear"
+                aria-label="Clear search"
+                onclick={() => {
+                  pick({ search: "" });
+                  document.getElementById("milestones-search")?.focus();
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </span>
+          </FilterGroup>
+        </div>
+        <div class="result-bar" id="result-bar">
           <button
             type="button"
-            class="search-clear"
-            aria-label="Clear search"
-            onclick={() => {
-              pick({ search: "" });
-              document.getElementById("milestones-search")?.focus();
-            }}
+            class="filters-trigger"
+            id="filters-button"
+            aria-haspopup="dialog"
+            aria-controls="filter-sheet"
+            aria-expanded="false"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            Filters
           </button>
-        </span>
-        {#if filtered}
-          <ClearFiltersButton class="clear-filters" onclick={clearFilters} />
-        {/if}
+          <ClearFiltersButton
+            id="clear-filters-button"
+            disabled={!filtered}
+            onclick={clearFilters}
+          />
+        </div>
       </div>
+      <FilterSheet />
 
       {#if unreadable.length > 0}
         <p class="note" role="status">
@@ -326,18 +412,24 @@
               </li>
             {/each}
           </ul>
-          <div class="pagination mb-pagination">
-            <ListPager
-              page={paged.page}
-              pages={paged.pages}
-              onpage={(next) => (page = next)}
-            />
+          <div class="pagination">
+            <div class="pagination-pages">
+              <ListPager
+                page={paged.page}
+                pages={paged.pages}
+                onpage={(next) => (page = next)}
+              />
+            </div>
           </div>
         {/if}
       {/if}
     </section>
   {/if}
 </div>
+
+{#snippet nothing()}
+  <span class="filter-pill-nothing">matches nothing</span>
+{/snippet}
 
 <style>
   .milestones {
@@ -354,43 +446,6 @@
   .note.error {
     color: var(--warning);
     background: var(--warning-bg);
-  }
-  .filters {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .filters :global(.clear-filters) {
-    align-self: flex-start;
-    min-height: var(--tap, 44px);
-  }
-  .search-wrap {
-    position: relative;
-    display: flex;
-    max-width: 28rem;
-  }
-  .search-wrap .col-filter {
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 32px;
-    padding-right: 32px;
-  }
-  @media (width > 760px) {
-    .filters :global(.filter-group) {
-      flex-wrap: nowrap;
-      align-items: flex-start;
-    }
-    .filters :global(.filter-group > .filter-group-label) {
-      flex: none;
-      box-sizing: border-box;
-      width: 118px;
-      align-self: center;
-    }
-    .filters :global(.filter-pills) {
-      flex: 1;
-    }
   }
   .mile-list {
     list-style: none;
@@ -462,19 +517,6 @@
     .milestones {
       padding: 0.5rem;
     }
-    .search-wrap {
-      max-width: none;
-    }
-    .search-wrap .col-filter {
-      min-height: var(--tap, 44px);
-      padding-right: 44px;
-    }
-    .search-wrap :global(.search-clear) {
-      width: 44px;
-      height: 44px;
-      right: 0;
-    }
-    .filters :global(.filter-pill),
     .mile-row :global(.milestone-chip) {
       min-height: var(--tap, 44px);
     }
