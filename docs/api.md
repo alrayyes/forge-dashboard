@@ -7,6 +7,12 @@ for readiness,
 `hidden`, and `hiddenPullRequests` counts
 them), `POST /api/v1/pull-requests/hide` and `/unhide` to hide one pull request
 (until restored, or for `days`) and bring it back,
+`POST /api/v1/needs-you/hide` and `/unhide` to hide up to 100 Needs you items
+(until restored, or for `days`) and bring them back; a hide is stored on the
+server and covers one occurrence, so the same thing happening again is open.
+The six kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
+(failed deployments on `GET /api/v1/main-branches`), for a signed-in browser
+only,
 `GET /api/v1/pull-requests/details` for one pull request's description, comments
 and thumbs up and down reactions (on demand, never in the snapshot; Markdown
 as the forge stores it, cut at 20,000 characters, the first 50 comments, a

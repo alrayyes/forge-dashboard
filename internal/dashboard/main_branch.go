@@ -134,6 +134,9 @@ type MainBranchDeployment struct {
 	// LiveOID is the full id of the commit the environment runs, for the
 	// comparison behind Behind. Never sent.
 	LiveOID string `json:"-"`
+	// HideID, Hidden and HiddenUntil are set on a failed one, when the
+	// response is built.
+	Hiding
 }
 
 // MainBranchDeploymentLive is the deployment an environment still runs.

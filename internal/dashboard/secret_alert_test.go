@@ -30,15 +30,22 @@ func TestReadSecretAlerts_NewestFirstAcrossRepositories(t *testing.T) {
 	}
 	reader := secretReader{"o/a": {at("o/a", 1)}, "o/b": {at("o/b", 3), at("o/b", 2)}}
 
-	got := dashboard.ReadSecretAlerts(t.Context(), reader, []string{"o/a", "o/b", "o/broken", "no-slash"})
+	got, read := dashboard.ReadSecretAlerts(t.Context(), reader, []string{"o/a", "o/b", "o/broken", "no-slash"})
 
-	assert.Equal(t, []dashboard.SecretAlert{at("o/b", 3), at("o/b", 2), at("o/a", 1)}, got)
+	want := []dashboard.SecretAlert{at("o/b", 3), at("o/b", 2), at("o/a", 1)}
+	for i := range want {
+		want[i].HideID = "0"
+	}
+	assert.Equal(t, want, got)
+	assert.ElementsMatch(t, []string{"o/a", "o/b"}, read)
 }
 
 func TestReadSecretAlerts_NoneIsAnEmptyList(t *testing.T) {
 	t.Parallel()
 
-	assert.NotNil(t, dashboard.ReadSecretAlerts(t.Context(), secretReader{}, nil))
+	got, _ := dashboard.ReadSecretAlerts(t.Context(), secretReader{}, nil)
+
+	assert.NotNil(t, got)
 }
 
 func TestAggregator_Delivered_ASecretAlertTellsSubscribersAndFetchesNothing(t *testing.T) {

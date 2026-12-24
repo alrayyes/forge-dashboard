@@ -53,6 +53,7 @@ type PushMirror struct {
 	FailingSince time.Time `json:"failingSince"`
 	// Mirrors is how many push mirrors the repository has. A sync runs them all.
 	Mirrors int `json:"mirrors"`
+	Hiding
 }
 
 // PushMirrorReader is a Source that can list a repository's push mirrors. A

@@ -45,6 +45,20 @@ test('reads the list and hands it over', async () => {
   expect(held).toEqual([['a', 'b']]);
 });
 
+test('a hidden change is not handed over', async () => {
+  const { read, waiting, held } = harness();
+
+  const done = read();
+  waiting[0]?.(
+    Response.json({
+      changes: [{ ...change('a'), hidden: true }, change('b')],
+    }),
+  );
+  await done;
+
+  expect(held).toEqual([['b']]);
+});
+
 test('a reply older than one already handed over is dropped', async () => {
   const { read, waiting, held } = harness();
 

@@ -386,6 +386,9 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/access-changes", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAccessChanges(deps))))
 	mux.Handle("POST /api/v1/access-changes/{id}/dismiss", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, false))))
 	mux.Handle("POST /api/v1/access-changes/{id}/restore", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleAccessChangeDismissal(deps, true))))
+	// A session only, as the lists these items come from are.
+	mux.Handle("POST /api/v1/needs-you/hide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouHide(deps))))
+	mux.Handle("POST /api/v1/needs-you/unhide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouUnhide(deps))))
 	// A session only: which versions were published is read where the page
 	// shows a row, and the webhook is the only source.
 	mux.Handle("GET /api/v1/packages", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePackages(deps))))

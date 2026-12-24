@@ -44,7 +44,7 @@ func TestStore_AccessChanges_NoneRecorded_IsEmptyNotNil(t *testing.T) {
 	assert.Empty(t, got)
 }
 
-func TestStore_DismissAccessChange_LeavesTheListUntilRestored(t *testing.T) {
+func TestStore_DismissAccessChange_MarksItHiddenUntilRestored(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	require.NoError(t, store.RecordAccessChange(t.Context(), accessKey("k", dashboard.AccessDeployKey, time.Now())))
@@ -52,7 +52,8 @@ func TestStore_DismissAccessChange_LeavesTheListUntilRestored(t *testing.T) {
 	require.NoError(t, store.DismissAccessChange(t.Context(), "k"))
 	gone, err := store.AccessChanges(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, gone)
+	require.Len(t, gone, 1)
+	assert.True(t, gone[0].Hidden)
 
 	require.NoError(t, store.RestoreAccessChange(t.Context(), "k"))
 	back, err := store.AccessChanges(t.Context())
@@ -71,7 +72,8 @@ func TestStore_RecordAccessChange_AgainDoesNotBringBackADismissedOne(t *testing.
 
 	got, err := store.AccessChanges(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, got)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Hidden)
 }
 
 func TestStore_RemoveAccessChange_ForgetsItSoAReturnShowsAgain(t *testing.T) {

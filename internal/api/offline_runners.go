@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // OfflineRunners matches components.schemas.OfflineRunners.
@@ -24,26 +25,40 @@ type OfflineRunner struct {
 	URL          string          `json:"url"`
 	// NoRunnerOnline is true when the repository has no runner online at all.
 	NoRunnerOnline bool `json:"noRunnerOnline"`
+	dashboard.Hiding
 }
 
 // handleOfflineRunners serves the repository runners seen offline on two reads
 // in a row. It is for a signed-in session only, and each call is a read.
 func handleOfflineRunners(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		runners, serr := readOfflineRunners(r.Context(), deps)
+		runners, open, serr := readOfflineRunners(r.Context(), deps)
+		if serr == nil {
+			hides, err := hidesFor(r.Context(), deps, settings.HiddenOfflineRunner, open)
+			if err != nil {
+				serverError(w, r, err, "could not read what is hidden")
+
+				return
+			}
+			for i := range runners {
+				hides.mark(&runners[i].Hiding, settings.HiddenOfflineRunner, runners[i].Forge, runners[i].Repo)
+			}
+		}
 		serveSessionList(w, r, serr, OfflineRunners{Runners: runners})
 	}
 }
 
 // readOfflineRunners asks each forge for the runners of the repositories the
 // board follows. A forge with no connection, or a source that can't list
-// runners, has none.
-func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, *statusError) {
+// runners, has none. open is what each listed repository has offline, the
+// runners not yet seen twice included.
+func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, openItems, *statusError) {
 	all := []dashboard.OfflineRunner{}
+	open := openItems{}
 	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
 		reader, repos, creds, ok, serr := followedForgeReader[dashboard.RunnerReader](ctx, deps, forge)
 		if serr != nil {
-			return nil, serr
+			return nil, nil, serr
 		}
 		if !ok {
 			continue
@@ -55,6 +70,9 @@ func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, *statu
 		all = append(all, deps.RunnerWatch.Read(ctx, reader, forge, repos, func(repo string) string {
 			return base + "/" + repo + "/settings/actions/runners"
 		})...)
+		for repo, ids := range deps.RunnerWatch.Listed(forge, repos) {
+			open[hideRepo{forge, repo}] = ids
+		}
 	}
 	slices.SortStableFunc(all, func(a, b dashboard.OfflineRunner) int { return a.OfflineSince.Compare(b.OfflineSince) })
 
@@ -62,9 +80,9 @@ func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, *statu
 	for _, o := range all {
 		out = append(out, OfflineRunner{
 			Forge: o.Forge, Repo: o.Repo, Name: o.Name, URL: o.URL, OfflineSince: o.OfflineSince.UTC(),
-			NoRunnerOnline: o.NoRunnerOnline,
+			NoRunnerOnline: o.NoRunnerOnline, HideID: o.ID,
 		})
 	}
 
-	return out, nil
+	return out, open, nil
 }

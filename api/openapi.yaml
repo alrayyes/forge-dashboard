@@ -6381,14 +6381,14 @@ paths:
       operationId: listAccessChanges
       x-mcp-excluded: "Cookie-session only: which keys and accounts were added to a repository is for the signed-in person, so the spec refuses a personal API token with 403."
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      summary: The deploy keys, collaborators and public repositories not yet answered
+      summary: The deploy keys, collaborators and public repositories added
       description: |
         What the "Needs you" card lists after secrets and vulnerability reports:
         a private repository made public, a deploy key added, a collaborator
         added. On GitHub each arrives as a webhook delivery. Forgejo sends none,
         so its repositories' keys, collaborators and visibility are read about
-        once an hour. Each is kept in the database until the person dismisses
-        it. A deploy key shows its title and whether
+        once an hour. Each is kept in the database for up to 90 days, and a
+        dismissed or hidden one is listed with `hidden` set. A deploy key shows its title and whether
         it can write, never its key material or fingerprint, and none of that is
         in the dashboard snapshot, the stream or the logs.
 
@@ -6401,7 +6401,7 @@ paths:
       security: [{ cookieAuth: [] }]
       responses:
         "200":
-          description: The changes not dismissed. Empty where there are none.
+          description: The changes, hidden ones included. Empty where there are none.
           headers:
             Cache-Control:
               schema: { type: string, enum: [no-store] }
@@ -6435,8 +6435,9 @@ paths:
       x-sdk-excluded: "Cookie-session only, like the list it changes."
       summary: Dismiss an access change
       description: |
-        Hides the change from the list, and keeps it hidden when the board is
-        read again or the same delivery arrives twice. Restore undoes it. A
+        Marks the change hidden with no end, and keeps it so when the board is
+        read again or the same delivery arrives twice. The same as hiding it
+        with POST /api/v1/needs-you/hide without `days`. Restore undoes it. A
         signed-in browser session only.
       tags: [dashboard]
       security: [{ cookieAuth: [] }]
@@ -6489,7 +6490,7 @@ paths:
           schema: { type: string }
       responses:
         "204":
-          description: The change is listed again.
+          description: The change is no longer hidden.
         "401":
           description: No valid session cookie was presented.
           content:
@@ -6510,6 +6511,111 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The restore could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/needs-you/hide:
+    post:
+      operationId: hideNeedsYouItems
+      x-mcp-excluded: "Cookie-session only, like the lists it changes."
+      x-sdk-excluded: "Cookie-session only, like the lists it changes."
+      summary: Hide items from Needs you
+      description: |
+        Hides leaked secrets, vulnerability reports, offline runners, failed
+        deployments, access changes and failing push mirrors. Nothing is sent to a
+        forge. A hidden item is still listed by its own endpoint, marked `hidden`,
+        so a client can offer a Restore.
+
+        With `days`, the hide ends by itself that many days from now. Without it
+        the item stays hidden until `POST /api/v1/needs-you/unhide`. A repeat call
+        replaces the earlier choice.
+
+        A hide covers one occurrence. A new alert or report, a runner that came
+        back and went offline again, a later failed deployment or a mirror that
+        recovered and failed again is listed as open. The server forgets a hide once
+        a successful read no longer lists its item. A read that fails or is refused
+        forgets nothing.
+
+        A signed-in browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedsYouHideRequest"
+      responses:
+        "204":
+          description: The items are hidden.
+        "400":
+          description: The body was not valid JSON, or a value in it was missing or out of range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/needs-you/unhide:
+    post:
+      operationId: unhideNeedsYouItems
+      x-mcp-excluded: "Cookie-session only, like the lists it changes."
+      x-sdk-excluded: "Cookie-session only, like the lists it changes."
+      summary: Show hidden Needs you items again
+      description: |
+        Reverses `POST /api/v1/needs-you/hide`, and dismissing an access change.
+        Safe to repeat: an item that isn't hidden stays as it is. A signed-in
+        browser session only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedsYouUnhideRequest"
+      responses:
+        "204":
+          description: The items are not hidden.
+        "400":
+          description: The body was not valid JSON, or a value in it was missing or out of range.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The change could not be saved.
           content:
             application/json:
               schema:
@@ -9568,6 +9674,62 @@ components:
           minimum: 1
           maximum: 365
           description: Hide for this many days, then show it again on its own.
+
+    NeedsYouItem:
+      type: object
+      required: [kind, forge, fullName, id]
+      description: One item of a Needs you list.
+      properties:
+        kind:
+          type: string
+          maxLength: 32
+          enum:
+            [
+              secretAlert,
+              vulnerabilityReport,
+              offlineRunner,
+              failedDeployment,
+              accessChange,
+              pushMirror,
+            ]
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: The repository, as owner/name, as the item's list gave it.
+        id:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The item's `hideId`.
+
+    NeedsYouHideRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/NeedsYouItem"
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Hide for this many days, then show the items again on their own.
+
+    NeedsYouUnhideRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/NeedsYouItem"
 
     PullRequestBotRebaseRequest:
       type: object
@@ -15090,6 +15252,18 @@ components:
       description: One open secret scanning alert. It never holds the secret.
       required: [forge, fullName, number, secretType, validity, createdAt, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this alert to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15167,10 +15341,21 @@ components:
       type: object
       description: |
         A deploy key or collaborator added to a repository, or a repository made
-        public, that the person hasn't answered. It never holds key material or
-        a fingerprint.
+        public, hidden or not. It never holds key material or a fingerprint.
       required: [id, forge, fullName, kind, at, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this change to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         id:
           type: string
           description: Opaque and stable for one key, account or repository.
@@ -15248,6 +15433,18 @@ components:
         holds the description.
       required: [forge, fullName, id, title, createdAt, url]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this report to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15288,6 +15485,18 @@ components:
         address, only its host.
       required: [forge, fullName, host, error, failingSince, mirrors]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this failure of one mirror to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15347,6 +15556,18 @@ components:
       description: A repository runner seen offline on two reads in a row.
       required: [forge, fullName, name, offlineSince, url, noRunnerOnline]
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this runner going offline to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -15630,6 +15851,18 @@ components:
       required: [environment, state, sha, at]
       description: The newest finished deployment to one environment of a repository.
       properties:
+        hideId:
+          type: string
+          description: |
+            Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         environment:
           type: string
         state:
