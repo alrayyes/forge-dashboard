@@ -315,6 +315,18 @@ for (const scheme of SCHEMES) {
   }
 }
 
+test('the copy command button is a phone-sized target beside the new token', async () => {
+  await open({ width: 390, scheme: 'light', text: 100, group: 'integrations' });
+  await makeToken();
+  const button = page
+    .getByRole('button', { name: 'Copy command with token' })
+    .element() as HTMLElement;
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+    window.innerWidth,
+  );
+});
+
 // --- The room under Save ---------------------------------------------------
 
 // The gap between two stacked cards, and the room under the visible Save row:
