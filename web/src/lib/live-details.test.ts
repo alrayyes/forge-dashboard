@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   forgeLabelOf,
   registerForgeCapabilities,
@@ -12,6 +12,11 @@ import {
   sharedNoteOf,
 } from './live-details.js';
 import { loadFailureText } from './load-failure-text.js';
+
+// Other files in the same bun process can leave forges registered; start and
+// leave every test with none (#8427).
+beforeEach(resetForgeCapabilities);
+afterEach(resetForgeCapabilities);
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const ahead = new Date(NOW + 3_600_000).toISOString();
