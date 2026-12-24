@@ -18,7 +18,7 @@ type RowPartsWiring = Parameters<typeof wireRowParts>[0];
 
 export type RowsBoardsPage<W> = Omit<
   RowPartsWiring,
-  'pullFields' | 'issueFields' | 'oneLine'
+  'pullFields' | 'issueFields' | 'oneLine' | 'searchTerm'
 > &
   Omit<SharedFiltersWiring, 'renderBoth' | 'resetBoards'> &
   Omit<
@@ -99,6 +99,7 @@ export function wireRowsFiltersBoards<W>(page: RowsBoardsPage<W>) {
   // ---- what the lists draw for one item, in features/rows ----
   const { pullPart, issuePart, placeAllNotes } = wireRowParts({
     view: () => page.view(),
+    searchTerm: () => sharedState.shared.title ?? '',
     pullFields: () => boardState.pullFields,
     issueFields: () => boardState.issueFields,
     oneLine: () => boardState.oneLineKnown,

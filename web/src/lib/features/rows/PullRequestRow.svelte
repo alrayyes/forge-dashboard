@@ -66,6 +66,7 @@
     ci,
     merge,
     review,
+    term = "",
     ...title
   }: Omit<TitleProps, "item"> &
     Omit<StatusProps, "item"> & {
@@ -118,8 +119,10 @@
       {...title}
       {item}
       {titleHover}
+      {term}
     /><OutsideContributorChip {item} waiting={waitingDays(item)} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
+        {term}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}
         id="milestone-chip-{domSafeId(rowKey)}"

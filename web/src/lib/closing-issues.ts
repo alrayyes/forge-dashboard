@@ -5,6 +5,7 @@ import { onPlainClick } from './in-app-links.js';
 import { closedCue, stateClause } from './issue-state.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { refContent } from './related-band.js';
+import { numberMarks, type Range } from './search-marks.js';
 import type {
   LinkPillModel,
   PillFold,
@@ -143,10 +144,18 @@ export function closingRow(
   prKey: string,
   prRepo: string,
   list: ClosingIssue[] | undefined,
+  term = '',
 ): PillRow<ClosingIssue> {
   const items = list ?? [];
+  const found = (issue: ClosingIssue) => numberMarks(issue.number, term);
+  // The number's digits follow the last "#" of what the pill shows.
+  const marks = (issue: ClosingIssue, text: string) => {
+    const from = text.lastIndexOf('#') + 1;
+    return found(issue).map(([a, b]): Range => [from + a, from + b]);
+  };
   const pill = (issue: ClosingIssue): PillModel => ({
     id: closingPillId(prKey, issue),
+    marks: marks(issue, issueNumber(issue, prRepo)),
     className: closingPillClass(issue),
     name: closingPillName(issue, prRepo),
     title: closingPillTitle(issue),
@@ -162,6 +171,7 @@ export function closingRow(
     lead: refs ? 'Refs' : 'Closes',
     tone: refs ? 'muted' : 'strong',
     pill,
+    matches: (issue) => found(issue).length > 0,
   };
 }
 

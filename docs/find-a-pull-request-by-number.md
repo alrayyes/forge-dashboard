@@ -6,6 +6,9 @@ repo that has it. `25` lists 25, 250, 2509 and so on. The `#` is optional. The
 box still matches titles, so `2024` also finds a pull request with 2024 in its
 title.
 
+Each row marks what matched, in its title, numbers and milestone. A title cut
+short shows whole when the match is past the cut.
+
 ## Find a pull request by its issue
 
 The same number also lists the pull requests that close or ref an issue with

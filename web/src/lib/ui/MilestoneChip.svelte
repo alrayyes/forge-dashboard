@@ -9,6 +9,8 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
 -->
 <script lang="ts">
   import { openMilestone } from "#lib/milestone-dialog.js";
+  import { textMarks } from "#lib/search-marks.js";
+  import Marked from "./Marked.svelte";
   import type { MilestoneDialogTarget } from "#lib/MilestoneDialog.svelte";
   import {
     type MilestoneCounts,
@@ -24,8 +26,11 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     leave,
     openCount,
     closedCount,
+    term = "",
   }: {
     title: string;
+    /** What a search looks for, marked in the name. */
+    term?: string;
     /** Stable across redraws, so focus can return to this chip. */
     id: string;
     /** The milestone in each repository it is read from. */
@@ -78,7 +83,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     aria-label={name}
     aria-haspopup="dialog"
     onclick={open}
-  ><svg viewBox="0 0 16 16" class="milestone-flag" aria-hidden="true" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name">{title}</span>{#if filled}<span class="milestone-clip" aria-hidden="true"><span class="milestone-fill"></span></span><span class="milestone-over" aria-hidden="true"><svg viewBox="0 0 16 16" class="milestone-flag" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name" data-name={title}></span></span>{/if}</button>{#if count}<span class="milestone-count" aria-hidden="true">{count}</span>{/if}</span>
+  ><svg viewBox="0 0 16 16" class="milestone-flag" aria-hidden="true" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name"><Marked text={title} ranges={textMarks(title, term)} /></span>{#if filled}<span class="milestone-clip" aria-hidden="true"><span class="milestone-fill"></span></span><span class="milestone-over" aria-hidden="true"><svg viewBox="0 0 16 16" class="milestone-flag" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name" data-name={title}></span></span>{/if}</button>{#if count}<span class="milestone-count" aria-hidden="true">{count}</span>{/if}</span>
 
 <style>
   /* Plain :global(), with no :where() to scope by: the Issues page's Milestone
@@ -123,6 +128,23 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* A search's mark sits above the fill's copy of the name (#8468). */
+  :global(.milestone-chip-name mark) {
+    position: relative;
+    z-index: 1;
+  }
+  /* The name clips what sticks out of it, so a marked one is given room under
+     its letters for the underline, without growing the chip. */
+  :global(.milestone-chip-name:has(mark)) {
+    padding-block: 3px;
+    margin-block: -3px;
+  }
+  /* A name cut before its match shows whole (fit-marked-cuts.ts). */
+  :global(.milestone-chip[data-open-cut] .milestone-chip-name) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
   /* In a pop-up's attribute cluster, which is never narrower than its widest
      chip, a share of the cluster is no cap at all: a fixed one cuts the name. */

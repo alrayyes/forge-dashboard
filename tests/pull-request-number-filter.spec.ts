@@ -134,6 +134,23 @@ test.describe('filter the Pull requests page by number (2514)', () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
+  // Matching and marking are unit and component tested. Only the browser shows
+  // the box's term reaching the served rows.
+  test('typing marks what matched in each row, and clearing unmarks it (8468)', async ({
+    page,
+  }) => {
+    const marks = page.locator('#pr-rows mark');
+    await box(page).pressSequentially('25');
+    await expect(marks).toHaveText(['25', '25', '25']);
+    await expect(box(page)).toBeFocused();
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+    await box(page).press('Escape');
+    await expect(marks).toHaveCount(0);
+  });
+
   test('a number that matches nothing shows the empty state', async ({
     page,
   }) => {

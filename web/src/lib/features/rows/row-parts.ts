@@ -67,6 +67,8 @@ export type RowPartsPage = Pick<
   | 'stoppedFacts'
 > & {
   view: () => string;
+  /** What the title box searches for, lower-cased; empty when nothing (#8468). */
+  searchTerm: () => string;
   pullFields: () => RowFields;
   issueFields: () => RowFields;
   // Whether the last resize measured the rows' notes as one line.
@@ -353,8 +355,10 @@ export function createRowParts(page: RowPartsPage) {
 
   function detailsOf(pr: PullRequestItem) {
     const key = prKey(pr);
+    const term = page.searchTerm();
     return {
       rowKey: key,
+      term,
       item: pr,
       fields: page.pullFields(),
       logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))?.logoUrl,
@@ -367,8 +371,8 @@ export function createRowParts(page: RowPartsPage) {
         number: pr.number,
       },
       pills: [
-        closingRow(key, pr.repo, pr.closesIssues),
-        closingRow(`${key}:refs`, pr.repo, pr.refsIssues),
+        closingRow(key, pr.repo, pr.closesIssues, term),
+        closingRow(`${key}:refs`, pr.repo, pr.refsIssues, term),
       ],
       onOpenLinked: (issue: ClosingIssue, triggerId: string) =>
         openClosingIssue(pr, issue, triggerId),
