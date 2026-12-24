@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -49,7 +48,7 @@ func TestGitHubInstalled_AnIDInTheUsersInstallations_IsStoredWithItsAccountAndRe
 	c := newGHConnFixture(t, true)
 	c.connect(t)
 
-	resp := c.installed(t, "installation_id=200&setup_action=install")
+	resp := c.installed(t, "installation_id=200&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
@@ -121,7 +120,7 @@ func TestGitHubInstalled_AnIDNotInTheUsersInstallations_StoresNothing(t *testing
 	c := newGHConnFixture(t, true)
 	c.connect(t)
 
-	resp := c.installed(t, "installation_id=999&setup_action=install")
+	resp := c.installed(t, "installation_id=999&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, "installation_unverified", setupErrorOf(t, resp))
@@ -134,7 +133,7 @@ func TestGitHubInstalled_ARequestForApproval_SendsTheBrowserBackToSayWaiting(t *
 	c := newGHConnFixture(t, true)
 	c.connect(t)
 
-	resp := c.installed(t, "setup_action=request")
+	resp := c.installed(t, "setup_action=request&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
@@ -157,7 +156,7 @@ func TestGitHubInstalled_BadInput_StoresNothing(t *testing.T) {
 			c := newGHConnFixture(t, true)
 			c.connect(t)
 
-			resp := c.installed(t, query)
+			resp := c.installed(t, query+"&state=setup")
 			defer func() { _ = resp.Body.Close() }()
 
 			assert.Equal(t, "installation_unverified", setupErrorOf(t, resp))
@@ -171,7 +170,7 @@ func TestGitHubInstalled_WithoutAConnectedAccount_StoresNothing(t *testing.T) {
 
 	c := newGHConnFixture(t, true)
 
-	resp := c.installed(t, "installation_id=100&setup_action=install")
+	resp := c.installed(t, "installation_id=100&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, "not_connected", setupErrorOf(t, resp))
@@ -201,7 +200,7 @@ func TestGitHubInstalled_AStoreError_AnswersAnErrorAndRebuildsNothing(t *testing
 	require.NoError(t, err)
 	before := c.builds.Load()
 
-	resp := c.installed(t, "installation_id=200&setup_action=install")
+	resp := c.installed(t, "installation_id=200&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, "save_failed", setupErrorOf(t, resp))
@@ -213,7 +212,7 @@ func TestGitHubInstalled_WithoutAnOAuthClient_SaysNotConnected(t *testing.T) {
 
 	c := newGHConnFixture(t, false)
 
-	resp := c.installed(t, "installation_id=100&setup_action=install")
+	resp := c.installed(t, "installation_id=100&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, "not_connected", setupErrorOf(t, resp))
@@ -222,8 +221,7 @@ func TestGitHubInstalled_WithoutAnOAuthClient_SaysNotConnected(t *testing.T) {
 
 const settingsConnections = "/settings.html#connections"
 
-// finishedBoard is a connected board that has an installation saved already,
-// so GitHub's next return to the Setup URL is a change, not first-time setup.
+// finishedBoard is a connected board that has an installation saved already.
 func finishedBoard(t *testing.T) *ghConnFixture {
 	t.Helper()
 
@@ -235,53 +233,41 @@ func finishedBoard(t *testing.T) *ghConnFixture {
 	return c
 }
 
-func TestGitHubInstalled_ABoardWithAnInstallation_ReturnsToSettingsAfterAChange(t *testing.T) {
+// The setup page opens once, so only an install that was started there goes
+// back to it, and it says so in the state the Setup URL gets back.
+func TestGitHubInstalled_WithoutTheSetupState_ReturnsToSettings(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"no state":         "installation_id=200&setup_action=install",
+		"another state":    "installation_id=200&setup_action=install&state=settings",
+		"an update":        "installation_id=200&setup_action=update",
+		"an unknown state": "installation_id=200&setup_action=install&state=%2F%2Fevil.example",
+	}
+	for name, query := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newGHConnFixture(t, true)
+			c.connect(t)
+
+			resp := c.installed(t, query)
+			defer func() { _ = resp.Body.Close() }()
+
+			assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
+		})
+	}
+}
+
+func TestGitHubInstalled_WithTheSetupState_ReturnsToTheSetupPage(t *testing.T) {
 	t.Parallel()
 
 	c := finishedBoard(t)
 
-	resp := c.installed(t, "installation_id=100&setup_action=update")
+	resp := c.installed(t, "installation_id=200&setup_action=install&state=setup")
 	defer func() { _ = resp.Body.Close() }()
 
-	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
-}
-
-func TestGitHubInstalled_ABoardWithAnInstallation_ReturnsToSettingsAfterAnotherInstall(t *testing.T) {
-	t.Parallel()
-
-	c := finishedBoard(t)
-
-	resp := c.installed(t, "installation_id=200&setup_action=install")
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
-}
-
-func TestGitHubInstalled_WhenTheInstallationsCannotBeRead_KeepsTheSetupPage(t *testing.T) {
-	t.Parallel()
-
-	c := finishedBoard(t)
-	_, err := c.db.ExecContext(t.Context(), `DROP TABLE github_app_installations`)
-	require.NoError(t, err)
-
-	resp := c.installed(t, "installation_id=200&setup_action=install")
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.True(t, strings.HasPrefix(resp.Header.Get("Location"), "/setup"), resp.Header.Get("Location"))
-}
-
-func TestGitHubInstalled_ABoardLinkedToForgejo_ReturnsToSettingsAfterItsFirstInstall(t *testing.T) {
-	t.Parallel()
-
-	c := newGHConnFixture(t, true)
-	c.connect(t)
-	_, err := c.db.ExecContext(t.Context(), `INSERT INTO oauth_tokens (forge, token, updated_at) VALUES ('forgejo', 'x', CURRENT_TIMESTAMP)`)
-	require.NoError(t, err)
-
-	resp := c.installed(t, "installation_id=200&setup_action=install")
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
+	assert.Equal(t, "/setup", resp.Header.Get("Location"))
 }
 
 func TestGitHubInstalled_ABoardWithAnInstallation_ShowsAPendingApprovalOnSettings(t *testing.T) {

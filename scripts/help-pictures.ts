@@ -84,11 +84,10 @@ async function main() {
     await page.goto(`${BASE_URL}/login.html`);
     await page.click('#show-register');
     await page.click('#register-submit');
-    await page.waitForURL(`${BASE_URL}/`, { timeout: 15_000 });
+    await page.waitForURL(`${BASE_URL}/setup`, { timeout: 15_000 });
 
     await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
-    // A signed-in owner with a connected account, so the board isn't
-    // replaced by the setup page.
+    // A signed-in owner with a connected account.
     await page.route('**/api/v1/setup', (route) =>
       route.fulfill({
         status: 200,

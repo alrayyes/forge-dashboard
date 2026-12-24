@@ -12,7 +12,6 @@
   import GitHubSignIn from "./GitHubSignIn.svelte";
   import InstallSteps from "./InstallSteps.svelte";
   import PrimaryLink from "./PrimaryLink.svelte";
-  import { rememberInstall } from "./return.js";
   import RevokeWarning from "./RevokeWarning.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
@@ -99,19 +98,12 @@
 
   async function followInstall(e: MouseEvent) {
     // With a modifier the link opens elsewhere, and this page stays.
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
-      rememberInstall();
-      return;
-    }
-    if (!blocked && warnings.length === 0) {
-      rememberInstall();
-      return;
-    }
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!blocked && warnings.length === 0) return;
     e.preventDefault();
     if (blocked) return;
     const link = e.currentTarget as HTMLAnchorElement;
     if (!(await check?.ask(link))) return;
-    rememberInstall();
     allowLeaving();
     window.location.href = link.href;
   }
