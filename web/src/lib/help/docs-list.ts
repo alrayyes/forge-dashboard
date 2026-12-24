@@ -4,13 +4,9 @@
 // doc needs a decision. Plain data: the Vite config and the check script read
 // it too.
 //
-// Two lists, because the long pages are being rewritten as short ones:
-//   USER_DOCS   short pages grouped by task, the ones the index shows. The
-//               check script fails on one over MAX_WORDS words.
-//   LEGACY_DOCS the long reference pages not yet rewritten. They keep their
-//               address and the index lists them apart, and the word cap
-//               skips them. When a page is rewritten its file leaves this
-//               list and its address goes in OLD_ADDRESSES.
+// USER_DOCS holds short pages grouped by task, the ones the index shows. The
+// check script fails on one over MAX_WORDS words. OLD_ADDRESSES keeps the
+// address of each long page they replaced.
 // To add a page, see "Add a Help page" in CONTRIBUTING.md.
 export interface UserDoc {
   slug: string;
@@ -662,12 +658,8 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   },
 ];
 
-export const LEGACY_DOCS: readonly UserDoc[] = [];
-
-// An address that used to be a long page. Once every one of its replacements
-// is written, /help/<slug> opens a short page that lists them and is not in
-// the index; until then the legacy page still opens, so no address breaks, no
-// link points at an unwritten page and nothing the long page said is lost.
+// An address that used to be a long page. /help/<slug> opens a short page that
+// lists its replacements and is not in the index, so no address breaks.
 export interface OldAddress {
   /** What the page was called, for its title and breadcrumb. */
   title: string;
@@ -832,9 +824,6 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
   },
 };
 
-// Every page Help ships, written ones first.
-export const SHIPPED_DOCS: readonly UserDoc[] = [...USER_DOCS, ...LEGACY_DOCS];
-
 // The groups the index shows: a group with no written page is left out.
 export function indexGroups(
   docs: readonly WrittenDoc[] = USER_DOCS,
@@ -868,25 +857,13 @@ function isReplaced(
   );
 }
 
-// The legacy pages the index still lists: all but one whose replacements are
-// all written, since that address opens their list instead (see resolveSlug).
-export function indexLegacy(
-  legacy: readonly UserDoc[] = LEGACY_DOCS,
-  written: readonly WrittenDoc[] = USER_DOCS,
-  old: Readonly<Record<string, OldAddress>> = OLD_ADDRESSES,
-): UserDoc[] {
-  return legacy.filter((d) => !isReplaced(d.slug, written, old));
-}
-
 export interface Layout {
   written: readonly WrittenDoc[];
-  legacy: readonly UserDoc[];
   old: Readonly<Record<string, OldAddress>>;
 }
 
 const LAYOUT: Layout = {
   written: USER_DOCS,
-  legacy: LEGACY_DOCS,
   old: OLD_ADDRESSES,
 };
 
@@ -894,7 +871,7 @@ export type Resolved =
   | { kind: 'doc'; doc: UserDoc; previous?: UserDoc; next?: UserDoc }
   | { kind: 'moved'; title: string; replacements: WrittenDoc[] };
 
-// What /help/<slug> opens: a page (with its neighbours in its own list), the
+// What /help/<slug> opens: a page (with its neighbours), the
 // list of what replaced an old address, or nothing.
 export function resolveSlug(
   slug: string,
@@ -905,18 +882,14 @@ export function resolveSlug(
     const replacements = replacementsFor(slug, layout.written, layout.old);
     return { kind: 'moved', title: old.title, replacements };
   }
-  for (const list of [layout.written, layout.legacy]) {
-    const at = list.findIndex((d) => d.slug === slug);
-    if (at !== -1) {
-      return {
-        kind: 'doc',
-        doc: list[at],
-        previous: list[at - 1],
-        next: list[at + 1],
-      };
-    }
-  }
-  return null;
+  const at = layout.written.findIndex((d) => d.slug === slug);
+  if (at === -1) return null;
+  return {
+    kind: 'doc',
+    doc: layout.written[at],
+    previous: layout.written[at - 1],
+    next: layout.written[at + 1],
+  };
 }
 
 // Every slug that opens something, for the build to prerender.
@@ -924,7 +897,6 @@ export function helpSlugs(layout: Layout = LAYOUT): string[] {
   const all = [
     ...layout.written.map((d) => d.slug),
     ...Object.keys(layout.old),
-    ...layout.legacy.map((d) => d.slug),
   ];
   return [...new Set(all)].filter((s) => resolveSlug(s, layout) !== null);
 }

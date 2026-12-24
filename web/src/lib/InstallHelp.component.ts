@@ -6,12 +6,20 @@ import { AXE_TAGS } from './dialog-axe';
 import InstallHelp from './InstallHelp.svelte';
 import { installPrompt } from './install-prompt.svelte.js';
 
-// Settings says how to install the app, which differs by browser (#6846).
+// Settings says how to install the app, which differs by browser, and says
+// nothing where there's no way to help (#6846, #8500).
 
 const root = document.createElement('div');
 let shown: ReturnType<typeof mount> | undefined;
 
-function show(props: { ios?: boolean; installed?: boolean } = {}) {
+function show(
+  props: {
+    ios?: boolean;
+    android?: boolean;
+    installed?: boolean;
+    ongone?: () => void;
+  } = {},
+) {
   document.body.appendChild(root);
   shown = mount(InstallHelp, { target: root, props });
   flushSync();
@@ -42,9 +50,18 @@ afterEach(async () => {
   installPrompt.event = null;
 });
 
+const card = () => root.querySelector('#install-help');
+const desktop = { ios: false, android: false, installed: false };
+
+test('shows no card to a browser that offers nothing', () => {
+  show(desktop);
+
+  expect(card()).toBeNull();
+});
+
 test('offers an Install button once the browser does, and uses it once', () => {
-  show({ ios: false, installed: false });
-  expect(button()).toBeUndefined();
+  const ongone = vi.fn();
+  show({ ...desktop, ongone });
 
   const { event, prompt } = offerInstall();
   expect(event.defaultPrevented).toBe(true);
@@ -52,9 +69,35 @@ test('offers an Install button once the browser does, and uses it once', () => {
   flushSync();
 
   expect(prompt).toHaveBeenCalledOnce();
+  // The button held focus and the whole card is gone, so the page is told.
+  expect(card()).toBeNull();
+  expect(ongone).toHaveBeenCalledOnce();
+});
+
+test('tells Android with no offer to use the browser menu', async () => {
+  show({ ios: false, android: true, installed: false });
+
+  expect(root.textContent).toContain('Install app or Add to Home screen');
+  expect(root.textContent).toContain('Add app to Home screen');
   expect(button()).toBeUndefined();
-  // The button held focus and is gone, so the card's heading takes it.
+  const results = await axe.run(root, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(results.violations).toEqual([]);
+});
+
+test('keeps the Android card after the offer, and focuses its heading', () => {
+  const ongone = vi.fn();
+  show({ ios: false, android: true, installed: false, ongone });
+  offerInstall();
+  expect(root.textContent).not.toContain('menu');
+
+  button()?.click();
+  flushSync();
+
+  expect(root.textContent).toContain('menu');
   expect(document.activeElement).toBe(root.querySelector('h2'));
+  expect(ongone).not.toHaveBeenCalled();
 });
 
 test('tells an iPhone how, and that it signs in separately', async () => {
@@ -68,9 +111,9 @@ test('tells an iPhone how, and that it signs in separately', async () => {
   expect(results.violations).toEqual([]);
 });
 
-test('says so when the app is already installed', () => {
-  show({ ios: true, installed: true });
+test('shows no card inside the installed app', () => {
+  show({ ios: true, android: true, installed: true });
+  offerInstall();
 
-  expect(root.textContent).toContain('You are using the installed app');
-  expect(root.textContent).not.toContain('Add to Home Screen');
+  expect(card()).toBeNull();
 });

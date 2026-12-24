@@ -55,27 +55,6 @@ const base = {
   ondisconnected: () => {},
 };
 
-test('asks for no token and no username on either forge', async () => {
-  await render(ConnectionsCards, base);
-  await expect
-    .element(page.getByRole('heading', { name: 'GitHub', level: 2 }))
-    .toBeVisible();
-  await expect
-    .element(page.getByRole('heading', { name: 'Forgejo', level: 2 }))
-    .toBeVisible();
-  await expect.element(page.getByLabelText('Instance URL')).toBeVisible();
-  await expect
-    .element(page.getByLabelText(/^Personal access token/))
-    .not.toBeInTheDocument();
-  await expect
-    .element(page.getByLabelText(/^API token/))
-    .not.toBeInTheDocument();
-  await expect.element(page.getByLabelText(/Username/)).not.toBeInTheDocument();
-  await expect
-    .element(page.getByLabelText(/installation ID/))
-    .not.toBeInTheDocument();
-});
-
 test('says Dependabot commands go out as the signed-in account', async () => {
   await render(ConnectionsCards, base);
   await expect

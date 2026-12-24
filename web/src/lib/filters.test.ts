@@ -1007,6 +1007,71 @@ describe('an author pick against a capitalised author', () => {
   });
 });
 
+describe('the Closes and Refs only choices', () => {
+  const link = { repo: 'a/b', number: 1 };
+  const closer = choiceItem({ closesIssues: [link] });
+  const referrer = choiceItem({ refsIssues: [link] });
+  const both = choiceItem({ closesIssues: [link], refsIssues: [link] });
+  const none = choiceItem({});
+
+  test('closes keeps what closes an issue, refs what only refs one', () => {
+    const kept = (value: string) =>
+      [closer, referrer, both, none].map((i) => matchesRefs(i, true, value));
+    expect(kept('closes')).toEqual([true, false, true, false]);
+    expect(kept('refs')).toEqual([false, true, false, false]);
+  });
+
+  test('neither narrows an issue', () => {
+    expect(matchesRefs(none, false, 'closes')).toBe(true);
+    expect(matchesRefs(none, false, 'refs')).toBe(true);
+  });
+
+  test('each has a full and a short name', () => {
+    expect(refsChoiceLabel(true, 'closes')).toBe('Closes an issue');
+    expect(refsChoiceLabel(true, 'refs')).toBe(
+      'Refs an issue without closing it',
+    );
+    expect(refsChoiceShort(true, 'closes')).toBe('Closes');
+    expect(refsChoiceShort(true, 'refs')).toBe('Refs only');
+  });
+
+  test('each button counts what it would list, and dims at none', () => {
+    const buttons = new Map(
+      ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
+        const count = { textContent: '' };
+        return [
+          value,
+          {
+            count,
+            dataset: {} as Record<string, string>,
+            title: '',
+            setAttribute() {},
+            removeAttribute() {},
+            querySelector: () => count,
+          },
+        ];
+      }),
+    );
+    const group = {
+      hidden: true,
+      querySelector: (selector: string) =>
+        buttons.get(/"(.*)"/.exec(selector)?.[1] ?? '') ?? null,
+    } as unknown as HTMLElement;
+
+    offerRefs([group], [closer, both, none], true, '');
+
+    expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
+      '3',
+      '2',
+      '2',
+      '0',
+      '1',
+    ]);
+    expect(buttons.get('refs')?.dataset.noMatch).toBe('true');
+    expect(buttons.get('closes')?.dataset.noMatch).toBeUndefined();
+  });
+});
+
 describe('refsChoiceShort', () => {
   test('is short enough for Any and both choices to share a phone row', () => {
     expect(refsChoiceShort(false, 'yes')).toBe('Has PR');

@@ -29,7 +29,7 @@ func TestWebhook_AWorkflowRunDeliveryNamesItsRunForAPatchedList(t *testing.T) {
 			srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 				return time.AfterFunc(time.Millisecond, f).Stop
 			})
-			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 			token, secret := webhookCredentials(t, srvURL, sessionCookie)
 			basis := dashboard.CheckBasis{Head: headSHA, Signature: "x"}
 			service.KeepChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis,
@@ -51,7 +51,7 @@ func TestWebhook_AWorkflowRunDeliveryNamesItsRunForAPatchedList(t *testing.T) {
 				_, ok := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis)
 
 				return !ok
-			}, time.Second, 5*time.Millisecond, "the delivery landed")
+			}, pollBudget, 5*time.Millisecond, "the delivery landed")
 			_, ok := service.PatchedChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis)
 			assert.Equal(t, tc.want, ok)
 		})

@@ -192,7 +192,6 @@ test('a stopped auto-merge is the merge-state chip, its reason as text', () => {
       '<span class="merge-where" id="stopped-why">The forge turned it off.</span>' +
       '</span></div>',
   );
-  expect(cell.querySelector('.auto-merge-status')).toBeNull();
   expect(cell.querySelector('.wait-slot')?.matches(':empty')).toBe(true);
 });
 

@@ -211,9 +211,6 @@ for (const size of sizes) {
       test(`a success toast keeps waiting while a finger presses its text${armed ? ', from an armed row' : ''}`, async ({
         page,
       }) => {
-        await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-          route.fulfill({ json: { allowBotPrUpdates: false } }),
-        );
         await page.route(
           '**/api/v1/pull-requests/update-branch',
           (route: Route) => route.fulfill({ status: 202 }),

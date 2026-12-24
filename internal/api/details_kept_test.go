@@ -31,7 +31,7 @@ func hookedKeptRepo() []dashboard.Repo {
 // waitForRepos waits for the first fetch, which is what says a repo has a hook.
 func waitForRepos(t *testing.T, svc *dashboard.Service) {
 	t.Helper()
-	require.Eventually(t, func() bool { return svc.Running() && len(svc.Get().Repos) > 0 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return svc.Running() && len(svc.Get().Repos) > 0 }, pollBudget, 5*time.Millisecond)
 }
 
 // newKeptDetailsFixture serves a GitHub source that reads pull request details.

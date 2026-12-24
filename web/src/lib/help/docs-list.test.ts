@@ -4,8 +4,6 @@ import {
   HELP_GROUPS,
   helpSlugs,
   indexGroups,
-  indexLegacy,
-  LEGACY_DOCS,
   OLD_ADDRESSES,
   replacementsFor,
   resolveSlug,
@@ -202,50 +200,11 @@ describe('the old rate limits address', () => {
   });
 });
 
-describe('the legacy pages', () => {
-  test('are not also pages of the new layout', () => {
-    const written = new Set(USER_DOCS.map((d) => d.slug));
-    for (const d of LEGACY_DOCS) expect(written.has(d.slug)).toBe(false);
-  });
-});
-
-describe('the legacy list in the index', () => {
-  const legacy = [
-    { slug: 'old', title: 'Old', description: 'x' },
-    { slug: 'kept', title: 'Kept', description: 'y' },
-  ];
-  const old = { old: { title: 'Old', replacedBy: ['a'] } };
-
-  test('leaves out a page once a replacement is written', () => {
-    expect(
-      indexLegacy(legacy, [page('a', 'merge')], old).map((d) => d.slug),
-    ).toEqual(['kept']);
-  });
-
-  test('keeps a page listed until every replacement is written', () => {
-    const partial = { old: { title: 'Old', replacedBy: ['a', 'b'] } };
-    expect(
-      indexLegacy(legacy, [page('a', 'merge')], partial).map((d) => d.slug),
-    ).toEqual(['old', 'kept']);
-  });
-
-  test('keeps an old address listed while no replacement is written', () => {
-    expect(indexLegacy(legacy, [], old).map((d) => d.slug)).toEqual([
-      'old',
-      'kept',
-    ]);
-  });
-});
-
 describe('resolving an address', () => {
   const written = [page('a', 'merge'), page('b', 'fix')];
-  const legacy = [
-    { slug: 'old', title: 'Old', description: 'x' },
-    { slug: 'long', title: 'Long', description: 'y' },
-  ];
   const oldAddresses = { old: { title: 'Old', replacedBy: ['a', 'b'] } };
   const resolve = (slug: string) =>
-    resolveSlug(slug, { written, legacy, old: oldAddresses });
+    resolveSlug(slug, { written, old: oldAddresses });
 
   test('opens a written page with its neighbours in its own list', () => {
     expect(resolve('b')).toEqual({
@@ -256,17 +215,6 @@ describe('resolving an address', () => {
     });
   });
 
-  test('opens a legacy page that has no replacement written', () => {
-    expect(resolveSlug('long', { written, legacy, old: oldAddresses })).toEqual(
-      {
-        kind: 'doc',
-        doc: legacy[1],
-        previous: legacy[0],
-        next: undefined,
-      },
-    );
-  });
-
   test('opens the list of replacements for an old address', () => {
     expect(resolve('old')).toEqual({
       kind: 'moved',
@@ -275,17 +223,11 @@ describe('resolving an address', () => {
     });
   });
 
-  test('keeps opening the legacy page until every replacement is written', () => {
+  test('is nothing while a replacement is still unwritten', () => {
     const partial = {
       old: { title: 'Old', replacedBy: ['a', 'zzz', 'b'] },
     };
-    const r = resolveSlug('old', { written, legacy, old: partial });
-    expect(r).toMatchObject({ kind: 'doc', doc: legacy[0] });
-  });
-
-  test('falls back to the legacy page while no replacement is written', () => {
-    const r = resolveSlug('old', { written: [], legacy, old: oldAddresses });
-    expect(r).toMatchObject({ kind: 'doc', doc: legacy[0] });
+    expect(resolveSlug('old', { written, old: partial })).toBeNull();
   });
 
   test('is nothing for an unknown slug, or an old address with no page', () => {
@@ -293,18 +235,16 @@ describe('resolving an address', () => {
     expect(
       resolveSlug('gone', {
         written: [],
-        legacy: [],
         old: { gone: { title: 'Gone', replacedBy: ['a'] } },
       }),
     ).toBeNull();
   });
 
   test('lists every address that opens something', () => {
-    expect(helpSlugs({ written, legacy, old: oldAddresses })).toEqual([
+    expect(helpSlugs({ written, old: oldAddresses })).toEqual([
       'a',
       'b',
       'old',
-      'long',
     ]);
   });
 });

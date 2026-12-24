@@ -61,6 +61,7 @@ describe('the Branches filter as saved state', () => {
       query: 'Wiki',
       author: '',
       committed: '',
+      package: 'npm',
     } as const;
     expect(filterFromState(filterToState(filter))).toEqual(filter);
   });
@@ -135,6 +136,7 @@ describe('saving and restoring it', () => {
       query: 'api',
       author: '',
       committed: '',
+      package: 'all',
     }),
   });
 
@@ -148,6 +150,7 @@ describe('saving and restoring it', () => {
       query: 'api',
       author: '',
       committed: '',
+      package: 'all',
     });
     expect(puts).toHaveLength(1);
     expect(puts[0].branches?.status).toBe('failed');
@@ -173,6 +176,7 @@ describe('saving and restoring it', () => {
       query: 'x',
       author: '',
       committed: '',
+      package: 'all',
     });
   });
 

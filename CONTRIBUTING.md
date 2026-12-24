@@ -557,12 +557,9 @@ A Help page answers one task for one reader, in 500 words or fewer.
 A picture is embedded in the binary, as WebP, with alt text. "Help pictures"
 below says how they are made.
 
-When pages replace a long one, write all of them first. Then delete the long
-file, take it out of `LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with
-the slugs that replace it. That address then opens a short page listing them,
-and is not in the index. Until every one is written, the long page stays in
-`LEGACY_DOCS`: the word cap skips it, it keeps its address, and the index lists
-it under "More help", so nothing it said goes missing.
+When pages replace a page, write all of them first. Then delete the old file and
+keep its address in `OLD_ADDRESSES` with the slugs that replace it. That address
+then opens a short page listing them, and is not in the index.
 
 ### Help pictures
 
@@ -794,13 +791,13 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   requests, Fix a problem, Understand the board), built from the short pages
   that `USER_DOCS` in `web/src/lib/help/docs-list.ts` names, read at build time.
   They are written for the app, not cut from the long docs. A group shows only
-  once it has a written page. Long pages wait in `LEGACY_DOCS` until all their
-  replacements exist. The index ends with one link to the full docs on the code
-  host, the only one: Help fetches nothing from a host. Every other file under
-  `docs/` is excluded in that list, and `bun run lint:help` fails on a new one
-  that is on neither list. A link from a Help page to a page Help doesn't ship
-  shows as plain text. Pictures are embedded in the binary, because the CSP
-  allows images from `'self'` only. See "Add a Help page" below and
+  once it has a written page. The index ends with one link to the full docs on
+  the code host, the only one: Help fetches nothing from a host. Every other
+  file under `docs/` is excluded in that list, and `bun run lint:help` fails
+  on a new one that is on neither list. A link from a Help page to a page Help
+  doesn't ship shows as plain text. Pictures are embedded in the binary,
+  because the CSP allows images from `'self'` only. See "Add a Help page"
+  below and
   [the decision](docs/adr/0003-help-is-short-pages-written-for-the-app.md).
 - `web/src/lib` is moving into layers, and code in them imports only downward:
   routes, then `features/<name>`, then `data` or `ui`. A feature has one entry

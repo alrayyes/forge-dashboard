@@ -257,38 +257,6 @@ describe('check-help-docs', () => {
       const body = `# A\n\n${'[word](https://example.com/a/b/c) '.repeat(499)}\n`;
       expect(checkHelpDocs(only(body), lists)).toEqual([]);
     });
-
-    test('skips a legacy page, until it is rewritten', () => {
-      const root = only(words(900));
-      expect(
-        checkHelpDocs(root, {
-          listed: [],
-          legacy: ['a'],
-          excluded: lists.excluded,
-        }),
-      ).toEqual([]);
-    });
-
-    test('still holds a legacy page to the other rules', () => {
-      const root = only('# A\n\nSee hush-hush.');
-      expect(
-        checkHelpDocs(root, {
-          listed: [],
-          legacy: ['a'],
-          excluded: lists.excluded,
-        }),
-      ).toHaveLength(1);
-    });
-
-    test('fails on a page on both the written and the legacy list', () => {
-      expect(
-        checkHelpDocs(repo(good), {
-          listed: ['a'],
-          legacy: ['a'],
-          excluded: lists.excluded,
-        }),
-      ).toEqual(['docs/a.md is on both lists']);
-    });
   });
 
   test('passes on this repository', () => {

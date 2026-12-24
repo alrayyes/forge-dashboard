@@ -4,8 +4,11 @@
   // the list and wires the clear button and the slash key itself.
   import { MAX_TITLE } from "./persistence.js";
 
-  // The Issues page matches milestone titles too, so its box says so.
-  let { milestones = false }: { milestones?: boolean } = $props();
+  // The box says what the page's rows match: milestone titles on Issues, the
+  // number of a linked issue on Pull requests and Bots.
+  let { view }: { view?: "pulls" | "issues" | "releases" | "bots" } = $props();
+  const milestones = $derived(view === "issues");
+  const linkedIssues = $derived(view === "pulls" || view === "bots");
 </script>
 
 <span class="filter-group-label bar-label" aria-hidden="true">Search</span>
@@ -18,7 +21,9 @@
     maxlength={MAX_TITLE}
     placeholder={milestones
       ? "Title, milestone or #number"
-      : "Title or #number"}
+      : linkedIssues
+        ? "Title, #PR or #issue"
+        : "Title or #number"}
     aria-label={milestones ? "Filter by title or milestone" : "Filter by title"}
     aria-keyshortcuts="/"
     list="shared-title-options"

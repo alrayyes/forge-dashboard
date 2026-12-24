@@ -94,6 +94,16 @@ describe('parseAddressFilters', () => {
     });
   });
 
+  test('reads closes and refs only for pull requests', () => {
+    for (const value of ['closes', 'refs'])
+      expect(parseAddressFilters(`?refs=${value}`)).toEqual({
+        shared: {},
+        pr: { refs: value },
+        issue: {},
+        view: {},
+      });
+  });
+
   test('ignores unknown names and values', () => {
     expect(
       parseAddressFilters(

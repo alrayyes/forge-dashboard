@@ -35,9 +35,19 @@ test('is a text box the page finds by id and data-col', () => {
   expect(input?.getAttribute('autocomplete')).toBe('off');
 });
 
+test('where rows link issues it says it takes an issue number', () => {
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(mount(TitleSearch, { target: el, props: { view: 'bots' } }));
+  flushSync();
+  const input = el.querySelector<HTMLInputElement>('#title-filter');
+
+  expect(input?.placeholder).toBe('Title, #PR or #issue');
+  expect(input?.getAttribute('aria-label')).toBe('Filter by title');
+});
+
 test('on the Issues page it says it searches milestones too', () => {
   const el = document.body.appendChild(document.createElement('div'));
-  mounted.push(mount(TitleSearch, { target: el, props: { milestones: true } }));
+  mounted.push(mount(TitleSearch, { target: el, props: { view: 'issues' } }));
   flushSync();
   const input = el.querySelector<HTMLInputElement>('#title-filter');
 

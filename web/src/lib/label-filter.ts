@@ -168,14 +168,6 @@ export function repoName(value: string): string {
   return value.slice(value.indexOf(':') + 1);
 }
 
-export function labelSummary(picked: string[], offered: string[]): string {
-  return pickSummary(
-    picked,
-    offered.map((name) => ({ value: name, text: name })),
-    { all: 'All labels', many: 'labels' },
-  );
-}
-
 // The letter shown when an avatar or logo is missing or fails to load.
 export function initialOf(name: string): string {
   const first = [...name.trim()][0];

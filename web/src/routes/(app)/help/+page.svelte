@@ -1,15 +1,13 @@
 <script lang="ts">
   import DocList from "#lib/help/DocList.svelte";
-  import { indexGroups, indexLegacy } from "#lib/help/docs-list.js";
+  import { indexGroups } from "#lib/help/docs-list.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import HelpSearch from "#lib/help/HelpSearch.svelte";
   import type { SearchRecord } from "#lib/help/search.js";
   import TextPage from "#lib/TextPage.svelte";
 
-  // A group shows only once it has a written page, and a page not yet
-  // rewritten sits under "More help" until it is.
+  // A group shows only once it has a written page.
   const groups = indexGroups();
-  const legacy = indexLegacy();
 
   // The search records ship in the app and load as the page opens, so a
   // search works with the network gone. The page reads fine without them.
@@ -30,10 +28,6 @@
     <h2>{group.title}</h2>
     <DocList docs={group.docs} />
   {/each}
-  {#if legacy.length > 0}
-    <h2>{groups.length > 0 ? "More help" : "Pages"}</h2>
-    <DocList docs={legacy} describe />
-  {/if}
 {/snippet}
 
 <TextPage title="Help">

@@ -123,6 +123,7 @@ the history of `main`.
 | Release details                          | ![Screenshot of Release details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-light.png)                         | ![Screenshot of Release details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-dark.png)                         |
 | Bots                                     | ![Screenshot of Bots in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-light.png)                                              | ![Screenshot of Bots in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-dark.png)                                              |
 | Bot details                              | ![Screenshot of Bot details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-light.png)                                 | ![Screenshot of Bot details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-dark.png)                                 |
+| Milestones                               | ![Screenshot of Milestones in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestones-light.png)                                  | ![Screenshot of Milestones in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestones-dark.png)                                  |
 | Insights, with Backlog and Time to close | ![Screenshot of Insights, with Backlog and Time to close in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/insights-light.png)      | ![Screenshot of Insights, with Backlog and Time to close in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/insights-dark.png)      |
 | Audit log                                | ![Screenshot of Audit log in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-light.png)                                    | ![Screenshot of Audit log in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-dark.png)                                    |
 | Audit log on a phone                     | ![Screenshot of Audit log on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-phone-light.png)                   | ![Screenshot of Audit log on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-phone-dark.png)                   |
@@ -155,8 +156,10 @@ Forge Board can sit on a home screen or in an app launcher, with its own icon
 and no browser bar. In Chrome, choose the install option in the address bar or
 menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
 installed iOS app keeps its own sign-in, so you sign in there once even if
-Safari already has a session. Settings, under Display, shows the steps for
-your browser, with an Install button where the browser offers one.
+Safari already has a session. Where it can help, Settings shows an Install the
+app card under Display: an Install button when your browser offers one, or the
+steps for an iPhone, iPad or Android. Other browsers, and the installed app,
+get no card.
 
 There is no offline mode: a cached page would show stale pull request state, so
 the app needs the server to be reachable. The one service worker only shows

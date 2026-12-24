@@ -39,7 +39,7 @@ func TestDashboardStream_ADraftFlippingToReadyAndBackFollowsTheConnectionsFilter
 
 	src := &flippingSource{calls: &atomic.Int64{}, ready: &atomic.Bool{}}
 	srvURL, sessionCookie := newTestServerWithSource(t, src)
-	require.Eventually(t, func() bool { return src.calls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return src.calls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	webhookToken, webhookSecret := webhookCredentials(t, srvURL, sessionCookie)
 
 	// No includeDrafts: the draft is left out of this connection's board.

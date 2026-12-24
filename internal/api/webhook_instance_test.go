@@ -49,7 +49,7 @@ func replacedInstanceServer(t *testing.T, savedURL, pageURL string) (srvURL, tok
 	srvURL, sessionCookie, service := newTestServerWithService(t, rootURLSource{pageURL: pageURL}, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(service.Get().Repos) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(service.Get().Repos) == 1 }, pollBudget, 5*time.Millisecond)
 	token, secret = webhookCredentials(t, srvURL, sessionCookie)
 	store, ok := testSettingsStores.Load(srvURL)
 	require.True(t, ok)

@@ -36,7 +36,7 @@ func runLedgerServer(t *testing.T) (string, string, string, *dashboard.Service) 
 	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	return srvURL, token, secret, service
@@ -50,7 +50,7 @@ func TestWebhook_AWorkflowRunDeliveryEntersTheRunLedger(t *testing.T) {
 
 	assert.Eventually(t, func() bool {
 		return service.RunsKnownComplete(dashboard.ForgeGitHub, "alrayyes/runs", headSHA)
-	}, time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 }
 
 func TestWebhook_ARunHeldForApprovalLeavesTheCommitNotKnownComplete(t *testing.T) {
@@ -61,6 +61,6 @@ func TestWebhook_ARunHeldForApprovalLeavesTheCommitNotKnownComplete(t *testing.T
 
 	assert.Eventually(t, func() bool {
 		return len(service.Runs(dashboard.ForgeGitHub, "alrayyes/runs", headSHA)) == 1
-	}, time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 	assert.False(t, service.RunsKnownComplete(dashboard.ForgeGitHub, "alrayyes/runs", headSHA))
 }

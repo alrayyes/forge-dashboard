@@ -75,10 +75,6 @@ func listReleasesOver(t *testing.T, srvURL string, cookie *http.Cookie, query st
 	return list
 }
 
-// releaseListWindow is how long a test polls for a condition. It only bounds a hang: the
-// poll returns as soon as the condition holds, so a loaded CI runner gets room without a slower run.
-const releaseListWindow = 30 * time.Second
-
 // releaseListServer is a server whose backfill has read the one release.
 func releaseListServer(t *testing.T) (string, *http.Cookie, *releaseListSource) {
 	t.Helper()
@@ -91,7 +87,7 @@ func releaseListServer(t *testing.T) (string, *http.Cookie, *releaseListSource) 
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
 	require.Eventually(t, func() bool {
 		return len(listReleasesOver(t, srvURL, cookie, "").Releases) == 1
-	}, releaseListWindow, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 
 	return srvURL, cookie, source
 }
@@ -156,7 +152,7 @@ func TestReleasesList_IsFillingWhileATrackedRepositoryIsUnread(t *testing.T) {
 		list := listReleasesOver(t, srvURL, cookie, "")
 
 		return len(list.Forges) == 1 && list.Filling
-	}, releaseListWindow, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 }
 
 // unreachableSource is a forge that doesn't answer.
@@ -182,7 +178,7 @@ func TestReleasesList_AForgeThatCannotBeReadKeepsItsListAndSaysSince(t *testing.
 		list = listReleasesOver(t, srvURL, cookie, "")
 
 		return len(list.Forges) == 1 && !list.Forges[0].Readable
-	}, releaseListWindow, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 
 	assert.Equal(t, []string{"v1.0.0"}, list.tags())
 	require.NotNil(t, list.Forges[0].LastReadAt)

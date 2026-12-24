@@ -315,6 +315,18 @@ for (const scheme of SCHEMES) {
   }
 }
 
+test('the copy command button is a phone-sized target beside the new token', async () => {
+  await open({ width: 390, scheme: 'light', text: 100, group: 'integrations' });
+  await makeToken();
+  const button = page
+    .getByRole('button', { name: 'Copy command with token' })
+    .element() as HTMLElement;
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+    window.innerWidth,
+  );
+});
+
 // --- The room under Save ---------------------------------------------------
 
 // The gap between two stacked cards, and the room under the visible Save row:
@@ -487,16 +499,14 @@ for (const scheme of SCHEMES) {
   }
 }
 
-// --- The Connections card without a token field ---------------------------
+// --- The Connections card -------------------------------------------------
 
-// Dependabot commands go out as the signed-in account, so the card has no
-// token input and no saved hint, and says so in one line (#8125).
+// Dependabot commands go out as the signed-in account, and the card says so in
+// one line (#8125).
 for (const width of [320, 390, 1280]) {
   for (const scheme of SCHEMES) {
-    test(`the Connections card has no token field at ${width}px, ${scheme}`, async () => {
+    test(`the Connections card names the signed-in account at ${width}px, ${scheme}`, async () => {
       await open({ width, scheme, group: 'connections' });
-      expect(document.getElementById('github-token')).toBeNull();
-      expect(document.getElementById('github-token-saved')).toBeNull();
       expect(document.getElementById('connections')?.textContent).toMatch(
         /signed-in\s+GitHub account/,
       );

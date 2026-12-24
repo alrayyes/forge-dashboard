@@ -394,17 +394,18 @@ function dropUnknownBlocked(state: SharedFilterState): void {
     delete state.issue.blocked;
 }
 
-// The refs choice is only 'yes' or 'no'. The closing-link choice that used to
+// The refs choice is only 'yes' or 'no', and on pull requests also 'closes'
+// or 'refs' (#8459). The closing-link choice that used to
 // sit beside it is gone (#3655), so a copy that still carries one loses it.
 function dropUnknownClosing(state: SharedFilterState): void {
   delete state.pr.closes;
   delete state.issue.closedBy;
-  for (const [group, key] of [
-    [state.pr, 'refs'],
-    [state.issue, 'refBy'],
+  for (const [group, key, known] of [
+    [state.pr, 'refs', ['yes', 'no', 'closes', 'refs']],
+    [state.issue, 'refBy', ['yes', 'no']],
   ] as const) {
     const value = group[key];
-    if (value !== undefined && value !== 'yes' && value !== 'no')
+    if (value !== undefined && !(known as readonly string[]).includes(value))
       delete group[key];
   }
 }
@@ -447,23 +448,11 @@ function trimPicks(state: SharedFilterState): void {
     if (pick === undefined) continue;
     if (typeof pick !== 'string') delete state.shared[key];
     else {
-      const { kept, dropped } = splitLabels(
-        key === 'author' ? withoutBareLogins(pick) : pick,
-      );
+      const { kept, dropped } = splitLabels(pick);
       state.shared[key] = joinLabels(kept);
       if (dropped.length > 0) droppedPicks.push({ key, names: dropped });
     }
   }
-}
-
-// An Author pick is forge-qualified ("github:ann"), because one login on two
-// forges is two people. A bare login is what an old release saved; it is no
-// longer rewritten into the qualified choices (#5182), so it is dropped rather
-// than held aside and saved again.
-function withoutBareLogins(pick: string): string {
-  return parsePick(pick)
-    .filter((value) => value.includes(':'))
-    .join('\n');
 }
 
 // Picks cut because they no longer fit, noted as the saved filters are read so

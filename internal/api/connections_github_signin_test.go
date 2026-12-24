@@ -546,5 +546,5 @@ func TestSetup_AReaderLeavingAfterTheSave_StillRebuildsTheSources(t *testing.T) 
 	saved.letGo()
 	<-read
 
-	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, 5*time.Second, 10*time.Millisecond)
+	assert.Eventually(t, func() bool { return c.builds.Load() == before+1 }, pollBudget, 10*time.Millisecond)
 }

@@ -38,8 +38,7 @@ The per-repo controls (Auto-update, bot-rebase and Ignore) are in Settings,
 Repositories. Auto-update and
 bot-rebase are described under [Update branches
 automatically](../update-branches-automatically.md). Settings has no Webhooks
-card, and old `#webhooks` and `#webhook-howto` links open Integrations and
-security.
+card.
 
 ## When the dashboard can't create a hook
 

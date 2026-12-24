@@ -20,13 +20,13 @@
   function copyToClipboard(
     value: string,
     onResult: (message: string, kind: "ok" | "error") => void,
+    copied = "Copied.",
+    failed = "Could not copy — select and copy the URL by hand.",
   ) {
     navigator.clipboard
       .writeText(value)
-      .then(() => onResult("Copied.", "ok"))
-      .catch(() =>
-        onResult("Could not copy — select and copy the URL by hand.", "error"),
-      );
+      .then(() => onResult(copied, "ok"))
+      .catch(() => onResult(failed, "error"));
   }
 
   // ---- passkeys ----
@@ -424,6 +424,25 @@
     });
   }
 
+  // One source for the permanent example and the one-time copy. Double quotes
+  // and a single line read the same in bash, zsh, fish and PowerShell.
+  function claudeCommand(token: string): string {
+    return `claude mcp add -s user --transport http forge-dashboard ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+  }
+
+  // Built at click time, so the token is kept nowhere but the box itself.
+  function copyClaudeCommand() {
+    copyToClipboard(
+      claudeCommand(tokenRevealValue),
+      (message, kind) => {
+        tokenStatus = message;
+        tokenStatusKind = kind;
+      },
+      "Copied command.",
+      "Could not copy — copy the token and add it to the command below by hand.",
+    );
+  }
+
   onMount(() => {
     mcpUrl = `${window.location.origin}/api/v1/mcp`;
     loadTokens().catch((err) => {
@@ -608,25 +627,38 @@
   </form>
   <div class="field" id="token-reveal-field" hidden={!tokenRevealVisible}>
     <label for="token-reveal-value"> New token &mdash; copy it now </label>
-    <div class="token-input" use:reserveButtons>
-      <input
-        id="token-reveal-value"
-        type="text"
-        readonly
-        value={tokenRevealValue}
-      />
+    <div class="token-reveal-row">
+      <div class="token-input" use:reserveButtons>
+        <input
+          id="token-reveal-value"
+          type="text"
+          readonly
+          value={tokenRevealValue}
+        />
+        <button
+          type="button"
+          class="token-copy-button"
+          data-copy-target="token-reveal-value"
+          onclick={() => copyTokenReveal(tokenRevealValue)}
+        >
+          Copy token
+        </button>
+      </div>
       <button
         type="button"
-        class="token-copy-button"
-        data-copy-target="token-reveal-value"
-        onclick={() => copyTokenReveal(tokenRevealValue)}
+        class="token-command-button"
+        onclick={copyClaudeCommand}
       >
-        Copy token
+        Copy command with token
       </button>
     </div>
     <p class="field-hint">
       Shown once. It won't be shown again &mdash; losing it means generating a
       new one.
+    </p>
+    <p class="field-hint">
+      The command will stay in your shell history, and you can revoke the token
+      here if it leaks.
     </p>
   </div>
   <ul class="entry-list" id="api-token-list">
@@ -694,7 +726,7 @@
     <ul>
       <li>
         Claude Code: run
-        <pre>claude mcp add -s user --transport http forge-dashboard {mcpUrl} --header "Authorization: Bearer &lt;token&gt;"</pre>
+        <pre>{claudeCommand("<token>")}</pre>
       </li>
       <li>
         Claude (claude.ai and Claude Desktop): open Customize, then Connectors,
@@ -783,11 +815,25 @@
     background: var(--surface-sunken);
     color: var(--ink);
   }
+  /* The command button sits beside the field, and under it on a phone. */
+  .token-reveal-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .token-reveal-row .token-input {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
   .token-copy-button {
     position: absolute;
     right: 5px;
     top: 50%;
     transform: translateY(-50%);
+  }
+  .token-copy-button,
+  .token-command-button {
     font-family: inherit;
     font-size: 0.75rem;
     font-weight: 500;
@@ -798,10 +844,17 @@
     color: var(--ink-2);
     cursor: pointer;
   }
-  .token-copy-button:hover {
+  @media (width <= 760px) {
+    .token-command-button {
+      min-height: var(--tap);
+    }
+  }
+  .token-copy-button:hover,
+  .token-command-button:hover {
     color: var(--ink);
   }
-  .token-copy-button:focus-visible {
+  .token-copy-button:focus-visible,
+  .token-command-button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }

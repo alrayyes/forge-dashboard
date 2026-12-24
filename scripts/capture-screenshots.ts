@@ -44,6 +44,7 @@ import {
 } from '../tests/nav-counts-helper';
 import { fullIssue, fullPullRequest } from '../tests/server-fields-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
+import type { ListedMilestone } from '../web/src/lib/milestones-view';
 import type { SetupFacts } from '../web/src/lib/setup';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -110,6 +111,72 @@ const MILESTONE = {
   complete: true,
   url: `https://github.com/${GH_APP}/milestone/3`,
 };
+
+// The Milestones page's list: an overdue one, one due soon, one with no due
+// date and one with nothing left open, across both forges. Due dates are
+// relative to today, so the picture reads the same every night.
+const dueIn = (n: number) => daysAgo(-n).slice(0, 10);
+
+function listed(
+  forge: 'github' | 'forgejo',
+  repo: string,
+  number: number,
+  title: string,
+  over: Partial<ListedMilestone>,
+): ListedMilestone {
+  const url =
+    forge === 'github'
+      ? `https://github.com/${repo}/milestone/${number}`
+      : `https://git.example.com/${repo}/milestone/${number}`;
+  return {
+    forge,
+    repo,
+    number,
+    title,
+    description: '',
+    state: 'open',
+    dueOn: null,
+    openCount: 0,
+    closedCount: 0,
+    url,
+    updatedAt: daysAgo(1),
+    ...over,
+  };
+}
+
+const MILESTONE_LIST = [
+  listed('forgejo', 'sandbox/proxy-stack', 2, 'Traefik v3 migration', {
+    description: 'Move every router and middleware to the new syntax.',
+    dueOn: dueIn(-6),
+    openCount: 3,
+    closedCount: 9,
+  }),
+  listed('github', GH_APP, MILESTONE.number, MILESTONE.title, {
+    description: 'The first release we tell people about.',
+    dueOn: dueIn(5),
+    openCount: MILESTONE.openCount,
+    closedCount: MILESTONE.closedCount,
+    updatedAt: daysAgo(0.1),
+  }),
+  listed('github', 'example-org/api-gateway', 7, 'Rate limiting', {
+    description: 'Per-client limits with a clear answer when one is hit.',
+    dueOn: dueIn(34),
+    openCount: 8,
+    closedCount: 4,
+    updatedAt: daysAgo(3),
+  }),
+  listed('github', 'example-org/docs-site', 4, 'Getting started guide', {
+    openCount: 0,
+    closedCount: 6,
+    updatedAt: daysAgo(2),
+  }),
+  listed('forgejo', 'sandbox/dotfiles', 1, 'One setup for every machine', {
+    description: 'The same shell and editor on the laptop and the server.',
+    openCount: 5,
+    closedCount: 2,
+    updatedAt: daysAgo(8),
+  }),
+];
 
 function pull(
   number: number,
@@ -338,7 +405,11 @@ const DASHBOARD = dashboardBody({
   ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
   autoMerged: [],
   queuedActions: [],
-  ...countFields(navCountsFor(PULL_REQUESTS, ISSUES.length)),
+  ...countFields(
+    navCountsFor(PULL_REQUESTS, ISSUES.length),
+    0,
+    MILESTONE_LIST.filter((m) => m.state === 'open').length,
+  ),
 });
 
 // The pipeline checks panel of pull request 139: one check in every state the
@@ -631,6 +702,19 @@ async function mockApi(page: Page) {
       }),
     ),
   );
+  // Held back a moment: the page names each forge and draws its logo from what
+  // the dashboard read taught it, and doesn't redraw if that read comes second.
+  await page.route('**/api/v1/milestones', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return json(route, {
+      milestones: MILESTONE_LIST,
+      forges: [
+        { forge: 'github', readable: true },
+        { forge: 'forgejo', readable: true },
+      ],
+      filling: false,
+    });
+  });
   await page.route('**/api/v1/milestones/**', (route) => {
     const closed = route.request().url().includes('state=closed');
     const items = closed
@@ -791,6 +875,11 @@ const PAGES: {
   { name: 'issues', url: '/issues.html', ready: rows('#issue-rows .row') },
   { name: 'releases', url: '/releases.html', ready: rows('#pr-rows .row') },
   { name: 'bots', url: '/bots.html', ready: rows('#pr-rows .row') },
+  {
+    name: 'milestones',
+    url: '/milestones.html',
+    ready: rows('.mile-row .forge-mark'),
+  },
   {
     name: 'insights',
     full: true,

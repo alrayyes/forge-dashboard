@@ -48,7 +48,6 @@ export function scheduledOnCopy(forge: string) {
     note: `Scheduled on ${n}`,
     cancelled: `Merge scheduled on ${n} cancelled.`,
     cancelling: `Cancelling the merge scheduled on ${n}…`,
-    cancelLabel: `Cancel auto-merge scheduled on ${n}`,
     cancelTitle: `Cancels the merge scheduled on ${n}.`,
   };
 }

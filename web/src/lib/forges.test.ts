@@ -8,7 +8,6 @@ import {
   forgeBrandMarkOf,
   forgeIds,
   forgeLabelOf,
-  forgeListText,
   forgesManagedBy,
   forgeToneClassOf,
   isKnownForge,
@@ -248,14 +247,6 @@ describe('the known forges', () => {
     resetForgeCapabilities();
 
     expect(forgeIds()).toEqual([]);
-  });
-
-  test('the list reads as prose, quoted, and as nothing before a read', () => {
-    expect(forgeListText()).toBe('');
-    registerForgeCapabilities([{ forge: 'github' }, { forge: 'forgejo' }]);
-    expect(forgeListText()).toBe('"github" or "forgejo"');
-    registerForgeCapabilities([{ forge: 'gitea' }]);
-    expect(forgeListText()).toBe('"github", "forgejo" or "gitea"');
   });
 });
 

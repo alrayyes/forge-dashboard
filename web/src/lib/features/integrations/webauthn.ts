@@ -1,7 +1,5 @@
-// WebAuthn: base64url <-> ArrayBuffer, browser object <-> server JSON, the
-// same shapes login.js's registration flow uses (#355's add-credential
-// ceremony, run against an already signed-in account). Duplicated rather than
-// shared: login.js is never loaded on the Settings page.
+// WebAuthn: base64url <-> ArrayBuffer, browser object <-> server JSON, for
+// adding a credential to an already signed-in account (#355).
 function base64urlToBuffer(base64url: string): ArrayBuffer {
   const padded = base64url.replace(/-/g, '+').replace(/_/g, '/');
   const padding =

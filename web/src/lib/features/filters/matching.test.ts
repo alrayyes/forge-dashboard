@@ -39,6 +39,30 @@ test('a row without a milestone field matches as before', () => {
   expect(matchesTitleTerm(row, 'spring')).toBe(false);
 });
 
+test('a number also finds the pull request that closes or refs that issue', () => {
+  const closes = item({ title: 'a', closesIssues: [{ number: 123 }] });
+  const refs = item({ title: 'b', refsIssues: [{ number: 123 }] });
+  for (const term of ['123', '#123', '12', ' #123 ']) {
+    expect(matchesTitleTerm(closes, term)).toBe(true);
+    expect(matchesTitleTerm(refs, term)).toBe(true);
+  }
+  expect(matchesTitleTerm(closes, '23')).toBe(false);
+  expect(matchesTitleTerm(refs, '#124')).toBe(false);
+});
+
+test('a number does not match an issue the pull request only mentions', () => {
+  // Not a field the filters read, so it is not on the type.
+  const row = { title: 'a', mentionsIssues: [{ number: 123 }] };
+  const mentions = item(row);
+  expect(matchesTitleTerm(mentions, '123')).toBe(false);
+});
+
+test('words are never read as a linked issue number', () => {
+  const linked = item({ title: 'a', closesIssues: [{ number: 123 }] });
+  expect(matchesTitleTerm(linked, 'fix 123')).toBe(false);
+  expect(matchesTitleTerm(linked, '##123')).toBe(false);
+});
+
 test('digits match a number prefix and a milestone title alike', () => {
   const sprint = { number: 2, title: 'Sprint 12' };
   expect(matchesTitleTerm(item({ number: 120, milestone: sprint }), '12')).toBe(

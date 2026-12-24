@@ -18,6 +18,13 @@
     zoneNames,
   } from "#lib/time.svelte.js";
 
+  let heading = $state<HTMLHeadingElement>();
+
+  // Where focus goes when the card below this one takes itself away (#8500).
+  export function focusHeading() {
+    heading?.focus();
+  }
+
   // ---- theme (#352) ----
   // The page seeds it from the cookie (#548) and corrects it once the
   // settings load, so it is bound rather than owned here. Null until then.
@@ -153,7 +160,7 @@
 </script>
 
 <div class="card">
-  <h2>Appearance</h2>
+  <h2 tabindex="-1" bind:this={heading}>Appearance</h2>
   <!-- A binding, not onchange: the page is prerendered, and hydration only
        picks up a choice made before it through a binding (#7289). -->
   <fieldset class="theme-segmented">

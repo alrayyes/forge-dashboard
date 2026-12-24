@@ -32,7 +32,7 @@ func TestWebhook_ACheckHeaderOverABodyThatIsNotThatCheckEventDoesNotMarkChecksSe
 			srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 				return time.AfterFunc(time.Millisecond, f).Stop
 			})
-			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+			require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 			token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 			body := []byte(`{"action":"created",` + payload + `,"repository":{"full_name":"alrayyes/forged","name":"forged","owner":{"login":"alrayyes"}}}`)
@@ -49,7 +49,7 @@ func TestWebhook_ACheckHeaderOverABodyThatIsNotThatCheckEventDoesNotMarkChecksSe
 				_, ok := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/forged", dashboard.EventClassOther)
 
 				return ok
-			}, time.Second, 5*time.Millisecond, "the delivery is still recorded, as an event of no particular class")
+			}, pollBudget, 5*time.Millisecond, "the delivery is still recorded, as an event of no particular class")
 			_, seen := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/forged", dashboard.EventClassCheck)
 			assert.False(t, seen)
 			_, shaSeen := service.LastCheckDelivery(dashboard.ForgeGitHub, "alrayyes/forged", headSHA)
@@ -69,7 +69,7 @@ func TestWebhook_ACheckSuiteDeliveryDoesNotMarkChecksSeen(t *testing.T) {
 	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	body := []byte(`{"action":"completed","check_suite":{"id":1,"head_sha":"` + headSHA + `"},"repository":{"full_name":"alrayyes/suite","name":"suite","owner":{"login":"alrayyes"}}}`)
@@ -86,7 +86,7 @@ func TestWebhook_ACheckSuiteDeliveryDoesNotMarkChecksSeen(t *testing.T) {
 		_, ok := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/suite", dashboard.EventClassOther)
 
 		return ok
-	}, time.Second, 5*time.Millisecond, "the delivery is still recorded, as an event of no particular class")
+	}, pollBudget, 5*time.Millisecond, "the delivery is still recorded, as an event of no particular class")
 	_, seen := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/suite", dashboard.EventClassCheck)
 	assert.False(t, seen)
 	_, shaSeen := service.LastCheckDelivery(dashboard.ForgeGitHub, "alrayyes/suite", headSHA)

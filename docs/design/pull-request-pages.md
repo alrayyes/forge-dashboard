@@ -274,13 +274,15 @@ over another, each Back closes one.
 
 ## Finding a pull request by its number
 
-The title box (`Title or #number`) on the Pull requests, Bots, and Releases
-pages also takes a pull request number. `2509` or `#2509` lists the pull
-requests whose number starts with it, one per repo that has it, and `25` lists
-25, 250, 2509, and so on. The `#` is optional. The box still matches titles
-too, so `2024` finds a pull request with 2024 in its title. It is the same box
-as the title search, so it is remembered with the other filters and **Clear
-filters** empties it.
+The title box (`Title, #PR or #issue` on Pull requests and Bots,
+`Title or #number` on Releases) also takes a number. `2509` or `#2509` lists
+the pull requests whose number starts with it, one per repo that has it, and
+`25` lists 25, 250, 2509, and so on. A number also lists the pull requests that
+close or ref an issue starting with it (the "Closes" and "Refs" pills), not ones
+that only mention it. The `#` is optional. The box still matches titles too, so
+`2024` finds a pull request with 2024 in its title. It is the same box as the
+title search, so it is remembered with the other filters and **Clear filters**
+empties it.
 
 Once the box holds text, a **Clear title filter** button appears inside it, in
 place of the `/` hint (shown with a mouse). It and Escape (with focus inside the
@@ -709,12 +711,15 @@ On finds armed pull requests whose checks have since failed. In the phone
 Filters sheet its choices are 44px targets at their own width, and a pressed
 choice keeps its size when high-contrast mode swaps the fill for a border.
 
-A **Refs issue** control beside it has Any, **Has issue**, and **No issue**
-(the full wording, "References an issue" and "References no issue", is each
-button's name and tooltip, and the active-filter chip's text). **Has issue**
-keeps the pull requests that close or reference at least one ticket (the ones
-with a "Closes" or a "Refs" pill), since a close is the strong form of a ref,
-and **No issue** the rest. There is no separate closing control. Like
+A **Refs issue** control beside it has Any, **Has issue**, **Closes**, **Refs
+only** and **No issue**, each with its count. The full wording, such as
+"References an issue" or "Refs an issue without closing it", is each button's
+tooltip and the active-filter chip's text. The button's name is its label and
+count. **Has issue** keeps the pull requests that close or reference at least
+one ticket (the ones with a "Closes" or a "Refs" pill), since a close is the
+strong form of a ref, and **No issue** the rest. **Closes** and **Refs only**
+split **Has issue** in two: one that closes an issue is under **Closes** even if
+it also refs another. There is no separate closing control. Like
 Auto-merge it is saved with your other filters, comes back after a reload, is
 emptied by **Clear filters**, and draws every choice: one no row has is
 disabled and says why, unless it is the active pick, which stays enabled so it
@@ -722,8 +727,9 @@ can be cleared. The same goes for Auto-merge and the pill groups. On a phone it
 is in the Filters sheet with 44px choices. The pick is shared with the Bots and
 Releases pages, which filter by it too, so a pick made here can leave those
 lists empty; the control shows it there, and Any or **Clear filters** brings
-the rows back. A pick that is not yes or no is dropped on load, and so is a
-closing choice saved before the two controls were merged.
+the rows back. A pick the control does not offer is dropped on load,
+and so is a closing choice saved before the two controls were merged. The Issues
+page's **Refs PR** control keeps Any, Has PR and No PR.
 
 ## Bots
 

@@ -212,7 +212,7 @@ func TestGitHubWebhook_ClosedDelivery_AFailedScopedRefreshStillRemovesThePullReq
 
 	require.Eventually(t, func() bool { return !boardLists78(t, srvURL, cookie) }, pollBudget, 20*time.Millisecond,
 		"a failed fetch must not keep a closed pull request on the board")
-	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "scoped refresh failed") }, 5*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "scoped refresh failed") }, pollBudget, 20*time.Millisecond)
 	logged := logs.String()
 	assert.Contains(t, logged, "repo=alrayyes/a")
 	assert.Contains(t, logged, "pull_request=78")

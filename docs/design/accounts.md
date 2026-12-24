@@ -203,7 +203,10 @@ Authorization: Bearer <token>
 Generate the token first (the card shows it once) and keep it out of the
 address: it goes in the header only.
 
-- **Claude Code**: run
+- **Claude Code**: run the command below. The one-time box that shows a new
+  token has a **Copy command with token** button that fills in both the address
+  and the token. It is built when pressed and saved nowhere. The command stays
+  in the shell history, so revoke the token in Settings if it leaks.
 
   ```sh
   claude mcp add -s user --transport http forge-dashboard \

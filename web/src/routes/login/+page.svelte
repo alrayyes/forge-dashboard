@@ -57,8 +57,7 @@
 
   // Outside the (app) route group — no session yet, so none of its
   // shared header/nav chrome applies — but the shared Footer component
-  // (version string included) is still rendered on this page too, same
-  // as before footer.js's own injection was retired.
+  // (version string included) is still rendered on this page too.
   onMount(async () => {
     const { search, origin } = window.location;
     const query = new URLSearchParams(search);

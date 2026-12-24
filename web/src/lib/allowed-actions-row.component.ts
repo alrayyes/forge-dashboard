@@ -79,7 +79,6 @@ const bodies: Record<string, () => unknown> = {
   '/api/v1/pull-requests/details': () => details,
   '/api/v1/status': () => ({ phase: 'ready', version: 'dev' }),
   '/api/v1/settings/filter-state': () => ({}),
-  '/api/v1/settings/bot-pr-updates': () => ({ allowBotPrUpdates: false }),
 };
 
 function clearState() {

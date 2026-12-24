@@ -21,6 +21,11 @@ The client sends `Authorization: Bearer <token>` on every request.
 
 ### Claude Code
 
+Right after you generate a token, the box that shows it has a **Copy command
+with token** button. It copies the command below with your token and address
+filled in. The command stays in your shell history, so revoke the token in
+Settings if it leaks.
+
 ```sh
 claude mcp add -s user --transport http forge-dashboard \
   https://<your-dashboard-host>/api/v1/mcp \
