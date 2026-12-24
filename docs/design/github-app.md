@@ -212,7 +212,11 @@ same path (**Remove saved app** in the GitHub card) and save it again.
 - An installation wins for reading and for every action except comments.
 - If the installation's client can't be built, for example because the private
   key is unreadable, the dashboard falls back to the linked account.
-- With no installation, the linked GitHub account's user token is what reads.
+- With no installation, the board reads nothing from GitHub. The signed-in
+  account's token reaches only what an installation does, so reading with it
+  would bring back old rows as stale. Uninstalling the last installation
+  empties the GitHub rows, and Settings goes back to the install step. A board
+  that never set up an App reads with the linked account's token.
 - Comments are the one exception. `@dependabot` commands go out as the linked
   GitHub account, because Dependabot refuses commands from an App, and every
   other comment goes out as the App.

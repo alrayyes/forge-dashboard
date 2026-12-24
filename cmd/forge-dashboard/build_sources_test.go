@@ -140,6 +140,21 @@ func TestBuildGitHubSource_NoInstallationReadsNothing(t *testing.T) {
 	assert.Nil(t, source)
 }
 
+// Uninstalling the App leaves the signed-in account behind. Its token reads
+// only what an installation reaches, so reading with it once the last
+// installation is gone showed rows saved under that account long ago as
+// stale (#8407). With an App in use, no installation means no GitHub source.
+func TestBuildGitHubSource_AppInUseButNoInstallation_ReadsNothingWithTheLinkedAccount(t *testing.T) {
+	t.Parallel()
+
+	source := buildGitHubSource(
+		settings.Credentials{},
+		1, testGitHubAppPrivateKeyPEM, "", nil, nil, githubShared{linked: signedInGitHub(t)},
+	)
+
+	assert.Nil(t, source)
+}
+
 func TestBuildGitHubSource_AppFailsWithNoFallback_ReportsHealthError(t *testing.T) {
 	t.Parallel()
 

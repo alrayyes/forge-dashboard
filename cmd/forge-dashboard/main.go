@@ -646,6 +646,14 @@ func buildGitHubSource(c settings.Credentials, githubAppID int64, githubAppPriva
 		}
 	}
 
+	// An App in use with no installation is "GitHub isn't connected": the
+	// signed-in account's token reaches only what an installation does, and a
+	// source on it would bring back rows saved under it before the App was
+	// installed, shown as stale for good (#8407).
+	if githubAppID != 0 && len(ids) == 0 {
+		return nil
+	}
+
 	if linked := linkedGitHubClient(shared, baseURL, recorder, stats, c); linked != nil {
 		return linked
 	}
