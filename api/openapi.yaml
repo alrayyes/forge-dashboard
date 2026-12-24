@@ -1486,16 +1486,17 @@ paths:
       summary: Unlink the GitHub account
       description: |
         Asks GitHub to revoke the App's grant for the linked user, if there is
-        one (the access and refresh token both stop working), then removes
-        everything saved for GitHub: the token pair, every GitHub App
-        installation and the GitHub token. There is no
-        fallback, and it works with or without a sign-in. The dashboard stops
-        reading GitHub at once, and a pending sign-in can no longer finish. If
-        GitHub is unreachable or refuses the revocation, everything is removed
-        all the same and the answer is 200 with `revoked: false`; nothing is
-        retried. Forgejo, the webhook token and secret, and the choices made per
-        repository stay. The App stays installed on GitHub and webhooks
-        registered there stay too. Passkey sign-in is unaffected.
+        one (the access and refresh token both stop working), then unlinks the
+        account: the token pair and the sign-in opt-in are removed. The App's
+        saved installations stay, so the dashboard keeps reading their
+        repositories, and what it read for GitHub stays with them. With no
+        installation saved, what was read for GitHub is removed too. A pending
+        sign-in can no longer finish. If GitHub is unreachable or refuses the
+        revocation, the account is unlinked all the same and the answer is 200
+        with `revoked: false`; nothing is retried. Forgejo, the webhook token
+        and secret, and the choices made per repository stay. The App stays
+        installed on GitHub and webhooks registered there stay too. Passkey
+        sign-in is unaffected.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -3958,7 +3959,8 @@ paths:
         A read the forge rate-limits or can't reach answers 200 with the last
         read kept for the item, when there is one, marked by `stale` (why, and
         when a rate limit lifts) with `readAt` the time of that earlier read.
-        The kept reads of a forge are removed when it is disconnected.
+        The kept reads of a forge are removed when it is disconnected. GitHub's
+        stay while an App installation is saved.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -9088,6 +9090,10 @@ components:
           description: The authorized account's login, or empty.
         installations:
           type: array
+          description: |
+            What GitHub lists for the authorized account, or what this server has
+            saved when it could not be asked. With no account authorized, it is
+            what this server has saved.
           items:
             $ref: "#/components/schemas/SetupInstallation"
         installationsUnavailable:

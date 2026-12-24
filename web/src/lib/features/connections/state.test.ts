@@ -25,7 +25,6 @@ describe('hasSaved', () => {
 
   test.each([
     ['github', { githubOAuthConnected: true }],
-    ['github', { githubAppInstalled: true }],
     ['forgejo', { forgejoOAuthConnected: true }],
   ] as const)('%s has something to remove with %o', (forge, over) => {
     const settings = { ...nothing, ...over };
@@ -33,40 +32,62 @@ describe('hasSaved', () => {
     expect(hasSaved(forge, settings)).toBe(true);
     expect(hasSaved(other, settings)).toBe(false);
   });
+
+  // Disconnecting unlinks the account and leaves the installation.
+  test('an installation with no linked account is nothing to disconnect', () => {
+    const settings = { ...nothing, githubAppInstalled: true };
+    expect(hasSaved('github', settings)).toBe(false);
+  });
 });
 
 describe('disconnectConfirmation', () => {
-  const last =
-    'If this leaves the board with nothing to read, the setup page opens.';
-
   // Disconnecting keeps it, so there is nothing left to remove.
   test('a kept Forgejo address is nothing to disconnect', () => {
     const settings = { ...nothing, forgejoUrl: 'https://git.example.com' };
     expect(hasSaved('forgejo', settings)).toBe(false);
   });
 
-  test('a signed-in GitHub', () => {
-    const settings = { ...nothing, githubOAuthConnected: true };
-    expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the linked account, the saved installation. The App stays installed on GitHub. ${last}`,
+  const github = {
+    ...nothing,
+    githubOAuthConnected: true,
+    githubLogin: 'demo-owner',
+  };
+  const stays =
+    'This unlinks demo-owner from Forge Board. The GitHub App and its installations stay, so the board keeps reading your repositories.';
+  const until =
+    "Until you link an account again, the board can't post Rebase and Recreate on Dependabot pull requests";
+
+  test('GitHub without sign-in on', () => {
+    expect(disconnectConfirmation('github', github)).toEqual([
+      stays,
+      `${until}.`,
     ]);
   });
 
-  test('GitHub without a sign-in names no linked account', () => {
-    const settings = { ...nothing, githubAppInstalled: true };
+  test('GitHub with sign-in on says it goes', () => {
+    const settings = { ...github, githubSignInEnabled: true };
     expect(disconnectConfirmation('github', settings)).toEqual([
-      `This removes from Forge Board: the saved installation. The App stays installed on GitHub. ${last}`,
+      stays,
+      `${until}, and you can't sign in with GitHub.`,
     ]);
+  });
+
+  test('GitHub that could not name the account', () => {
+    const settings = { ...github, githubLogin: '' };
+    expect(disconnectConfirmation('github', settings)[0]).toStartWith(
+      'This unlinks your GitHub account from Forge Board.',
+    );
   });
 
   test('a signed-in Forgejo says its grant stays', () => {
     const settings = {
       ...nothing,
       forgejoOAuthConnected: true,
+      forgejoLogin: 'demo-owner',
       forgejoUrl: 'https://git.example.com',
     };
     expect(disconnectConfirmation('forgejo', settings)).toEqual([
-      `This removes from Forge Board: the linked account. The instance address and the Client ID stay, ready to connect again. Webhooks on git.example.com stay. ${last}`,
+      'This unlinks demo-owner, and the board stops reading your Forgejo repositories. The instance address and the Client ID stay, ready to link again. Webhooks on git.example.com stay.',
       'Forge Board cannot revoke access on git.example.com. The grant stays there until you remove it under Settings, Applications.',
     ]);
   });

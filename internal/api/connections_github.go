@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -158,8 +159,8 @@ func removeOnly(ctx context.Context, remove func(context.Context) error) error {
 	return remove(ctx)
 }
 
-// disconnect removes everything saved for forge and rebuilds the sources
-// without it. A client leaving cancels neither: the grant may be revoked
+// disconnect removes what linking forge saved (settings.Store.DisconnectForge)
+// and rebuilds the sources. A client leaving cancels neither: the grant may be revoked
 // already, and the running sources still hold what was removed. end has no
 // deadline here, since the revocation bounds its own calls. The removal's time
 // starts when the revocation is over, so a slow one can't use it up.
@@ -168,12 +169,20 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
 
 	err := end(ctx, func(ctx context.Context) error {
-		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), func() error {
-			ctx, cancel := context.WithTimeout(ctx, limit)
-			defer cancel()
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
 
-			return deps.SettingsStore.DisconnectForge(ctx, forge)
-		})
+		remove := func() error { return deps.SettingsStore.DisconnectForge(ctx, forge) }
+
+		kept, err := readWithoutAccount(ctx, deps, forge)
+		if err != nil {
+			return err
+		}
+		if kept {
+			return remove()
+		}
+
+		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), remove)
 	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
@@ -185,9 +194,23 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 	return err
 }
 
+// readWithoutAccount reports whether forge is still read once its account is
+// unlinked: GitHub, through a saved App installation.
+func readWithoutAccount(ctx context.Context, deps Deps, forge string) (bool, error) {
+	if forge != githubForge {
+		return false, nil
+	}
+	installations, err := deps.SettingsStore.Installations(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read installations: %w", err)
+	}
+
+	return len(installations) > 0, nil
+}
+
 // handleGitHubConnectionDelete answers DELETE /api/v1/connections/github. It
-// revokes the grant at GitHub where it can and removes everything saved for
-// GitHub: the token pair and every installation.
+// revokes the grant at GitHub where it can and unlinks the account. The App's
+// installations stay.
 func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		end := endLink(removeOnly)
@@ -197,7 +220,7 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 
 		err := disconnect(r.Context(), deps, githubForge, end)
 
-		// Everything is gone either way. When GitHub did not confirm the
+		// The link is gone either way. When GitHub did not confirm the
 		// revocation the owner is told, so they can revoke it by hand.
 		if errors.Is(err, oauth.ErrNotRevoked) {
 			writeJSON(w, http.StatusOK, map[string]any{

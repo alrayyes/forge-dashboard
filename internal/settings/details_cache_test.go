@@ -55,12 +55,12 @@ func TestStore_DisconnectForge_RemovesThatForgesDetails(t *testing.T) {
 	require.NoError(t, store.SaveDetails(t.Context(), gh, []byte(`{}`), now))
 	require.NoError(t, store.SaveDetails(t.Context(), fj, []byte(`{}`), now))
 
-	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
+	require.NoError(t, store.DisconnectForge(t.Context(), "forgejo"))
 
-	_, _, ok, err := store.LoadDetails(t.Context(), gh)
+	_, _, ok, err := store.LoadDetails(t.Context(), fj)
 	require.NoError(t, err)
 	assert.False(t, ok)
-	_, _, ok, err = store.LoadDetails(t.Context(), fj)
+	_, _, ok, err = store.LoadDetails(t.Context(), gh)
 	require.NoError(t, err)
 	assert.True(t, ok, "the other forge keeps its own")
 }

@@ -383,11 +383,10 @@ error or a decryption error), it answers with an error saying the settings are
 saved but not in effect, logs the reason, and keeps whatever connection it had
 before. Save again to retry.
 
-**Disconnect** is on a card as soon as anything is saved for that forge: a
-sign-in, a token, an App installation or an instance address. It
-says what it [removes](#disconnecting) and asks you to confirm, there on the
-card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
-that Forge Board can't revoke the access you granted.
+**Disconnect** is on a card while an account is linked there. It says what it
+[removes](#disconnecting) and asks you to confirm, there on the card;
+**Cancel** or Escape backs out. On Forgejo the confirmation also says that
+Forge Board can't revoke the access you granted.
 
 - Disconnecting can take a while when the forge is slow. The button stays busy,
   **Save** asks you to wait until it's done, and the other forge's sign-in and
@@ -402,7 +401,7 @@ that Forge Board can't revoke the access you granted.
 - If GitHub can't confirm that it revoked the grant, the card says the link was
   removed all the same, and where to revoke the App yourself: GitHub's
   **Settings, Applications, Authorized GitHub Apps**.
-- Disconnecting the last forge the board reads opens the
+- A disconnect that leaves the board nothing to read opens the
   [setup page](#first-login-setup), with that warning on it if it applies. A
   browser that blocks session storage stays on Settings when there is a warning
   to show.
@@ -456,9 +455,8 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
   `token_refresh` server event records it. Signing in again replaces
   the link without disconnecting first. Disconnect asks GitHub to revoke the
   App's grant, so the access and refresh token stop working at once, then
-  removes
-  [everything saved for GitHub](#disconnecting). If GitHub can't be reached
-  or refuses, everything is still removed, the answer says the grant was not
+  [removes the link](#disconnecting). If GitHub can't be reached
+  or refuses, the link is still removed, the answer says the grant was not
   revoked, and nothing is retried: revoke it by hand under GitHub's Settings,
   Applications, Authorized GitHub Apps. Each repo is read through the
   installation's token and narrowed to the ones your account can read; with no
@@ -489,8 +487,8 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 
 - **Linked account**: you can link your account with an OAuth app you
   register on your instance.
-  The access token renews itself. Disconnect removes
-  [everything saved for Forgejo](#disconnecting). Forgejo has no token
+  The access token renews itself. Disconnect
+  [removes the link](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
   grant stays valid at the instance until you remove it under Settings,
   Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
@@ -509,12 +507,18 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 ### Disconnecting
 
 Disconnect (`DELETE /api/v1/connections/github` or `DELETE
-/api/v1/connections/forgejo`) removes everything saved for that forge, however
-it was set up: the linked account, for GitHub every App
-installation, and for Forgejo the instance address and
-the Client ID you gave. There is no fallback to an earlier credential. The
-dashboard stops reading that forge at once, and a sign-in you started before
-can't be finished. The other forge isn't touched.
+/api/v1/connections/forgejo`) removes the link to the account: its tokens and
+the opt-in to sign in with that forge go. A sign-in you started before can't be
+finished, and the other forge isn't touched.
+
+On GitHub the App and its installations stay, and the board keeps reading
+through them, with what it had read. `GET /api/v1/setup` lists the saved
+installations with no account linked. Without one, the board stops reading
+GitHub and drops what it had read. Uninstalling the App, or **Remove saved
+app**, is what removes installations.
+
+On Forgejo the board stops reading at once and drops what it had read. The
+instance address and the Client ID stay, ready to link again.
 
 Nothing is deleted on the forge itself. The GitHub App stays installed, a
 Forgejo grant stays valid until you remove it there, and webhooks stay on their

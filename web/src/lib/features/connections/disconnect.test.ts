@@ -8,10 +8,10 @@ const linked = {
   forgejoUrl: 'https://git.example.com',
 };
 
+// The installation outlives the account.
 const githubGone = {
   ...linked,
   githubOAuthConnected: false,
-  githubAppInstalled: false,
 };
 
 // The address outlives the sign-in.

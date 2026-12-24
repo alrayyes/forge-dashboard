@@ -3,6 +3,7 @@ package settings_test
 import (
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
@@ -33,23 +34,62 @@ func bothForgesSaved(t *testing.T) (*settings.Store, *sql.DB) {
 	return store, db
 }
 
-func TestStore_DisconnectForge_GitHub_RemovesEverythingSavedForIt(t *testing.T) {
+func TestStore_DisconnectForge_GitHub_UnlinksTheAccount(t *testing.T) {
 	t.Parallel()
 	store, _ := bothForgesSaved(t)
 
 	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
 
-	got, err := store.Get(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, got.GitHubAppInstallationIDs, "the installations reads would use")
-
-	rows, err := store.Installations(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, rows, "every installation, suspended ones too")
-
 	linked, err := store.HasOAuthToken(t.Context(), "github")
 	require.NoError(t, err)
-	assert.False(t, linked, "the sign-in")
+	assert.False(t, linked)
+}
+
+func TestStore_DisconnectForge_GitHub_KeepsTheInstallations(t *testing.T) {
+	t.Parallel()
+	store, _ := bothForgesSaved(t)
+	before, err := store.Installations(t.Context())
+	require.NoError(t, err)
+
+	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
+
+	after, err := store.Installations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "suspended and show-on-board state too")
+}
+
+// The board goes on reading through the installations, so what was read stays.
+func TestStore_DisconnectForge_GitHub_KeepsWhatWasReadThroughInstallations(t *testing.T) {
+	t.Parallel()
+	store, _ := bothForgesSaved(t)
+	ref := settings.DetailsRef{Forge: "github", Kind: "issue", Repo: "a/b", ID: "1"}
+	require.NoError(t, store.SaveDetails(t.Context(), ref, []byte(`{}`), time.Now()))
+
+	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
+
+	_, _, ok, err := store.LoadDetails(t.Context(), ref)
+	require.NoError(t, err)
+	assert.True(t, ok)
+}
+
+// With no installation saved, only the account could have read anything.
+func TestStore_DisconnectForge_GitHub_WithNoInstallation_RemovesWhatWasRead(t *testing.T) {
+	t.Parallel()
+	store, db := newTokenStore(t)
+	require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
+	require.NoError(t, store.RecordListedInstallations(t.Context(), []int64{7}))
+	ref := settings.DetailsRef{Forge: "github", Kind: "issue", Repo: "a/b", ID: "1"}
+	require.NoError(t, store.SaveDetails(t.Context(), ref, []byte(`{}`), time.Now()))
+
+	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
+
+	_, _, ok, err := store.LoadDetails(t.Context(), ref)
+	require.NoError(t, err)
+	assert.False(t, ok, "the dialog read")
+	var listed int
+	require.NoError(t, db.QueryRowContext(t.Context(),
+		`SELECT (SELECT COUNT(*) FROM github_app_known_installations) + (SELECT COUNT(*) FROM github_app_listing)`).Scan(&listed))
+	assert.Zero(t, listed, "the next sign-in starts over")
 }
 
 func TestStore_DisconnectForge_GitHub_LeavesForgejoAndTheRestAlone(t *testing.T) {

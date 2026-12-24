@@ -40,11 +40,7 @@ async function readSettings<S extends SavedConnection>(
 
 function without<S extends SavedConnection>(forge: Forge, before: S): S {
   return forge === 'github'
-    ? {
-        ...before,
-        githubOAuthConnected: false,
-        githubAppInstalled: false,
-      }
+    ? { ...before, githubOAuthConnected: false }
     : { ...before, forgejoOAuthConnected: false };
 }
 
@@ -136,7 +132,7 @@ export type Recheck<S extends SavedConnection = SavedConnection> =
   | { kind: 'changed'; settings: S; forges: Forge[] };
 
 const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
-  github: ['githubOAuthConnected', 'githubAppInstalled'],
+  github: ['githubOAuthConnected'],
   forgejo: ['forgejoOAuthConnected', 'forgejoUrl'],
 };
 
