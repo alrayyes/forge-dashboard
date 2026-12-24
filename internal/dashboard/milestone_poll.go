@@ -111,6 +111,10 @@ func (a *Aggregator) backfillMilestoneForge(ctx context.Context, store Milestone
 			failures++
 		}
 	}
+	// What was read is what the open count in a snapshot response is built from.
+	if unread < len(pending) {
+		a.Republish()
+	}
 
 	return unread, waiting
 }

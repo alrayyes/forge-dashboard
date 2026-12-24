@@ -33,5 +33,8 @@ export function nextNavCounts(
     issues: { total: raw.issues.total, failed: 0 },
     releases: raw.release,
     bots: raw.dependency,
+    ...(raw.milestones && {
+      milestones: { total: raw.milestones.total, failed: 0 },
+    }),
   };
 }

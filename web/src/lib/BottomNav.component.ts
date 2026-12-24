@@ -110,6 +110,16 @@ test('with releases, the sheet lists Issues first, then Milestones, Insights, Au
   expect(sheet().querySelector('a[href="/releases.html"]')).toBeNull();
 });
 
+test('the Milestones row counts the open milestones, and its name says so (#8441)', () => {
+  show({ milestones: count({ total: 3 }) });
+  more().click();
+  const row = sheet().querySelector(
+    'a[href="/milestones.html"]',
+  ) as HTMLElement;
+  expect(row.querySelector('.nav-total')?.textContent?.trim()).toBe('3');
+  expect(row.getAttribute('aria-label')).toBe('3 Milestones');
+});
+
 test('before the counts are known, Releases is nowhere and Issues keeps the bar (#7380)', () => {
   show();
   more().click();

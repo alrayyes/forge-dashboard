@@ -200,4 +200,6 @@ func applyMilestoneDelivery(ctx context.Context, store *settings.Store, service 
 		slog.Warn("storing a milestone delivery failed", "forge", c.Forge, "repo", c.Repo, "error", err)
 	}
 	service.MilestonesChanged()
+	// The open count beside the navigation is built from what was just stored.
+	service.Republish()
 }
