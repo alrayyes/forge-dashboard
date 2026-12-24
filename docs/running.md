@@ -345,9 +345,9 @@ The command applies any pending schema upgrade first, the same one the server
 runs at start. A database too old to upgrade stops the command with the
 server's refusal, and nothing is reset.
 
-If the owner still has a passkey, the command refuses until you pass `--yes`.
-With no passkey registered it changes nothing and says registration is already
-open.
+If the instance has an owner, with or without a passkey, the command refuses
+until you pass `--yes`. With no owner it changes nothing and says registration
+is already open.
 
 **Registration is open to anyone who can reach the site until the owner
 finishes a passkey.** Run the command when you are ready to register, open the

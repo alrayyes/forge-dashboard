@@ -37,7 +37,7 @@ func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 
 // registrationStatusResponse matches components.schemas.RegistrationStatus.
 type registrationStatusResponse struct {
-	// Open is true only when the instance has zero registered users, the one
+	// Open is true only when nobody owns the instance, the one
 	// moment POST /api/v1/auth/register/begin is allowed at all. The login page
 	// uses this to decide whether to offer its register button.
 	Open bool `json:"open"`
@@ -48,13 +48,13 @@ type registrationStatusResponse struct {
 // definition.
 func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		registered, err := svc.HasAnyRegisteredUser(r.Context())
+		owned, err := svc.HasOwner(r.Context())
 		if err != nil {
 			serverError(w, r, err, "could not check registration status")
 
 			return
 		}
-		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !registered})
+		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !owned})
 	}
 }
 

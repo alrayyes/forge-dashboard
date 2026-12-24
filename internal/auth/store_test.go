@@ -342,16 +342,16 @@ func TestStore_AddFirstCredential_KeepsTheRowsUsername(t *testing.T) {
 	assert.Equal(t, u.ID, got.ID, "a registration after a passkey reset must not rename the kept row")
 }
 
-func TestStore_HasAnyRegisteredUser_NoUsersYet_ReportsFalse(t *testing.T) {
+func TestStore_HasPasskey_NoUsersYet_ReportsFalse(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, has)
 }
 
-func TestStore_HasAnyRegisteredUser_UnfinishedRegistration_StillReportsFalse(t *testing.T) {
+func TestStore_HasPasskey_UnfinishedRegistration_StillReportsFalse(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
@@ -360,12 +360,12 @@ func TestStore_HasAnyRegisteredUser_UnfinishedRegistration_StillReportsFalse(t *
 	_, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, has, "an abandoned registration shouldn't count as a real user existing")
 }
 
-func TestStore_HasAnyRegisteredUser_CompletedRegistration_ReportsTrue(t *testing.T) {
+func TestStore_HasPasskey_CompletedRegistration_ReportsTrue(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
@@ -373,7 +373,7 @@ func TestStore_HasAnyRegisteredUser_CompletedRegistration_ReportsTrue(t *testing
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.True(t, has)
 }
@@ -791,7 +791,7 @@ func TestStore_ResetPasskeys_ClearsPasskeysAndSessionsAndKeepsTheRowAndTokens(t 
 	tokens, err := store.ListAPITokens(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, tokens, 1)
-	registered, err := store.HasAnyRegisteredUser(t.Context())
+	registered, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, registered, "registration is open again")
 }

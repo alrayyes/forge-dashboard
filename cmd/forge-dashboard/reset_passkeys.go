@@ -14,14 +14,14 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 )
 
-// errResetNeedsYes is returned when the owner still has passkeys and the
-// operator did not pass --yes. Clearing them signs the owner out everywhere,
-// so it is never a default.
-var errResetNeedsYes = errors.New("the owner still has passkeys: re-run with --yes to clear them")
+// errResetNeedsYes is returned when the dashboard has an owner and the
+// operator did not pass --yes. The reset signs the owner out everywhere and
+// lets the next visitor register, so it is never a default.
+var errResetNeedsYes = errors.New("the dashboard has an owner: re-run with --yes to reset their sign-in")
 
 // resetOptions are the flags of `forge-dashboard reset-passkeys`.
 type resetOptions struct {
-	// Yes confirms clearing passkeys the owner still has.
+	// Yes confirms resetting an owner.
 	Yes bool
 	// Tokens also revokes the owner's API tokens.
 	Tokens bool
@@ -31,7 +31,7 @@ func parseResetOptions(args []string) (resetOptions, error) {
 	var opts resetOptions
 
 	fs := flag.NewFlagSet("reset-passkeys", flag.ContinueOnError)
-	fs.BoolVar(&opts.Yes, "yes", false, "confirm clearing the passkeys the owner still has")
+	fs.BoolVar(&opts.Yes, "yes", false, "confirm resetting the owner's sign-in")
 	fs.BoolVar(&opts.Tokens, "tokens", false, "also revoke the owner's API tokens")
 
 	if err := fs.Parse(args); err != nil {
@@ -65,26 +65,30 @@ func runResetPasskeys(args []string) error {
 // resetPasskeys clears the owner's passkeys so the first-visit registration is
 // open again, and attaches the next passkey to the same user row, so every
 // saved setting and the webhook token survive. The database is copied aside
-// first. Nothing happens, and nothing is backed up, when there is no passkey to
-// clear.
+// first. Nothing happens, and nothing is backed up, when nobody owns the
+// dashboard.
 func resetPasskeys(ctx context.Context, db *sql.DB, dbPath string, opts resetOptions, out io.Writer, log *slog.Logger) error {
 	store := auth.NewStore(db)
 	if err := store.Init(ctx); err != nil {
 		return fmt.Errorf("init auth store: %w", err)
 	}
 
-	owner, err := store.Owner(ctx)
-	if errors.Is(err, auth.ErrNotFound) || (err == nil && len(owner.Credentials) == 0) {
-		_, _ = fmt.Fprintln(out, "Nothing to reset: no passkey is registered, so registration is already open.")
+	owned, err := store.HasOwner(ctx)
+	if err != nil {
+		return fmt.Errorf("reset-passkeys: look for the owner: %w", err)
+	}
+	if !owned {
+		_, _ = fmt.Fprintln(out, "Nothing to reset: the dashboard has no owner, so registration is already open.")
 
 		return nil
 	}
+	owner, err := store.Owner(ctx)
 	if err != nil {
 		return fmt.Errorf("reset-passkeys: find the owner: %w", err)
 	}
 
 	if !opts.Yes {
-		_, _ = fmt.Fprintf(out, "User %q has %d passkey(s). Clearing them signs the owner out everywhere.\nRe-run with --yes to go ahead.\n",
+		_, _ = fmt.Fprintf(out, "User %q has %d passkey(s). Resetting signs the owner out everywhere and opens registration.\nRe-run with --yes to go ahead.\n",
 			owner.Username, len(owner.Credentials))
 
 		return errResetNeedsYes

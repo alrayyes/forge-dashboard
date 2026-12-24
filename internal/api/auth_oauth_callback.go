@@ -182,14 +182,14 @@ func loginBrowser(r *http.Request) string {
 // sign in, else the code that says why not. The match is on forge, instance and
 // the account's immutable id, never its name, which can be renamed or reused.
 func checkLoginAccount(ctx context.Context, deps Deps, forge string, who oauth.LoginIdentity) string {
-	registered, err := deps.AuthService.HasAnyRegisteredUser(ctx)
+	owned, err := deps.AuthService.HasOwner(ctx)
 	if err != nil {
 		slog.Warn("forge sign-in: reading whether an owner exists failed", "err", err)
 
 		return loginErrInternal
 	}
 
-	if !registered {
+	if !owned {
 		return loginErrNoAccount
 	}
 

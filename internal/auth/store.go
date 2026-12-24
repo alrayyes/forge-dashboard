@@ -33,9 +33,9 @@ var ErrCredentialNotFound = errors.New("auth: no such passkey on this account")
 // which kind, not reach anything out of it.
 var ErrNotFound = errors.New("auth: not found")
 
-// ErrRegistrationClosed is returned when a first registration finishes after
-// another user already holds a passkey. An instance has one owner, and the
-// first passkey to land is theirs.
+// ErrRegistrationClosed is returned when a first registration meets a board
+// that already has an owner. An instance has one, and the first passkey to
+// land makes them it.
 var ErrRegistrationClosed = errors.New("auth: registration is closed")
 
 // ErrUsernameTaken is what CreateUser answers when the username already
@@ -70,7 +70,8 @@ const schema = `
 		username TEXT NOT NULL UNIQUE,
 		display_name TEXT NOT NULL,
 		credentials_json TEXT NOT NULL DEFAULT '[]',
-		created_at TIMESTAMP NOT NULL
+		created_at TIMESTAMP NOT NULL,
+		claimed INTEGER NOT NULL DEFAULT 0
 	);
 
 	CREATE TABLE IF NOT EXISTS ceremonies (
@@ -123,6 +124,27 @@ const schema = `
 func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("auth: create schema: %w", err)
+	}
+
+	return s.keepClaim(ctx)
+}
+
+// keepClaim records who owns the board, apart from the passkeys they hold. It
+// adds the column to a database made before it existed, and marks every user
+// holding a passkey as the owner, on each start: an older release run against
+// this database registers without setting it.
+func (s *Store) keepClaim(ctx context.Context) error {
+	var has int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'claimed'`).Scan(&has); err != nil {
+		return fmt.Errorf("auth: look for the owner claim: %w", err)
+	}
+	if has == 0 {
+		if _, err := s.db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN claimed INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return fmt.Errorf("auth: add the owner claim: %w", err)
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET claimed = 1 WHERE claimed = 0 AND credentials_json != '[]'`); err != nil {
+		return fmt.Errorf("auth: record the owner claim: %w", err)
 	}
 
 	return nil
@@ -185,7 +207,8 @@ func isUniqueViolation(err error) bool {
 // each other's lookup. Any other passkey-less row created before olderThan
 // is an abandoned attempt whose ceremony has expired, so nothing can finish
 // it and it goes; a newer one may still be mid-ceremony and stays. Without a
-// passkey-less row a new one is created.
+// passkey-less row a new one is created. An owner who holds no passkey keeps
+// the board (see HasOwner), so their row is never handed out.
 func (s *Store) ClaimUnregisteredUser(ctx context.Context, username, displayName string, olderThan time.Time) (*User, error) {
 	// Registrations that begin together take turns, so the second finds the
 	// row the first created and shares it instead of racing it for the name.
@@ -217,6 +240,15 @@ func (s *Store) claimOrCreate(ctx context.Context, username, displayName string,
 	}
 
 	var id string
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM users WHERE claimed = 1 AND credentials_json = '[]' LIMIT 1`,
+	).Scan(&id)
+	if err == nil {
+		return nil, ErrRegistrationClosed
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("auth: check for an owner: %w", err)
+	}
 	err = tx.QueryRowContext(ctx,
 		`SELECT id FROM users WHERE credentials_json = '[]' `+OwnerOrder,
 	).Scan(&id)
@@ -271,28 +303,37 @@ func (s *Store) userByID(ctx context.Context, id []byte) (*User, error) {
 	return scanUser(row)
 }
 
-// HasAnyRegisteredUser reports whether any account has completed
-// registration — a row with no credentials (BeginRegistration begun,
-// never finished) doesn't count. Once it is true, registration is closed.
-func (s *Store) HasAnyRegisteredUser(ctx context.Context) (bool, error) {
+// HasOwner reports whether somebody owns the board: a registration was
+// finished and not reset since, with or without a passkey left. Once it is
+// true, registration is closed. A row from a registration begun and never
+// finished doesn't count.
+func (s *Store) HasOwner(ctx context.Context) (bool, error) {
+	return s.hasUser(ctx, `SELECT 1 FROM users WHERE claimed = 1 OR credentials_json != '[]' LIMIT 1`)
+}
+
+// HasPasskey reports whether a passkey is registered. It says nothing about
+// whether registration is open: ask HasOwner.
+func (s *Store) HasPasskey(ctx context.Context) (bool, error) {
+	return s.hasUser(ctx, `SELECT 1 FROM users WHERE credentials_json != '[]' LIMIT 1`)
+}
+
+func (s *Store) hasUser(ctx context.Context, query string) (bool, error) {
 	var exists int
-	err := s.db.QueryRowContext(ctx,
-		`SELECT 1 FROM users WHERE credentials_json != '[]' LIMIT 1`,
-	).Scan(&exists)
+	err := s.db.QueryRowContext(ctx, query).Scan(&exists)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("auth: check for a registered user: %w", err)
+		return false, fmt.Errorf("auth: check for a user: %w", err)
 	default:
 		return true, nil
 	}
 }
 
 // OwnerOrder is the tail of every query that picks the instance's one user: the
-// oldest user holding a passkey, and with none the oldest row (an abandoned
+// owner, with or without a passkey, and with none the oldest row (an abandoned
 // registration).
-const OwnerOrder = `ORDER BY credentials_json = '[]', created_at, rowid LIMIT 1`
+const OwnerOrder = `ORDER BY claimed = 0 AND credentials_json = '[]', created_at, rowid LIMIT 1`
 
 // Owner returns the instance's one user (see OwnerOrder), or ErrNotFound on an
 // instance nobody has started registering on.
@@ -314,8 +355,8 @@ type ResetResult struct {
 
 // ResetPasskeys is the operator's way back in after the only passkey is lost.
 // It clears the owner's passkeys and signs every session out, in one
-// transaction, and keeps the user row, so the passkey registered next attaches
-// to it. The settings tables hold no user and are untouched. API tokens stay
+// transaction, gives up the owner's claim and keeps the user row, so the
+// passkey registered next attaches to it. The settings tables hold no user and are untouched. API tokens stay
 // unless withTokens, since they are separate secrets the lost authenticator
 // never protected. With no passkey the instance is open to the first
 // registration again (ClaimUnregisteredUser
@@ -335,7 +376,7 @@ func (s *Store) ResetPasskeys(ctx context.Context, withTokens bool) (ResetResult
 	id := encodeID(owner.ID)
 	res := ResetResult{Username: owner.Username, Passkeys: len(owner.Credentials)}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET credentials_json = '[]' WHERE id = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET credentials_json = '[]', claimed = 0 WHERE id = ?`, id); err != nil {
 		return ResetResult{}, fmt.Errorf("auth: clear passkeys: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM credential_metadata`); err != nil {
@@ -418,8 +459,8 @@ func (s *Store) AddCredential(ctx context.Context, cred webauthn.Credential) err
 }
 
 // AddFirstCredential attaches the passkey of a registration that began on an
-// instance with no registered user. It is first-wins: the write happens only
-// while no other user holds a passkey, decided by the same statement that
+// instance nobody owns. It is first-wins: the write happens only while no user
+// owns the board, decided by the same statement that
 // writes it, so two ceremonies finishing together cannot both succeed. The
 // loser gets ErrRegistrationClosed and its pending user row is removed.
 func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred webauthn.Credential) error {
@@ -442,15 +483,15 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 	// first so none can hold the username this registration takes. If this
 	// row is itself gone (another ceremony won and cleared it), the update
 	// below matches nothing and the registration is refused.
-	const abandoned = `FROM users WHERE id != ? AND credentials_json = '[]'
-		  AND EXISTS (SELECT 1 FROM users WHERE id = ? AND credentials_json = '[]')`
+	const abandoned = `FROM users WHERE id != ? AND credentials_json = '[]' AND claimed = 0
+		  AND EXISTS (SELECT 1 FROM users WHERE id = ? AND credentials_json = '[]' AND claimed = 0)`
 	if _, err := tx.ExecContext(ctx, `DELETE `+abandoned, id, id); err != nil {
 		return fmt.Errorf("auth: clear abandoned registrations: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `
-		UPDATE users SET credentials_json = ?
-		WHERE id = ? AND credentials_json = '[]'
-		  AND NOT EXISTS (SELECT 1 FROM users WHERE id != ? AND credentials_json != '[]')`,
+		UPDATE users SET credentials_json = ?, claimed = 1
+		WHERE id = ? AND credentials_json = '[]' AND claimed = 0
+		  AND NOT EXISTS (SELECT 1 FROM users WHERE id != ? AND (claimed = 1 OR credentials_json != '[]'))`,
 		string(credsJSON), id, id,
 	)
 	if err != nil {
@@ -461,7 +502,7 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 		return fmt.Errorf("auth: save first credential: %w", err)
 	}
 	if attached == 0 {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND credentials_json = '[]'`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND credentials_json = '[]' AND claimed = 0`, id); err != nil {
 			return fmt.Errorf("auth: remove refused registration: %w", err)
 		}
 		if err := tx.Commit(); err != nil {
@@ -511,7 +552,8 @@ func (s *Store) saveCredentials(ctx context.Context, u *User) error {
 	if err != nil {
 		return fmt.Errorf("auth: encode credentials: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE users SET credentials_json = ? WHERE id = ?`, string(credsJSON), encodeID(u.ID))
+	_, err = s.db.ExecContext(ctx, `UPDATE users SET credentials_json = ?, claimed = MAX(claimed, ?) WHERE id = ?`,
+		string(credsJSON), len(u.Credentials) > 0, encodeID(u.ID))
 	if err != nil {
 		return fmt.Errorf("auth: save credentials: %w", err)
 	}

@@ -136,9 +136,10 @@ paths:
         Unauthenticated — a visitor deciding whether to show the login
         page's own "Register a new passkey instead" button has no session
         yet by definition. `open` is true only on a fresh instance with
-        zero registered users; once any account holds a passkey,
-        registration is closed for good. More passkeys for that account are
-        added from Settings.
+        no owner. The first registration makes its user the
+        owner, and registration stays closed from then on, also while they
+        hold no passkey, until the host runs `reset-passkeys`. More passkeys
+        are added from Settings.
       tags: [auth]
       responses:
         "200":
@@ -156,9 +157,10 @@ paths:
       description: |
         Unauthenticated, and never cached (`Cache-Control: no-store`), because
         the answer changes the moment a passkey is registered or a forge is
-        linked. `passkey` is true once an account holds a passkey.
+        linked. `passkey` is true while the owner holds a passkey.
         `registrationOpen` is the same fact as `open` on
-        GET /api/v1/auth/registration-status. While registration is open,
+        GET /api/v1/auth/registration-status, so both it and `passkey` are
+        false for an owner with no passkey left. While registration is open,
         `oauth` is empty: a forge sign-in must never stand in for the first
         passkey.
 
@@ -198,7 +200,7 @@ paths:
         instance (see GET /api/v1/auth/registration-status) creates that
         user and the server names it, so the request carries no body. The
         options require a resident key, so the passkey can be found at
-        sign-in without being named. Once any account holds a passkey, this
+        sign-in without being named. Once the instance has an owner, this
         answers 403.
       tags: [auth]
       responses:
@@ -212,7 +214,7 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            Registration is closed: an account already holds a passkey.
+            Registration is closed: the instance already has an owner.
           content:
             application/json:
               schema:
@@ -320,7 +322,7 @@ paths:
 
         A forge that isn't on offer, for any reason, answers the same 404
         `not_available`: not opted in, not linked, no client on this server, or
-        no account holds a passkey yet. The same list is on
+        the instance has no owner yet. The same list is on
         `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
         the answer is 429 `rate_limited` with `Retry-After`. One client address
         holds at most 20 of them: its next one replaces its own oldest.
@@ -8050,7 +8052,7 @@ components:
       properties:
         open:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
 
     AuthOAuthBeginRequest:
       type: object
@@ -8073,10 +8075,10 @@ components:
       properties:
         passkey:
           type: boolean
-          description: True once an account holds a passkey.
+          description: True while the owner holds a passkey.
         registrationOpen:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
         oauth:
           type: array
           description: |

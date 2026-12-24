@@ -68,13 +68,19 @@ lands on the sign-in page too. The card says the connection wasn't saved, and
 signing in leads back to Connections or setup, to start again. Neither the
 forge's `code` nor its `state` is put in the address.
 
-- **Registration closes for good once a passkey exists.** No environment
-  variable to set or get wrong, and no reliance on a deployment's own
-  network boundary either: `Service.BeginRegistration` checks server-side
-  whether any user already holds a passkey and answers 403
+- **Registration closes for good once somebody owns the instance.** No
+  environment variable to set or get wrong, and no reliance on a deployment's
+  own network boundary either: `Service.BeginRegistration` checks server-side
+  whether the instance has an owner and answers 403
   `registration is closed` if so. The login page only shows the registration
-  button on an instance with no users. More passkeys for the same account are
+  button on an instance with no owner. More passkeys for the same account are
   added from Settings, signed in.
+- **Owning the instance is recorded apart from the passkeys.** The first
+  registration marks its user as the owner, and only
+  `forge-dashboard reset-passkeys` takes the mark away. An owner with no passkey
+  left is still the owner: registration stays closed and a connected forge
+  account signs them in. A database from before the mark gets it at start, for
+  the user who holds a passkey.
 - **Passkeys can be renamed.** Settings lists each passkey by name, with a
   Rename button next to Remove, so a password manager and a security key can
   be told apart. A name is trimmed and 1 to 64 characters, whether it is
@@ -664,11 +670,10 @@ A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either. A personal API
-token isn't a session and is not affected. Settings reads the session's `kind` from
-`GET /api/v1/auth/session` and shows
-Add passkey and Disconnect locked in a forge session, with the reason "sign in
-with a passkey to do this"; a refusal that still arrives shows the same message.
-Every other action works as in a
-passkey session. Sessions that were open before the
-dashboard recorded how they began count as passkey sessions.
+permanent nor cut you off. Sign in with a passkey to do either.
+A personal API token isn't a session and is not affected. Settings reads the
+session's `kind` from `GET /api/v1/auth/session` and shows Add passkey and
+Disconnect locked in a forge session, with the reason
+"sign in with a passkey to do this"; a refusal that still arrives shows the same
+message. Every other action works as in a passkey session. Sessions that were
+open before the dashboard recorded how they began count as passkey sessions.
