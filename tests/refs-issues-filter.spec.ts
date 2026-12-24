@@ -187,7 +187,7 @@ const lookOf = (locator: ReturnType<typeof refPills>) => () =>
   });
 
 const bar = (page: Page) => page.locator('.filter-bar > .refs-group');
-const choice = (page: Page, value: 'any' | 'yes' | 'no') =>
+const choice = (page: Page, value: 'any' | 'yes' | 'closes' | 'refs' | 'no') =>
   bar(page).locator(`[data-ref="${value}"]`);
 const prTitles = (page: Page) => page.locator('#pr-rows > .row .title-text');
 const issueTitles = (page: Page) =>
@@ -467,6 +467,34 @@ test.describe('Pull requests: references an issue', () => {
     await expect(prTitles(page)).toHaveCount(4);
   });
 
+  // A browser test because the pick goes through the saved filters on the
+  // server, the chip and a reload together; matching and counts are unit tested.
+  test('Closes and Refs only split the linked pull requests, and persist', async ({
+    page,
+  }) => {
+    await open(page, '/pull-requests.html');
+    await expect(choice(page, 'closes')).toContainText('2');
+    await expect(choice(page, 'refs')).toContainText('1');
+
+    await choice(page, 'closes').click();
+    await expect(prTitles(page)).toHaveCount(2);
+    await expect(page.locator('#pr-rows')).not.toContainText(
+      'Part of a larger',
+    );
+
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/v1/settings/filter-state') &&
+        r.request().method() !== 'GET',
+    );
+    await choice(page, 'refs').click();
+    await saved;
+    await page.reload();
+    await expect(choice(page, 'refs')).toHaveAttribute('aria-checked', 'true');
+    await expect(prTitles(page)).toHaveCount(1);
+    await expect(page.locator('#pr-rows')).toContainText('Part of a larger');
+  });
+
   test('offers no separate closing filter, and ignores an old saved closing choice', async ({
     page,
   }) => {
@@ -526,7 +554,7 @@ test.describe('Pull requests: references an issue', () => {
 
     await page.getByRole('button', { name: /^Filters/ }).click();
     const sheet = page.locator('dialog#filter-sheet .refs-group');
-    for (const value of ['any', 'yes', 'no']) {
+    for (const value of ['any', 'yes', 'closes', 'refs', 'no']) {
       // The shared 32px pill with its 44px target around it (#1753, #5870).
       const pill = sheet.locator(`[data-ref="${value}"]`);
       expect((await pill.boundingBox())?.width).toBeGreaterThanOrEqual(44);

@@ -59,6 +59,12 @@ const SINGLES: Single[] = [
       ['issue', 'refBy'],
     ],
   },
+  // Only a pull request can close or only reference.
+  {
+    param: 'refs',
+    accepts: (value) => value === 'closes' || value === 'refs',
+    into: [['pr', 'refs']],
+  },
   // What an Insights count leaves out or lets in (#6197).
   {
     param: 'drafts',
