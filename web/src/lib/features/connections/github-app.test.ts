@@ -3,7 +3,6 @@ import {
   appBody,
   appFormProblems,
   differentAppConfirmation,
-  differentSavedAppConfirmation,
   missingPermissionLines,
   optionalPermissionLines,
   viewOf as parse,
@@ -18,7 +17,6 @@ import {
 } from './github-app';
 
 const savedApp = {
-  source: 'saved',
   active: true,
   appId: 42,
   clientId: 'Iv1.demo',
@@ -26,20 +24,8 @@ const savedApp = {
   name: 'demo-forge-board',
   owner: 'octo-demo',
   settingsUrl: 'https://github.com/apps/demo-forge-board',
-  fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
   missingPermissions: null,
   webhook: 'unmanaged',
-};
-
-const serverApp = {
-  ...savedApp,
-  source: 'server',
-  appId: 7,
-  slug: '',
-  name: '',
-  owner: '',
-  settingsUrl: '',
-  fallback: null,
 };
 
 const status = (over: Record<string, unknown> = {}) => ({
@@ -65,32 +51,21 @@ function viewOf(body: unknown) {
 }
 
 describe('viewOf', () => {
-  test('names a saved app and says it was saved here', () => {
+  test('names the saved app and links to its settings', () => {
     const view = viewOf(status());
     expect(view.app?.name).toBe('demo-forge-board');
-    expect(view.app?.source).toBe('saved');
     expect(view.app?.settingsUrl).toBe(
       'https://github.com/apps/demo-forge-board',
     );
-    expect(view.app?.remove).toEqual({
-      label: 'Reset to default',
-      fallback: 'demo-server-app',
-    });
   });
 
-  test('a saved app with no fallback can only be removed', () => {
-    const view = viewOf(status({ app: { ...savedApp, fallback: null } }));
-    expect(view.app?.remove).toEqual({
-      label: 'Remove saved app',
-      fallback: null,
-    });
-  });
-
-  test('a server app has nothing to remove and no name to guess', () => {
-    const view = viewOf(status({ app: serverApp }));
-    expect(view.app?.source).toBe('server');
-    expect(view.app?.name).toBe('App ID 7');
-    expect(view.app?.remove).toBeNull();
+  test('an app with no name, slug or settings is named by its ID', () => {
+    const view = viewOf(
+      status({
+        app: { ...savedApp, name: '', slug: '', settingsUrl: '' },
+      }),
+    );
+    expect(view.app?.name).toBe('App ID 42');
     expect(view.app?.settingsUrl).toBe('');
   });
 
@@ -132,10 +107,10 @@ describe('viewOf', () => {
     expect(view.publicAddress).toBe(false);
   });
 
-  test('an unreadable saved app is a recovery, with the server app beside it', () => {
-    const view = viewOf(status({ savedUnreadable: true, app: serverApp }));
+  test('an unreadable saved app is a recovery, with no app', () => {
+    const view = viewOf(status({ savedUnreadable: true, app: null }));
     expect(view.unreadable).toBe(true);
-    expect(view.app?.source).toBe('server');
+    expect(view.app).toBeNull();
   });
 
   test('a link that is not https is dropped', () => {
@@ -147,43 +122,15 @@ describe('viewOf', () => {
     expect(view.app?.settingsUrl).toBe('');
   });
 
-  test('an unknown source claims nothing', () => {
-    const view = viewOf(status({ app: { ...savedApp, source: 'cloud' } }));
-    expect(view.app?.source).toBe('');
-    expect(view.app?.remove).toBeNull();
-  });
-
   test('a body that is not a status shows nothing', () => {
     expect(parse(null)).toBeNull();
     expect(parse({ app: 'x' })).toBeNull();
-    expect(
-      parse({ app: { source: 'saved' }, savedUnreadable: false }),
-    ).toBeNull();
+    expect(parse({ app: { name: 'x' }, savedUnreadable: false })).toBeNull();
   });
 });
 
 describe('differentAppConfirmation', () => {
-  const c = differentAppConfirmation('demo-server-app');
-  const text = c.paragraphs.join(' ');
-
-  test('names the app and says nothing changes yet', () => {
-    expect(c.heading).toBe('Use a different app instead of demo-server-app?');
-    expect(c.confirm).toBe('Continue');
-    expect(text).toContain('Nothing changes until');
-  });
-
-  test('says what another app removes and what stays', () => {
-    expect(text).toContain('sign-in and installations');
-    expect(text).toContain("server's configuration is not changed");
-  });
-
-  test('says the same App ID keeps the sign-in', () => {
-    expect(text).toMatch(/same App ID.*keeps your sign-in and installations/);
-  });
-});
-
-describe('differentSavedAppConfirmation', () => {
-  const c = differentSavedAppConfirmation('demo-forge-board');
+  const c = differentAppConfirmation('demo-forge-board');
   const text = c.paragraphs.join(' ');
 
   test('names the app and says nothing changes yet', () => {
@@ -257,30 +204,20 @@ describe('recheckNotice', () => {
 });
 
 describe('removeConfirmation', () => {
-  test('a reset names the app it returns to and what stays', () => {
-    const c = removeConfirmation({
-      name: 'demo-forge-board',
-      fallback: 'demo-server-app',
-    });
-    expect(c.heading).toBe('Reset to demo-server-app?');
+  test('a removal names the app, what is lost and what stays', () => {
+    const c = removeConfirmation({ name: 'demo-forge-board' });
+    expect(c.heading).toBe('Remove demo-forge-board?');
     const text = c.paragraphs.join(' ');
-    expect(text).toContain('goes back to demo-server-app');
     expect(text).toContain('including its secrets');
+    expect(text).toContain('no GitHub App');
     expect(text).toContain('demo-forge-board stays on GitHub');
     expect(text).toContain('applies at once');
-    expect(text).not.toMatch(/restart/i);
-    expect(c.confirm).toBe('Confirm reset');
-  });
-
-  test('a removal says there is nothing to go back to', () => {
-    const c = removeConfirmation({ name: 'demo-forge-board', fallback: null });
-    expect(c.heading).toBe('Remove demo-forge-board?');
-    expect(c.paragraphs.join(' ')).toContain('no other app to go back to');
+    expect(text).not.toMatch(/restart|server/i);
     expect(c.confirm).toBe('Confirm removal');
   });
 
   test('with no readable app it still names what is lost', () => {
-    const c = removeConfirmation({ name: null, fallback: null });
+    const c = removeConfirmation({ name: null });
     expect(c.heading).toBe('Remove the saved app?');
     expect(c.paragraphs.join(' ')).toContain('including its secrets');
   });
@@ -321,7 +258,7 @@ describe('removeGitHubApp', () => {
     const r = await removeGitHubApp(async (url, init) => {
       calls.push({ url, init });
       return json({
-        status: status({ app: serverApp }),
+        status: status({ app: null }),
         signInRemoved: false,
         revoked: null,
       });
@@ -331,13 +268,13 @@ describe('removeGitHubApp', () => {
     expect(calls[0]?.init?.method).toBe('DELETE');
     expect(calls[0]?.init?.credentials).toBe('same-origin');
     expect(r.kind).toBe('removed');
-    if (r.kind === 'removed') expect(r.view.app?.source).toBe('server');
+    if (r.kind === 'removed') expect(r.view.app).toBeNull();
   });
 
   test('reads what happened to the sign-in', async () => {
     const answer = (signInRemoved: boolean, revoked: unknown) =>
       removeGitHubApp(async () =>
-        json({ status: status({ app: serverApp }), signInRemoved, revoked }),
+        json({ status: status({ app: null }), signInRemoved, revoked }),
       );
     expect(await answer(true, true)).toMatchObject({
       signInRemoved: true,
@@ -380,23 +317,20 @@ describe('removeGitHubApp', () => {
 
 describe('removedNotice', () => {
   test('says nothing of a sign-in that was not linked', () => {
-    expect(
-      removedNotice({ signInRemoved: false, revoked: 'not-tried' }, false),
-    ).toBe('Removed the saved app.');
-    expect(
-      removedNotice({ signInRemoved: false, revoked: 'not-tried' }, true),
-    ).toBe("Reset to the server's app.");
+    expect(removedNotice({ signInRemoved: false, revoked: 'not-tried' })).toBe(
+      'Removed the saved app.',
+    );
   });
 
   test('says whether GitHub revoked the access', () => {
     expect(
-      removedNotice({ signInRemoved: true, revoked: 'revoked' }, false),
+      removedNotice({ signInRemoved: true, revoked: 'revoked' }),
     ).toContain('GitHub revoked its access');
     expect(
-      removedNotice({ signInRemoved: true, revoked: 'not-revoked' }, false),
+      removedNotice({ signInRemoved: true, revoked: 'not-revoked' }),
     ).toContain('did not confirm');
     expect(
-      removedNotice({ signInRemoved: true, revoked: 'not-tried' }, false),
+      removedNotice({ signInRemoved: true, revoked: 'not-tried' }),
     ).toContain('was not asked to revoke');
   });
 });
@@ -544,13 +478,6 @@ describe('the webhook state', () => {
     const app = viewOf(status({ app: { ...savedApp, webhook: 'set' } })).app;
     const n = app && webhookNotice(app, true, 'network');
     expect(n?.text).toContain('Instant updates are on');
-  });
-
-  test('a server app has no webhook to retry', () => {
-    const app = viewOf(
-      status({ app: { ...serverApp, webhook: 'not_set' } }),
-    ).app;
-    expect(app && webhookNotice(app, true)?.retry).toBe(false);
   });
 });
 

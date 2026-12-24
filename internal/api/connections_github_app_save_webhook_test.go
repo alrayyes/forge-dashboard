@@ -23,7 +23,7 @@ func newHookFixture(t *testing.T, origin string) hookFixture {
 	t.Helper()
 
 	creator := &fakeAppCreator{}
-	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+	runtime := &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222}}
 
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
 		d.GitHubAppRuntime = runtime

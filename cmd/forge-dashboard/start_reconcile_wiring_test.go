@@ -14,8 +14,8 @@ import (
 func TestRun_ReconcilesTheStoredGrantsAgainstTheAppItLoads(t *testing.T) {
 	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "forge-dashboard.db"))
 	t.Setenv("ENCRYPTION_KEY", upgradeTestKey)
-	t.Setenv("GITHUB_APP_ID", "")
-	t.Setenv("GITHUB_APP_SLUG", "")
+	// Ignored since #8438: a bad value no longer stops the start.
+	t.Setenv("GITHUB_APP_ID", "not-a-number")
 	t.Setenv("WEBHOOK_MIN_INTERVAL", "")
 	t.Setenv("TRUSTED_PROXIES", "not-an-address")
 

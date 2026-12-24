@@ -70,13 +70,11 @@ func (f *fakeAppRuntime) callCount() int {
 	return f.calls
 }
 
-func TestGitHubApp_Delete_AppliesTheServerAppAtOnce(t *testing.T) {
+func TestGitHubApp_Delete_RebuildsTheSourcesAtOnce(t *testing.T) {
 	t.Parallel()
 
-	server := api.ServerGitHubApp{ID: 111, ClientID: "Iv1.server", Slug: "server-app"}
 	runtime := &fakeAppRuntime{
-		now:  api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222, ClientID: "Iv1.saved", Slug: "saved-app", Server: server},
-		next: api.GitHubAppInUse{Configured: true, Source: "server", ID: 111, ClientID: "Iv1.server", Slug: "server-app", Server: server},
+		now: api.GitHubAppInUse{Configured: true, ID: 222, ClientID: "Iv1.saved", Slug: "saved-app"},
 	}
 	var rebuilt int
 	var mu sync.Mutex
@@ -98,9 +96,7 @@ func TestGitHubApp_Delete_AppliesTheServerAppAtOnce(t *testing.T) {
 
 	var change api.GitHubAppChange
 	require.NoError(t, readJSON(resp, &change))
-	require.NotNil(t, change.Status.App)
-	assert.Equal(t, "server", change.Status.App.Source)
-	assert.True(t, change.Status.App.Active, "no restart is needed")
+	assert.Nil(t, change.Status.App)
 	assert.Equal(t, 1, runtime.callCount())
 	mu.Lock()
 	defer mu.Unlock()
@@ -112,7 +108,7 @@ func TestGitHubApp_Delete_ReportsWhatChangingTheAppRemoved(t *testing.T) {
 
 	revoked := true
 	runtime := &fakeAppRuntime{
-		now:     api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222},
+		now:     api.GitHubAppInUse{Configured: true, ID: 222},
 		next:    api.GitHubAppInUse{},
 		applied: api.GitHubAppApplied{SignInRemoved: true, Revoked: &revoked},
 	}
@@ -136,7 +132,7 @@ func TestGitHubApp_Delete_ReportsWhatChangingTheAppRemoved(t *testing.T) {
 func TestGitHubApp_TheStatusReadsTheAppInUseNow(t *testing.T) {
 	t.Parallel()
 
-	runtime := &fakeAppRuntime{now: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+	runtime := &fakeAppRuntime{now: api.GitHubAppInUse{Configured: true, ID: 222}}
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppRuntime = runtime })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))

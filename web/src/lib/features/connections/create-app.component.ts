@@ -22,16 +22,14 @@ const none = (over = {}) => ({
   ...over,
 });
 
-const server = {
-  source: 'server',
+const app = {
   active: true,
   appId: 7,
   clientId: 'Iv1.demo',
-  slug: 'demo-server-app',
-  name: 'demo-server-app',
+  slug: 'demo-app',
+  name: 'demo-app',
   owner: 'octo-demo',
-  settingsUrl: 'https://github.com/apps/demo-server-app',
-  fallback: null,
+  settingsUrl: 'https://github.com/apps/demo-app',
   missingPermissions: null,
   webhook: 'unmanaged',
 };
@@ -342,7 +340,7 @@ test('a failed return is still said when the status cannot be read', async () =>
 
 test('apply_failed says the app is saved and to check, never to start again', async () => {
   history.replaceState(null, '', '?error=apply_failed&forge=github');
-  answer(none({ app: server }));
+  answer(none({ app }));
   const screen = await render(GitHubAppCard, {});
 
   const alert = screen.getByRole('alert');
@@ -361,18 +359,16 @@ test("the sign-in's code is left to the sign-in when no app is saved", async () 
 
 test("the sign-in's code is left to the sign-in beside a saved app", async () => {
   history.replaceState(null, '', '?error=invalid_state&forge=github');
-  answer(none({ app: server }));
+  answer(none({ app }));
   const screen = await render(GitHubAppCard, {});
 
-  await expect
-    .element(screen.getByText('demo-server-app').first())
-    .toBeVisible();
+  await expect.element(screen.getByText('demo-app').first()).toBeVisible();
   await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
 });
 
 test('a created app that could not revoke the old grant says so', async () => {
   history.replaceState(null, '', '?revoke=not_confirmed');
-  answer(none({ app: server }));
+  answer(none({ app }));
   const screen = await render(GitHubAppCard, {});
 
   await expect
@@ -394,7 +390,7 @@ test('it still says so when the board shows no app', async () => {
 
 test('a created app whose webhook could not be set says so', async () => {
   history.replaceState(null, '', '?webhook=not_set&forge=github');
-  answer(none({ app: server }));
+  answer(none({ app }));
   const screen = await render(GitHubAppCard, {});
 
   await expect

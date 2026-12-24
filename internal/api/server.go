@@ -119,8 +119,6 @@ type Deps struct {
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
 	manifests *manifestStates
-	// appNames keeps the names GitHub gave the apps, set by NewMux.
-	appNames *appNames
 	// appPermissionOutage thins the warning for a failed permission read, set by NewMux.
 	appPermissionOutage *permissionOutage
 	// installationGrants keeps what installations accepted, set by NewMux.
@@ -199,8 +197,8 @@ type Deps struct {
 	// PermissionCheckTimeout is how long the read of a saved app's permissions
 	// may take; zero or negative means the default (5s). Only tests set it.
 	PermissionCheckTimeout time.Duration
-	// ManifestNow replaces the clock the manifest flow's states and the cached
-	// app names expire by.
+	// ManifestNow replaces the clock the manifest flow's states, the cached
+	// installation permissions and the permission warning expire by.
 	// Only tests set it.
 	ManifestNow func() time.Time
 	// AuthEventsNow is the clock repeated auth events are coalesced by. Nil
@@ -208,27 +206,17 @@ type Deps struct {
 	AuthEventsNow func() time.Time
 	authEvents    *authEvents
 
-	// GitHubAppConfigured is whether this deployment has a GitHub App set
-	// up at all (#620) — server-wide GITHUB_APP_ID/
-	// GITHUB_APP_PRIVATE_KEY_BASE64, read once at startup, never a
-	// saved setting. Settings reports it, so the UI can explain why no
-	// installation is read on a server with no App configured.
+	// GitHubAppConfigured is whether the board has a GitHub App (#620), saved
+	// in Settings. Settings reports it, so the UI can explain why no
+	// installation is read without one.
 	GitHubAppConfigured bool
 
-	// GitHubAppSource, GitHubAppID and GitHubAppClientID describe the App the
-	// running board picked at start-up: "saved", "server", or "" for none. A
-	// change to the saved App applies at the next start (#5337).
-	GitHubAppSource   string
+	// GitHubAppID and GitHubAppClientID describe that App.
 	GitHubAppID       int64
 	GitHubAppClientID string
 
-	// GitHubServerApp is the App GITHUB_APP_* describe, whether or not a saved
-	// one took over. It is what removing the saved App falls back to.
-	GitHubServerApp ServerGitHubApp
-
-	// GitHubAppSlug is the App's URL name (GITHUB_APP_SLUG), which the setup
-	// page needs to link to its install page. Empty means the page has no
-	// install link to offer.
+	// GitHubAppSlug is the App's URL name, which the setup page needs to link
+	// to its install page. Empty means the page has no install link to offer.
 	GitHubAppSlug string
 
 	// AppContext is the process's own long-lived context (canceled on
@@ -243,13 +231,9 @@ type Deps struct {
 type GitHubAppInUse struct {
 	// Configured is whether there is an App at all.
 	Configured bool
-	// Source is "saved", "server" or "" for none.
-	Source   string
-	ID       int64
-	ClientID string
-	Slug     string
-	// Server is the App the server's variables describe, saved one or not.
-	Server ServerGitHubApp
+	ID         int64
+	ClientID   string
+	Slug       string
 }
 
 // GitHubAppApplied is what making a changed App take effect did besides
@@ -267,13 +251,12 @@ type GitHubAppApplied struct {
 type GitHubAppRuntime interface {
 	// Current is the App in use now.
 	Current() GitHubAppInUse
-	// Apply reads the saved App and the server's variables again and switches
-	// reads, installation tokens and sign-ins to the App they pick. It leaves
-	// everything as it was on an error.
+	// Apply reads the saved App again and switches reads, installation tokens
+	// and sign-ins to it. It leaves everything as it was on an error.
 	Apply(ctx context.Context) (GitHubAppApplied, error)
-	// Remove deletes the saved App and switches to the server's, or none. A
-	// different App ends the sign-in and installations in the same
-	// transaction. Removing nothing succeeds, so a failure can be retried.
+	// Remove deletes the saved App, leaving none. The sign-in and installations
+	// end in the same transaction. Removing nothing succeeds, so a failure can
+	// be retried.
 	Remove(ctx context.Context) (GitHubAppApplied, error)
 }
 
@@ -285,8 +268,8 @@ func (d Deps) githubAppInUse() GitHubAppInUse {
 	}
 
 	return GitHubAppInUse{
-		Configured: d.GitHubAppConfigured, Source: d.GitHubAppSource, ID: d.GitHubAppID,
-		ClientID: d.GitHubAppClientID, Slug: d.GitHubAppSlug, Server: d.GitHubServerApp,
+		Configured: d.GitHubAppConfigured, ID: d.GitHubAppID,
+		ClientID: d.GitHubAppClientID, Slug: d.GitHubAppSlug,
 	}
 }
 
@@ -333,16 +316,6 @@ func RemoveGitHubApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
 	return applied, nil
 }
 
-// ServerGitHubApp is the GitHub App the server's variables describe. A zero ID
-// means there is none.
-type ServerGitHubApp struct {
-	ID       int64
-	ClientID string
-	Slug     string
-	// PrivateKeyPEM signs the lookup of the app's name. It is never sent out.
-	PrivateKeyPEM string `json:"-"`
-}
-
 // NewMux wires the handlers registered against api/openapi.yaml: liveness, readiness,
 // passkey registration/login/session, settings, the aggregated
 // dashboard snapshot, and the static frontend that consumes it.
@@ -375,7 +348,6 @@ func NewMux(deps Deps) http.Handler {
 	deps.leaked = &leakedSecrets{}
 	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
-	deps.appNames = newAppNames(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
 	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
 	mux := http.NewServeMux()

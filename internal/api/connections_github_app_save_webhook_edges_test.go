@@ -29,7 +29,7 @@ func TestGitHubApp_Put_WithNoAppCreatorTheWebhookReadsNotSet(t *testing.T) {
 	t.Parallel()
 
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) {
-		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222}}
 		d.GitHubAppVerifier = &fakeAppVerifier{identity: enteredIdentity()}
 		d.PublicOrigin = boardOrigin
 	})
@@ -47,7 +47,7 @@ func TestGitHubApp_Put_WhenTheBoardCredentialsCannotBeStoredNothingIsSentToGitHu
 
 	creator := &fakeAppCreator{}
 	srv, _, _, store, db := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
-		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222}}
 		d.GitHubAppVerifier = &fakeAppVerifier{identity: enteredIdentity()}
 		d.GitHubAppCreator = creator
 		d.PublicOrigin = boardOrigin
@@ -121,7 +121,7 @@ func TestGitHubApp_Put_WhenTheSecondSaveFailsAfterGitHubTookTheHookTheWebhookRea
 	arming := &armingCreator{fakeAppCreator: creator, t: t}
 
 	srv, _, _, store, db := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
-		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, Source: "saved", ID: 222}}
+		d.GitHubAppRuntime = &fakeAppRuntime{next: api.GitHubAppInUse{Configured: true, ID: 222}}
 		d.GitHubAppVerifier = &fakeAppVerifier{identity: enteredIdentity()}
 		d.PublicOrigin = boardOrigin
 		d.GitHubAppCreator = arming

@@ -42,7 +42,6 @@ lists each permission the App has less of than the board needs, for example
 installation that hasn't accepted something. An organization that never
 accepted a change still lacks it while the App's own list is complete. Accept
 it on that installation's page on GitHub. Optional permissions aren't listed.
-For an App from the server's variables, a change can take up to an hour to show.
 
 ## Not Found on a repository
 

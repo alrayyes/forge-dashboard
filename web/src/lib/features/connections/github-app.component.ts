@@ -9,7 +9,6 @@ import { GitHubAppCard } from './index.js';
 // and what pressing Remove sends. What the answers mean is github-app.test.ts.
 
 const app = {
-  source: 'saved',
   active: true,
   appId: 42,
   clientId: 'Iv1.demo',
@@ -17,19 +16,8 @@ const app = {
   name: 'demo-forge-board',
   owner: 'octo-demo',
   settingsUrl: 'https://github.com/apps/demo-forge-board',
-  fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
   missingPermissions: null,
   webhook: 'unmanaged',
-};
-
-const serverApp = {
-  ...app,
-  source: 'server',
-  appId: 7,
-  slug: 'demo-server-app',
-  name: 'demo-server-app',
-  settingsUrl: 'https://github.com/apps/demo-server-app',
-  fallback: null,
 };
 
 const status = (over = {}) => ({
@@ -98,44 +86,25 @@ const change = (s: unknown) => ({
 const button = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
   screen.getByRole('button', { name, exact: true });
 
-test('a saved app is named, says where it came from and links to GitHub', async () => {
+test('a saved app is named and links to GitHub', async () => {
   server(status());
   const screen = await render(GitHubAppCard, {});
 
   await expect
     .element(screen.getByText('demo-forge-board').first())
     .toBeVisible();
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
   const link = screen.getByRole('link', { name: /App settings on GitHub/ });
   await expect
     .element(link)
     .toHaveAttribute('href', 'https://github.com/apps/demo-forge-board');
   await expect.element(link).toHaveAttribute('target', '_blank');
   await expect.element(link).toMatchTextContent(/opens in a new tab/);
-  await expect
-    .element(screen.getByText(/Default: demo-server-app/))
-    .toBeVisible();
-  await expect.element(button(screen, 'Reset to default')).toBeVisible();
+  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
   await expect
     .element(screen.getByText(/GitHub App saves on its own/))
     .toBeVisible();
   await expect
     .element(screen.getByText(/token fields/))
-    .not.toBeInTheDocument();
-});
-
-test('the server app is named and offers nothing to remove', async () => {
-  server(status({ app: serverApp }));
-  const screen = await render(GitHubAppCard, {});
-
-  await expect
-    .element(screen.getByText("From the server's configuration"))
-    .toBeVisible();
-  await expect
-    .element(button(screen, 'Reset to default'))
-    .not.toBeInTheDocument();
-  await expect
-    .element(button(screen, 'Remove saved app'))
     .not.toBeInTheDocument();
 });
 
@@ -292,7 +261,7 @@ test('Enter in a field saves the app and does not submit the page', async () => 
   document.addEventListener('submit', stop);
   try {
     const methods = server(status({ app: null }), {
-      body: change(status({ app })),
+      body: change(status()),
     });
     const screen = await render(GitHubAppCard, {});
     await enter(screen);
@@ -309,7 +278,7 @@ test('Enter in a field saves the app and does not submit the page', async () => 
 test('saving sends the details, shows the app and forgets the secrets', async () => {
   const busy: boolean[] = [];
   const methods = server(status({ app: null }), {
-    body: { ...change(status({ app })), signInRemoved: false },
+    body: { ...change(status()), signInRemoved: false },
   });
   const screen = await render(GitHubAppCard, {
     onbusy: (b: boolean) => busy.push(b),
@@ -322,7 +291,9 @@ test('saving sends the details, shows the app and forgets the secrets', async ()
   expect(sent).toEqual([
     { appId: 42, clientId: 'Iv1.demo', clientSecret: 'shh', privateKey: PEM },
   ]);
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   await expect
     .element(screen.getByText(/Saved demo-forge-board. It is in effect now/))
     .toBeVisible();
@@ -439,7 +410,7 @@ test('while saving it stays busy, and a blocked page cannot save', async () => {
 });
 
 test('an unreadable saved app is announced and can be removed', async () => {
-  server(status({ savedUnreadable: true, app: serverApp }));
+  server(status({ savedUnreadable: true, app: null }));
   const screen = await render(GitHubAppCard, {});
 
   await expect
@@ -447,7 +418,7 @@ test('an unreadable saved app is announced and can be removed', async () => {
     .toMatchTextContent(/can't open it/);
   await expect
     .element(screen.getByRole('alert'))
-    .toMatchTextContent(/uses demo-server-app/);
+    .toMatchTextContent(/has no GitHub App/);
   await expect.element(button(screen, 'Remove saved app')).toBeVisible();
 });
 
@@ -471,32 +442,32 @@ test('a read that fails says so and offers nothing to press', async () => {
 test('the confirmation takes focus, and Cancel and Escape return it', async () => {
   const methods = server(status());
   const screen = await render(GitHubAppCard, {});
-  await button(screen, 'Reset to default').click();
+  await button(screen, 'Remove saved app').click();
 
-  const confirm = button(screen, 'Confirm reset');
+  const confirm = button(screen, 'Confirm removal');
   await expect.element(confirm).toHaveFocus();
   await expect
-    .element(screen.getByRole('heading', { name: 'Reset to demo-server-app?' }))
+    .element(screen.getByRole('heading', { name: 'Remove demo-forge-board?' }))
     .toBeVisible();
   await expect.element(confirm).toHaveAccessibleDescription(/stays on GitHub/);
 
   await page.getByRole('button', { name: /^Cancel/ }).click();
-  await expect.element(button(screen, 'Reset to default')).toHaveFocus();
+  await expect.element(button(screen, 'Remove saved app')).toHaveFocus();
 
-  await button(screen, 'Reset to default').click();
+  await button(screen, 'Remove saved app').click();
   await userEvent.keyboard('{Escape}');
-  await expect.element(button(screen, 'Reset to default')).toHaveFocus();
+  await expect.element(button(screen, 'Remove saved app')).toHaveFocus();
   expect(methods).toEqual(['GET']);
 });
 
 test('a double click does not confirm, a later press removes and says so', async () => {
   const methods = server(status(), {
-    body: change(status({ app: serverApp })),
+    body: change(status({ app: null })),
   });
   const screen = await render(GitHubAppCard, {});
   vi.useFakeTimers({ toFake: ['Date'] });
-  await button(screen, 'Reset to default').click();
-  const confirm = button(screen, 'Confirm reset');
+  await button(screen, 'Remove saved app').click();
+  const confirm = button(screen, 'Confirm removal');
   await confirm.click();
   expect(methods).toEqual(['GET']);
 
@@ -504,10 +475,7 @@ test('a double click does not confirm, a later press removes and says so', async
   await confirm.click();
   await expect.poll(() => methods).toEqual(['GET', 'DELETE']);
   await expect
-    .element(screen.getByText("Reset to the server's app."))
-    .toBeVisible();
-  await expect
-    .element(screen.getByText("From the server's configuration"))
+    .element(screen.getByText('Removed the saved app.'))
     .toBeVisible();
   await expect
     .element(screen.getByRole('heading', { name: 'GitHub App' }))
@@ -521,11 +489,11 @@ test('while removing it stays busy and cannot be cancelled', async () => {
     onbusy: (b: boolean) => busy.push(b),
   });
   vi.useFakeTimers({ toFake: ['Date'] });
-  await button(screen, 'Reset to default').click();
+  await button(screen, 'Remove saved app').click();
   vi.setSystemTime(Date.now() + 500);
-  await button(screen, 'Confirm reset').click();
+  await button(screen, 'Confirm removal').click();
 
-  const working = button(screen, 'Resetting…');
+  const working = button(screen, 'Removing…');
   await expect.element(working).toHaveAttribute('aria-busy', 'true');
   await expect
     .element(page.getByRole('button', { name: /^Cancel/ }))
@@ -539,18 +507,18 @@ test('a refused removal says so and the button comes back', async () => {
   server(status(), { status: 500, body: { error: 'x' } });
   const screen = await render(GitHubAppCard, {});
   vi.useFakeTimers({ toFake: ['Date'] });
-  await button(screen, 'Reset to default').click();
+  await button(screen, 'Remove saved app').click();
   vi.setSystemTime(Date.now() + 500);
-  await button(screen, 'Confirm reset').click();
+  await button(screen, 'Confirm removal').click();
 
   await expect
     .element(screen.getByRole('alert'))
     .toHaveTextContent('Could not remove the saved app. Try again.');
-  await expect.element(button(screen, 'Reset to default')).toBeEnabled();
+  await expect.element(button(screen, 'Remove saved app')).toBeEnabled();
 });
 
 test('removing the last app leaves a confirmation and the way to create another', async () => {
-  server(status({ app: { ...app, fallback: null } }), {
+  server(status(), {
     body: change(status({ app: null })),
   });
   const screen = await render(GitHubAppCard, {});
@@ -573,7 +541,7 @@ const hookBox = (screen: Awaited<ReturnType<typeof render>>) =>
   screen.getByRole('checkbox', { name: 'Set up instant updates' });
 
 test('the webhook box starts unticked and a plain save does not send it', async () => {
-  server(status({ app: null }), { body: change(status({ app })) });
+  server(status({ app: null }), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
 
@@ -589,7 +557,7 @@ test('the webhook box starts unticked and a plain save does not send it', async 
 });
 
 test('ticking the webhook box sends webhook: true', async () => {
-  server(status({ app: null }), { body: change(status({ app })) });
+  server(status({ app: null }), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
   await hookBox(screen).click();
@@ -624,7 +592,9 @@ test('an app whose webhook is set says instant updates are on', async () => {
 test('an app that was never asked says nothing about a webhook', async () => {
   server(status());
   const screen = await render(GitHubAppCard, {});
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   await expect.element(screen.getByText(/webhook/i)).not.toBeInTheDocument();
   await expect
     .element(screen.getByText(/Instant updates are on/))
@@ -718,15 +688,6 @@ test('a failed replace says so, keeps the form and does not change the app', asy
   await expect.element(screen.getByText('demo-forge-board')).toBeVisible();
 });
 
-test('a server app offers no replace, nor does a page that is writing', async () => {
-  server(status({ app: serverApp }));
-  const screen = await render(GitHubAppCard, {});
-  await expect.element(screen.getByText('demo-server-app')).toBeVisible();
-  await expect
-    .element(button(screen, 'Replace secret or key'))
-    .not.toBeInTheDocument();
-});
-
 test('a webhook not set on a private address offers no retry', async () => {
   server(status({ app: { ...app, webhook: 'not_set' }, publicAddress: false }));
   const screen = await render(GitHubAppCard, {});
@@ -806,7 +767,9 @@ test('optional permissions not granted are a quiet note, not a warning', async (
 test('permissions that were not checked, or none missing, say nothing', async () => {
   server(status({ app: { ...app, missingPermissions: [] } }));
   const screen = await render(GitHubAppCard, {});
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   await expect
     .element(screen.getByText(/needs (read|write) access/))
     .not.toBeInTheDocument();
@@ -823,7 +786,7 @@ test('each installation lacking a permission is named with it', async () => {
   server(
     status({
       app: {
-        ...serverApp,
+        ...app,
         missingPermissions: [],
         installations: [
           { id: 1, accountLogin: 'octo-demo', missingPermissions: [] },
@@ -858,7 +821,9 @@ test('installations with everything the board needs add nothing', async () => {
   );
   const screen = await render(GitHubAppCard, {});
 
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   await expect
     .element(screen.getByText(/octo-demo|[Ii]nstallation.*accept/))
     .not.toBeInTheDocument();
@@ -867,7 +832,7 @@ test('installations with everything the board needs add nothing', async () => {
 test('tells the page which app is in effect, on the read and after a save', async () => {
   const seen: (string | undefined)[] = [];
   server(status({ app: null }), {
-    body: change(status({ app })),
+    body: change(status()),
   });
   const screen = await render(GitHubAppCard, {
     onapp: (v: { app: { name: string } | null }) => seen.push(v.app?.name),
@@ -880,11 +845,10 @@ test('tells the page which app is in effect, on the read and after a save', asyn
   await expect.poll(() => seen).toEqual([undefined, 'demo-forge-board']);
 });
 
-// "Use a different app" (#5341): the way to move off the server's App without
-// first removing the server's variables.
+// "Use a different app" (#5341): the way to move to another App.
 const different = (screen: Awaited<ReturnType<typeof render>>) =>
   button(screen, 'Use a different app');
-const confirmHeading = 'Use a different app instead of demo-server-app?';
+const confirmHeading = 'Use a different app instead of demo-forge-board?';
 
 async function openDifferent(screen: Awaited<ReturnType<typeof render>>) {
   await different(screen).click();
@@ -902,7 +866,7 @@ async function expectNoViolations() {
 }
 
 test('a different app is confirmed first, and Cancel and Escape return focus', async () => {
-  const methods = server(status({ app: serverApp }));
+  const methods = server(status());
   const screen = await render(GitHubAppCard, {});
 
   await different(screen).click();
@@ -913,6 +877,9 @@ test('a different app is confirmed first, and Cancel and Escape return focus', a
   await expect
     .element(button(screen, 'Continue'))
     .toHaveAccessibleDescription(/Nothing changes until/);
+  await expect
+    .element(screen.getByText(/forgets this app and its secrets/))
+    .toBeVisible();
   await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
   await expectNoViolations();
 
@@ -926,7 +893,7 @@ test('a different app is confirmed first, and Cancel and Escape return focus', a
 });
 
 test('a double click on Use a different app does not continue', async () => {
-  server(status({ app: serverApp }));
+  server(status());
   const screen = await render(GitHubAppCard, {});
 
   await different(screen).click();
@@ -937,7 +904,7 @@ test('a double click on Use a different app does not continue', async () => {
 
 test('continuing offers to create or enter an app, and can keep the current one', async () => {
   await page.viewport(390, 844);
-  const methods = server(status({ app: serverApp }));
+  const methods = server(status());
   const screen = await render(GitHubAppCard, {});
 
   await openDifferent(screen);
@@ -974,8 +941,8 @@ test('continuing offers to create or enter an app, and can keep the current one'
   expect(methods).toEqual(['GET']);
 });
 
-test('saving a different app shows it as saved here', async () => {
-  server(status({ app: serverApp }), { body: change(status()) });
+test('saving a different app shows it in place of the form', async () => {
+  server(status(), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await openDifferent(screen);
   await enter(screen);
@@ -983,7 +950,9 @@ test('saving a different app shows it as saved here', async () => {
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
 
-  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   expect(sent[0]).toMatchObject({ appId: 42 });
   await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
   await expect
@@ -992,24 +961,18 @@ test('saving a different app shows it as saved here', async () => {
 });
 
 test('a board that cannot keep secrets offers no different app', async () => {
-  server(status({ app: serverApp, canSave: false }));
+  server(status({ canSave: false }));
   const screen = await render(GitHubAppCard, {});
 
-  await expect.element(screen.getByText('demo-server-app')).toBeVisible();
+  await expect
+    .element(screen.getByText('demo-forge-board').first())
+    .toBeVisible();
   await expect.element(different(screen)).not.toBeInTheDocument();
 });
 
-test('with an unreadable saved app the way out is removing it, not replacing', async () => {
-  server(status({ app: serverApp, savedUnreadable: true }));
-  const screen = await render(GitHubAppCard, {});
-
-  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
-  await expect.element(different(screen)).not.toBeInTheDocument();
-});
-
-test('a failed creation with a server app says where to start again', async () => {
+test('a failed creation with an app says where to start again', async () => {
   history.replaceState(null, '', '?error=app_creation_failed');
-  server(status({ app: serverApp }));
+  server(status());
   const screen = await render(GitHubAppCard, {});
 
   await expect
@@ -1021,50 +984,6 @@ test('a failed creation with a server app says where to start again', async () =
 // A saved app can be left for another one too (#5341, settings-05/09).
 const savedHeading = 'Use a different app instead of demo-forge-board?';
 
-test('a saved app offers Use a different app, confirmed with what it loses', async () => {
-  const methods = server(status());
-  const screen = await render(GitHubAppCard, {});
-
-  await different(screen).click();
-  await expect
-    .element(screen.getByRole('heading', { name: savedHeading }))
-    .toBeVisible();
-  await expect.element(button(screen, 'Continue')).toHaveFocus();
-  await expect
-    .element(button(screen, 'Continue'))
-    .toHaveAccessibleDescription(/forgets this app and its secrets/);
-  await expect
-    .element(screen.getByText(/Cancelling on the next screen keeps this one/))
-    .toBeVisible();
-  await expectNoViolations();
-
-  await button(screen, `Cancel: ${savedHeading}`).click();
-  await expect.element(different(screen)).toHaveFocus();
-  await different(screen).click();
-  await userEvent.keyboard('{Escape}');
-  await expect.element(different(screen)).toHaveFocus();
-  expect(methods).toEqual(['GET']);
-});
-
-test('continuing from a saved app opens the choice and saving replaces it', async () => {
-  server(status(), { body: change(status()) });
-  const screen = await render(GitHubAppCard, {});
-  await different(screen).click();
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(Date.now() + 1000);
-  await button(screen, 'Continue').click();
-
-  await expect
-    .element(screen.getByRole('heading', { name: 'A different app' }))
-    .toHaveFocus();
-  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
-  await enter(screen);
-  await fill(screen, { 'App ID': '43' });
-  await button(screen, 'Save GitHub App').click();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ appId: 43 });
-});
-
 test('a saved app unreadable here still offers only removing it', async () => {
   server(status({ savedUnreadable: true }));
   const screen = await render(GitHubAppCard, {});
@@ -1075,13 +994,11 @@ test('a saved app unreadable here still offers only removing it', async () => {
 test('the confirmation buttons sit inside its box', async () => {
   server(status());
   const screen = await render(GitHubAppCard, {});
-  await button(screen, 'Reset to default').click();
+  await button(screen, 'Remove saved app').click();
   const box = document.querySelector('.confirmation');
-  expect(box?.contains(button(screen, 'Confirm reset').element())).toBe(true);
+  expect(box?.contains(button(screen, 'Confirm removal').element())).toBe(true);
   expect(
-    box?.contains(
-      button(screen, 'Cancel: Reset to demo-server-app?').element(),
-    ),
+    box?.contains(button(screen, 'Cancel: Remove demo-forge-board?').element()),
   ).toBe(true);
 });
 
@@ -1313,7 +1230,7 @@ test('Choose .pem file fills the private key from the file, masked', async () =>
 });
 
 test('a key from a file saves like a pasted one', async () => {
-  server(manual(), { body: change(status({ app })) });
+  server(manual(), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
   await fill(screen, { 'Private key': '' });

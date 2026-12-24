@@ -27,7 +27,7 @@ func TestReconcileGitHubApp_PassesTheAppTheBoardRunsAs(t *testing.T) {
 
 	store := &fakeReconciler{result: settings.GitHubAppReconcile{Forgot: true}}
 
-	require.NoError(t, reconcileGitHubApp(t.Context(), store, githubAppIdentity{ID: 7, Source: "server"}))
+	require.NoError(t, reconcileGitHubApp(t.Context(), store, githubAppIdentity{ID: 7}))
 
 	assert.Equal(t, []int64{7}, store.calls)
 }
@@ -92,11 +92,11 @@ func TestStartGitHubApp_ReconcilesAgainstTheAppItLoaded(t *testing.T) {
 
 	store := &fakeStartStore{app: settings.GitHubApp{ID: 42}, found: true}
 
-	got, err := startGitHubApp(t.Context(), store, githubAppIdentity{ID: 7})
+	got, err := startGitHubApp(t.Context(), store)
 
 	require.NoError(t, err)
-	assert.Equal(t, int64(42), got.ID, "the saved app wins over the server's")
-	assert.Equal(t, []int64{42}, store.calls, "the start reconciles against the app it loaded, not the server's")
+	assert.Equal(t, int64(42), got.ID)
+	assert.Equal(t, []int64{42}, store.calls, "the start reconciles against the app it loaded")
 }
 
 func TestStartGitHubApp_ALoadFailureReconcilesNothing(t *testing.T) {
@@ -104,7 +104,7 @@ func TestStartGitHubApp_ALoadFailureReconcilesNothing(t *testing.T) {
 
 	store := &fakeStartStore{fakeAppStore: fakeAppStore{err: errors.New("disk full")}}
 
-	_, err := startGitHubApp(t.Context(), store, githubAppIdentity{ID: 7})
+	_, err := startGitHubApp(t.Context(), store)
 
 	require.Error(t, err)
 	assert.Empty(t, store.calls)

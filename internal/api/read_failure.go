@@ -156,9 +156,6 @@ func grantedToInstallation(ctx context.Context, deps Deps, id int64) (map[string
 // appKeyInUse is the ID and private key of the App the board reads with.
 func appKeyInUse(ctx context.Context, deps Deps) (int64, string, bool) {
 	inUse := deps.githubAppInUse()
-	if inUse.Source == appSourceServer {
-		return inUse.Server.ID, inUse.Server.PrivateKeyPEM, inUse.Server.PrivateKeyPEM != ""
-	}
 
 	saved, found, err := deps.SettingsStore.GitHubApp(ctx)
 	if err != nil || !found || saved.ID != inUse.ID {

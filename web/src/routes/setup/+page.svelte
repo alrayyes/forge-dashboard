@@ -88,7 +88,7 @@
   let created = $state(false);
   const appSaved = $derived(
     gh !== null &&
-      appView?.app?.source === "saved" &&
+      appView?.app != null &&
       gh.steps[0] === "done" &&
       gh.steps[1] === "current",
   );

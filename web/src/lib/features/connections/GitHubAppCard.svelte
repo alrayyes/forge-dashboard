@@ -16,7 +16,6 @@
     appFormProblems,
     type CardView,
     differentAppConfirmation,
-    differentSavedAppConfirmation,
     missingPermissionLines,
     optionalPermissionLines,
     recheckNotice,
@@ -32,8 +31,7 @@
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // The GitHub App section of Settings → Connections (#5341): which app the
-  // board uses, removing the one saved in the board, moving off the server's
-  // one, and with none, creating
+  // board uses, removing it, moving to another one, and with none, creating
   // one with GitHub's manifest flow (#5342) or by entering one the owner
   // already has (#5338). It reads and writes its own facts, so the page's Save
   // never touches it, and it reads how GitHub's way back ended. It sits inside
@@ -81,7 +79,7 @@
 
   let view = $state.raw<CardView | null>(null);
   let readFailed = $state(false);
-  // Which question is open: removing the saved app, or leaving the server's.
+  // Which question is open: removing the app, or moving to another.
   let confirming = $state<"" | "remove" | "different">("");
   // GitHubAppCreate is asking the server, or leaving for GitHub.
   let creating = $state(false);
@@ -115,32 +113,19 @@
     } else readFailed = true;
   });
 
-  // What is removed: the saved app when it can be read, else the one that
-  // can't. Either way the server decides what is left.
-  const target = $derived(
-    view?.unreadable
-      ? { name: null, fallback: view.app?.name ?? null }
-      : {
-          name: view?.app?.name ?? null,
-          fallback: view?.app?.remove?.fallback ?? null,
-        },
-  );
+  // What is removed: the saved app, or the one that can't be opened.
+  const target = $derived({ name: view?.app?.name ?? null });
   const removable = $derived(
-    view !== null && (view.unreadable || view.app?.remove != null),
+    view !== null && (view.unreadable || view.app !== null),
   );
-  const label = $derived(
-    view?.unreadable ? "Remove saved app" : (view?.app?.remove?.label ?? ""),
-  );
-  // Either app can be left for another one, once the board can keep secrets.
-  // An unreadable saved app is removed first.
+  // The app can be left for another one, once the board can keep secrets. An
+  // unreadable saved app is removed first.
   const movable = $derived(
     view?.app != null && view.canSave && !view.unreadable,
   );
   const confirmation = $derived(
     confirming === "different"
-      ? view?.app?.source === "saved"
-        ? differentSavedAppConfirmation(view.app.name)
-        : differentAppConfirmation(view?.app?.name ?? "")
+      ? differentAppConfirmation(view?.app?.name ?? "")
       : removeConfirmation(target),
   );
 
@@ -157,8 +142,8 @@
   let fieldErrors = $state<Partial<Record<AppField, string>>>({});
   let saving = $state(false);
   // The form is open on an app in effect: to try its webhook again, to replace
-  // its client secret or private key with the same App ID, or, for the
-  // server's app, to save one here instead.
+  // its client secret or private key with the same App ID, or to save another
+  // one.
   let formFor = $state<"" | "webhook" | "replace" | "different">("");
   // With no app, or moving to a different one, the create form and the by-hand
   // form take turns (#5342): only one is on the page at a time.
@@ -426,11 +411,10 @@
       removeButton?.focus();
       return;
     }
-    const was = confirmation.heading;
     hookFailure = "";
     view = result.view;
     onapp?.(result.view);
-    done = removedNotice(result, was.startsWith("Reset"));
+    done = removedNotice(result);
     onchange?.();
     // The button that asked is gone with the saved app.
     await tick();
@@ -684,23 +668,14 @@
       <p class="problem" role="alert">
         An app is saved here, but this server can't open it. Its encryption key
         is missing, or is not the one it was saved with. Set the key it was
-        saved with, or remove the saved app.
-        {#if view.app}
-          Until then the board uses {view.app.name}.
-        {:else}
-          Until then the board has no GitHub App.
-        {/if}
+        saved with, or remove the saved app. Until then the board has no GitHub
+        App.
       </p>
     {/if}
 
     {#if view.app}
       <p class="connection-status app-name">
         <strong>{view.app.name}</strong>
-        {#if view.app.source === "saved"}
-          <span class="badge">Saved here</span>
-        {:else if view.app.source === "server"}
-          <span class="badge">From the server's configuration</span>
-        {/if}
       </p>
       {#if view.app.settingsUrl}
         <p>
@@ -732,8 +707,7 @@
             </ul>
             <p>
               Change this in the app's settings on GitHub, then accept the new
-              permissions where the app is installed. The server's own app is
-              checked about once an hour.
+              permissions where the app is installed.
             </p>
             {#snippet actions()}
               {#if checkError}
@@ -887,7 +861,7 @@
             onclick={() => open("different")}
           />
         {/if}
-        {#if view.app?.source === "saved" && view.canSave && !formFor}
+        {#if view.app && view.canSave && !formFor}
           <ConnectionButton
             label="Replace secret or key"
             busyLabel="Replace secret or key"
@@ -898,19 +872,14 @@
         {/if}
         {#if removable}
           <ConnectionButton
-            {label}
-            busyLabel={label}
+            label="Remove saved app"
+            busyLabel="Remove saved app"
             disabled={blocked}
             bind:element={removeButton}
             onclick={() => open("remove")}
           />
         {/if}
       </ConnectionActions>
-      {#if view.app?.remove?.fallback}
-        <p class="default-note">
-          Default: {view.app.remove.fallback}, from the server's configuration.
-        </p>
-      {/if}
     {/if}
 
     {#if error}
@@ -1001,15 +970,6 @@
   h4:focus {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-  .badge {
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 2px 8px;
-    margin-left: 6px;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    color: var(--ink-2);
   }
   .confirmation {
     margin-top: 12px;
