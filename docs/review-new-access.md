@@ -13,10 +13,11 @@ A repository made public comes first, then deploy keys, then collaborators,
 the newest first within each. Changes you made yourself are listed too,
 because the dashboard can't tell them from anyone else's.
 
-**Open** goes to the matching settings page on GitHub. You can hide a line, as
-you can [any line on the card](leaked-secrets-under-needs-you.md#hide-lines). A
-key or collaborator that is removed, or a repository made private again, leaves
-the card by itself.
+**Open** goes to the matching settings page on the forge that holds the
+repository. You can hide a line, as you can
+[any line on the card](leaked-secrets-under-needs-you.md#hide-lines). A key or
+collaborator that is removed, or a repository made private again, leaves the
+card by itself.
 
 A line also leaves when its repository does: one that is deleted, archived or no
 longer reachable by the dashboard's access takes its lines, hidden ones
