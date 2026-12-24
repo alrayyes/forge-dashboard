@@ -21,7 +21,7 @@ const REPOS = [
   canManageWebhooks: true,
 }));
 
-const ENABLED = 'Auto-update turned on for all 2 repos.';
+const ENABLED = 'Auto-update turned on by default.';
 
 async function open(page: Page, hold?: Promise<void>) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
@@ -42,13 +42,10 @@ async function open(page: Page, hold?: Promise<void>) {
       ),
     }),
   );
-  await page.route(
-    '**/api/v1/repos/auto-update-branch/*',
-    async (route: Route) => {
-      if (hold && route.request().url().endsWith('/disable')) await hold;
-      await route.fulfill({ status: 204 });
-    },
-  );
+  await page.route('**/api/v1/repos/defaults', async (route: Route) => {
+    if (hold && route.request().postDataJSON().enabled === false) await hold;
+    await route.fulfill({ status: 204 });
+  });
   page.on('dialog', (d) => d.accept());
   await page.goto('/settings.html#repositories');
   await expect(page.locator('#repositories-rows tr').first()).toBeVisible();
@@ -66,10 +63,9 @@ async function open(page: Page, hold?: Promise<void>) {
 const seen = (page: Page) =>
   page.evaluate(() => (window as unknown as { seen: string[] }).seen);
 const text = (page: Page) => page.locator('#repositories-status').innerText();
-const enable = (page: Page) =>
-  page.getByRole('button', { name: /^Turn on auto-update for/ });
-const disable = (page: Page) =>
-  page.getByRole('button', { name: /^Turn off auto-update for/ });
+// The default's switch: a press turns it the other way.
+const autoUpdate = (page: Page) =>
+  page.getByRole('switch', { name: 'Auto-update', exact: true });
 
 test.describe('repositories: status line', () => {
   test('the old text is gone as soon as the next action starts', async ({
@@ -80,30 +76,30 @@ test.describe('repositories: status line', () => {
       release = r;
     });
     await open(page, hold);
-    await enable(page).click();
+    await autoUpdate(page).click();
     await expect(page.locator('#repositories-status')).toHaveText(ENABLED);
 
-    await disable(page).click();
+    await autoUpdate(page).click();
     // The disable calls are held, so this is the in-flight state.
     await expect
       .poll(() => text(page))
-      .toBe('Turning auto-update off for 2 repos…');
+      .toBe('Turning auto-update off by default…');
     expect(await text(page)).not.toContain('turned on');
     release();
     await expect(page.locator('#repositories-status')).toHaveText(
-      'Auto-update turned off for all 2 repos.',
+      'Auto-update turned off by default.',
     );
   });
 
   test('the same result twice is announced twice', async ({ page }) => {
     await open(page);
     for (const round of [1, 2]) {
-      await enable(page).click();
+      await autoUpdate(page).click();
       await expect(page.locator('#repositories-status')).toHaveText(ENABLED);
       expect((await seen(page)).filter((t) => t === ENABLED)).toHaveLength(
         round,
       );
-      await disable(page).click();
+      await autoUpdate(page).click();
       await expect(page.locator('#repositories-status')).toContainText(
         'Auto-update turned off',
       );
@@ -114,14 +110,14 @@ test.describe('repositories: status line', () => {
     page,
   }) => {
     await open(page);
-    await enable(page).click();
+    await autoUpdate(page).click();
     await expect(page.locator('#repositories-status')).toHaveText(ENABLED);
 
     // Both rows stay, so the Forge group does too.
     await page.locator('#repositories-search').fill('acme');
     await expect.poll(() => text(page)).toBe('');
 
-    await disable(page).click();
+    await autoUpdate(page).click();
     await expect(page.locator('#repositories-status')).toContainText(
       'Auto-update turned off',
     );

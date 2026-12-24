@@ -394,6 +394,14 @@ taken back and counted nowhere, neither as a difference nor as an agreement. It
 is taken back once, and only within a day of the comparison. A difference left
 over is a cause the dashboard cannot yet name.
 
+The default branch's row shows the newest commit with CI, which is not always
+the one the branch is at: a `[skip ci]` commit has no checks, and a commit's
+checks can start after the push. GitHub's read also says which commit the
+branch is at, so a push is compared with that one. Forgejo's read takes the
+commit from the Actions runs and asking for the branch would cost a request on
+every read, so there a row at the pushed commit counts as agreement and a row
+at any other commit counts as nothing.
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,

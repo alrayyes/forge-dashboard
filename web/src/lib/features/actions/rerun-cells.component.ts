@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { setLiveFolds } from '#lib/live-folds.js';
 import {
   createRerunCells,
   type RerunCellsPage,
@@ -9,6 +10,7 @@ import {
 
 afterEach(() => {
   vi.useRealTimers();
+  setLiveFolds(new Map());
 });
 
 const pr = (extra: Partial<PullRequestItem> = {}) =>
@@ -144,4 +146,37 @@ test('a hold that ran out still says queued until the page drops it', () => {
   );
   expect(cells.queued(item)).toBe(false);
   expect(cells.cell(item)?.textContent).toBe('Rerun queued');
+});
+
+// The button follows the pill, live jobs included (#8114).
+const watch = (ci: 'pending' | 'failure') =>
+  setLiveFolds(
+    new Map([
+      [
+        prKey(pr()),
+        { ci, awaiting: false, counts: {} as never, snapshotCi: 'failure' },
+      ],
+    ]),
+  );
+
+test('a row whose live jobs run again offers no rerun and ends the hold', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(10_000);
+  const item = pr();
+  const { cells } = setUp(
+    {},
+    { [prKey(item)]: { phase: 'queued', queuedAt: 9_500, updatedAt: 't1' } },
+  );
+  watch('pending');
+
+  expect(cells.queued(item)).toBe(false);
+  expect(cells.cell(item)).toBeNull();
+});
+
+test('a row whose live jobs have failed draws the button the server lists', () => {
+  const item = pr({ ci: 'pending' });
+  const { cells } = setUp();
+  watch('failure');
+
+  expect(cells.cell(item)?.textContent).toBe('Rerun failed checks');
 });

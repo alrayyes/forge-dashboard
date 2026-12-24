@@ -81,15 +81,24 @@ function watchedRow(first: PullRequestItem) {
     updateRequested: () => false,
   } as unknown as Parameters<typeof createRowChips>[0]);
 
+  let scope = '';
   const merge = createMergeOffer({
     states: {},
-    scope: () => '',
+    scope: () => scope,
+    liveRunHoldsMerge: (row: PullRequestItem) => chips.ciModel(row).holdsMerge,
+    armedLabel: () => undefined,
     proactiveLock: () => null,
     ciStatus: (row: PullRequestItem) => chips.ciModel(row).status,
   } as unknown as MergeOfferPage);
 
   return {
     merge: () => merge.offer(item)?.kind,
+    footer: () => {
+      scope = 'dialog-';
+      const offer = merge.offer(item);
+      scope = '';
+      return offer;
+    },
     jobs: (checks: Check[]) => follow({ checks, runs: [] } as never),
     snapshot: (next: PullRequestItem) => {
       item = next;
@@ -177,4 +186,34 @@ test('a failed list stands when the snapshot turns to success', () => {
   row.snapshot(pr(passed));
 
   expect(row.pill()).toBe('Failed');
+});
+
+// The other way round: a run the live jobs know of and the snapshot doesn't
+// yet, a rerun for one. The pill says it runs, so Merge does not sit beside it
+// (#8114).
+describe('a watched row whose jobs run again before the snapshot says so', () => {
+  test('draws no Merge until the run is over', () => {
+    const row = watchedRow(pr(passed));
+    row.jobs(RUNNING);
+
+    expect(row.pill()).toBe('Running');
+    expect(row.merge()).toBeUndefined();
+
+    row.jobs(DONE);
+    expect(row.merge()).toBe('open');
+  });
+
+  test('says in the dialog what Merge waits for', () => {
+    const row = watchedRow(pr(passed));
+    row.jobs(RUNNING);
+
+    expect(row.footer()).toEqual({ kind: 'wait', words: 'Waiting for CI' });
+  });
+
+  test('keeps Merge on an unstable pull request', () => {
+    const row = watchedRow(pr({ ...passed, mergeStatus: 'unstable' }));
+    row.jobs(RUNNING);
+
+    expect(row.merge()).toBe('open');
+  });
 });

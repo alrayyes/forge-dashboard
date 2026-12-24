@@ -9,22 +9,23 @@
     ageText,
     axisTop,
     backlog,
-    backlogHint,
     dayLabel,
     deltaText,
   } from "#lib/backlog.js";
+  import { BACKLOG_KINDS, type ClosedKind } from "#lib/closed-kind.js";
   import {
     CLOSE_PERIODS,
-    type ClosedIssue,
+    type ClosedItem,
     type ClosePeriod,
   } from "#lib/time-to-close.js";
 
-  // The Backlog card on Insights (#7665): how many issues were open at the end
-  // of each of the last 7, 30 or 90 days, with what opened (up) and closed
-  // (down) from one zero line below it. The page reads the issues, applies its
-  // filters and owns the period, which Time to close shares; this works out
-  // (backlog.ts) and draws the answer. Its look comes from the page's card rules.
+  // The Backlog card on Insights (#7665, and #8504 for pull requests): how
+  // many were open at the end of each of the last 7, 30 or 90 days, with what
+  // opened (up) and closed (down) from one zero line below it. The page reads
+  // them, applies its filters and owns the period, which the time card shares;
+  // this works out (backlog.ts) and draws the answer. Its look comes from the page's card rules.
   let {
+    kind,
     read,
     closed,
     open,
@@ -36,14 +37,15 @@
     now,
     view,
   }: {
+    kind: ClosedKind;
     read: "loading" | "ready" | "failed";
-    // The closed and the open issues, after the page's filters.
-    closed: ClosedIssue[];
+    // The closed and the open ones, after the page's filters.
+    closed: ClosedItem[];
     open: { createdAt: string }[];
     filling: boolean;
     windowDays: number;
     // The same before the filters, to tell a quiet period from a narrowed one.
-    unfilteredClosed: ClosedIssue[];
+    unfilteredClosed: ClosedItem[];
     unfilteredOpen: { createdAt: string }[];
     period: ClosePeriod;
     now: number;
@@ -51,6 +53,7 @@
     view: string;
   } = $props();
 
+  const of = $derived(BACKLOG_KINDS[kind]);
   const result = $derived(backlog(closed, open, period, now, effectiveZone()));
   const quiet = $derived(result.opened + result.closed === 0);
   const narrowed = $derived(
@@ -179,14 +182,14 @@
 
   <!-- The line only repeats what the columns below name and the table
            says as a table, so it is drawn for the eye alone. -->
-  <p class="bl-title">Open issues</p>
+  <p class="bl-title">{of.lineTitle}</p>
   {#if ghost}
     <div class="bl-chart bl-line">
       <div></div>
       <div class="skeleton-bar ph-block"></div>
     </div>
   {:else}
-    <div class="bl-chart bl-line" id="backlog-line" aria-hidden="true">
+    <div class="bl-chart bl-line" id={`${of.id}-line`} aria-hidden="true">
       <div class="bl-axis">
         {#each [lineTop, 0] as tick (tick)}
           <span style={`bottom: ${(tick / lineTop) * 100}%`}>{tick}</span>
@@ -322,7 +325,7 @@
       </div>
     </div>
   {:else}
-    <div class="bl-chart bl-flow" id="backlog-chart">
+    <div class="bl-chart bl-flow" id={`${of.id}-chart`}>
       <div class="bl-axis" aria-hidden="true">
         {#each [flowTop, 0, flowTop] as tick, i (i)}
           <span style={`bottom: ${(2 - i) * 50}%`}>{tick}</span>
@@ -353,8 +356,8 @@
               },
               // The line is the same days in the same slots.
               bars
-                .closest<HTMLElement>("#backlog")
-                ?.querySelector<HTMLElement>("#backlog-line .bl-plot"),
+                .closest<HTMLElement>(".bl")
+                ?.querySelector<HTMLElement>(".bl-line .bl-plot"),
             );
           }}
         >
@@ -399,9 +402,9 @@
     </div>
 
     <div class="sr-only">
-      <table id="backlog-table">
+      <table id={`${of.id}-table`}>
         <caption class="sr-only">
-          Issues open, opened and closed per day
+          {of.caption}
         </caption>
         <thead>
           <tr>
@@ -428,7 +431,7 @@
 
 <div
   class="card half bl"
-  id="backlog"
+  id={of.id}
   aria-busy={read === "loading" ? "true" : undefined}
 >
   <div class="bl-head">
@@ -449,16 +452,16 @@
   </div>
 
   {#if !ready}
-    <p class="hint">{backlogHint(period)}</p>
+    <p class="hint">{of.hint(period)}</p>
     <ReservedSpace loading={read === "loading"}>
       {#snippet message()}<p class="empty-state">Data unavailable</p>{/snippet}
       {@render figures(true)}
     </ReservedSpace>
   {:else}
-    <p class="hint">{backlogHint(period)}</p>
+    <p class="hint">{of.hint(period)}</p>
     <p class="bl-filling" role="status">
       {filling
-        ? `Still filling: the server is reading the last ${windowDays} days of closed issues, so these counts may grow.`
+        ? `Still filling: the server is reading the last ${windowDays} days of closed ${of.plural}, so these counts may grow.`
         : ""}
     </p>
 
@@ -468,8 +471,8 @@
           {#if !filling}
             <p class="empty-state">
               {narrowed
-                ? `No issues opened or closed in the last ${period} days match your filters.`
-                : `No issues opened or closed in the last ${period} days.`}
+                ? `No ${of.plural} opened or closed in the last ${period} days match your filters.`
+                : `No ${of.plural} opened or closed in the last ${period} days.`}
             </p>
           {/if}
         {/snippet}

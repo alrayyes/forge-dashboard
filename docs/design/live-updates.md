@@ -124,6 +124,12 @@ watched row's jobs arrived, and they still fold to pending, the row and the menu
 pill read the snapshot until the jobs are listed again. A list that arrives
 afterwards stands, a queued rerun for one.
 
+The other way round, the jobs can show a run the snapshot doesn't know of yet.
+The pill reads Running then, so Merge waits with it: the row draws none and the
+dialog says it waits for CI. A snapshot that already says pending keeps the
+server's answer, and so does an unstable pull request, which GitHub merges while
+optional checks run.
+
 When the live stream drops, a watched row reads the refresh again, so it doesn't
 show a pill the stream can no longer vouch for. The row stays watched, and it
 folds live again once the stream is back and lists it. A watch the server
@@ -996,9 +1002,8 @@ motion nothing animates.
 The pages start with their list, with no row of tiles repeating those numbers.
 The list's header says how many rows show: "12 pull requests"
 with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
-pill filters to failing pull requests, and All clears it. How many repositories
-are tracked is a quiet line under the Insights heading. A page with nothing open
-says so, even when its nav item is hidden.
+pill filters to failing pull requests, and All clears it. A page with nothing
+open says so, even when its nav item is hidden.
 
 When the filters on Insights leave no pull requests or no issues to chart while
 some are open, the page says so, announces it, and offers **Clear filters**,

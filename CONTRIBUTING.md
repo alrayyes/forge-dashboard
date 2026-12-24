@@ -570,11 +570,12 @@ plus a dark twin beside it, `<name>-dark.webp`. The build copies both to
 itself. The page shows one by the system theme, or by the in-app theme when the
 reader has chosen one.
 
-Don't draw them by hand. `scripts/help-pictures.ts` crops the real row out of
+Don't draw them by hand. `scripts/help-pictures.ts` crops the real part out of
 the running app, in both themes, from the made-up facts in
 `scripts/help-pictures-facts.ts`. Those facts are shaped as the server sends
 them, and `bun test scripts` fails when one no longer matches the API schema or
-the words the page uses. To add a picture, add an entry to `PICTURES` there,
+the words the page uses. To add a picture, add an entry to `PICTURES` there
+(`SECTION_PICTURES` for part of a page that isn't a pull request row),
 start an empty server as under "The README screenshots", and run:
 
 ```bash
@@ -822,11 +823,11 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   code, strings, markup and CSS. Comments aren't read. Each exception is a path
   or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
 - A pull request's CI has one home: `web/src/lib/effective-ci.ts` combines the
-  snapshot with the live fold of its jobs, and the row's pill and the menu
-  counts read that. Code elsewhere doesn't read `ci`, `checks`, `failingCi` or
-  `queuedOnly` off a pull request item. `bun run lint:effective-ci` fails on
-  it, and the files not yet moved are listed in
-  `scripts/effective-ci-allowlist.ts`, a list that only shrinks. The rule is
+  snapshot with the live fold of its jobs, and the row's pill, its buttons and
+  the menu counts read that. Code elsewhere doesn't read `ci`, `checks`,
+  `failingCi` or `queuedOnly` off a pull request item. `bun run
+  lint:effective-ci` fails on it. Its exception list,
+  `scripts/effective-ci-allowlist.ts`, only shrinks and is empty. The rule is
   in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the

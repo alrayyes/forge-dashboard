@@ -5,6 +5,7 @@
 // of those reads or offers something from the forge's live state. A hidden row
 // is the stored one: it says what it said when it was hidden.
 import { domSafeId, prKey } from './data/pull-key.js';
+import { effectiveCi } from './effective-ci.js';
 import type { HiddenPull } from './features/hidden-pulls/index.js';
 import {
   CI_LABELS,
@@ -90,7 +91,9 @@ function hiddenParts(
   const fields = rowFields({});
   return list.map((pr): PullPart<unknown> => {
     const key = prKey(pr);
-    const status = pr.ci ?? 'none';
+    // The stored row says what it said: no live jobs are laid over it.
+    const read = effectiveCi(pr, null);
+    const status = read.status || 'none';
     const triggerId = hiddenTriggerId(pr);
     const item = {
       ...pr,
@@ -145,9 +148,9 @@ function hiddenParts(
               SEGMENTED_CI.has(status) ||
               status === 'cancelled' ||
               (status as string) === 'unknown'
-                ? pr.checks
+                ? read.counts
                 : undefined,
-            reportsQueued: pr.queuedOnly === true,
+            reportsQueued: read.reportsQueued,
           }),
           id: `hidden-pipeline-${domSafeId(key)}`,
           earlier: '',

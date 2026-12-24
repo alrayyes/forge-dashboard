@@ -74,7 +74,8 @@ The pages:
 - **Bot details**. A bot pull request, its generated text collapsed.
 - **Insights**. Three tabs. **Issues** charts the open backlog with what opened
   and closed each day, how long issues take to close, their age and the busiest
-  repos. **Pull requests** charts their age, CI state and busiest repos. The
+  repos. **Pull requests** charts its own open backlog, how long pull requests
+  take to merge, their age, CI state and busiest repos. The
   **API limits** tab shows each forge's rate limits. A link such as
   `/insights.html#pull-requests` opens a tab. All charts but the rate limits
   grow their bars and count their numbers up, unless your device asks for
@@ -91,8 +92,8 @@ The pages:
   integrations and security, and repositories (per-repo auto-update, rebase bots
   and ignore).
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
-  and ignore as icon toggles, filters for each, and a notice for repos that
-  refresh on a schedule.
+  and ignore as icon toggles, one default each for auto-update and rebase bots,
+  filters, and a notice for repos that refresh on a schedule.
 - **Repositories on a phone**. The same list as cards at 390px, with the label
   on the left and the toggle on the right.
 - **Branches on a phone**. A "Polling only" chip marks repos without a webhook,

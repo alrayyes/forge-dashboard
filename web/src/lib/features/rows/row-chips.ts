@@ -18,6 +18,7 @@ import {
 import {
   type EffectiveCi,
   effectiveCi,
+  liveRunHoldsMerge,
   standingFold,
 } from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
@@ -148,7 +149,8 @@ export function createRowChips(page: RowChipsPage) {
       // queued and nothing has run.
       reportsQueued: read.reportsQueued,
     });
-    return { status, awaiting, model };
+    const holdsMerge = liveRunHoldsMerge(item, live);
+    return { status, awaiting, model, holdsMerge };
   }
 
   // What a pull request's CI pill is drawn from, on a row and in the dialog's
@@ -211,7 +213,8 @@ export function createRowChips(page: RowChipsPage) {
   function mergeFacts(item: PullRequestItem, onRow: boolean): MergeFacts {
     return {
       status: item.mergeStatus,
-      ci: item.ci,
+      // Beside the pill, so it reads what the pill reads.
+      ci: ciRead(item, liveFold(item)).status,
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
@@ -432,7 +435,8 @@ export function createRowChips(page: RowChipsPage) {
     const counting = item.checksIncomplete === true && status !== 'none';
     // Only a pull request with nothing to say keeps the plain pill. A
     // cancelled, all-skipped or unknown one has counts, so it keeps its word.
-    const counted = checkSegments(item.checks).length > 0;
+    const { counts } = ciRead(item, liveFold(item)).read;
+    const counted = checkSegments(counts).length > 0;
     if (!counted && !awaiting && !counting) return null;
     return {
       badge: { model, earlier: page.stateClaim(item).earlier },

@@ -1,9 +1,10 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { readClosedIssues } from './closed-issues';
+import { readClosedIssues, readClosedPullRequests } from './closed-items';
 
-// The read behind the Time to close card: what `GET /api/v1/issues/closed`
-// answered, in the three ways the card draws (#7420).
+// The reads behind the Backlog and time cards: what the closed issues and
+// closed pull requests endpoints answered, in the ways the cards draw them
+// (#7420, #8504).
 
 const reply = { windowDays: 90, filling: false, items: [] };
 
@@ -48,5 +49,24 @@ describe('readClosedIssues', () => {
   test('a reply that is not the shape is an error, not a card of NaN', async () => {
     const { doFetch } = answering(Response.json({ items: 'nope' }));
     expect((await readClosedIssues(doFetch)).kind).toBe('error');
+  });
+});
+
+describe('readClosedPullRequests', () => {
+  test('asks for the closed pull requests and hands back the reply', async () => {
+    const { doFetch, calls } = answering(Response.json(reply));
+    expect(await readClosedPullRequests(doFetch)).toEqual({
+      kind: 'ready',
+      reply,
+    });
+    expect(calls).toEqual(['/api/v1/pull-requests/closed']);
+  });
+
+  test('a reply that is not the shape names pull requests', async () => {
+    const { doFetch } = answering(Response.json({}));
+    expect(await readClosedPullRequests(doFetch)).toEqual({
+      kind: 'error',
+      message: 'The reply was not closed pull requests',
+    });
   });
 });

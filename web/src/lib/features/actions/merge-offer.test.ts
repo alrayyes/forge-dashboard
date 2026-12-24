@@ -19,6 +19,7 @@ const offerFor = (
     scope: () => '',
     proactiveLock: () => null,
     ciStatus: () => 'success',
+    liveRunHoldsMerge: () => false,
     elapsedMs: () => 0,
     ...over,
   } as unknown as MergeOfferPage).offer(item);
@@ -47,6 +48,7 @@ const armed = (facts: Partial<PullRequestItem>) =>
     scope: () => '',
     proactiveLock: () => null,
     ciStatus: () => 'success',
+    liveRunHoldsMerge: () => false,
     elapsedMs: () => 0,
   } as unknown as MergeOfferPage).offer({ ...item, ...facts });
 
@@ -92,6 +94,7 @@ const listed = (merge: object, facts: Partial<PullRequestItem> = {}) =>
     scope: () => '',
     proactiveLock: () => null,
     ciStatus: () => 'success',
+    liveRunHoldsMerge: () => false,
     elapsedMs: () => 0,
     ...noWait,
   } as unknown as MergeOfferPage).offer({

@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { tick } from 'svelte';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
@@ -10,8 +10,7 @@ import {
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Auto-update message on Settings, Repositories uses the page's own words
-// ("Auto-update turned on for <repo>."), not the forge API's. A bulk run says
-// what happened in one summary, and names any repo it couldn't change and why.
+// ("Auto-update turned on for <repo>."), not the forge API's.
 // Moved from tests/settings-repositories-auto-update-message.spec.ts (#5931),
 // with the section in the card the Settings page gives it. Ticket #4856.
 
@@ -28,8 +27,6 @@ const row = (name: string) => ({
   rebaseBots: false,
 });
 const REPOS = () => ['one', 'two', 'three'].map(row);
-const LONG_REASON =
-  'the forge refused the change because the branch protection rules on this repository do not allow it';
 
 const realFetch = window.fetch;
 let posts: string[] = [];
@@ -63,7 +60,6 @@ async function open(
   document.documentElement.setAttribute('data-theme', theme);
   await page.viewport(width, 800);
   answerWrites(failing, reason);
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [],
@@ -87,7 +83,6 @@ async function open(
 afterEach(() => {
   window.fetch = realFetch;
   posts = [];
-  vi.restoreAllMocks();
   resetDashboardRead();
   document.documentElement.removeAttribute('data-theme');
 });
@@ -124,58 +119,18 @@ for (const width of [390, 1280]) {
       ]);
     });
 
-    test(`${at}: a bulk run with one repo that cannot change gives one summary`, async () => {
-      await open(width, theme, { failing: ['example/two'] });
-      await press('Turn on auto-update for 3 repos');
-      await says(
-        'Auto-update turned on for 2 of 3 repos. 1 skipped: example/two (the forge refused the change).',
-      );
-      expect(line().classList.contains('error')).toBe(true);
-      expect(await clean()).toEqual([]);
-    });
-
-    test(`${at}: a bulk run on one repo names it, with no "all" or "of"`, async () => {
-      await open(width, theme, { repos: [row('one')] });
-      await press('Turn on auto-update for 1 repo');
-      await says('Auto-update turned on for example/one.');
-    });
-
-    test(`${at}: a failed bulk run on one repo reads like a single failure`, async () => {
-      await open(width, theme, {
-        failing: ['example/one'],
-        repos: [row('one')],
-      });
-      await press('Turn on auto-update for 1 repo');
-      await says(
-        "Couldn't turn auto-update on for example/one: the forge refused the change",
-      );
-    });
-
     test(`${at}: a failure with no message says the server refused, with its status`, async () => {
       await open(width, theme, {
         failing: ['example/one'],
         repos: [row('one')],
         reason: null,
       });
-      await press('Turn on auto-update for 1 repo');
+      await press('Auto-update on example/one');
       await says(
         "Couldn't turn auto-update on for example/one: the server refused the change (status 400)",
       );
-    });
-
-    test(`${at}: a long reason on one repo is trimmed by code points`, async () => {
-      await open(width, theme, {
-        failing: ['example/one'],
-        repos: [row('one')],
-        reason: '\u{1F600}'.repeat(100),
-      });
-      await press('Turn on auto-update for 1 repo');
-      await says(
-        `Couldn't turn auto-update on for example/one: ${'\u{1F600}'.repeat(79)}…`,
-      );
-      expect(text()).not.toMatch(
-        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
-      );
+      expect(line().classList.contains('error')).toBe(true);
+      expect(await clean()).toEqual([]);
     });
 
     test(`${at}: one long unbroken token wraps instead of scrolling`, async () => {
@@ -185,37 +140,13 @@ for (const width of [390, 1280]) {
         repos: [row(long)],
         reason: 'refused',
       });
-      await press('Turn on auto-update for 1 repo');
-      await expect.poll(text).toContain(long);
+      await press(`Auto-update on example/${long}`);
+      await expect.poll(text).toContain('refused');
       expect(line().scrollWidth).toBeLessThanOrEqual(line().clientWidth);
       // A flex or grid parent that grew with the token would widen the element
       // too, so on a phone also check the page doesn't scroll sideways. (The
       // repo table's own long name widens a desktop page.)
       if (width === 390) expect(sideways()).toBeLessThanOrEqual(0);
-    });
-
-    test(`${at}: many skipped repos are capped, with long reasons trimmed and no sideways scroll`, async () => {
-      const names = ['a', 'b', 'c', 'd', 'e'];
-      await open(width, theme, {
-        failing: names.map((n) => `example/${n}`),
-        repos: names.map(row),
-        reason: LONG_REASON,
-      });
-      await press('Turn on auto-update for 5 repos');
-      await expect.poll(text).toContain('0 of 5 repos. 5 skipped:');
-      expect(text()).toContain('and 2 more.');
-      expect(text()).not.toContain('example/d');
-      expect(text()).not.toContain(LONG_REASON);
-      expect(text()).toContain('…)');
-      expect(sideways()).toBeLessThanOrEqual(0);
-      expect(await clean()).toEqual([]);
-    });
-
-    test(`${at}: a bulk run that changes everything says so once`, async () => {
-      await open(width, theme);
-      await press('Turn on auto-update for 3 repos');
-      await says('Auto-update turned on for all 3 repos.');
-      expect(line().classList.contains('error')).toBe(false);
     });
   }
 }
@@ -226,7 +157,7 @@ test('the message is a polite live region', async () => {
   expect(line().getAttribute('aria-live')).toBe('polite');
 });
 
-// A poll that arrives while a person's save or bulk run is going waits and is
+// A poll that arrives while a person's save is going waits and is
 // taken when it ends, so it can't swap the rows under them; and one read
 // before the save landed can't flip the toggled row back (#6201).
 
@@ -272,20 +203,6 @@ for (const width of [390, 768, 1280]) {
     await open(width, 'light');
     const { release, entered } = gateWrites();
     const pressing = press('Auto-update on example/one').then(() => true);
-    await entered;
-    answer([...REPOS(), row('four')]);
-    await tick();
-    expect(rows()).not.toContain('example/four');
-    release();
-    await pressing;
-    await expect.poll(rows).toContain('example/four');
-    expect(await clean()).toEqual([]);
-  });
-
-  test(`${width}px: a poll during a bulk run waits, then is taken`, async () => {
-    await open(width, 'light');
-    const { release, entered } = gateWrites();
-    const pressing = press('Turn on auto-update for 3 repos').then(() => true);
     await entered;
     answer([...REPOS(), row('four')]);
     await tick();

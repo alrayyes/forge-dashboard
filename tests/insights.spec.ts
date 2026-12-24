@@ -182,10 +182,11 @@ test.describe('insights page', () => {
       '/api/v1/setup',
       // The layout's service-status read (startup and visibility refresh): plumbing, not a data read.
       '/api/v1/status',
-      // Time to close (#7420) counts issues closed in the last 90 days, which
-      // the dashboard payload holds none of (it carries open ones). The card
-      // declares this one read of its own.
+      // Time to close (#7420) and Time to merge (#8504) count what closed in
+      // the last 90 days, which the dashboard payload holds none of (it
+      // carries open ones). Their cards declare these two reads of their own.
       '/api/v1/issues/closed',
+      '/api/v1/pull-requests/closed',
     ]);
     expect([...apiPaths].filter((p) => !layout.has(p))).toEqual([]);
   });
