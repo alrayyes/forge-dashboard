@@ -56,6 +56,11 @@ type MainBranchCommit struct {
 	URL     string `json:"url,omitempty"`
 	Subject string `json:"subject"`
 	Author  string `json:"author"`
+	// AuthorAvatarURL is the forge's own avatar URL for this commit's author,
+	// and AuthorURL their profile page. Each is empty when the forge gives
+	// none, and neither is guessed from a name.
+	AuthorAvatarURL string `json:"authorAvatarUrl"`
+	AuthorURL       string `json:"authorUrl"`
 	// CommittedAt is nil when the forge didn't say.
 	CommittedAt *time.Time `json:"committedAt"`
 }
