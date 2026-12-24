@@ -33,9 +33,8 @@ package pills are dimmed instead.
 
 **Search repos, commit messages, authors, jobs** matches the repo, branch,
 commit, author and failing job names. Press **/** to jump to it. Once the box has
-text, **Clear search**
-appears inside it. Escape does the same, and the cursor stays in the box. It empties
-only the search and leaves the other filters alone.
+text, **Clear search** appears inside it. Escape does the same, and the cursor
+stays in the box. It empties only the search and leaves the other filters alone.
 
 Your filters are kept in the browser and on the server, so they're still set
 after a reload and in another browser. **Clear filters** puts everything back,
