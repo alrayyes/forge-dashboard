@@ -2,7 +2,6 @@ package forgejo_test
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -17,12 +16,8 @@ import (
 func TestListRepos_RefusedConnectionCarriesItsFault(t *testing.T) {
 	t.Parallel()
 
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().String()
-	require.NoError(t, l.Close())
-
-	_, err = forgejo.NewClient("http://"+addr, "token").ListRepos(t.Context())
+	// Nothing serves port 1, and no test server can be given it (#8538).
+	_, err := forgejo.NewClient("http://127.0.0.1:1", "token").ListRepos(t.Context())
 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok)

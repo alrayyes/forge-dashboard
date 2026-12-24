@@ -1,7 +1,6 @@
 package github_test
 
 import (
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,24 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// closedURL is the address of a server that is not listening.
-func closedURL(t *testing.T) string {
-	t.Helper()
-
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().String()
-	require.NoError(t, l.Close())
-
-	return "http://" + addr
-}
+// unreachableURL is an address that refuses every connection. Port 1 is never
+// handed to a server asking for a free port, unlike the port of a closed one,
+// which a parallel test can be given and answer on (#8538).
+const unreachableURL = "http://127.0.0.1:1"
 
 // The fault is read from the transport error before it is flattened to text
 // (#4977), on the GraphQL path.
 func TestFetch_GraphQLRefusedConnectionIsAListingFault(t *testing.T) {
 	t.Parallel()
 
-	res := github.NewClient("token", closedURL(t)).Fetch(t.Context())
+	res := github.NewClient("token", unreachableURL).Fetch(t.Context())
 
 	require.False(t, res.Health.Reachable)
 	require.NotNil(t, res.Failed)
