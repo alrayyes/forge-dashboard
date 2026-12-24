@@ -147,19 +147,24 @@ func (r *graphqlRelease) asRow() *dashboard.MainBranchRelease {
 	return &dashboard.MainBranchRelease{Tag: r.TagName, URL: r.URL}
 }
 
+// graphqlGitActor is the author on a commit. User is nil when the commit's
+// email matched no account.
+type graphqlGitActor struct {
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatarUrl"`
+	User      *struct {
+		Login string `json:"login"`
+	} `json:"user"`
+}
+
 // graphqlCommit is a commit with the CI that ran on it.
 type graphqlCommit struct {
-	OID             string    `json:"oid"`
-	AbbreviatedOID  string    `json:"abbreviatedOid"`
-	MessageHeadline string    `json:"messageHeadline"`
-	URL             string    `json:"url"`
-	CommittedDate   time.Time `json:"committedDate"`
-	Author          *struct {
-		Name string `json:"name"`
-		User *struct {
-			Login string `json:"login"`
-		} `json:"user"`
-	} `json:"author"`
+	OID               string             `json:"oid"`
+	AbbreviatedOID    string             `json:"abbreviatedOid"`
+	MessageHeadline   string             `json:"messageHeadline"`
+	URL               string             `json:"url"`
+	CommittedDate     time.Time          `json:"committedDate"`
+	Author            *graphqlGitActor   `json:"author"`
 	StatusCheckRollup *statusCheckRollup `json:"statusCheckRollup"`
 	// CheckSuites are the newest suites of the commit, one per workflow run,
 	// read so withNewestRuns can find a run the rollup leaves out.
@@ -218,6 +223,20 @@ func leftToRun(row dashboard.MainBranch, target graphqlCommit) bool {
 	return row.Status == dashboard.MainBranchRunning || row.Checks.Running+row.Checks.Waiting > 0 || runWithoutCheck(target)
 }
 
+// setCommitAuthor names the commit's author: the linked account's login and
+// profile where GitHub matched one, else the name on the commit. The avatar is
+// the Git actor's own, so it needs no account.
+func setCommitAuthor(commit *dashboard.MainBranchCommit, fullName string, actor *graphqlGitActor) {
+	if actor == nil {
+		return
+	}
+	commit.Author, commit.AuthorAvatarURL = actor.Name, actor.AvatarURL
+	if user := actor.User; user != nil && user.Login != "" {
+		commit.Author = user.Login
+		commit.AuthorURL = dashboard.ProfileURL(dashboard.ForgeGitHub, dashboard.WebBase(commit.URL, fullName), user.Login)
+	}
+}
+
 // mainBranchFrom maps a repo's defaultBranchRef onto its default-branch row.
 // ref is nil for a repo with no commit yet.
 func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *graphqlBranchRef) dashboard.MainBranch {
@@ -237,12 +256,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 
 	row.Commit = dashboard.NewMainBranchCommit(repoURL, target.OID)
 	row.Commit.Subject = target.MessageHeadline
-	if target.Author != nil {
-		row.Commit.Author = target.Author.Name
-		if target.Author.User != nil && target.Author.User.Login != "" {
-			row.Commit.Author = target.Author.User.Login
-		}
-	}
+	setCommitAuthor(row.Commit, fullName, target.Author)
 	if !target.CommittedDate.IsZero() {
 		at := target.CommittedDate
 		row.Commit.CommittedAt = &at
@@ -574,7 +588,7 @@ func checkedCommitQuery(repos []branchRepo, oids []string) (string, map[string]a
 		fmt.Fprintf(&q, `  c%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {
     object(oid: $oid%[1]d) { ... on Commit {
       oid abbreviatedOid messageHeadline url committedDate
-      author { name user { login } }
+      author { name avatarUrl user { login } }
 `+commitChecks+`
     } }
   }

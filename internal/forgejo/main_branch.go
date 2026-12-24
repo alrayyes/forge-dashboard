@@ -553,6 +553,12 @@ func (c *Client) branchCommit(ctx context.Context, repo dashboard.RepoRef, run *
 
 	subject, _, _ := strings.Cut(got.RepoCommit.Message, "\n")
 	commit.Subject = subject
+	// Only the account the forge matched: the run's trigger and the name on
+	// the commit are no basis for a picture or a link.
+	if author := got.Author; author != nil && author.UserName != "" {
+		commit.AuthorAvatarURL = author.AvatarURL
+		commit.AuthorURL = dashboard.ProfileURL(dashboard.ForgeForgejo, dashboard.WebBase(commit.URL, repo.FullName), author.UserName)
+	}
 	switch {
 	case got.Author != nil && got.Author.UserName != "":
 		commit.Author = got.Author.UserName
