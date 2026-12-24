@@ -1,8 +1,11 @@
 <script lang="ts">
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { Schema } from "#lib/data/api.js";
-  import { pictureOf, signedInLine } from "./account.js";
-  import { FORGE_NAMES } from "./state.js";
+  import {
+    FORGE_NAMES,
+    pictureOf,
+    signedInLine,
+  } from "./features/connections/index.js";
 
   // Who is signed in, and how, on the Account page.
   let {

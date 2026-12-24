@@ -3,18 +3,22 @@
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { onlyWayReason, type WayIn } from "./account.js";
-  import ConnectionActions from "./ConnectionActions.svelte";
-  import ConnectionButton from "./ConnectionButton.svelte";
-  import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
-  import ConnectionSignInToggle from "./ConnectionSignInToggle.svelte";
-  import type { Disconnected } from "./disconnect.js";
-  import GitHubSignIn from "./GitHubSignIn.svelte";
-  import type { SignInReturn } from "./return.js";
-  import RevokeWarning from "./RevokeWarning.svelte";
-  import { startSignIn } from "./start.js";
-  import { FORGE_NAMES, type Forge } from "./state.js";
-  import WarningNote from "./WarningNote.svelte";
+  import {
+    ConnectionActions,
+    ConnectionButton,
+    ConnectionDisconnect,
+    ConnectionSignInToggle,
+    type Disconnected,
+    FORGE_NAMES,
+    type Forge,
+    GitHubSignIn,
+    onlyWayReason,
+    RevokeWarning,
+    type SignInReturn,
+    startSignIn,
+    WarningNote,
+    type WayIn,
+  } from "./features/connections/index.js";
 
   type Settings = Schema<"SettingsResponse">;
 

@@ -555,11 +555,14 @@ One Go binary serves all of it. `web/` builds to static files that
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.
 - **The Account page** (`routes/(app)/account/`) puts three cards together:
-  who is signed in and the linked accounts, from `features/connections/`, and
+  who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
+  `lib/LinkedAccounts.svelte`, built from `features/connections/`), and
   the passkeys (`PasskeysCard.svelte` and `webauthn.ts`, from
   `features/integrations/`). `connections/account.ts` says when there is only
-  one way in. The card styles it shares with Settings are
-  `lib/ui/CardStyles.svelte`.
+  one way in. Those two cards stay out of the feature:
+  the login page reads its `index.ts`, and their styles would take that
+  stylesheet past the size Vite inlines, so it would block the first paint. The
+  card styles it shares with Settings are `lib/ui/CardStyles.svelte`.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the

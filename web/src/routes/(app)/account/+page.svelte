@@ -3,14 +3,14 @@
   import type { Schema } from "#lib/data/api.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
-    LinkedAccounts,
     onlyWayIn,
     onlyWayReason,
     parseSignInReturn,
     type SignInReturn,
-    SignedInCard,
   } from "#lib/features/connections/index.js";
   import { PasskeysCard } from "#lib/features/integrations/index.js";
+  import LinkedAccounts from "#lib/LinkedAccounts.svelte";
+  import SignedInCard from "#lib/SignedInCard.svelte";
   import CardStyles from "#lib/ui/CardStyles.svelte";
 
   // Who is signed in and the ways back in (#8449). The cards are each their
