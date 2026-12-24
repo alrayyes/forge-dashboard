@@ -1,5 +1,17 @@
 # Changelog
 
+## [23.23.0](https://github.com/alrayyes/forge-dashboard/compare/v23.22.1...v23.23.0) (2026-12-24)
+
+
+### Features
+
+* **web:** open the issue dialog at a section from the row chips ([#8415](https://github.com/alrayyes/forge-dashboard/issues/8415)) ([0d7f23a](https://github.com/alrayyes/forge-dashboard/commit/0d7f23a8070e0def8038bbd966b942cf68a976a5))
+
+
+### Bug Fixes
+
+* **api:** stop reading GitHub with the linked account once the App has no installation ([#8412](https://github.com/alrayyes/forge-dashboard/issues/8412)) ([a4b63a3](https://github.com/alrayyes/forge-dashboard/commit/a4b63a3da946060785b45d5dbe49d867815211b6))
+
 ## [23.22.1](https://github.com/alrayyes/forge-dashboard/compare/v23.22.0...v23.22.1) (2026-12-23)
 
 
