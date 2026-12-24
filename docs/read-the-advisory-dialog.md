@@ -16,14 +16,14 @@ read](fix-advisories-that-cant-be-read.md).
 Press the pill to open the repo's advisories, the worst first, then the newest
 first. Each row shows the severity, the title, the package and its ecosystem, whether
 it's a runtime or development dependency, a direct or transitive one, and its
-age. The **Severity** pills ahead of the list narrow it.
+age. The **Show** pills ahead of the list narrow it.
 
 ## Leaked secrets, reports and code scanning
 
 A leaked secret, a vulnerability report sent to you privately, or an open code
 scanning alert joins the pill ("1 leaked secret, 2 code scanning alerts, 3
-advisories"). The dialog, titled **Security alerts**, lists secrets first, then
-reports, then code scanning alerts, then advisories. A code scanning alert shows
+advisories"). The dialog, titled **Security alerts**, holds them all in one list,
+most urgent first: leaked secrets, then by severity. A code scanning alert shows
 its severity, rule and age, with an **Open** link, never its code. A report
 shows a **Reported to you** badge, its severity if given, and its age. Press
 its title to read it. Answer, accept or close it on GitHub with **Open on

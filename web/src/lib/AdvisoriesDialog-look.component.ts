@@ -228,10 +228,10 @@ test('the pressed pill takes the shared accent tint in light', async () => {
 // The severity filter is the shared FilterPill in a labelled FilterGroup: 32px
 // high with a count, and on a phone a 44px hit area around the drawn pill.
 for (const width of [1280, 390, 320]) {
-  test(`the severity pills are shared 32px pills with a count at ${width}px`, async () => {
+  test(`the filter pills are shared 32px pills with a count at ${width}px`, async () => {
     await open(BODIES.severities, 'light', { width });
     const group = page
-      .getByRole('radiogroup', { name: 'Severity', exact: true })
+      .getByRole('radiogroup', { name: 'Show', exact: true })
       .element();
     const label = group.querySelector('.filter-group-label');
     expect(label).not.toBeNull();

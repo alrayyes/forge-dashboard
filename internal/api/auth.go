@@ -69,12 +69,12 @@ func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 type registrationStatusResponse struct {
 	// Open is true only when nobody owns the instance, the one
 	// moment POST /api/v1/auth/register/begin is allowed at all. The login page
-	// uses this to decide whether to offer its register button.
+	// uses this to decide whether to show the setup screen.
 	Open bool `json:"open"`
 }
 
 // handleRegistrationStatus is unauthenticated — a visitor deciding
-// whether to show a login page's register button has no session yet by
+// whether to show the setup screen has no session yet by
 // definition.
 func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

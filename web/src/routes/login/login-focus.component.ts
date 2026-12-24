@@ -10,11 +10,13 @@ import LoginPage from './+page.svelte';
 
 const realFetch = window.fetch;
 
-// Registration is open; `begin` answers both ceremonies' first request.
-function serve(beginStatus: number) {
+// The board has an owner until `thenOpen` says it lost its passkeys while the
+// page was open: the first status check answers closed, the next one open.
+function serve(beginStatus: number, thenOpen = false) {
+  let asked = 0;
   window.fetch = (async (input: RequestInfo | URL) =>
     String(input).includes('registration-status')
-      ? new Response(JSON.stringify({ open: true }))
+      ? new Response(JSON.stringify({ open: thenOpen && asked++ > 0 }))
       : new Response(JSON.stringify({ error: 'refused' }), {
           status: beginStatus,
         })) as unknown as typeof fetch;
@@ -43,36 +45,15 @@ test('a failed sign-in moves focus to the error message', async () => {
   await expect.element(page.getByRole('status')).toHaveFocus();
 });
 
-test('a failed registration moves focus to the error message', async () => {
-  await render(LoginPage);
-  await press('Register a new passkey instead');
-  await press('Create passkey');
-
-  await expect.element(page.getByRole('status')).toHaveClass('error');
-  await expect.element(page.getByRole('status')).toHaveFocus();
-});
-
-test('switching to register moves focus to Create passkey', async () => {
-  await render(LoginPage);
-  await press('Register a new passkey instead');
-
-  await expect.element(button('Create passkey')).toHaveFocus();
-});
-
-test('a sign-in that finds no passkey moves focus to Create passkey', async () => {
-  serve(404);
+test('a sign-in that finds no passkey moves focus to Create a passkey', async () => {
+  serve(404, true);
   await render(LoginPage);
   await press('Sign in with a passkey');
 
-  await expect.element(button('Create passkey')).toHaveFocus();
-});
-
-test('going back moves focus to the sign-in button', async () => {
-  await render(LoginPage);
-  await press('Register a new passkey instead');
-  await press('Back to sign in');
-
-  await expect.element(button('Sign in with a passkey')).toHaveFocus();
+  await expect.element(button('Create a passkey')).toHaveFocus();
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent('No passkey is registered yet. Create the first one.');
 });
 
 for (const [width, height] of [

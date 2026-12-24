@@ -1,5 +1,17 @@
 # Changelog
 
+## [24.2.0](https://github.com/alrayyes/forge-dashboard/compare/v24.1.0...v24.2.0) (2026-12-24)
+
+
+### Features
+
+* list every alert in one list in the Security alerts dialog ([#8567](https://github.com/alrayyes/forge-dashboard/issues/8567)) ([87c9f4d](https://github.com/alrayyes/forge-dashboard/commit/87c9f4def09b7fecf90d6f896f3753abd167c455))
+
+
+### Bug Fixes
+
+* **web:** keep a touch tooltip open when Settings holds the toggle still ([#8575](https://github.com/alrayyes/forge-dashboard/issues/8575)) ([a3fc8b5](https://github.com/alrayyes/forge-dashboard/commit/a3fc8b5354f0e31c7125eb3ac192e5820c77b98e))
+
 ## [24.1.0](https://github.com/alrayyes/forge-dashboard/compare/v24.0.0...v24.1.0) (2026-12-24)
 
 
