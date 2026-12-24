@@ -674,8 +674,8 @@ as the title does. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
 branch gets Update branch, and, where its repo has auto-update on and the pull
 request's own switch is off, a line saying it follows its own auto-update
-switch, not the repo's. A behind row says so once, with its Behind chip and the
-server's next step; it has no standing paragraph about release-please. With no release
+switch, not the repo's. A behind row offers Update branch and draws no pill; it
+has no standing paragraph about release-please. With no release
 pull requests open the page says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
@@ -728,9 +728,8 @@ row counts a cancelled job. The **No checks** pill shows the pull requests that
 have no CI configured. A CI status saved from when the dropdown existed is
 ignored, and the next save leaves it out. The **Out of date** pill, on this page
 and on Bots, keeps the pull requests whose base branch has moved on, the same
-`outOfDate` answer the server sends for the row's Out of date badge, though a
-row with a live Update branch button (a bot row keeps the badge beside it) or a
-confirmed conflict leaves the badge out. An empty pull request is left out. The
+`outOfDate` answer the server sends, though no row draws
+a badge for it. An empty pull request is left out. The
 choice is saved like the other pills. Next to them an **Auto-merge** control has
 Any, On, and Off. On shows only pull requests that have auto-merge armed, Off
 only those without. It combines with the pill groups, so Failing with Auto-merge

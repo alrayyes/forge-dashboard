@@ -7,8 +7,8 @@ import { test } from './server-fixture';
 // A behind pull request the forge still calls mergeable keeps Merge as its
 // row button, and the Update branch the server lists used to sit only in the
 // pop-up: the row showed an Out of date chip, a gap, then Merge. The row now
-// draws Update branch beside the primary action, once, and never a second copy
-// when the Behind warning already holds it.
+// draws Update branch among the row buttons, left of Merge, once, and draws no
+// Behind pill (#8472).
 // https://github.com/alrayyes/forge-dashboard/issues/3691
 
 function pr(overrides: Record<string, unknown> = {}) {
@@ -88,7 +88,7 @@ for (const width of [360, 390, 1280]) {
   });
 }
 
-test('a behind pull request with the warning has Update branch once, beside the chip, not the warning (#6481, #7280)', async ({
+test('a behind pull request with the warning has Update branch once, in the action column, not the warning (#6481, #8472)', async ({
   page,
 }) => {
   const row = await open(page, 390, pr({ mergeStatus: 'blocked' }));
@@ -116,38 +116,6 @@ test('a mergeable behind pull request has a live Update branch, distinct from Me
   await expect(
     row.getByRole('button', { name: 'Merge', exact: true }),
   ).toHaveCount(1);
-});
-
-test('a bot pull request draws Update branch on its row beside the Behind chip (#5430)', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pr({ author: 'dependabot[bot]', kind: 'dependency' })],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
-    }),
-  );
-  await page.goto('/bots.html');
-  const row = page.locator('#pr-rows > .row').first();
-  await row.waitFor();
-  await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
-    1,
-  );
-  await expect(row.locator('.merge-pill.behind')).toHaveCount(1);
 });
 
 // These two state allowedActions and status themselves, so they test what the
@@ -273,7 +241,7 @@ test('a pull request that is not behind has no Update branch on the row', async 
 });
 
 for (const width of [360, 390]) {
-  test(`on a phone at ${width}px Update branch and Merge are compact, 44px tall, Update beside the chip above Merge (#3691, #7280)`, async ({
+  test(`on a phone at ${width}px Update branch and Merge are compact, 44px tall, Update left of Merge on one line (#3691, #8472)`, async ({
     page,
   }) => {
     const row = await open(page, width, pr());
@@ -288,8 +256,9 @@ for (const width of [360, 390]) {
       expect(b.height).toBeLessThan(56);
       expect(b.width).toBeLessThan(card.width * 0.6);
     }
-    // Update sits beside the Behind chip, above the Merge tier of the card.
-    expect(u.y + u.height).toBeLessThanOrEqual(m.y);
+    // Update sits with the row buttons, left of Merge.
+    expect(Math.abs(u.y - m.y)).toBeLessThan(1);
+    expect(u.x + u.width).toBeLessThanOrEqual(m.x);
   });
 }
 

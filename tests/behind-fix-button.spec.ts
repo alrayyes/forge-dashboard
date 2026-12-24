@@ -11,10 +11,10 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// A behind row draws the Behind chip, no warning, and the fix as one button: a
-// person's Update branch, drawn beside the chip (#7280), or a bot's rebase in
-// the action column that the server names on `status.action`. The pop-up's
-// footer keeps its own list.
+// A behind row draws no pill and no warning (#8472), only hidden words, and
+// the fix as one button in the action column: a person's Update branch, or a
+// bot's rebase that the server names on `status.action`. The pop-up's footer
+// keeps its own list.
 // https://github.com/alrayyes/forge-dashboard/issues/1943
 
 function pr(overrides: Record<string, unknown> = {}) {
@@ -72,8 +72,6 @@ const cases = [
     name: 'a person',
     overrides: {},
     button: 'Update branch',
-    // Beside the Behind chip, not in the action column (#7280).
-    beside: true,
     path: '/pull-requests.html',
   },
   {
@@ -90,31 +88,23 @@ const cases = [
   },
 ];
 
-for (const { name, overrides, button, path, beside } of cases) {
-  test(`a behind pull request from ${name} has ${button} ${beside ? 'beside its chip' : 'in its action column'}, once in the row`, async ({
+for (const { name, overrides, button, path } of cases) {
+  test(`a behind pull request from ${name} has ${button} in its action column, once in the row`, async ({
     page,
   }) => {
     const row = await open(page, pr(overrides), path);
 
     await expect(row.locator('.status-area')).toHaveCount(0);
-    await expect(row.locator('.merge-pill.behind')).toHaveText(/^Behind /);
+    await expect(row.locator('.merge-pill.behind')).toHaveCount(0);
+    await expect(
+      row.locator('.status-cell > .sr-only', { hasText: /^\s*Behind / }),
+    ).toHaveCount(1);
     await expect(
       row
-        .locator(beside ? '.behind-widget' : '.status-cell > .row-action-bar')
+        .locator('.status-cell > .row-action-bar')
         .getByRole('button', { name: button }),
     ).toBeVisible();
     await expect(row.getByRole('button', { name: button })).toHaveCount(1);
-    if (beside) {
-      // The chip is plain status, and no Out of date pill repeats it.
-      await expect(
-        row.locator('.merge-pill.behind').getByRole('button'),
-      ).toHaveCount(0);
-      await expect(
-        row.locator('.status-cell > .row-action-bar').getByRole('button', {
-          name: button,
-        }),
-      ).toHaveCount(0);
-    }
 
     // The pop-up keeps its actions in the footer and the ⋯ menu, so its status block
     // doesn't repeat the button.
@@ -123,16 +113,6 @@ for (const { name, overrides, button, path, beside } of cases) {
       // The bot rebase sits in the ⋯ menu beside Close (#7282).
       await openMoreActions(page);
       await expect(page.getByRole('menuitem', { name: button })).toBeVisible();
-    } else if (beside) {
-      // The pop-up draws the same widget under its chips, not in the footer.
-      await expect(
-        dialog.locator('.behind-widget').getByRole('button', { name: button }),
-      ).toBeVisible();
-      await expect(
-        actionsFooter(dialog).getByRole('button', { name: button }),
-      ).toHaveCount(0);
-      await expect(dialog.getByRole('button', { name: button })).toHaveCount(1);
-      await expect(dialog.locator('.attr-chip.behind')).toHaveCount(0);
     } else {
       await expect(
         actionsFooter(dialog).getByRole('button', { name: button }),
@@ -187,19 +167,16 @@ test('Update branch in the action column acts once and the row shows the Updatin
   expect(calls).toBe(1);
 });
 
-test('on a phone the pop-up draws the fix button beside its chip as a 44px target', async ({
+test('on a phone the pop-up draws the fix button in its footer as a 44px target', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const row = await open(page, pr());
   const dialog = await openActionsDialog(row);
-  const button = dialog
-    .locator('.behind-widget')
-    .getByRole('button', { name: 'Update branch' });
+  const button = actionsFooter(dialog).getByRole('button', {
+    name: 'Update branch',
+  });
   await expect(button).toBeVisible();
-  await expect(
-    actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
-  ).toHaveCount(0);
   const box = await button.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
   await expect(
@@ -261,7 +238,23 @@ test('on a phone the merge-state chip starts at the same place on every card', a
     unknown: 0,
   });
   const pending = { code: 'checks_pending', message: 'Checks pending' };
+  const done = { checks: counts(7), behind: false };
+  const conflict = {
+    ...done,
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    conflictFiles: ['a.txt'],
+  };
+  const stopped = {
+    ...done,
+    autoMerge: {
+      state: 'stopped',
+      code: 'merge_failed',
+      message: 'The forge refused.',
+    },
+  };
   const waiting = {
+    ...stopped,
     ci: 'pending',
     checks: counts(1, 1),
     status: pending,
@@ -270,30 +263,11 @@ test('on a phone the merge-state chip starts at the same place on every card', a
       { action: 'merge', blocked: pending },
     ],
   };
-  const commented = { reviewComments: 4, unresolvedThreads: 1 };
-  const done = { checks: counts(7), behind: false };
-  const conflict = {
-    ...done,
-    mergeStatus: 'conflicting',
-    conflictConfirmed: true,
-    conflictFiles: ['a.txt'],
-  };
   const cards = [
-    { checks: counts(7) },
-    { checks: counts(7), ...commented },
+    conflict,
+    stopped,
     waiting,
-    { ...waiting, ...commented },
-    { ...conflict, ...commented },
-    {
-      ...done,
-      ...commented,
-      autoMerge: {
-        state: 'stopped',
-        code: 'merge_failed',
-        message: 'The forge refused.',
-      },
-    },
-    { checks: counts(7), ...commented, runAwaitingApproval: 'waiting' },
+    { ...stopped, runAwaitingApproval: 'waiting' },
   ];
   await page.setViewportSize({ width: 390, height: 4000 });
   await page.route('**/api/v1/dashboard', (route: Route) =>
@@ -315,7 +289,7 @@ test('on a phone the merge-state chip starts at the same place on every card', a
   await page.goto('/pull-requests.html');
   const rows = page.locator('#pr-rows > .row');
   await expect(rows).toHaveCount(cards.length);
-  await expect(rows.locator('.wait-chip:visible')).toHaveCount(2);
+  await expect(rows.locator('.wait-chip:visible')).toHaveCount(1);
 
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 4000 });
@@ -344,32 +318,26 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         };
       }),
     );
-    // A Behind chip with its Update button is a wider capsule than a chip with
-    // no offer (#7280): each kind starts where the first of its kind does.
-    const withUpdate = layout.find((r) => r.number === '1')!.chip!;
-    const narrow = layout.find((r) => r.number === '3')!.chip!;
+    const plain = layout[0]!.chip!;
     for (const row of layout) {
       expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
       // The Approve link sits before the chip; that card is checked below.
       if (!row.chip || row.number === String(cards.length)) continue;
-      // The Behind chip carries its Update button (#7280), so it is wider than
-      // the CI pill's line leaves room for: it takes the line under it.
-      if (width === 390 && ['1', '2', '3', '4'].includes(row.number!))
-        expect.soft(row.chip.y, `chip ${row.number} at 390`).toBeGreaterThan(0);
       // A chip too wide for the line starts the next one; else it sits
-      // exactly where a plain card's does.
-      // A short chip (Conflict) can fit beside the CI pill at 320px where the
-      // plain card's wider Behind chip cannot (#5892).
-      const plain = ['1', '2'].includes(row.number!) ? withUpdate : narrow;
-      if (row.chip.x !== 0 && !(width === 320 && row.chip.y < plain.y))
+      // exactly where the first card's does.
+      if (row.chip.x !== 0)
         expect
           .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
           .toEqual([plain.x, plain.y]);
       else expect.soft(row.chip.y, `chip ${row.number}`).toBeGreaterThan(0);
+      // The wait chip sits under the chip, or beside it, never over it.
       if (row.wait)
         expect
-          .soft(row.wait.y, `wait chip ${row.number} at ${width}`)
-          .toBeGreaterThanOrEqual(row.chip.bottom);
+          .soft(
+            row.wait.x >= row.chip.right || row.wait.y >= row.chip.bottom,
+            `wait chip ${row.number} at ${width}`,
+          )
+          .toBe(true);
     }
     const overflow = await page.evaluate(
       () =>
@@ -415,22 +383,26 @@ test('on a phone the merge-state chip starts at the same place on every card', a
 // pill's middle (#7302). The comment button that sat there is under the title
 // now (#8473).
 for (const width of [360, 390]) {
-  test(`on a ${width}px phone the Behind chip is never above the CI pill's middle`, async ({
+  test(`on a ${width}px phone the merge-state chip is never above the CI pill's middle`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 830 });
     const row = await open(
       page,
-      pr({ ci: 'pending', conversationComments: 2 }),
+      pr({
+        ci: 'pending',
+        conversationComments: 2,
+        behind: false,
+        mergeStatus: 'conflicting',
+        conflictConfirmed: true,
+      }),
     );
     const middle = async (selector: string) => {
       const box = await row.locator(selector).boundingBox();
       return (box?.y ?? 0) + (box?.height ?? 0) / 2;
     };
-    await expect(row.locator('.merge-pill.behind')).toBeVisible();
-    // The chip and its Update button are one capsule (#7280), whether it fits
-    // beside the pill or takes the line under it.
-    expect(await middle('.merge-pill.behind')).toBeGreaterThanOrEqual(
+    await expect(row.locator('.merge-pill')).toBeVisible();
+    expect(await middle('.merge-pill')).toBeGreaterThanOrEqual(
       (await middle('.ci-pill')) - 1,
     );
   });

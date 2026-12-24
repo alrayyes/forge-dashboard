@@ -1,7 +1,6 @@
 // One solid accent control per row (#6851): the action that finishes the job.
 // Merge is solid when it is offered. A bot's rebase is solid when it is the
-// row's main button. Update branch is solid only when none of those is, and
-// outlined when one sits beside it. A greyed or locked control has no solid
+// row's main button. Update branch is always outlined (#8472). A greyed or locked control has no solid
 // fill, so it doesn't count, but a Retry does: it is drawn as a live button.
 // A bot's rebase is outlined, in the same size and slot, beside a live Merge.
 // The Dependabot confirm step is drawn as the warning tint, so a row mid-confirm

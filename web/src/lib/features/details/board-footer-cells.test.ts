@@ -17,7 +17,6 @@ const nameOf = (e: HTMLElement | null) =>
 function page(over: Partial<BoardFooterCellsPage> = {}): BoardFooterCellsPage {
   return {
     merge: () => null,
-    updateBranch: () => node('update'),
     dependabotRebase: () => node('dbot-rebase'),
     hasAction: () => false,
     dependabotRecreate: () => node('dbot-recreate'),
@@ -34,7 +33,7 @@ function page(over: Partial<BoardFooterCellsPage> = {}): BoardFooterCellsPage {
 }
 
 describe('board dialog footer cells', () => {
-  test('named cells keep the footer order and null what is not offered, with no Update branch (#7280)', () => {
+  test('named cells keep the footer order and null what is not offered, with Update branch in its own place', () => {
     const { named } = createBoardFooterCells(page());
     expect(named(item).map(([name, cell]) => [name, !!cell])).toEqual([
       ['merge', false],

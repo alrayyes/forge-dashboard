@@ -1566,6 +1566,19 @@ html:has(section.board) {
   }
 }
 
+/* #8472: Update branch and a bot's split Rebase button are 257px with their
+   gap. A row holding both takes a 260px track in this band, so they share a
+   line. */
+@media (width > 760px) and (width <= 860px) {
+  @container (max-width: min(calc(700px + 19rem), 1190px)) {
+    .row:not(.issue-row):has(
+      .status-cell > .row-action-bar > .row-action-update ~ .row-action-group
+    ) {
+      grid-template-columns: 240px minmax(0, 1fr) 260px 22px;
+    }
+  }
+}
+
 /* #5064: Enable auto-merge is a row action, 131px wide, and the 232px track
    holds the 123px chip beside it only 1px short of wrapping. A waiting row
    that draws it takes a 282px track, so the chip (up to 139px) and the button
@@ -1719,7 +1732,7 @@ html:has(section.board) {
         var(--act)
         minmax(calc(8.75rem + 12px), max-content)
         minmax(8.75rem, min-content)
-        fit-content(13.5rem)
+        fit-content(16rem)
         40px;
       column-gap: 12px;
     }
@@ -2063,6 +2076,20 @@ html:has(section.board) {
     }
     .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
       margin-bottom: 6px;
+    }
+    /* A button or a switch with a second control sits higher than the counts
+       end, so it starts clear of them and takes none of their taps (#8472). */
+    .row:not(.issue-row)
+      .status-cell:has(
+        > .row-action-bar
+          > :is(
+            .row-action-update,
+            .row-action-locked,
+            .row-action-toggle ~ .row-action-bot
+          )
+      )
+      > .state-group:has(.ci-tally) {
+      margin-bottom: 10px;
     }
     .row:not(.issue-row) .title {
       display: flex;
@@ -3311,6 +3338,12 @@ select.group-select,
   background: var(--row-action-fill, var(--accent));
   color: var(--accent-ink);
 }
+/* A Retry Update branch stays outlined, as every Update branch is (#8472). */
+.row-action-locked .row-action.row-action-outlined:not([aria-disabled]) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--control-border);
+}
 /* lockedActionButton's own decorative hint (aria-hidden — the real
    explanation is aria-describedby, this is sighted-only) — a small badge
    overlapping the button's own corner, the same "something's attached
@@ -4437,22 +4470,6 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
   }
-  /* The Behind chip with its Update button is the 44px line itself (#7280):
-     no margin. */
-  .row:not(.issue-row) .status-cell > .status-flags > .behind-widget {
-    margin-block: 0;
-  }
-  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget) {
-    align-items: center;
-  }
-  /* The Behind chip's label ends in an ellipsis, so the box needs no floor as
-     wide as the whole name (#8383): about the Update button and a few letters. */
-  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget),
-  .row:not(.issue-row)
-    .status-cell:has(> .state-group .ci-tally)
-    > .status-flags:has(> .behind-widget) {
-    min-width: min(11rem, 100%);
-  }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
   .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,
@@ -4593,6 +4610,11 @@ footer a.mono:focus-visible {
      line. */
   .row-action-bar > :last-child:not(.row-action-locked-visible, .merge-wait) {
     margin-inline-start: auto;
+  }
+  /* Update branch gives up some side padding, so it and a bot's split Rebase
+     button share a line from 380px (#8472). */
+  .row-action-bar > .row-action.row-action-update {
+    padding-inline: 14px;
   }
   /* At 320px the bar is 246px and two 120px minimums plus the gap need more,
      so the pair gives up a little width before it would wrap (#4099). */
@@ -7604,8 +7626,7 @@ footer a[aria-current="page"] {
    read, so a button with a fill of its own (confirm, cancel, the secondary and
    outlined ones, the queued Cancel) is left alone. A disabled or locked
    control, and the Auto-merge and Auto-update switches (which keep their own
-   wash), get none of it. The ↻ Update wash is
-   in MergeState.svelte, beside its rest look. The sort select's and the
+   wash), get none of it. The sort select's and the
    unselected pill's edge hover is #8331's. */
 .row-action:not(:disabled, [aria-disabled="true"]):hover {
   --row-action-fill: color-mix(in srgb, var(--accent) 82%, var(--ink));

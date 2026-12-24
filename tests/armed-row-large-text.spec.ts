@@ -131,8 +131,8 @@ for (const [name, pr] of CASES) {
     // beside it (#5886).
     const words = (await row.evaluate(measure)).words;
     if (name.includes('Update branch')) {
-      // The Behind chip's button (#7280): whole inside the card, sideways too.
-      const update = row.locator('.behind-widget').getByRole('button', {
+      // Whole inside the card, sideways too.
+      const update = row.locator('.row-action-bar').getByRole('button', {
         name: 'Update branch',
         exact: true,
       });

@@ -269,8 +269,7 @@ test('a wait chip arriving or going moves no column and no row', async ({
   // the action column is as wide for it as for a running row. The quiet list
   // holds an armed running row for that reason: only the chip may differ.
   // A running row has the two switches, which is as wide as the wait chip
-  // (#5886): the Update branch that once did this is the Behind chip's now
-  // (#7280).
+  // (#5886).
   const raw = row(2, { ...PLAIN, ci: 'pending', allowedActions: undefined });
   const served = outputFor(allowedActions as Fixture, raw as never);
   const RUNNING = {

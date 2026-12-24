@@ -238,24 +238,24 @@ test('has no axe-core violations with both pills, a failing CI pill and a Forgej
   expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });
 
-// A bot-managed pull request never gets the Update branch button, so without a
-// dedicated pill being behind was invisible on that row. Bot pull requests are
-// on the Bots page (#1192).
+// No pill says a row is behind: Update branch does (#8472). The words stay for
+// a screen reader, on the Bots page too.
 for (const author of ['dependabot', 'renovate[bot]']) {
-  test(`a behind ${author} pull request shows the Behind chip`, async () => {
+  test(`a behind ${author} pull request says so in hidden text only`, async () => {
     await open('bots', [pr({ author, behind: true })]);
-    expect(count('#pr-rows .merge-pill.behind')).toBe(1);
-    expect(text('#pr-rows .merge-pill.behind')).toContain('Behind');
+    expect(count('#pr-rows .merge-pill')).toBe(0);
+    expect(text('#pr-rows > .row')).toContain('Behind');
   });
 }
 
-// A behind pull request has one Update branch, beside its Behind chip, on its
-// row and in its pop-up header, and no Out of date chip (#3770, #7280). The
-// footer has none.
-test('a behind, non-bot-managed pull request offers one live Update branch beside its Behind chip on its row and in its pop-up, with no Out of date pill', async () => {
+// A behind pull request has one Update branch, among the row's other buttons
+// and in its pop-up's footer (#3770, #8472), and no Out of date chip.
+test('a behind, non-bot-managed pull request offers one live, outlined Update branch on its row and in its pop-up footer, with no pill', async () => {
   await open('pulls', [pr({ behind: true })]);
   const row = document.querySelector('#pr-rows .row') as HTMLElement;
-  expect(row.querySelectorAll('.attr-chip.behind')).toHaveLength(0);
+  expect(row.querySelectorAll('.merge-pill, .attr-chip.behind')).toHaveLength(
+    0,
+  );
   const updates = (root: Element) =>
     [...root.querySelectorAll('button')].filter(
       (b) =>
@@ -265,9 +265,8 @@ test('a behind, non-bot-managed pull request offers one live Update branch besid
   expect(updates(row)).toHaveLength(1);
   const [update] = updates(row);
   expect(update.disabled).toBe(false);
-  expect(
-    update.closest('.behind-widget')?.querySelector('.merge-pill.behind'),
-  ).not.toBeNull();
+  expect(update.closest('.row-action-bar')).not.toBeNull();
+  expect(update.classList).toContain('row-action-outlined');
   await page.getByRole('button', { name: /^#1 / }).click();
   const dialog = page.getByRole('dialog', { name: /^Pull request details/ });
   await expect.element(dialog).toBeVisible();
@@ -275,11 +274,10 @@ test('a behind, non-bot-managed pull request offers one live Update branch besid
     .poll(() => updates(dialog.element() as HTMLElement).length)
     .toBe(1);
   const inDialog = updates(dialog.element() as HTMLElement)[0];
-  expect(inDialog.closest('.details-footer')).toBeNull();
-  expect(inDialog.closest('.behind-widget')).not.toBeNull();
-  expect(dialog.element().querySelectorAll('.attr-chip.behind')).toHaveLength(
-    0,
-  );
+  expect(inDialog.closest('.details-footer')).not.toBeNull();
+  expect(
+    dialog.element().querySelectorAll('.merge-pill, .attr-chip.behind'),
+  ).toHaveLength(0);
 });
 
 for (const [name, over] of [

@@ -114,24 +114,18 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
       await expect(toggleOf(armed)).toBeVisible();
       await expect(armed.locator('.wait-chip')).toHaveCount(0);
       await expect(armed).not.toContainText('Auto-merge on');
-      // The Behind chip says the row is behind, once: no Out of date chip.
-      await expect(armed.locator('.merge-pill.behind')).toHaveText(
-        'Behind main',
-      );
+      // The button says the row is behind: no pill (#8472).
+      await expect(armed.locator('.merge-pill.behind')).toHaveCount(0);
       await expect(armed).not.toContainText('Out of date');
       // The look of every row action, after the toggle (#6481).
       await expect(updateOf(armed)).not.toHaveClass(/row-action-secondary/);
-      // Update branch is the Behind chip's button (#7280), and the toggle is
-      // the action column's: two cells, so the toggle is not in the chip.
+      // Update branch and the toggle share the action column (#8472).
       await expect(
-        armed.locator('.behind-widget').getByRole('button', {
+        armed.locator('.row-action-bar').getByRole('button', {
           name: 'Update branch',
           exact: true,
         }),
       ).toBeVisible();
-      await expect(armed.locator('.behind-widget [role="switch"]')).toHaveCount(
-        0,
-      );
       const m = await armed.evaluate((r) => ({
         row: r.getBoundingClientRect().height,
         title: r.querySelector('.title-cell')!.getBoundingClientRect().width,
@@ -264,11 +258,11 @@ const WAITS = [
   ['a parent', armedOn('waiting', 'stacked'), 0],
   ['a review', armedOn('waiting', 'review_required'), 0],
   ['a rate limit', armedOn('waiting', 'rate_limited'), 0],
-  ['a stopped auto-merge', armedOn('stopped', 'merge_refused'), 0],
+  ['a stopped auto-merge', armedOn('stopped', 'merge_refused'), 0, 'full'],
   ['a merge under way', armedOn('waiting', ''), 1],
 ] as const;
 
-for (const [name, pr, chips] of WAITS) {
+for (const [name, pr, chips] of WAITS.filter(([, , , full]) => !full)) {
   test(`an armed, behind row held by ${name} has Update branch (#6370)`, async ({
     page,
   }) => {
@@ -282,6 +276,22 @@ for (const [name, pr, chips] of WAITS) {
     await expect(armed).not.toContainText('Auto-merge on');
   });
 }
+
+// The switch and the fix fill its two places, so the pop-up offers it (#8472).
+test('a stopped, behind row has Update branch in its pop-up only', async ({
+  page,
+}) => {
+  await open(page, 1280, armedOn('stopped', 'merge_refused'));
+  const armed = rowOf(page);
+  await expect(toggleOf(armed)).toBeVisible();
+  await expect(updateOf(armed)).toHaveCount(0);
+  await armed.locator('.title').click();
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Update branch', exact: true }),
+  ).toBeVisible();
+});
 
 test('an armed row that is not behind has no Update branch (#6370)', async ({
   page,
@@ -325,7 +335,7 @@ for (const width of [390, 768, 1280]) {
             a.x + a.width <= b.x + 1 ||
               b.x + b.width <= a.x + 1 ||
               // The toggle's 44px target may share up to 4px with the button
-              // under it, where the Behind chip holds the toggle's line.
+              // under it.
               a.y + a.height <= b.y + 4 ||
               b.y + b.height <= a.y + 4,
             name,

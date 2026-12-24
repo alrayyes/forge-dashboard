@@ -598,3 +598,19 @@ test('destroy lets go of a Dependabot build, settled or not', async () => {
 
   expect(unmounted(before)).toBe(2);
 });
+
+// The reason's id stays the same from one build to the next: the footer is
+// compared as markup, and a new id would redraw it at every poll (#8472).
+test('draws Update branch as the row does, the same from one build to the next', async () => {
+  const buttons = createFooterButtons();
+  const locked = { kind: 'locked' as const, reason: 'Runs are waiting.' };
+
+  const first = buttons.updateBranch(locked);
+  const second = buttons.updateBranch(locked);
+  await tick();
+
+  expect(first.querySelector('button')?.textContent).toBe('Update branch');
+  expect(first.querySelector('.info-button')).not.toBeNull();
+  expect(second.outerHTML).toBe(first.outerHTML);
+  buttons.destroy();
+});

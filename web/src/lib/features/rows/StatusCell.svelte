@@ -72,7 +72,7 @@ values.
     dependabot: DependabotOffer | null;
     /** The Dependabot control that clears the status block's warning. */
     dependabotFix: DependabotOffer | null;
-    /** The bar's Update branch, last in it. */
+    /** The bar's Update branch: always outlined, left of the main control. */
     update: UpdateBranchOffer | null;
     /** A confirmed conflict: the bar's only control is a link to resolve it
      * on the forge, in the right-hand slot (#5886). */
@@ -80,8 +80,6 @@ values.
     /** A stopped auto-merge: the bar's solid is a link to the forge, beside
      *  the switch (#5886). */
     open?: boolean;
-    /** The action column holds Rerun failed, which is solid too. */
-    rerun?: boolean;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
     chips: AttrChipModel[];
     /** What the pull request is waiting on or blocked by; null for nothing. */
@@ -116,7 +114,6 @@ values.
     update,
     resolve = false,
     open = false,
-    rerun = false,
     chips,
     status,
     closeLock,
@@ -133,8 +130,7 @@ values.
   const secondaryBot = $derived(
     dependabot?.kind === "single" && dependabot.secondary ? dependabot : null,
   );
-  // Update branch gives up its fill when a live solid button sits beside it
-  // (#6851).
+  // A live solid button keeps the fill, and an Open link gives way (#6851).
   const solidOther = $derived(
     solidBeside({
       mergeAction,
@@ -147,7 +143,6 @@ values.
   // An Open link is the row's one solid, so a live Merge or a bot's main
   // rebase keeps the fill and Open is not drawn (#6851).
   const openShown = $derived(open && !solidOther);
-  const updateOutlined = $derived(openShown || solidOther || rerun);
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
   const resolveLink = $derived(
@@ -188,9 +183,11 @@ values.
       target="_blank"
       rel="noopener noreferrer"
       aria-label={approve.ariaLabel}
-    >{approve.text}</a>{/if}{#if mergeState}<div class="status-flags"><MergeState
+    >{approve.text}</a>{/if}{#if mergeState?.pill || mergeState?.where}<div class="status-flags"><MergeState
           merge={mergeState}
-        /></div>{/if}{#if status}<div
+        /></div>{:else if mergeState}<MergeState
+      merge={mergeState}
+    />{/if}{#if status}<div
       class={`status-area${status.stacked ? " status-area-stacked" : ""}`}
       data-claim={status.earlier ? "carried_over" : undefined}
       title={status.earlier ?? undefined}
@@ -202,10 +199,7 @@ values.
         button={renovateFix || dependabotFix ? fixButton : undefined}
       />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink || openLink}<div
       class="row-action-bar"
-    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if autoUpdate}<AutoUpdateButton offer={autoUpdate} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if update}<UpdateBranchButton
-          offer={update}
-          outlined={updateOutlined}
-        />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}{#if resolveLink}<a
+    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if autoUpdate}<AutoUpdateButton offer={autoUpdate} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if update}<UpdateBranchButton offer={update} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}{#if resolveLink}<a
           class="row-action row-action-resolve"
           href={resolveLink.href}
           target="_blank"

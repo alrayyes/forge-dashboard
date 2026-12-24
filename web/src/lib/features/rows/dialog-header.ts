@@ -16,11 +16,7 @@ type RowChips = ReturnType<typeof createRowChips>;
 
 export type DialogHeaderPage<Related> = Pick<
   RowChips,
-  | 'ciPillProps'
-  | 'mergeFacts'
-  | 'attributeChips'
-  | 'claimedChip'
-  | 'statusModel'
+  'ciPillProps' | 'mergeFacts' | 'attributeChips' | 'statusModel'
 > & {
   parts: Pick<
     ReturnType<typeof createHeaderParts>,
@@ -69,17 +65,6 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     const chips = page
       .attributeChips(item)
       .filter((chip) => !(said && chip.name === 'auto-merge'));
-    // The dialog keeps saying a pull request is out of date even when it
-    // is empty, which the row's badge leaves out. A confirmed conflict says
-    // it already, here as on the row (#4531). So does a Behind chip, which
-    // carries Update branch beside it (#7280).
-    if (
-      item.behind &&
-      !conflictShown(item) &&
-      !merge.behind &&
-      !chips.some((chip) => chip.name === 'behind')
-    )
-      chips.push(page.claimedChip('behind', 'Out of date', item));
     if (item.kind === 'release') {
       const version = releaseVersion(item.title);
       if (version) chips.push({ name: 'mono', label: `v${version}` });

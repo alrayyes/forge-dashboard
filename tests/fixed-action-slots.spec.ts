@@ -117,8 +117,7 @@ async function controls(page: Page, index: number): Promise<Box[]> {
     .poll(async () => {
       const boxes = await readControls(page, index);
       const now = JSON.stringify(boxes);
-      // A row whose only action is Update branch has no bar controls since
-      // the Behind chip took it (#7280), so two equal reads settle it.
+      // A row may have no bar controls at all, so two equal reads settle it.
       const settled = now === last;
       last = now;
       return settled;
@@ -209,15 +208,14 @@ for (const width of [1280, 390] as const) {
         ),
       );
     expect(names.at(-1)).toMatch(/^Merge$/);
-    // Update branch is the Behind chip's now (#7280), not a bar control.
-    expect(names.some((n) => /^Update branch$/.test(n ?? ''))).toBe(false);
+    expect(names.some((n) => /^Update branch$/.test(n ?? ''))).toBe(true);
     const merge = await bar
       .getByRole('button', { name: 'Merge', exact: true })
       .boundingBox();
     const update = await page
       .locator('#pr-rows > .row')
       .nth(2)
-      .locator('.behind-widget')
+      .locator('.row-action-bar')
       .getByRole('button', { name: 'Update branch', exact: true })
       .boundingBox();
     expect(
@@ -316,10 +314,9 @@ test('the Auto-merge switch has the same x with none and one button at 1280px', 
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/pull-requests.html', ROWS.map(served));
   const rows = (await switchesAndRows(page)).filter((r) => r.left !== null);
-  // Update branch left the bar for the Behind chip (#7280), so no switch row
-  // has a button beside it here; the bot case below holds the other shape.
+  // A switch alone leaves a place for Update branch (#8472).
   expect(rows.length).toBeGreaterThan(1);
-  expect(new Set(rows.map((r) => r.buttons))).toEqual(new Set([0]));
+  expect(new Set(rows.map((r) => r.buttons))).toEqual(new Set([0, 1]));
   for (const r of rows)
     expect(
       Math.abs((r.left as number) - (rows[0].left as number)),
@@ -387,10 +384,10 @@ test('Auto-update takes the button slot and Auto-merge sits beside it at 1280px'
   expect(running?.fromEdge as number).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
   expect(running?.buttons).toBe(0);
   expect(await actionTrack(page)).toBe('188px');
-  // An armed, behind row has no Update branch in the bar since #7280, so it
-  // keeps the floor.
+  // An armed, behind row has Update branch beside its switch (#8472), so it
+  // takes the two-column floor too.
   await open(page, '/pull-requests.html', [served(ROWS[5])]);
-  expect(await actionTrack(page)).toBe('132px');
+  expect(await actionTrack(page)).toBe('188px');
   // Back to Ready only: the floor comes back.
   await open(page, '/pull-requests.html', [served(ROWS[0])]);
   expect(await actionTrack(page)).toBe('132px');
@@ -426,10 +423,7 @@ for (const width of [768, 390] as const) {
     );
     expect(overflow).toBeLessThanOrEqual(0);
     const rows = await switchesAndRows(page);
-    // Rows with the Behind chip are taller by its Update button (#7280).
-    const none = rows.filter(
-      (r) => r.left !== null && r.buttons === 0 && !/behind/i.test(r.title),
-    );
+    const none = rows.filter((r) => r.left !== null && r.buttons === 0);
     expect(none.length).toBeGreaterThan(0);
     // A row with no button is no taller than one with a button.
     const tallest = Math.max(

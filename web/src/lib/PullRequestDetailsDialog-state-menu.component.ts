@@ -34,7 +34,7 @@ function serve() {
     )) as unknown as typeof fetch;
 }
 
-// The row's own chips: a CI pill and a Behind pill, in one flex line that wraps.
+// The row's own chips: a CI pill and a second pill, in one flex line that wraps.
 function chips() {
   const node = document.createElement('span');
   node.className = 'details-state';

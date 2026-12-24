@@ -77,6 +77,8 @@ export type BoardDialogPage = {
     // The ⋯ menu's actions in groups: the bot rebase, then Hide (#7282).
     menu: (item: PullRequestItem) => HTMLElement[][];
     close: Cell;
+    // Update branch has a place of its own, outside the named actions (#8472).
+    updateBranch: Cell;
     dedupeRetryButtons: (holder: HTMLElement) => void;
   };
   buttons: { settle: (drawn: boolean) => void };
@@ -168,10 +170,25 @@ function footerChoice(
     : { one: merge, gone: null };
 }
 
-// The footer's cells: the one action, then the Dependabot pair.
+// Update branch goes straight after the first action, the main one. It goes
+// first where it is itself the main one, and before Recreate where Dependabot
+// can't rebase (#8472).
+function updateLeads(
+  named: readonly (readonly [ActionName, HTMLElement | null])[],
+  primary: ActionName | undefined,
+  one: HTMLElement | null,
+): boolean {
+  const of = named.find(([, cell]) => cell !== null && cell === one)?.[0];
+  if (of === 'merge') return false;
+  return primary === 'update_branch' || of === 'dependabot_recreate';
+}
+
+// The footer's cells: the one action and the Dependabot pair, with Update
+// branch beside the first of them.
 function drawFooter(
   one: HTMLElement | null,
   pair: HTMLElement[],
+  update: { cell: HTMLElement | null; leads: boolean },
   dedupe: (holder: HTMLElement) => void,
 ): HTMLElement[] {
   const holder = el('div');
@@ -180,6 +197,10 @@ function drawFooter(
     holder.appendChild(one);
   }
   for (const cell of pair) holder.appendChild(cell);
+  if (update.cell) {
+    const before = update.leads ? holder.children[0] : holder.children[1];
+    holder.insertBefore(update.cell, before ?? null);
+  }
   dedupe(holder);
   return Array.from(holder.children) as HTMLElement[];
 }
@@ -288,7 +309,8 @@ export function createBoardDialog(page: BoardDialogPage) {
   // first of the rest. What else the row offers waits in the ⋯ menu, and a
   // locked button's reason is a note at the top of the body. Close is not
   // here: a Close that may be pressed is in the menu of the header's state
-  // pill (#7278), and a locked one is a note, with its reason.
+  // pill (#7278), and a locked one is a note, with its reason. Update branch
+  // is beside the one action, and keeps its own info button (#8472).
   // On a confirmed conflict any other action waits in the ⋯ menu.
   function footerActionCells(
     item: PullRequestItem,
@@ -326,7 +348,11 @@ export function createBoardDialog(page: BoardDialogPage) {
       ...(one ? lockNotes(one) : []),
       ...(close && !closeButton ? lockNotes(close) : []),
     ];
-    const cells = drawFooter(one, pair, (holder) =>
+    const update = {
+      cell: conflicted ? null : footer.updateBranch(item),
+      leads: updateLeads(named, primary, one),
+    };
+    const cells = drawFooter(one, pair, update, (holder) =>
       footer.dedupeRetryButtons(holder),
     );
     // Any other action means the user has moved on from the comment.
@@ -748,8 +774,8 @@ export function createBoardDialog(page: BoardDialogPage) {
         ? closedChrome(closedHere)
         : dialogChrome(item),
     );
-    // The header's status group says Behind and carries its Update (#7280), so
-    // a request or its failure changes it too.
+    // The header's status group follows an update's request and its failure
+    // too.
     const head =
       item && closedHere?.key !== key ? page.detailsStatus(item) : null;
     const sig = [

@@ -17,6 +17,7 @@ import type {
 import type { FeedbackStore } from '#lib/feedback.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import type { UpdateBranchOffer } from '#lib/offers.js';
+import { rowState } from '#lib/row-state.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
 import { requestedAnnouncement } from '#lib/wait-chip.js';
 import {
@@ -52,6 +53,8 @@ export function createUpdateBranch(page: {
     setState: (next: ActionState) => void,
   ) => void;
   proactiveLock: (item: PullRequestItem) => LockInfo | null;
+  /** An action of this pull request waits for the rate-limit reset. */
+  heldForReset: (item: PullRequestItem) => boolean;
   retryLockedAction: () => void;
   lockedButton: (
     label: string,
@@ -220,6 +223,12 @@ export function createUpdateBranch(page: {
     return { kind: 'open', press: (button) => void send(item, button) };
   }
 
+  // A queued action brings the branch up to date itself, so no second way to
+  // ask is drawn beside it. A stopped auto-merge keeps the button (#8472).
+  function underWayByQueue(item: PullRequestItem): boolean {
+    return page.heldForReset(item) && rowState(item).chip !== 'stopped';
+  }
+
   // Offered only when the server lists it (#805): behind with something to
   // merge, and not a Dependabot or Renovate pull request, which have their own
   // rebase. A conflicting one is listed blocked, so it shows locked with the
@@ -229,14 +238,14 @@ export function createUpdateBranch(page: {
     item: PullRequestItem,
   ): UpdateBranchOffer | 'requested' | null {
     const updateBranch = findAction(item, 'update_branch');
-    if (!updateBranch || hidden(item)) return null;
+    if (!updateBranch || hidden(item) || underWayByQueue(item)) return null;
     return updateBranch.blocked
       ? blockedOffer(item, updateBranch.blocked.message)
       : unblockedOffer(item);
   }
 
   // A request that is on its way is the row's Updating branch chip. No greyed
-  // "Queued…" beside it (#4532). The pop-up keeps its button.
+  // "Queued…" beside it (#4532), on the row or in the pop-up's footer.
   function rowOffer(item: PullRequestItem): UpdateBranchOffer | null {
     const made = offer(item);
     return made === 'requested' ? null : made;
@@ -275,5 +284,5 @@ export function createUpdateBranch(page: {
     return button;
   }
 
-  return { send, hidden, offer, rowOffer, cell };
+  return { send, hidden, rowOffer, cell };
 }

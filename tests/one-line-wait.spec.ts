@@ -121,7 +121,7 @@ for (const width of [1280, 390]) {
         await expect(row.locator('[aria-disabled="true"]')).toHaveCount(0);
         await expect(row).not.toContainText('Behind the base branch');
         await expect(row.locator('.wait-chip')).toBeVisible();
-        // One line. The Behind chip gives way to the wait chip, which takes
+        // One line. Update branch gives way to the wait chip, which takes
         // its own line at 1280px (one 21px line); at 390px the row does not
         // grow.
         expect(await lines(row.locator('.wait-chip-label'))).toBe(1);
@@ -219,17 +219,13 @@ test('the pop-up says the update is requested, and offers no second Update branc
   const row = await open(page, pr());
   await row.getByRole('button', { name: 'Update branch' }).click();
   const dialog = await openActionsDialog(row);
-  // The footer has no Update branch (#7280); the request is said on the row
-  // and the pop-up says it once, with the wait chip standing in for the chip.
+  // Once requested the footer drops the button, and no pill repeats it.
   await expect(
     actionsFooter(dialog).getByRole('button', { name: /Update branch|Queued/ }),
   ).toHaveCount(0);
-  // The row's wait chip says it; the pop-up keeps the Out of date attribute
-  // while the update is under way, with no button to press again.
+  // The row's wait chip says it, with no button to press again.
   await expect(row.getByText('Updating branch')).toBeVisible();
-  await expect(
-    dialog.getByRole('group', { name: 'Attributes', exact: true }),
-  ).toContainText('Out of date');
+  await expect(dialog).not.toContainText('Out of date');
   await expect(
     dialog.getByRole('button', { name: /Update branch|Queued/ }),
   ).toHaveCount(0);
