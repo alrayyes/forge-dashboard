@@ -17,11 +17,12 @@ never the only signal.
 - A pull request held for workflow approval is a part of its own, "waiting for
   approval", so the numbers add up to the total.
 
-A zero is never drawn. Branches counts default branches and adds a neutral
+Zero is never drawn. Branches counts default branches and adds a neutral
 count for branches with no pipeline. Pull requests, Releases and Bots count
 their own kind.
 Issues counts open issues, without the Dependency Dashboard or what your
-settings hide, and has no failing count. Hidden pull requests are in no number.
+settings hide, and has no failing count. Milestones counts open milestones,
+leaving out ignored repositories. Hidden pull requests are in no number.
 
 ## Conflict and behind
 
@@ -31,30 +32,30 @@ request in conflict, then an amber up arrow when it holds one behind its base
 branch. Conflict comes first, because it needs fixing by hand and a behind
 branch needs only **Update branch**.
 
-A screen reader hears the same in words: "15 2 10 3, Pull requests, 15 total,
-2 failing, 10 passing, 3 running". The pill itself is hidden from it.
+A screen reader hears it in words: "15 2 10 3, Pull requests, 15 total,
+2 failing, 10 passing, 3 running".
 
 ## Which links show
 
 A page with nothing to show leaves the navigation. Pull requests, Bots and
 Issues aren't in the header or the phone's tab bar while their total is 0.
-Branches always shows. Releases joins it once its count is known, with no
-number at zero. The page you're on keeps its link until you leave it, and a
-typed address still opens an empty page.
+Branches and Milestones always show. Releases joins them once its count is
+known, with no number at zero. The page you're on keeps its link until you leave
+it, and a typed address still opens an empty page.
 
-Until the first snapshot answers, the header holds only Branches, Insights,
-Settings and the current page. The rest come in as counts arrive.
+Until the first snapshot, the header holds only Branches, Milestones,
+Insights, Settings and the current page.
 
 On a phone (760px and below) the bar is Branches, PRs, Bots, Releases and
 **More**. With nothing waiting, Issues takes the Releases slot (unless you're on
-Releases) and Releases is the first row of **More**.
+Releases) and Releases is the first row of **More**. **More** also holds
+Milestones.
 
 ## How they stay current
 
-Dashboard pages set the counts from each snapshot. The other signed-in pages
-ask again every 30 seconds while the tab is visible. The last counts are kept
-in the tab, so numbers and links don't blank between pages. Signing out
-forgets them. A failed read keeps the last counts.
+Dashboard pages set the counts from each snapshot. Other signed-in pages ask
+every 30 seconds while visible. The tab keeps the last counts, so nothing
+blanks between pages or after a failed read. Signing out forgets them.
 
 A pull request whose live jobs say something new about CI moves from one
 number to the other at once.

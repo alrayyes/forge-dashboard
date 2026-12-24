@@ -148,18 +148,21 @@
   const issues = $derived(navCounts.value?.issues ?? null);
   const releases = $derived(navCounts.value?.releases ?? null);
   const bots = $derived(navCounts.value?.bots ?? null);
+  const milestones = $derived(navCounts.value?.milestones ?? null);
 
   const branchesLabel = $derived(headerLabel("Branches", branches));
   const pullsLabel = $derived(headerLabel("Pull requests", pulls));
   const issuesLabel = $derived(headerLabel("Issues", issues));
   const releasesLabel = $derived(headerLabel("Releases", releases));
   const botsLabel = $derived(headerLabel("Bots", bots));
+  const milestonesLabel = $derived(headerLabel("Milestones", milestones));
   // The tooltip says the same counts in words, markers included (#4656).
   const branchesTitle = $derived(headerTitle("Branches", branches));
   const pullsTitle = $derived(headerTitle("Pull requests", pulls));
   const issuesTitle = $derived(headerTitle("Issues", issues));
   const releasesTitle = $derived(headerTitle("Releases", releases));
   const botsTitle = $derived(headerTitle("Bots", bots));
+  const milestonesTitle = $derived(headerTitle("Milestones", milestones));
 
   // Releases keeps its link at zero once its count is known (#8066). A page
   // with nothing else to show leaves the navigation (#1228), and a page whose
@@ -681,8 +684,8 @@
           <a
             class="theme-toggle milestones-link"
             href="/milestones.html"
-            aria-label="Milestones"
-            title="Milestones"
+            aria-label={milestonesLabel}
+            title={milestonesTitle}
             aria-current={isCurrentRoute("/milestones") ? "page" : undefined}
             style="text-decoration:none;"
           >
@@ -699,7 +702,11 @@
               <path
                 d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"
               /><path d="M4 22v-7" />
-            </svg>
+            </svg><NavPills pending={navPending} count={milestones} /><span
+              class="nav-label"
+            >
+              Milestones
+            </span>
           </a>
           <a
             class="theme-toggle"
@@ -841,6 +848,7 @@
   <BottomNav
     {branches}
     {pulls}
+    {milestones}
     {issues}
     {releases}
     {bots}

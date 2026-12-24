@@ -65,6 +65,9 @@ export type NavCounts = {
   releases: NavCount;
   bots: NavCount;
   branches: NavCount;
+  // The open milestones (#8441), a total with no parts. Absent while the server
+  // has no number to give.
+  milestones?: NavCount;
 };
 
 // What the server counts: Issues has a total only, and Branches is not here,

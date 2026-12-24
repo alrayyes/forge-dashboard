@@ -17,6 +17,7 @@
     issues,
     releases,
     bots,
+    milestones = null,
     pending,
     showPulls,
     showIssues,
@@ -32,6 +33,7 @@
     issues: NavCount | null;
     releases: NavCount | null;
     bots: NavCount | null;
+    milestones?: NavCount | null;
     pending: boolean;
     showPulls: boolean;
     showIssues: boolean;
@@ -379,10 +381,12 @@
       <a
         class="more-row"
         href="/milestones.html"
+        aria-label={tabLabel("Milestones", milestones)}
         aria-current={isCurrent("/milestones") ? "page" : undefined}
         aria-busy={isOpening("/milestones") || undefined}
         onclick={follow}
       >
+        <NavPills {pending} count={milestones} />
         <svg
           width="18"
           height="18"

@@ -164,3 +164,23 @@ describe('nextNavCounts', () => {
     expect(nextNavCounts(null, raw, null, [], null)).not.toBeNull();
   });
 });
+
+// The open milestones (#8441), a number with no parts. The server leaves it out
+// while it has none to give, and then none is drawn.
+describe('nextNavCounts and milestones', () => {
+  test('takes the open milestone count', () => {
+    const next = nextNavCounts(
+      null,
+      { ...raw, milestones: { total: 4 } },
+      true,
+      [],
+      null,
+    );
+    expect(next?.milestones).toEqual({ total: 4, failed: 0 });
+  });
+
+  test('has none when the server gives none', () => {
+    const next = nextNavCounts(null, raw, true, [], null);
+    expect(next?.milestones).toBeUndefined();
+  });
+});

@@ -830,8 +830,8 @@ header,
   white-space: nowrap;
 }
 @media (width >= 1280px) {
-  /* The labels fill the header's one row at 1280px once the Milestones icon is
-     there, so the items sit closer. */
+  /* Six labelled counters fill the header's one row at 1280px, so the items
+     sit closer and carry less padding. */
   .app-nav {
     gap: 4px;
   }
@@ -850,7 +850,7 @@ header,
     width: auto;
     height: auto;
     min-height: 40px;
-    padding: 1px 10px 1px 9px;
+    padding: 1px 5px 1px 4px;
     border-radius: 12px;
     line-height: 1.15;
   }
