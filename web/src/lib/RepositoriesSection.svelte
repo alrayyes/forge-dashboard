@@ -19,7 +19,8 @@
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
   import { dependabotBlockedForForge } from "./forge-lock.js";
-  import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import { forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
   import {
     bulkConfirmText,
@@ -956,10 +957,7 @@
             <!-- svelte-ignore a11y_no_redundant_roles -->
             <tr role="row">
               <td role="cell" data-label="Forge">
-                <span class={`forge-badge ${forgeToneClassOf(repo.forge)}`}>
-                  <span class="dot"></span>
-                  {forgeLabelOf(repo.forge)}
-                </span>
+                <ForgeBadge forge={repo.forge} />
               </td>
               <td role="cell" data-label="Repo" class="name-cell">
                 <RepoLogo
@@ -1547,10 +1545,9 @@
       align-items: center;
       gap: 2px 4px;
     }
-    /* The logo and the badge's dot are decoration; on a phone the room goes
-       to the name, which keeps at least 12 characters. */
-    .repo-table .name-cell > :global(.repo-logo),
-    .repo-table .forge-badge .dot {
+    /* The logo is decoration; on a phone the room goes to the name, which
+       keeps at least 12 characters. */
+    .repo-table .name-cell > :global(.repo-logo) {
       display: none;
     }
     .repo-table td.name-cell,

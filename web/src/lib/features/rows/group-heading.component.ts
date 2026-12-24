@@ -93,7 +93,7 @@ test('a repository heading says forge, host, name, sync status and count', () =>
   expect(heading.textContent).toBe(
     'GitHubgit.example.comdemo-owner/demo-repoWebhook3',
   );
-  expect(heading.querySelector('.forge-badge > .dot')).not.toBeNull();
+  expect(heading.querySelector('.forge-badge > svg.forge-mark')).not.toBeNull();
 });
 
 test('a repository with no webhook says it is polled', () => {

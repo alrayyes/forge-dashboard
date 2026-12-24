@@ -7,7 +7,13 @@ import {
   type MockRoute,
   mockFetch,
 } from '../../../../.storybook/mock-fetch.js';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from '../../dashboard-read.svelte.js';
 import type { Schema } from '../../data/api.js';
+import { resetForgeCapabilities } from '../../forges.js';
+import { teachShippedForges } from '../../forges-fixture.js';
 import ConnectionsCards from './ConnectionsCards.svelte';
 
 // The two Connections cards as the Settings page draws them: the token and
@@ -323,4 +329,22 @@ test('Forgejo: tells the page when a sign-in form holds something typed', async 
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(false);
   await page.getByLabelText(/^Client ID/).fill('demo-client');
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(true);
+});
+
+test("each card heading leads with its forge's mark, also when the read lands late (#8510)", async () => {
+  await render(ConnectionsCards, base);
+  teachShippedForges();
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+  } as never);
+
+  for (const name of ['GitHub', 'Forgejo']) {
+    const heading = page.getByRole('heading', { name, exact: true, level: 2 });
+    await expect
+      .poll(() => heading.element().querySelector('svg.forge-mark'))
+      .not.toBeNull();
+  }
+  resetDashboardRead();
+  resetForgeCapabilities();
 });

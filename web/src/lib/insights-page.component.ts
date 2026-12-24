@@ -11,6 +11,7 @@ import {
 } from './dashboard-read.svelte.js';
 import { dialogAxe } from './dialog-axe';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
 // The Insights page, mounted with the app's styles over a stubbed API.
 
@@ -2608,4 +2609,22 @@ test("each forge pill carries its forge's mark", async () => {
         .sort(),
     )
     .toEqual(['forgejo', 'github']);
+});
+
+test("each API rate limits heading leads with its forge's mark (#8510)", async () => {
+  teachShippedForges();
+  await open({
+    forges: [
+      { forge: 'github', reachable: true, rateLimits: [] },
+      { forge: 'forgejo', reachable: true, rateLimits: [] },
+    ],
+  });
+
+  await expect.poll(() => all('.rate-limit-forge-name').length).toBe(2);
+  for (const heading of all('.rate-limit-forge-name')) {
+    expect(
+      heading.querySelector('svg.forge-mark')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  }
+  expect(await axeViolations()).toEqual([]);
 });

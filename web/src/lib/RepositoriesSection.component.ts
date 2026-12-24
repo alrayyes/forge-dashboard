@@ -7,6 +7,7 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Repositories filter box draws only what can change the list, and a toggle
@@ -545,4 +546,12 @@ test("each forge pill carries its forge's mark", async () => {
         .sort(),
     )
     .toEqual(['forgejo', 'github']);
+});
+
+test("a result row's Forge badge draws the forge's mark (#8510)", async () => {
+  teachShippedForges();
+  await open(1280, [repo('a', { forge: 'github' })]);
+  const cell = document.querySelector('td[data-label="Forge"]') as HTMLElement;
+  expect(cell.querySelector('.forge-badge svg.forge-mark')).not.toBeNull();
+  expect(cell.textContent?.trim()).toBe('GitHub');
 });

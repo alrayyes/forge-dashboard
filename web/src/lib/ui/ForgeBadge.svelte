@@ -5,11 +5,14 @@ shared with other pages, and a style in the component that draws it would add a
 scoping class to it.
 -->
 <script lang="ts">
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
 
   let { forge }: { forge: string } = $props();
 </script>
 
 <span class="forge-badge {forgeToneClassOf(forge)}">
-  <span class="dot"></span>{forgeLabelOf(forge)}
+  <ForgeMark {forge} size={12} alone>
+    <span class="dot"></span>
+  </ForgeMark>{forgeLabelOf(forge)}
 </span>
