@@ -57,8 +57,8 @@ func TestStore_AutoUpdateBranchScopedToAReplacedInstance_NeitherListsNorForgetsT
 	assert.NotContains(t, all, gitHubPR)
 }
 
-// A database from before choice_instances has no instance on record, so a pass
-// for a recorded instance can't claim what is saved.
+// With no instance on record, a pass for a recorded instance can't claim what is
+// saved.
 func TestStore_AutoUpdateBranchScopedToWithNoRecordedInstance_ListsNothingOfThatForge(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
