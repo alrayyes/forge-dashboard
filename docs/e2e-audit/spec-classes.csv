@@ -12,7 +12,7 @@ armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
 audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
 auth-single-user.spec.ts,15.687,16,3,C,,12.7
 auth.spec.ts,0.883,2,2,A,,0.0
-author-choices-per-forge.spec.ts,5.459,5,1,C,,4.4
+author-choices-per-forge.spec.ts,5.459,3,1,C,,3.6
 auto-merge-busy-retry.spec.ts,3.421,1,1,A,,0.0
 auto-merge-filter.spec.ts,11.939,9,4,C,,6.6
 auto-merge-focus.spec.ts,6.204,5,3,A,,2.5
