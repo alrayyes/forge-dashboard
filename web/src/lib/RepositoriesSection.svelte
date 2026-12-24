@@ -8,6 +8,7 @@
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
   import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
+  import { NoForgeConnected } from "#lib/features/connections/index.js";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";
@@ -773,6 +774,8 @@
     {#if showSkeleton}<ListSkeleton />{/if}
   {:else if readFailedEmpty}
     <!-- The alert above says why; an empty list must not read as a result. -->
+  {:else if loaded && repos.length === 0 && forges.length === 0}
+    <NoForgeConnected />
   {:else if loaded && repos.length === 0}
     <p class="empty-state" id="repositories-empty">{noReposCopy()}</p>
   {:else if loaded}

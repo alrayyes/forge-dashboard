@@ -205,10 +205,9 @@ To turn it on:
    `/api/v1/connections/forgejo/callback`, for example
    `https://dash.example.com/api/v1/connections/forgejo/callback`. The match is
    exact, so a different scheme, host or port is refused.
-   When the link is made or fails, the browser goes back to the
-   [first-login setup page](set-up-your-board.md) (`/setup`, with
-   `?error=<code>` after a failure), or to the Settings page if the sign-in was
-   started to end there.
+   When the link is made or fails, the browser goes back to the page the sign-in
+   started on: the [first-login setup page](set-up-your-board.md) (`/setup`) or
+   Settings, with `?error=<code>` after a failure.
 3. Enter your instance address and the app's Client ID on the setup page or
    Settings.
 
@@ -272,9 +271,9 @@ To turn it on, on the App's settings page:
    `/api/v1/connections/github/callback`, for example
    `https://dash.example.com/api/v1/connections/github/callback`. The match is
    exact, so a different scheme, host or port is refused.
-   After the sign-in the browser is sent to `/setup`, with `?error=<code>` after
-   a failure, or to the Settings page if the sign-in was
-   [started to end there](set-up-your-board.md).
+   After the sign-in the browser goes back to the page it started on, the
+   [setup page](set-up-your-board.md) or Settings, with `?error=<code>` after a
+   failure.
 3. Leave **Expire user authorization tokens** on. GitHub then issues a token
    that lasts eight hours with a refresh token, and the dashboard relies on it.
 4. Save the App's client ID, client secret and private key in Settings (see
@@ -301,12 +300,12 @@ tokens, and keeps the installations.
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.
 After someone installs the App, GitHub sends the browser there with the new
-installation's ID, and the dashboard sends it on to `/setup`, wherever you
-started installing it. The page itself returns you to Settings if you started
-there. The dashboard doesn't trust that ID: it stores it, with the account it
-belongs to, only when it appears in the linked account's own installations
-(`GET /user/installations`). With no linked account, or an ID that isn't
-listed, nothing is stored.
+installation's ID. The dashboard sends it on to Settings, Connections, or to
+`/setup` for an install started on the setup page, whose install link adds
+`state=setup`. The dashboard doesn't trust that ID: it stores it, with the
+account it belongs to, only when it appears in the linked account's own
+installations (`GET /user/installations`). With no linked account, or an ID
+that isn't listed, nothing is stored.
 
 Signing in saves every installation on that list too, so you don't install an
 App again if it was installed beforehand. A suspended one is saved as

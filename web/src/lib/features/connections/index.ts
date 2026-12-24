@@ -10,14 +10,11 @@ export { default as GitHubAppCard } from './GitHubAppCard.svelte';
 export { default as GitHubConnection } from './GitHubConnection.svelte';
 export { default as GitHubSignIn } from './GitHubSignIn.svelte';
 export type { CardView } from './github-app.js';
-export { default as RevokeWarning } from './RevokeWarning.svelte';
+export { default as NoForgeConnected } from './NoForgeConnected.svelte';
 export {
   APP_CREATION_ERRORS,
-  forgetInstall,
   rememberAppCreation,
   takeAppCreation,
-  takeInstallReturn,
-  takeRevokeUnconfirmed,
 } from './return.js';
 export { default as SignInCheck } from './SignInCheck.svelte';
 export {

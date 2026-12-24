@@ -5,14 +5,11 @@
     ForgejoSignIn,
     GitHubAppCard,
     GitHubSignIn,
-    RevokeWarning,
     SignInCheck,
     warnForgejoChoices,
     APP_CREATION_ERRORS,
     type CardView,
     takeAppCreation,
-    takeInstallReturn,
-    takeRevokeUnconfirmed,
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
@@ -28,6 +25,7 @@
     parseSetupQuery,
     readSetupFacts,
     setupErrorMessage,
+    setupInstallUrl,
     suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
@@ -42,8 +40,6 @@
   let failure = $state("");
   let installRequested = $state(false);
   let listedBefore = $state.raw<readonly number[] | null>(null);
-  // Disconnecting the last forge ended here without a confirmed revocation.
-  let revokeUnconfirmed = $state(false);
 
   let instanceUrl = $state("");
   let clientId = $state("");
@@ -142,13 +138,6 @@
   }
 
   onMount(() => {
-    // An app install started from Settings ends here too, because GitHub has
-    // one address for it. Send the person back.
-    const back = takeInstallReturn();
-    if (back) {
-      window.location.replace(back);
-      return;
-    }
     const query = parseSetupQuery(window.location.search);
     // A failed creation is worded by the app card, in step 1, the way Settings
     // words it. The page's banner says every other code.
@@ -159,7 +148,6 @@
     // Read once, then dropped: the notice is not kept anywhere.
     if (installRequested)
       history.replaceState(history.state, "", window.location.pathname);
-    revokeUnconfirmed = takeRevokeUnconfirmed();
     load();
   });
 
@@ -458,6 +446,9 @@
       flex: 1 1 200px;
       margin: 0;
     }
+    .setup-foot .spacer {
+      flex: 1 1 auto;
+    }
     .setup-wrap footer {
       width: 100%;
       max-width: 720px;
@@ -469,11 +460,9 @@
   <main class="setup-main">
     <h1>Set up your board</h1>
     <p class="lede">
-      Connect GitHub or Forgejo so the board has repositories to show. One is
-      enough, and the other can wait.
+      Connect GitHub, Forgejo, both or neither. The board shows the repositories
+      of whatever you connect.
     </p>
-
-    <RevokeWarning show={revokeUnconfirmed} />
 
     {#if failure}
       <p class="failure" role="alert">{failure}</p>
@@ -598,7 +587,7 @@
                 <div class="actions">
                   <a
                     class="btn btn-primary"
-                    href={facts.github.installUrl}
+                    href={setupInstallUrl(facts.github.installUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -635,7 +624,7 @@
                 <div class="actions">
                   <a
                     class="btn btn-secondary"
-                    href={facts.github.installUrl}
+                    href={setupInstallUrl(facts.github.installUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -734,34 +723,29 @@
           </li>
         </ol>
       </section>
-
-      <div class="setup-foot">
-        {#if next.enabled}
-          <a class="btn btn-primary" href="/">Continue</a>
-        {:else}
-          <button
-            type="button"
-            class="btn btn-primary"
-            aria-disabled="true"
-            aria-describedby="continue-hint"
-          >
-            Continue
-          </button>
-        {/if}
-        <p class="hint" id="continue-hint">{next.hint}</p>
-        <button type="button" class="btn btn-secondary" onclick={signOut}>
-          Sign out
-        </button>
-      </div>
-    {:else if loadFailed}
-      <div class="setup-foot">
-        <button type="button" class="btn btn-secondary" onclick={signOut}>
-          Sign out
-        </button>
-      </div>
-    {:else}
+    {:else if !loadFailed}
       <p class="hint" role="status">Loading…</p>
     {/if}
+
+    <!-- One row whatever the details say, so nobody waits for them to get to
+         the board, and focus stays put when they arrive. -->
+    <div class="setup-foot">
+      <a
+        class={["btn", next?.enabled ? "btn-primary" : "btn-secondary"]}
+        href="/"
+        aria-describedby={next && !next.enabled ? "skip-hint" : undefined}
+      >
+        {next?.enabled ? "Continue" : "Skip for now"}
+      </a>
+      {#if next}
+        <p class="hint" id="skip-hint">{next.hint}</p>
+      {:else}
+        <span class="spacer"></span>
+      {/if}
+      <button type="button" class="btn btn-secondary" onclick={signOut}>
+        Sign out
+      </button>
+    </div>
   </main>
 
   <Footer />

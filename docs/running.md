@@ -11,7 +11,7 @@ DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 Then open `http://localhost:8080` and register a passkey. `RP_ID` and
 `RP_ORIGIN` default to `localhost` and `http://localhost:8080`, which matches
 this local run with nothing extra to set. Then connect GitHub or Forgejo on the
-setup page it sends you to.
+setup page that opens, or skip it and connect later in Settings.
 
 ## Docker
 
