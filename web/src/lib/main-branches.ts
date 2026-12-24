@@ -72,6 +72,9 @@ export type MainBranch = Omit<
   > & {
     // Not on the wire: set by the page when it folds the row's job list.
     reportsQueued?: boolean;
+    // Not on the wire: the package types its release published, set by the
+    // page once it has read the packages (withPackageTypes).
+    packageTypes?: string[];
   };
 
 // The count of a status keeps its own name, but awaiting_approval is
@@ -307,6 +310,9 @@ export type MainBranchFilter = {
   // the most minutes since the newest commit. Empty is any (#6163).
   author: string;
   committed: string;
+  // A package type the release published, 'none' for no package, or 'all'
+  // (#8484).
+  package: string;
 };
 
 export const DEFAULT_FILTER: MainBranchFilter = {
@@ -317,6 +323,7 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   query: '',
   author: '',
   committed: '',
+  package: 'all',
 };
 
 export const STATUS_LABEL: Record<MainBranchStatus, string> = {
@@ -535,7 +542,8 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.release !== 'all' ||
     filter.query !== '' ||
     filter.author !== '' ||
-    filter.committed !== ''
+    filter.committed !== '' ||
+    filter.package !== 'all'
   );
 }
 
@@ -606,6 +614,24 @@ const hasUnreleased = (b: MainBranch) =>
 const hasFailedDeployment = (b: MainBranch) =>
   (b.deployments ?? []).some((d) => d.state === 'failed');
 
+// A row whose packages are not read yet is not narrowed by them.
+const matchesPackage = ({ packageTypes }: MainBranch, pick: string) =>
+  pick === 'all' ||
+  packageTypes === undefined ||
+  (pick === 'none' ? packageTypes.length === 0 : packageTypes.includes(pick));
+
+// How many rows each package pill would show (#8484).
+function packageCounts(branches: readonly MainBranch[]) {
+  const types: Record<string, number> = {};
+  for (const type of branches.flatMap((b) => b.packageTypes ?? []))
+    types[type] = (types[type] ?? 0) + 1;
+  return {
+    all: branches.length,
+    none: branches.filter((b) => b.packageTypes?.length === 0).length,
+    types,
+  };
+}
+
 // Whether the row is under the forge, advisory and release picks.
 const matchesChoices = (
   b: MainBranch,
@@ -629,6 +655,7 @@ export function applyFilter(
     if (filter.status !== 'all' && filedStatus(b) !== filter.status)
       return false;
     if (!matchesChoices(b, filter)) return false;
+    if (!matchesPackage(b, filter.package)) return false;
     if (!query) return true;
     const haystack = [
       b.fullName,
@@ -735,6 +762,7 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
       unreleased: forRelease.filter(hasUnreleased).length,
       failed: forRelease.filter(hasFailedDeployment).length,
     },
+    package: packageCounts(without({ package: 'all' })),
   };
 }
 
@@ -804,7 +832,20 @@ export function filterFromState(
   const committed = AGE_RANGES.some((r) => r.value === saved?.committed)
     ? (saved?.committed as string)
     : '';
-  return { status, forge, advisories, release, query, author, committed };
+  // Any type a forge may name, so the shape is checked and not a list.
+  const pick = /^[\w.-]{1,40}$/.test(saved?.package ?? '')
+    ? (saved?.package as string)
+    : 'all';
+  return {
+    status,
+    forge,
+    advisories,
+    release,
+    query,
+    author,
+    committed,
+    package: pick,
+  };
 }
 
 // A link (a release, an advisories page) is shown only for an http(s) url, so
@@ -833,6 +874,7 @@ export function filterToState(
     // has, so a cleared pick has to be in it.
     author: filter.author,
     committed: filter.committed,
+    package: filter.package,
   };
 }
 

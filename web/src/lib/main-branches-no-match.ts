@@ -40,11 +40,27 @@ export type BranchClears = {
   forge: () => void;
   advisories: () => void;
   release: () => void;
+  package: () => void;
   query: () => void;
   author: () => void;
   committed: () => void;
   polling: () => void;
 };
+
+const packageCause = (
+  pick: string,
+  clear: () => void,
+  focus: (() => HTMLElement | null) | undefined,
+) => ({
+  label: pick === 'none' ? 'No package' : `Package ${pick}`,
+  nothing:
+    pick === 'none'
+      ? 'Nothing is without a package'
+      : `Nothing published a ${pick} package`,
+  reset: 'Show any package',
+  clear,
+  focus,
+});
 
 // Every filter that is set, in the bar's order. `focus` names the control a
 // reset leaves focus on, the group's All pill, when the page has one.
@@ -54,7 +70,7 @@ export function branchCauses(
   clear: BranchClears,
   focus: Partial<
     Record<
-      'status' | 'forge' | 'advisories' | 'release',
+      'status' | 'forge' | 'advisories' | 'release' | 'package',
       () => HTMLElement | null
     >
   > = {},
@@ -102,6 +118,8 @@ export function branchCauses(
       focus: focus.release,
     });
   }
+  if (filter.package !== 'all')
+    causes.push(packageCause(filter.package, clear.package, focus.package));
   if (filter.author !== '')
     causes.push({
       label: `Author ${parsePick(filter.author).map(repoName).join(', ')}`,

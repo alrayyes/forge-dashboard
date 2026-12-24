@@ -172,6 +172,7 @@
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
     createPackages,
+    withPackageTypes,
     packagePills,
     type PublishedPackage,
   } from "#lib/main-branch-packages.js";
@@ -240,7 +241,8 @@
     (changes) => (accessChanges = changes),
   );
   // The package versions webhooks reported; a row keeps those of its release.
-  let packages = $state.raw<PublishedPackage[]>([]);
+  // Null until read, so a saved package pick doesn't empty the list first.
+  let packages = $state.raw<PublishedPackage[] | null>(null);
   const readPackages = createPackages((list) => (packages = list));
   let pushMirrors = $state.raw<PushMirror[]>([]);
   const readPushMirrors = createPushMirrors(
@@ -360,7 +362,13 @@
   });
   // The rows the filter bar works over: "Polling only" is a choice of its own,
   // so the rows, the chips offered and their counts all start from these.
-  const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
+  const scoped = $derived(
+    scopeToPolling(
+      withPackageTypes(branches, packages),
+      onlyPolling,
+      pollingKeys,
+    ),
+  );
   const visible = $derived(applyFilter(scoped, filter));
   // The list is drawn a page at a time (#6162). Any change to what it lists or
   // to its order starts over at page 1.
@@ -372,6 +380,7 @@
       filter.forge,
       filter.advisories,
       filter.release,
+      filter.package,
       filter.query,
       filter.author,
       filter.committed,
@@ -402,7 +411,11 @@
     rowsToWatch(
       pageOfRows(
         applyFilter(
-          scopeToPolling(refreshed, onlyPolling, pollingKeys),
+          scopeToPolling(
+            withPackageTypes(refreshed, packages),
+            onlyPolling,
+            pollingKeys,
+          ),
           filter,
         ),
         pageNumber,
@@ -427,6 +440,15 @@
     untrack(() => rowWatcher.set(wanted));
   });
   const chips = $derived(chipCounts(scoped, filter));
+  // One pill for each type some row carries, and the picked one.
+  const packageTypes = $derived(
+    [
+      ...new Set([
+        ...scoped.flatMap((b) => b.packageTypes ?? []),
+        ...(["all", "none"].includes(filter.package) ? [] : [filter.package]),
+      ]),
+    ].sort((a, z) => a.localeCompare(z)),
+  );
   // The Author pick is the list pages' own control (#6163). With one author
   // there is nothing to narrow, so it hides unless one is picked.
   const authors = $derived(authorOptions(scoped, filter));
@@ -903,6 +925,10 @@
     filter.release = release;
     save(["release"]);
   }
+  function setPackage(type: string) {
+    filter.package = type;
+    save(["package"]);
+  }
   function setCommitted(committed: string) {
     filter.committed = committed;
     save(["committed"]);
@@ -946,6 +972,7 @@
           forge: () => setForge("all"),
           advisories: () => setAdvisories("all"),
           release: () => setRelease("all"),
+          package: () => setPackage("all"),
           query: () => {
             filter.query = "";
             save(["query"], true);
@@ -962,6 +989,7 @@
           forge: firstPill("mb-forge"),
           advisories: firstPill("mb-advisories"),
           release: firstPill("mb-release"),
+          package: firstPill("mb-package"),
         },
       ),
     ),
@@ -976,6 +1004,7 @@
       "forge",
       "advisories",
       "release",
+      "package",
       "query",
       "author",
       "committed",
@@ -1005,6 +1034,7 @@
       filter.forge,
       filter.advisories,
       filter.release,
+      filter.package,
       filter.author || "all",
       filter.committed || "all",
     ].filter((pick) => pick !== "all").length;
@@ -1986,6 +2016,42 @@
               Failed deployment
             </FilterPill>
           </FilterGroup>
+          <!-- Drawn once the packages are read, and then stays put. -->
+          {#if packages}
+            <FilterGroup label="Package" id="mb-package">
+              <FilterPill
+                pressed={filter.package === "all"}
+                onclick={() => setPackage("all")}
+              >
+                Any
+              </FilterPill>
+              {#each packageTypes as type (type)}
+                {@const count = chips.package.types[type] ?? 0}
+                <FilterPill
+                  pressed={filter.package === type}
+                  {count}
+                  disabled={count === 0 && filter.package !== type}
+                  title={count === 0
+                    ? `No branch matching the other filters published a ${type} package`
+                    : undefined}
+                  onclick={() => setPackage(type)}
+                >
+                  {type}
+                </FilterPill>
+              {/each}
+              <FilterPill
+                pressed={filter.package === "none"}
+                count={chips.package.none}
+                disabled={chips.package.none === 0 && filter.package !== "none"}
+                title={chips.package.none === 0
+                  ? "Every branch matching the other filters published a package"
+                  : undefined}
+                onclick={() => setPackage("none")}
+              >
+                None
+              </FilterPill>
+            </FilterGroup>
+          {/if}
           <span class="filter-group-label bar-label" aria-hidden="true">
             Narrow to
           </span>
@@ -2153,7 +2219,7 @@
                       label="Latest release {release.tag}, open details"
                       onclick={() => openRelease(b)}
                     />
-                    <PackagePill packages={packagePills(b, packages)} />
+                    <PackagePill packages={packagePills(b, packages ?? [])} />
                   {/if}
                   {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
                     <span

@@ -29,16 +29,43 @@ type Subject = {
 
 const bare = (v: string) => v.replace(/^v/i, '');
 
+// The packages published under the row's release version.
+function releasePackages(
+  row: Subject,
+  packages: readonly PublishedPackage[],
+): PublishedPackage[] {
+  const tag = row.latestRelease?.tag;
+  if (!tag) return [];
+  return packages.filter(
+    (p) =>
+      p.forge === row.forge &&
+      p.fullName === row.fullName &&
+      bare(p.version) === bare(tag),
+  );
+}
+
+// Each row with every package type its release published, what the Branches
+// filter narrows by (#8484). Null packages are not read yet, and say nothing.
+export function withPackageTypes<T extends Subject>(
+  rows: T[],
+  packages: readonly PublishedPackage[] | null,
+): (T & { packageTypes?: string[] })[] {
+  if (!packages) return rows;
+  return rows.map((row) => ({
+    ...row,
+    packageTypes: [
+      ...new Set(releasePackages(row, packages).map((p) => p.type)),
+    ],
+  }));
+}
+
 export function packagePills(
   row: Subject,
   packages: readonly PublishedPackage[],
 ): PackagePills {
-  const tag = row.latestRelease?.tag;
-  if (!tag) return { pills: [], more: 0 };
   const byType = new Map<string, PackagePill>();
-  for (const p of packages) {
-    if (p.forge !== row.forge || p.fullName !== row.fullName) continue;
-    if (bare(p.version) !== bare(tag) || byType.has(p.type)) continue;
+  for (const p of releasePackages(row, packages)) {
+    if (byType.has(p.type)) continue;
     const href = p.url ? httpHref(p.url) : null;
     byType.set(p.type, {
       type: p.type,

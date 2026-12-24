@@ -101,6 +101,7 @@ test('at 1280px search leads the bar and every control shares one column', async
   const pills = box('[aria-labelledby="mb-status-label"] .filter-pills');
 
   expect(one('.mb-bar').classList.contains('filter-bar')).toBe(true);
+  expect((await axe.run(one('.mb-bar'))).violations).toEqual([]);
   expect(box('#mb-search').bottom).toBeLessThan(status.top);
   expect(barLabel('Search').left).toBeCloseTo(status.left, 0);
   expect(barLabel('Narrow to').left).toBeCloseTo(status.left, 0);
