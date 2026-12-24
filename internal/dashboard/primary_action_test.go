@@ -148,10 +148,27 @@ func TestAllowedActions_PrimaryAction(t *testing.T) {
 			p.MergeStatus = dashboard.MergeBlocked
 			p.CI = dashboard.CIFailure
 		}), []string{}},
-		{"CI failing, stacked: none", ghPR(func(p *dashboard.PullRequest) {
+		{"CI failing, stacked: Rerun failed, Merge stays blocked by the stack (#8419)", ghPR(func(p *dashboard.PullRequest) {
 			p.StackedOn = &dashboard.StackRef{Number: 840}
 			p.MergeStatus = dashboard.MergeBlocked
 			p.CI = dashboard.CIFailure
+		}), []string{"rerun_checks"}},
+		{"CI failing, stacked and a draft: none", ghPR(func(p *dashboard.PullRequest) {
+			p.StackedOn = &dashboard.StackRef{Number: 840}
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+		}), []string{}},
+		{"CI failing only for workflow approval, stacked: none", ghPR(func(p *dashboard.PullRequest) {
+			p.StackedOn = &dashboard.StackRef{Number: 840}
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+			p.FailingOnlyForApproval = true
+			p.AwaitingWorkflowApproval = true
+		}), []string{}},
+		{"CI running, stacked: none", ghPR(func(p *dashboard.PullRequest) {
+			p.StackedOn = &dashboard.StackRef{Number: 840}
+			p.CI = dashboard.CIPending
 		}), []string{}},
 		{"CI failing only for workflow approval: none, nothing failed", ghPR(func(p *dashboard.PullRequest) {
 			p.MergeStatus = dashboard.MergeBlocked
