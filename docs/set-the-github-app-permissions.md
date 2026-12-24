@@ -36,8 +36,8 @@ On an installed App, GitHub holds the change until the owner accepts it on the
 installation's page. Until then the App has the old permissions, and a refused
 action says "Resource not accessible by integration".
 
-The Branches page lists what each account hasn't accepted, optional
-permissions too. **Not now** hides it until that changes.
+The Branches page lists what accounts haven't accepted, optional
+ones too. **Not now** hides it until that changes.
 
 For an App saved in the board, the GitHub card in **Settings, Connections**
 lists each permission the App has less of than the board needs, for example
