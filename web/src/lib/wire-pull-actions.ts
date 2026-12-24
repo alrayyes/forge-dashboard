@@ -129,6 +129,7 @@ export function wirePullActions(page: PullActionsPage) {
       retryLockedAction: () => locks.retryLockedAction(),
       updateRequested: (item) => fix.updateRequested(item),
       ciStatus: (item) => ciModel(item).status,
+      liveRunHoldsMerge: (item) => ciModel(item).holdsMerge,
       stoppedReason: waits.stoppedBlockedReason,
       rowWait: (item) => rowWaitOf(item),
       mergeWait: mergeWaitOf,

@@ -8,6 +8,7 @@ import { repoKey } from './data/repo-ref.js';
 import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
 import { forgeLabelOf } from './forges.js';
+import { effectiveCiOf } from './live-folds.js';
 
 // One bar per CI status the API has, and Queued beside Running for the rows the
 // server says only wait for a runner. The Record makes a new status fail the
@@ -29,7 +30,7 @@ export const CI_STATES = (Object.keys(CI_BARS) as CiBar[]).map((key) => ({
 
 // The bar a pull request is counted in.
 export function ciBarOf(item: FilterableItem): CiBar | undefined {
-  const bar = item.queuedOnly === true ? 'queued' : ciBucket(item);
+  const bar = effectiveCiOf(item).queuedOnly ? 'queued' : ciBucket(item);
   return bar && Object.hasOwn(CI_BARS, bar) ? (bar as CiBar) : undefined;
 }
 

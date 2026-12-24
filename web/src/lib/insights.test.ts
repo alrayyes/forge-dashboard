@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { prKey } from './data/pull-key';
 import { parseAddressFilters } from './features/filters';
 import type { FilterableItem } from './filters';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
@@ -16,6 +17,7 @@ import {
   rankByRepo,
   splitByList,
 } from './insights';
+import { setLiveFolds } from './live-folds';
 
 // The Insights page's aggregation rules, with no browser: which age bucket an
 // item falls into, and how repos are ranked. The page only draws the answers.
@@ -168,6 +170,21 @@ describe('rankByRepo', () => {
 });
 
 describe('countByCi', () => {
+  test('a live read moves a queued-only pull request off Queued (#8114)', () => {
+    const queued = item({ ci: 'pending', queuedOnly: true, number: 7 });
+    setLiveFolds(
+      new Map([
+        [
+          prKey(queued as never),
+          { ci: 'success', awaiting: false, counts: {} as never },
+        ],
+      ]),
+    );
+
+    expect(countByCi([queued])).toMatchObject({ queued: 0, success: 1 });
+    setLiveFolds(new Map());
+  });
+
   test('every CI status the API has gets a bar, so the bars add up to the total', () => {
     const items = (
       ['success', 'failure', 'pending', 'cancelled', 'none'] as const

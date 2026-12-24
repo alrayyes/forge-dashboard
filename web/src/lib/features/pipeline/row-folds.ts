@@ -6,6 +6,7 @@ import {
   foldPullRequest,
   type PullRequestFold,
   parseRunAwaitingApproval,
+  readOver,
 } from '#lib/pr-fold.js';
 import {
   linkedPullRequestsToWatch,
@@ -56,7 +57,7 @@ export function createRowFolds(page: RowWatchPage) {
             runs,
           )
         : null;
-      const fold = read && { ...read, snapshotCi: item?.ci };
+      const fold = read && readOver(read, item);
       if (!fold) {
         rowFolds.delete(key);
       } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {
