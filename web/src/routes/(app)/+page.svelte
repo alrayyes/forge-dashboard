@@ -5,6 +5,7 @@
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
+  import { NoForgeConnected } from "#lib/features/connections/index.js";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
@@ -1961,9 +1962,13 @@
         Loading the main branches…
       </p>
     {:else if counts.total === 0}
-      <div class="mb-empty" data-testid="no-repos">
-        <p>No repositories are tracked yet.</p>
-      </div>
+      {#if data?.forges.length === 0}
+        <div data-testid="no-repos"><NoForgeConnected /></div>
+      {:else}
+        <div class="mb-empty" data-testid="no-repos">
+          <p>No repositories are tracked yet.</p>
+        </div>
+      {/if}
     {:else}
       {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">

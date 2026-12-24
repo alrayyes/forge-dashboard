@@ -163,20 +163,14 @@ test('GitHub connected and installed: the account and a way to change it', async
   const manage = screen.getByRole('link', {
     name: 'Add or change repositories on GitHub',
   });
-  // A new tab would start with empty session storage, and not come back.
+  // GitHub comes back to Settings, so it stays in this tab.
   await expect.element(manage).not.toHaveAttribute('target');
-  sessionStorage.clear();
-  manage.element().addEventListener('click', (e) => e.preventDefault());
-  await manage.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
   await expect
     .element(screen.getByRole('button', { name: 'Connect GitHub' }))
     .not.toBeInTheDocument();
 });
 
-test('GitHub connected, not installed: the install link stays in this tab and notes where it came from', async () => {
-  sessionStorage.clear();
+test('GitHub connected, not installed: the install link stays in this tab', async () => {
   const screen = await github(signedIn);
 
   const install = screen.getByRole('link', {
@@ -185,13 +179,8 @@ test('GitHub connected, not installed: the install link stays in this tab and no
   await expect
     .element(install)
     .toHaveAttribute('href', facts.github.installUrl);
-  // A new tab would start with empty session storage.
+  // A new tab would leave this page behind.
   await expect.element(install).not.toHaveAttribute('target');
-  const element = install.element();
-  element.addEventListener('click', (e) => e.preventDefault());
-  await install.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
 });
 
 test('GitHub: an install an owner still has to approve says it is waiting', async () => {
@@ -649,13 +638,8 @@ test('GitHub: a suspended installation says so, and not that it is connected', a
     .not.toBeInTheDocument();
   const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
   await expect.element(manage).toHaveAttribute('href', facts.github.installUrl);
-  // A new tab would start with empty session storage, and not come back.
+  // GitHub comes back to Settings, so it stays in this tab.
   await expect.element(manage).not.toHaveAttribute('target');
-  sessionStorage.clear();
-  manage.element().addEventListener('click', (e) => e.preventDefault());
-  await manage.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
 });
 
 test('GitHub: a suspended installation beside a working one on the same login', async () => {

@@ -41,14 +41,6 @@ export function parseSignInReturn(search: string): SignInReturn {
   };
 }
 
-// GitHub sends a finished App install to the App's one Setup URL, which lands
-// on /setup whichever page it was started from. So the browser notes that
-// Settings started it, and /setup sends the person back.
-const KEY = 'settings-github-install';
-// Long enough to install the app, short enough that a note left behind does
-// not take over a later first-run setup. Every other page also drops it.
-const FRESH_MS = 30 * 60_000;
-
 type Store = TabStorage;
 // A function, because reading window.sessionStorage itself can throw.
 type OpenStore = () => Store;
@@ -58,22 +50,6 @@ const session: OpenStore = () => {
   if (!storage) throw new Error('sessionStorage is not available');
   return storage;
 };
-
-export function rememberInstall(open: OpenStore = session, now = Date.now()) {
-  try {
-    open().setItem(KEY, String(now));
-  } catch {
-    // Without storage the install ends on /setup, which works too.
-  }
-}
-
-export function forgetInstall(open: OpenStore = session) {
-  try {
-    open().removeItem(KEY);
-  } catch {
-    // Nothing was stored either.
-  }
-}
 
 // Creating the app from /setup leaves for GitHub and comes back to /setup with
 // no sign of what happened beyond the app being there, so the browser notes
@@ -107,58 +83,6 @@ export function takeAppCreation(
   } catch {
     return false;
   }
-}
-
-// Disconnecting the last forge leaves Settings for /setup, which has to go on
-// saying that GitHub did not confirm the revocation.
-const REVOKE_KEY = 'github-revoke-unconfirmed';
-
-// False when it could not be kept, so the caller says it where it is.
-export function rememberRevokeUnconfirmed(open: OpenStore = session): boolean {
-  try {
-    open().setItem(REVOKE_KEY, '1');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// Read once, then dropped.
-export function takeRevokeUnconfirmed(open: OpenStore = session): boolean {
-  try {
-    const held = open().getItem(REVOKE_KEY) !== null;
-    if (held) open().removeItem(REVOKE_KEY);
-    return held;
-  } catch {
-    return false;
-  }
-}
-
-// Where /setup should send the person instead, or null. It drops the note.
-export function takeInstallReturn(
-  open: OpenStore = session,
-  search: string = window.location.search,
-  now = Date.now(),
-): string | null {
-  let started: string | null;
-  try {
-    started = open().getItem(KEY);
-  } catch {
-    return null;
-  }
-  if (started === null) return null;
-  forgetInstall(open);
-  const age = now - Number(started);
-  if (!(age >= 0 && age <= FRESH_MS)) return null;
-  const { error, installRequested } = parseSetupQuery(search);
-  const query = new URLSearchParams();
-  if (error) {
-    query.set('error', error);
-    query.set('forge', 'github');
-  }
-  if (installRequested) query.set('install', 'requested');
-  const tail = query.size > 0 ? `?${query}` : '';
-  return `/settings.html${tail}#connections`;
 }
 
 // The page reads its way back once and then drops the query, so a reload does

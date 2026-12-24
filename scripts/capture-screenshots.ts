@@ -973,7 +973,7 @@ async function main() {
   await page.goto(`${BASE_URL}/login.html`);
   await page.click('#show-register');
   await page.click('#register-submit');
-  await page.waitForURL(`${BASE_URL}/`, { timeout: 15_000 });
+  await page.waitForURL(`${BASE_URL}/setup`, { timeout: 15_000 });
 
   await mockApi(page);
   await mockChecks(page);

@@ -3,33 +3,40 @@ package api
 import (
 	"net/http"
 	"net/url"
+
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 )
 
 // installRequested is the value of the `install` query that says an owner asked
 // the organisation's owners to approve the App.
 const installRequested = "requested"
 
+// setupState is the state the setup page's own install link carries. GitHub
+// hands it back to the Setup URL.
+const setupState = "setup"
+
 // installLanding is where GitHub's return to the Setup URL ends. GitHub sends
-// the browser to that one address from wherever the install started, so the
-// board decides (#7356): a board that has finished setup lands on Settings, and
-// one still in first-time setup lands on the setup page.
+// the browser to that one address from wherever the install started. The setup
+// page opens once, so only an install that started there goes back to it. Any
+// other lands on Settings (#8485).
 type installLanding struct {
 	settings bool
 }
 
-// landingAfterInstall reads whether the board has finished setup, before the
-// installation in this request is saved, as that save would finish it. It says
-// no whenever it is unsure, so a read that fails keeps the setup page, which
-// still works.
-func landingAfterInstall(r *http.Request, deps Deps) installLanding {
-	installed, err := deps.SettingsStore.Installations(r.Context())
-	if err == nil && len(installed) > 0 {
-		return installLanding{settings: true}
+// landingAfterInstall reads the state the install was started with. It only
+// picks between two fixed pages, so a made-up value can't send anyone anywhere
+// else.
+func landingAfterInstall(r *http.Request) installLanding {
+	return installLanding{settings: installReturn(r) == oauth.ReturnSettings}
+}
+
+// installReturn is where an install started.
+func installReturn(r *http.Request) oauth.ReturnTo {
+	if r.URL.Query().Get("state") == setupState {
+		return oauth.ReturnSetup
 	}
 
-	linked, err := deps.SettingsStore.HasOAuthToken(r.Context(), forgejoForge)
-
-	return installLanding{settings: err == nil && linked}
+	return oauth.ReturnSettings
 }
 
 // done is the return after an installation was saved.

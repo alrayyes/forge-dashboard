@@ -1,9 +1,10 @@
 # Set up your board
 
-A signed-in board with nothing linked sends every page to "Set up your board".
-It has one block per forge, and one forge is enough. **Continue** opens once a
-forge has repositories to show, or is still counting them. **Sign out** is
-always there.
+"Set up your board" opens once, right after you register the first passkey. It
+has one block per forge. Connect one, both or neither. **Continue** shows once
+a forge has repositories, or is still counting them. Until then, **Skip for
+now** takes you to the board, and you connect later in **Settings,
+Connections**. **Sign out** is always there.
 
 ## GitHub
 
@@ -23,8 +24,7 @@ Until step 1 is done, the later steps say to do it first. Forgejo isn't
 affected. If creating the App fails, step 1 says why, in the same words as
 Settings.
 
-If you already have installations, signing in saves them, so there is nothing to
-install again.
+Signing in saves installations you already have.
 
 If an organization owner has to approve the installation, GitHub sends you back
 without naming the account. The page says one is waiting. Press **Check again**
@@ -43,7 +43,7 @@ again**.
 3. Set the redirect URI the page shows.
 4. Paste the instance address and the app's Client ID here.
 
-The Client ID is public. Nothing on this page takes a token.
+The Client ID is public. This page takes no token.
 
 ## When it fails
 
@@ -60,10 +60,9 @@ restart, sign in again instead.
 - An installation that shows up later, such as one an organization owner just
   approved, is saved when the page reads it. An installation you removed here
   stays removed until you sign in again.
-- A board that already reads a linked account or an installation is never sent
-  here.
-- Once setup is done, installing the App or changing its repositories on GitHub
-  takes you to Settings, not back through setup.
+- No page sends you here again, not even after you disconnect the last forge.
+- Installing the App or changing its repositories on GitHub takes you to
+  Settings, unless you started the install on this page.
 
-To connect another forge later, see [Connect GitHub](connect-github.md) and
+To connect one later, see [Connect GitHub](connect-github.md) and
 [Connect Forgejo](connect-forgejo.md).

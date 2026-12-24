@@ -1,13 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  forgetInstall,
   parseSignInReturn,
   rememberAppCreation,
-  rememberInstall,
-  rememberRevokeUnconfirmed,
   takeAppCreation,
-  takeInstallReturn,
-  takeRevokeUnconfirmed,
 } from './return';
 
 function memory() {
@@ -87,73 +82,6 @@ describe('parseSignInReturn', () => {
       installRequested: true,
       installationsUnreadable: false,
     });
-  });
-});
-
-describe('the revocation warning carried to /setup', () => {
-  const blocked = () => {
-    throw new Error('blocked');
-  };
-
-  test('is read once', () => {
-    const store = memory();
-    expect(takeRevokeUnconfirmed(store)).toBe(false);
-    expect(rememberRevokeUnconfirmed(store)).toBe(true);
-    expect(takeRevokeUnconfirmed(store)).toBe(true);
-    expect(takeRevokeUnconfirmed(store)).toBe(false);
-  });
-
-  test('without storage it says it could not be kept', () => {
-    expect(rememberRevokeUnconfirmed(blocked)).toBe(false);
-    expect(takeRevokeUnconfirmed(blocked)).toBe(false);
-  });
-});
-
-describe('the way back from a GitHub App install started in Settings', () => {
-  const minute = 60_000;
-
-  test('goes to Settings, once', () => {
-    const store = memory();
-    rememberInstall(store, 1000);
-    expect(takeInstallReturn(store, '', 2000)).toBe(
-      '/settings.html#connections',
-    );
-    expect(takeInstallReturn(store, '', 2000)).toBeNull();
-  });
-
-  test('keeps the error, naming GitHub, and the pending request', () => {
-    const store = memory();
-    rememberInstall(store, 0);
-    expect(takeInstallReturn(store, '?error=save_failed', 1)).toBe(
-      '/settings.html?error=save_failed&forge=github#connections',
-    );
-    rememberInstall(store, 0);
-    expect(takeInstallReturn(store, '?install=requested', 1)).toBe(
-      '/settings.html?install=requested#connections',
-    );
-  });
-
-  test('a marker older than half an hour is dropped', () => {
-    const store = memory();
-    rememberInstall(store, 0);
-    expect(takeInstallReturn(store, '', 31 * minute)).toBeNull();
-    expect(takeInstallReturn(store, '', 1)).toBeNull();
-  });
-
-  test('a forgotten marker takes nobody anywhere', () => {
-    const store = memory();
-    rememberInstall(store, 0);
-    forgetInstall(store);
-    expect(takeInstallReturn(store, '', 1)).toBeNull();
-  });
-
-  test('storage that throws is the same as none', () => {
-    const broken = () => {
-      throw new Error('blocked');
-    };
-    expect(() => rememberInstall(broken, 0)).not.toThrow();
-    expect(() => forgetInstall(broken)).not.toThrow();
-    expect(takeInstallReturn(broken, '', 1)).toBeNull();
   });
 });
 

@@ -193,8 +193,6 @@ for (const [link, over] of [
     await goOn('GitHub');
     await expect.poll(() => location.hash).toBe('#install');
     expect(leaveAllowed()).toBe(true);
-    // The note that brings the person back to Settings.
-    expect(sessionStorage.length).toBe(1);
   });
 }
 

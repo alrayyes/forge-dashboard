@@ -194,7 +194,10 @@ export const test = base.extend<
           await page.goto(`${started.baseURL}/login.html`);
           await page.click('#show-register');
           await page.click('#register-submit');
-          await page.waitForURL(`${started.baseURL}/`, { timeout: 15_000 });
+          // A new owner lands on the setup page.
+          await page.waitForURL(`${started.baseURL}/setup`, {
+            timeout: 15_000,
+          });
           // Saved so a spec that logs in with the passkey again can re-add it
           // to its own authenticator (addOwnerPasskey).
           ({ credentials } = await client.send('WebAuthn.getCredentials', {

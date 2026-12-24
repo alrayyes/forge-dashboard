@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 
 // The first-login "Set up your board" page (#4026). The page reads the facts
 // from GET /api/v1/setup and decides the steps itself, so each state here is a
-// stand-in answer, and the gate is the real server with no forge linked.
+// stand-in answer. The last group runs on the real server with nothing linked.
 
 type Facts = typeof linkedSetupFacts;
 
@@ -35,52 +35,6 @@ async function expectNoViolations(page: Page) {
 }
 
 const schemes = ['light', 'dark'] as const;
-
-test('a board with no forge linked is sent to the setup page', async ({
-  page,
-}) => {
-  await answerWith(page, base);
-  await page.goto('/pull-requests.html');
-  await page.waitForURL('**/setup');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Set up your board' }),
-  ).toBeVisible();
-});
-
-// Uninstalling the App on GitHub leaves the signed-in account and no
-// installation. The board treats that as GitHub not being connected: it goes
-// back to setup at the install step, with no rows and no stale banner (#8407).
-test('GitHub uninstalled: the board returns to setup at the install step', async ({
-  page,
-}) => {
-  await answerWith(page, {
-    ...base,
-    github: {
-      ...base.github,
-      authorized: true,
-      account: 'octo-demo',
-      installations: [],
-      repositoryCount: 0,
-    },
-  });
-  await page.goto('/pull-requests.html');
-  await page.waitForURL('**/setup');
-
-  await expect(
-    page.getByRole('heading', { name: 'Install the app' }),
-  ).toBeVisible();
-  await expect(page.getByText('Not installed')).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: /Install on GitHub/ }),
-  ).toBeVisible();
-  await expect(page.getByText(/last known status/)).toHaveCount(0);
-  await expectNoViolations(page);
-});
-
-test('a board with a forge linked is not sent anywhere', async ({ page }) => {
-  await page.goto('/pull-requests.html');
-  await expect(page).toHaveURL(/pull-requests\.html$/);
-});
 
 test('ready: Continue opens the board', async ({ page }) => {
   await answerWith(page, linkedSetupFacts);
@@ -134,8 +88,7 @@ test('Forgejo: a kept address and Client ID are filled in, and the address alone
       clientId: 'client-123',
     },
   });
-  await page.goto('/pull-requests.html');
-  await page.waitForURL('**/setup');
+  await page.goto('/setup');
 
   await expect(page.getByLabel('Instance address')).toHaveValue(
     'https://git.example.com',
@@ -279,23 +232,6 @@ test.describe('Settings on a board with no GitHub App (#5988)', () => {
     await expectNoViolations(page);
   });
 
-  test('once the App is saved, Settings goes to setup to authorize', async ({
-    page,
-  }) => {
-    await answerWith(page, noApp);
-    await page.goto('/settings.html#connections');
-    await expect(
-      page.getByRole('button', { name: 'Create a GitHub App' }),
-    ).toBeVisible();
-    await answerWith(page, base);
-    await page.goto('/settings.html');
-    await page.waitForURL('**/setup');
-    await expect(
-      page.getByRole('button', { name: 'Authorize with GitHub' }),
-    ).toBeVisible();
-    await expectNoViolations(page);
-  });
-
   test('the setup page offers to create the App in its first step', async ({
     page,
   }) => {
@@ -311,28 +247,55 @@ test.describe('Settings on a board with no GitHub App (#5988)', () => {
   });
 });
 
-// The real server, no stand-in for /api/v1/setup: the shared fixture answers
-// "linked" for every other spec, which would hide a broken gate, so these let
-// the request through to the test server (nothing linked, nothing saved).
-test.describe('the gate against the real server', () => {
-  async function realSetup(page: Page) {
+// The real server, with nothing connected: the shared fixture answers "linked"
+// for the other specs, so these let the request through. Only a browser on the
+// real server can show that no page sends such a board to /setup, and that the
+// server's own answer brings up the empty Branches.
+test.describe('a board with nothing connected', () => {
+  test.beforeEach(async ({ page }) => {
     await page.route(
       (url) => url.pathname === '/api/v1/setup',
       (route) => route.continue(),
     );
+  });
+
+  for (const scheme of schemes) {
+    for (const width of [390, 1280]) {
+      test(`skips setup to the board and stays there, ${scheme} at ${width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/setup');
+        const skip = page.getByRole('link', { name: 'Skip for now' });
+        await expect(skip).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Continue' })).toHaveCount(
+          0,
+        );
+        await expectNoViolations(page);
+
+        await skip.click();
+        await expect(page.getByTestId('no-forge')).toContainText(
+          'No repositories are tracked yet.',
+        );
+        await expect(
+          page.getByRole('link', { name: 'Connect GitHub or Forgejo' }),
+        ).toHaveAttribute('href', '/settings.html#connections');
+        await expect(page).toHaveURL(/\/(index\.html)?$/);
+        await expectNoViolations(page);
+      });
+    }
   }
 
-  test('a board with nothing linked and nothing saved is sent to setup', async ({
-    page,
-  }) => {
-    await realSetup(page);
+  test('no other page sends it to setup', async ({ page }) => {
+    const asked = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/api/v1/dashboard',
+    );
     await page.goto('/pull-requests.html');
-    await page.waitForURL('**/setup');
+    await asked;
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Set up your board' }),
+      page.getByRole('heading', { level: 1, name: 'Pull requests' }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Continue' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    await expect(page).toHaveURL(/pull-requests\.html$/);
   });
 });

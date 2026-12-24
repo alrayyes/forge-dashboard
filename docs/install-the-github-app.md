@@ -6,9 +6,9 @@ your account.
 
 ## Connect and install
 
-1. Open the dashboard and sign in with your passkey. While nothing is linked,
-   every page sends you to the setup page. Once something is, you can also use
-   **Settings, Connections**.
+1. Open the dashboard and sign in with your passkey. Use **Settings,
+   Connections**, or the setup page you get after registering the first
+   passkey.
 2. Authorize the App. On the setup page, choose **Authorize with GitHub**
    (step 2, after you set up the App in step 1). In Settings, choose **Connect
    GitHub**. Approve it on GitHub.

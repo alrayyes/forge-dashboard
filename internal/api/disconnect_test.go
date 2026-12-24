@@ -327,7 +327,7 @@ func TestGitHubInstalled_ADisconnectWhileItIsBeingCheckedStoresNothing(t *testin
 	c.gh.holdInstallations.Store(h)
 
 	location := during(t, h, c.cookie,
-		c.srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install",
+		c.srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install&state=setup",
 		func() { require.Equal(t, http.StatusNoContent, ghDisconnect(t, c)) })
 
 	assert.Equal(t, "/setup?error=not_connected", location)
@@ -364,7 +364,7 @@ func TestGitHubInstalled_StartedDuringTheRevocationAndFinishedAfterIt_StoresNoth
 	disconnected := send(t, authed(t, http.MethodDelete, c.srv.URL+"/api/v1/connections/github", c.cookie))
 	entered(t, revoking, disconnected)
 	installed := send(t, authed(t, http.MethodGet,
-		c.srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install", c.cookie))
+		c.srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install&state=setup", c.cookie))
 	entered(t, checking, installed)
 	revoking.letGo()
 	require.Equal(t, http.StatusNoContent, (<-disconnected).status)
