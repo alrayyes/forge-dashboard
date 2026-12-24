@@ -119,7 +119,18 @@
   beforeEach={() => mockFetch(answer(MILESTONES))}
   play={async ({ canvas }) => {
     await waitFor(() => expect(rows().length).toBe(3));
-    await userEvent.type(canvas.getByLabelText("Search milestones"), "roadmap");
+    // On a phone the search is in the Filters sheet, so open it, type, and
+    // close it again with its result button.
+    const filtersButton = canvas.queryByRole("button", { name: "Filters" });
+    if (filtersButton) await userEvent.click(filtersButton);
+    await userEvent.type(
+      within(document.body).getByLabelText("Search milestones"),
+      "roadmap",
+    );
+    if (filtersButton)
+      await userEvent.click(
+        within(document.body).getByRole("button", { name: /^Show/ }),
+      );
     await waitFor(() =>
       expect(
         canvas.getAllByText(/No open milestone matches/).length,
