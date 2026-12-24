@@ -485,7 +485,7 @@
       authorHost.contains(document.activeElement)
     );
   });
-  // A status or forge pill is offered only when clicking it would show
+  // A forge pill is offered only when clicking it would show
   // something, and the active one stays (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
   const forgeOffered = $derived(offeredForges(scoped, filter));
@@ -1948,43 +1948,33 @@
               </FilterPill>
             {/each}
           </FilterGroup>
-          {#if advisoryOffered.size > 1}
-            <FilterGroup label="Advisories" id="mb-advisories">
+          <FilterGroup label="Advisories" id="mb-advisories">
+            <FilterPill
+              pressed={filter.advisories === "all"}
+              onclick={() => setAdvisories("all")}
+            >
+              Any
+            </FilterPill>
+            {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
               <FilterPill
-                pressed={filter.advisories === "all"}
-                onclick={() => setAdvisories("all")}
+                pressed={filter.advisories === key}
+                count={chips.advisories[key]}
+                noMatch={!advisoryOffered.has(key)}
+                onclick={() => setAdvisories(key)}
               >
-                Any
+                {label}
               </FilterPill>
-              {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
-                {#if advisoryOffered.has(key)}
-                  <FilterPill
-                    pressed={filter.advisories === key}
-                    count={chips.advisories[key]}
-                    onclick={() => setAdvisories(key)}
-                  >
-                    {label}
-                  </FilterPill>
-                {/if}
-              {/each}
-              <!-- Drawn even with nothing to show, so the control stays put
-                (#6171); the title says why it can't be picked. -->
-              <FilterPill
-                status="unknown"
-                pressed={filter.advisories === "unknown"}
-                count={chips.advisories.unknown}
-                disabled={!advisoryOffered.has("unknown")}
-                title={advisoryOffered.has("unknown")
-                  ? undefined
-                  : "No branch matching the other filters has unknown advisories"}
-                onclick={() => setAdvisories("unknown")}
-              >
-                Unknown
-              </FilterPill>
-            </FilterGroup>
-          {/if}
-          <!-- Always drawn, so the control stays put (#6171); the title says
-            why it can't be picked. -->
+            {/each}
+            <FilterPill
+              status="unknown"
+              pressed={filter.advisories === "unknown"}
+              count={chips.advisories.unknown}
+              noMatch={!advisoryOffered.has("unknown")}
+              onclick={() => setAdvisories("unknown")}
+            >
+              Unknown
+            </FilterPill>
+          </FilterGroup>
           <FilterGroup label="Release" id="mb-release">
             <FilterPill
               pressed={filter.release === "all"}
@@ -1995,11 +1985,8 @@
             <FilterPill
               pressed={filter.release === "unreleased"}
               count={chips.release.unreleased}
-              disabled={chips.release.unreleased === 0 &&
+              noMatch={chips.release.unreleased === 0 &&
                 filter.release !== "unreleased"}
-              title={chips.release.unreleased === 0
-                ? "No branch matching the other filters has unreleased work"
-                : undefined}
               onclick={() => setRelease("unreleased")}
             >
               Unreleased work
@@ -2007,11 +1994,8 @@
             <FilterPill
               pressed={filter.release === "failed"}
               count={chips.release.failed}
-              disabled={chips.release.failed === 0 &&
+              noMatch={chips.release.failed === 0 &&
                 filter.release !== "failed"}
-              title={chips.release.failed === 0
-                ? "No branch matching the other filters has a failed deployment"
-                : undefined}
               onclick={() => setRelease("failed")}
             >
               Failed deployment
@@ -2031,10 +2015,7 @@
                 <FilterPill
                   pressed={filter.package === type}
                   {count}
-                  disabled={count === 0 && filter.package !== type}
-                  title={count === 0
-                    ? `No branch matching the other filters published a ${type} package`
-                    : undefined}
+                  noMatch={count === 0 && filter.package !== type}
                   onclick={() => setPackage(type)}
                 >
                   {type}
@@ -2043,10 +2024,7 @@
               <FilterPill
                 pressed={filter.package === "none"}
                 count={chips.package.none}
-                disabled={chips.package.none === 0 && filter.package !== "none"}
-                title={chips.package.none === 0
-                  ? "Every branch matching the other filters published a package"
-                  : undefined}
+                noMatch={chips.package.none === 0 && filter.package !== "none"}
                 onclick={() => setPackage("none")}
               >
                 None

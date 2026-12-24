@@ -15,15 +15,23 @@ afterEach(() => {
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-test('a passkey that is the only one cannot be removed', async () => {
-  window.fetch = ((input: string) =>
-    String(input).endsWith('/credentials')
+// Whether another way in remains is the server's to say (#8446).
+test('removing the only passkey shows why the server refused', async () => {
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE')
+      return json(
+        { error: 'add a passkey or allow another account first' },
+        409,
+      );
+    return String(input).endsWith('/credentials')
       ? json([{ id: 'k1', label: 'Laptop', createdAt: '2026-01-01T00:00:00Z' }])
-      : json([])) as unknown as typeof fetch;
+      : json([]);
+  }) as unknown as typeof fetch;
   await render(IntegrationsSection);
+  await userEvent.click(page.getByRole('button', { name: 'Remove' }));
   await expect
-    .element(page.getByRole('button', { name: 'Remove' }))
-    .toBeDisabled();
+    .element(page.getByText('add a passkey or allow another account first'))
+    .toBeVisible();
   await expect.element(page.getByText('No API tokens yet.')).toBeVisible();
 });
 

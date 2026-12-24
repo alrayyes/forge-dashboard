@@ -4,6 +4,15 @@
 you have a sign-in there. It says what happens and asks you to confirm on the
 card. **Cancel** or Escape backs out.
 
+## When it's refused
+
+- The forge's account is allowed to sign in and is the only way in. Add a
+  passkey or allow the other account first.
+- You signed in with a forge account and a passkey is registered. Sign in with
+  the passkey.
+- The board can't read what other ways in there are. Nothing changed, so try
+  again.
+
 ## What it removes
 
 **GitHub**: it removes the link to your account. The token pair and your opt-in
@@ -23,10 +32,9 @@ GitHub or [forget the saved App](replace-or-reset-a-github-app.md#forget-the-sav
 
 ## What it leaves
 
-Your Forgejo instance address and the Client ID you gave stay, filled in on the
-card and on the setup page, so **Connect Forgejo** works without typing. To use
-another instance, type over them. An address alone links nothing: the dashboard
-reads nothing from it and doesn't count Forgejo as set up.
+Your Forgejo instance address and Client ID stay filled in, so **Connect
+Forgejo** works without typing. An address alone links nothing, and Forgejo
+doesn't count as set up.
 
 Nothing is deleted on the forge itself.
 
@@ -46,15 +54,12 @@ instance](move-to-another-forgejo-instance.md)).
 
 ## While it runs
 
-Disconnecting can take a while when the forge is slow. The button stays busy,
-**Save** asks you to wait, and the other forge's buttons wait too.
+With a slow forge the button stays busy, and **Save** and the other forge's
+buttons wait.
 
-If no answer comes back, the card reads your settings again and says what is
-still saved. The next **Save** checks again first, and if it can't check, or
-something changed, it saves nothing and says so.
-
-The forge's form fields then show what is still saved, so a later **Save**
-can't put anything back. Edits elsewhere in the form stay unsaved.
+If no answer comes back, the card reads your settings again and shows what is
+still saved, so a later **Save** can't put anything back. If **Save** can't
+check, or something changed, it saves nothing and says so.
 
 If it leaves the board nothing to read, it opens
 [Set up your board](set-up-your-board.md).

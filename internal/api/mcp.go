@@ -76,6 +76,34 @@ type setPullRequestAutoUpdateInput struct {
 	Enabled  *bool  `json:"enabled,omitempty" jsonschema:"true to keep the branch up to date automatically, false to leave it alone, null or omitted to follow the repository's setting again"`
 }
 
+// setRepoDefaultInput is set_repo_default's argument shape, the body of
+// PUT /api/v1/repos/defaults.
+type setRepoDefaultInput struct {
+	Setting string `json:"setting" jsonschema:"autoUpdateBranch or rebaseBots"`
+	Enabled bool   `json:"enabled" jsonschema:"the value repositories with no choice of their own follow"`
+}
+
+// addRepoDefaultTool registers set_repo_default.
+func addRepoDefaultTool(server *mcp.Server, deps Deps) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "set_repo_default",
+		Description: "Set the default for automatic branch updates (autoUpdateBranch) or for " +
+			"rebasing bot pull requests (rebaseBots). Every repository with no choice of its " +
+			"own follows it, including ones the dashboard first sees later, so turning a " +
+			"default on can start branch updates on many repositories. A repository with its " +
+			"own choice (autoUpdateBranchOwn, rebaseBotsOwn in get_dashboard) is not changed, " +
+			"and a default never turns automation on for an ignored repository. Idempotent. " +
+			"This writes only this app's own setting and sends nothing to either forge; the " +
+			"next refresh acts on it. Read the current defaults from repoDefaults in get_dashboard.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input setRepoDefaultInput) (*mcp.CallToolResult, setRepoDefaultInput, error) {
+		if err := setRepoDefaultFor(ctx, deps, dashboard.AutomationSetting(input.Setting), input.Enabled); err != nil {
+			return nil, setRepoDefaultInput{}, err
+		}
+
+		return nil, input, nil
+	})
+}
+
 // newMCPHandler returns an http.Handler serving the MCP Streamable HTTP
 // transport (https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http)
 // at whatever path server.go mounts it under. It's meant to sit behind
@@ -149,6 +177,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addPullRequestTools(server, deps)
 	addPullRequestWriteTools(server, deps)
 	addBotRebaseTools(server, deps)
+	addRepoDefaultTool(server, deps)
 
 	addStoreTools(server, deps)
 	addSettingsTool(server, deps)

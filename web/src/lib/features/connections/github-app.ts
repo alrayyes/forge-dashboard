@@ -3,6 +3,7 @@
 // (GET and DELETE /api/v1/connections/github/app) and this decides the
 // wording. Anything it does not recognise renders nothing rather than a guess.
 import { hasKeyHeader } from './pem-file';
+import { wayInRefusal } from './refusal';
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -365,6 +366,10 @@ export async function removeGitHubApp(
     const change = changeOf(await res.json().catch(() => null));
     if (change) return { kind: 'removed', ...change };
   }
+  const reason = wayInRefusal(await res?.json().catch(() => null));
+  if (reason !== null) {
+    return { kind: 'failed', message: `Not removed: ${reason}.` };
+  }
   const refused =
     res !== null && res.status >= 400 && ![502, 503, 504].includes(res.status);
   return {
@@ -587,6 +592,14 @@ export async function saveGitHubApp(
 // Why a save did not answer with the new state. `status` is undefined when the
 // answer was lost.
 function saveFailure(status: number | undefined, body: unknown): SaveResult {
+  const reason = wayInRefusal(body);
+  if (reason !== null) {
+    return {
+      kind: 'failed',
+      applied: false,
+      message: `Nothing was saved: ${reason}.`,
+    };
+  }
   if (status === 400) {
     const message = isObject(body) ? text(body.error) : '';
     return {

@@ -127,7 +127,7 @@
   {@render everyState()}
 </Story>
 
-<!-- Only the statuses some branch has are offered. -->
+<!-- Every status is drawn; one no branch has is dimmed (#8494). -->
 <Story
   name="Some statuses"
   args={{
@@ -137,6 +137,11 @@
     onselect: fn(),
   }}
   play={async ({ canvasElement }) => {
-    await expect(pills(canvasElement)).toHaveLength(3);
+    await expect(pills(canvasElement)).toHaveLength(9);
+    await expect(
+      pills(canvasElement).filter((b) => !b.dataset.noMatch),
+    ).toHaveLength(3);
+    const { violations } = await axe.run(canvasElement);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }}
 />

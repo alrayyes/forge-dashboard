@@ -598,11 +598,25 @@ the next time you connect.
 
 Turning it on needs the account id recorded when the forge was linked. A link
 from before that was recorded answers 409; connect the forge again. Linking the
-forge again switches the setting back off. The login page lists only the forges
+same account again keeps the setting (on Forgejo, on the same instance), and
+another account starts with it off. The login page lists only the forges
 that are on, through `GET /api/v1/auth/methods`.
 
-Turning the last forge sign-in off while no passkey is registered answers 409,
-since nothing else would let you in. Register a passkey first.
+### The last way in
+
+The ways in are each passkey and each forge link that is allowed to sign in and
+records an account. One rule covers every change that can take one away: it is
+refused only when it removes a way and none would remain. That covers removing a
+passkey, turning a sign-in off, disconnecting, removing the GitHub App or saving
+one with another App ID, and linking a different account. A refusal answers 409
+with `code: last_way_in` and changes nothing. The check and the write share one
+database transaction, so two removals at once can't both pass, and a passkey
+saved meanwhile counts. When the answer depends on what can't be read, the
+change answers 503 with `code: ways_in_unreadable` and can be sent again.
+
+A flow that leaves the board, creating an App on GitHub, is checked before it
+starts as well. Changing the App in the server's own configuration is outside
+the rule: `reset-passkeys` is the way back from the host.
 
 `POST /api/v1/auth/oauth/{forge}/begin` starts a sign-in and returns the forge's
 consent page. It sets a ten-minute `__Host-fd_login` cookie, and only the
@@ -678,16 +692,20 @@ forge didn't answer, or answered with a server error. `needs_reconnect` isn't
 one of these: it never refuses a sign-in, and goes to Settings, as above.
 
 A session started this way is a forge session, and it can't change how you sign
-in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
+in. While a passkey is registered, adding one (`POST
+/api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either. The one
-exception: while no passkey is registered, a forge session may add one, since
-the owner could otherwise never have a passkey again. It saves one and no more.
+permanent nor cut you off. Removing the last passkey answers the same way. Sign
+in with a passkey to do any of them. With no passkey registered, a forge session
+may add one, since the owner could otherwise never have a passkey again (it
+saves one and no more), and may disconnect a forge if another way in remains.
 
 A personal API token isn't a session and is not affected. Settings reads the
-session's `kind` from `GET /api/v1/auth/session` and shows Add passkey (once a
-passkey is registered) and Disconnect locked in a forge session, with the reason
-"sign in with a passkey to do this"; a refusal that still arrives shows the same
-message. Every other action works as in a passkey session. Sessions that were
-open before the dashboard recorded how they began count as passkey sessions.
+session's `kind` from `GET /api/v1/auth/session` and, once a passkey is
+registered, shows Add passkey and Disconnect locked in a forge session, with the
+reason "sign in with a passkey to do this". With one passkey, its Remove is
+locked too, and says which forge the session signed in with. A refusal that
+still arrives shows the server's words. Every other action works as in a
+passkey session. Sessions that were open before the dashboard recorded how they
+began count as passkey sessions.

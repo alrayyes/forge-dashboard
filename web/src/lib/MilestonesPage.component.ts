@@ -326,6 +326,9 @@ test('a chosen pill the other filters leave empty says it matches nothing', asyn
   // drawn in front of the words.
   const chosen = radio('Due', /Overdue/);
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .element(chosen)
+    .toHaveAccessibleDescription('Nothing matches with the other filters');
   await expect.element(chosen).toHaveTextContent('Overdue matches nothing');
   await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
 });

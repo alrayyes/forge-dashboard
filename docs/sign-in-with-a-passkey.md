@@ -22,6 +22,9 @@ such as "laptop" or "YubiKey", with 1 to 64 characters. **Rename** and
 **Remove** sit beside each name. A passkey that never had a name shows the date
 it was added.
 
+You can remove your last passkey, from a passkey session, while a [forge
+account is allowed to sign in](sign-in-with-a-forge-account.md).
+
 ## A security key that sign-in can't use
 
 A key registered back when sign-in asked for a username, such as a YubiKey, may

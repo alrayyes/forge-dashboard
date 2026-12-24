@@ -90,6 +90,11 @@ export function drawListControls(
   }
   for (const id of ['created-filter', 'updated-filter']) {
     const select = doc.getElementById(id) as HTMLSelectElement | null;
-    if (select) showOnly(select, dateFilterOffered(rows, select.value));
+    // Only the placeholder left: no range to list (#8494).
+    if (select)
+      showOnly(
+        select,
+        select.options.length > 1 && dateFilterOffered(rows, select.value),
+      );
   }
 }

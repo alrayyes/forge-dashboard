@@ -69,6 +69,8 @@ async function open(
 
 afterEach(() => {
   sessionState.kind = null;
+  sessionState.signedInWith = '';
+  sessionState.hasPasskey = null;
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', window.location.pathname);
@@ -119,6 +121,57 @@ for (const width of [390, 768, 1280]) {
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 }
+
+const removeButton = () =>
+  document.querySelector('[data-passkey-id]') as HTMLButtonElement;
+
+for (const width of [390, 768, 1280]) {
+  test(`a forge session can't remove the last passkey at ${width}px`, async () => {
+    sessionState.signedInWith = 'GitHub';
+    await open('forge', width);
+    const button = removeButton();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    button.click();
+    expect(document.getElementById('passkey-status')?.textContent?.trim()).toBe(
+      '',
+    );
+    const reason = document.getElementById(
+      button.getAttribute('aria-describedby') ?? 'none',
+    );
+    expect(reason?.textContent?.trim()).toBe(
+      'You signed in with GitHub. To remove your last passkey, sign in with it first.',
+    );
+    const { violations } = await axe.run(document.body, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+}
+
+test('a passkey session may ask to remove the only passkey', async () => {
+  await open('passkey', 1280);
+  expect(removeButton().disabled).toBe(false);
+  expect(removeButton().getAttribute('aria-disabled')).toBeNull();
+  expect(removeButton().getAttribute('aria-describedby')).toBeNull();
+});
+
+test('a forge session may disconnect while there is no passkey', async () => {
+  await open('forge', 1280, true, '#connections', []);
+  const button = () =>
+    document.querySelector(
+      'button[aria-label^="Disconnect from "]',
+    ) as HTMLButtonElement;
+  await expect.poll(() => button()).not.toBeNull();
+  await expect.poll(() => button().getAttribute('aria-disabled')).toBeNull();
+  expect(document.body.textContent).not.toContain(LOCKED);
+  button().click();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Confirm disconnect');
+});
 
 for (const width of [390, 768, 1280]) {
   test(`a forge session sees Disconnect locked with a reason at ${width}px`, async () => {

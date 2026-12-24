@@ -9,7 +9,7 @@ import {
 } from './dashboard-read.svelte.js';
 
 // The advisories filter's Unknown choice (#6138): the choices cover every row,
-// and Unknown stays drawn, disabled, when no row has it (#6171).
+// and Unknown stays drawn, dimmed and pressable, when no row has it (#8494).
 
 const realFetch = window.fetch;
 
@@ -33,8 +33,7 @@ const row = (fullName: string, advisories?: object) => ({
   ...(advisories ? { advisories } : {}),
 });
 
-const NONE_UNKNOWN =
-  'No branch matching the other filters has unknown advisories';
+const NO_MATCH = 'Nothing matches with the other filters';
 
 const clean = row('acme/clean', { state: 'known', count: 0 });
 const unsure = row('acme/unsure', { state: 'unknown', count: 0 });
@@ -111,15 +110,16 @@ test('Unknown has the question-mark glyph and lists the rows with no answer', as
     .toEqual(['acme/silent', 'acme/unsure']);
 });
 
-test('with no unknown row Unknown is drawn disabled and says why', async () => {
+test('with no unknown row Unknown is dimmed, says why and can be pressed', async () => {
   await page.viewport(1280, 844);
   settle([clean]);
   await render(Branches);
   await expect.poll(() => rows().length).toBe(1);
 
   expect(label('Unknown')).toBe('Unknown 0');
-  expect(pill('Unknown')?.disabled).toBe(true);
-  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+  expect(pill('Unknown')?.disabled).toBe(false);
+  expect(pill('Unknown')?.dataset.noMatch).toBe('true');
+  expect(pill('Unknown')?.title).toBe(NO_MATCH);
 });
 
 test('unknown rows hidden by another filter leave a true reason', async () => {
@@ -132,8 +132,9 @@ test('unknown rows hidden by another filter leave a true reason', async () => {
   await expect.poll(() => rows()).toEqual(['acme/clean']);
 
   expect(label('Unknown')).toBe('Unknown 0');
-  expect(pill('Unknown')?.disabled).toBe(true);
-  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+  expect(pill('Unknown')?.disabled).toBe(false);
+  expect(pill('Unknown')?.dataset.noMatch).toBe('true');
+  expect(pill('Unknown')?.title).toBe(NO_MATCH);
 });
 
 test('an active Unknown stays enabled when the search leaves it nothing', async () => {

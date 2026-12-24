@@ -90,9 +90,17 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 
 // SaveOAuthAccount stores the token pair of a new link together with the
 // immutable id of the account that granted it and the address of its picture,
-// replacing any earlier link.
+// replacing any earlier link. The sign-in opt-in follows keepSignIn's rule.
 func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, avatarURL string, token *oauth2.Token) error {
-	return s.writeOAuthBlob(ctx, s.db, forge, sealedToken{Instance: instance, AccountID: accountID, AvatarURL: avatarURL, Token: token})
+	next := sealedToken{Instance: instance, AccountID: accountID, AvatarURL: avatarURL, Token: token}
+
+	return s.inWriteTx(ctx, "save oauth account", func(tx *sql.Tx) error {
+		if err := s.keepSignIn(ctx, tx, forge, &next); err != nil {
+			return err
+		}
+
+		return s.writeOAuthBlob(ctx, tx, forge, next)
+	})
 }
 
 func sameInstance(a, b string) bool {
@@ -138,7 +146,7 @@ func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sea
 
 	raw, err := s.cipher.DecryptBound(sealed, oauthAAD(forge))
 	if err != nil {
-		return sealedToken{}, err
+		return sealedToken{}, fmt.Errorf("%w: %w", errBadOAuthBlob, err)
 	}
 
 	var blob sealedToken

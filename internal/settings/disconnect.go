@@ -20,8 +20,20 @@ var errUnknownForge = errors.New("settings: unknown forge")
 // Forgejo's instance address and client id stay, since the owner typed both and
 // signing in again needs them. It is one transaction, so a failure leaves it
 // all in place. The other forge, the webhook token and secret and the rest of
-// the settings stay, and no settings row is created.
+// the settings stay, and no settings row is created. A link that is the only
+// way in stays too: ErrLastWayIn.
 func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
+	return s.disconnectForge(ctx, forge, false)
+}
+
+// DisconnectForgeWithoutPasskey is DisconnectForge for a session that began
+// with a forge sign-in: it also refuses, with ErrPasskeyRequired, once a
+// passkey is registered. The check and the delete are one transaction.
+func (s *Store) DisconnectForgeWithoutPasskey(ctx context.Context, forge string) error {
+	return s.disconnectForge(ctx, forge, true)
+}
+
+func (s *Store) disconnectForge(ctx context.Context, forge string, forgeSession bool) error {
 	touch := `UPDATE settings SET updated_at = ?`
 	switch forge {
 	case "github":
@@ -32,13 +44,15 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 	}
 
 	return s.inWriteTx(ctx, "disconnect "+forge, func(tx *sql.Tx) error {
+		if err := s.mayDisconnect(ctx, tx, forge, forgeSession); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_tokens WHERE forge = ?`, forge); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step
 		}
 		if _, err := tx.ExecContext(ctx, touch, time.Now().UTC()); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step
 		}
-
 		if forge == "github" {
 			return unlinkGitHub(ctx, tx)
 		}

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -160,29 +161,41 @@ func removeOnly(ctx context.Context, remove func(context.Context) error) error {
 }
 
 // disconnect removes what linking forge saved (settings.Store.DisconnectForge)
-// and rebuilds the sources. A client leaving cancels neither: the grant may be revoked
-// already, and the running sources still hold what was removed. end has no
-// deadline here, since the revocation bounds its own calls. The removal's time
-// starts when the revocation is over, so a slow one can't use it up.
+// and rebuilds the sources. A link that is the only way in stays, and so does
+// its grant: the refusal comes before the revocation, and again from the removal
+// itself. A client leaving cancels neither: the grant may be revoked already,
+// and the running sources still hold what was removed. end has no deadline
+// here, since the revocation bounds its own calls. The removal's time starts
+// when the revocation is over, so a slow one can't use it up.
 func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error {
+	forgeSession := auth.OnlyWhileNoPasskey(ctx)
 	ctx = context.WithoutCancel(ctx)
 	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
+
+	if err := deps.SettingsStore.CheckDisconnect(ctx, forge, forgeSession); err != nil {
+		return fmt.Errorf("disconnect %s: %w", forge, err)
+	}
+
+	remove := deps.SettingsStore.DisconnectForge
+	if forgeSession {
+		remove = deps.SettingsStore.DisconnectForgeWithoutPasskey
+	}
 
 	err := end(ctx, func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
 
-		remove := func() error { return deps.SettingsStore.DisconnectForge(ctx, forge) }
+		unlink := func() error { return remove(ctx, forge) }
 
 		kept, err := readWithoutAccount(ctx, deps, forge)
 		if err != nil {
 			return err
 		}
 		if kept {
-			return remove()
+			return unlink()
 		}
 
-		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), remove)
+		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), unlink)
 	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
@@ -228,6 +241,10 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 				"message": "Disconnected here, but GitHub did not confirm the revocation. Revoke the app under GitHub's Settings, Applications, Authorized GitHub Apps.",
 			})
 
+			return
+		}
+
+		if writeWayInRefusal(r.Context(), w, deps, githubForge, err) {
 			return
 		}
 

@@ -18,6 +18,8 @@ const repo = (name: string, autoUpdateBranch = false) => ({
   ignoredIssues: false,
   autoUpdateBranch,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
 });
 
 // One repository differs, so the Auto-update pills are offered.

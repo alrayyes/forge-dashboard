@@ -29,6 +29,7 @@ func (s *Store) SignInEnabled(ctx context.Context, forge string) (bool, error) {
 // SetSignIn turns the sign-in opt-in for forge on or off, keeping the token
 // pair and account id. It answers ErrNotFound for a forge that isn't linked
 // and ErrAccountNotRecorded when turning it on for a link with no account id.
+// Turning off the only way in is ErrLastWayIn.
 func (s *Store) SetSignIn(ctx context.Context, forge string, enabled bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -45,6 +46,11 @@ func (s *Store) SetSignIn(ctx context.Context, forge string, enabled bool) error
 		return ErrAccountNotRecorded
 	}
 
+	if !enabled {
+		if err := s.keepsAWayIn(ctx, tx, forge); err != nil {
+			return err
+		}
+	}
 	blob.SignIn = enabled
 
 	if err := s.rewriteOAuthBlob(ctx, tx, forge, blob); err != nil {

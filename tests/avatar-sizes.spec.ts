@@ -123,6 +123,7 @@ async function open(page: Page, path: string, rows: string, width: number) {
         ...countFields(navCountsFor(PRS, ISSUES.length)),
         repos: [],
         hiddenDrafts: 0,
+        repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
         ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
         ...branchFields({
           generatedAt: new Date().toISOString(),

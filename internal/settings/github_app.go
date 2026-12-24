@@ -153,6 +153,9 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 // place.
 func (s *Store) ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) error {
 	return s.inWriteTx(ctx, "forget github app grants", func(tx *sql.Tx) error {
+		if err := s.keepsAWayIn(ctx, tx, githubForge); err != nil {
+			return err
+		}
 		if err := forgetGitHubAppGrants(ctx, tx); err != nil {
 			return err
 		}
@@ -167,6 +170,9 @@ func (s *Store) ForgetGitHubAppGrants(ctx context.Context, nextAppID int64) erro
 // the token.
 func (s *Store) DeleteGitHubAppAndGrants(ctx context.Context, nextAppID int64) error {
 	return s.inWriteTx(ctx, "delete github app and its grants", func(tx *sql.Tx) error {
+		if err := s.keepsAWayIn(ctx, tx, githubForge); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step
 		}

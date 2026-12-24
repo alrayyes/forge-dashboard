@@ -12,22 +12,27 @@ you press it, apart from **Save**.
 
 - A link made before the dashboard recorded the account's id can't turn it on.
   Connect the forge again.
-- Linking the forge again switches it back off.
+- Linking the same account again keeps it on (on Forgejo, on the same
+  instance). Linking another account starts it off.
 - A personal API token can't change it. Use a signed-in browser.
 - The login page shows a "Sign in with" button, under the passkey button, for
   each forge that is on.
 
 ## Turn it off
 
-You can't turn off the last forge sign-in while no passkey is registered, since
-nothing else would let you in. Register a passkey first (see [Sign in with a
-passkey](sign-in-with-a-passkey.md)).
+## The last way in
+
+Each passkey and each allowed forge account is a way in. The board refuses any
+change that would leave none, or whose outcome it can't read. [Add a
+passkey](sign-in-with-a-passkey.md) or allow another account first.
 
 ## What a forge session can't do
 
-A session that began with a forge account can't disconnect a forge, or add a
+A session that began with a forge account can't disconnect a forge or add a
 passkey while one is registered. Those controls show locked, with "sign in with
-a passkey to do this". With no passkey registered, it can add one.
+a passkey to do this". It can't remove the last passkey either: sign in with
+that passkey first. With no passkey registered, it can add one, and disconnect
+a forge if another way in remains.
 
 ## What happens when you use it
 

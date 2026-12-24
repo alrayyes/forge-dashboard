@@ -40,6 +40,7 @@ func TestStore_SetSignIn_TurnsItOffAgain(t *testing.T) {
 	t.Parallel()
 
 	store := linkedStore(t)
+	withPasskey(store, true, nil)
 	require.NoError(t, store.SetSignIn(t.Context(), "github", true))
 	require.NoError(t, store.SetSignIn(t.Context(), "github", false))
 
@@ -80,6 +81,7 @@ func TestStore_SignInEnabled_ANewLinkStartsOff(t *testing.T) {
 	t.Parallel()
 
 	store := linkedStore(t)
+	withPasskey(store, true, nil)
 	require.NoError(t, store.SetSignIn(t.Context(), "github", true))
 	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 9999, "", sampleToken()))
 

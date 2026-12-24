@@ -20,7 +20,7 @@ import (
 // go.md, rather than importing internal/settings' concrete *Store
 // directly. settings.Store satisfies this today.
 type AutoUpdateBranchLister interface {
-	AutoUpdateBranchRepos(ctx context.Context) (map[string]struct{}, error)
+	AutoUpdateBranchSetting(ctx context.Context) (RepoSetting, error)
 	// PullRequestAutoUpdates reports the user's own choice for the pull
 	// requests that have one, keyed forge/owner/repo#number (settings.AutoMergeKey):
 	// true to update that pull request whatever its repo says, false to leave
@@ -65,7 +65,7 @@ func scopeAutoUpdateBranch(lister AutoUpdateBranchLister, sources []Source) Auto
 // has auto-update on. It is optional: a lister that doesn't implement it
 // leaves the pass as it was. settings.Store satisfies it.
 type RebaseBotsLister interface {
-	RebaseBotsRepos(ctx context.Context) (map[string]struct{}, error)
+	RebaseBotsSetting(ctx context.Context) (RepoSetting, error)
 }
 
 // autoUpdateBranchConfig holds what an Aggregator needs to run the
@@ -173,7 +173,9 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 	a.pruneDependabotAttempts(snap)
 	a.pruneUpdateAttempts(snap)
 
-	enabled, err := a.autoUpdate.lister.AutoUpdateBranchRepos(ctx)
+	a.settleRepoDefaults(ctx, snap)
+
+	setting, err := a.autoUpdate.lister.AutoUpdateBranchSetting(ctx)
 	if err != nil {
 		slog.Warn("auto-update-branch: could not load enabled repos", "error", err)
 
@@ -186,7 +188,8 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 		slog.Warn("auto-update-branch: could not load pull request choices", "error", err)
 		overrides = nil
 	}
-	rebaseBots := a.rebaseBotRepos(ctx)
+	enabled := setting.among(snap.PullRequests)
+	rebaseBots := a.rebaseBotsSetting(ctx).LockedBy(snap.Forges).among(snap.PullRequests)
 	renovateAuthors, err := a.autoUpdate.lister.RenovateAuthors(ctx)
 	if err != nil {
 		slog.Warn("auto-update-branch: could not load renovate authors", "error", err)
@@ -263,22 +266,22 @@ func onlyIf(ok bool, choices map[string]bool) map[string]bool {
 	return choices
 }
 
-// rebaseBotRepos loads the repos set to rebase bot pull requests: none when
-// the lister doesn't offer them, and none, logged, when it fails, so the
+// rebaseBotsSetting loads which repos rebase bot pull requests: none when
+// the lister doesn't offer it, and none, logged, when it fails, so the
 // repo-level auto-update below still runs.
-func (a *Aggregator) rebaseBotRepos(ctx context.Context) map[string]struct{} {
+func (a *Aggregator) rebaseBotsSetting(ctx context.Context) RepoSetting {
 	lister, ok := a.autoUpdate.lister.(RebaseBotsLister)
 	if !ok {
-		return nil
+		return RepoSetting{}
 	}
-	repos, err := lister.RebaseBotsRepos(ctx)
+	setting, err := lister.RebaseBotsSetting(ctx)
 	if err != nil {
 		slog.Warn("auto-update-branch: could not load rebase-bots repos", "error", err)
 
-		return nil
+		return RepoSetting{}
 	}
 
-	return repos
+	return setting
 }
 
 // forgetStaleAutoUpdateChoices deletes the choices staleAutoUpdateChoices names,

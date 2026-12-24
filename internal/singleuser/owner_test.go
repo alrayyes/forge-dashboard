@@ -76,6 +76,20 @@ func TestOwnerUsername_NoPasskeyYet_ReportsNotFound(t *testing.T) {
 	assert.False(t, found)
 }
 
+func TestOwnerUsername_AnOwnerWithNoPasskeyLeftIsStillTheOwner(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	owner := f.addUser(t, "ryan", false)
+	_, err := f.db.ExecContext(t.Context(), `UPDATE users SET claimed = 1 WHERE id = ?`, base64.RawURLEncoding.EncodeToString(owner.ID))
+	require.NoError(t, err)
+
+	name, found, err := singleuser.OwnerUsername(t.Context(), f.db)
+
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, "ryan", name)
+}
+
 // The e2e reset and the store each pick the owner; if they ever disagreed, the
 // reset would keep one user and the store serve another.
 func TestOwnerUsername_AgreesWithTheStoreWhenAnOlderUserHasNoPasskey(t *testing.T) {

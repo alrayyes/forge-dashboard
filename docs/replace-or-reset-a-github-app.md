@@ -30,6 +30,10 @@ safe.
 
 The button is there for a saved App the board can't read too.
 
+The board refuses this, and saving or creating a different App, while the GitHub
+sign-in is the only way in. Add a passkey or allow another account first (see
+[Sign in with a forge account](sign-in-with-a-forge-account.md)).
+
 ## Disconnect
 
 **Disconnect** removes the link to your account and its token pair. It asks GitHub

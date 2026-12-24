@@ -144,6 +144,7 @@ async function serve(
         ...countFields(navCountsFor(pullRequests, 0)),
         repos: body.repos ?? [],
         hiddenDrafts: 0,
+        repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
         ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
         ...branchFields({
           generatedAt: new Date().toISOString(),
@@ -182,6 +183,8 @@ const families: Family[] = [
             ignoredIssues: false,
             autoUpdateBranch: false,
             rebaseBots: false,
+            autoUpdateBranchOwn: false,
+            rebaseBotsOwn: false,
           },
         ],
       });
