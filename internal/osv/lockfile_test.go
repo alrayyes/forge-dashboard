@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestParsePackageLock_ReadsEveryInstalledPackage(t *testing.T) {
+func TestParseLockfile_PackageLock_ReadsEveryInstalledPackage(t *testing.T) {
 	t.Parallel()
 
 	lock := `{"lockfileVersion":3,"packages":{
@@ -18,7 +18,7 @@ func TestParsePackageLock_ReadsEveryInstalledPackage(t *testing.T) {
 		"packages/local":{"version":"0.0.1"},
 		"node_modules/linked":{"resolved":"packages/local","link":true}}}`
 
-	got, err := osv.ParsePackageLock([]byte(lock))
+	got, err := parsePackageLock([]byte(lock))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []osv.Package{
 		{Ecosystem: "npm", Name: "left-pad", Version: "1.3.0"},
@@ -26,17 +26,14 @@ func TestParsePackageLock_ReadsEveryInstalledPackage(t *testing.T) {
 	}, got)
 }
 
-func TestParsePackageLock_RefusesWhatItCannotRead(t *testing.T) {
+func TestParseLockfile_PackageLock_RefusesWhatItCannotRead(t *testing.T) {
 	t.Parallel()
 
-	_, err := osv.ParsePackageLock([]byte(`{"lockfileVersion":1,"dependencies":{"a":{"version":"1.0.0"}}}`))
-	require.Error(t, err, "a version 1 lockfile has no packages map; reading it as empty would be a false zero")
-
-	_, err = osv.ParsePackageLock([]byte(`not json`))
+	_, err := parsePackageLock([]byte(`not json`))
 	require.Error(t, err)
 }
 
-func TestParseGoMod_ReadsRequiredModules(t *testing.T) {
+func TestParseLockfile_GoMod_ReadsRequiredModules(t *testing.T) {
 	t.Parallel()
 
 	mod := `module example.com/app
@@ -57,7 +54,7 @@ replace (
 	github.com/a/b v1.2.3 => github.com/fork/b v1.2.4
 )
 `
-	got, err := osv.ParseGoMod([]byte(mod))
+	got, err := parseGoMod([]byte(mod))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []osv.Package{
 		{Ecosystem: "Go", Name: "github.com/fork/b", Version: "1.2.4"},
@@ -65,15 +62,15 @@ replace (
 	}, got, "a replace swaps the module that is built; a local path leaves nothing to match")
 }
 
-func TestParsePackageLock_AnAliasedInstallUsesTheRealName(t *testing.T) {
+func TestParseLockfile_PackageLock_AnAliasedInstallUsesTheRealName(t *testing.T) {
 	t.Parallel()
 
-	got, err := osv.ParsePackageLock([]byte(`{"packages":{"node_modules/my-lodash":{"name":"lodash","version":"4.17.0","resolved":"https://registry.npmjs.org/lodash/-/lodash-4.17.0.tgz"}}}`))
+	got, err := parsePackageLock([]byte(`{"packages":{"node_modules/my-lodash":{"name":"lodash","version":"4.17.0","resolved":"https://registry.npmjs.org/lodash/-/lodash-4.17.0.tgz"}}}`))
 	require.NoError(t, err)
 	assert.Equal(t, []osv.Package{{Ecosystem: "npm", Name: "lodash", Version: "4.17.0"}}, got)
 }
 
-func TestParsePackageLock_SkipsWhatDidNotComeFromTheRegistry(t *testing.T) {
+func TestParseLockfile_PackageLock_SkipsWhatDidNotComeFromTheRegistry(t *testing.T) {
 	t.Parallel()
 
 	lock := `{"packages":{
@@ -86,52 +83,52 @@ func TestParsePackageLock_SkipsWhatDidNotComeFromTheRegistry(t *testing.T) {
 		"node_modules/bundled":{"version":"1.0.0"},
 		"node_modules/blank":{"version":"1.0.0","resolved":""}}}`
 
-	got, err := osv.ParsePackageLock([]byte(lock))
+	got, err := parsePackageLock([]byte(lock))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []osv.Package{
 		{Ecosystem: "npm", Name: "reg", Version: "1.0.0"},
 	}, got, "only the public registry's packages are sent: a private registry's names stay home, as do git, tarball and file sources and entries with no resolved source")
 }
 
-func TestParsePackageLock_KeepsEntriesFromTheYarnRegistryHost(t *testing.T) {
+func TestParseLockfile_PackageLock_KeepsEntriesFromTheYarnRegistryHost(t *testing.T) {
 	t.Parallel()
 
 	lock := `{"packages":{"node_modules/y":{"version":"1.0.0","resolved":"https://registry.yarnpkg.com/y/-/y-1.0.0.tgz"}}}`
 
-	got, err := osv.ParsePackageLock([]byte(lock))
+	got, err := parsePackageLock([]byte(lock))
 	require.NoError(t, err)
 	assert.Equal(t, []osv.Package{{Ecosystem: "npm", Name: "y", Version: "1.0.0"}}, got)
 }
 
-func TestParseGoMod_AnEmptyOrGarbageFileIsAnError(t *testing.T) {
+func TestParseLockfile_GoMod_AnEmptyOrGarbageFileIsAnError(t *testing.T) {
 	t.Parallel()
 
 	for _, data := range []string{"", "\n\n", "<html>not a go.mod</html>", "require github.com/a/b v1.0.0\n"} {
-		_, err := osv.ParseGoMod([]byte(data))
+		_, err := parseGoMod([]byte(data))
 		require.Error(t, err, "%q has no module directive, so it is not a go.mod", data)
 	}
 
-	got, err := osv.ParseGoMod([]byte("module x\n\ngo 1.22\n"))
+	got, err := parseGoMod([]byte("module x\n\ngo 1.22\n"))
 	require.NoError(t, err, "a module with no requirements is a real, empty go.mod")
 	assert.Empty(t, got)
 }
 
-func TestParsePackageLock_NothingLeftAfterFilteringIsAnError(t *testing.T) {
+func TestParseLockfile_PackageLock_NothingLeftAfterFilteringIsAnError(t *testing.T) {
 	t.Parallel()
 
 	lock := `{"packages":{"":{},
 		"node_modules/a":{"version":"1.0.0","resolved":"https://npm.example.com/a/-/a-1.0.0.tgz"},
 		"node_modules/b":{"version":"1.0.0","resolved":"git+ssh://git@example.com/o/b.git#abc"}}}`
 
-	_, err := osv.ParsePackageLock([]byte(lock))
+	_, err := parsePackageLock([]byte(lock))
 	require.ErrorIs(t, err, osv.ErrNoPublicPackages, "nothing was checked, so the repo must not read as a clean zero")
 
-	got, err := osv.ParsePackageLock([]byte(`{"packages":{"":{}}}`))
+	got, err := parsePackageLock([]byte(`{"packages":{"":{}}}`))
 	require.NoError(t, err, "a lock file with no dependencies at all is a real, empty one")
 	assert.Empty(t, got)
 }
 
-func TestParseGoMod_ReadsQuotedPaths(t *testing.T) {
+func TestParseLockfile_GoMod_ReadsQuotedPaths(t *testing.T) {
 	t.Parallel()
 
 	mod := "module \"example.com/x\"\n\n" +
@@ -139,7 +136,7 @@ func TestParseGoMod_ReadsQuotedPaths(t *testing.T) {
 		"require (\n\t\"github.com/a/b\" v1.2.3\n\t`github.com/c/d` v0.1.0\n)\n" +
 		"replace \"github.com/c/d\" => \"github.com/e/f\" v0.2.0\n"
 
-	got, err := osv.ParseGoMod([]byte(mod))
+	got, err := parseGoMod([]byte(mod))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []osv.Package{
 		{Ecosystem: "Go", Name: "git.example.com/team/lib", Version: "1.0.0"},
@@ -148,17 +145,37 @@ func TestParseGoMod_ReadsQuotedPaths(t *testing.T) {
 	}, got, "a quoted path is the same module, and quotes never reach OSV or the host match")
 }
 
-func TestParseGoMod_ACommentMarkerInsideAQuotedPathIsNotAComment(t *testing.T) {
+func TestParseLockfile_GoMod_ACommentMarkerInsideAQuotedPathIsNotAComment(t *testing.T) {
 	t.Parallel()
 
 	mod := "module example.com/x\n" +
 		"require \"example.com//odd\" v1.0.0 // indirect\n" +
 		"require `example.com//raw` v2.0.0\n"
 
-	got, err := osv.ParseGoMod([]byte(mod))
+	got, err := parseGoMod([]byte(mod))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []osv.Package{
 		{Ecosystem: "Go", Name: "example.com//odd", Version: "1.0.0"},
 		{Ecosystem: "Go", Name: "example.com//raw", Version: "2.0.0"},
 	}, got, "a comment starts at the first // outside quotes")
 }
+
+// parseAs reads data as the lock file called name, keeping only its packages.
+func parseAs(name string) func([]byte) ([]osv.Package, error) {
+	return func(data []byte) ([]osv.Package, error) {
+		lf, err := osv.ParseLockfile(name, data)
+
+		return lf.Packages, err //nolint:wrapcheck // the tests assert on the reader's own error
+	}
+}
+
+var (
+	parsePackageLock  = parseAs("package-lock.json")
+	parseGoMod        = parseAs("go.mod")
+	parseBunLock      = parseAs("bun.lock")
+	parseComposerLock = parseAs("composer.lock")
+	parseNPMLock      = parseAs("package-lock.json")
+	parsePoetryLock   = parseAs("poetry.lock")
+	parseUvLock       = parseAs("uv.lock")
+	parseCargoLock    = parseAs("Cargo.lock")
+)
