@@ -456,6 +456,23 @@ func (s *Service) MilestonesChanged() {
 	}
 }
 
+// RereadStaleForgejoMilestones reads again each Forgejo repository whose
+// milestone list is older than ForgejoMilestoneViewMaxAge, for a visit to the
+// Milestones overview, and returns how many it read. Forgejo sends no webhook
+// for a milestone being closed, so a visit is when to look. A no-op if none is
+// running or milestones are off.
+func (s *Service) RereadStaleForgejoMilestones(ctx context.Context) int {
+	s.mu.Lock()
+	store := s.milestones
+	s.mu.Unlock()
+	agg := s.aggregator()
+	if agg == nil || store == nil {
+		return 0
+	}
+
+	return agg.RereadMilestonesOlderThan(ctx, store, ForgeForgejo, ForgejoMilestoneViewMaxAge)
+}
+
 // SetCIPollInterval turns on the CI-status poll fallback (#177) for
 // every Aggregator this Service builds from here on — a setter rather
 // than a NewService parameter, the same reason

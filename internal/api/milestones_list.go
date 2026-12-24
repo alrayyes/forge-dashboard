@@ -104,6 +104,12 @@ func resolveMilestonesFor(ctx context.Context, deps Deps, params milestoneListPa
 }
 
 func readMilestones(ctx context.Context, deps Deps, params milestoneListParams) (milestonesReply, error) {
+	// Forgejo sends no event for a milestone closed, edited or deleted, so a
+	// visit reads the lists that have gone a minute or two without one. The
+	// rest is served from the store.
+	if params.Forge != string(dashboard.ForgeGitHub) {
+		deps.Service.RereadStaleForgejoMilestones(ctx)
+	}
 	stored, err := deps.SettingsStore.Milestones(ctx)
 	if err != nil {
 		return milestonesReply{}, fmt.Errorf("milestones: %w", err)

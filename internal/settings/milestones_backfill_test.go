@@ -19,6 +19,8 @@ type countingMilestoneSource struct {
 	mu    sync.Mutex
 	reads map[string]int
 	fail  bool
+	// block, when set, holds every read until it is closed.
+	block chan struct{}
 }
 
 func newCountingMilestoneSource(forge dashboard.Forge) *countingMilestoneSource {
@@ -41,8 +43,14 @@ func (s *countingMilestoneSource) ReadsMilestones() bool { return true }
 
 func (s *countingMilestoneSource) ListMilestones(_ context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.reads[owner+"/"+name]++
+	block := s.block
+	s.mu.Unlock()
+	if block != nil {
+		<-block
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.fail {
 		return nil, assert.AnError
 	}

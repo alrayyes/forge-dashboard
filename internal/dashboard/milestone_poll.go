@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
@@ -14,6 +15,8 @@ const (
 	// milestoneFailureLimit is how many reads in a row may fail before a pass
 	// gives up on a forge: by then the forge itself is the likely cause.
 	milestoneFailureLimit = 3
+	// milestoneRereadLimit bounds one shared read, which no single visit owns.
+	milestoneRereadLimit = 30 * time.Second
 	// MilestoneStaleGap is the least time between two reads of one
 	// repository's milestones when events keep marking it stale, so a burst of
 	// issue activity costs one read.
@@ -23,6 +26,13 @@ const (
 	// milestone being created, edited, closed or deleted, so this bounds how
 	// long such a change goes unseen when no issue event marks the list stale.
 	ForgejoMilestoneRereadAfter = time.Hour
+	// ForgejoMilestoneViewMaxAge is how old a Forgejo repository's milestone
+	// list may be when the Milestones overview is asked for before it is read
+	// again then and there. It is the longest a milestone closed, edited or
+	// deleted on Forgejo can stay on the overview while someone looks at it.
+	ForgejoMilestoneViewMaxAge = 90 * time.Second
+	// milestoneRereadParallel is how many repositories one visit reads at once.
+	milestoneRereadParallel = 4
 )
 
 type milestoneRepo struct {
@@ -130,13 +140,140 @@ func (a *Aggregator) readMilestones(ctx context.Context, store MilestoneStore, f
 
 		return false
 	}
-	if err := store.SaveMilestoneRead(ctx, forge, repo, milestones, time.Now()); err != nil {
+	if err := store.SaveMilestoneRead(ctx, forge, repo, milestones, a.now()); err != nil {
 		slog.Warn("milestones backfill: could not save", "forge", forge, "error", err)
 
 		return false
 	}
 
 	return true
+}
+
+// RereadMilestonesOlderThan reads again each repository of forge whose
+// milestone list was read longer than maxAge ago, and returns how many it read.
+// A repository never read is the backfill's. It serves a visit to the
+// Milestones overview: a forge that sends no milestone webhook has no other way
+// to show a milestone closed with no issue event near it. Overlapping calls
+// share one read of a repository, and a forge whose budget is held is not asked.
+func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store MilestoneStore, forge Forge, maxAge time.Duration) int {
+	lister, ok := a.milestoneListerFor(forge)
+	if !ok {
+		return 0
+	}
+	entered, snap := time.Now(), a.Get()
+	due := a.milestoneReadsOlderThan(ctx, store, snap, forge, maxAge)
+	ctx = apistats.WithKind(ctx, apistats.KindDetails)
+	var (
+		mu   sync.Mutex
+		read int
+		wg   sync.WaitGroup
+	)
+	sem := make(chan struct{}, milestoneRereadParallel)
+	for _, repo := range due {
+		owner, name, ok := strings.Cut(repo, "/")
+		if !ok || ctx.Err() != nil {
+			continue
+		}
+		if _, held := a.holdFor(snap, forge, owner, name, apistats.KindDetails); held {
+			continue
+		}
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			if a.milestoneReread.do(string(forge)+"\x00"+repo, entered, func() bool {
+				// A shared read outlives the visit that began it, so one
+				// that leaves doesn't fail the others waiting on it.
+				shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), milestoneRereadLimit)
+				defer cancel()
+
+				return a.readMilestones(shared, store, forge, repo, lister, owner, name)
+			}) {
+				mu.Lock()
+				read++
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+
+	return read
+}
+
+// milestoneReadsOlderThan lists the repositories of forge in snap that were
+// read, and not within maxAge.
+func (a *Aggregator) milestoneReadsOlderThan(ctx context.Context, store MilestoneStore, snap Snapshot, forge Forge, maxAge time.Duration) []string {
+	reads, err := store.MilestoneReads(ctx)
+	if err != nil {
+		slog.Warn("milestones reread: could not list what was read", "error", err)
+
+		return nil
+	}
+	now := a.now()
+	var due []string
+	for _, r := range reads {
+		if r.Forge == forge && !r.ReadAt.IsZero() && now.Sub(r.ReadAt) >= maxAge &&
+			slices.ContainsFunc(snap.Repos, func(repo Repo) bool { return repo.Forge == forge && repo.FullName == r.Repo }) {
+			due = append(due, r.Repo)
+		}
+	}
+
+	return due
+}
+
+// sharedReads lets overlapping callers of one key share a single run.
+type sharedReads struct {
+	mu      sync.Mutex
+	running map[string]*sharedRead
+	// finished is when the last run of each key ended.
+	finished map[string]time.Time
+}
+
+type sharedRead struct {
+	done chan struct{}
+	ok   bool
+}
+
+// do runs fn unless a call with the same key is running, then waits for that
+// one, and returns what it returned. A caller that came in before the last run
+// of its key ended has that run's answer already, so it doesn't start another.
+func (g *sharedReads) do(key string, entered time.Time, fn func() bool) bool {
+	g.mu.Lock()
+	if end, ok := g.finished[key]; ok && !end.Before(entered) {
+		g.mu.Unlock()
+
+		return true
+	}
+	if r, running := g.running[key]; running {
+		g.mu.Unlock()
+		<-r.done
+
+		return r.ok
+	}
+	if g.running == nil {
+		g.running, g.finished = map[string]*sharedRead{}, map[string]time.Time{}
+	}
+	r := &sharedRead{done: make(chan struct{})}
+	g.running[key] = r
+	g.mu.Unlock()
+
+	defer func() {
+		g.mu.Lock()
+		delete(g.running, key)
+		g.finished[key] = time.Now()
+		g.mu.Unlock()
+		close(r.done)
+	}()
+	r.ok = fn()
+
+	return r.ok
+}
+
+// milestoneListerFor is the source that drives forge, when it can list
+// milestones.
+func (a *Aggregator) milestoneListerFor(forge Forge) (MilestoneLister, bool) {
+	lister, ok := a.sourceFor(forge).(MilestoneLister)
+
+	return lister, ok && lister.ReadsMilestones()
 }
 
 // RunMilestoneBackfill reads the milestones of each repository that is due:

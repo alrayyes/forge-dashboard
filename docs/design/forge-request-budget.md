@@ -877,6 +877,17 @@ records "Rate limited" and the reset time, and sends nothing until the reset
 (five minutes after the failure when the forge gave no reset). A forge that
 fails on its own side is left for a minute. The job doesn't loop on a limit.
 
+## The Milestones overview
+
+Asking for the milestones list reads from the store. The one exception is
+Forgejo, which sends no event for a milestone being closed, edited or deleted:
+each Forgejo repository whose list was read 90 seconds ago or longer is read
+again before the answer, one list request for each, at most four at once, in
+the details class and held back with the rest of that class. Overlapping
+requests share a read. An open page asks every minute, so a repository costs
+about one request every two minutes while someone watches the page, and none
+otherwise. GitHub is never read for it.
+
 ## A milestone's issues
 
 Opening a milestone's issue list reads one page for each repository, saved in

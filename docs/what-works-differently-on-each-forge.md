@@ -7,7 +7,9 @@ the dashboard. It isn't every difference between the two.
 
 Forgejo sends no event for these, so they show at the next scheduled read:
 
-- A milestone edit.
+- A milestone edit. The Milestones page reads a Forgejo repository again when
+  you open it and its list is over a minute and a half old, so a closed
+  milestone leaves the open list on that visit.
 - Review threads, repository changes and runs held for approval.
 - Advisories and branch rules.
 

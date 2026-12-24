@@ -17,6 +17,9 @@ import (
 // was last successfully assembled, even if a refresh is running right now
 // or every source just failed.
 type Aggregator struct {
+	// milestoneReread shares one read of a repository's milestones between
+	// overlapping visits to the Milestones overview.
+	milestoneReread sharedReads
 	// scheduled follows the merges forges hold.
 	scheduled *ScheduledMergeWatch
 	// work counts the goroutines this Aggregator runs, for Service.Stop.
