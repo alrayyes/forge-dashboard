@@ -16,6 +16,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
   import { GLYPH_STATE } from "#lib/ci-filter-glyph.js";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
   import { inRadioGroup } from "#lib/pill-radio.js";
 
@@ -25,11 +26,13 @@
   // and tone (#4221, #4246); without it the pill is plain. `pressed` is the
   // aria-pressed a toggle reads from, or the aria-checked of a radio in a
   // one-choice group (#8335). The count always follows the words (#8337), so a
-  // pill reads "Failing 3" to the eye and the ear.
+  // pill reads "Failing 3" to the eye and the ear. `forge` leads the words with
+  // that forge's mark, as decoration: the words name the pill (#8490).
   let {
     pressed,
     count,
     status,
+    forge,
     class: className = "",
     children,
     ...rest
@@ -37,6 +40,7 @@
     pressed: boolean;
     count?: number;
     status?: CiFilterStatus;
+    forge?: string;
     children: Snippet;
   } & Omit<HTMLButtonAttributes, "aria-pressed" | "role"> = $props();
 
@@ -54,7 +58,7 @@
 >
   {#if status}<CheckGlyphs
       state={GLYPH_STATE[status]}
-    />{/if}{@render children()}
+    />{/if}{#if forge}<ForgeMark {forge} alone />{/if}{@render children()}
   {#if count !== undefined}
     <span class="filter-pill-count">{count}</span>
   {/if}

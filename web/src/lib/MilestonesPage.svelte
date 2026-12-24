@@ -280,6 +280,7 @@
                 {@const n = counts.forge[id]}
                 {@const pressed = filters.forge === id}
                 <FilterPill
+                  forge={id}
                   {pressed}
                   onclick={() => pick({ forge: id })}
                   {...tally(n, pressed)}

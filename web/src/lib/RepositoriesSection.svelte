@@ -797,6 +797,7 @@
                 <FilterPill
                   pressed={filter.forge === forge}
                   data-forge={forge}
+                  {forge}
                   onclick={() => pickForge(forge)}
                 >
                   {forgeLabelOf(forge)}

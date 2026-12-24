@@ -7115,6 +7115,11 @@ footer a[aria-current="page"] {
   border-color: var(--warning);
   color: var(--warning);
 }
+/* A forge pill's mark stays in the text ink when pressed: GitHub allows its
+   mark in black, white and a few greys, not the accent (#8490). */
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"]) > .forge-mark {
+  color: var(--ink);
+}
 .filter-pill-count {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;

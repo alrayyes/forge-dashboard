@@ -1073,6 +1073,7 @@
         {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
           <FilterPill
             data-forge-pill={forge.id}
+            forge={forge.id}
             pressed={forgePick === forge.id}
             onclick={() => pickForge(forge.id)}
           >

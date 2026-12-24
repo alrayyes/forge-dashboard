@@ -6,6 +6,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Repositories filter box draws only what can change the list, and a toggle
@@ -83,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   document.documentElement.removeAttribute('data-theme');
   document.body.style.minHeight = '';
 });
@@ -524,3 +526,23 @@ for (const width of [390, 768, 1280]) {
     await expectUnmoved(menu, before);
   });
 }
+
+test("each forge pill carries its forge's mark", async () => {
+  registerForgeCapabilities([
+    { forge: 'alpha', capabilities: { brandMark: 'github' } },
+    { forge: 'beta', capabilities: { brandMark: 'forgejo' } },
+  ] as never);
+  await open(1280, four({ forge: 'beta' }));
+
+  await expect
+    .poll(() =>
+      [
+        ...document.querySelectorAll(
+          '[aria-labelledby="repositories-forge-label"] svg.forge-mark',
+        ),
+      ]
+        .map((m) => m.getAttribute('data-mark'))
+        .sort(),
+    )
+    .toEqual(['forgejo', 'github']);
+});

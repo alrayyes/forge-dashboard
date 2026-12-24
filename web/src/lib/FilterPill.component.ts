@@ -2,6 +2,7 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import FilterPill, { type CiFilterStatus } from './FilterPill.svelte';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // The pull request overview's CI filter draws the same glyphs, tones and
 // pressed look as the Main branches status filter, from this one pill, so one
@@ -105,6 +106,7 @@ beforeEach(() => page.viewport(1280, 800));
 afterEach(() => {
   for (const m of mounted) unmount(m);
   mounted = [];
+  resetForgeCapabilities();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
 });
@@ -322,3 +324,49 @@ test('a pill has no way to lead with its count', () => {
     ).not.toBe(true);
   }
 });
+
+// A forge's pill carries the forge's mark beside its name (#8490). The mark is
+// decoration: the name alone still names the pill.
+function drawForge(forge: string, label: string, pressed = false) {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { brandMark: 'github' } },
+    { forge: 'plain', capabilities: { brandMark: null } },
+  ] as never);
+  const target = document.createElement('div');
+  target.className = 'filter-bar';
+  document.body.append(target);
+  mounted.push(
+    mount(FilterPill, {
+      target,
+      props: { pressed, forge, count: 2, children: word(label) },
+    }),
+  );
+  return target.querySelector('button') as HTMLButtonElement;
+}
+
+test("a forge pill leads with the forge's mark and keeps its name", async () => {
+  const button = drawForge('github', 'GitHub');
+  const mark = button.firstElementChild;
+  expect(mark?.getAttribute('data-mark')).toBe('github');
+  expect(mark?.getAttribute('aria-hidden')).toBe('true');
+  await expect
+    .element(page.getByRole('button', { name: 'GitHub 2', exact: true }))
+    .toBeVisible();
+});
+
+test('a forge with no mark has a pill of words only', () => {
+  expect(drawForge('plain', 'Plain').querySelector('svg')).toBeNull();
+});
+
+// GitHub allows its mark in black, white and a few greys, never the accent.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a pressed forge pill keeps its mark in the text ink, in ${scheme}`, () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const button = drawForge('github', 'GitHub', true);
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--ink)';
+    document.body.append(probe);
+    const mark = button.querySelector('svg.forge-mark') as Element;
+    expect(getComputedStyle(mark).color).toBe(getComputedStyle(probe).color);
+  });
+}
