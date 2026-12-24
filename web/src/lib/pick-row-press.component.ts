@@ -203,3 +203,9 @@ for (const kind of kinds) {
     await expect.poll(() => input.checked, { timeout: 2000 }).toBe(true);
   });
 }
+
+// The tests above leave touch emulation on. The shared setup turns it off
+// before each test, or a later file would lose (hover: hover) (#8413).
+test('a test after a tap sees a pointer that can hover', () => {
+  expect(matchMedia('(hover: hover)').matches).toBe(true);
+});
