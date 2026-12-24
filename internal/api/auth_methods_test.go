@@ -40,7 +40,7 @@ func linkForge(t *testing.T, store *settingspkg.Store, forge string, id int64) {
 	t.Helper()
 
 	tok := &oauth2.Token{AccessToken: "a", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), forge, "https://"+forge+".example", id, tok))
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), forge, "https://"+forge+".example", id, "", tok))
 }
 
 func TestAuthMethods_FreshInstance_OffersRegistrationOnly(t *testing.T) {

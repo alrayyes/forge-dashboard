@@ -115,7 +115,7 @@ func TestDashboard_ALinkThatCannotAnswerNeverHoldsTheReadUp(t *testing.T) {
 			_ = putResp.Body.Close()
 			require.Equal(t, http.StatusOK, putResp.StatusCode)
 			// Linked after the save, so only board reads can ask GitHub from here.
-			require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", gh.URL, 1001,
+			require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", gh.URL, 1001, "",
 				&oauth2.Token{AccessToken: "a", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}))
 			if needsSignIn {
 				require.NoError(t, store.MarkOAuthNeedsSignIn(t.Context(), "github"))

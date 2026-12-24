@@ -74,7 +74,7 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 
 	// A row that can't be read or opened carries no id or opt-in worth keeping.
 	if blob, err := s.readOAuthBlob(ctx, tx, forge); err == nil && sameInstance(blob.Instance, instance) {
-		next.AccountID, next.SignIn = blob.AccountID, blob.SignIn
+		next.AccountID, next.AvatarURL, next.SignIn = blob.AccountID, blob.AvatarURL, blob.SignIn
 	}
 
 	if err := s.writeOAuthBlob(ctx, tx, forge, next); err != nil {
@@ -89,9 +89,10 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 }
 
 // SaveOAuthAccount stores the token pair of a new link together with the
-// immutable id of the account that granted it, replacing any earlier link.
-func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, token *oauth2.Token) error {
-	return s.writeOAuthBlob(ctx, s.db, forge, sealedToken{Instance: instance, AccountID: accountID, Token: token})
+// immutable id of the account that granted it and the address of its picture,
+// replacing any earlier link.
+func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, avatarURL string, token *oauth2.Token) error {
+	return s.writeOAuthBlob(ctx, s.db, forge, sealedToken{Instance: instance, AccountID: accountID, AvatarURL: avatarURL, Token: token})
 }
 
 func sameInstance(a, b string) bool {
@@ -171,11 +172,22 @@ func (s *Store) LinkedAccount(ctx context.Context, forge string) (instance strin
 	return blob.Instance, blob.AccountID, nil
 }
 
-// RecordOAuthAccountID adds the account id to a link that has none, keeping
-// its token pair. It does nothing when forge is not linked, is linked to
-// another instance, or already has an id, so a link that was replaced in the
-// meantime is never touched.
-func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string, id int64) error {
+// LinkedAvatar returns the address of the linked account's picture, "" while
+// none is recorded, or ErrNotFound when the forge was never linked.
+func (s *Store) LinkedAvatar(ctx context.Context, forge string) (string, error) {
+	blob, err := s.readOAuthBlob(ctx, s.db, forge)
+	if err != nil {
+		return "", err
+	}
+
+	return blob.AvatarURL, nil
+}
+
+// RecordOAuthAccount adds the account id and the picture's address to a link
+// that lacks them, keeping its token pair. It does nothing when forge is not
+// linked, is linked to another instance or to another account, so a link that
+// was replaced in the meantime is never touched.
+func (s *Store) RecordOAuthAccount(ctx context.Context, forge, instance string, id int64, avatarURL string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("settings: record oauth account: %w", err)
@@ -191,11 +203,18 @@ func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string
 		return err
 	}
 
-	if blob.AccountID != 0 || !sameInstance(blob.Instance, instance) {
+	if !sameInstance(blob.Instance, instance) || (blob.AccountID != 0 && blob.AccountID != id) {
+		return nil
+	}
+
+	if blob.AccountID == id && (blob.AvatarURL != "" || avatarURL == "") {
 		return nil
 	}
 
 	blob.AccountID = id
+	if blob.AvatarURL == "" {
+		blob.AvatarURL = avatarURL
+	}
 
 	if err := s.rewriteOAuthBlob(ctx, tx, forge, blob); err != nil {
 		return err
@@ -235,6 +254,8 @@ type sealedToken struct {
 	// AccountID is the forge's immutable id for the linked account, 0 for a
 	// link sealed before it was recorded.
 	AccountID int64 `json:"accountId,omitempty"`
+	// AvatarURL is where the linked account's picture is, "" until read.
+	AvatarURL string `json:"avatarUrl,omitempty"`
 	// SignIn is the owner's opt-in to sign in to the dashboard with this
 	// account. It sits in the sealed blob so a database edit can't switch it
 	// on, and a new link starts without it.

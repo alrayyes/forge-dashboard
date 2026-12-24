@@ -39,7 +39,7 @@ func (p *pairStore) OAuthToken(context.Context, string) (string, *oauth2.Token, 
 	return p.instance, p.token, nil
 }
 
-func (p *pairStore) SaveOAuthAccount(_ context.Context, _, instance string, _ int64, t *oauth2.Token) error {
+func (p *pairStore) SaveOAuthAccount(_ context.Context, _, instance string, _ int64, _ string, t *oauth2.Token) error {
 	if p.saveErr != nil {
 		return p.saveErr
 	}
@@ -57,7 +57,11 @@ func (p *pairStore) LinkedAccount(context.Context, string) (string, int64, error
 	return p.instance, 0, nil
 }
 
-func (p *pairStore) RecordOAuthAccountID(context.Context, string, string, int64) error { return nil }
+func (p *pairStore) RecordOAuthAccount(context.Context, string, string, int64, string) error {
+	return nil
+}
+
+func (p *pairStore) LinkedAvatar(context.Context, string) (string, error) { return "", nil }
 
 func (p *pairStore) MarkOAuthNeedsSignIn(context.Context, string) error { return nil }
 

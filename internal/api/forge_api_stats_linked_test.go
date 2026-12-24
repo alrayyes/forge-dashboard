@@ -40,7 +40,7 @@ func TestForgeAPIStats_ListsTheLinkedGitHubAccountsRequests(t *testing.T) {
 			oauth.GitHubURLs{Web: gh.URL, API: gh.URL})
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", gh.URL, 1001,
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", gh.URL, 1001, "",
 		&oauth2.Token{AccessToken: "a", RefreshToken: "r", Expiry: time.Now().Add(time.Hour)}))
 
 	// The login is read from GitHub once, in the background, then remembered.

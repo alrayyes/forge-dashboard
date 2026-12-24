@@ -15,6 +15,8 @@ type ForgejoLink struct {
 	Account string
 	// AccountID is the immutable id of the account on the instance.
 	AccountID int64
+	// AvatarURL is where the account's picture is.
+	AvatarURL string
 	// ClientID is the public client the pair was granted to. Empty forgets any
 	// stored one.
 	ClientID string
@@ -32,7 +34,7 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, sealedToken{Instance: link.Instance, AccountID: link.AccountID, Token: link.Token}); err != nil {
+	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, sealedToken{Instance: link.Instance, AccountID: link.AccountID, AvatarURL: link.AvatarURL, Token: link.Token}); err != nil {
 		return err
 	}
 
