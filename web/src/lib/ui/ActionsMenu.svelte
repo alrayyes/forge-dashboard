@@ -3,7 +3,7 @@
   // rarely used actions. Opens, moves and closes like the state pill's menu;
   // focus comes back to the button.
   import { tick } from "svelte";
-  import type { ActionsMenu } from "./actions-menu.js";
+  import type { ActionsMenu } from "./actions-menu-types.js";
 
   let { groups }: { groups: ActionsMenu } = $props();
 
