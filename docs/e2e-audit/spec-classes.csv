@@ -280,7 +280,7 @@ pull-request-dependabot-action.spec.ts,11.558,18,3,C,,9.6
 pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
 pull-request-merge-states.spec.ts,8.009,8,3,C,,5.0
 pull-request-merge.spec.ts,16.258,24,5,C,,12.9
-pull-request-number-filter.spec.ts,7.722,9,1,C,,6.9
+pull-request-number-filter.spec.ts,7.722,10,1,C,,6.9
 pull-request-renovate-rebase.spec.ts,5.003,9,1,C,,4.4
 pull-request-reopen.spec.ts,8.375,9,4,C,,4.7
 pull-request-rows-live.spec.ts,21.157,15,10,A,,7.1

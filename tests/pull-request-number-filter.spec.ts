@@ -38,7 +38,20 @@ const PULL_REQUESTS = [
   pr(2509, 'acme/app', 'Sync stalls'),
   pr(250, 'acme/docs', 'Typo in the guide'),
   pr(25, 'acme/app', 'Login flicker'),
-  pr(7, 'acme/app', 'Roadmap for 2024'),
+  {
+    ...pr(7, 'acme/app', 'Roadmap for 2024'),
+    refsIssues: [
+      {
+        repo: 'acme/app',
+        number: 881,
+        relation: 'refs',
+        state: 'open',
+        tracked: true,
+        url: 'https://example.com/acme/app/issues/881',
+        pageUrl: '/issues.html?issue=github/acme/app/881',
+      },
+    ],
+  },
   pr(2024, 'acme/docs', 'Year rollover'),
   pr(3101, 'acme/app', 'Bump left-pad from 1.0.0 to 1.0.1', 'dependency'),
   pr(3102, 'acme/app', 'Bump right-pad from 1.0.0 to 1.0.1', 'dependency'),
@@ -106,6 +119,16 @@ test.describe('filter the Pull requests page by number (2514)', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
+  // Matching closes, refs and mentions is unit tested. Only the browser shows
+  // the linked issues of the served rows reaching the box.
+  test('the number of a linked issue finds the pull request', async ({
+    page,
+  }) => {
+    await box(page).fill('#881');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toContainText('Roadmap for 2024');
+  });
+
   test('a text term still filters by title', async ({ page }) => {
     await box(page).fill('guide');
     await expect(rows(page)).toHaveCount(1);
@@ -124,7 +147,10 @@ test.describe('filter the Pull requests page by number (2514)', () => {
   test('the box says it takes numbers, and has no axe violations', async ({
     page,
   }) => {
-    await expect(box(page)).toHaveAttribute('placeholder', 'Title or #number');
+    await expect(box(page)).toHaveAttribute(
+      'placeholder',
+      'Title, #PR or #issue',
+    );
     await box(page).fill('#2509');
     await expect(rows(page)).toHaveCount(1);
     const results = await new AxeBuilder({ page })
