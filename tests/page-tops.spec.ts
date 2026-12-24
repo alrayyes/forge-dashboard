@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // Each number appears once (#1325): the nav icons carry the totals and the
 // failed counts (#1315), so the pages start with the list instead of a row of
 // tiles that repeat them. What the tiles alone showed moves: the filtered
-// count is one line, and the repo count lives on Insights.
+// count is one line. The repo count Insights showed went with its tabs (#8502).
 // https://github.com/alrayyes/forge-dashboard/issues/1325
 
 function makePR(number: number, overrides: Record<string, unknown> = {}) {
@@ -236,28 +236,6 @@ test.describe('the Branches page drops its summary line (#1325)', () => {
     await expect(
       page.getByRole('radio', { name: /^Failing 1$/ }),
     ).toBeVisible();
-  });
-});
-
-test.describe('the repo count lives on Insights (#1325)', () => {
-  test('Insights says how many repositories are tracked, across forges', async ({
-    page,
-  }) => {
-    await serve(page, [makePR(1)], [], { github: 4, forgejo: 2 });
-    await page.goto('/insights.html');
-
-    await expect(page.locator('#insights-tracked')).toHaveText(
-      '6 repositories tracked',
-    );
-  });
-
-  test('one repository is singular', async ({ page }) => {
-    await serve(page, [makePR(1)], [], { github: 1 });
-    await page.goto('/insights.html');
-
-    await expect(page.locator('#insights-tracked')).toHaveText(
-      '1 repository tracked',
-    );
   });
 });
 

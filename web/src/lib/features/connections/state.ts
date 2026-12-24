@@ -92,29 +92,33 @@ export type SavedConnection = Pick<
 
 // Whether disconnecting this forge would remove anything.
 export function hasSaved(forge: Forge, s: SavedConnection): boolean {
-  if (forge === 'github')
-    return Boolean(s.githubOAuthConnected || s.githubAppInstalled);
-  // The address and Client ID stay after a disconnect, so they alone are
-  // nothing to remove.
-  return s.forgejoOAuthConnected;
+  // Disconnecting unlinks the account. GitHub's App installations, and
+  // Forgejo's address and Client ID, stay.
+  return forge === 'github' ? s.githubOAuthConnected : s.forgejoOAuthConnected;
 }
 
-const LAST_FORGE =
-  'If this leaves the board with nothing to read, the setup page opens.';
+// What the confirmation names besides what is saved.
+export type Confirming = SavedConnection &
+  Partial<
+    Pick<Settings, 'githubLogin' | 'githubSignInEnabled' | 'forgejoLogin'>
+  >;
 
 // The paragraphs a person reads before confirming a disconnect.
-export function disconnectConfirmation(
-  forge: Forge,
-  s: SavedConnection,
-): string[] {
-  const account = s.githubOAuthConnected ? 'the linked account, ' : '';
-  if (forge === 'github')
+export function disconnectConfirmation(forge: Forge, s: Confirming): string[] {
+  if (forge === 'github') {
+    const who = s.githubLogin || 'your GitHub account';
+    const signIn = s.githubSignInEnabled
+      ? ", and you can't sign in with GitHub"
+      : '';
     return [
-      `This removes from Forge Board: ${account}the saved installation. The App stays installed on GitHub. ${LAST_FORGE}`,
+      `This unlinks ${who} from Forge Board. The GitHub App and its installations stay, so the board keeps reading your repositories.`,
+      `Until you link an account again, the board can't post Rebase and Recreate on Dependabot pull requests${signIn}.`,
     ];
+  }
+  const who = s.forgejoLogin || 'your Forgejo account';
   const host = s.forgejoUrl ? hostOf(s.forgejoUrl) : 'your Forgejo';
   return [
-    `This removes from Forge Board: the linked account. The instance address and the Client ID stay, ready to connect again. Webhooks on ${host} stay. ${LAST_FORGE}`,
+    `This unlinks ${who}, and the board stops reading your Forgejo repositories. The instance address and the Client ID stay, ready to link again. Webhooks on ${host} stay.`,
     `Forge Board cannot revoke access on ${host}. The grant stays there until you remove it under Settings, Applications.`,
   ];
 }

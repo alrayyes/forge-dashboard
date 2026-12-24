@@ -25,7 +25,6 @@ export type RowChipsPage = {
   statusAreaId: ChipsPage['statusAreaId'];
   openPipelineDialog: ChipsPage['openPipelineDialog'];
   proactiveActionLockReason: ChipsPage['proactiveActionLockReason'];
-  rowUpdateBranchOffer: ChipsPage['rowUpdateBranchOffer'];
   updateRequested: ChipsPage['updateRequested'];
   fixRequested: ChipsPage['fixRequested'];
   queuedLive: ChipsPage['queuedLive'];
@@ -51,10 +50,6 @@ export function wireRowChips(page: RowChipsPage) {
     openPipelineDialog: (item) => page.openPipelineDialog(item),
     proactiveActionLockReason: (item) => page.proactiveActionLockReason(item),
     isSettled: (item) => page.isSettled(item),
-    rowUpdateBranchOffer: (item) => page.rowUpdateBranchOffer(item),
-    // A Merge confirming or running holds its place, with no Update beside it.
-    mergeBusy: (item) =>
-      ['confirming', 'merging'].includes(page.mergePhase(item) ?? ''),
     updateRequested: (item) => page.updateRequested(item),
     fixRequested: (item) => page.fixRequested(item),
     queuedLive: (queued) => page.queuedLive(queued),

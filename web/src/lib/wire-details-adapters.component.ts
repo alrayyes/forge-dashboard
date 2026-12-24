@@ -18,7 +18,7 @@ function build(over: Record<string, unknown> = {}) {
   const makeLate = (over: Record<string, unknown> = {}) => ({
     mergeOffer: note('mergeOffer', { id: 'offer' }),
     mergeActionCell: note('mergeActionCell', 'settled'),
-    updateBranchActionCell: note('updateBranch', 'ub'),
+    rowUpdateBranchOffer: note('updateOffer', 'uo'),
     statusFix: { dependabotCell: note('dependabotCell', 'dep') },
     dependabotActionButton: note('dependabotActionButton', 'rec'),
     renovateRebaseActionCell: note('renovateRebase', 'rr'),
@@ -44,6 +44,7 @@ function build(over: Record<string, unknown> = {}) {
     isSettled: note('isSettled', true),
     footerButtons: {
       merge: note('merge', 'mergeButton'),
+      updateBranch: note('updateButton', 'ub'),
       settle: note('settle', 'settled'),
     },
     feedback: { announce: note('announce'), tag: 'fb' },
@@ -59,10 +60,10 @@ function build(over: Record<string, unknown> = {}) {
       refreshNow: note('refreshNow'),
     },
     mergeState: { 'github/a/b#3': { phase: 'x' } },
+    mergeBusy: () => false,
     ciPillProps: note('ciPill'),
     mergeFacts: note('mergeFacts'),
     attributeChips: note('attributeChips'),
-    claimedChip: note('claimedChip'),
     statusModel: note('statusModel'),
     claimed: note('claimed', 'cl'),
     armedChipOf: note('armedChipOf', 'ac'),
@@ -107,11 +108,23 @@ test('the merge cell is null without an offer and the footer button with one', (
   expect(none.now.footerButtons.merge).not.toHaveBeenCalled();
 });
 
+test('the footer draws no Update branch without an offer or while Merge is busy', () => {
+  const none = build({ rowUpdateBranchOffer: vi.fn(() => null) });
+  expect(none.page.boardDialog.footer.updateBranch(item as never)).toBeNull();
+  const busy = build();
+  busy.now.mergeBusy = () => true;
+  expect(busy.page.boardDialog.footer.updateBranch(item as never)).toBeNull();
+  expect(busy.now.footerButtons.updateBranch).not.toHaveBeenCalled();
+});
+
 test('a footer cell reads the page function made after the dialog', () => {
   const t = build();
-  const later = vi.fn(() => 'new');
-  t.swap({ ...t.late, updateBranchActionCell: later } as never);
-  expect(t.page.footerCells.updateBranch(item as never)).toBe('new');
+  const later = vi.fn(() => ({ id: 'later' }));
+  t.swap({ ...t.late, rowUpdateBranchOffer: later } as never);
+  expect(t.page.boardDialog.footer.updateBranch(item as never)).toBe('ub');
+  expect(t.now.footerButtons.updateBranch).toHaveBeenCalledWith({
+    id: 'later',
+  });
   expect(t.page.footerCells.dependabotRebase(item as never)).toBe('dep');
   expect(t.page.footerCells.hasAction(item as never, 'merge' as never)).toBe(
     false,
@@ -207,9 +220,9 @@ const reads: [string, (t: T) => unknown, (late: Late) => unknown][] = [
     (l) => l.mergeOffer,
   ],
   [
-    'footerCells.updateBranch',
-    (t) => t.page.footerCells.updateBranch(item as never),
-    (l) => l.updateBranchActionCell,
+    'footer.updateBranch',
+    (t) => t.page.boardDialog.footer.updateBranch(item as never),
+    (l) => l.rowUpdateBranchOffer,
   ],
   [
     'footerCells.dependabotRebase',

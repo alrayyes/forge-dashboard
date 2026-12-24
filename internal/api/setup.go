@@ -215,7 +215,15 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		return gh, fmt.Errorf("read github link: %w", err)
 	}
 
+	// The installations are a connection of their own, listed with no account
+	// linked too.
 	if !authorized || !gh.Configured {
+		stored, err := deps.SettingsStore.Installations(ctx)
+		if err != nil {
+			return gh, fmt.Errorf("read installations: %w", err)
+		}
+		gh.Installations = savedSetupInstallations(stored)
+
 		return gh, nil
 	}
 

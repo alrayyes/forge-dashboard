@@ -112,7 +112,7 @@ test.describe('mono face and tabular figures (#1754)', () => {
         ),
       }),
     );
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
     const cells = page.locator('td.num');
     await expect(cells.first()).toBeVisible();
     const count = await cells.count();

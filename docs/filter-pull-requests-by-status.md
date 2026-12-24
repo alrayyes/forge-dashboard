@@ -21,9 +21,8 @@ isn't picked. The Forge group goes only when one forge is configured.
 - **Cancelled:** the only non-passing runs were cancelled. A pull request doesn't
   read Passing while its row counts a cancelled job.
 - **No checks:** no CI is configured.
-- **Out of date:** on Pull requests and Bots, the base branch has moved on. A row
-  with a live **Update branch** button or a confirmed conflict leaves the badge
-  out, and an empty pull request is left out.
+- **Out of date:** on Pull requests and Bots, the base branch has moved on. Rows
+  carry no label for it. An empty pull request is left out.
 
 The Insights CI chart draws the same pills, so its bars add up to the number of
 open pull requests.

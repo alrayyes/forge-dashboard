@@ -9,12 +9,15 @@
     forge,
     enabled = false,
     blocked = false,
+    onsaved,
   }: {
     forge: Forge;
     // What the server holds.
     enabled?: boolean;
     // The page is writing: a Save, or a disconnect.
     blocked?: boolean;
+    // What the server holds after a change.
+    onsaved?: (enabled: boolean) => void;
   } = $props();
 
   const name = $derived(FORGE_NAMES[forge]);
@@ -39,9 +42,11 @@
     busy = false;
     if (result.kind === "saved") {
       saved = "Saved.";
+      onsaved?.(wanted);
       return;
     }
     checked = result.enabled ?? before;
+    onsaved?.(checked);
     error = result.message;
   }
 </script>

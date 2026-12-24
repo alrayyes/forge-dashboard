@@ -139,7 +139,6 @@ test.describe('pull request update-branch button', () => {
       dialog.getByRole('button', { name: 'Update branch' }),
     ).toHaveCount(0);
     await expect(footer.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-    await expect(dialog.locator('.behind-widget')).toHaveCount(0);
     await expect(dialog.locator('.details-conflict')).toBeVisible();
     await expect(dialog).toContainText('Resolve it on');
     await expect(dialog).toContainText('tap Open on');

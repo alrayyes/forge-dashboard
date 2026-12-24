@@ -112,10 +112,10 @@ for (const width of [1190, 1024, 820, 768] as const) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, ROWS.map(served));
     const found = (await primaries(page)).filter((p) => p !== null);
-    // Update branch left the bar for the Behind chip (#7280): the two behind
-    // rows draw it there, and Merge stands alone in the bar on every row.
+    // The two behind rows draw Update branch in the bar, left of the main
+    // button (#8472).
     await expect(
-      page.locator('#pr-rows > .row .behind-widget').getByRole('button', {
+      page.locator('#pr-rows > .row .row-action-bar').getByRole('button', {
         name: 'Update branch',
         exact: true,
       }),

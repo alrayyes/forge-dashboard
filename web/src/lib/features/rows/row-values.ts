@@ -321,6 +321,13 @@ export function updateBranchBesidePrimary(
   return updateBranchUsable(pr, mergeBusy);
 }
 
+// A row has at most two controls (#5886), so Update branch takes a place on it
+// only while the others leave one free (#8472). The pop-up's footer offers it
+// either way.
+export function updateBranchFits(others: readonly unknown[]): boolean {
+  return others.filter(Boolean).length < 2;
+}
+
 // A merged or closed row is settled: it keeps its badge and offers nothing.
 function mergePhaseIsSettled(phase: string | undefined): boolean {
   return phase === 'merged' || phase === 'closed';

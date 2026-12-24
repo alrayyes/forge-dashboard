@@ -81,16 +81,14 @@
   const rows = () => document.querySelectorAll(".mile-row");
 </script>
 
-<!-- Open milestones by due date: the overdue one first with its amber edge, the finished one saying nothing is left. -->
+<!-- Open milestones by due date: the overdue one first with its amber edge, the finished one saying all are closed. -->
 <Story
   name="Open, by due date"
   beforeEach={() => mockFetch(answer(MILESTONES))}
   play={async () => {
     await waitFor(() => expect(rows().length).toBe(3));
     await expect(rows()[0].getAttribute("data-edge")).toBe("overdue");
-    await expect(rows()[2].textContent).toContain(
-      "All done: nothing left open",
-    );
+    await expect(rows()[2].textContent).toContain("All 5 closed");
   }}
 />
 

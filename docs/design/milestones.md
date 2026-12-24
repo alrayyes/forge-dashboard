@@ -30,10 +30,14 @@ list stay as they were for the forges that answered.
 ## What the page decides
 
 - **Overdue** is an open milestone whose due date is before today. **Done** is
-  an open milestone with no open issue left. **Next 14 days** is today through
+  a milestone with issues and none of them open. **Next 14 days** is today through
   14 days on, inclusive. A closed milestone is never overdue.
-- The left edge is one of four, first match wins: done, closed, overdue, open.
-  Amber, green, grey and teal. The words carry the same meaning.
+- The left edge is one of five, first match wins: no issues (grey), done
+  (green), closed (grey), overdue (amber) and open (teal). The words carry the
+  same meaning.
+- A row leads with the name as a button that opens the dialog, described by the
+  progress text. Progress has a 220px column of its own. At 760px and narrower
+  it sits under the text. Its bar is decoration: the text carries the numbers.
 - The default view is Open, any due date, any forge, by due date: dated
   milestones soonest first, then the undated. A page holds 25.
 - Each filter button counts what it would leave with the other filters kept.

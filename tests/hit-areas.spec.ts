@@ -1002,9 +1002,12 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
     await sweepAll(page, '/ (branches)', problems, {
       sizes: [PHONE, NARROW, TABLET, DESKTOP],
     });
-    await page.goto('/insights.html');
-    await page.waitForLoadState('networkidle');
-    await sweepAll(page, '/insights.html', problems);
+    for (const tab of ['issues', 'pull-requests', 'api-limits']) {
+      const path = `/insights.html#${tab}`;
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      await sweepAll(page, path, problems);
+    }
     expectNone(problems);
   });
 

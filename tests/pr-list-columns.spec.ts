@@ -317,20 +317,30 @@ const BOT_ROWS = [
 // width are in web/src/lib/features/rows/list-columns.component.ts. Here the
 // whole page draws them once per list, so the page's own width, fonts and fit
 // are in the measure.
+// The flags slot is drawn only for a row with something to say in it, and a
+// column takes two rows to compare. A behind row draws nothing there (#8472).
+const conflicting = (number: number, over: Record<string, unknown> = {}) =>
+  pr(number, `Conflicting ${number}`, {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    ...over,
+  });
+const BOT = { author: 'dependabot[bot]', kind: 'dependency' };
+
 const JOURNEYS = [
   {
     list: 'pull requests',
     scheme: 'light',
     width: 1280,
     path: '/pull-requests.html',
-    prs: ROWS,
+    prs: [...ROWS, conflicting(40)] as unknown[],
   },
   {
     list: 'bots',
     scheme: 'dark',
     width: 1920,
     path: '/bots.html',
-    prs: BOT_ROWS,
+    prs: [...BOT_ROWS, conflicting(41, BOT), conflicting(42, BOT)] as unknown[],
   },
 ] as const;
 
@@ -521,25 +531,23 @@ for (const width of [1280]) {
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
-// At 820px a behind row with Update branch and Merge is a line taller: the
-// Behind chip takes the room the two buttons shared.
 // Up to 1024px a row is 28px taller again: the repository sits on a line of
 // its own above the title (#6210).
 // On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
 // the Resolve link (#5886), which sits in the card's action tier like every
 // other row's button (4px margin, 10px padding, 1px divider, 44px target).
-// On a phone the row with Update branch beside Merge is 50px taller: Update
-// sits in the Behind chip now (#7280), which takes a line of its own where the
-// two buttons shared one in the action tier.
+// Above 760px the row with Update branch beside Merge is 4px taller: its
+// buttons start below the check counts, so a tap on those opens the pipeline
+// (#8472).
 // The long check pill's row is 5px taller where the comment pill sits on a
 // line of its own: the pill is 28px drawn, not 23 (#5892).
 // On a phone the comment pill is under the title (#8473), so a row with nothing
 // else there (the 4th) is a 30px line taller, and one whose labels leave it no
 // room (the 6th) is 6px taller.
 const HEIGHTS = {
-  1190: [85, 83, 85, 85, 85, 85, 85, 127, 62, 84],
-  1024: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
-  861: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
+  1190: [85, 83, 85, 85, 85, 85, 89, 127, 62, 84],
+  1024: [113, 111, 113, 113, 113, 113, 117, 155, 77, 112],
+  861: [113, 111, 113, 113, 113, 113, 117, 155, 77, 112],
   820: [113, 111, 113, 114, 113, 113, 149, 172.5, 77, 112],
   390: [233, 218, 233, 263, 233, 263, 233, 280, 168, 299],
 };
@@ -552,12 +560,7 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
     await expect
       .poll(async () =>
         (await measure(page)).flatMap((r, i) =>
-          r.height >
-          before[i] +
-            1 +
-            (Number(width) === 390 && /Update branch beside Merge/.test(r.title)
-              ? 50
-              : 0)
+          r.height > before[i] + 1
             ? [`${r.title}: ${r.height} was ${before[i]}`]
             : [],
         ),

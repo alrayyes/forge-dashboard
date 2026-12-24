@@ -66,15 +66,17 @@ The pages:
   green to the share of closed issues, with the count beside it.
 - **Milestones**. Every milestone of your tracked repositories in one list, with
   its progress and due date. Open ones by due date, an amber edge on the
-  overdue and a green one on those with nothing left open. Filter by state, due
+  overdue and a green one on those with everything closed. Filter by state, due
   date, forge and search.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
-- **Insights**. Charts of CI state, the busiest repos, how long issues take to
-  close, the open backlog with what opened and closed each day, and API rate
-  limits. All but the rate limits
+- **Insights**. Three tabs. **Issues** charts the open backlog with what opened
+  and closed each day, how long issues take to close, their age and the busiest
+  repos. **Pull requests** charts their age, CI state and busiest repos. The
+  **API limits** tab shows each forge's rate limits. A link such as
+  `/insights.html#pull-requests` opens a tab. All charts but the rate limits
   grow their bars and count their numbers up, unless your device asks for
   reduced motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs

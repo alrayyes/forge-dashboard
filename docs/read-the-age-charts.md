@@ -1,7 +1,7 @@
 # Read the age charts
 
-Insights has a **Pull request age** and an **Issue age** chart. Each row counts
-the open items that have waited that long.
+The **Pull requests** tab has a **Pull request age** chart and the **Issues**
+tab an **Issue age** chart. Rows count the open items that have waited that long.
 
 Point at a row, or tap it, to see its share of the total, such as "9 of 39 ·
 23%". The other bars fade while you do. Tap elsewhere to clear it.
@@ -18,10 +18,10 @@ The **Time to close** and **CI status** charts work the same way, **Share**
 column included. On Time to close the label is the running total, such as "81%
 within 3 days".
 
-The **API rate limits** list is one chart too, with a row for each budget a
-forge reports. Its label says how much of the budget is left, such as "84%
-left". A screen reader hears the forge, the count, and that share when it reads
-the row.
+The **API limits** tab's list is one chart too, with a row for each budget a
+forge reports. Its label says how much of the budget is
+left, such as "84% left". A screen reader hears the forge, the count, and that
+share when it reads the row.
 
 The **Backlog** card has no hover label. It draws how many issues were open at
 the end of each day as a line, with the issues that opened each day as bars

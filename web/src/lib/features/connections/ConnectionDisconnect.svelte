@@ -9,7 +9,7 @@
     FORGE_NAMES,
     type Forge,
     hasSaved,
-    type SavedConnection,
+    type Confirming,
   } from "./state.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
@@ -31,7 +31,7 @@
     ondisconnected,
   }: {
     forge: Forge;
-    settings: SavedConnection;
+    settings: Confirming;
     connected: boolean;
     children?: Snippet;
     // Why the last disconnect did not happen.

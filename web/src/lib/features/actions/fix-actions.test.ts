@@ -43,6 +43,7 @@ function setup() {
     focusWaitChip: () => {},
     refusal: () => {},
     conflictReason: () => undefined,
+    heldForReset: () => false,
     earlierWhyId: () => '',
     statusAreaId: () => '',
     scope: () => '',

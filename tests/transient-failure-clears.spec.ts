@@ -91,7 +91,7 @@ async function failMerge(page: Page) {
 }
 
 async function failUpdateBranch(page: Page) {
-  // Update branch sits beside the Behind chip on the row (#7280).
+  // Update branch is one of the row’s own buttons (#8472).
   await row(page).getByRole('button', { name: 'Update branch' }).click();
   await expect(line(page)).toContainText('Failed');
   await releasePointer(page);
@@ -268,7 +268,7 @@ test.describe('a network failure line clears itself (#1206)', () => {
     // called a failure, so the words come after that answer.
     const reread = page.waitForResponse('**/api/v1/dashboard/refresh');
     await dialog
-      .locator('.behind-widget')
+      .locator('.details-footer')
       .getByRole('button', { name: 'Update branch' })
       .click();
     await reread;

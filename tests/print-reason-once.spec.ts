@@ -227,13 +227,13 @@ for (const scheme of ['light', 'dark'] as const) {
             exact: true,
           }),
         ).toHaveAccessibleDescription(/No merge or update has been refused/);
-        // The Update beside the pill is described by the same printed words.
+        // The pop-up's Update is described by the same printed words.
         await expect(
           dialog.getByRole('button', { name: 'Update branch', exact: true }),
         ).toHaveAccessibleDescription(/No merge or update has been refused/);
         await expect(
           actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
-        ).toHaveCount(0);
+        ).toHaveCount(1);
         expect((await axe(page)).violations).toEqual([]);
       });
     });

@@ -209,17 +209,35 @@ describe('paging', () => {
 });
 
 describe('what a row says', () => {
-  test('a milestone with nothing left open is done', () => {
+  test('with everything closed, one count says so', () => {
     expect(progressNote(ms({ openCount: 0, closedCount: 7 }))).toEqual({
       done: true,
-      text: 'All done: nothing left open',
+      closed: 'All 7 closed',
+      open: '',
+      percent: 100,
     });
   });
-  test('otherwise how many are closed and open', () => {
-    expect(progressNote(ms({ openCount: 3, closedCount: 4 }))).toEqual({
+  test('otherwise how many are closed, how many open, and the share', () => {
+    expect(progressNote(ms({ openCount: 3, closedCount: 9 }))).toEqual({
       done: false,
-      text: '4 of 7 issues closed · 3 open',
+      closed: '9 of 12 closed',
+      open: '3 open',
+      percent: 75,
     });
+  });
+  test('a milestone with no issues says so, over an empty bar', () => {
+    expect(progressNote(ms({ openCount: 0, closedCount: 0 }))).toEqual({
+      done: false,
+      closed: 'No issues yet',
+      open: '',
+      percent: 0,
+    });
+  });
+  test('the left edge of a milestone with no issues is its own, not done', () => {
+    const none = { openCount: 0, closedCount: 0 };
+    expect(edgeOf(ms(none), TODAY)).toBe('empty');
+    expect(edgeOf(ms({ ...none, dueOn: '2026-12-15' }), TODAY)).toBe('empty');
+    expect(edgeOf(ms({ ...none, state: 'closed' }), TODAY)).toBe('empty');
   });
   test('the left edge: amber when overdue, green when done, else teal', () => {
     expect(edgeOf(ms({ dueOn: '2026-12-15' }), TODAY)).toBe('overdue');

@@ -193,7 +193,7 @@ test.describe('a forge named like an inherited key (#4179)', () => {
   // https://github.com/alrayyes/forge-dashboard/issues/4193
   test('Insights names the id in the rate limit list', async ({ page }) => {
     await mockDashboard(page, {});
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#api-limits');
 
     const names = page.locator('#rate-limit-list .rate-limit-forge-name');
     await expect(names).toHaveText(['constructor', '__proto__']);

@@ -5,7 +5,13 @@
 // holds on to what a mount drew until it is unmounted.
 
 import { mount, unmount } from 'svelte';
-import type { CloseOffer, DependabotOffer, MergeOffer } from '#lib/offers.js';
+import type {
+  CloseOffer,
+  DependabotOffer,
+  MergeOffer,
+  UpdateBranchOffer,
+} from '#lib/offers.js';
+import UpdateBranchButton from '#lib/ui/UpdateBranchButton.svelte';
 import CloseButton from './CloseButton.svelte';
 import DependabotButton from './DependabotButton.svelte';
 import MergeButton from './MergeButton.svelte';
@@ -66,6 +72,17 @@ export function createFooterButtons() {
       return draw((host) =>
         mount(QueueButton, { target: host, props: { offer } }),
       ) as HTMLButtonElement;
+    },
+    /** The row's Update branch for `offer`, as the one element it draws. A
+     * locked one keeps its reason behind its info button, and the reason's id
+     * is the same at every build. */
+    updateBranch(offer: UpdateBranchOffer): HTMLElement {
+      return draw((host) =>
+        mount(UpdateBranchButton, {
+          target: host,
+          props: { offer, reasonId: 'details-update-branch-reason' },
+        }),
+      );
     },
     /** The row's Dependabot command for `offer`, as the one element it
      * draws: the button, or the group a locked one or the confirm step is. */

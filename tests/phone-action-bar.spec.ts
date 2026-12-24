@@ -105,11 +105,7 @@ const measure = (page: Page) =>
     ]
       .map((b) => ({
         el: b,
-        // The Behind chip's button reads "↻ Update" and is named Update branch.
-        label:
-          b.getAttribute('aria-label') === 'Update branch'
-            ? 'Update branch'
-            : b.textContent?.trim(),
+        label: b.textContent?.trim(),
       }))
       .filter(({ label }) => /^(Merge|Update branch)/.test(label ?? ''))
       .map(({ el: b, label }) => {
@@ -148,12 +144,10 @@ for (const [name, extra] of Object.entries(shapes)) {
         expect(b.h, msg).toBeGreaterThanOrEqual(TAP);
         expect(b.inside, msg).toBe(true);
       }
-      // Update branch is drawn in the Behind chip, never in the bar (#7280).
+      // Update branch is a bar button, on Merge's line (#8472).
       const inBar = m.buttons.filter((b) => b.inBar);
-      expect(
-        m.buttons.filter((b) => b.label === 'Update branch' && b.inBar),
-        msg,
-      ).toHaveLength(0);
+      expect(inBar, msg).toHaveLength(m.buttons.length);
+      expect(new Set(inBar.map((b) => b.y)).size, msg).toBe(1);
       const merge = m.buttons.find((b) => b.label === 'Merge');
       // A lone action is as wide as its label, in the right-hand slot, not
       // a slab across the card (#5886, which replaced #4502).
@@ -254,9 +248,8 @@ for (const width of [320, 390]) {
     expect(wrap?.width, msg).toBeGreaterThanOrEqual((bar?.width ?? 0) - 1);
     const update = m.buttons.find((b) => b.label === 'Update branch');
     const merge = m.buttons.find((b) => b.label === 'Merge');
-    // Update branch is in the Behind chip above, whole inside the card.
     expect(update?.inside, msg).toBe(true);
-    expect(update?.inBar, msg).toBe(false);
+    expect(update?.inBar, msg).toBe(true);
     expect(merge?.inBar, msg).toBe(true);
     expect(m.overflow, msg).toBe(false);
   });

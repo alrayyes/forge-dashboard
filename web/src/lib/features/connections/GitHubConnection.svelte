@@ -116,6 +116,10 @@
     window.location.href = link.href;
   }
 
+  // Follows the server until the box is changed, so the disconnect
+  // confirmation says what is on now.
+  let signInOn = $derived(settings.githubSignInEnabled);
+
   let disconnecting = $state(false);
   function busyDisconnecting(busy: boolean) {
     disconnecting = busy;
@@ -213,6 +217,7 @@
     forge="github"
     enabled={settings.githubSignInEnabled}
     blocked={blocked || disconnecting}
+    onsaved={(enabled) => (signInOn = enabled)}
   />
 {/if}
 
@@ -367,7 +372,7 @@
 
 <ConnectionDisconnect
   forge="github"
-  {settings}
+  settings={{ ...settings, githubSignInEnabled: signInOn }}
   connected={status.connected}
   bind:error={disconnectError}
   {blocked}

@@ -116,7 +116,7 @@ test('a live Merge stands last, in the right-hand slot, after what sits beside i
   ]);
 });
 
-test("a locked Merge keeps its place ahead of Update branch, the row's solid", () => {
+test('a locked Merge keeps its place ahead of an outlined Update branch', () => {
   const { draw, find } = setup();
 
   draw(
@@ -127,7 +127,7 @@ test("a locked Merge keeps its place ahead of Update branch, the row's solid", (
   );
 
   expect(classes(find('.row-action-bar')).at(-1)).toBe(
-    'row-action row-action-update',
+    'row-action row-action-update row-action-outlined',
   );
 });
 

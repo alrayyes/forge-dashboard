@@ -62,6 +62,7 @@ export type PullActionsPage = {
   conflictReasonId: Chips['conflictReasonId'];
   conflictReasonOf: Chips['conflictReasonOf'];
   isSettled: (item: PullRequestItem) => boolean;
+  heldForReset: FixPage['heldForReset'];
   keepFocusAcross: (draw: () => void) => void;
   boardState: ReturnType<typeof createBoardState>;
   // Read when used: the page makes them later.
@@ -226,6 +227,7 @@ export function wirePullActions(page: PullActionsPage) {
     focusWaitChip,
     refusal: renderActionRefusal,
     conflictReason: conflictReasonOf,
+    heldForReset: page.heldForReset,
     earlierWhyId,
     statusAreaId: (item) => ids.statusAreaId(item),
     scope: () => ids.current(),

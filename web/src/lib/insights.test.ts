@@ -10,6 +10,7 @@ import {
   CI_STATES,
   countByCi,
   filteredOutNote,
+  insightsTabFromHash,
   linkName,
   listHref,
   rankByRepo,
@@ -346,5 +347,18 @@ describe('linkName', () => {
     expect(
       linkName(2, 'issues', { repo: { forge: 'github', repo: 'acme/a' } }),
     ).toBe('2 issues in acme/a on GitHub, open the Issues list');
+  });
+});
+
+// #8502: the page's three tabs are addressed by the hash.
+describe('insightsTabFromHash', () => {
+  test.each([
+    ['', 'issues'],
+    ['#nonsense', 'issues'],
+    ['#issues', 'issues'],
+    ['#pull-requests', 'pull-requests'],
+    ['#api-limits', 'api-limits'],
+  ] as const)('%p opens %p', (hash, tab) => {
+    expect(insightsTabFromHash(hash)).toBe(tab);
   });
 });

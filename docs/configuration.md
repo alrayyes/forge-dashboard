@@ -133,9 +133,7 @@ holds no rule of its own. A draft that conflicts is listed too.
 
 The **Out of date** pill keeps the pull requests whose base branch has
 moved on, so they can be updated in one pass. It reads the `behind` and `empty`
-fields of each pull request, the same ones the row's Out of date badge reads
-(the badge itself is left off a row with a live Update branch button, except
-a bot row, or a confirmed conflict), and leaves out an empty pull request,
+fields of each pull request, and leaves out an empty pull request,
 which has nothing to update.
 
 Draft pull requests are left out of `/api/v1/dashboard` by default, since
@@ -297,8 +295,8 @@ lost. When GitHub refuses a refresh token the dashboard reports
 doesn't count, and neither does a refusal of the App's own client id or secret
 (`invalid_client`). Sign in again: starting the flow while an account is linked
 replaces the link, with no disconnect first, and the old one stays saved until
-the new one is. [Disconnecting](disconnect-a-forge.md) removes everything
-saved for GitHub, installations included.
+the new one is. [Disconnecting](disconnect-a-forge.md) removes the link and its
+tokens, and keeps the installations.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.
@@ -325,7 +323,8 @@ saves every installation GitHub lists, except one you removed here: that stays
 removed until you sign in again or add it through the Setup URL.
 An installation an earlier release had already listed stays unsaved after an
 upgrade, since nothing says whether you removed it; sign in again or use the
-Setup URL to add it. Disconnecting GitHub forgets what was removed.
+Setup URL to add it. Disconnecting GitHub forgets what was removed only when no
+installation is saved.
 
 Each installation is one row. Reads use every enabled
 installation, each with its own installation token, and the results are merged
@@ -353,8 +352,9 @@ updates** ticked gets its webhook set by the dashboard, with the right secret,
 so it is told at once. See [GitHub App webhooks and addresses](github-app-webhooks.md).
 
 To drop one that was removed on GitHub,
-[disconnect](disconnect-a-forge.md) GitHub, which clears everything saved for
-it, and sign in again. That saves the ones still installed.
+[forget the saved App](replace-or-reset-a-github-app.md#forget-the-saved-app),
+which clears every saved installation, then add the App and sign in again. That
+saves the ones still installed.
 
 An App webhook that already reaches the dashboard, with the matching secret,
 keeps working. GitHub sends `installation` and `installation_repositories` to

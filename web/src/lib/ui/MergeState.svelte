@@ -7,7 +7,6 @@ as an earlier answer, with the reason as its tooltip and, after the label, as
 text for a screen reader. mergeParts() says what to draw.
 -->
 <script lang="ts">
-  import UpdateBranchButton from "./UpdateBranchButton.svelte";
   import type { MergeParts } from "./merge-state.js";
 
   let { merge }: { merge: MergeParts } = $props();
@@ -17,8 +16,7 @@ text for a screen reader. mergeParts() says what to draw.
 {#snippet pill()}{#if merge.pill}<span
       class={`merge-pill ${merge.pill.status}`}
       data-claim={merge.pill.earlier ? "carried_over" : undefined}
-      title={merge.pill.earlier ||
-        (merge.pill.status === "behind" ? merge.pill.label : undefined)}
+      title={merge.pill.earlier || undefined}
     >
       <span class="dot"></span><span class="merge-label">
         {merge.pill.label}
@@ -38,18 +36,7 @@ text for a screen reader. mergeParts() says what to draw.
       {merge.hidden.text}
     </span>{/if}{/snippet}
 
-{#snippet update()}{#if merge.update}<UpdateBranchButton
-      offer={merge.update}
-      beside
-    />{/if}{/snippet}
-
-{#if merge.update && merge.where}<span class="merge-state">
-    <span class="behind-widget">
-      {@render pill()}{@render update()}
-    </span>{@render where()}{@render hidden()}
-  </span>{:else if merge.update}<span class="merge-state behind-widget">
-    {@render pill()}{@render update()}{@render hidden()}
-  </span>{:else if merge.pill && merge.where}<span class="merge-state">
+{#if merge.pill && merge.where}<span class="merge-state">
     {@render pill()}{@render where()}{@render hidden()}
   </span>{:else}{@render pill()}{@render where()}{@render hidden()}{/if}
 
@@ -125,86 +112,14 @@ text for a screen reader. mergeParts() says what to draw.
     display: none;
   }
 
-  /* The Behind chip and its Update button (#7280): one filled capsule split
-     by a divider, the chip plain status and the button the fix. A 44px target
-     on a phone. */
-  :global(.behind-widget) {
-    flex-wrap: nowrap;
-    gap: 0;
-    align-items: stretch;
-    background: var(--warning-bg);
-    border-radius: 999px;
-    /* Not clipped: a locked Update's reason opens from its info button and
-       reaches past the capsule. */
-    max-width: 100%;
-  }
-
-  /* A long base branch name makes the pair wider than the card: the label
-     gives up its tail with an ellipsis (the full words are the title and the
-     hidden text) and the button keeps its width (#8383). */
-  :global(.behind-widget .merge-pill) {
-    background: transparent;
-    min-width: 0;
-  }
-
-  :global(.merge-pill .merge-label) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.row-action.behind-update) {
-    background: transparent;
-    color: var(--warning);
-    border: 0;
-    border-left: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
-    border-radius: 0 999px 999px 0;
-    gap: 4px;
-    flex-shrink: 0;
-    white-space: nowrap;
-    min-height: 30px;
-    padding-inline: 10px;
-    font-size: 0.71875rem;
-    font-weight: 500;
-  }
-
-  /* A faint wash of its own colour (#8251), kept while the button is locked:
-     the capsule is the Behind chip's, so there is no fill to darken. */
-  :global(
-    .row-action.behind-update:not(
-        .row-action-locked .row-action:not([aria-disabled])
-      ):hover
-  ) {
-    background: color-mix(in srgb, var(--warning) 6%, transparent);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :global(
-      .row-action.behind-update:not(
-          .row-action-locked .row-action:not([aria-disabled])
-        ):hover
-    ) {
-      transition: background-color 120ms ease-out;
-    }
-  }
-
-  @media (width <= 760px) {
-    :global(.row-action.behind-update) {
-      min-height: 44px;
-    }
-  }
-
   /* Stopped (#6482) is a state that needs a person, in the pair Blocked uses. */
   :global(.merge-pill.stopped),
-  :global(.merge-pill.behind),
   :global(.merge-pill.blocked) {
     background: var(--warning-bg);
     color: var(--warning);
   }
 
   :global(.merge-pill.stopped .dot),
-  :global(.merge-pill.behind .dot),
   :global(.merge-pill.blocked .dot) {
     background: var(--warning);
   }

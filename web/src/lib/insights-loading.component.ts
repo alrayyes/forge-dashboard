@@ -82,10 +82,11 @@ const box = (title: string) => {
   return { top: Math.round(top), height: Math.round(height) };
 };
 
+// The Issues tab, the only one the closed issues are read for (#8502).
 const LATE_AND_BELOW = [
-  'Time to close',
   'Backlog',
-  'API rate limits',
+  'Time to close',
+  'Issue age',
   'Busiest repos',
 ];
 const places = () => Object.fromEntries(LATE_AND_BELOW.map((t) => [t, box(t)]));
@@ -93,14 +94,19 @@ const places = () => Object.fromEntries(LATE_AND_BELOW.map((t) => [t, box(t)]));
 const closedStatus = () =>
   document.querySelector('[data-testid="closed-status"]')?.textContent?.trim();
 
+const openTab = (tab: string) =>
+  history.replaceState(history.state, '', `#${tab}`);
+
 beforeEach(() => {
   holdClosed('empty');
+  openTab('issues');
 });
 
 afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
   localStorage.clear();
+  history.replaceState(history.state, '', location.pathname + location.search);
 });
 
 for (const width of WIDTHS) {
@@ -111,7 +117,9 @@ for (const width of WIDTHS) {
       answerDashboard();
       render(Insights);
       await document.fonts.ready;
-      await expect.poll(() => card('CI status')?.textContent).toContain('Pass');
+      await expect
+        .poll(() => card('Issue age')?.getAttribute('aria-busy'))
+        .toBeNull();
       for (const title of ['Time to close', 'Backlog'])
         expect(card(title).getAttribute('aria-busy'), title).toBe('true');
       const before = places();
@@ -125,22 +133,27 @@ for (const width of WIDTHS) {
     });
   }
 
-  test(`the chart cards keep their height while the dashboard is read at ${width}`, async () => {
-    await page.viewport(width, 844);
-    render(Insights);
-    await document.fonts.ready;
-    const titles = ['CI status', 'Pull request age', 'Issue age'];
-    const heights = () => titles.map((t) => box(t).height);
-    await expect.poll(() => card('CI status')).toBeTruthy();
-    const before = heights();
+  for (const [tab, titles] of [
+    ['issues', ['Backlog', 'Time to close', 'Issue age']],
+    ['pull-requests', ['CI status', 'Pull request age']],
+  ] as const) {
+    test(`the ${tab} chart cards keep their height while the dashboard is read at ${width}`, async () => {
+      openTab(tab);
+      await page.viewport(width, 844);
+      render(Insights);
+      await document.fonts.ready;
+      const heights = () => titles.map((t) => box(t).height);
+      await expect.poll(() => card(titles[0])).toBeTruthy();
+      const before = heights();
 
-    answerDashboard();
+      answerDashboard();
 
-    await expect
-      .poll(() => card('CI status').getAttribute('aria-busy'))
-      .toBeNull();
-    expect(heights()).toEqual(before);
-  });
+      await expect
+        .poll(() => card(titles[titles.length - 1]).getAttribute('aria-busy'))
+        .toBeNull();
+      expect(heights()).toEqual(before);
+    });
+  }
 }
 
 test('the placeholder is painted only after a wait, and says what loads', async () => {

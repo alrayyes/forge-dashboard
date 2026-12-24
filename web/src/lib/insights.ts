@@ -96,6 +96,20 @@ export function rankByRepo(items: FilterableItem[]) {
   return { top, maxCount, remaining };
 }
 
+// The page's tabs, addressed by the hash (#8502).
+export const INSIGHTS_TABS = [
+  { id: 'issues', label: 'Issues' },
+  { id: 'pull-requests', label: 'Pull requests' },
+  { id: 'api-limits', label: 'API limits' },
+] as const;
+export type InsightsTab = (typeof INSIGHTS_TABS)[number]['id'];
+
+// No hash, or one no tab has, opens Issues.
+export function insightsTabFromHash(hash: string): InsightsTab {
+  const tab = INSIGHTS_TABS.find((t) => `#${t.id}` === hash);
+  return tab?.id ?? 'issues';
+}
+
 // What to say when the filters, not an empty forge, left a kind of item with
 // nothing to chart. Empty when they did not (#6202).
 export function filteredOutNote(

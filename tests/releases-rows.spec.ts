@@ -159,7 +159,10 @@ test.describe('Releases rows in the pull request row language (#5894)', () => {
 
     const behind = rowOf(page, 'example-org/billing');
     await expect(behind.locator('.release-behind-note')).toHaveCount(0);
-    await expect(behind.locator('.merge-pill.behind')).toHaveCount(1);
+    await expect(behind.locator('.merge-pill.behind')).toHaveCount(0);
+    await expect(
+      behind.locator('.status-cell > .sr-only').filter({ hasText: 'Behind' }),
+    ).toHaveCount(1);
     await expect(behind).not.toContainText('Behind the base branch.');
   });
 
@@ -173,24 +176,15 @@ test.describe('Releases rows in the pull request row language (#5894)', () => {
     }) => {
       await page.setViewportSize(size);
       await open(page);
-      const rows = await page.locator('#pr-rows > .row').evaluateAll((all) =>
-        all.map((r) => ({
-          height: r.getBoundingClientRect().height,
-          behind: r.querySelector('.merge-pill.behind') !== null,
-        })),
-      );
-      // Every row but the behind one keeps one height whatever the state.
-      const others = rows.filter((r) => !r.behind).map((r) => r.height);
+      const heights = await page
+        .locator('#pr-rows > .row')
+        .evaluateAll((all) => all.map((r) => r.getBoundingClientRect().height));
+      // Every row keeps one height whatever the state, the behind one too:
+      // its Update branch stands with the other buttons (#8472).
       expect(
-        Math.max(...others) - Math.min(...others),
-        `heights ${others.join(', ')}`,
+        Math.max(...heights) - Math.min(...heights),
+        `heights ${heights.join(', ')}`,
       ).toBeLessThanOrEqual(2);
-      // On a phone the Behind chip carries Update (#7280) and takes a line of
-      // its own, so the behind release is at most that line (52px) taller.
-      for (const r of rows.filter((x) => x.behind))
-        expect(r.height - Math.min(...others)).toBeLessThanOrEqual(
-          size.width === 390 ? 52 : 2,
-        );
 
       expect(
         (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())

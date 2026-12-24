@@ -82,18 +82,22 @@ func TestStore_AddNewlyListedInstallations_AfterAnEmptyListing_AddsTheNextOne(t 
 	assert.Equal(t, []int64{100}, got.GitHubAppInstallationIDs)
 }
 
-func TestStore_DisconnectForge_GitHub_ForgetsWhatWasListed(t *testing.T) {
+// An installation removed here stays removed while the others are still read.
+func TestStore_DisconnectForge_GitHub_KeepsWhatWasListed(t *testing.T) {
 	t.Parallel()
 
 	store, db := bothForgesSaved(t)
-	require.NoError(t, store.RecordListedInstallations(t.Context(), []int64{1, 2}))
+	require.NoError(t, store.RecordListedInstallations(t.Context(), []int64{1, 2, 3}))
+	require.NoError(t, store.RemoveInstallation(t.Context(), 3))
 
 	require.NoError(t, store.DisconnectForge(t.Context(), "github"))
 
+	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 3}})
+	require.NoError(t, err)
+	assert.False(t, added)
 	var n int
-	require.NoError(t, db.QueryRowContext(t.Context(),
-		`SELECT (SELECT COUNT(*) FROM github_app_known_installations) + (SELECT COUNT(*) FROM github_app_listing)`).Scan(&n))
-	assert.Zero(t, n)
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM github_app_listing`).Scan(&n))
+	assert.Equal(t, 1, n)
 }
 
 // GitHub may say an installation is gone before any listing saved it. The
