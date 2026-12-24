@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
+  import { textMarks } from "#lib/search-marks.js";
   import { expect, fn, userEvent, within } from "storybook/test";
   import FailedJobChips from "./FailedJobChips.svelte";
 
@@ -47,6 +48,24 @@
       canvas.getByRole("button", { name: "+2 more failed jobs" }),
     );
     await expect(args.onopen).toHaveBeenCalledWith(expect.anything());
+    await clean(canvasElement);
+  }}
+/>
+
+<Story
+  name="Searched: the match is past the third"
+  args={{
+    jobs: ["lint", "unit", "e2e-playwright", "build", "deploy docs"],
+    marks: (job: string) => textMarks(job, "docs"),
+    onopen: fn(),
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("button", { name: "deploy docs failed" }),
+    ).toBeVisible();
+    await expect(canvasElement.querySelector("mark")).toHaveTextContent("docs");
+    await expect(canvas.queryByRole("button", { name: /^e2e/ })).toBeNull();
     await clean(canvasElement);
   }}
 />

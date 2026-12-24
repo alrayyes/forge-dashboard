@@ -8,19 +8,24 @@ carries no visible label. Each chip's visible text leads its name, and a hidden
 the only cue (WCAG 1.4.1). The caller decides what opening does.
 -->
 <script lang="ts">
+  import type { Range } from "#lib/search-marks.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import { failedJobChips } from "./failed-job-chips.js";
+  import Marked from "./Marked.svelte";
 
   let {
     jobs,
     onopen,
+    marks = () => [],
   }: {
     jobs: readonly string[];
     // The button that was pressed, and the job it names; none for "+N more".
     onopen: (button: HTMLElement, job?: string) => void;
+    // What a search matched in a job's name.
+    marks?: (job: string) => Range[];
   } = $props();
 
-  const shown = $derived(failedJobChips(jobs));
+  const shown = $derived(failedJobChips(jobs, (job) => marks(job).length > 0));
 </script>
 
 {#if shown.chips.length > 0}
@@ -33,7 +38,7 @@ the only cue (WCAG 1.4.1). The caller decides what opening does.
         onclick={(e) => onopen(e.currentTarget, job)}
       >
         <CheckGlyphs state="failure" /><span class="job-chip-name">
-          {job}
+          <Marked text={job} ranges={marks(job)} />
         </span><span class="sr-only"> failed</span>
       </button>
     {/each}

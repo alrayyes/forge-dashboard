@@ -7,8 +7,10 @@ dialog; without, plain text. `prefix` is read but not shown, so a screen
 reader hears "Branch main" where a sighted reader sees the icon.
 -->
 <script lang="ts">
+  import type { Range } from "#lib/search-marks.js";
   import AttrIcon from "./AttrIcon.svelte";
   import type { AttrIconName } from "./attr-chip-model.js";
+  import Marked from "./Marked.svelte";
 
   let {
     text,
@@ -21,6 +23,7 @@ reader hears "Branch main" where a sighted reader sees the icon.
     class: className,
     haspopup = false,
     onclick,
+    marks = [],
   }: {
     text: string;
     icon?: AttrIconName;
@@ -33,6 +36,8 @@ reader hears "Branch main" where a sighted reader sees the icon.
     class?: string;
     haspopup?: boolean;
     onclick?: (event: MouseEvent) => void;
+    // What a search matched in `text`.
+    marks?: Range[];
   } = $props();
 </script>
 
@@ -40,7 +45,9 @@ reader hears "Branch main" where a sighted reader sees the icon.
   <span class="ref-chip" class:action={!!onclick}>
     {#if icon}<AttrIcon name={icon} />{/if}{#if prefix}<span class="sr-only">
         {prefix + " "}
-      </span>{/if}<span class="ref-chip-text">{text}</span>
+      </span>{/if}<span class="ref-chip-text">
+      <Marked {text} ranges={marks} />
+    </span>
   </span>
 {/snippet}
 
@@ -84,6 +91,14 @@ reader hears "Branch main" where a sighted reader sees the icon.
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A search's mark past the cut opens the name (fit-marked-cuts.ts). */
+  :global(.ref-chip[data-open-cut]) {
+    padding-block: 3px;
+    border-radius: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .ref-chip.action {
     min-height: 24px;

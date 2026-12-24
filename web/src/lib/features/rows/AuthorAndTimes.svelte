@@ -11,9 +11,11 @@ between it and its neighbours: it would become text there.
   import type { FilterableItem } from "#lib/filters.js";
   import { initialOf } from "#lib/label-filter.js";
   import { profileHref } from "#lib/profile-link.js";
+  import { type Range, sliceMarks } from "#lib/search-marks.js";
   import { formatTime } from "#lib/time.svelte.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
   import {
     activityTip,
     activityWord,
@@ -38,6 +40,8 @@ between it and its neighbours: it would become text there.
     fields?: Pick<RowFields, "author">;
     /** A page's own date line, drawn in place of the dated one. */
     line?: Snippet;
+    /** What a search matched in the author, "[bot]" included. */
+    authorMarks?: Range[];
   }
 
   let {
@@ -47,6 +51,7 @@ between it and its neighbours: it would become text there.
     dated = "updated",
     fields = ALL_FIELDS,
     line,
+    authorMarks = [],
   }: Props = $props();
 
   // The avatar and the name are one link to the person's page on the forge,
@@ -99,8 +104,20 @@ that overflows, which the inline-flex link around bare text is not. -->
       data-initial={initialOf(item.author)}
       {@attach picture}
     ></span>{/if}<span class="author-name" {@attach hoverText}>
-    {parts.name}
-  </span>{#if parts.bot}<span class="bot-tag">bot</span>{/if}{/snippet}
+    <Marked
+      text={parts.name}
+      ranges={sliceMarks(authorMarks, 0, parts.name.length)}
+    />
+  </span>{#if parts.bot}<span class="bot-tag">
+      <Marked
+        text="bot"
+        ranges={sliceMarks(
+          authorMarks,
+          parts.name.length + 1,
+          parts.name.length + 4,
+        )}
+      />
+    </span>{/if}{/snippet}
 
 <!-- One dated line with its own word and no caption: the list says which date
 it sorts by, and the tip gives both exact times. -->
@@ -182,6 +199,11 @@ it sorts by, and the tip gives both exact times. -->
     min-height: 24px;
     color: inherit;
     text-decoration: none;
+  }
+  /* A search's mark past the cut opens the name (fit-marked-cuts.ts). */
+  :global(.author-name[data-open-cut]) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   :global(.author-link:hover .author-name):where(*),
   :global(.author-link:hover):where(*) {

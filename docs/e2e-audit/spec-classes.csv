@@ -191,7 +191,7 @@ main-branches-filters-sheet.spec.ts,15.158,4,4,A,,0.0
 main-branches-forge-mark.spec.ts,4.746,2,1,A,,2.4
 main-branches-header-400.spec.ts,7.516,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,14.944,1,1,A,,0.0
-main-branches-page.spec.ts,47.359,36,14,C,,28.9
+main-branches-page.spec.ts,47.359,37,15,C,,28.2
 main-branches-refetch-on-flag.spec.ts,7.25,4,0,C,,7.2
 main-branches-server-copy.spec.ts,6.505,7,0,B,,6.5
 main-branches-stream.spec.ts,1.633,4,0,C,,1.6

@@ -6,9 +6,21 @@ copies the whole id. Success is said only once the clipboard write resolves.
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { httpHref } from "#lib/main-branches.js";
+  import type { Range } from "#lib/search-marks.js";
+  import Marked from "./Marked.svelte";
 
-  let { short, full, url }: { short: string; full?: string; url?: string } =
-    $props();
+  let {
+    short,
+    full,
+    url,
+    marks = [],
+  }: {
+    short: string;
+    full?: string;
+    url?: string;
+    // What a search matched in the short hash.
+    marks?: Range[];
+  } = $props();
 
   // How long the outcome stays before the line empties.
   const SAID_MS = 4000;
@@ -46,15 +58,17 @@ copies the whole id. Success is said only once the clipboard write resolves.
   });
 </script>
 
-{#if href}<a
+{#snippet hash()}<span>
+    <Marked text={short} ranges={marks} />
+  </span>{/snippet}{#if href}<a
     class="commit-link"
     {href}
     target="_blank"
     rel="noopener noreferrer"
     aria-label="Commit {short} (opens in a new tab)"
   >
-    {short}
-  </a>{:else}{short}{/if}{#if full}<button
+    {@render hash()}
+  </a>{:else}{@render hash()}{/if}{#if full}<button
     type="button"
     class="commit-copy"
     aria-label="Copy full commit hash {short}"

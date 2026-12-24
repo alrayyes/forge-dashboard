@@ -6,6 +6,7 @@
 import type { Retyped } from './data/api.js';
 import { filterBarOffered, offerForges, searchOffered } from './filters';
 import { forgeIds } from './forges';
+import { textMarks } from './search-marks.js';
 
 export type RepoRow = Retyped<
   'RepoStatus',
@@ -61,8 +62,7 @@ function matchesForge(r: RepoRow, filter: RepositoriesFilter): boolean {
 }
 
 function matchesSearch(r: RepoRow, filter: RepositoriesFilter): boolean {
-  const needle = filter.search.toLowerCase();
-  return !needle || r.fullName.toLowerCase().includes(needle);
+  return !filter.search || textMarks(r.fullName, filter.search).length > 0;
 }
 
 export const repoKey = (r: Pick<RepoRow, 'forge' | 'fullName'>) =>

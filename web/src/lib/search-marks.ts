@@ -47,6 +47,16 @@ export function numberMarks(number: number, term: string): Range[] {
     : [];
 }
 
+/** The marks within [from, to) of a text, counted from `from`. */
+export function sliceMarks(ranges: Range[], from: number, to: number): Range[] {
+  return ranges
+    .filter(([start, end]) => start < to && end > from)
+    .map(([start, end]) => [
+      Math.max(start, from) - from,
+      Math.min(end, to) - from,
+    ]);
+}
+
 /** The text cut into the runs a marker draws. */
 export function markSegments(text: string, ranges: Range[]) {
   const segments: { text: string; marked: boolean }[] = [];
