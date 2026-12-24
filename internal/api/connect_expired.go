@@ -49,9 +49,6 @@ func sessionEnded(store *auth.Store, r *http.Request) bool {
 	return errors.Is(err, auth.ErrNotFound)
 }
 
-// toSetup is the returnTo of a redirect that carries no state.
-func toSetup(*http.Request) oauth.ReturnTo { return oauth.ReturnSetup }
-
 // forgejoReturn and githubReturn read where a pending sign-in goes back to and
 // leave it pending.
 func forgejoReturn(deps Deps) func(*http.Request) oauth.ReturnTo {

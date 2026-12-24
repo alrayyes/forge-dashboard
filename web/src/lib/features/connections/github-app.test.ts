@@ -196,6 +196,21 @@ describe('recheckNotice', () => {
     expect(inst && recheckNotice(inst)).toBe(
       'Checked again. An installation still lacks a permission the board needs.',
     );
+    const quiet = read({
+      missingPermissions: [],
+      installations: [
+        {
+          id: 1,
+          accountLogin: 'acme-demo',
+          missingPermissions: [
+            { ...lacking, name: 'deployments', optional: true },
+          ],
+        },
+      ],
+    });
+    expect(quiet && recheckNotice(quiet)).toBe(
+      'Checked again. The app has every permission the board needs.',
+    );
     const unknown = read({ missingPermissions: null });
     expect(unknown && recheckNotice(unknown)).toBe(
       "Checked again. GitHub could not be asked, so the app's permissions are unknown.",
@@ -585,6 +600,7 @@ describe('installations', () => {
         id: 2,
         name: 'acme-demo',
         missing: [{ name: 'contents', need: 'read', have: 'none' }],
+        optional: [],
       },
     ]);
   });
@@ -594,7 +610,7 @@ describe('installations', () => {
       installations([
         { id: 3, accountLogin: 'acme-demo', missingPermissions: null },
       ]),
-    ).toEqual([{ id: 3, name: 'acme-demo', missing: null }]);
+    ).toEqual([{ id: 3, name: 'acme-demo', missing: null, optional: [] }]);
   });
 
   test('an account never recorded is named by the installation ID', () => {
@@ -605,15 +621,40 @@ describe('installations', () => {
     ).toBe('Installation 4');
   });
 
-  test('optional permissions alone are nothing to say', () => {
+  test('optional ones it has not accepted are kept apart, by name', () => {
     expect(
       installations([
         {
           id: 5,
           accountLogin: 'acme-demo',
-          missingPermissions: [{ ...perm, optional: true }],
+          missingPermissions: [
+            { ...perm, name: 'deployments', optional: true },
+          ],
         },
       ]),
+    ).toEqual([
+      { id: 5, name: 'acme-demo', missing: [], optional: ['deployments'] },
+    ]);
+  });
+
+  test('an optional one the app itself lacks is not the installation’s to accept', () => {
+    const lacked = { ...perm, name: 'deployments', optional: true };
+    expect(
+      viewOf(
+        status({
+          app: {
+            ...savedApp,
+            missingPermissions: [lacked],
+            installations: [
+              {
+                id: 5,
+                accountLogin: 'acme-demo',
+                missingPermissions: [lacked],
+              },
+            ],
+          },
+        }),
+      ).app?.installations,
     ).toEqual([]);
   });
 

@@ -10,8 +10,6 @@
   import Footer from "#lib/Footer.svelte";
   // Listens from the first page load, not only once Settings is open.
   import "#lib/install-prompt.svelte.js";
-  import { forgetInstall } from "#lib/features/connections/index.js";
-  import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
     renewDashboardRead,
@@ -173,16 +171,6 @@
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
-  // Where this page was opened, query and all. Taken now because Settings
-  // drops a sign-in's query before the gate below has answered.
-  const openedAt =
-    typeof window === "undefined"
-      ? undefined
-      : {
-          pathname: window.location.pathname,
-          search: window.location.search,
-        };
-
   // Set by onMount, which owns the poller the move has to nudge.
   let onNavigated: (() => void) | undefined;
   // A tap on a tab shows at once, and a move that stalls (the next page's code
@@ -208,19 +196,12 @@
   });
 
   onMount(() => {
-    // A dashboard page means any app install Settings started is over, so
-    // /setup must not send a later visit back there. pageshow covers Back.
-    forgetInstall();
     // The last page's counts, so the pills are not empty until the first
     // answer. Only where a 401 sends the visitor to sign in: a public page has
     // no one to ask, so it seeds once the session has answered, below.
     if (!isPublicRoute()) seedNavCounts();
     // Back closes an open dialog where the browser does not do it itself.
     const stopBackClosing = backClosesDialogs(window);
-    const onShown = (e: PageTransitionEvent) => {
-      if (e.persisted) forgetInstall();
-    };
-    window.addEventListener("pageshow", onShown);
     // The header no longer has its own toggle (#352 — theme is a
     // Settings-only control now); this is the "did another device
     // change it" half, reconciling the fast local cookie theme the inline script
@@ -384,12 +365,11 @@
     // a click too: it runs at mount and again on every move to a page that
     // needs a session. Disclaimer and privacy (see isPublicRoute above) stay
     // put on a 401 instead of redirecting.
-    let setupChecked = false;
     // When the server last said this session is good. A click soon after
     // needs no second question; a session that ended is found on a later one.
     const SESSION_FRESH_MS = 30_000;
     let sessionOkAt = 0;
-    function checkSession(at: { pathname: string; search: string }) {
+    function checkSession() {
       fetch("/api/v1/auth/session", {
         headers: { Accept: "application/json" },
       })
@@ -418,17 +398,6 @@
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();
-          // A board with nothing linked has nothing to show: the first-login
-          // page is where it gets set up (#4026). Public pages stay put.
-          if (!isPublicRoute() && !setupChecked) {
-            setupChecked = true;
-            boardNeedsSetup(fetch, at).then((needs) => {
-              if (needs && !gone) {
-                allowLeaving();
-                window.location.href = "/setup";
-              }
-            });
-          }
           if (polling) return;
           // From here on every read arms the next one, answered or not.
           polling = true;
@@ -440,7 +409,7 @@
           settleFirstRefresh();
         });
     }
-    checkSession(openedAt ?? { pathname: "/", search: "" });
+    checkSession();
 
     // This layout stays mounted across a click, so what a page load used to
     // start over is started over here: the shared read is asked again, the
@@ -452,10 +421,7 @@
     onNavigated = () => {
       renewDashboardRead();
       if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
-        checkSession({
-          pathname: window.location.pathname,
-          search: window.location.search,
-        });
+        checkSession();
       }
       if (polling) loadNavCounts();
     };
@@ -471,7 +437,6 @@
       navAbort?.abort();
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pageshow", onShown);
       stopBackClosing();
     };
   });

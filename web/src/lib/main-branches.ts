@@ -31,6 +31,7 @@ import {
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
+import { type Range, textMarks } from './search-marks.js';
 import {
   type CiPillModel,
   ciPillModel,
@@ -534,6 +535,11 @@ export function withLiveJobs(
   });
 }
 
+// What the search box matched in one part of a row: the filter above keeps a row
+// by it, and the row marks with it (#8470).
+export const searchMarks = (text: string, query: string): Range[] =>
+  textMarks(text, query.trim());
+
 export function isFiltered(filter: MainBranchFilter): boolean {
   return (
     filter.status !== 'all' ||
@@ -648,7 +654,7 @@ export function applyFilter(
   branches: MainBranch[],
   filter: MainBranchFilter,
 ): MainBranch[] {
-  const query = filter.query.trim().toLowerCase();
+  const query = filter.query.trim();
   const authors = parsePick(filter.author);
   return branches.filter((b) => {
     if (!matchesCommit(b, authors, filter.committed)) return false;
@@ -657,18 +663,14 @@ export function applyFilter(
     if (!matchesChoices(b, filter)) return false;
     if (!matchesPackage(b, filter.package)) return false;
     if (!query) return true;
-    const haystack = [
+    return [
       b.fullName,
       b.branch,
       b.commit?.sha,
       b.commit?.subject,
       b.commit?.author,
       ...b.failingJobs,
-    ]
-      .filter(Boolean)
-      .join('\n')
-      .toLowerCase();
-    return haystack.includes(query);
+    ].some((part) => part && searchMarks(part, query).length > 0);
   });
 }
 

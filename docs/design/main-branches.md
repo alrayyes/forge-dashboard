@@ -392,27 +392,31 @@ run was found.
 The advisories pill on a GitHub row opens a dialog, titled **Security alerts**,
 with that repository's open Dependabot alerts. A repository with an open leaked
 secret gets one pill for the row, for example "1 leaked secret, 3 advisories,
-critical", and the dialog opens with a secrets section above the advisories.
+critical". The dialog holds every kind of alert in one list, the most urgent
+first: leaked secrets, then critical, high, medium, low, and unrated. Inside one
+severity, reports come before code scanning alerts and those before advisories.
 Each secret has a solid **Leaked secret** badge with a key, so the urgency is
 never only a colour, then its type, whether it still works, what to do (revoke
 it where it was issued, then close the alert) and an **Open** link to the alert.
-The secret is never shown. Vulnerability reports sent privately to the
-repository come next, each with a **Reported to you** badge and a shield, its
-severity when the reporter gave one, "Waiting for you" and its age. Open
-code scanning alerts follow, each with its severity, its rule, "Code scanning"
-and its age: the server keeps no code, path or message. The pill says "1
+The secret is never shown. A vulnerability report sent privately to the
+repository has a **Reported to you** chip and a shield, its severity when the
+reporter gave one, "Waiting for you" and its age. An open code scanning alert
+has its severity, its rule, "Code scanning" and its age: the server keeps no
+code, path or message. The pill says "1
 vulnerability report" after any secrets, then "2 code scanning alerts", then the
 advisories. Secrets, reports and code scanning alerts come from the page's own
 lists, which the dialog follows
 while it is open, so a repository with only those makes no advisory read and
-shows no loading or failure text. The advisories list
-them with the worst first (critical, high, medium,
-low, then the newest first). Each row shows the severity word, the title, the
+shows no loading or failure text. These rows stay listed while the advisories
+load or if they can't be read. Advisories of one severity are the newest first.
+Each advisory row shows the severity word, the title, the
 package and its ecosystem, whether it is a runtime or development dependency
 and a direct or transitive one, the file that pulled it in, and how long ago it
-opened. A labelled Severity group of filter pills ahead of the list (All open,
-Critical, High, Medium, Low, each with its count) narrows it. They are the same
-pills the page's own filters use, and a level with none open has no pill.
+opened. A labelled Show group of filter pills ahead of the list (All open, then
+Leaked secret, Reported to you, Critical, High, Medium and Low, each with its
+count) narrows it. They are the same pills the page's own filters use, and a
+choice with nothing open has no pill. If the last alert of the picked choice
+goes, the list shows all of them again.
 
 Picking a row shows its detail: the GHSA and CVE ids, the package, the file,
 when it opened, the vulnerable and patched versions, the severity score with its

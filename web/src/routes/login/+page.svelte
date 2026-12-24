@@ -214,7 +214,9 @@
 
       status = "Passkey created. Signed in.";
       statusKind = "ok";
-      leaveSignIn(destination);
+      // Registration is only open until someone has a passkey, so this person
+      // has just become the owner: the one time the setup page opens itself.
+      leaveSignIn("/setup");
     } catch (err) {
       status = registrationFailure(err);
       statusKind = "error";

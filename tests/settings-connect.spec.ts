@@ -74,7 +74,7 @@ for (const [width, scheme] of [
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
-    // The real setup answer, nothing linked, which sends other pages away.
+    // The real setup answer, nothing linked.
     await page.route(
       (url) => url.pathname === '/api/v1/setup',
       (route) => route.continue(),
@@ -174,7 +174,7 @@ for (const [width, scheme] of [
   });
 }
 
-test('an app install started on Settings comes back to Settings from /setup', async ({
+test('an install requested from Settings says so there, and Check again finds it', async ({
   page,
 }) => {
   await answerSetup(page, notInstalled);
@@ -183,13 +183,13 @@ test('an app install started on Settings comes back to Settings from /setup', as
     githubOAuthConnected: true,
     githubLogin: 'octo-demo',
   });
-  // Stands in for GitHub, which sends a finished or requested install to the
-  // App's one Setup URL.
+  // Stands in for GitHub and the Setup URL, which sends an install started here
+  // back to Settings (connections_github_install_test.go).
   await page.route(notInstalled.github.installUrl, (route) =>
     route.fulfill({
       status: 302,
       headers: {
-        location: `${new URL(page.url()).origin}/setup?install=requested`,
+        location: `${new URL(page.url()).origin}/settings.html?install=requested#connections`,
       },
     }),
   );
@@ -218,12 +218,6 @@ test('an app install started on Settings comes back to Settings from /setup', as
     .click();
   await expect(card(page, 'GitHub').getByText('octo-org')).toBeVisible();
   await expect(notice).toBeHidden();
-
-  // The note is spent: /setup now shows itself.
-  await page.goto('/setup');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Set up your board' }),
-  ).toBeVisible();
 });
 
 test('signing in again to a connected Forgejo goes there and back, with no address to change', async ({
@@ -679,10 +673,9 @@ async function linkForgejo(page: Page) {
   return forgejo;
 }
 
-// The fixture answers "linked"; this lets the gate see the server's own answer,
-// so a board with nothing left goes to /setup. The test server has no GitHub
-// App, and a board with none keeps Settings open (#5988), so one is laid over
-// the answer: these specs are about a board with an App configured.
+// The fixture answers "linked"; this gives the server's own answer, so a board
+// with nothing left says so. The test server has no GitHub App, so one is laid
+// over it: these specs are about a board with an App configured.
 async function realSetupAnswer(
   page: Page,
   forgejo: { linked: boolean },
@@ -725,9 +718,9 @@ const revokeWarning = (page: Page) =>
     .filter({ hasText: 'GitHub did not confirm the revocation.' });
 
 // Disconnecting, as far as only a browser can show it: the real server forgets
-// the connection and the form around the card follows, and the last one goes to
-// /setup with the revocation warning, kept across the page load.
-test('disconnecting keeps the address, and the last forge opens /setup with the warning', async ({
+// the connection and the form around the card follows, and after the last one
+// the owner stays on Settings with the revocation warning.
+test('disconnecting keeps the address, and the last forge stays on Settings with the warning', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -811,19 +804,16 @@ test('disconnecting keeps the address, and the last forge opens /setup with the 
   );
   release();
 
-  await expect(page).toHaveURL(/\/setup$/);
-  await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: 'GitHub did not confirm the revocation.' }),
-  ).toBeVisible();
+  await expect(revokeWarning(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(/\/settings\.html/);
   await expectNoViolations(page);
 });
 
 // The same warning inside the Settings card, where its colours sit on the
-// page's own CSS, which no component test has. The page remembers it until the
+// page's own CSS, which no component test has. It is still there when the
 // other forge, now the last, is gone too.
-test('the revocation warning stays on the card, then goes to /setup with the last forge', async ({
+test('the revocation warning stays on the card after the last forge goes', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -863,11 +853,13 @@ test('the revocation warning stays on the card, then goes to /setup with the las
   await expectNoViolations(page);
 
   await disconnect(page, 'Forgejo');
-  await expect(page).toHaveURL(/\/setup$/);
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
   await expect(revokeWarning(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(/\/settings\.html/);
 });
 
-test('a confirmed disconnect of the last forge opens /setup without a warning', async ({
+test('a confirmed disconnect of the last forge stays on Settings', async ({
   page,
 }) => {
   await page.clock.install();
@@ -876,23 +868,15 @@ test('a confirmed disconnect of the last forge opens /setup without a warning', 
   await page.goto('/settings.html#connections');
   await disconnect(page, 'Forgejo');
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Set up your board' }),
-  ).toBeVisible();
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
   await expect(revokeWarning(page)).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(/\/settings\.html/);
 });
 
-// Without storage the warning cannot be carried to /setup. Also what the page
-// says about saved credentials, which sits outside the cards.
-test('with storage blocked the page stays on Settings and shows nothing as saved', async ({
-  page,
-}) => {
+// What the page says about saved credentials, which sits outside the cards.
+test('a disconnected forge shows nothing as saved', async ({ page }) => {
   await page.clock.install();
-  await page.addInitScript(() => {
-    Storage.prototype.setItem = () => {
-      throw new DOMException('blocked', 'SecurityError');
-    };
-  });
   const forgejo = await linkForgejo(page);
   let github = true;
   // Signed in to GitHub, so it is still there once Forgejo is gone.
@@ -958,7 +942,7 @@ test('after a lost answer, Save waits until it knows what is still saved', async
   await page.route(
     (url) => url.pathname === '/api/v1/connections/forgejo',
     (route) => {
-      // Even a board that would need setup stays on Settings after a failure.
+      // Nothing left to read, and the page stays on Settings.
       linked = false;
       return route.abort();
     },
@@ -1108,9 +1092,8 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-// The page keeps that news for the setup page, which only a later disconnect of
-// the last forge opens.
-test('a revocation found by a Save goes to /setup with the last forge', async ({
+// The page keeps that news on the card when the last forge goes later.
+test('a revocation found by a Save stays on the card after the last forge goes', async ({
   page,
 }) => {
   await page.clock.install();
@@ -1147,8 +1130,9 @@ test('a revocation found by a Save goes to /setup with the last forge', async ({
   );
   await disconnect(page, 'Forgejo');
 
-  await expect(page).toHaveURL(/\/setup$/);
+  await expect(card(page, 'Forgejo').getByText('Not connected.')).toBeFocused();
   await expect(revokeWarning(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\.html/);
 });
 
 // What the page holds beside the cards goes with the connection too: only the
@@ -1334,31 +1318,6 @@ for (const width of [390, 1280]) {
     await expect(github.getByText('Not connected.')).toBeFocused();
   });
 }
-
-test('any dashboard page drops a note an install left behind', async ({
-  page,
-}) => {
-  const KEY = 'settings-github-install';
-  const note = () => page.evaluate((k) => sessionStorage.getItem(k), KEY);
-  const leave = () =>
-    page.evaluate((k) => sessionStorage.setItem(k, String(Date.now())), KEY);
-  // Planted on an answer that runs no script, so only the page under test can
-  // drop it: an earlier page could still be mounting when the note is left.
-  await page.goto('/changelog.json');
-  await leave();
-
-  await page.goto('/');
-  await expect.poll(note).toBeNull();
-
-  // Back may restore a page as it was left, without mounting it again.
-  await leave();
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new PageTransitionEvent('pageshow', { persisted: true }),
-    ),
-  );
-  expect(await note()).toBeNull();
-});
 
 // The settings read that follows a setup read changes nothing the Save refused,
 // so what the server said about a field stays beside it.

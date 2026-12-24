@@ -6,7 +6,16 @@
 import type { Schema } from './data/api.js';
 import { AGE_BUCKETS, bucketForAge } from './insights.js';
 
-export type ClosedIssue = Schema<'ClosedIssue'>;
+type ClosedIssue = Schema<'ClosedIssue'>;
+
+// What the cards read of a closed issue or a closed pull request.
+export type ClosedItem = {
+  createdAt: string;
+  closedAt: string;
+  closeReason?: ClosedIssue['closeReason'];
+  // Pull requests only: null for one closed without merging.
+  mergedAt?: string | null;
+};
 
 // The pills, longest last. The API keeps 90 days (`windowDays`), so 90 is the
 // most it can show.
@@ -94,6 +103,8 @@ export type TimeToClose = {
   maxCount: number;
   // Whether a counted issue is one the forge can't say why it closed.
   reasonUnknown: boolean;
+  // Pull requests only: closed without merging, so in none of the above.
+  unmerged: number;
 };
 
 // The nearest-rank percentile of an ascending list.
@@ -124,25 +135,12 @@ function shares(counts: number[], total: number): number[] {
   return result;
 }
 
-// The issues closed in the last `days` whole days in the zone, minus those
-// closed as not planned. One closed with no reason (a forge that can't say) is
-// counted: the server doesn't guess, so neither does this.
-export function timeToClose(
-  items: ClosedIssue[],
-  days: number,
-  now: number,
-  zone: string,
-): TimeToClose {
-  const start = windowStart(now, days, zone);
-  const counted = items.filter(
-    (item) =>
-      item.closeReason !== 'not_planned' && Date.parse(item.closedAt) >= start,
-  );
-  // A close stamped before its creation is clock skew: no time at all.
+// The figures and ranges of how long each counted item was open, from
+// [opened, ended] pairs.
+function spread(counted: [string, string][]) {
+  // An end stamped before its creation is clock skew: no time at all.
   const times = counted
-    .map((item) =>
-      Math.max(0, Date.parse(item.closedAt) - Date.parse(item.createdAt)),
-    )
+    .map(([from, to]) => Math.max(0, Date.parse(to) - Date.parse(from)))
     .sort((a, b) => a - b);
 
   const counts = AGE_BUCKETS.map(() => 0);
@@ -161,8 +159,47 @@ export function timeToClose(
       share: percents[i],
     })),
     maxCount: Math.max(...counts),
-    reasonUnknown: counted.some((item) => item.closeReason === 'unknown'),
   };
+}
+
+// The issues closed in the last `days` whole days in the zone, minus those
+// closed as not planned. One closed with no reason (a forge that can't say) is
+// counted: the server doesn't guess, so neither does this.
+export function timeToClose(
+  items: ClosedItem[],
+  days: number,
+  now: number,
+  zone: string,
+): TimeToClose {
+  const start = windowStart(now, days, zone);
+  const counted = items.filter(
+    (item) =>
+      item.closeReason !== 'not_planned' && Date.parse(item.closedAt) >= start,
+  );
+  return {
+    ...spread(counted.map((item) => [item.createdAt, item.closedAt])),
+    reasonUnknown: counted.some((item) => item.closeReason === 'unknown'),
+    unmerged: 0,
+  };
+}
+
+// The same for pull requests (#8504): the times are of those merged in the
+// window, and those closed in it without merging are only counted.
+export function timeToMerge(
+  items: ClosedItem[],
+  days: number,
+  now: number,
+  zone: string,
+): TimeToClose {
+  const start = windowStart(now, days, zone);
+  const merged: [string, string][] = [];
+  let unmerged = 0;
+  for (const item of items) {
+    if (Date.parse(item.mergedAt ?? item.closedAt) < start) continue;
+    if (item.mergedAt) merged.push([item.createdAt, item.mergedAt]);
+    else unmerged++;
+  }
+  return { ...spread(merged), reasonUnknown: false, unmerged };
 }
 
 // What a row's hover label adds (#7422): the running total up to where the row
@@ -197,4 +234,8 @@ export function closeHint(days: number, reasonUnknown: boolean): string {
   return reasonUnknown
     ? `${base} Where a forge can't say why an issue closed, those closes are counted, so a not-planned close there still shows.`
     : base;
+}
+
+export function mergeHint(days: number): string {
+  return `How long pull requests merged in the last ${days} days had been open. Leaves out ones closed without merging.`;
 }

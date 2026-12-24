@@ -290,9 +290,12 @@ test.describe('the first visit', () => {
     expect(results.violations).toEqual([]);
     await page.click('#register-submit');
 
-    await expect(page).toHaveURL(`${freshServer.baseURL}/`, {
+    await expect(page).toHaveURL(`${freshServer.baseURL}/setup`, {
       timeout: 10000,
     });
+    // The fixture answers setup as already connected, so the way on is Continue.
+    await page.getByRole('link', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(`${freshServer.baseURL}/`);
     await expect(page.locator('#footer-version')).toContainText('· dev build');
 
     await page.click('#logout-button');

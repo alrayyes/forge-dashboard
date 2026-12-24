@@ -267,7 +267,7 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		landing := landingAfterInstall(r, deps)
+		landing := landingAfterInstall(r)
 
 		if !deps.GitHubOAuth.Configured() {
 			landing.fail(w, r, setupErrNotConnected)

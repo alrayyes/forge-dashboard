@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
-  import { createSearch, type Segment, type SearchRecord } from "./search.ts";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createSearch, type SearchRecord } from "./search.ts";
 
   // The search box at the top of the Help index (#6855). Empty, it shows the
   // index it is given. Typing swaps that for the matching sections, grouped by
@@ -15,6 +17,7 @@
 
   let query = $state("");
   let input = $state<HTMLInputElement>();
+  const flashMarks = createMarkFlash();
 
   const search = $derived(records ? createSearch(records) : null);
   const hits = $derived(search ? search(query) : []);
@@ -39,18 +42,13 @@
   }
 </script>
 
-{#snippet marked(
-  parts: Segment[],
-)}{#each parts as part, i (i)}{#if part.match}<mark>
-        {part.text}
-      </mark>{:else}{part.text}{/if}{/each}{/snippet}
-
 <div role="search" class="help-search">
   <span class="search-wrap">
     <input
       bind:this={input}
       {@attach (box) => focusTitleSearchOnSlash(document, box)}
       bind:value={query}
+      oninput={flashMarks}
       {onkeydown}
       type="text"
       class="box"
@@ -102,7 +100,7 @@
     {:else}
       {#each hits as hit (hit.slug)}
         <h2 class="doc">
-          <a href="/help/{hit.slug}">{@render marked(hit.title)}</a>
+          <a href="/help/{hit.slug}"><Marked {...hit.title} /></a>
         </h2>
         <ul class="sections">
           {#each hit.sections as section (section.anchor ?? "")}
@@ -110,12 +108,12 @@
             <li>
               {#if section.heading}
                 <a class="name" href={to}>
-                  {@render marked(section.headingMarked)}
+                  <Marked {...section.headingMarked} />
                 </a>
-                <p class="snippet">{@render marked(section.snippet)}</p>
+                <p class="snippet"><Marked {...section.snippet} /></p>
               {:else}
                 <a class="snippet-link" href={to}>
-                  <span class="snippet">{@render marked(section.snippet)}</span>
+                  <span class="snippet"><Marked {...section.snippet} /></span>
                 </a>
               {/if}
             </li>
@@ -204,11 +202,5 @@
     margin: 2px 0 0;
     font-size: var(--text-meta);
     color: var(--ink-2);
-  }
-  mark {
-    background: var(--warning-bg);
-    color: var(--ink);
-    font-weight: 600;
-    border-radius: 2px;
   }
 </style>
