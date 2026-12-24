@@ -2,6 +2,7 @@
   import {
     type InstallationView,
     missingPermissionLines,
+    optionalPermissionLines,
   } from "./github-app.js";
 
   // What each installation of the GitHub App still lacks. An organization
@@ -11,11 +12,42 @@
 
   const lacking = $derived(
     installations.flatMap(({ id, name, missing }) =>
-      missing ? [{ id, name, lines: missingPermissionLines({ missing }) }] : [],
+      missing?.length
+        ? [{ id, name, lines: missingPermissionLines({ missing }) }]
+        : [],
+    ),
+  );
+  // Said apart and quietly: the board works without these.
+  const unaccepted = $derived(
+    installations.flatMap(({ id, name, optional }) =>
+      optional.length
+        ? [
+            {
+              id,
+              name,
+              lines: optionalPermissionLines({ optionalMissing: optional }),
+            },
+          ]
+        : [],
     ),
   );
   const unchecked = $derived(installations.filter((i) => i.missing === null));
 </script>
+
+{#snippet accounts(list: typeof lacking)}
+  <ul>
+    {#each list as installation (installation.id)}
+      <li>
+        <strong>{installation.name}</strong>
+        <ul>
+          {#each installation.lines as line (line)}
+            <li>{line}</li>
+          {/each}
+        </ul>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 {#if lacking.length > 0}
   <div class="note">
@@ -23,18 +55,17 @@
       Some installations haven't accepted everything the board needs. Accept the
       new permissions on each one's page on GitHub.
     </p>
-    <ul>
-      {#each lacking as installation (installation.id)}
-        <li>
-          <strong>{installation.name}</strong>
-          <ul>
-            {#each installation.lines as line (line)}
-              <li>{line}</li>
-            {/each}
-          </ul>
-        </li>
-      {/each}
-    </ul>
+    {@render accounts(lacking)}
+  </div>
+{/if}
+{#if unaccepted.length > 0}
+  <div class="note">
+    <strong>Optional permissions not accepted</strong>
+    {@render accounts(unaccepted)}
+    <p>
+      The board works without them. To turn one on, accept it on that
+      installation's page on GitHub.
+    </p>
   </div>
 {/if}
 {#each unchecked as installation (installation.id)}
