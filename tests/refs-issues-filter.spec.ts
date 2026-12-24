@@ -595,6 +595,29 @@ test.describe('Pull requests: references an issue', () => {
 });
 
 test.describe('Issues: has a referencing pull request', () => {
+  test('Closes and Refs only split the referenced issues, and persist', async ({
+    page,
+  }) => {
+    await open(page, '/issues.html');
+    await choice(page, 'closes').click();
+    await expect(issueTitles(page)).toHaveCount(3);
+    await expect(page.locator('#issue-rows')).not.toContainText(
+      'Only mentioned by work',
+    );
+
+    const saved = page.waitForResponse(isSave);
+    await choice(page, 'refs').click();
+    await saved;
+    await expect(issueTitles(page)).toHaveCount(1);
+    await expect(page.locator('#issue-rows')).toContainText(
+      'Only mentioned by work',
+    );
+
+    await page.reload();
+    await expect(choice(page, 'refs')).toHaveAttribute('aria-checked', 'true');
+    await expect(issueTitles(page)).toHaveCount(1);
+  });
+
   test('the two choices split the list', async ({ page }) => {
     await open(page, '/issues.html');
     await expect(issueTitles(page)).toHaveCount(5);
@@ -673,7 +696,7 @@ test('the pull request and issue filter bars have no axe violations in light and
           await page.getByRole('button', { name: /^Filters/ }).click();
           const sheet = page.locator('dialog#filter-sheet .refs-group');
           await sheet.locator('[data-ref="yes"]').click();
-          for (const value of ['any', 'yes', 'no']) {
+          for (const value of ['any', 'yes', 'closes', 'refs', 'no']) {
             expect(
               await hitAreaAround(sheet.locator(`[data-ref="${value}"]`)),
               where,

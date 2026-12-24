@@ -94,12 +94,12 @@ describe('parseAddressFilters', () => {
     });
   });
 
-  test('reads closes and refs only for pull requests', () => {
+  test('reads closes and refs for both pages', () => {
     for (const value of ['closes', 'refs'])
       expect(parseAddressFilters(`?refs=${value}`)).toEqual({
         shared: {},
         pr: { refs: value },
-        issue: {},
+        issue: { refBy: value },
         view: {},
       });
   });

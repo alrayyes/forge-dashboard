@@ -61,11 +61,9 @@ test('on issues it asks about pull requests instead', () => {
   expect(group.querySelector('.filter-group-label')?.textContent?.trim()).toBe(
     'Refs PR',
   );
-  expect(buttons().map((b) => b.textContent?.trim())).toEqual([
-    'Any',
-    'Has PR',
-    'No PR',
-  ]);
+  expect(
+    buttons().map((b) => b.textContent?.replace(/\s+/g, ' ').trim()),
+  ).toEqual(['Any 0', 'Has PR 0', 'Closes 0', 'Refs only 0', 'No PR 0']);
 });
 
 test('on pull requests each choice is named by its text and count, and its title says what it keeps', () => {
@@ -83,13 +81,17 @@ test('on pull requests each choice is named by its text and count, and its title
   expect(buttons()[4]?.title).toBe('References no issue');
 });
 
-test('on issues Has and No say what they set in their name and title, Any is named by its text', () => {
+test('on issues each choice is named by its text and count, and its title says what it keeps', () => {
   const { buttons } = draw({ pulls: false });
 
-  expect(buttons()[0]?.getAttribute('aria-label')).toBeNull();
-  expect(buttons()[1]?.getAttribute('aria-label')).toMatch(/^Has PR, /);
-  expect(buttons()[1]?.title).not.toBe('');
-  expect(buttons()[2]?.getAttribute('aria-label')).toMatch(/^No PR, /);
+  expect(buttons().every((b) => b.getAttribute('aria-label') === null)).toBe(
+    true,
+  );
+  expect(buttons()[2]?.title).toBe('A pull request will close it');
+  expect(buttons()[3]?.title).toBe(
+    'Referenced, but no pull request will close it',
+  );
+  expect(buttons()[4]?.title).toBe('No referencing pull request');
 });
 
 test('the bar copy and the sheet copy name their labels apart', () => {

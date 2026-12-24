@@ -729,7 +729,7 @@ Releases pages, which filter by it too, so a pick made here can leave those
 lists empty; the control shows it there, and Any or **Clear filters** brings
 the rows back. A pick the control does not offer is dropped on load,
 and so is a closing choice saved before the two controls were merged. The Issues
-page's **Refs PR** control keeps Any, Has PR and No PR.
+page's **Refs PR** control offers Any, Has PR, Closes, Refs only and No PR.
 
 ## Bots
 

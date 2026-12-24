@@ -38,9 +38,13 @@ Insights pages keep it for when you come back.
 
 The Blocked choice on the Issues page narrows the list by what holds an issue
 up. Pick Can start for issues with nothing open blocking them, or Blocked for
-those with at least one open blocker. Any shows both. It is saved with your
-other filters, shows as a chip, and Clear filters resets it. Issues on Forgejo
-count as Can start, since that forge has no blocker links yet.
+those with at least one open blocker. Any shows both. Issues on Forgejo count
+as Can start, since that forge has no blocker links yet.
+
+## Refs PR
+
+**Refs PR** can keep the issues an open pull request will close
+(**Closes**), or the ones it only references (**Refs only**).
 
 ## Hide titles with a pattern
 

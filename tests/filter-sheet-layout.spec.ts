@@ -238,17 +238,14 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
   await open(page, '/issues.html', sizes[0]);
   const refs = page.locator('dialog#filter-sheet .refs-group button');
   const count = await refs.count();
-  expect(count).toBe(3);
+  expect(count).toBe(5);
   const boxes: { x: number; y: number; w: number }[] = [];
   for (let i = 0; i < count; i++) {
     const box = await refs.nth(i).boundingBox();
     boxes.push({ x: box!.x, y: Math.round(box!.y), w: box!.width });
   }
-  // One row, left to right: the order Tab walks is the order the eye reads.
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(1);
-  expect([...boxes.map((b) => b.x)].sort((a, b) => a - b)).toEqual(
-    boxes.map((b) => b.x),
-  );
+  // Row by row, left to right: the order Tab walks is the order the eye reads.
+  expect([...boxes].sort((a, b) => a.y - b.y || a.x - b.x)).toEqual(boxes);
   // The group lines up with the pickers on the sheet's left edge. Its pills
   // are content-sized like every other pill group's (#5870).
   const picker = (await page
