@@ -166,9 +166,6 @@ func (s *Store) Init(ctx context.Context) error {
 	if err := s.keepReleaseRefs(ctx); err != nil {
 		return err
 	}
-	if err := s.rememberSavedInstance(ctx); err != nil {
-		return err
-	}
 
 	return s.initCache(ctx)
 }

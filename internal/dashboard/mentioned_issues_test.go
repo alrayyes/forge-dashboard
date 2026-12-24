@@ -34,7 +34,7 @@ func TestMentionedIssueRefs_ClosingTextIsReadAsMentionsAndSubtractedLater(t *tes
 	t.Parallel()
 
 	// Whether "Closes #7" closes depends on the branch the pull request aims
-	// at, which the parser can't see; MentionedOnly takes the closed ones off.
+	// at, which the parser can't see; MentionedPlainly takes the closed ones off.
 	got := mentioned(dashboard.ForgeForgejo, "Fixes #3", "Closes #7, #8\nFixes other/repo#9\nRefs #10")
 
 	assert.Equal(t, []int{3, 7, 8, 9, 10}, issueNumbers(got))
@@ -119,7 +119,7 @@ func TestMentionedIssueRefs_IsNeverNilAndCapped(t *testing.T) {
 	assert.Len(t, mentioned(dashboard.ForgeForgejo, "", b.String()), 100, "a bound on work; the lists show 20 once closed ones are off")
 }
 
-func TestPullRequest_MentionedOnlyDropsWhatItClosesBeforeCapping(t *testing.T) {
+func TestPullRequest_MentionedPlainlyDropsWhatItClosesBeforeCapping(t *testing.T) {
 	t.Parallel()
 
 	pr := dashboard.PullRequest{Forge: dashboard.ForgeForgejo}
@@ -131,16 +131,16 @@ func TestPullRequest_MentionedOnlyDropsWhatItClosesBeforeCapping(t *testing.T) {
 		}
 	}
 
-	got := pr.MentionedOnly()
+	got := pr.MentionedPlainly()
 
 	assert.Len(t, got, 20)
 	assert.Equal(t, 4, got[0].Number, "the closed ones are gone, so the cap leaves room for later ones")
 }
 
-func TestPullRequest_MentionedOnlyIsNeverNil(t *testing.T) {
+func TestPullRequest_MentionedPlainlyIsNeverNil(t *testing.T) {
 	t.Parallel()
 
-	assert.NotNil(t, dashboard.PullRequest{}.MentionedOnly())
+	assert.NotNil(t, dashboard.PullRequest{}.MentionedPlainly())
 }
 
 func TestPullRequestsMentioning_IndexesByIssueWithoutWhatThePullRequestCloses(t *testing.T) {

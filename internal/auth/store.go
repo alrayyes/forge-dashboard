@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alrayyes/forge-dashboard/internal/singleuser"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"modernc.org/sqlite"
 	sqlitelib "modernc.org/sqlite/lib"
@@ -469,14 +468,6 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 		}
 
 		return ErrRegistrationClosed
-	}
-
-	var kept string
-	if err := tx.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ?`, id).Scan(&kept); err != nil {
-		return fmt.Errorf("auth: read the first registered user: %w", err)
-	}
-	if err := singleuser.WriteMarker(ctx, tx, kept); err != nil {
-		return fmt.Errorf("auth: record the first registration: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {

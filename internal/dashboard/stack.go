@@ -47,19 +47,6 @@ func orEmptyIssues(refs []IssueRef) []IssueRef {
 	return refs
 }
 
-// AnnotateStacks fills Stack, StackedOn and StackChildren on every pull
-// request in prs, replacing whatever was there (#860). Pull request B is
-// stacked on A when B's base branch is A's head branch, in the same
-// repository on the same forge, and neither is a fork. A branch with several
-// open pull requests takes the lowest-numbered one as parent, and a loop of
-// branches is treated as no stack at all. prs holds open pull requests only,
-// so a base branch no open pull request owns is not flagged. It also turns a
-// missing ClosesIssues, MentionsIssues or RefsIssues into an empty list, the one pass every snapshot goes
-// through, so the field is never null on the wire.
-func AnnotateStacks(prs []PullRequest) {
-	StackHistory{}.Annotate(prs)
-}
-
 // mergedMember is a pull request that merged out of a stack, with the open
 // pull requests that sat directly on it then.
 type mergedMember struct {
@@ -95,8 +82,17 @@ func (h StackHistory) Remember(pr PullRequest) StackHistory {
 	return StackHistory{merged: next}
 }
 
-// Annotate is AnnotateStacks with what h remembers. It returns h without the
-// merged pull requests no open stack reaches any more.
+// Annotate fills Stack, StackedOn and StackChildren on every pull request in
+// prs, replacing whatever was there (#860). Pull request B is stacked on A when
+// B's base branch is A's head branch, in the same repository on the same forge,
+// and neither is a fork. A branch with several open pull requests takes the
+// lowest-numbered one as parent, and a loop of branches is treated as no stack
+// at all. prs holds open pull requests only, so a base branch no open pull
+// request owns is not flagged. It also turns a missing ClosesIssues,
+// MentionsIssues or RefsIssues into an empty list, the one pass every snapshot
+// goes through, so the field is never null on the wire. It counts the merged
+// members h remembers, and returns h without the merged pull requests no open
+// stack reaches any more.
 func (h StackHistory) Annotate(prs []PullRequest) StackHistory {
 	return h.annotate(prs)
 }

@@ -364,7 +364,7 @@ type PullRequest struct {
 	// repository (a fork). Such a pull request is never part of a stack.
 	CrossRepository bool `json:"crossRepository"`
 	// Stack, StackedOn and StackChildren say where the pull request sits in
-	// a stack of pull requests (#860); AnnotateStacks fills them. Stack and
+	// a stack of pull requests (#860); StackHistory.Annotate fills them. Stack and
 	// StackedOn are null when there is none, and StackChildren is always a
 	// list.
 	Stack         *StackPosition `json:"stack"`
@@ -704,7 +704,7 @@ const (
 
 // forgeErrorDetails maps each ForgeErrorKind to a plain-language sentence
 // safe to show behind the forge-health panel's "Show details" disclosure —
-// the counterpart to app.js's own ERROR_HEADLINES map, one level more
+// the counterpart to ForgeHealth.svelte's ERROR_HEADLINES map, one level more
 // detailed but never the raw wire-format error text (#360: a real
 // incident showed a raw "github: graphql: API rate limit exceeded for
 // user ID 511318" string there, internal phrasing including a numeric

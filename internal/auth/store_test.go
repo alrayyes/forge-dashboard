@@ -10,7 +10,6 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
-	"github.com/alrayyes/forge-dashboard/internal/singleuser"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -279,25 +278,6 @@ func TestStore_AddFirstCredential_NobodyRegisteredYet_AttachesThePasskey(t *test
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, got.Credentials, 1)
-}
-
-// A release rolled back to looks for this marker before it deletes all but one
-// user, so the first registration still writes it.
-func TestStore_AddFirstCredential_RecordsThatTheDatabaseHasOneUser(t *testing.T) {
-	t.Parallel()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "auth.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	store := auth.NewStore(db)
-	require.NoError(t, store.Init(t.Context()))
-	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
-	require.NoError(t, err)
-
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
-
-	var kept string
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT kept_username FROM `+singleuser.MarkerTable).Scan(&kept))
-	assert.Equal(t, "ryan", kept)
 }
 
 func TestStore_AddFirstCredential_AnotherUserHoldsAPasskey_ReturnsErrRegistrationClosed(t *testing.T) {

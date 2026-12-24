@@ -24,14 +24,14 @@ func chain() []dashboard.PullRequest {
 	}
 }
 
-func TestAnnotateStacks_StackFacts(t *testing.T) {
+func TestStackHistory_Annotate_StackFacts(t *testing.T) {
 	t.Parallel()
 
 	t.Run("every member carries the same id, members, state and checks", func(t *testing.T) {
 		t.Parallel()
 		prs := chain()
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		for _, n := range []int{2, 3} {
@@ -48,7 +48,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		t.Parallel()
 		prs := chain()
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Equal(t, dashboard.CIPending, byNumber(prs)[1].Stack.State)
 	})
@@ -58,7 +58,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		prs := chain()
 		prs[0].CI = dashboard.CIFailure
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Equal(t, dashboard.CIFailure, byNumber(prs)[1].Stack.State)
 	})
@@ -67,7 +67,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		t.Parallel()
 		prs := chain()
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		require.NotNil(t, byNumber(prs)[2].Stack.Checks)
 		assert.Equal(t, 6, byNumber(prs)[2].Stack.Checks.Passed)
@@ -78,7 +78,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		prs := chain()
 		prs[2].ChecksIncomplete = true
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		assert.Nil(t, got[1].Stack.Checks)
@@ -90,7 +90,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		prs := chain()
 		prs[1].Rechecking = true
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Nil(t, byNumber(prs)[1].Stack.Checks)
 	})
@@ -99,7 +99,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		t.Parallel()
 		prs := chain()
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		raw, err := json.Marshal(byNumber(prs)[1].Stack)
 
 		require.NoError(t, err)
@@ -111,7 +111,7 @@ func TestAnnotateStacks_StackFacts(t *testing.T) {
 		t.Parallel()
 		prs := []dashboard.PullRequest{stackPR(1, "main", "feat/a")}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Nil(t, prs[0].Stack)
 	})
@@ -122,7 +122,7 @@ func TestStackHistory(t *testing.T) {
 
 	annotated := func() []dashboard.PullRequest {
 		prs := chain()
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		return prs
 	}
@@ -153,7 +153,7 @@ func TestStackHistory(t *testing.T) {
 			stackPR(1, "main", "feat/a"), stackPR(2, "feat/a", "feat/b"),
 			stackPR(3, "feat/b", "feat/c"), stackPR(4, "feat/c", "feat/d"),
 		}
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		var history dashboard.StackHistory
 		history = history.Remember(prs[0])
 		open := []dashboard.PullRequest{
@@ -190,14 +190,14 @@ func TestStackHistory(t *testing.T) {
 	})
 }
 
-func TestAnnotateStacks_AddsUpQueuedChecks(t *testing.T) {
+func TestStackHistory_Annotate_AddsUpQueuedChecks(t *testing.T) {
 	t.Parallel()
 	queued := func(n int) func(*dashboard.PullRequest) {
 		return func(pr *dashboard.PullRequest) { pr.Checks = dashboard.CheckCounts{Waiting: n, Queued: n} }
 	}
 	prs := []dashboard.PullRequest{stackPR(1, "main", "a", queued(1)), stackPR(2, "a", "b", queued(2))}
 
-	dashboard.AnnotateStacks(prs)
+	dashboard.StackHistory{}.Annotate(prs)
 
 	assert.Equal(t, 3, prs[0].Stack.Checks.Queued)
 }

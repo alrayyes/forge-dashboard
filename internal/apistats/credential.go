@@ -15,7 +15,7 @@ func AppCredential(installationID int64) string {
 	return "app:" + strconv.FormatInt(installationID, 10)
 }
 
-// TokenCredential labels a personal access token by a short hash of it. The
+// TokenCredential labels a token by a short hash of it. The
 // hash can't be turned back into the token, and eight bytes keep two tokens
 // from colliding in practice.
 func TokenCredential(token string) string {

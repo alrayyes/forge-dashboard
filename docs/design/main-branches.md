@@ -15,8 +15,7 @@ you see: it's the index page, `/`, reached from the **Branches** item, the first
 one in the navigation. The item always shows. The page reads
 `GET /api/v1/main-branches`, so a broken main shows up without opening each
 repo. A repo you ignore for pull requests is left out here and in the badge.
-The pull request list is at `/pull-requests.html`. The page used to live at
-`/main-branches.html`, which now redirects to `/`.
+The pull request list is at `/pull-requests.html`.
 
 ## What a row shows
 

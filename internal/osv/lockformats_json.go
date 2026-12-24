@@ -7,18 +7,12 @@ import (
 	"strings"
 )
 
-// ParseBunLock reads the packages in a bun.lock, the text lock file bun
+// readBunLock reads the packages in a bun.lock, the text lock file bun
 // writes. It is JSON with comments and trailing commas. Each package maps to
 // [ "name@version", registry, metadata, integrity ], where an empty registry
 // means the default (public) npm registry. A package from a custom registry,
 // git, a tarball or the workspace stays out. The binary bun.lockb is not read.
-func ParseBunLock(data []byte) ([]Package, error) {
-	lf, err := readBunLock(data)
-
-	return lf.Packages, err
-}
-
-// readBunLock is ParseBunLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readBunLock(data []byte) (Lockfile, error) {
 	var lock struct {
 		Packages map[string][]json.RawMessage `json:"packages"`
@@ -143,18 +137,12 @@ func trailingComma(out []byte) bool {
 	return len(t) > 0 && t[len(t)-1] == ','
 }
 
-// ParseComposerLock reads the packages in a composer.lock, "packages" and
+// readComposerLock reads the packages in a composer.lock, "packages" and
 // "packages-dev" alike. Composer doesn't record which repository a package came
 // from, so every release is looked up by name on Packagist; a branch checkout
 // ("dev-main") has no release to match and a path package is a local directory; both are left out. A leading "v" is taken
 // off the version, as OSV writes them without.
-func ParseComposerLock(data []byte) ([]Package, error) {
-	lf, err := readComposerLock(data)
-
-	return lf.Packages, err
-}
-
-// readComposerLock is ParseComposerLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readComposerLock(data []byte) (Lockfile, error) {
 	var lock struct {
 		Packages    *[]composerPackage `json:"packages"`
@@ -206,16 +194,10 @@ type npmV1Entry struct {
 	Dependencies map[string]npmV1Entry `json:"dependencies"`
 }
 
-// ParseNPMLock reads a package-lock.json of any lock file version. Version 2
-// and 3 keep a flat "packages" map (ParsePackageLock); version 1 keeps a tree
+// readNPMLock reads a package-lock.json of any lock file version. Version 2
+// and 3 keep a flat "packages" map (readPackageLock); version 1 keeps a tree
 // under "dependencies", read here with the same registry rules.
-func ParseNPMLock(data []byte) ([]Package, error) {
-	lf, err := readNPMLock(data)
-
-	return lf.Packages, err
-}
-
-// readNPMLock is ParseNPMLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readNPMLock(data []byte) (Lockfile, error) {
 	var lock struct {
 		Packages     map[string]json.RawMessage `json:"packages"`

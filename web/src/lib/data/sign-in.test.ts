@@ -76,7 +76,7 @@ describe('returnPath', () => {
     '/login.html',
     '/login.html?next=%2Fbots.html',
     '/api/v1/auth/logout',
-    '/app.js',
+    '/favicon.svg',
     '/changelog.json',
     '/nope',
     // These don't parse as addresses at all.

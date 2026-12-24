@@ -43,7 +43,7 @@ pull requests, one feature each.
 - A database that still holds several users keeps the oldest user who has a
   passkey and deletes the others, once, after copying the file. The new version
   then rebuilds the tables without the user id. How to upgrade is
-  in [Running](../running.md#before-you-upgrade).
+  in [Running](../running.md#schema-upgrades).
 
 Multi-tenancy, organisations and billing are out of scope. A hosted offering
 runs one instance per customer.
