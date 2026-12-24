@@ -30,8 +30,9 @@ otherwise: [Defaults for every repository](defaults-for-every-repository.md).
 In the details pop-up, the switch **Auto-update** is the second row of the
 **Automation** card, under **Auto-merge**. It shows the value in force, and the
 line under it says whether that is the repository's setting or a choice made
-for this pull request. Changing it saves at once and applies to this pull
-request only.
+for this pull request. Where it follows the repository, **repo's setting** in
+that line links to Settings, Repositories. Changing the switch saves at once and
+applies to this pull request only.
 
 On a running row where **Merge** is live, the same switch is drawn on the row,
 left of **Merge**, and saves the same per-pull-request choice. It replaces the
