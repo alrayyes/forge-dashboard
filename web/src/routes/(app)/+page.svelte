@@ -54,6 +54,14 @@
   } from "#lib/nav-counts.svelte.js";
   import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
+  import PermissionsNotice from "#lib/PermissionsNotice.svelte";
+  import {
+    dismissedNotices,
+    dismissNotice,
+    noticeKey,
+    readUnaccepted,
+    type UnacceptedAccount,
+  } from "#lib/unaccepted-permissions.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
@@ -153,6 +161,7 @@
     offeredAdvisories,
     type AdvisoryFilter,
     type ReleaseFilter,
+    advisoryReasonNeedsGrant,
     advisoryUnknownReason,
     advisoryRowUnreadable,
     advisoryRowHint,
@@ -507,13 +516,38 @@
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
   const advisoryStateByForge = $derived(advisoryCoverageByForge(branches));
+  // What accounts have not accepted, read once per visit.
+  let unaccepted = $state<UnacceptedAccount[]>([]);
+  let dismissed = $state<string[]>([]);
+  const permissionNotices = $derived(
+    unaccepted.filter((a) => !dismissed.includes(noticeKey(a))),
+  );
+  async function dismissPermissions(account: UnacceptedAccount) {
+    dismissNotice(account, localStorage);
+    dismissed = [...dismissed, noticeKey(account)];
+    await tick();
+    document.getElementById(drawnFallback(BRANCH_ROW_CANDIDATES))?.focus();
+  }
+  // A forge's advisories notice gives way to the permissions one when it could
+  // only repeat it: a grant is the fix, and that grant is listed.
+  const saidByPermissions = (
+    forge: string,
+    reason: ReturnType<typeof advisoryUnknownReason>,
+  ) =>
+    (!reason || advisoryReasonNeedsGrant(reason)) &&
+    permissionNotices.some(
+      (a) =>
+        a.forge === forge &&
+        a.permissions.some((p) => p.name === "vulnerability_alerts"),
+    );
   const advisoryNotices = $derived(
     Object.entries(advisoryStateByForge)
       .filter(([, state]) => state === "none")
       .map(([forge]) => ({
         forge,
         reason: advisoryUnknownReason(branches, forge),
-      })),
+      }))
+      .filter((n) => !saidByPermissions(n.forge, n.reason)),
   );
   const staleSplit = $derived(
     splitStaleRows(branches.filter(isStale), data?.forges),
@@ -1282,6 +1316,10 @@
     }
     load(!heldRows);
     readNeedsYou();
+    dismissed = dismissedNotices(localStorage);
+    void readUnaccepted().then((got) => {
+      unaccepted = got;
+    });
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
@@ -1934,6 +1972,13 @@
         </p>
       </div>
     {/if}
+
+    {#each permissionNotices as account (`${account.forge}/${account.account}`)}
+      <PermissionsNotice
+        {account}
+        ondismiss={() => dismissPermissions(account)}
+      />
+    {/each}
 
     {#each advisoryNotices as notice (notice.forge)}
       <AdvisoriesNotice forge={notice.forge} reason={notice.reason} />
@@ -2628,7 +2673,7 @@
 {/snippet}
 
 <PipelineDialog bind:this={pipeline} />
-<AdvisoriesDialog bind:this={advisories} />
+<AdvisoriesDialog bind:this={advisories} {unaccepted} />
 <PullRequestDetailsDialog
   bind:this={detailsDialog}
   onClosed={afterDetails}

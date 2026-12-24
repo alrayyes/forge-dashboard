@@ -1715,6 +1715,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/connections/github/app/unaccepted:
+    get:
+      operationId: getGitHubAppUnaccepted
+      x-mcp-excluded: "Session only: it is about the owner's own GitHub App setup."
+      x-sdk-excluded: "Session only: a personal API token is refused."
+      summary: Permissions installations have not accepted
+      description: |
+        For each account the board reads through the saved GitHub App, the
+        permissions the App has and the account's installation hasn't accepted,
+        optional ones included. Accounts with nothing to accept are left out,
+        and so are suspended and removed installations. Permissions the App
+        itself lacks aren't listed, since no installation can accept them.
+
+        The list is empty with no saved App in use. An installation GitHub
+        couldn't be asked about is left out rather than guessed at. Answers from
+        GitHub are reused for up to an hour. A GitHub App `installation` or
+        `installation_repositories` delivery, and a read of
+        `/api/v1/connections/github/app`, make the next request ask again.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: What is left to accept, by account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppUnaccepted"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The saved App or its installations couldn't be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/connections/github/app:
     get:
       operationId: getGitHubApp
@@ -9063,6 +9111,42 @@ components:
           type: [array, "null"]
           items:
             $ref: "#/components/schemas/GitHubAppPermission"
+    GitHubAppUnaccepted:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/GitHubAppUnacceptedAccount"
+    GitHubAppUnacceptedAccount:
+      type: object
+      required: [forge, account, url, permissions]
+      properties:
+        forge:
+          type: string
+          enum: [github]
+        account:
+          type: string
+          description: The account or organization the installation is on.
+        url:
+          type: string
+          description: Where an owner of the account accepts them, `""` when unknown.
+        permissions:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GitHubAppUnacceptedPermission"
+    GitHubAppUnacceptedPermission:
+      type: object
+      required: [name, required]
+      properties:
+        name:
+          type: string
+          description: GitHub's own name, such as `security_events`.
+        required:
+          type: string
+          enum: [read, write]
     GitHubAppPermission:
       type: object
       required: [name, required, granted, optional]
