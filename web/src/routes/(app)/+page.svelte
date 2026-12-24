@@ -179,7 +179,9 @@
   import PackagePill from "#lib/ui/PackagePill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
   import {
-    answerAccessChange,
+    hideNeedsYou,
+    unhideNeedsYou,
+    type HideItem,
     createAccessChanges,
     createOfflineRunners,
     createPushMirrors,
@@ -257,6 +259,13 @@
     readAccessChanges();
     readPackages();
   };
+  // The server republishes after a hide, and the lists are asked for afresh so
+  // the card agrees without waiting for that.
+  async function answerNeedsYou(sent: Promise<boolean>) {
+    const kept = await sent;
+    if (kept) readNeedsYou();
+    return kept;
+  }
   // A repository that syncs again is asked for afresh, so its line goes.
   async function syncMirrors(fullName: string) {
     const mirror = pushMirrors.find((m) => m.fullName === fullName);
@@ -1771,8 +1780,9 @@
     mirrors={pushMirrors}
     onSync={syncMirrors}
     ago={relativeTime}
-    ondismiss={(id) => answerAccessChange(id, "dismiss")}
-    onundo={(id) => answerAccessChange(id, "restore")}
+    onhide={(items: HideItem[], days?: number) =>
+      answerNeedsYou(hideNeedsYou(items, days))}
+    onrestore={(items: HideItem[]) => answerNeedsYou(unhideNeedsYou(items))}
   />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>

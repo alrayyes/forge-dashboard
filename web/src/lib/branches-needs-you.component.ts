@@ -61,8 +61,9 @@ const offlineRunner = {
 };
 
 let runners: (typeof offlineRunner)[] = [];
+let asked: [string, unknown][] = [];
 let rows: (typeof branch)[] = [branch];
-let alerts: (typeof alert)[] = [];
+let alerts: (typeof alert & { hideId?: string; hidden?: boolean })[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
 let mirrors: unknown[] = [];
 
@@ -74,8 +75,14 @@ beforeEach(async () => {
   mirrors = [];
   runners = [];
   rows = [branch];
-  window.fetch = ((input: RequestInfo | URL) => {
+  asked = [];
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/api/v1/needs-you/')) {
+      asked.push([url, JSON.parse(String(init?.body))]);
+      alerts = alerts.map((a) => ({ ...a, hidden: url.endsWith('/hide') }));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     if (url.includes('/api/v1/secret-alerts'))
       return Promise.resolve(Response.json({ alerts }));
     if (url.includes('/api/v1/push-mirrors'))
@@ -279,4 +286,39 @@ test('a repository with a leaked secret gets one pill that opens the security al
     .element(page.getByRole('heading', { name: 'Security alerts' }))
     .toBeVisible();
   await expect.element(page.getByTestId('secret-alert-row')).toBeVisible();
+});
+
+test('hiding a leaked secret changes the card alone: the row keeps its pill', async () => {
+  alerts = [{ ...alert, hideId: '7' }];
+  await render(Branches);
+
+  await page
+    .getByRole('button', {
+      name: 'More actions for leaked secret in acme/target',
+    })
+    .click();
+  await page.getByRole('menuitem', { name: 'Hide this' }).click();
+
+  await expect
+    .element(page.getByRole('button', { name: '1 hidden' }))
+    .toBeVisible();
+  expect(asked).toEqual([
+    [
+      '/api/v1/needs-you/hide',
+      {
+        items: [
+          {
+            kind: 'secretAlert',
+            forge: 'github',
+            fullName: 'acme/target',
+            id: '7',
+          },
+        ],
+      },
+    ],
+  ]);
+  await expect
+    .element(page.getByTestId('main-branch-secrets'))
+    .toHaveTextContent('1 leaked secret');
+  expect(page.getByTestId('all-green').query()).toBeNull();
 });

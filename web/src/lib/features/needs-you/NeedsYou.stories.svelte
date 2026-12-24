@@ -24,6 +24,7 @@
     forge: "github",
     fullName,
     number,
+    hideId: `secret-${number}`,
     secretType: "Example API Token",
     validity,
     createdAt: new Date(Date.now() - number * 3_600_000).toISOString(),
@@ -37,6 +38,7 @@
     forge: "github",
     fullName: "acme/widgets",
     id,
+    hideId: `report-${id}`,
     title: "Example report title",
     severity,
     createdAt: new Date(Date.now() - 72 * 3_600_000).toISOString(),
@@ -47,6 +49,7 @@
     forge: "forgejo",
     fullName,
     host: "mirror.example.net",
+    hideId: `mirror-${fullName}`,
     error: "Authentication failed.",
     failingSince: new Date(Date.now() - 6 * 3_600_000).toISOString(),
     mirrors,
@@ -56,6 +59,7 @@
     forge: "github",
     fullName: "octo-demo/gadgets",
     environment: "production",
+    hideId: "deployment-1",
     version: "v1.12.1",
     stillOn: "v1.12.0",
     at: new Date(Date.now() - 20 * 60_000).toISOString(),
@@ -66,6 +70,7 @@
     forge: "github",
     fullName: "acme/widgets",
     name,
+    hideId: `runner-${name}`,
     noRunnerOnline: true,
     offlineSince: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     url: "https://example.com/acme/widgets/settings/actions/runners",
@@ -76,6 +81,7 @@
     over: Partial<AccessChange>,
   ): AccessChange => ({
     id: `${kind}-1`,
+    hideId: `${kind}-1`,
     forge: "github",
     fullName: "demo-lab/portal",
     kind,
@@ -149,16 +155,45 @@
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />
 
 <Story
-  name="Access change dismissed"
-  args={{ alerts: [], access: ACCESS }}
+  name="One hidden, with Undo"
+  args={{ alerts: MANY }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: /Dismiss.*deploy key/ }),
+      canvas.getByRole("button", {
+        name: "More actions for leaked secret in acme/auth-service",
+      }),
     );
-    await expect(canvas.getByText(/^Dismissed: new deploy key/)).toBeVisible();
-    await expect(canvas.getByRole("button", { name: /Undo/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Hide this" }));
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "Hid leaked secret in acme/auth-service.",
+    );
+    await expect(canvas.getByRole("button", { name: /Undo/ })).toHaveFocus();
   }}
+/>
+
+<Story
+  name="Hidden ones shown"
+  args={{
+    alerts: [{ ...ONE[0], hidden: true }, ...MANY.slice(1, 3)],
+    runners: [
+      {
+        ...runner("demo-runner-1"),
+        hidden: true,
+        hiddenUntil: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "2 hidden" }));
+    await expect(canvas.getByText("Hidden · back in 7 days")).toBeVisible();
+  }}
+/>
+
+<Story
+  name="Everything hidden"
+  args={{ alerts: MANY.map((a) => ({ ...a, hidden: true })) }}
 />
 
 <Story name="Nothing" args={{ alerts: [] }} />

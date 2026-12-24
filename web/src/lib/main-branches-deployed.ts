@@ -60,6 +60,9 @@ export type FailedDeployment = {
   stillOn: string | null;
   at: string | null;
   url: string | null;
+  hideId?: string;
+  hidden?: boolean;
+  hiddenUntil?: string | null;
 };
 
 export function failedDeployments(branches: MainBranch[]): FailedDeployment[] {
@@ -74,6 +77,11 @@ export function failedDeployments(branches: MainBranch[]): FailedDeployment[] {
         stillOn: d.live ? d.live.tag || d.live.sha : null,
         at: d.at,
         url: d.url ? httpHref(d.url) : null,
+        ...(d.hideId && {
+          hideId: d.hideId,
+          hidden: d.hidden,
+          hiddenUntil: d.hiddenUntil,
+        }),
       })),
   );
 }

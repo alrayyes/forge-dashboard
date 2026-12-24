@@ -2,10 +2,11 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import {
   type AccessChange,
+  type HideItem,
   NeedsYou,
   type OfflineRunner,
   type PushMirror,
@@ -24,6 +25,7 @@ const alert = (
 ): SecretAlert => ({
   forge: 'github',
   fullName: `acme/repo-${number}`,
+  hideId: `secret-${number}`,
   number,
   secretType: 'Example API Token',
   validity: 'active',
@@ -38,6 +40,7 @@ const report = (
 ): VulnerabilityReport => ({
   forge: 'github',
   fullName: 'acme/widgets',
+  hideId: `report-${id}`,
   id,
   title: 'A title only the dialog may show',
   severity: 'high',
@@ -50,6 +53,7 @@ const mirror = (over: Partial<PushMirror> = {}): PushMirror => ({
   forge: 'forgejo',
   fullName: 'demo-lab/infra',
   host: 'mirror.example.net',
+  hideId: 'mirror-1',
   error: 'Authentication failed.',
   failingSince: new Date(Date.now() - 6 * 3600_000).toISOString(),
   mirrors: 1,
@@ -62,6 +66,7 @@ const runner = (
 ): OfflineRunner => ({
   forge: 'github',
   fullName: 'acme/widgets',
+  hideId: `runner-${name}`,
   name,
   offlineSince: new Date(Date.now() - 3 * 3600_000).toISOString(),
   url: 'https://forge.example/acme/widgets/settings/actions/runners',
@@ -74,6 +79,7 @@ const access = (
   over: Partial<AccessChange> = {},
 ): AccessChange => ({
   id: `${kind}-1`,
+  hideId: `${over.id ?? `${kind}-1`}`,
   forge: 'github',
   fullName: 'demo-lab/portal',
   kind,
@@ -92,8 +98,8 @@ function draw(
     waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
-    ondismiss?: (id: string) => Promise<boolean>;
-    onundo?: (id: string) => Promise<boolean>;
+    onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
+    onrestore?: (items: HideItem[]) => Promise<boolean>;
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -107,8 +113,8 @@ function draw(
         deployments: [],
         access: changes,
         ago: () => '2h ago',
-        ondismiss: async () => true,
-        onundo: async () => true,
+        onhide: async () => true,
+        onrestore: async () => true,
         ...answer,
       },
     }),
@@ -362,88 +368,286 @@ test('access changes alone draw the card', () => {
   expect(el.querySelector('section')).not.toBeNull();
 });
 
-test('Dismiss swaps the line for a Dismissed note with Undo, and the count drops', async () => {
-  const dismissed: string[] = [];
+const flat = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\s+/g, ' ').trim();
+const heading = (el: Element) => flat(el.querySelector('h2'));
+const said = (el: Element) => flat(el.querySelector('.needs-you-said-hidden'));
+const openMenu = (name: string) =>
+  page.getByRole('button', { name, exact: true }).click();
+const pick = (name: string) =>
+  page.getByRole('menuitem', { name, exact: true }).click();
+const menuItems = () =>
+  [...document.querySelectorAll('[role="menuitem"]')].map((i) => flat(i));
+
+function recording() {
+  const hid: [HideItem[], number | undefined][] = [];
+  const restored: HideItem[][] = [];
+  return {
+    hid,
+    restored,
+    onhide: async (items: HideItem[], days?: number) => {
+      hid.push([items, days]);
+      return true;
+    },
+    onrestore: async (items: HideItem[]) => {
+      restored.push(items);
+      return true;
+    },
+  };
+}
+
+test('a line menu hides that line, for good or for seven days, and all of its kind', async () => {
+  draw([alert(1), alert(2)], [report('GHSA-1')]);
+
+  await openMenu('More actions for leaked secret in acme/repo-1');
+  expect(menuItems()).toEqual([
+    'Hide this',
+    'Hide for 7 days',
+    'Hide all 2 leaked secrets',
+  ]);
+
+  // The open menu covers the line below it.
+  await userEvent.keyboard('{Escape}');
+  await openMenu('More actions for vulnerability report for acme/widgets');
+  expect(menuItems()).toEqual(['Hide this', 'Hide for 7 days']);
+});
+
+test('Hide this takes a leaked secret out, says so, and puts focus on Undo', async () => {
+  const asked = recording();
+  const el = draw([alert(1), alert(2)], [], [], asked);
+
+  await openMenu('More actions for leaked secret in acme/repo-1');
+  await pick('Hide this');
+
+  expect(asked.hid).toEqual([
+    [
+      [
+        {
+          kind: 'secretAlert',
+          forge: 'github',
+          fullName: 'acme/repo-1',
+          id: 'secret-1',
+        },
+      ],
+      undefined,
+    ],
+  ]);
+  expect(titles(el)).toEqual(['Leaked secret in acme/repo-2.']);
+  expect(heading(el)).toContain('Needs you 1');
+  await expect.poll(() => said(el)).toBe('Hid leaked secret in acme/repo-1.');
+  expect(el.querySelector('.needs-you-said-hidden')?.getAttribute('role')).toBe(
+    'status',
+  );
+  await expect.poll(() => flat(document.activeElement)).toMatch(/^Undo/);
+});
+
+test('Hide for 7 days sends the days and says them', async () => {
+  const asked = recording();
+  const el = draw([], [], [], { ...asked, runners: [runner('r1')] });
+
+  await openMenu('More actions for offline runner “r1”');
+  await pick('Hide for 7 days');
+
+  expect(asked.hid[0]?.[1]).toBe(7);
+  await expect.poll(() => said(el)).toBe('Hid offline runner “r1” for 7 days.');
+});
+
+test('Hide all of a kind takes only that kind', async () => {
+  const asked = recording();
+  const el = draw([alert(1), alert(2)], [report('GHSA-1')], [], asked);
+
+  await openMenu('More actions for leaked secret in acme/repo-1');
+  await pick('Hide all 2 leaked secrets');
+
+  expect(asked.hid[0]?.[0].map((i) => i.id)).toEqual(['secret-1', 'secret-2']);
+  expect(titles(el)).toEqual(['New vulnerability report for acme/widgets.']);
+  await expect.poll(() => said(el)).toBe('Hid 2 leaked secrets.');
+});
+
+for (const [choice, days, sentence] of [
+  ['Hide all 3', undefined, 'Hid 3 items.'],
+  ['Hide all 3 for 7 days', 7, 'Hid 3 items for 7 days.'],
+] as const)
+  test(`the heading menu does "${choice}"`, async () => {
+    const asked = recording();
+    const el = draw(
+      [1, 2].map((n) => alert(n)),
+      [report('GHSA-1')],
+      [],
+      asked,
+    );
+
+    await openMenu('More actions for Needs you');
+    await pick(choice);
+
+    expect(asked.hid[0]?.[0]).toHaveLength(3);
+    expect(asked.hid[0]?.[1]).toBe(days);
+    expect(heading(el)).toContain('Needs you 0');
+    await expect.poll(() => said(el)).toBe(sentence);
+  });
+
+test('one open item gets no heading menu', () => {
+  draw([alert(1)]);
+
+  expect(
+    page
+      .getByRole('button', { name: 'More actions for Needs you', exact: true })
+      .query(),
+  ).toBeNull();
+});
+
+test('Undo brings the lines back and moves focus to the heading', async () => {
+  const asked = recording();
+  const el = draw([alert(1), alert(2)], [], [], asked);
+  await openMenu('More actions for Needs you');
+  await pick('Hide all 2');
+
+  await page.getByRole('button', { name: /^Undo/ }).click();
+
+  expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1', 'secret-2']);
+  expect(titles(el)).toHaveLength(2);
+  expect(said(el)).toBe('');
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+});
+
+test('a refused hide puts the line back and says so', async () => {
+  const el = draw([alert(1)], [], [], { onhide: async () => false });
+
+  await openMenu('More actions for leaked secret in acme/repo-1');
+  await pick('Hide this');
+
+  await expect.poll(() => titles(el)).toHaveLength(1);
+  await expect.poll(() => said(el)).toBe("Couldn't hide. Try again.");
+});
+
+test('a refused restore leaves the line hidden and says so', async () => {
+  const el = draw([alert(1, { hidden: true }), alert(2)], [], [], {
+    onrestore: async () => false,
+  });
+  await page.getByRole('button', { name: '1 hidden' }).click();
+
+  await page.getByRole('button', { name: /^Restore/ }).click();
+
+  await expect.poll(() => said(el)).toBe("Couldn't restore. Try again.");
+  expect(heading(el)).toContain('Needs you 1');
+  await expect.element(page.getByText('Hidden (1)')).toBeVisible();
+});
+
+test('"N hidden" shows the hidden lines above the open ones, each with its chip', async () => {
+  const week = new Date(Date.now() + 7 * 86_400_000).toISOString();
+  const el = draw([alert(1, { hidden: true }), alert(2)], [], [], {
+    runners: [runner('r1', { hidden: true, hiddenUntil: week })],
+  });
+  expect(titles(el)).toEqual(['Leaked secret in acme/repo-2.']);
+  expect(heading(el)).toContain('Needs you 1');
+  const toggle = page.getByRole('button', { name: '2 hidden' });
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  await toggle.click();
+
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect([...el.querySelectorAll('h3')].map((h) => flat(h))).toEqual([
+    'Hidden (2)',
+    'Open (1)',
+  ]);
+  expect(titles(el)).toEqual([
+    'Leaked secret in acme/repo-1.',
+    'Runner “r1” is offline.',
+    'Leaked secret in acme/repo-2.',
+  ]);
+  expect(
+    [...el.querySelectorAll('.needs-you-chip')].map((c) => flat(c)),
+  ).toEqual(['Hidden', 'Hidden · back in 7 days']);
+});
+
+test('Restore returns a line to the open ones and moves focus to the heading', async () => {
+  const asked = recording();
+  const el = draw([alert(1, { hidden: true }), alert(2)], [], [], asked);
+  await page.getByRole('button', { name: '1 hidden' }).click();
+
+  await page
+    .getByRole('button', { name: 'Restore leaked secret in acme/repo-1' })
+    .click();
+
+  expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1']);
+  expect(heading(el)).toContain('Needs you 2');
+  expect(el.querySelectorAll('h3')).toHaveLength(0);
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+});
+
+test('with everything hidden the card is one line with a neutral border', () => {
+  const el = draw([alert(1, { hidden: true })]);
+
+  expect(heading(el)).toContain('Needs you 0');
+  expect(el.querySelectorAll('li')).toHaveLength(0);
+  expect(flat(el.querySelector('[aria-pressed]'))).toBe('1 hidden');
+  const card = el.querySelector('section') as HTMLElement;
+  expect(card.classList.contains('needs-you-quiet')).toBe(true);
+  expect(card.getBoundingClientRect().height).toBeLessThan(70);
+});
+
+test('an item the server cannot name has no menu', () => {
+  draw([alert(1, { hideId: undefined })]);
+
+  expect(page.getByRole('button', { name: /More actions/ }).query()).toBeNull();
+});
+
+test('an access change is hidden with the menu, with no Dismiss of its own', async () => {
+  const asked = recording();
   const el = draw(
     [],
     [],
-    [
-      access('deployKey', { subject: 'build-server', canWrite: true }),
-      access('public', { id: 'p' }),
-    ],
-    {
-      ondismiss: async (id) => {
-        dismissed.push(id);
-        return true;
-      },
-    },
+    [access('deployKey', { subject: 'build-server', canWrite: true })],
+    asked,
   );
+  expect(page.getByRole('button', { name: /Dismiss/ }).query()).toBeNull();
 
-  await page
-    .getByRole('button', { name: /Dismiss.*deploy key.*demo-lab\/portal/ })
-    .click();
+  await openMenu('More actions for new deploy key on demo-lab/portal');
+  await pick('Hide this');
 
-  expect(dismissed).toEqual(['deployKey-1']);
-  expect(el.textContent?.replace(/\s+/g, ' ')).toContain(
-    'Dismissed: new deploy key on demo-lab/portal.',
-  );
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
-    'Needs you 1',
-  );
-  await expect
-    .element(page.getByRole('button', { name: /Undo/ }))
-    .toBeVisible();
-});
-
-test('Undo brings the line back', async () => {
-  const undone: string[] = [];
-  const el = draw([], [], [access('public')], {
-    onundo: async (id) => {
-      undone.push(id);
-      return true;
-    },
+  expect(asked.hid[0]?.[0][0]).toMatchObject({
+    kind: 'accessChange',
+    id: 'deployKey-1',
   });
-  await page.getByRole('button', { name: /Dismiss/ }).click();
-
-  await page.getByRole('button', { name: /Undo/ }).click();
-
-  expect(undone).toEqual(['public-1']);
-  expect(titles(el)).toEqual(['demo-lab/portal is now public.']);
-});
-
-test('a dismissal the server refused puts the line back', async () => {
-  const el = draw([], [], [access('public')], { ondismiss: async () => false });
-
-  await page.getByRole('button', { name: /Dismiss/ }).click();
-
   await expect
-    .poll(() => titles(el))
-    .toEqual(['demo-lab/portal is now public.']);
+    .poll(() => said(el))
+    .toBe('Hid new deploy key on demo-lab/portal.');
 });
 
-test('the access buttons are a finger-sized target on a phone', async () => {
+test('on a phone the buttons go under the text, at a size a finger can hit', async () => {
   await page.viewport(390, 800);
-  const el = draw([], [], [access('public')]);
+  const el = draw([alert(1), alert(2, { hidden: true })], [report('GHSA-1')]);
+  await page.getByRole('button', { name: '1 hidden' }).click();
 
-  for (const target of el.querySelectorAll('a, button')) {
+  for (const line of el.querySelectorAll('li')) {
+    const text = line.querySelector('p') as HTMLElement;
+    const buttons = line.querySelector('.needs-you-actions') as HTMLElement;
+    expect(buttons.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      text.getBoundingClientRect().bottom,
+    );
+    expect(buttons.getBoundingClientRect().right).toBeCloseTo(
+      line.getBoundingClientRect().right - 12,
+      0,
+    );
+  }
+  // The toggle's 44px target is the shared pill's, a ::after around it.
+  for (const target of el.querySelectorAll('a, button:not(.filter-toggle)')) {
     expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
 });
 
 for (const theme of ['light', 'dark'])
-  test(`access lines and the dismissed note pass axe in the ${theme} theme`, async () => {
+  test(`hidden lines and the status line pass axe in the ${theme} theme`, async () => {
     document.documentElement.setAttribute('data-theme', theme);
     draw(
+      [alert(1, { hidden: true }), alert(2), alert(3)],
       [],
-      [],
-      [
-        access('public'),
-        access('deployKey', { subject: 'build-server', canWrite: true }),
-        access('collaborator', { subject: 'demo-friend' }),
-      ],
+      [access('public')],
     );
-    await page.getByRole('button', { name: /Dismiss.*deploy key/ }).click();
+    await openMenu('More actions for leaked secret in acme/repo-2');
+    await pick('Hide this');
+    await page.getByRole('button', { name: '2 hidden' }).click();
 
     const found = await axe.run(document.body, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
@@ -468,8 +672,6 @@ for (const theme of ['light', 'dark'])
 
     expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
-
-const flat = (el: Element) => el.textContent?.replace(/\s+/g, ' ').trim();
 
 test('a failing mirror names the repository, the host, the error and how long', () => {
   const el = draw([], [], [], { mirrors: [mirror()] });
@@ -558,7 +760,7 @@ test('a mirror that works again leaves the card and is told of in a note', async
     )
     .toBeVisible();
   expect(el.querySelector('section')).toBeNull();
-  expect(el.querySelector('[role="status"]')?.textContent).toContain(
+  expect(el.querySelector('.needs-you-note')?.textContent).toContain(
     'Synced just now.',
   );
 });
@@ -597,13 +799,13 @@ test('a mirror that fails again after it worked is not hidden by the note', asyn
   );
   flushSync();
   await page.getByRole('button', { name: /Sync now/ }).click();
-  await expect.element(page.getByRole('status')).toBeVisible();
+  await expect.poll(() => el.querySelector('.needs-you-note')).toBeTruthy();
 
   read.set('now', [mirror({ failingSince: again })]);
   flushSync();
 
   expect(el.querySelectorAll('li')).toHaveLength(1);
-  expect(el.querySelector('[role="status"]')).toBeNull();
+  expect(el.querySelector('.needs-you-note')).toBeNull();
 });
 
 test('a mirror target is a finger wide on a phone, without sideways scroll', async () => {
@@ -619,12 +821,12 @@ test('a mirror target is a finger wide on a phone, without sideways scroll', asy
 for (const theme of ['light', 'dark'])
   test(`mirror lines and notes pass axe in the ${theme} theme`, async () => {
     document.documentElement.setAttribute('data-theme', theme);
-    draw([], [], [], {
+    const el = draw([], [], [], {
       mirrors: [mirror(), mirror({ fullName: 'demo-lab/web', mirrors: 2 })],
       onSync: async () => ({ result: 'worksAgain' }),
     });
     await page.getByRole('button', { name: /Sync now/ }).click();
-    await expect.element(page.getByRole('status')).toBeVisible();
+    await expect.poll(() => el.querySelector('.needs-you-note')).toBeTruthy();
 
     const found = await axe.run(document.body, {
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],

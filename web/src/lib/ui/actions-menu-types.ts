@@ -1,5 +1,5 @@
 // What the ⋯ menu (ActionsMenu.svelte) lists.
-type ActionsMenuItem = {
+export type ActionsMenuItem = {
   id: string;
   label: string;
   // Held while the action runs: listed, still focusable, ignored on press.

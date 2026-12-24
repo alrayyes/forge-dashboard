@@ -166,7 +166,7 @@
   {/if}
   <div class="details-buttons">
     {#if actionsMenu.length > 0}
-      <ActionsMenuButton groups={actionsMenu} />
+      <ActionsMenuButton id="details-actions-button" groups={actionsMenu} />
     {/if}
     <button
       type="button"
