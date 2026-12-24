@@ -185,6 +185,9 @@ type MainBranch struct {
 	// environment, failed ones first. Absent when it has none, when the forge
 	// wasn't asked (Forgejo) or when the read was refused.
 	Deployments []MainBranchDeployment `json:"deployments,omitempty"`
+	// RegistryReleases are releases inferred, from a successful deployment, to
+	// be published to PyPI or Packagist, which send no package event (#8442).
+	RegistryReleases []PublishedPackage `json:"registryReleases,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.

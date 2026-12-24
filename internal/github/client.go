@@ -4060,6 +4060,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
 		row.Unreleased = unreleased[fullName]
 		row.Deployments = deployments[fullName]
+		row.RegistryReleases = c.keptRegistryReleases(fullName)
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)

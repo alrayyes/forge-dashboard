@@ -845,6 +845,7 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 	row.Advisories = c.advisoriesFor(ctx, owner, name, resp.Repository.URL)
 	row.Unreleased = c.unreleasedFor(ctx, owner, name, resp.Repository.LatestRelease, repo.DefaultBranchRef, nil)
 	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, c.keptDeployments(fullName), nil)
+	row.RegistryReleases = c.keptRegistryReleases(fullName)
 
 	return row, nil
 }
