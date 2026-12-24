@@ -62,6 +62,7 @@
         if (!got) return;
         passkeys = got;
         passkeysLoaded = true;
+        session.hasPasskey = got.length > 0;
       });
   }
 
@@ -248,7 +249,19 @@
     }
   }
 
+  // A forge session may not take away the last passkey: it has to be signed in
+  // with it first.
+  const removePasskeyLocked = $derived(
+    session.kind === "forge" && passkeys.length === 1,
+  );
+  const removeLockedReason = $derived(
+    session.signedInWith
+      ? `You signed in with ${session.signedInWith}. To remove your last passkey, sign in with it first.`
+      : "To remove your last passkey, sign in with it first.",
+  );
+
   async function removePasskey(id: string) {
+    if (removePasskeyLocked) return;
     passkeyStatus = "Removing…";
     passkeyStatusKind = "";
     try {
@@ -565,10 +578,10 @@
               class="btn-remove"
               type="button"
               data-passkey-id={key.id}
-              disabled={passkeys.length <= 1}
-              title={passkeys.length <= 1
-                ? "Can't remove your only passkey"
-                : ""}
+              aria-disabled={removePasskeyLocked ? "true" : undefined}
+              aria-describedby={removePasskeyLocked
+                ? "passkey-remove-locked"
+                : undefined}
               onclick={() => removePasskey(key.id)}
             >
               Remove
@@ -578,6 +591,9 @@
       </li>
     {/each}
   </ul>
+  {#if removePasskeyLocked}
+    <p class="hint" id="passkey-remove-locked">{removeLockedReason}</p>
+  {/if}
   <p class="empty-state" id="passkey-empty" hidden={passkeys.length > 0}>
     No passkeys yet.
   </p>

@@ -740,6 +740,30 @@ describe('saveGitHubApp', () => {
     if (r.kind === 'failed') expect(r.message).toContain('encryption key');
   });
 
+  test.each([
+    [409, 'last_way_in'],
+    [503, 'ways_in_unreadable'],
+  ])('%s %s says why and that nothing was saved', async (code, name) => {
+    const r = await saveGitHubApp(fields, async () =>
+      json({ error: 'the reason', code: name }, code),
+    );
+    expect(r).toMatchObject({
+      kind: 'failed',
+      applied: false,
+      message: 'Nothing was saved: the reason.',
+    });
+  });
+
+  test.each([
+    [409, 'last_way_in'],
+    [503, 'ways_in_unreadable'],
+  ])('a removal refused with %s %s says why', async (code, name) => {
+    const r = await removeGitHubApp(async () =>
+      json({ error: 'the reason', code: name }, code),
+    );
+    expect(r).toEqual({ kind: 'failed', message: 'Not removed: the reason.' });
+  });
+
   test('502 says GitHub could not be asked and nothing was saved', async () => {
     const r = await saveGitHubApp(fields, async () => json({}, 502));
     expect(r).toMatchObject({ kind: 'failed', applied: false });

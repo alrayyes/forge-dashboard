@@ -5,6 +5,7 @@
 // this decides the wording. No secret passes through the browser: the manifest
 // holds addresses and permissions only.
 import { signInSentence } from './github-app';
+import { wayInRefusal } from './refusal';
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -115,6 +116,20 @@ export async function startManifest(
     };
   }
   if (res.status === 401) return { kind: 'signed-out' };
+  const reason = res.ok
+    ? null
+    : wayInRefusal(
+        await res
+          .clone()
+          .json()
+          .catch(() => null),
+      );
+  if (reason !== null) {
+    return {
+      kind: 'failed',
+      message: `Nothing was changed on GitHub: ${reason}.`,
+    };
+  }
   if (res.status === 409) {
     return {
       kind: 'failed',

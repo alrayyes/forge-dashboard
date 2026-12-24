@@ -52,6 +52,19 @@ describe('disconnect', () => {
     });
   });
 
+  test.each([
+    [409, 'last_way_in', 'add a passkey or allow another account first'],
+    [503, 'ways_in_unreadable', 'the ways to sign in could not be read'],
+  ])("%s %s says why, in the server's words", async (code, name, error) => {
+    const refusal = Response.json({ error, code: name }, { status: code });
+    const { fetcher } = server(refusal, linked);
+    expect(await disconnect('github', linked, fetcher)).toEqual({
+      kind: 'failed',
+      settings: linked,
+      message: error,
+    });
+  });
+
   test('204 removes, with the settings read again', async () => {
     const { calls, fetcher } = server(noContent(), githubGone);
     expect(await disconnect('github', linked, fetcher)).toEqual({

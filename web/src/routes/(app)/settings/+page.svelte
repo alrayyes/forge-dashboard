@@ -909,6 +909,11 @@
     .entry-list .btn-small:hover {
       filter: brightness(1.05);
     }
+    .entry-list .btn-remove[aria-disabled="true"] {
+      opacity: 0.6;
+      cursor: default;
+      filter: none;
+    }
     .empty-state {
       font-size: 0.78125rem;
       color: var(--ink-3);

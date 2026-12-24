@@ -136,6 +136,20 @@ describe('startManifest', () => {
     expect(result.kind).toBe('failed');
   });
 
+  test.each([
+    [409, 'last_way_in'],
+    [503, 'ways_in_unreadable'],
+  ])('%s %s says why, and that nothing changed', async (code, name) => {
+    const result = await startManifest(
+      { owner: '', webhook: false },
+      async () => json({ error: 'the reason', code: name }, code),
+    );
+    expect(result).toEqual({
+      kind: 'failed',
+      message: 'Nothing was changed on GitHub: the reason.',
+    });
+  });
+
   test('409 says the encryption key is missing, and that nothing changed', async () => {
     const result = await startManifest(
       { owner: '', webhook: false },

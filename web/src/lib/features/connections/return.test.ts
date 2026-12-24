@@ -181,3 +181,8 @@ describe('an app creation started from the setup page', () => {
     expect(takeAppCreation(broken, 1)).toBe(false);
   });
 });
+
+test('a refused last way in is worded, not the catch-all', () => {
+  const back = parseSignInReturn('?error=last_way_in&forge=github');
+  expect(back.message).toContain('no way to sign in');
+});
