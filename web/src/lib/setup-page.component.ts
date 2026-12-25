@@ -222,6 +222,27 @@ const violations = async () =>
       `${v.id}: ${v.help} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
   );
 
+// The step you are on is state, so its number is a tint, never the solid
+// accent the page's primary button takes (#6851).
+for (const colour of SCHEMES) {
+  test(`the current step's number is a tint, ${colour}`, async () => {
+    await scheme(colour);
+    await open(base);
+    const num = document.querySelector(
+      '.step[data-state="current"] .step-num',
+    ) as HTMLElement;
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--accent)';
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(num).backgroundColor).not.toBe(accent);
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+    expect(getComputedStyle(num).outlineStyle).toBe('solid');
+  });
+}
+
 for (const [name, facts] of Object.entries(states)) {
   for (const width of WIDTHS) {
     for (const colour of SCHEMES) {
