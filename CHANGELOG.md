@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.12.1](https://github.com/alrayyes/forge-dashboard/compare/v24.12.0...v24.12.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **api:** serve empty alert lists before any settings are saved ([#8644](https://github.com/alrayyes/forge-dashboard/issues/8644)) ([5617c7e](https://github.com/alrayyes/forge-dashboard/commit/5617c7e67917ba7ce8fc3962f43ae0a0bf058ad3))
+
 ## [24.12.0](https://github.com/alrayyes/forge-dashboard/compare/v24.11.0...v24.12.0) (2026-12-25)
 
 
