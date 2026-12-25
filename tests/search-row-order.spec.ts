@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { branchFields } from './nav-counts-helper';
@@ -43,6 +43,16 @@ const issue = (number: number) => ({
   updatedAt: now(),
 });
 
+const MILESTONE = {
+  number: 1,
+  title: 'v2.0',
+  state: 'open',
+  dueOn: null,
+  url: 'https://example.com/milestone/1',
+  openCount: 2,
+  closedCount: 1,
+};
+
 const branch = (name: string) => ({
   forge: 'github',
   fullName: `example-org/${name}`,
@@ -72,9 +82,11 @@ const branch = (name: string) => ({
   staleSince: null,
 });
 
-async function serve(page: Page, kind?: string) {
+async function serve(page: Page, kind?: string, milestone = false) {
   const prs = [pr(1, kind), pr(2, kind)];
-  const issues = [issue(1), issue(2)];
+  const issues = [issue(1), issue(2)].map((i) =>
+    milestone ? { ...i, milestone: MILESTONE } : i,
+  );
   const branches = mainBranchesBody({
     generatedAt: now(),
     forges: [forgeHealth('github', { repoCount: 2 })],
@@ -246,3 +258,48 @@ test.describe('on a first visit', () => {
     await expect(page.locator('#filter-sheet')).toBeHidden();
   });
 });
+
+// Criterion 8: a phone's search row is three lines, so Sort and Group share
+// one, and the choice picked in each isn't cut off. Without milestones the
+// option reads "Group by milestone (none)", the widest there is.
+async function spareWidth(select: Locator) {
+  return select.evaluate((el: HTMLSelectElement) => {
+    const style = getComputedStyle(el);
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return Number.NaN;
+    pen.font = style.font;
+    return (
+      el.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight) -
+      pen.measureText(el.selectedOptions[0]?.text ?? '').width
+    );
+  });
+}
+
+for (const p of PAGES.filter((q) => q.parts === LIST)) {
+  for (const width of [380, 390]) {
+    for (const milestone of [false, true]) {
+      const data = milestone ? 'a milestone' : 'no milestone';
+      test(`${p.path} at ${width}px with ${data}: Sort and Group share a line`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await serve(page, p.kind, milestone);
+        await page.goto(p.path);
+        const sort = page.locator('#pr-sort-select');
+        const group = page.locator('#shared-group-select');
+        await expect(sort).toBeVisible();
+        await expect(group).toBeVisible();
+        if (milestone && p.path === '/issues.html') {
+          await group.selectOption('milestone');
+        }
+
+        const [a, b] = [await sort.boundingBox(), await group.boundingBox()];
+        expect(b?.y).toBe(a?.y);
+        expect(await spareWidth(sort)).toBeGreaterThanOrEqual(0);
+        expect(await spareWidth(group)).toBeGreaterThanOrEqual(0);
+      });
+    }
+  }
+}
