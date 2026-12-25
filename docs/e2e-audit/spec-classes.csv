@@ -121,7 +121,6 @@ footer-consistency.spec.ts,10.598,6,4,A,web/src/lib/features/hidden-pulls/footer
 forced-colors-current-page.spec.ts,5.084,2,2,A,,0.0
 forced-colors-pressed-pills.spec.ts,3.597,2,2,A,,0.0
 forced-colors-pressed-toggles.spec.ts,2.452,1,1,A,,0.0
-foreign-relation-pill.spec.ts,4.831,5,0,C,,4.8
 forge-cause.spec.ts,9.112,6,2,C,,6.1
 forge-filter-single-forge.spec.ts,6.343,7,3,C,,3.6
 forge-health-budgets.spec.ts,8.901,7,4,A,ForgeHealth.stories.svelte (proven),3.8
