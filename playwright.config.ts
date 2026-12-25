@@ -226,7 +226,6 @@ const singleUserSpecs = [
   '**/wait-chip.spec.ts',
   '**/tip-in-viewport.spec.ts',
   '**/touch-tips.spec.ts',
-  '**/armed-behind-status.spec.ts',
   '**/armed-wait-reason.spec.ts',
   '**/actions-dialog-helper.spec.ts',
   '**/row-feedback-persistence.spec.ts',

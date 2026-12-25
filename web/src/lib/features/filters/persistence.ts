@@ -1038,8 +1038,8 @@ export function applyServerState(
   trimPicks(state);
 }
 
-// True once nothing this page offers differs from the defaults: shared is
-// empty, no CI, merge or review pill, no title pattern, and hideDependencyDashboard is back
+// True once nothing this page offers differs from the defaults: shared holds no
+// filter (Group by is layout, #8687), no CI, merge or review pill, no title pattern, and hideDependencyDashboard is back
 // at its default-checked '1'. The refs pick counts only on its own page.
 export function filtersAreDefault(
   state: SharedFilterState,
@@ -1050,14 +1050,15 @@ export function filtersAreDefault(
   },
 ): boolean {
   return (
-    Object.keys(state.shared).every((k) =>
-      k === 'forge' ? !effectiveForge(state.shared[k]) : !state.shared[k],
+    Object.keys(state.shared).every(
+      (k) =>
+        !isFilter('shared', k) ||
+        (k === 'forge' ? !effectiveForge(state.shared[k]) : !state.shared[k]),
     ) &&
     !state.pr.ci &&
     !state.pr.merge &&
     !state.pr.review &&
     !state.pr.autoMerge &&
-    (page.pullsView || !state.view.issueGroup) &&
     !pickGroup(state, page.pullsView)[refsKey(page.pullsView)] &&
     (page.pullsView || !state.issue.blocked) &&
     // A saved pick this page does not offer is still a filter (#1620).
