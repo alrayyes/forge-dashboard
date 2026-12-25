@@ -10,7 +10,8 @@ import type { PillFold } from './ui/pill-model';
 
 // A closing or refs pill in a dialog for an issue in a repository the
 // dashboard does not track links to the forge in a new tab, so a click leaves
-// the dialog open (#4461). The page wiring is foreign-relation-pill.spec.ts.
+// the dialog open (#4461). The page wiring is
+// dashboard-foreign-relation-pill.component.ts.
 
 const issue = (over: Partial<ClosingIssue> = {}): ClosingIssue => ({
   repo: 'alrayyes/other',
