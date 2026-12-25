@@ -188,7 +188,6 @@ main-branches-page.spec.ts,47.359,37,15,C,,28.2
 main-branches-server-copy.spec.ts,6.505,7,0,B,,6.5
 main-branches-stream.spec.ts,1.633,4,0,C,,1.6
 mentioned-tickets.spec.ts,25.535,20,13,A,,8.9
-merge-wait-chip.spec.ts,30.095,25,12,C,web/src/lib/wait-chip.component.ts (proven),15.6
 merged-pr-pill.spec.ts,15.148,12,7,A,,6.3
 milestones-page.spec.ts,,8,2,C,,0.0
 mobile-filters.spec.ts,17.924,13,9,A,,5.5
