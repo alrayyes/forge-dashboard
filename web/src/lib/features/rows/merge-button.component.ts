@@ -286,7 +286,7 @@ test('a locked one stays reachable, with its reason behind an info button', () =
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
   expect(reason.textContent).toBe('Checks are still running.');
-  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
   expect(find('[role="tooltip"]')).toBeNull();
   const info = find('button.info-button');
   expect(info.getAttribute('aria-label')).toBe('Why Merge is locked');

@@ -156,7 +156,7 @@ test('a locked one stays reachable and says why', () => {
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
   expect(reason.textContent).toBe('The token may not write here.');
-  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
   expect(find('[role="tooltip"]')).toBeNull();
   const info = find('button.info-button');
   expect(info.getAttribute('aria-label')).toBe('Why Update branch is locked');

@@ -8,6 +8,7 @@ import AttrChips from './AttrChips.svelte';
 import type { AttrChipModel } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
 import { listenCiPill } from './ci-pill-listen.js';
+import LockedReason from './LockedReason.svelte';
 import MergeState from './MergeState.svelte';
 import MilestoneChip from './MilestoneChip.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
@@ -61,6 +62,13 @@ export function createDrawnParts() {
       props: ComponentProps<typeof MilestoneChip>,
     ) {
       keep(host, mount(MilestoneChip, { target: host, props }));
+    },
+    /** Draws a locked button's reason and its info button at the end of `host`. */
+    drawLockedReason(
+      host: HTMLElement,
+      props: ComponentProps<typeof LockedReason>,
+    ) {
+      keep(host, mount(LockedReason, { target: host, props }));
     },
     /** Draws every release that shipped the item at the end of `host`. */
     drawShipped(host: HTMLElement, model: ShippedModel | null) {
