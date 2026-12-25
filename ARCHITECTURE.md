@@ -561,7 +561,7 @@ One Go binary serves all of it. `web/` builds to static files that
   `features/integrations/`). `connections/account.ts` says when there is only
   one way in. Those two cards stay out of the feature:
   the login page reads its `index.ts`, and their styles would take that
-  stylesheet past the size Vite inlines, so it would block the first paint. The
+  stylesheet past Vite's inline limit, so it would block the first paint. The
   card styles it shares with Settings are `lib/ui/CardStyles.svelte`.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
