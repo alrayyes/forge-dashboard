@@ -5,6 +5,11 @@ line lists each environment, the tag or commit it runs and how long ago it went
 out, for example "production v2.4.1 2 d ago". The version is a pill, like the
 branch and release tag on the row, with a tag icon when it's a tag.
 
+When the default branch is ahead of an environment, the entry says by how much,
+as "5 commits behind". After a failed deploy it counts from the version still
+on. No count shows when the environment has the newest commit, or when the forge
+can't compare the two.
+
 ## A failed deploy
 
 A failed deploy shows in the failure colour: "production v1.12.1 failed 20 min

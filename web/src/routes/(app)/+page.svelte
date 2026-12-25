@@ -2605,7 +2605,7 @@
               <RefChip
                 icon={entry.stillOnTagged ? "tag" : undefined}
                 text={entry.stillOn}
-              />{/if}
+              />{/if}{#if entry.behind}, {entry.behind}{/if}
             {#if entry.url}<a
                 class="mb-deployed-run"
                 href={entry.url}

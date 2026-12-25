@@ -15,6 +15,7 @@ type Deployment = {
   at: string | null;
   url?: string;
   live?: { tag?: string; sha: string };
+  behind?: number;
 };
 
 const prod: Deployment = {
@@ -99,6 +100,23 @@ describe('the row line', () => {
     const failed: Deployment = { ...prod, state: 'failed' };
 
     expect(deployedLine(row([failed]), NOW)?.entries[0].stillOn).toBeNull();
+  });
+});
+
+describe('how far behind the default branch', () => {
+  const behind = (d: Deployment) =>
+    deployedLine(row([d]), NOW)?.entries[0].behind;
+
+  test('says by how many commits', () => {
+    expect(behind({ ...prod, behind: 5 })).toBe('5 commits behind');
+  });
+
+  test('one commit is singular', () => {
+    expect(behind({ ...prod, behind: 1 })).toBe('1 commit behind');
+  });
+
+  test('says nothing with no count', () => {
+    expect(behind(prod)).toBeNull();
   });
 });
 
