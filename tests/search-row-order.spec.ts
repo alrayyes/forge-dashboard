@@ -303,3 +303,30 @@ for (const p of PAGES.filter((q) => q.parts === LIST)) {
     }
   }
 }
+
+// Criterion 8's tablet: line two ends with Filters and Clear filters, at the
+// row's right edge, on all five pages.
+for (const p of PAGES) {
+  for (const width of [761, 768, 999]) {
+    test(`${p.path} at ${width}px: Filters and Clear filters end line two`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serve(page, p.kind);
+      await page.goto(p.path);
+      const clear = page.locator('#clear-filters-button');
+      await expect(clear).toBeVisible();
+      const [search, filters, end] = [
+        await page.locator(p.parts[0] as string).boundingBox(),
+        await page.locator('#filters-button').boundingBox(),
+        await clear.boundingBox(),
+      ] as { x: number; y: number; width: number; height: number }[];
+
+      expect(end.y).toBeGreaterThan(search.y);
+      expect(Math.abs(end.y - filters.y)).toBeLessThan(end.height / 2);
+      expect(
+        Math.abs(end.x + end.width - (search.x + search.width)),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+}

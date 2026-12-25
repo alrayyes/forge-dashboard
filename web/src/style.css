@@ -5672,6 +5672,10 @@ button.pipeline-check-link:disabled {
   .filter-bar-top:has(.board-sorting) .search-wrap {
     flex-basis: calc(100% - 7.5rem - 10px);
   }
+  /* Filters and Clear filters end that second line, at the right. */
+  .filter-bar-top .search-actions {
+    margin-inline-start: auto;
+  }
 }
 .sheet-field {
   display: contents;
