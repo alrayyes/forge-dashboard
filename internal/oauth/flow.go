@@ -181,9 +181,9 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
 }
 
-// beginHeld is BeginAs for the browser that holds setup. There is one such
-// browser, so there is one such attempt.
-func (f *Flow) beginHeld(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, to ReturnTo) (string, string) {
+// beginHeld is BeginWith for the browser that holds setup. There is one such
+// browser, so there is one such attempt. adjust names the client it uses.
+func (f *Flow) beginHeld(instance string, to ReturnTo, adjust func(*oauth2.Config)) (string, string) {
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
@@ -191,7 +191,7 @@ func (f *Flow) beginHeld(endpoint oauth2.Endpoint, instance, clientID string, sc
 	defer f.mu.Unlock()
 
 	cfg := f.cfg
-	cfg.Endpoint, cfg.ClientID, cfg.ClientSecret, cfg.Scopes = endpoint, clientID, "", scopes
+	adjust(&cfg)
 
 	f.dropExpired()
 	maps.DeleteFunc(f.pending, func(_ string, a attempt) bool { return a.held })
