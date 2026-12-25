@@ -10,9 +10,8 @@ and you're its only user. Neither this nor signing in asks for a username; the
 browser offers the passkey it saved for the site.
 
 Once the board has an owner, the setup screen is gone and the server refuses a
-second registration. If someone else finishes while your page is open, it says
-**This board already has an owner**. Add more passkeys on the Account page
-while signed in.
+second registration. If someone else finishes first, your open page says
+**This board already has an owner**. Add more passkeys on the Account page.
 
 ## Add, rename and remove passkeys
 
@@ -20,6 +19,8 @@ The Account page (`/account.html`) lists each passkey by name. Give each one a
 name you will recognise, such as "laptop" or "YubiKey", with 1 to 64 characters.
 **Rename** and **Remove** sit beside each name. A passkey that never had a name
 shows the date it was added.
+
+The header's round button leads here and to **Sign out**.
 
 You can remove your last passkey, from a passkey session, while a [forge
 account is allowed to sign in](sign-in-with-a-forge-account.md).

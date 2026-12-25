@@ -3,19 +3,22 @@
 // ranges. Pure, so it is tested without a browser (time-to-close.test.ts); the
 // card only draws the answers (#7420).
 
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import { AGE_BUCKETS, bucketForAge } from './insights.js';
 
 type ClosedIssue = Schema<'ClosedIssue'>;
 
 // What the cards read of a closed issue or a closed pull request.
-export type ClosedItem = {
-  createdAt: string;
-  closedAt: string;
-  closeReason?: ClosedIssue['closeReason'];
-  // Pull requests only: null for one closed without merging.
-  mergedAt?: string | null;
-};
+type ClosedTimes = { createdAt: string; closedAt: string };
+export type ClosedItem = Retyped<
+  'ClosedIssue',
+  ClosedTimes & { closeReason?: ClosedIssue['closeReason'] }
+> &
+  Retyped<
+    'ClosedPullRequest',
+    // Pull requests only: null for one closed without merging.
+    ClosedTimes & { mergedAt?: string | null }
+  >;
 
 // The pills, longest last. The API keeps 90 days (`windowDays`), so 90 is the
 // most it can show.

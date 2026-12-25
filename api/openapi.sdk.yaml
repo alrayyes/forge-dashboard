@@ -6146,6 +6146,7 @@ components:
           name,
           owner,
           settingsUrl,
+          permissionsUrl,
           missingPermissions,
           installations,
           webhook,
@@ -6173,6 +6174,9 @@ components:
         settingsUrl:
           type: string
           description: The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown.
+        permissionsUrl:
+          type: string
+          description: Where the app's owner changes its permissions on GitHub, under the organization when one owns the app; empty when the slug or the kind of owner is unknown.
         missingPermissions:
           description: Null means they could not be checked; an empty list means nothing is missing.
           type: [array, "null"]
@@ -6204,7 +6208,7 @@ components:
             `webhook` keeps the state.
     GitHubAppInstallation:
       type: object
-      required: [id, accountLogin, missingPermissions]
+      required: [id, accountLogin, settingsUrl, missingPermissions]
       properties:
         id:
           type: integer
@@ -6212,6 +6216,9 @@ components:
         accountLogin:
           type: string
           description: The account or organization; empty when never recorded.
+        settingsUrl:
+          type: string
+          description: The installation's settings page on GitHub, where a permission change is accepted; empty when the installation could not be read.
         missingPermissions:
           description: Null means they could not be checked; an empty list means nothing is missing.
           type: [array, "null"]
@@ -11174,7 +11181,7 @@ components:
         `behindBase` and `inConflict` are not parts of `total`. They are facts
         about the same pull requests, so a client can mark the group that holds
         one. A draft, a hidden pull request and an empty one (behind only) are
-        counted nowhere. All ten are always present.
+        counted nowhere. All ten are always present; `failedRunning` is left out when zero.
       properties:
         total:
           type: integer
@@ -11201,6 +11208,12 @@ components:
             (`awaitingWorkflowApproval`) is counted in `total` and not here,
             as nothing failed; one with a job that really failed beside a
             held run still counts.
+        failedRunning:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the `failed` ones still have a check running or waiting.
+            Not a part of `total`. Left out when there are none.
         passed:
           type: integer
           minimum: 0

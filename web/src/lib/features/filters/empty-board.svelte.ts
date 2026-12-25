@@ -23,11 +23,12 @@ const NOUN: Record<string, string> = {
   bots: 'bot pull requests',
 };
 
-// The group's All pill, where a reset leaves focus. Where the pills are in the
+// The group's selected pill, where a reset leaves focus: All, or the value
+// every result shares, shown in its place (#8585). Where the pills are in the
 // closed Filters sheet it is the button that opens it.
-function allPill(group: PillGroup): HTMLElement | null {
+function selectedPill(group: PillGroup): HTMLElement | null {
   const pill = document.querySelector<HTMLElement>(
-    `[data-group="${group}"] .quick-pill[data-pill="all"]`,
+    `[data-group="${group}"] .quick-pill[aria-checked="true"]`,
   );
   return pill && pill.getClientRects().length > 0
     ? pill
@@ -112,7 +113,7 @@ export function pageCauses(
   title?: string,
   issues?: IssueRules,
 ): EmptyCause[] {
-  const causes = causesFromChips(chips, allPill);
+  const causes = causesFromChips(chips, selectedPill);
   if (title)
     causes.push({
       label: `Title "${title}"`,

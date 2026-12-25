@@ -6,6 +6,7 @@
 import { BackendStatusError } from '../dashboard-read-error';
 import { BACKGROUND_READ_HEADER } from '../presence-browser';
 import { adviseReadIntervalMs } from '../read-interval';
+import type { Unchecked } from './api.js';
 import {
   applyBoardFacts,
   applySubjectEvent,
@@ -390,10 +391,12 @@ export function createDashboardFeed<S>(
     // absent or different one leaves the page behaving as it did without it.
     source.addEventListener('restarting', (event) => {
       try {
-        const data = JSON.parse((event as MessageEvent).data);
+        const data: Unchecked<'RestartingEvent'> | null = JSON.parse(
+          (event as MessageEvent).data,
+        );
         const keys =
           data !== null && typeof data === 'object' ? Object.keys(data) : [];
-        if (keys.length === 1 && data.restarting === true) setRestarting(true);
+        if (keys.length === 1 && data?.restarting === true) setRestarting(true);
       } catch {
         /* as above */
       }

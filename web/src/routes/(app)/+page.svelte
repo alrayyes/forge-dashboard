@@ -44,7 +44,7 @@
   import {
     branchesAwaitingFlag,
     branchesLoading,
-    firstRefreshJustFinished,
+    firstRefreshCallsForRead,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -152,6 +152,7 @@
     offeredForges,
     offeredStatuses,
     authorOptions,
+    branchChoiceGroups,
     committedOffered,
     isFiltered,
     filterFromState,
@@ -489,6 +490,8 @@
     untrack(() => rowWatcher.set(wanted));
   });
   const chips = $derived(chipCounts(scoped, filter));
+  // What every row left by the other filters shares, shown in place of All.
+  const groups = $derived(branchChoiceGroups(scoped, filter, chips));
   // One pill for each type some row carries, and the picked one.
   const packageTypes = $derived(
     [
@@ -880,6 +883,9 @@
     return `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
   }
 
+  // Set by a read that was sent before the flag said done and found nothing.
+  let emptyReadBeforeDone = $state(false);
+
   // The one read of GET /api/v1/main-branches: the first draw, and the fallback
   // when the stream is down. Every update after that comes from the stream.
   async function load(initial = false, asked = false) {
@@ -887,12 +893,15 @@
       refreshing = true;
       refreshError = null;
     }
+    const askedBeforeDone = firstRefresh.done !== true;
     try {
       const res = await fetch("/api/v1/main-branches", {
         headers: { Accept: "application/json" },
       });
       if (!res.ok) throw new BackendStatusError(res.status);
-      apply((await res.json()) as MainBranches, asked);
+      const list = (await res.json()) as MainBranches;
+      apply(list, asked);
+      emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
     } catch (err) {
       noteLoadFailure(err, asked, initial);
       redrawOpenControl();
@@ -1054,11 +1063,11 @@
     el && el.getClientRects().length > 0
       ? el
       : document.getElementById("filters-button");
-  // The first pill of a group.
-  const firstPill = (group: string) => () =>
+  // The selected pill of a group: All, or the value shown in its place (#8585).
+  const selectedPill = (group: string) => () =>
     drawn(
       document.querySelector<HTMLElement>(
-        `[aria-labelledby="${group}-label"] .filter-pill`,
+        `[aria-labelledby="${group}-label"] .filter-pill[aria-checked="true"]`,
       ),
     );
   const emptyText = $derived(
@@ -1085,11 +1094,11 @@
           polling: () => (onlyPolling = false),
         },
         {
-          status: firstPill("mb-status"),
-          forge: firstPill("mb-forge"),
-          advisories: firstPill("mb-advisories"),
-          release: firstPill("mb-release"),
-          package: firstPill("mb-package"),
+          status: selectedPill("mb-status"),
+          forge: selectedPill("mb-forge"),
+          advisories: selectedPill("mb-advisories"),
+          release: selectedPill("mb-release"),
+          package: selectedPill("mb-package"),
         },
       ),
     ),
@@ -1111,7 +1120,9 @@
     ]);
     await tick();
     drawn(
-      document.querySelector<HTMLElement>("#filter-controls .filter-pill"),
+      document.querySelector<HTMLElement>(
+        '#filter-controls .filter-pill[aria-checked="true"]',
+      ),
     )?.focus();
   }
 
@@ -1301,11 +1312,14 @@
   }
 
   // Read again when the first refresh finishes, instead of showing the empty
-  // list until the next poll (#1729). A failed read keeps the rows on screen.
+  // list (#1729, #8619). A failed read keeps the rows on screen.
   let lastDone: boolean | undefined;
   $effect(() => {
     const done = firstRefresh.done;
-    if (firstRefreshJustFinished(lastDone, done)) untrack(() => load());
+    if (firstRefreshCallsForRead(lastDone, done, emptyReadBeforeDone)) {
+      emptyReadBeforeDone = false;
+      untrack(() => load());
+    }
     lastDone = done;
   });
 
@@ -2087,11 +2101,13 @@
             offered={statusOffered}
             counts={chips.status}
             status={filter.status}
+            shared={groups.status.shared}
             onselect={setStatus}
           />
           <FilterGroup label="Forge" id="mb-forge">
             <FilterPill
-              pressed={filter.forge === "all"}
+              hidden={groups.forge.shared !== undefined}
+              pressed={groups.forge.pressed("all")}
               onclick={() => setForge("all")}
             >
               All
@@ -2099,9 +2115,9 @@
             {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
               <FilterPill
                 {forge}
-                pressed={filter.forge === forge}
+                pressed={groups.forge.pressed(forge)}
                 count={chips.forge[forge]}
-                onclick={() => setForge(forge)}
+                onclick={() => groups.forge.press(forge, setForge)}
               >
                 {forgeLabelOf(forge)}
               </FilterPill>
@@ -2109,53 +2125,55 @@
           </FilterGroup>
           <FilterGroup label="Alerts" id="mb-advisories">
             <FilterPill
-              pressed={filter.advisories === "all"}
+              hidden={groups.advisories.shared !== undefined}
+              pressed={groups.advisories.pressed("all")}
               onclick={() => setAdvisories("all")}
             >
               Any
             </FilterPill>
             {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
               <FilterPill
-                pressed={filter.advisories === key}
+                pressed={groups.advisories.pressed(key)}
                 count={chips.advisories[key]}
                 noMatch={!advisoryOffered.has(key)}
-                onclick={() => setAdvisories(key)}
+                onclick={() => groups.advisories.press(key, setAdvisories)}
               >
                 {label}
               </FilterPill>
             {/each}
             <FilterPill
               status="unknown"
-              pressed={filter.advisories === "unknown"}
+              pressed={groups.advisories.pressed("unknown")}
               count={chips.advisories.unknown}
               noMatch={!advisoryOffered.has("unknown")}
-              onclick={() => setAdvisories("unknown")}
+              onclick={() => groups.advisories.press("unknown", setAdvisories)}
             >
               Unknown
             </FilterPill>
           </FilterGroup>
           <FilterGroup label="Release" id="mb-release">
             <FilterPill
-              pressed={filter.release === "all"}
+              hidden={groups.release.shared !== undefined}
+              pressed={groups.release.pressed("all")}
               onclick={() => setRelease("all")}
             >
               Any
             </FilterPill>
             <FilterPill
-              pressed={filter.release === "unreleased"}
+              pressed={groups.release.pressed("unreleased")}
               count={chips.release.unreleased}
               noMatch={chips.release.unreleased === 0 &&
                 filter.release !== "unreleased"}
-              onclick={() => setRelease("unreleased")}
+              onclick={() => groups.release.press("unreleased", setRelease)}
             >
               Unreleased work
             </FilterPill>
             <FilterPill
-              pressed={filter.release === "failed"}
+              pressed={groups.release.pressed("failed")}
               count={chips.release.failed}
               noMatch={chips.release.failed === 0 &&
                 filter.release !== "failed"}
-              onclick={() => setRelease("failed")}
+              onclick={() => groups.release.press("failed", setRelease)}
             >
               Failed deployment
             </FilterPill>
@@ -2164,7 +2182,8 @@
           {#if packages}
             <FilterGroup label="Package" id="mb-package">
               <FilterPill
-                pressed={filter.package === "all"}
+                hidden={groups.package.shared !== undefined}
+                pressed={groups.package.pressed("all")}
                 onclick={() => setPackage("all")}
               >
                 Any
@@ -2172,19 +2191,19 @@
               {#each packageTypes as type (type)}
                 {@const count = chips.package.types[type] ?? 0}
                 <FilterPill
-                  pressed={filter.package === type}
+                  pressed={groups.package.pressed(type)}
                   {count}
                   noMatch={count === 0 && filter.package !== type}
-                  onclick={() => setPackage(type)}
+                  onclick={() => groups.package.press(type, setPackage)}
                 >
                   {type}
                 </FilterPill>
               {/each}
               <FilterPill
-                pressed={filter.package === "none"}
+                pressed={groups.package.pressed("none")}
                 count={chips.package.none}
                 noMatch={chips.package.none === 0 && filter.package !== "none"}
-                onclick={() => setPackage("none")}
+                onclick={() => groups.package.press("none", setPackage)}
               >
                 None
               </FilterPill>
@@ -2199,7 +2218,7 @@
           </div>
           <DateFilters
             filters={[["committed", "Committed"]]}
-            value={filter.committed}
+            value={filter.committed || groups.committed}
             offered={ages}
             onchange={setCommitted}
           />

@@ -546,6 +546,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'what-a-filter-shows-with-nothing-picked',
+    title: 'What a filter shows with nothing picked',
+    description: 'Why a filter can show one value in place of All.',
+    group: 'understand',
+  },
+  {
     slug: 'use-the-label-repo-and-author-filters',
     title: 'Use the label, repo and author filters',
     description: 'Pick several values and how the choices narrow each other.',
@@ -724,6 +730,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'read-the-navigation-counts',
       'follow-a-pipeline-live',
       'which-filter-choices-a-page-offers',
+      'what-a-filter-shows-with-nothing-picked',
       'use-the-label-repo-and-author-filters',
       'remember-your-filters',
       'link-to-a-filtered-page',

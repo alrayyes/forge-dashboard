@@ -39,6 +39,8 @@
     startPresence,
   } from "#lib/presence-browser.js";
   import NavPills from "#lib/NavPills.svelte";
+  import AccountMenu from "#lib/AccountMenu.svelte";
+  import type { Identity } from "#lib/account.js";
   import BottomNav from "#lib/BottomNav.svelte";
   import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
   import { firstRefreshLoading } from "#lib/first-refresh.js";
@@ -53,7 +55,10 @@
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
   import { releasedRange, reloadMessage } from "#lib/service-status.js";
   import WhatChanged from "#lib/WhatChanged.svelte";
-  import { session as sessionState } from "#lib/session-state.svelte.js";
+  import {
+    readPicture,
+    session as sessionState,
+  } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
@@ -111,6 +116,18 @@
   // signed-out reader sees the brand alone and not links that lead to sign-in.
   const showChrome = $derived(
     !isPublicRoute() || sessionState.signedIn === true,
+  );
+
+  // Who the session check found: null until it answers.
+  const identity = $derived<Identity | null>(
+    sessionState.kind
+      ? {
+          name: sessionState.name,
+          login: sessionState.login,
+          kind: sessionState.kind,
+          picture: sessionState.picture,
+        }
+      : null,
   );
 
   // Marks the page for style.css, which keeps no room for a tab bar that is
@@ -378,6 +395,7 @@
             // No session, so no count is this visitor's to see.
             endNavCountsSession();
             sessionState.signedIn = false;
+            sessionState.picture = null;
             if (!isPublicRoute()) {
               goToSignIn();
             }
@@ -394,7 +412,10 @@
           sessionOkAt = Date.now();
           sessionState.signedIn = true;
           sessionState.kind = session.kind;
+          sessionState.name = session.displayName;
+          sessionState.login = session.username;
           sessionState.signedInWith = session.signedInWith ?? "";
+          void readPicture();
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();
@@ -720,29 +741,7 @@
           </a>
           <HeaderHelpLink current={onHelp} />
         </nav>
-        <button
-          class="theme-toggle"
-          id="logout-button"
-          type="button"
-          aria-label="Sign out"
-          title="Sign out"
-          onclick={signOut}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path
-              d="M16 17l5-5-5-5"
-            /><path d="M21 12H9" />
-          </svg>
-        </button>
+        <AccountMenu {identity} onsignout={signOut} />
       </div>
     {/if}
   </header>
@@ -803,6 +802,7 @@
     isCurrent={isCurrentRoute}
     helpCurrent={onHelp}
     {isOpening}
+    {identity}
     onsignout={signOut}
   />
 {/if}

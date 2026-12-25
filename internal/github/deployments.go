@@ -137,6 +137,8 @@ func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo, r
 		return
 	}
 
+	published := map[string][]dashboard.PublishedPackage{}
+	commits := map[string]map[string]string{}
 	for i, r := range batch {
 		full := r.Owner.Login + "/" + r.Name
 		page := resp[aliases[i]]
@@ -146,10 +148,13 @@ func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo, r
 
 			continue
 		}
-		value := deploymentsFrom(page.Deployments.Nodes)
-		published := registryReleasesFrom(full, page.Deployments.Nodes, page.Releases.Nodes)
-		c.deployments.Store(full, deploymentsEntry{value: value, published: published, at: time.Now()})
-		result[full] = value
+		result[full] = deploymentsFrom(page.Deployments.Nodes)
+		published[full] = registryReleasesFrom(full, page.Deployments.Nodes, page.Releases.Nodes)
+		commits[full] = tagCommits(page.Releases.Nodes)
+	}
+	c.nameRegistryReleases(ctx, batch, published, commits)
+	for full, releases := range published {
+		c.deployments.Store(full, deploymentsEntry{value: result[full], published: releases, at: time.Now()})
 	}
 }
 

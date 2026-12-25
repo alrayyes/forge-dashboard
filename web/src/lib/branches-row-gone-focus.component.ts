@@ -149,6 +149,8 @@ const violations = async () =>
 
 for (const [dialog, selector] of Object.entries(dialogs)) {
   test(`the ${dialog} dialog, its row filtered out, closes onto the search box`, async () => {
+    // A red one too: Passing has to narrow something to be picked (#8585).
+    served = [...served, { ...row('red', 31), status: 'failed' }];
     await mount();
     await userEvent.click(
       document.querySelector(

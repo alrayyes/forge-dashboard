@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The two Connections cards: GitHub and Forgejo, each with its sign-in area
+  // The two Connections cards: GitHub and Forgejo, each with its connection
   // and the fields beneath. The section owns the values, the
   // save and the refusals, so this draws them and reports what the person
   // does. The Save bar below the cards is ConnectionsSection's.
@@ -8,11 +8,9 @@
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { skippedAvatarLead } from "#lib/avatar-skipped.js";
   import { awaitsApproval } from "#lib/setup.js";
-  import type { Disconnected } from "./disconnect.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";
   import GitHubConnection from "./GitHubConnection.svelte";
   import type { SignInReturn } from "./return.js";
-  import type { Forge } from "./state.js";
 
   let {
     forgejoUrl = $bindable(),
@@ -24,14 +22,12 @@
     skippedAvatarHostList,
     fieldErrors,
     saving,
-    disconnecting,
-    revokeFoundLater,
+    appBusy,
     unsavedGroups,
     typedForgejo,
     onretry,
     onpending,
-    ondisconnecting,
-    ondisconnected,
+    onappbusy,
   }: {
     forgejoUrl: string;
     savedSettings: Schema<"SettingsResponse"> | null;
@@ -43,19 +39,14 @@
     // The server's refusal of a field, keyed by the field's name.
     fieldErrors: Record<string, string>;
     saving: boolean;
-    // The forge whose disconnect is under way, if one is.
-    disconnecting: Forge | null;
-    revokeFoundLater: boolean;
+    // The GitHub App is being saved or removed.
+    appBusy: boolean;
     unsavedGroups: string[];
     // Something is typed in the Forgejo sign-in fields.
     typedForgejo: boolean;
     onretry: () => void | Promise<void>;
     onpending: (pending: boolean) => void;
-    ondisconnecting: (forge: Forge | null) => void;
-    ondisconnected: (
-      forge: Forge,
-      result: Disconnected,
-    ) => void | Promise<void>;
+    onappbusy: (busy: boolean) => void;
   } = $props();
 
   function describedBy(field: string, base: string): string {
@@ -84,20 +75,13 @@
           : false}
         installationsUnreadable={signInReturn.installationsUnreadable}
         error={signInReturn.forge === "github" ? signInReturn.message : ""}
-        blocked={saving || disconnecting === "forgejo"}
-        unconfirmed={revokeFoundLater}
+        blocked={saving}
         unsaved={unsavedGroups}
         {typedForgejo}
-        onbusy={(busy) => ondisconnecting(busy ? "github" : null)}
-        ondisconnected={(result) => ondisconnected("github", result)}
+        onbusy={onappbusy}
       />
     </div>
   {/if}
-  <p class="hint">
-    Rebase and Recreate on a Dependabot pull request are posted as your
-    signed-in GitHub account, because Dependabot ignores a GitHub App. Without a
-    signed-in account they stay locked.
-  </p>
 </div>
 
 <div class="card">
@@ -112,15 +96,13 @@
         factsFailed={setupFactsFailed}
         {onretry}
         error={signInReturn.forge === "forgejo" ? signInReturn.message : ""}
-        blocked={saving || disconnecting === "github"}
+        blocked={saving || appBusy}
         unsaved={unsavedGroups}
         {onpending}
-        onbusy={(busy) => ondisconnecting(busy ? "forgejo" : null)}
-        ondisconnected={(result) => ondisconnected("forgejo", result)}
       />
     </div>
   {/if}
-  <!-- The address lives in the "Connected as" line while connected; the value
+  <!-- The address lives in the "Connected to" line while connected; the value
        stays in the form state, so Save sends it unchanged. -->
   {#if !savedSettings?.forgejoOAuthConnected}
     <div class="field">

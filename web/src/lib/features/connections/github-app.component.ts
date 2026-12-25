@@ -764,6 +764,64 @@ test('optional permissions not granted are a quiet note, not a warning', async (
     .not.toBeInTheDocument();
 });
 
+const APP_PAGE =
+  'https://github.com/settings/apps/demo-forge-board/permissions';
+const INSTALLATION_PAGE =
+  'https://github.com/organizations/acme-demo/settings/installations/2';
+const deployments = {
+  name: 'deployments',
+  required: 'read',
+  granted: 'none',
+  optional: true,
+};
+
+test("the optional note links to the app's permissions page in a new tab", async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        permissionsUrl: APP_PAGE,
+        missingPermissions: [deployments],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  const link = screen.getByRole('link', {
+    name: 'App permissions on GitHub (opens in a new tab)',
+  });
+
+  await expect.element(link).toHaveAttribute('href', APP_PAGE);
+  await expect.element(link).toHaveAttribute('target', '_blank');
+  await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('an installation with a permission to accept links to its settings page', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [],
+        installations: [
+          {
+            id: 2,
+            accountLogin: 'acme-demo',
+            settingsUrl: INSTALLATION_PAGE,
+            missingPermissions: [deployments],
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  const link = screen.getByRole('link', {
+    name: 'acme-demo installation settings on GitHub (opens in a new tab)',
+  });
+
+  await expect.element(link).toHaveAttribute('href', INSTALLATION_PAGE);
+  await expect.element(link).toHaveAttribute('target', '_blank');
+  await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
 test('permissions that were not checked, or none missing, say nothing', async () => {
   server(status({ app: { ...app, missingPermissions: [] } }));
   const screen = await render(GitHubAppCard, {});

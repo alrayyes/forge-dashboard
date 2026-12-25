@@ -74,12 +74,46 @@ function onKeydown(group: HTMLElement, e: KeyboardEvent): void {
   next.click();
 }
 
+// The focused radio can be hidden under the user: All gives way to the value
+// every result shares (#8585). The browser drops that focus to the page, so
+// the group remembers who had it and hands it to the checked one.
+function focusKeeper(group: HTMLElement) {
+  let held: HTMLElement | null = null;
+  const take = (e: FocusEvent) => {
+    held = e.target as HTMLElement;
+  };
+  // A blur of a radio still on screen is the user leaving.
+  const leave = (e: FocusEvent) => {
+    if (!(e.target as HTMLElement).hidden) held = null;
+  };
+  group.addEventListener('focusin', take);
+  group.addEventListener('focusout', leave);
+  return {
+    follow() {
+      if (!held?.hidden) return;
+      const at = document.activeElement;
+      if (at !== held && at !== document.body) return;
+      radiosOf(group)
+        .find((b) => b.getAttribute('aria-checked') === 'true' && canLand(b))
+        ?.focus();
+    },
+    stop() {
+      group.removeEventListener('focusin', take);
+      group.removeEventListener('focusout', leave);
+    },
+  };
+}
+
 // On the radiogroup element: arrow keys, and a tab stop kept right as the pick
 // changes (by Svelte or by the page's own code) or pills come and go.
 export const radioGroup: Attachment<HTMLElement> = (group) => {
   const keys = (e: KeyboardEvent) => onKeydown(group, e);
   group.addEventListener('keydown', keys);
-  const watch = new MutationObserver(() => roveTabStop(group));
+  const focus = focusKeeper(group);
+  const watch = new MutationObserver(() => {
+    roveTabStop(group);
+    focus.follow();
+  });
   watch.observe(group, {
     subtree: true,
     childList: true,
@@ -90,5 +124,6 @@ export const radioGroup: Attachment<HTMLElement> = (group) => {
   return () => {
     group.removeEventListener('keydown', keys);
     watch.disconnect();
+    focus.stop();
   };
 };

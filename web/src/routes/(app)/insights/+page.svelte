@@ -24,6 +24,7 @@
     ClearFiltersButton,
     createFilterSheet,
     FilterSheet,
+    forgeChoice,
     HeldPicks,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -334,6 +335,16 @@
       ),
     ),
   );
+  // The forge every item on the open tab is on, which the Forge group shows in
+  // place of All.
+  const forgeGroup = $derived(
+    forgeChoice(
+      forgePick,
+      tab === "pull-requests"
+        ? [...prItems, ...closedPullItems]
+        : [...issueItems, ...closedIssueItems],
+    ),
+  );
   // A card's state: the dashboard read's while that has nothing, then its own.
   const cardRead = (own: "loading" | "ready" | "failed") =>
     readFailedEmpty ? "failed" : awaiting ? "loading" : own;
@@ -450,6 +461,11 @@
     forgeOffer = Filters.offerForges(
       new Set(forgeScope.map((item) => item.forge)),
       sharedState.shared.forge ?? "",
+      new Set(
+        [...lastSnapshot.pullRequests, ...lastSnapshot.issues].map(
+          (item) => item.forge,
+        ),
+      ),
     );
     // A forge pick no pill offers reads as All (#4171).
     forgePick = Filters.effectiveForge(sharedState.shared.forge);
@@ -1113,7 +1129,8 @@
           >
             <FilterPill
               data-forge-pill=""
-              pressed={forgePick === ""}
+              pressed={forgeGroup.pressed("")}
+              hidden={forgeGroup.shared !== undefined}
               onclick={() => pickForge("")}
             >
               All
@@ -1122,8 +1139,8 @@
               <FilterPill
                 data-forge-pill={forge.id}
                 forge={forge.id}
-                pressed={forgePick === forge.id}
-                onclick={() => pickForge(forge.id)}
+                pressed={forgeGroup.pressed(forge.id)}
+                onclick={() => forgeGroup.press(forge.id, pickForge)}
               >
                 {forge.label}
               </FilterPill>

@@ -126,8 +126,18 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 // checkSavedAppPermissions asks GitHub what the saved app is granted. Nil means
 // it could not be checked.
 func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) []GitHubAppPermission {
-	if deps.GitHubAppVerifier == nil {
+	identity, ok := readSavedApp(ctx, deps, appID, privateKeyPEM)
+	if !ok {
 		return nil
+	}
+
+	return missingAppPermissions(identity.Permissions)
+}
+
+// readSavedApp asks GitHub who the saved app is, and says whether it answered.
+func readSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (GitHubAppIdentity, bool) {
+	if deps.GitHubAppVerifier == nil {
+		return GitHubAppIdentity{}, false
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
@@ -139,12 +149,12 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 			slog.Warn("github app: could not read the app's permissions", "error", err)
 		}
 
-		return nil
+		return GitHubAppIdentity{}, false
 	}
 
 	deps.appPermissionOutage.recovered()
 
-	return missingAppPermissions(identity.Permissions)
+	return identity, true
 }
 
 // checkInstallationPermissions lists each saved installation with what it has
@@ -172,7 +182,7 @@ func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, p
 		row := GitHubAppInstallation{ID: in.ID, AccountLogin: in.AccountLogin}
 
 		if canRead {
-			row.MissingPermissions = readInstallationPermissions(ctx, deps, reader, appID, privateKeyPEM, in.ID)
+			row.MissingPermissions, row.SettingsURL = readInstallationPermissions(ctx, deps, reader, appID, privateKeyPEM, in.ID)
 		}
 
 		out = append(out, row)
@@ -181,15 +191,15 @@ func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, p
 	return out
 }
 
-func readInstallationPermissions(ctx context.Context, deps Deps, reader InstallationPermissionReader, appID int64, privateKeyPEM string, id int64) []GitHubAppPermission {
-	granted, err := reader.InstallationPermissions(ctx, appID, privateKeyPEM, id)
+func readInstallationPermissions(ctx context.Context, deps Deps, reader InstallationPermissionReader, appID int64, privateKeyPEM string, id int64) ([]GitHubAppPermission, string) {
+	grant, err := reader.InstallationPermissions(ctx, appID, privateKeyPEM, id)
 	if err != nil {
 		if deps.appPermissionOutage.failed() {
 			slog.Warn("github app: could not read an installation's permissions", "installation", id, "error", err)
 		}
 
-		return nil
+		return nil, ""
 	}
 
-	return missingAppPermissions(granted)
+	return missingAppPermissions(grant.Permissions), grant.SettingsURL
 }

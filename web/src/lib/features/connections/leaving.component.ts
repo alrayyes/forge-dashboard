@@ -19,11 +19,6 @@ const settings = {
   forgejoUrl: '',
 };
 const githubSignedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
-const forgejoSignedIn = {
-  forgejoOAuthConnected: true,
-  forgejoLogin: 'octo-demo',
-  forgejoUrl: 'https://git.example.com',
-};
 const forgejoSaved = {
   forgejoUrl: 'https://git.example.com',
 };
@@ -115,31 +110,10 @@ async function goOn(forge: 'GitHub' | 'Forgejo') {
 
 const starts = [
   {
-    name: 'GitHub Connect',
-    forge: 'GitHub',
-    control: 'Connect GitHub',
-    draw: () => github({}, { unsaved }),
-    sends: { returnTo: 'settings' },
-  },
-  {
-    name: 'GitHub Sign in again',
-    forge: 'GitHub',
-    control: 'Sign in again to GitHub',
-    draw: () => github(githubSignedIn, { unsaved }),
-    sends: { returnTo: 'settings' },
-  },
-  {
     name: 'Forgejo Connect',
     forge: 'Forgejo',
     control: 'Connect Forgejo',
     draw: () => forgejo({ forgejoUrl: 'https://git.example.com' }, { unsaved }),
-    sends: { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
-  },
-  {
-    name: 'Forgejo Sign in again',
-    forge: 'Forgejo',
-    control: 'Sign in again to Forgejo',
-    draw: () => forgejo(forgejoSignedIn, { unsaved }),
     sends: { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
   },
 ] as const;
@@ -270,41 +244,41 @@ test('Forgejo: going back to the saved instance takes the warning away', async (
   expect(sent).toHaveLength(1);
 });
 
+const installLink = () =>
+  page.getByRole('link', { name: 'Install the app on GitHub' });
+
 test('Escape closes the warning and starts nothing', async () => {
-  const sent = answer();
-  const screen = await github({}, { unsaved });
-  await button('Connect GitHub').click();
+  await github(githubSignedIn, { unsaved });
+  await installLink().click();
   await expect.element(button('Continue to GitHub')).toHaveFocus();
 
   await userEvent.keyboard('{Escape}');
 
-  await expect.element(screen.getByText(unsavedText)).not.toBeInTheDocument();
-  await expect.element(button('Connect GitHub')).toHaveFocus();
-  expect(sent).toEqual([]);
+  await expect.element(page.getByText(unsavedText)).not.toBeInTheDocument();
+  await expect.element(installLink()).toHaveFocus();
+  expect(location.hash).toBe('');
 });
 
 test('a double click does not get past the warning', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  const sent = answer();
-  await github({}, { unsaved });
-  await button('Connect GitHub').click();
+  await github(githubSignedIn, { unsaved });
+  await installLink().click();
 
   await button('Continue to GitHub').click();
 
   await expect.element(button('Continue to GitHub')).toBeVisible();
-  expect(sent).toEqual([]);
+  expect(location.hash).toBe('');
 });
 
 test('the warning closes when the page starts writing', async () => {
-  const sent = answer();
-  const screen = await github({}, { unsaved });
-  await button('Connect GitHub').click();
+  const screen = await github(githubSignedIn, { unsaved });
+  await installLink().click();
   await expect.element(screen.getByText(unsavedText)).toBeVisible();
 
   await screen.rerender({ blocked: true });
 
   await expect.element(screen.getByText(unsavedText)).not.toBeInTheDocument();
-  expect(sent).toEqual([]);
+  expect(location.hash).toBe('');
 });
 
 for (const width of [320, 390]) {
@@ -334,15 +308,14 @@ for (const width of [320, 390]) {
 }
 
 test('what is typed for Forgejo is something a GitHub sign-in would lose', async () => {
-  const sent = answer();
-  const screen = await github({}, { typedForgejo: true });
+  const screen = await github(githubSignedIn, { typedForgejo: true });
 
-  await button('Connect GitHub').click();
+  await installLink().click();
 
   await expect
     .element(screen.getByText(/what you typed in the Forgejo sign-in fields/))
     .toBeVisible();
-  expect(sent).toEqual([]);
+  expect(location.hash).toBe('');
 });
 
 for (const [field, value] of [

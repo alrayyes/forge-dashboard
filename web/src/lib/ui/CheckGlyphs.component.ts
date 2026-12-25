@@ -52,3 +52,42 @@ for (const container of CONTAINERS) {
     expect(await shapesShown(container)).toEqual(['arc']);
   });
 }
+
+// A failure with checks still going is one icon: the arc turns and the cross
+// inside it stays still (#8599). Held still it is an open arc, not the full
+// ring of a finished failure.
+async function failingParts() {
+  const host = document.createElement('div');
+  host.className = 'ci-pill';
+  document.body.appendChild(host);
+  mount(CheckGlyphs, { target: host, props: { state: 'failing' } });
+  const svgs = [...host.querySelectorAll('svg')];
+  expect(svgs).toHaveLength(1);
+  const [svg] = svgs as [SVGSVGElement];
+
+  return {
+    svg,
+    animations: [svg, ...svg.children].map(
+      (el) => getComputedStyle(el).animationName,
+    ),
+    ring: svg.querySelector('circle'),
+  };
+}
+
+test('only the arc of the failing glyph turns', async () => {
+  await motion('no-preference');
+  const { animations, ring } = await failingParts();
+
+  expect(animations).toEqual(['none', 'check-spin', 'none']);
+  expect(ring).toBeNull();
+});
+
+test('the failing glyph is still when motion is reduced, and stays an open arc', async () => {
+  await motion('reduce');
+  const { animations, ring, svg } = await failingParts();
+
+  expect(animations).toEqual(['none', 'none', 'none']);
+  expect(ring).toBeNull();
+  expect(getComputedStyle(svg).display).not.toBe('none');
+  expect(svg.children).toHaveLength(2);
+});

@@ -8,6 +8,7 @@
 // the same cases in check-fold.test.ts.
 
 import type { BranchCounts } from './check-counts';
+import type { Retyped } from './data/api.js';
 import { type Check, checkState } from './pipeline-checks';
 
 // What a default branch's pill says. `none` is a branch with no job to fold.
@@ -78,11 +79,10 @@ const runKey = (check: Check): string =>
   `${workflowOf(check)}#${check.runNumber}.${check.runAttempt ?? 0}`;
 
 // What a run concluded, as a snapshot row's runs carry it.
-export type RunConclusion = {
-  runId?: number;
-  runAttempt?: number;
-  conclusion?: string;
-};
+export type RunConclusion = Retyped<
+  'MainBranchRun',
+  { runId?: number; runAttempt?: number; conclusion?: string }
+>;
 
 // The runs that were only cancelled. A run whose conclusion is known is
 // cancelled when that says so, as on the server; a job of it that finished

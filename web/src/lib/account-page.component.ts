@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Account from '../routes/(app)/account/+page.svelte';
@@ -86,6 +86,7 @@ afterEach(() => {
   session.kind = null;
   session.signedInWith = '';
   session.hasPasskey = null;
+  session.picture = null;
   window.fetch = realFetch;
   history.replaceState(history.state, '', window.location.pathname);
 });
@@ -179,6 +180,28 @@ test('the only linked account that signs in can neither be turned off nor discon
   await accessible();
 });
 
+// The header's account button draws the same picture from the session (#8450).
+test('it keeps the picture for the account button, through a disconnect', async () => {
+  const url = 'https://avatars.example.test/page.png';
+  await open({
+    settings: { ...GITHUB, githubAvatarUrl: url },
+  });
+  await expect.poll(() => session.picture).toEqual({ forge: 'github', url });
+  const read = window.fetch;
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE')
+      return Promise.resolve(new Response(null, { status: 204 }));
+    return input === '/api/v1/settings' ? json(NOTHING) : read(input, init);
+  }) as typeof fetch;
+  await page.getByRole('button', { name: 'Disconnect from GitHub' }).click();
+  // Past the guard against a double click on Disconnect.
+  const later = Date.now() + 5000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+  await page.getByRole('button', { name: /^Confirm disconnect/ }).click();
+  await expect.poll(() => session.picture).toBeNull();
+  clock.mockRestore();
+});
+
 test('nothing is locked for that with two ways in', async () => {
   await open({ settings: { ...GITHUB, githubSignInEnabled: true } });
   expect(toggle().getAttribute('aria-disabled')).toBeNull();
@@ -199,6 +222,19 @@ test('a forge session may not disconnect while a passkey exists', async () => {
   expect(described(button('Disconnect from GitHub'))).toContain(
     PASSKEY_REQUIRED,
   );
+});
+
+test('a forge session may disconnect while there is no passkey', async () => {
+  await open({ settings: GITHUB, kind: 'forge', passkeys: [] });
+  const disconnect = () => button('Disconnect from GitHub');
+  // Locked until the list of passkeys has been read.
+  await expect
+    .poll(() => disconnect()?.getAttribute('aria-disabled'))
+    .toBeNull();
+  disconnect().click();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Confirm disconnect');
 });
 
 test('a forge session with no passkey is told how it signs in', async () => {
@@ -334,4 +370,38 @@ test('a failed link says why in that forge, once', async () => {
     )
     .toBeTruthy();
   expect(window.location.search).toBe('');
+});
+
+// Disconnect moved here from Settings (#8451).
+for (const width of [390, 768, 1280]) {
+  test(`a forge session sees Disconnect locked with a reason at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await open({ kind: 'forge', settings: GITHUB });
+    const disconnect = () => button('Disconnect from GitHub');
+    await expect
+      .poll(() => disconnect()?.getAttribute('aria-disabled'))
+      .toBe('true');
+    expect(disconnect().disabled).toBe(false);
+    if (width === 390)
+      expect(
+        disconnect().getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(44);
+    disconnect().focus();
+    expect(document.activeElement).toBe(disconnect());
+    disconnect().click();
+    expect(document.body.textContent).not.toContain('Confirm disconnect');
+    expect(described(disconnect())).toContain(PASSKEY_REQUIRED);
+    await accessible();
+  });
+}
+
+test('a linked GitHub account says it posts the Dependabot commands', async () => {
+  await open({ settings: GITHUB });
+  await expect
+    .element(
+      page.getByText('because Dependabot ignores a GitHub App', {
+        exact: false,
+      }),
+    )
+    .toBeVisible();
 });

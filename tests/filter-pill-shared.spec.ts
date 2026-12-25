@@ -109,7 +109,7 @@ for (const width of [1280, 390, 320]) {
     page,
   }) => {
     await open(page, width);
-    const pills = page.locator('#filter-controls .filter-pill');
+    const pills = page.locator('#filter-controls .filter-pill:visible');
     expect(await pills.count()).toBeGreaterThanOrEqual(6);
     const drawn = await pills.evaluateAll((ps) =>
       ps.map((p) => ({
@@ -142,7 +142,7 @@ for (const width of [390, 320]) {
     page,
   }) => {
     await open(page, width);
-    const pills = page.locator('#filter-controls .filter-pill');
+    const pills = page.locator('#filter-controls .filter-pill:visible');
     const total = await pills.count();
     for (let i = 0; i < total; i++) {
       const pill = pills.nth(i);

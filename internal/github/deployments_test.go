@@ -1,6 +1,7 @@
 package github_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,6 +33,12 @@ type deploymentForge struct {
 	// noBranch leaves the repository without a default branch, and noHead
 	// gives the branch no commit id.
 	noBranch, noHead bool
+	// files are the repository's files, keyed by the git expression naming
+	// one ("refs/tags/v1:composer.json"). manifestQueries keeps the reads of
+	// them, and manifestsDown fails them.
+	files           map[string]string
+	manifestQueries []graphqlRequestBody
+	manifestsDown   bool
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -47,6 +54,12 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 		if strings.Contains(body.Query, "deployments(") {
 			f.queries = append(f.queries, body)
 			f.answerDeployments(t, w)
+
+			return
+		}
+		if strings.Contains(body.Query, "object(expression:") {
+			f.manifestQueries = append(f.manifestQueries, body)
+			f.answerManifests(t, w, body)
 
 			return
 		}
@@ -113,6 +126,36 @@ func (f *deploymentForge) answerDeployments(t *testing.T, w http.ResponseWriter)
 			"releases":    map[string]any{"nodes": f.releases},
 		},
 	}})
+}
+
+func (f *deploymentForge) answerManifests(t *testing.T, w http.ResponseWriter, body graphqlRequestBody) {
+	t.Helper()
+
+	if f.manifestsDown {
+		w.WriteHeader(http.StatusInternalServerError)
+
+		return
+	}
+	data := map[string]any{"rateLimit": map[string]any{"cost": 1}}
+	for i := 0; ; i++ {
+		expression, asked := body.Variables[fmt.Sprintf("expr%d", i)].(string)
+		if !asked {
+			break
+		}
+		var object any
+		if text, held := f.files[expression]; held {
+			object = map[string]any{"text": text}
+		}
+		data[fmt.Sprintf("m%d", i)] = map[string]any{"object": object}
+	}
+	writeJSON(t, w, map[string]any{"data": data})
+}
+
+func (f *deploymentForge) manifestReads() []graphqlRequestBody {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]graphqlRequestBody(nil), f.manifestQueries...)
 }
 
 func (f *deploymentForge) set(change func()) {

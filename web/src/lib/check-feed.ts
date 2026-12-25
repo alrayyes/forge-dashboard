@@ -4,7 +4,7 @@
 // them again on every change, so no board polls them or decides when to ask.
 // The page keeps the latest event for each run attempt and puts them together.
 
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema, Unchecked } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
 import type { Check } from './pipeline-checks';
 
@@ -115,9 +115,9 @@ async function postWatch(body: string): Promise<WatchAnswer> {
     body,
   });
   if (response.status !== 404) return { status: response.status };
-  const error = (await response.json().catch(() => null)) as {
-    code?: unknown;
-  } | null;
+  const error = (await response
+    .json()
+    .catch(() => null)) as Unchecked<'Error'> | null;
   return {
     status: 404,
     ...(typeof error?.code === 'string' ? { code: error.code } : {}),

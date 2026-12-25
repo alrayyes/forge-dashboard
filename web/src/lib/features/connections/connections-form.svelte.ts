@@ -1,5 +1,5 @@
 // The Connections fields of Settings: their values, what the server last said,
-// the Save, the refusals and the disconnects. ConnectionsSection draws it; the
+// the Save and the refusals. ConnectionsSection draws it; the
 // page asks it only what it must know (is anything unsaved, is a write under
 // way). It sits here, not on the page, because it names the forges (#6997).
 import { tick } from 'svelte';
@@ -9,11 +9,11 @@ import { goToSignIn } from '#lib/data/sign-in.js';
 import { exceptTyped } from '#lib/except-typed.js';
 import type { SettingsGroupId } from '#lib/settings-groups.js';
 import { listedInstallations, readSetupFacts } from '#lib/setup.js';
-import { type Disconnected, follow, recheck } from './disconnect.js';
+import { follow } from './disconnect.js';
 import type { SignInReturn } from './return.js';
 import { parseSignInReturn } from './return.js';
 import type SignInCheck from './SignInCheck.svelte';
-import { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
+import { warnForgejoChoices } from './state.js';
 
 type SettingsResponse = Schema<'SettingsResponse'>;
 
@@ -69,21 +69,13 @@ export class ConnectionsForm {
   saving = $state(false);
   status = $state('');
   statusKind = $state<'' | 'error' | 'ok'>('');
-  // One write at a time: a Save, or one forge's disconnect.
-  disconnecting = $state<Forge | null>(null);
+  // One write at a time: a Save, or a change to the GitHub App.
+  appBusy = $state(false);
   // Typed in the Forgejo sign-in fields, so a GitHub sign-in would lose it.
   typedForgejo = $state(false);
-  // Found out at a Save rather than from the card's own disconnect.
-  revokeFoundLater = $state(false);
   // Set by the section: the question asked before another instance is saved.
   instanceCheck = $state<SignInCheck>();
 
-  // A disconnect that seemed to fail may have happened since, so a Save reads
-  // the server again first.
-  #doubted = new Set<Forge>();
-  // Kept here, not on the card: whichever forge is disconnected last carries
-  // it to the setup page.
-  #githubRevokeUnconfirmed = false;
   #savedSnapshots = $state.raw({ connections: '' });
   // Settled by the first settings read, which sets what counts as saved.
   #firstReadDone = () => {};
@@ -184,9 +176,8 @@ export class ConnectionsForm {
       });
       const after: SettingsResponse | null = res.ok ? await res.json() : null;
       if (typeof after?.githubOAuthConnected !== 'boolean') return;
-      // A Save or a disconnect since then knows better than this answer.
-      if (this.saving || this.disconnecting || this.savedSettings !== before)
-        return;
+      // A Save or an App change since then knows better than this answer.
+      if (this.saving || this.appBusy || this.savedSettings !== before) return;
       // This answers no Save, so what the last one refused still stands.
       const refused = this.fieldErrors;
       this.#followServer(after);
@@ -226,13 +217,8 @@ export class ConnectionsForm {
   // value back on the next Save. Edits to anything else stay unsaved. Every
   // answer from the server comes through here, whatever asked for it. A Save's
   // own answer passes what it `sent`.
-  #followServer(
-    after: SettingsResponse,
-    removed?: Forge,
-    sent?: ConnectionFields,
-  ) {
-    const taken = follow(this.savedSettings, after, this.#doubted, removed);
-    const answered = taken.fields;
+  #followServer(after: SettingsResponse, sent?: ConnectionFields) {
+    const answered = follow(this.savedSettings, after);
     // The form stays open while a Save runs, so what was typed since stays.
     const fields = sent ? exceptTyped(answered, sent, this.fields()) : answered;
     this.savedSettings = after;
@@ -240,49 +226,7 @@ export class ConnectionsForm {
     this.skippedAvatarHostList = skippedAvatarHosts(after);
     // Saved is what the server holds, whether or not the form took it.
     this.#rememberSaved(answered);
-    for (const forge of taken.gone) this.#doubted.delete(forge);
-    if (taken.revokeUnconfirmed) {
-      this.#githubRevokeUnconfirmed = true;
-      this.revokeFoundLater = true;
-    }
     this.fieldErrors = this.#behaviourErrors();
-  }
-
-  async afterDisconnect(forge: Forge, result: Disconnected) {
-    const removed = result.kind === 'removed';
-    if (removed) this.#doubted.delete(forge);
-    else this.#doubted.add(forge);
-    const after = result.settings as SettingsResponse | null;
-    if (after) this.#followServer(after, removed ? forge : undefined);
-    // The card gets its facts now. The form is followed once every setup read,
-    // has had its chance to save. Not awaited: the card
-    // moves focus when this returns.
-    const read = this.#readSetup();
-    if (removed) this.#githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
-    void read.then(() => this.#followSetup());
-  }
-
-  // Whether the form still matches the server where a disconnect is in doubt.
-  // When not, it says why and nothing is saved.
-  async #readBeforeSaving(): Promise<boolean> {
-    if (!this.#doubted.size || !this.savedSettings) return true;
-    const now = await recheck(this.#doubted, this.savedSettings);
-    if (now.kind === 'unchanged') return true;
-    if (now.kind === 'signed-out') {
-      goToSignIn();
-      return false;
-    }
-    this.statusKind = 'error';
-    if (now.kind === 'unread') {
-      this.status =
-        'Could not check what is still saved, so nothing was saved. Try again.';
-      return false;
-    }
-    this.#followServer(now.settings as SettingsResponse);
-    void this.loadSetupFacts();
-    const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
-    this.status = `What is saved for ${changed.join(' and ')} changed on the server, so nothing was saved. Check the fields, then save.`;
-    return false;
   }
 
   // Counts only these fields as saved, so another edit still reads as one.
@@ -334,8 +278,8 @@ export class ConnectionsForm {
     e.preventDefault();
     // Enter in a field can submit while the button is disabled.
     if (!this.#host.loaded() || this.saving) return;
-    if (this.disconnecting) {
-      this.status = 'Wait for the disconnect to finish, then save.';
+    if (this.appBusy) {
+      this.status = 'Wait for the GitHub App change to finish, then save.';
       this.statusKind = 'error';
       return;
     }
@@ -358,10 +302,6 @@ export class ConnectionsForm {
     this.saving = true;
     this.status = 'Saving…';
     this.statusKind = '';
-    if (!(await this.#readBeforeSaving())) {
-      this.saving = false;
-      return;
-    }
 
     // What a Save counts as saved is what it sent, not what the fields show
     // when the answer arrives.
@@ -401,7 +341,7 @@ export class ConnectionsForm {
         this.#savedSnapshots = {
           connections: JSON.stringify(sent.fields),
         };
-        this.#followServer(data, undefined, sent.fields);
+        this.#followServer(data, sent.fields);
         this.status = 'Saved.';
         this.statusKind = 'ok';
         if (fromBar)

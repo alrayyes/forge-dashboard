@@ -20,14 +20,23 @@
 </section>
 
 <style>
-  /* Between two sections, each of them this component. */
+  /* Between two sections, each of them this component: a rule above all but
+     the first (#8606). */
   :global(.details-section + .details-section) {
     margin-top: 22px;
+    padding-top: 20px;
+    border-top: 2px solid var(--border-strong);
   }
   .details-section h3 {
     margin: 0 0 8px;
-    font-size: 0.8125rem;
+  }
+  /* A folded bot description's summary is its section's heading (#7284). */
+  .details-section h3,
+  .details-section :global(.details-collapsed summary) {
+    font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--ink-2);
   }
   .details-section :global(.details-note) {

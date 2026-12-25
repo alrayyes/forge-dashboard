@@ -96,13 +96,13 @@ for (const width of [768, 820, 900]) {
 
     const brand = await box(page, 'header .brand');
     const nav = await box(page, '.app-nav');
-    const signOut = await box(page, '#logout-button');
+    const account = await box(page, '#account-button');
     expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
     // One row of navigation: no taller than one of its 30 to 44px items.
     expect(nav.height).toBeLessThanOrEqual(44);
     const centre = (b: typeof nav) => b.y + b.height / 2;
     expect(Math.abs(centre(brand) - centre(nav))).toBeLessThan(2);
-    expect(Math.abs(centre(signOut) - centre(nav))).toBeLessThan(2);
+    expect(Math.abs(centre(account) - centre(nav))).toBeLessThan(2);
     // The name is out of sight, and still the home link's name.
     expect((await box(page, '.brand-name')).width).toBeLessThanOrEqual(1);
     await expect(page.locator('header .brand')).toHaveAccessibleName(
@@ -196,9 +196,9 @@ for (const width of [768, 820]) {
     await page.addStyleTag({ content: 'html { font-size: 200% }' });
 
     const nav = await box(page, '.app-nav');
-    const signOut = await box(page, '#logout-button');
+    const account = await box(page, '#account-button');
     expect(nav.x + nav.width).toBeLessThanOrEqual(width);
-    expect(signOut.x + signOut.width).toBeLessThanOrEqual(width);
+    expect(account.x + account.width).toBeLessThanOrEqual(width);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -246,18 +246,16 @@ const sizes = (page: Page) =>
 
     return {
       linkHeights: unique(
-        all('.app-nav .theme-toggle, #logout-button').map(
+        all('.app-nav .theme-toggle, #account-button').map(
           (e) => size(e).height,
         ),
       ),
       iconOnly: unique(
-        all('.app-nav .theme-toggle:not(:has(.nav-pills)), #logout-button').map(
-          size,
-        ),
+        all(
+          '.app-nav .theme-toggle:not(:has(.nav-pills)), #account-button',
+        ).map(size),
       ),
-      icons: unique(
-        all('.app-nav .theme-toggle > svg, #logout-button > svg').map(size),
-      ),
+      icons: unique(all('.app-nav .theme-toggle > svg').map(size)),
       pillHeights: unique(
         all('.app-nav .nav-pills').map((e) => size(e).height),
       ),
@@ -287,13 +285,13 @@ for (const width of [1024, 1280]) {
     });
     const brand = await box(page, 'header .brand');
     const nav = await box(page, '.app-nav');
-    const signOut = await box(page, '#logout-button');
+    const account = await box(page, '#account-button');
     // Still one row with the brand, three digit counts and all.
     const centre = (b: typeof nav) => b.y + b.height / 2;
     expect(Math.abs(centre(brand) - centre(nav))).toBeLessThan(2);
-    expect(Math.abs(centre(signOut) - centre(nav))).toBeLessThan(2);
+    expect(Math.abs(centre(account) - centre(nav))).toBeLessThan(2);
     expect(nav.x + nav.width).toBeLessThanOrEqual(width);
-    expect(signOut.x + signOut.width).toBeLessThanOrEqual(width);
+    expect(account.x + account.width).toBeLessThanOrEqual(width);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }

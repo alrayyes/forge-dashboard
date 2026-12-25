@@ -1,17 +1,19 @@
 import { el } from '#lib/ui/dom.js';
 import * as Filters from './offers.js';
 
-// Where focus goes when a button under it hides: the All pill or, when
+// Where focus goes when a button under it hides: the All pill, or the value
+// shown in its place (#8585) or, when
 // the pill group has nothing to offer and is hidden too (#3669), the title
 // filter. Focus lost inside the open Filters sheet stays in it, on the All
 // pill or else the close button, since the bar is behind the modal.
 export function focusFilterBar(from: Element | null = null) {
-  // The first All that is drawn: the Forge group is hidden whole when fewer
-  // than two forges are set up, and its All cannot take focus (#3734).
+  // The first All or shown value that is drawn: the Forge group is hidden whole
+  // when fewer than two forges are set up, and its All cannot take focus
+  // (#3734). All comes first in its group, so it wins while it is drawn.
   const visibleAll = (root: string) =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        `${root} .quick-pill[data-pill="all"]`,
+        `${root} .quick-pill[data-pill="all"], ${root} .quick-pill[aria-checked="true"]`,
       ),
     ].find((el) => el.getClientRects().length > 0);
   // On a phone, the Filters button, never the title box (#6127).
@@ -71,6 +73,15 @@ export function populateEvery(
   for (const select of document.querySelectorAll<HTMLSelectElement>(selector))
     if (Filters.populateChoices(select, choices, previous)) stale = true;
   return stale;
+}
+
+// A date filter with nothing picked shows the range every row is in (#8585).
+// Only the control says so: `data-shared` tells the page it is no pick.
+export function showSharedAge(selector: string, shared = ''): void {
+  for (const select of document.querySelectorAll<HTMLSelectElement>(selector)) {
+    if (shared) select.value = shared;
+    select.toggleAttribute('data-shared', shared !== '');
+  }
 }
 
 // The shared controls, wherever they currently are: in the bar, or in

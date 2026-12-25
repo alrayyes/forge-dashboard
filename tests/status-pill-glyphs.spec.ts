@@ -335,9 +335,9 @@ for (const scheme of ['light', 'dark'] as const) {
             scrolls: el.scrollWidth > el.clientWidth,
             barDirection: getComputedStyle(bar).flexDirection,
             groupWrap: getComputedStyle(group).flexWrap,
-            heights: [...document.querySelectorAll('.filter-pill')].map(
-              (p) => p.getBoundingClientRect().height,
-            ),
+            heights: [
+              ...document.querySelectorAll('.filter-pill:not([hidden])'),
+            ].map((p) => p.getBoundingClientRect().height),
           };
         });
       // Retries until the bar has laid out at this width.
@@ -368,24 +368,26 @@ test('pills are 32px with a 44px hit area at 760px and 420px wide', async ({
     await open(page, 'light', width);
     // Five pixels past the drawn edge is the pill's; seven and a
     // half is not.
-    const reach = await page.locator('.filter-pill').evaluateAll((ps) =>
-      ps.map((p) => {
-        p.scrollIntoView({ block: 'center' });
-        const r = p.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const owns = (y: number) => {
-          const e = document.elementFromPoint(x, y);
-          return e === p || p.contains(e);
-        };
-        return [
-          owns(r.top - 5),
-          owns(r.bottom + 5),
-          owns(r.top - 7.5),
-          owns(r.bottom + 7.5),
-          r.height,
-        ];
-      }),
-    );
+    const reach = await page
+      .locator('.filter-pill:not([hidden])')
+      .evaluateAll((ps) =>
+        ps.map((p) => {
+          p.scrollIntoView({ block: 'center' });
+          const r = p.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const owns = (y: number) => {
+            const e = document.elementFromPoint(x, y);
+            return e === p || p.contains(e);
+          };
+          return [
+            owns(r.top - 5),
+            owns(r.bottom + 5),
+            owns(r.top - 7.5),
+            owns(r.bottom + 7.5),
+            r.height,
+          ];
+        }),
+      );
     for (const row of reach) {
       expect(row, `${width}px`).toEqual([true, true, false, false, 32]);
     }

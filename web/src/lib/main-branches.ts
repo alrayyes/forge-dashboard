@@ -2,14 +2,16 @@
 // the row shape, the local filter, and the small formatters. No DOM here, so
 // the page component stays the one place that touches elements.
 
-import type { CheckCounts } from './check-counts';
+import { type CheckCounts, stillGoing } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
 import type { Retyped, Schema } from './data/api.js';
 import {
   AGE_RANGES,
   authorChoices,
+  choiceGroup,
   minutesAgo,
+  sharedRange,
 } from './features/filters/index.js';
 import { authorParts } from './features/rows/index.js';
 import type { ForgeHealthEntry } from './forge-lock';
@@ -92,7 +94,11 @@ export type MainBranchCounts = Record<
   | 'queued'
   | 'total',
   number
->;
+> & {
+  // Of the failed rows, how many still have a check going (#8599). Absent
+  // for none.
+  failedRunning?: number;
+};
 
 // The status a row is filed under by the filter and the chips: running, except
 // that a row the server says only waits for a runner is queued. The page holds
@@ -116,7 +122,8 @@ export function pillReportsQueued(
 // the chips and the nav pill both read this one function. A status the page
 // does not know counts as having no pipeline.
 export function countMainBranches(
-  rows: readonly Pick<MainBranch, 'status' | 'queuedOnly'>[],
+  rows: readonly (Pick<MainBranch, 'status' | 'queuedOnly'> &
+    Partial<Pick<MainBranch, 'checks'>>)[],
 ): MainBranchCounts {
   const counts: MainBranchCounts = {
     failed: 0,
@@ -131,6 +138,9 @@ export function countMainBranches(
   };
   for (const row of rows) {
     const status = filedStatus(row);
+    if (status === 'failed' && stillGoing(row.checks)) {
+      counts.failedRunning = (counts.failedRunning ?? 0) + 1;
+    }
     switch (status) {
       case 'failed':
       case 'passed':
@@ -163,6 +173,7 @@ export function branchNavCount(counts: MainBranchCounts): NavCount {
   return {
     total: counts.total,
     failed: counts.failed,
+    ...(counts.failedRunning && { failedRunning: counts.failedRunning }),
     running: counts.running,
     queued: counts.queued,
     passed: counts.passed,
@@ -444,7 +455,8 @@ export function branchPillModel(
 type PillRow = Pick<
   MainBranch,
   'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued' | 'queuedOnly'
-> & { rechecking?: unknown };
+> &
+  Retyped<'MainBranch', { rechecking?: unknown }>;
 
 // The pill a Main branches row draws from the snapshot it holds.
 export const branchRowModel = (row: PillRow): CiPillModel | null =>
@@ -789,9 +801,10 @@ export function offeredForges(
   const seen = new Set<ForgeFilter>();
   for (const b of applyFilter(branches, { ...filter, forge: 'all' }))
     seen.add(b.forge as ForgeFilter);
-  // One forge's pill only repeats All with the same count, so it waits for a
-  // second forge among the rows.
-  if (seen.size > 1) for (const f of seen) offered.add(f);
+  // A board on one forge has no forge to choose between. On any other, the one
+  // forge the rows are all on is offered too: it takes All's place (#8585).
+  const boardForges = new Set(branches.map((b) => b.forge));
+  if (boardForges.size > 1) for (const f of seen) offered.add(f);
   return offered;
 }
 
@@ -826,6 +839,59 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
       failed: forRelease.filter(hasFailedDeployment).length,
     },
     package: packageCounts(without({ package: 'all' })),
+  };
+}
+
+const STATUS_KEYS: StatusPill[] = [
+  'all',
+  'failed',
+  'passed',
+  'running',
+  'queued',
+  'cancelled',
+  'awaiting_approval',
+  'unknown',
+  'none',
+];
+
+// Each filter group of the page as drawn: what every row left by the other
+// filters shares takes the place of "All" (#8585).
+export function branchChoiceGroups(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+  chips: ReturnType<typeof chipCounts>,
+) {
+  const offered = offeredForges(branches, filter);
+  const status = Object.fromEntries(
+    STATUS_KEYS.map((key) => [key, statusCount(chips.status, key)]),
+  );
+  // Only a forge with a pill can stand in for All.
+  const forge = Object.fromEntries(
+    Object.entries(chips.forge).filter(([key]) =>
+      offered.has(key as ForgeFilter),
+    ),
+  );
+  const { types, ...packages } = chips.package;
+  return {
+    status: choiceGroup<StatusPill>(filter.status, 'all', status),
+    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', forge),
+    // Unread alert lists make rows Unknown for now, which is no answer to show.
+    advisories: choiceGroup<AdvisoryFilter>(
+      filter.advisories,
+      'all',
+      branches.some((b) => b.alertsUnread) ? {} : chips.advisories,
+    ),
+    release: choiceGroup<ReleaseFilter>(filter.release, 'all', chips.release),
+    package: choiceGroup<string>(filter.package, 'all', {
+      ...types,
+      ...packages,
+    }),
+    committed:
+      sharedRange(
+        applyFilter(branches, { ...filter, committed: '' }),
+        filter.committed,
+        committedWithin,
+      ) ?? '',
   };
 }
 

@@ -5,6 +5,7 @@ others, and **Clear filters** empties them.
 
 ## Title, milestone or number
 
+The list marks what matched.
 One box does three jobs. It's labelled **Filter by title or milestone**.
 
 - **Title.** `2024` finds an issue with 2024 in its title.

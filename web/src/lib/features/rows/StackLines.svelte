@@ -7,6 +7,9 @@ Merge note of the action column (#7636). They are drawn inside the row's
 the row.
 -->
 <script lang="ts">
+  import { numberMarks, textMarks } from "#lib/search-marks.js";
+  import Marked from "#lib/ui/Marked.svelte";
+
   interface Props {
     item: {
       number: number;
@@ -17,14 +20,29 @@ the row.
     listId: string;
     /** The stack's open pull requests, bottom first. */
     members: { number: number; title: string }[];
+    /** The title search, whose matches are marked here (#8469). */
+    term?: string;
   }
 
-  let { item, listId, members }: Props = $props();
+  let { item, listId, members, term = "" }: Props = $props();
 
-  // A redraw of the row says a new item, and the members are closed again.
+  const lines = $derived(
+    members.map((member) => ({
+      number: member.number,
+      title: member.title,
+      numberRanges: numberMarks(member.number, term),
+      titleRanges: textMarks(member.title, term),
+    })),
+  );
+  const matches = (line: (typeof lines)[number]) =>
+    line.numberRanges.length > 0 || line.titleRanges.length > 0;
+
+  // A redraw of the row says a new item, and the members are closed again,
+  // unless a search matched one of the others and the row itself shows nothing
+  // of it: a match is never hidden.
   let open = $derived.by(() => {
-    void item;
-    return false;
+    const own = lines.find((line) => line.number === item.number);
+    return !(own && matches(own)) && lines.some(matches);
   });
 
   const thisOne = " (this one)";
@@ -57,13 +75,16 @@ the row.
     Stack {item.stack.position} of {item.stack.size}
   </span>
 </button>{#if listId}<ul class="stack-members" id={listId} hidden={!open}>
-    {#each members as member}<li
+    {#each lines as member}<li
         class={member.number === item.number ? "this" : undefined}
       >
-        <span class="num">#{member.number}</span>
-        {member.title}{#if member.number === item.number}<span
-            class="stack-this"
-          >
+        <span class="num">
+          #<Marked text={String(member.number)} ranges={member.numberRanges} />
+        </span>
+        <Marked
+          text={member.title}
+          ranges={member.titleRanges}
+        />{#if member.number === item.number}<span class="stack-this">
             {thisOne}
           </span>{/if}
       </li>{/each}

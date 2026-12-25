@@ -5,7 +5,7 @@
 // of comes back `unknown`, which is drawn like an open one: only `closed` and
 // `merged` change a number.
 
-import type { Schema } from './data/api.js';
+import type { Schema, Unchecked } from './data/api.js';
 
 export type ReferenceAsk = Schema<'ReferenceRef'>;
 export type ReferenceStateName = Schema<'ReferenceState'>['state'];
@@ -70,7 +70,7 @@ async function readChunk(
       } satisfies Schema<'ReferenceStatesRequest'>),
     });
     if (!res.ok) return [];
-    const body = (await res.json()) as { items?: unknown };
+    const body = (await res.json()) as Unchecked<'ReferenceStates'>;
     return Array.isArray(body.items) ? (body.items as never[]) : [];
   } catch {
     // A request that failed leaves the numbers plain.

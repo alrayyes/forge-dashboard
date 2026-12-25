@@ -277,13 +277,13 @@ test('when no failing row can run the dialog says so and sends nothing', async (
   await expect(page.locator('#rerun-all-button')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
   // Now the answers are in, nothing is left to press: the button is gone, and
-  // focus moved to the All quick filter instead of dropping to the body.
+  // focus moved to a quick filter instead of dropping to the body.
   await expect(page.locator('#rerun-all-button')).toBeHidden();
-  // The pill groups stay drawn (#6171), so focus goes to the All of the first;
-  // one forge is configured, so that is CI.
+  // The pill groups stay drawn (#6171), so focus goes to the first one's
+  // checked pill (#8585); one forge is configured, so that is CI.
   await expect(
     page.locator(
-      '.filter-bar .quick-pills[data-group="ci"] .quick-pill[data-pill="all"]',
+      '.filter-bar .quick-pills[data-group="ci"] .quick-pill[aria-checked="true"]',
     ),
   ).toBeFocused();
   await expect(page.locator('.rerun-all')).toBeHidden();

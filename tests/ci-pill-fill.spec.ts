@@ -142,7 +142,7 @@ test.describe('CI pill fill', () => {
     await expect(count(page, 'Failed')).toHaveText('');
   });
 
-  test('a failure with checks still going says Failing and keeps its marker', async ({
+  test('a failure with checks still going says Failing and draws the failing glyph', async ({
     page,
   }) => {
     await open(page);
@@ -150,9 +150,13 @@ test.describe('CI pill fill', () => {
     await expect(word(page, 'Failing')).toHaveText('Failing');
     await expect(count(page, 'Failing')).toHaveText('13/44');
     await expect(
-      pill(page, 'Failing').locator('.ci-label:not(.ci-label-over) .ci-live'),
+      pill(page, 'Failing').locator(
+        '.ci-label:not(.ci-label-over) svg[data-glyph="failing"]',
+      ),
     ).toBeVisible();
-    await expect(pill(page, 'Failed').locator('.ci-live')).toHaveCount(0);
+    await expect(
+      pill(page, 'Failed').locator('svg[data-glyph="failing"]'),
+    ).toHaveCount(0);
   });
 
   test('a fully skipped pass says Skipped and draws no fill', async ({

@@ -126,6 +126,30 @@ test('Unknown has the question-mark glyph and lists the rows with no answer', as
     .toEqual(['acme/silent', 'acme/unsure']);
 });
 
+test('Any stays selected until the alert lists are read', async () => {
+  const answer = window.fetch;
+  const held: (() => void)[] = [];
+  window.fetch = ((input: RequestInfo | URL) =>
+    new Promise<Response>((resolve) => {
+      held.push(() => resolve(answer(input)));
+    })) as typeof fetch;
+  await page.viewport(1280, 844);
+  settle([clean]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(1);
+
+  // Unread lists make every row Unknown, which is no answer to show.
+  expect(label('Unknown')).toBe('Unknown 1');
+  expect(pill('Any')?.getAttribute('aria-checked')).toBe('true');
+  expect(pill('Any')?.checkVisibility()).toBe(true);
+  expect(pill('Unknown')?.getAttribute('aria-checked')).toBe('false');
+
+  for (const release of held) release();
+  await expect
+    .poll(() => pill('No alerts')?.getAttribute('aria-checked'))
+    .toBe('true');
+});
+
 test('with no unknown row Unknown is dimmed, says why and can be pressed', async () => {
   await page.viewport(1280, 844);
   settle([clean]);
@@ -158,6 +182,8 @@ test('an active Unknown stays enabled when the search leaves it nothing', async 
   settle([clean, unsure]);
   await render(Branches);
   await expect.poll(() => rows().length).toBe(2);
+  // Until the alert lists are read every row is Unknown, which is no pick.
+  await expect.poll(() => label('Unknown')).toBe('Unknown 1');
   pill('Unknown')?.click();
   await expect.poll(() => rows()).toEqual(['acme/unsure']);
 

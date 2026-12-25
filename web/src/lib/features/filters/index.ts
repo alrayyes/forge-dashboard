@@ -88,6 +88,7 @@ export {
   refsKey,
   repoChoices,
   searchOffered,
+  sharedRange,
   sortChoices,
   sortOffered,
   staleForgePick,
@@ -147,6 +148,12 @@ export { default as RefsSegment } from './RefsSegment.svelte';
 export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export { loadServerCopy } from './server-copy.js';
+export {
+  type ChoiceGroup,
+  choiceGroup,
+  forgeChoice,
+  sharedChoice,
+} from './shared-choice.js';
 export { createSharedControls } from './shared-controls.js';
 export {
   groupingFor,

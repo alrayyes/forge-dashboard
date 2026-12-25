@@ -14,7 +14,9 @@ import {
   type CheckKind,
   checkSegments,
   onlySkipped,
+  stillGoing,
 } from '../check-counts';
+import type { Retyped } from '../data/api.js';
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
   cls: string;
@@ -60,9 +62,6 @@ export type CiPillModel = {
   count: string;
   // What a screen reader hears after the word ("12 of 44 checks done").
   detail: string;
-  // A failed pill whose pipeline has checks running or queued: the failure
-  // stands, but the run can still change, so the pill says Failing.
-  live: boolean;
   // Whether the pill carries the quiet "rechecking" cue.
   rechecking: boolean;
   // The hidden line after the word: the detail and the rechecking note.
@@ -81,7 +80,10 @@ const RECHECKING_NOTE = 'The checks are being read again.';
  * anything else says nothing. A missing flag is not false, and neither is a
  * claim about the checks, so no caller words it as passing or failing.
  */
-export function isRechecking(item: { rechecking?: unknown }): boolean {
+export function isRechecking(
+  item: Retyped<'PullRequest', { rechecking?: unknown }> &
+    Retyped<'MainBranch', { rechecking?: unknown }>,
+): boolean {
   return item.rechecking === true;
 }
 
@@ -142,7 +144,6 @@ type Shape = Pick<
   CiPillModel,
   'word' | 'glyph' | 'fill' | 'count' | 'detail'
 > & {
-  live: boolean;
   queued: boolean;
 };
 
@@ -181,7 +182,6 @@ function plainShape(input: CiPillInput): Shape {
     fill: undefined,
     count: '',
     detail: '',
-    live: false,
     queued: false,
   };
 }
@@ -199,19 +199,16 @@ function unknownShape(input: CiPillInput): Shape {
 }
 
 // The list is not final, so there is no fill and no count. A failure with
-// checks still going is still Failing, with its live marker, as it is when the
+// checks still going is still Failing, with its turning glyph, as it is when the
 // list is complete.
 function incompleteShape(input: CiPillInput): Shape {
   const said = asideAlone(input);
-  const going =
-    input.cls === 'failure' &&
-    !!input.counts &&
-    input.counts.running + input.counts.waiting > 0;
+  const going = input.cls === 'failure' && stillGoing(input.counts);
 
   return {
     ...plainShape(input),
     word: going ? 'Failing' : input.word,
-    live: going,
+    glyph: going ? 'failing' : input.glyph,
     detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
   };
 }
@@ -242,8 +239,8 @@ function failedShape(
   counts: CheckCounts,
   fill: Filled,
 ): Shape {
-  const { running, waiting, failed } = counts;
-  if (running + waiting === 0) {
+  const { failed } = counts;
+  if (!stillGoing(counts)) {
     const summary = `${failed} of ${checks(fill.total)} failed`;
     const { skipped } = splitPassed(counts);
     const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;
@@ -258,7 +255,7 @@ function failedShape(
     fill: fill.fraction,
     count: `${fill.done}/${fill.total}`,
     detail: `${summary}${aside(counts)}`,
-    live: true,
+    glyph: 'failing',
   };
 }
 
@@ -356,7 +353,6 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     fill: s.fill,
     count: s.count,
     detail: s.detail,
-    live: s.live,
     rechecking,
     hidden: parts.slice(1).join(' '),
     name,

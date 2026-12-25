@@ -21,6 +21,18 @@ type releaseNode struct {
 	} `json:"tagCommit"`
 }
 
+// tagCommits is the commit each release's tag names.
+func tagCommits(releases []releaseNode) map[string]string {
+	out := make(map[string]string, len(releases))
+	for _, r := range releases {
+		if r.TagCommit != nil {
+			out[r.TagName] = r.TagCommit.OID
+		}
+	}
+
+	return out
+}
+
 // registry is one a deployment environment can name.
 type registry struct {
 	// packageType is the word a package event uses, so the two make one pill.

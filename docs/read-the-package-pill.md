@@ -5,7 +5,8 @@ that version: npm, container and so on. The Branches page shows it beside
 each repo's latest release, and the Releases page beside each release's
 version. Each kind has the registry's logo
 beside its name, such as the Docker whale for container. A kind with no logo
-shows a small box. Press the pill to open the package.
+shows a small box. Press the pill to open the package. A pill whose package the
+forge sent no address for isn't a link.
 
 - A release with no package shows no pill. A release pull request on the
   Releases page has a pill only once its version is published, so a row still
@@ -30,9 +31,12 @@ a pill reading `pypi` or `composer`.
 have published anything. A failed or pending deployment shows no pill, and only
 the newest 50 deployments and 30 releases are looked at.
 
-The pill opens the package when the deployment's environment address is its page
-on `pypi.org` or `packagist.org`, such as `https://pypi.org/p/your-package`.
-Otherwise it isn't a link.
+The pill opens the deployment's environment address when that is the package's
+page on `pypi.org` or `packagist.org`, such as
+`https://pypi.org/p/your-package`. Otherwise the dashboard reads the name at the
+release's tag, from `project.name` in `pyproject.toml` or `name` in
+`composer.json`, and links that package's page. With no valid name in the file at
+the top of the repository, the pill isn't a link.
 
 ## What it needs
 

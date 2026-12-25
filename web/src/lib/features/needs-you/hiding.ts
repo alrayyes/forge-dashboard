@@ -2,17 +2,23 @@
 // have not caught up, and the words for it. Only the card reads this: a hidden
 // item still counts everywhere else.
 
-import type { Schema } from '#lib/data/api.js';
+import type { Retyped, Schema } from '#lib/data/api.js';
 
 export type HideItem = Schema<'NeedsYouItem'>;
 export type HideKind = HideItem['kind'];
 
 // The hiding fields every item of every list carries.
-export type Hiding = {
+type HidingFields = {
   hideId?: string;
   hidden?: boolean;
   hiddenUntil?: string | null;
 };
+export type Hiding = Retyped<'SecretAlert', HidingFields> &
+  Retyped<'AccessChange', HidingFields> &
+  Retyped<'VulnerabilityReport', HidingFields> &
+  Retyped<'PushMirror', HidingFields> &
+  Retyped<'OfflineRunner', HidingFields> &
+  Retyped<'MainBranchDeployment', HidingFields>;
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 

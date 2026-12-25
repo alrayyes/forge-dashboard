@@ -132,7 +132,8 @@ test('signing out forgets the kept rows', async ({ page }) => {
   await mockDashboard(page, state);
   await page.goto('/pull-requests.html');
   await expect(rows(page)).toHaveCount(1);
-  await page.locator('#logout-button').click();
+  await page.click('#account-button');
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await page.waitForURL(/\/login\.html/);
   expect(
     await page.evaluate(() =>

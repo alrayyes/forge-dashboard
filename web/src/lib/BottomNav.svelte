@@ -4,13 +4,16 @@
   import HelpIcon from "#lib/HelpIcon.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import NavPills from "#lib/NavPills.svelte";
+  import AccountAvatar from "#lib/AccountAvatar.svelte";
+  import { ACCOUNT_HREF, type Identity, signedInWith } from "#lib/account.js";
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
   // Bots is there only with content, as the header's link is. Releases is on
   // the bar while something waits, or while it is the page; otherwise Issues
   // keeps the slot and Releases is the first row of the sheet (#7380, #8066).
-  // More opens a modal sheet with Releases or Issues (whichever is off the
-  // bar), Milestones, Insights, Help (#6852), Settings and Sign out last.
+  // More opens a modal sheet with the account row first (#8450), then Releases
+  // or Issues (whichever is off the bar), Milestones, Insights, Help (#6852),
+  // Settings and Sign out last.
   let {
     branches,
     pulls,
@@ -26,6 +29,7 @@
     isCurrent,
     helpCurrent,
     isOpening,
+    identity,
     onsignout,
   }: {
     branches: NavCount | null;
@@ -43,6 +47,8 @@
     // On /help or one of its docs: the Help row is current, More is not.
     helpCurrent: boolean;
     isOpening: (route: string) => boolean;
+    // Null until the session check answers.
+    identity: Identity | null;
     onsignout: () => void;
   } = $props();
 
@@ -66,7 +72,8 @@
       isCurrent("/milestones") ||
       isCurrent("/insights") ||
       isCurrent("/audit-log") ||
-      isCurrent("/settings"),
+      isCurrent("/settings") ||
+      isCurrent("/account"),
   );
 
   function openSheet() {
@@ -122,7 +129,8 @@
       isOpening("/insights") ||
       isOpening("/audit-log") ||
       isOpening("/help") ||
-      isOpening("/settings"),
+      isOpening("/settings") ||
+      isOpening("/account"),
   );
   // The scrim is the dialog itself: a tap that lands on it, not on a row.
   function scrim(e: MouseEvent) {
@@ -320,6 +328,31 @@
     onclose={() => sheet?.close()}
   />
   <ul class="more-list">
+    <li>
+      <a
+        class="more-row more-account"
+        href={ACCOUNT_HREF}
+        aria-current={isCurrent("/account") ? "page" : undefined}
+        aria-busy={isOpening("/account") || undefined}
+        onclick={follow}
+      >
+        <AccountAvatar
+          name={identity?.name ?? ""}
+          picture={identity?.picture}
+          size={32}
+        />
+        {#if identity}
+          <span class="more-account-words">
+            <span class="more-word">{identity.name}</span>
+            <span class="more-account-note">
+              Account · signed in {signedInWith(identity.kind)}
+            </span>
+          </span>
+        {:else}
+          <span class="more-word">Account</span>
+        {/if}
+      </a>
+    </li>
     {#if releasesInSheet}
       <li>
         <a

@@ -117,13 +117,20 @@ test.describe('main branches on the dashboard stream', () => {
         url: 'https://example.com/r/1',
       },
     ];
-    await serveChecks(browser, () => run('failure'));
+    await serveChecks(browser, ({ fullName }) =>
+      run(fullName === 'acme/passing' ? 'success' : 'failure'),
+    );
     const first = page('fix: before', 'failed');
     const [github] = first.branches;
     first.branches.push({
       ...github,
       forge: 'forgejo',
       fullName: 'infra/homelab',
+    });
+    // A passing row, so Failing is a choice and not what every row has (#8585).
+    first.branches.push({
+      ...page('fix: passing', 'passed').branches[0],
+      fullName: 'acme/passing',
     });
     await open(browser, first);
     const chip = (group: string, name: RegExp) =>
@@ -144,8 +151,12 @@ test.describe('main branches on the dashboard stream', () => {
 
     await expect(rows).toHaveCount(1);
     await expect(chip('Status', /^Failing 1$/)).toBeVisible();
-    await expect(chip('Status', /^Passing 1$/)).toBeVisible();
-    await expect(chip('Forge', /^All$/)).toBeVisible();
+    await expect(chip('Status', /^Passing 2$/)).toBeVisible();
+    // The one failing row is on GitHub, so it is shown in place of All.
+    await expect(chip('Forge', /^GitHub/)).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await expect(chip('Forge', /^Forgejo/)).toHaveCount(0);
   });
 

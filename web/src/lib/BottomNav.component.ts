@@ -38,6 +38,7 @@ function show(props: Record<string, unknown> = {}) {
     helpCurrent: false,
     isOpening: () => false,
     onsignout: () => {},
+    identity: null,
   };
   document.body.appendChild(root);
   parts.push(
@@ -84,6 +85,28 @@ test('Bots joins the bar between PRs and the fourth slot, with Issues there when
   expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Issues', 'More']);
 });
 
+test('the account row shows the forge picture, the initial if it fails', () => {
+  show({
+    identity: {
+      name: 'Demo Owner',
+      login: 'demo-owner',
+      kind: 'forge',
+      picture: {
+        forge: 'forgejo',
+        url: 'https://forgejo.example.test/avatar.png',
+      },
+    },
+  });
+  const avatar = () =>
+    sheet().querySelector('.more-account .account-avatar') as HTMLElement;
+  const img = avatar().querySelector('img');
+  expect(img?.getAttribute('src')).toContain('/api/v1/images?forge=forgejo&');
+  img?.dispatchEvent(new Event('error'));
+  flushSync();
+  expect(avatar().querySelector('img')).toBeNull();
+  expect(avatar().textContent?.trim()).toBe('D');
+});
+
 test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   show({
     showBots: true,
@@ -95,10 +118,11 @@ test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   expect(bar().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
-test('with releases, the sheet lists Issues first, then Milestones, Insights, Audit log, Help, Settings, Sign out', () => {
+test('with releases, the sheet lists the account, Issues, then Milestones, Insights, Audit log, Help, Settings, Sign out', () => {
   show({ showReleases: true, releases: count() });
   more().click();
   expect(rows()).toEqual([
+    'Account',
     expect.stringContaining('Issues'),
     'Milestones',
     'Insights',
@@ -125,6 +149,7 @@ test('before the counts are known, Releases is nowhere and Issues keeps the bar 
   more().click();
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
   expect(rows()).toEqual([
+    'Account',
     'Milestones',
     'Insights',
     'Audit log',
@@ -140,6 +165,7 @@ test("with nothing waiting, Releases is the sheet's first row and Issues keeps t
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
   expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
   expect(rows()).toEqual([
+    'Account',
     'Releases',
     'Milestones',
     'Insights',
@@ -317,6 +343,64 @@ test('the sheet closes when the window grows past the phone layout', async () =>
   expect(sheet().open).toBe(true);
   await page.viewport(900, 800);
   await vi.waitFor(() => expect(sheet().open).toBe(false));
+  await page.viewport(390, 800);
+});
+
+test('the account row is first, with who is signed in (#8450)', () => {
+  show({
+    identity: { name: 'Demo Owner', login: 'demo-owner', kind: 'passkey' },
+  });
+  more().click();
+  const row = sheet().querySelector('.more-row') as HTMLAnchorElement;
+  expect(row.getAttribute('href')).toBe('/account.html');
+  expect(row.querySelector('.account-avatar')?.textContent).toBe('D');
+  expect(row.textContent).toContain('Demo Owner');
+  expect(row.textContent).toContain('Account · signed in with a passkey');
+  expect(rows().at(-1)).toBe('Sign out');
+});
+
+test('on the Account page, More and the account row are current (#8450)', () => {
+  show({ isCurrent: (r: string) => r === '/account' });
+  expect(more().getAttribute('aria-current')).toBe('page');
+  expect(
+    sheet().querySelector('.more-account')?.getAttribute('aria-current'),
+  ).toBe('page');
+});
+
+test('the account row being opened shows busy on it and on More (#8450)', () => {
+  show({ isOpening: (r: string) => r === '/account' });
+  expect(more().getAttribute('aria-busy')).toBe('true');
+  expect(
+    sheet().querySelector('.more-account')?.getAttribute('aria-busy'),
+  ).toBe('true');
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the current account row passes axe, contrast included, in ${scheme} (#8450)`, async () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    await page.viewport(390, 800);
+    show({
+      identity: { name: 'Demo Owner', login: 'demo-owner', kind: 'forge' },
+      isCurrent: (r: string) => r === '/account',
+    });
+    more().click();
+    const checker = dialogAxe(() => sheet());
+    expect(await checker.clean()).toEqual([]);
+    expect(await checker.contrastClean()).toEqual([]);
+  });
+}
+
+test('at 740x320 the sheet scrolls to Sign out (#8450)', async () => {
+  await page.viewport(740, 320);
+  show({
+    identity: { name: 'Demo Owner', login: 'demo-owner', kind: 'forge' },
+  });
+  more().click();
+  const list = sheet().querySelector('.more-list') as HTMLElement;
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  list.scrollTop = list.scrollHeight;
+  const out = sheet().querySelector('.more-signout') as HTMLElement;
+  expect(out.getBoundingClientRect().bottom).toBeLessThan(321);
   await page.viewport(390, 800);
 });
 

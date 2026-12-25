@@ -1,4 +1,5 @@
 import type { Schema } from './data/api';
+import { textMarks } from './search-marks';
 
 // What the Milestones page does with the list the server sends (#8259). The
 // server states facts: due dates, counts, state. Which are overdue or done is
@@ -67,11 +68,14 @@ function dueMatches(m: ListedMilestone, due: DueFilter, today: string) {
   }
 }
 
+// What the search matches is what the page marks (#8469).
+export const searchRanges = (text: string, search: string) =>
+  textMarks(text, search.trim());
+
 function searchMatches(m: ListedMilestone, search: string) {
-  const q = search.trim().toLowerCase();
-  if (!q) return true;
-  return [m.title, m.repo, m.description].some((s) =>
-    s.toLowerCase().includes(q),
+  if (!search.trim()) return true;
+  return [m.title, m.repo, m.description].some(
+    (s) => searchRanges(s, search).length > 0,
   );
 }
 

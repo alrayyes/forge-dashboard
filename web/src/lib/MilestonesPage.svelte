@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    choiceGroup,
     ClearFiltersButton,
     createFilterSheet,
     EmptyResults,
@@ -27,12 +28,17 @@
     isDefault,
     pageOf,
     progressNote,
+    searchRanges,
     sortMilestones,
   } from "./milestones-view";
   import { type MilestonesRead, readMilestones } from "./milestones-read";
   import { dayKey, effectiveZone, tickingNow } from "./time.svelte";
   import AttrChip from "./ui/AttrChip.svelte";
   import { domSafeId } from "./data/pull-key";
+  import { fitMarkedCuts } from "./fit-marked-cuts";
+  import { createMarkFlash } from "./mark-flash";
+  import { watchRowFits } from "./row-fit-watch";
+  import Marked from "./ui/Marked.svelte";
   import { openMilestone } from "./milestone-dialog";
 
   // The Milestones page (#8259): every milestone of every tracked repository,
@@ -86,6 +92,10 @@
   );
   const paged = $derived(pageOf(shown, page));
   const forgeIds = $derived(Object.keys(counts.forge).filter((id) => id));
+  // A group with nothing picked shows the value all its results share. State
+  // starts on Open and has no such choice.
+  const due = $derived(choiceGroup(filters.due, "any", counts.due));
+  const forge = $derived(choiceGroup(filters.forge, "", counts.forge));
   const unreadable = $derived(
     (data?.forges ?? []).filter((f) => !f.readable).map((f) => f.forge),
   );
@@ -108,6 +118,11 @@
     { value: "soon", label: "Next 14 days" },
     { value: "none", label: "No due date" },
   ];
+
+  const flashMarks = createMarkFlash();
+  // A description cut before its match shows whole (#8469).
+  const fitCuts = (list: HTMLElement) => watchRowFits(list, fitMarkedCuts);
+  const marksOf = (text: string) => searchRanges(text, filters.search);
 
   function pick(change: Partial<MilestoneFilters>) {
     filters = { ...filters, ...change };
@@ -276,10 +291,11 @@
           <FilterGroup label="Due" id="milestones-due">
             {#each DUES as option (option.value)}
               {@const n = counts.due[option.value]}
-              {@const pressed = filters.due === option.value}
+              {@const pressed = due.pressed(option.value)}
               <FilterPill
                 {pressed}
-                onclick={() => pick({ due: option.value })}
+                hidden={option.value === "any" && due.shared !== undefined}
+                onclick={() => due.press(option.value, (v) => pick({ due: v }))}
                 {...tally(n, pressed, option.value === "any")}
               >
                 {option.label}
@@ -292,18 +308,19 @@
           {#if forgeIds.length > 1}
             <FilterGroup label="Forge" id="milestones-forge">
               <FilterPill
-                pressed={filters.forge === ""}
+                pressed={forge.pressed("")}
+                hidden={forge.shared !== undefined}
                 onclick={() => pick({ forge: "" })}
               >
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
                 {@const n = counts.forge[id]}
-                {@const pressed = filters.forge === id}
+                {@const pressed = forge.pressed(id)}
                 <FilterPill
                   forge={id}
                   {pressed}
-                  onclick={() => pick({ forge: id })}
+                  onclick={() => forge.press(id, (v) => pick({ forge: v }))}
                   {...tally(n, pressed)}
                 >
                   {forgeLabelOf(id)}
@@ -324,7 +341,10 @@
                 placeholder="Milestones, repos, descriptions"
                 autocomplete="off"
                 value={filters.search}
-                oninput={(event) => pick({ search: event.currentTarget.value })}
+                oninput={(event) => {
+                  pick({ search: event.currentTarget.value });
+                  flashMarks();
+                }}
               />
               <button
                 type="button"
@@ -391,7 +411,7 @@
       {:else}
         <EmptyResults empty={shown.length === 0} view={emptyView} />
         {#if shown.length > 0}
-          <ul class="mile-list">
+          <ul class="mile-list" {@attach fitCuts}>
             {#each paged.rows as m (key(m))}
               {@const due =
                 m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
@@ -416,7 +436,7 @@
                     aria-describedby={countsId}
                     onclick={(event) => openTitle(m, event.currentTarget)}
                   >
-                    {m.title}
+                    <Marked text={m.title} ranges={marksOf(m.title)} />
                   </button>
                   <div class="mile-line">
                     <span class="mile-repo">
@@ -424,7 +444,9 @@
                         forge={m.forge}
                         label={forgeLabelOf(m.forge)}
                       />
-                      <a href={m.url} class="repo-link">{m.repo}</a>
+                      <a href={m.url} class="repo-link">
+                        <Marked text={m.repo} ranges={marksOf(m.repo)} />
+                      </a>
                     </span>
                     {#if due}
                       <AttrChip
@@ -437,7 +459,12 @@
                     {/if}
                   </div>
                   {#if m.description}
-                    <p class="mile-desc">{m.description}</p>
+                    <p class="mile-desc">
+                      <Marked
+                        text={m.description}
+                        ranges={marksOf(m.description)}
+                      />
+                    </p>
                   {/if}
                 </div>
                 <div class="mile-progress">
@@ -589,6 +616,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .mile-desc:global([data-open-cut]) {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    -webkit-line-clamp: none;
+    line-clamp: none;
   }
   @media (width <= 760px) {
     .milestones {

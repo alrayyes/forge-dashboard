@@ -109,6 +109,9 @@ type Client struct {
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).
 	deployments sync.Map
+	// manifestNames keeps the package name each release's manifest declares
+	// (registry_manifests.go).
+	manifestNames sync.Map
 	// deployedBehind keeps the last count of commits an environment is behind
 	// the default branch, so a refresh asks only when either commit moved.
 	deployedBehind sync.Map
@@ -499,7 +502,7 @@ func NewUnreachableClient(reason string) *Client {
 
 // dependabotAppBlockedReason is shown on the Dependabot buttons when the
 // credential is a GitHub App with no user to send commands as.
-const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account in Settings to send them as you."
+const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account on the Account page to send them as you."
 
 // SetCommandBearer makes "@dependabot" comments post as the linked GitHub
 // user, whose current token bearer yields. Every other comment still uses this Client's own credential.

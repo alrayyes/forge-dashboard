@@ -38,6 +38,8 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
     {
       total: number;
       failed: number;
+      // Of the failed ones, how many still have a check going (#8599).
+      failedRunning?: number;
       running?: number;
       queued?: number;
       passed?: number;
@@ -59,11 +61,15 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
   };
 
 // One per nav item, so these are the web app's own names.
-export type NavCounts = {
-  pullRequests: NavCount;
-  issues: NavCount;
-  releases: NavCount;
-  bots: NavCount;
+export type NavCounts = Retyped<
+  'NavCounts',
+  {
+    pullRequests: NavCount;
+    issues: NavCount;
+    releases: NavCount;
+    bots: NavCount;
+  }
+> & {
   branches: NavCount;
   // The open milestones (#8441), a total with no parts. Absent while the server
   // has no number to give.

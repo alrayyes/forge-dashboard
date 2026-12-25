@@ -10,6 +10,7 @@
   } from "#lib/features/connections/index.js";
   import { PasskeysCard } from "#lib/features/integrations/index.js";
   import LinkedAccounts from "#lib/LinkedAccounts.svelte";
+  import { keepPicture } from "#lib/session-state.svelte.js";
   import SignedInCard from "#lib/SignedInCard.svelte";
   import CardStyles from "#lib/ui/CardStyles.svelte";
 
@@ -21,6 +22,13 @@
   let passkeys = $state<number | null>(null);
   let failed = $state("");
   let signInReturn = $state<SignInReturn | null>(null);
+
+  // The header draws its picture from what this page holds.
+  function keep(next: Schema<"SettingsResponse"> | undefined) {
+    if (!next) return;
+    settings = next;
+    keepPicture(next);
+  }
 
   const onlyWay = $derived(onlyWayIn(passkeys, settings ?? null));
 
@@ -48,7 +56,7 @@
       .then((got) => (user = got))
       .catch(couldNotRead("who is signed in"));
     read<Schema<"SettingsResponse">>("/api/v1/settings")
-      .then((got) => (settings = got))
+      .then(keep)
       .catch(couldNotRead("the linked accounts"));
   });
 </script>
@@ -74,12 +82,7 @@
     oncount={(count) => (passkeys = count)}
   />
   {#if settings}
-    <LinkedAccounts
-      {settings}
-      {onlyWay}
-      {signInReturn}
-      onsettings={(next) => (settings = next)}
-    />
+    <LinkedAccounts {settings} {onlyWay} {signInReturn} onsettings={keep} />
   {/if}
 </div>
 

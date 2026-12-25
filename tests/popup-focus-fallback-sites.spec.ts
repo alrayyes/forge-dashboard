@@ -156,12 +156,13 @@ const issueDialog = (page: Page) =>
 const POPUP_LAST_CANDIDATE = 'title-filter';
 // The first control of the bar that is drawn and enabled once both are hidden.
 // The Pull requests page draws its pill groups whatever the rows hold (#6171),
-// so there it is the CI group's All; the Issues page has no pills.
+// so there it is the CI group's checked pill, the value the one row shows in
+// place of All (#8585); the Issues page has no pills.
 const firstDrawnControl = (page: Page) =>
   new URL(page.url()).pathname === '/issues.html'
     ? page.locator('#shared-author-filter-button')
     : page.locator(
-        '.filter-bar .quick-pills[data-group="ci"] .quick-pill[data-pill="all"]',
+        '.filter-bar .quick-pills[data-group="ci"] .quick-pill[aria-checked="true"]',
       );
 
 async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
