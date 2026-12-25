@@ -24,7 +24,10 @@ const manifestMaxPending = 32
 // lives on the server only: nothing in the callback's query says where to go
 // back to or whether the webhook was asked for.
 type manifestAttempt struct {
-	session [sha256.Size]byte
+	// owner is a hash of the session that started it, or, when held, of the
+	// setup hold's secret.
+	owner   [sha256.Size]byte
+	held    bool
 	to      oauth.ReturnTo
 	webhook bool
 	expires time.Time
@@ -50,8 +53,18 @@ func newManifestStates(now func() time.Time) *manifestStates {
 	return &manifestStates{now: now, pending: map[string]manifestAttempt{}}
 }
 
-// begin issues a state for the session and says when it expires.
-func (m *manifestStates) begin(sessionToken string, to oauth.ReturnTo, webhook bool) (string, time.Time) {
+// manifestOwner is who starts a creation, and what it remembers.
+type manifestOwner struct {
+	// secret is the session token, or the setup hold's secret when held.
+	secret  string
+	held    bool
+	to      oauth.ReturnTo
+	webhook bool
+}
+
+// begin issues a state for owner and says when it expires. There is one setup
+// hold, so a held creation replaces the one before it.
+func (m *manifestStates) begin(owner manifestOwner) (string, time.Time) {
 	state := rand.Text()
 
 	m.mu.Lock()
@@ -59,7 +72,7 @@ func (m *manifestStates) begin(sessionToken string, to oauth.ReturnTo, webhook b
 
 	now := m.now()
 	for key, a := range m.pending {
-		if !now.Before(a.expires) {
+		if !now.Before(a.expires) || (owner.held && a.held) {
 			delete(m.pending, key)
 		}
 	}
@@ -70,7 +83,10 @@ func (m *manifestStates) begin(sessionToken string, to oauth.ReturnTo, webhook b
 
 	m.seq++
 	expires := now.Add(manifestStateTTL)
-	m.pending[state] = manifestAttempt{session: sha256.Sum256([]byte(sessionToken)), to: to, webhook: webhook, expires: expires, seq: m.seq}
+	m.pending[state] = manifestAttempt{
+		owner: sha256.Sum256([]byte(owner.secret)), held: owner.held, to: owner.to, webhook: owner.webhook,
+		expires: expires, seq: m.seq,
+	}
 
 	return state, expires
 }
@@ -80,6 +96,15 @@ func (m *manifestStates) begin(sessionToken string, to oauth.ReturnTo, webhook b
 // the session that started it can still finish. The comparison runs against
 // every pending state in constant time.
 func (m *manifestStates) take(sessionToken, state string) (manifestAttempt, bool) {
+	return m.takeAs(sessionToken, false, state)
+}
+
+// takeHeld is take for a creation started by the setup hold secret belongs to.
+func (m *manifestStates) takeHeld(secret, state string) (manifestAttempt, bool) {
+	return m.takeAs(secret, true, state)
+}
+
+func (m *manifestStates) takeAs(secret string, held bool, state string) (manifestAttempt, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -105,8 +130,8 @@ func (m *manifestStates) take(sessionToken, state string) (manifestAttempt, bool
 		return manifestAttempt{}, false
 	}
 
-	mine := sha256.Sum256([]byte(sessionToken))
-	if subtle.ConstantTimeCompare(mine[:], found.session[:]) != 1 {
+	mine := sha256.Sum256([]byte(secret))
+	if found.held != held || subtle.ConstantTimeCompare(mine[:], found.owner[:]) != 1 {
 		return manifestAttempt{}, false
 	}
 

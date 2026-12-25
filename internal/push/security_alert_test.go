@@ -37,7 +37,7 @@ func TestService_ANewSecurityAlertNamesTheRepoAndTheSeverity(t *testing.T) {
 	assert.Equal(t, "High severity", got.Body)
 	assert.Equal(t, "alert:github:octo-demo/widgets", got.Tag)
 	// The Branches page's own filter, which only reads a forge and a name.
-	assert.Equal(t, "/?repo=github%3Aocto-demo%2Fwidgets", got.URL)
+	assert.Equal(t, "/?open=alerts&repo=github%3Aocto-demo%2Fwidgets", got.URL)
 }
 
 func TestService_ANewSecurityAlertOfUnknownSeveritySaysNothingOfIt(t *testing.T) {

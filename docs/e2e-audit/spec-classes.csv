@@ -107,7 +107,6 @@ filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 filter-single-option.spec.ts,5.078,5,3,A,,2.0
-filter-stale-forge-pick.spec.ts,3.061,6,0,C,,3.1
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
@@ -191,7 +190,6 @@ main-branches-forge-mark.spec.ts,4.746,2,1,A,,2.4
 main-branches-header-400.spec.ts,7.516,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,14.944,1,1,A,,0.0
 main-branches-page.spec.ts,47.359,37,15,C,,28.2
-main-branches-refetch-on-flag.spec.ts,7.25,4,0,C,,7.2
 main-branches-server-copy.spec.ts,6.505,7,0,B,,6.5
 main-branches-stream.spec.ts,1.633,4,0,C,,1.6
 mentioned-tickets.spec.ts,25.535,20,13,A,,8.9

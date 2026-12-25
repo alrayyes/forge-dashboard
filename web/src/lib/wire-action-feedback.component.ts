@@ -34,7 +34,7 @@ function setup() {
     refreshFails: null as Error | null,
   };
   const page = {
-    dashboard: { forges: [] as unknown[] },
+    dashboard: { forges: [] as unknown[], pulls: [] as unknown[] },
     ids: { current: () => s.scope },
     feed: { nextPollAt: NOW + 5000 },
     updating: { on: false },
@@ -128,6 +128,34 @@ test('a row draws the lines the reruns hold when it is decorated', () => {
   s.reruns = { rerunLines: (key) => (key === ref.key ? [line] : []) };
   wired.feedbackUI.decorateRow(row, ref.key);
   expect(row.querySelector('.rerun-line')).toBe(line);
+});
+
+test('a failed automatic update is retried from its row', () => {
+  const { page, wired } = setup();
+  page.dashboard.pulls = [
+    {
+      forge: 'github',
+      repo: 'a/b',
+      number: 1,
+      autoUpdate: {
+        enabled: true,
+        failure: { reason: 'No.', failedAt: '2026-10-22T11:00:00Z' },
+      },
+    },
+  ];
+  const sent = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 202 }));
+  const row = document.querySelector('.row') as HTMLElement;
+  wired.feedbackUI.decorateRow(row, ref.key);
+  row.querySelector<HTMLButtonElement>('.row-feedback-retry')?.click();
+  expect(row.querySelector('.row-feedback-retry')?.textContent).toBe(
+    'Retrying…',
+  );
+  expect(sent.mock.calls[0]?.[0]).toBe(
+    '/api/v1/pull-requests/auto-update/retry',
+  );
+  sent.mockRestore();
 });
 
 test('Show row asks the row reveal the page has now', () => {

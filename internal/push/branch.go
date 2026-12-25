@@ -142,7 +142,7 @@ func (s *Service) send(ctx context.Context, c dashboard.BranchStatusChange, even
 		s.notify(ctx, func(p Preferences) bool { return p.RunHeld }, Payload{
 			Title: c.Repo + ": a run needs your approval",
 			Body:  fmt.Sprintf("A run on %s is waiting to start", c.Branch),
-			Tag:   "held:" + branchTag(c), URL: branchURL(c.Forge, c.Repo),
+			Tag:   "held:" + branchTag(c), URL: dialogURL(c.Forge, c.Repo, dialogPipeline),
 		})
 	case branchNothing:
 	}
@@ -157,7 +157,25 @@ func branchTag(c dashboard.BranchStatusChange) string {
 // branchURL opens the Branches page filtered to the repository's row. The
 // page's address filter ignores a repository named without its forge.
 func branchURL(forge dashboard.Forge, repo string) string {
-	return "/?" + url.Values{"repo": {string(forge) + ":" + repo}}.Encode()
+	return "/?" + rowQuery(forge, repo).Encode()
+}
+
+// The dialogs of a row that a tapped notification can open.
+const (
+	dialogAlerts   = "alerts"
+	dialogPipeline = "pipeline"
+)
+
+// dialogURL is branchURL with one of the row's dialogs open over it.
+func dialogURL(forge dashboard.Forge, repo, dialog string) string {
+	query := rowQuery(forge, repo)
+	query.Set("open", dialog)
+
+	return "/?" + query.Encode()
+}
+
+func rowQuery(forge dashboard.Forge, repo string) url.Values {
+	return url.Values{"repo": {string(forge) + ":" + repo}}
 }
 
 // sinceText is a duration the way a lock screen reads it: "1 minute",

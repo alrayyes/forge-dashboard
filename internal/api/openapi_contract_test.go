@@ -122,6 +122,29 @@ func TestContract_PullRequestAutoUpdate(t *testing.T) {
 	})
 }
 
+func TestContract_PullRequestAutoUpdateRetry(t *testing.T) {
+	t.Parallel()
+
+	srv, cookie := populatedBoard(t)
+
+	t.Run("a call without a body answers 400 as the spec says", func(t *testing.T) {
+		t.Parallel()
+
+		req, got := record(t, http.MethodPost, srv.URL+"/api/v1/pull-requests/auto-update/retry", cookie)
+
+		require.Equal(t, http.StatusBadRequest, got.status, string(got.body))
+		validateAgainstSpec(t, req, got)
+	})
+	t.Run("a call without a session answers 401 as the spec says", func(t *testing.T) {
+		t.Parallel()
+
+		req, got := record(t, http.MethodPost, srv.URL+"/api/v1/pull-requests/auto-update/retry", nil)
+
+		require.Equal(t, http.StatusUnauthorized, got.status, string(got.body))
+		validateAgainstSpec(t, req, got)
+	})
+}
+
 func TestContract_HealthAndReadiness(t *testing.T) {
 	t.Parallel()
 

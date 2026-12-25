@@ -51,7 +51,10 @@ each; their specs are written when the ticket starts.
 - [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
       First half done (#8233): `action_run_success` and `action_run_failure` become run
       facts, compared with later reads of the run and counted as `check` comparisons.
-      Nothing is shown from them. Still open: a recorded real delivery through a rerun.
+      Nothing is shown from them. A run run again keeps its id and sends nothing
+      as it starts, so a read showing a later job attempt still unfinished is not
+      counted as a difference. Still open: a recorded real delivery through a
+      rerun, and `check` proven before anything is applied.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 

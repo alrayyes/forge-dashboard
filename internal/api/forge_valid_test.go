@@ -21,6 +21,7 @@ func TestPullRequestEndpoints_RefuseAnUnknownForgeTheSameWay(t *testing.T) {
 	for i, path := range []string{
 		"/api/v1/pull-requests/hide",
 		"/api/v1/pull-requests/auto-update",
+		"/api/v1/pull-requests/auto-update/retry",
 		"/api/v1/pull-requests/auto-merge",
 		"/api/v1/pull-requests/auto-merge/cancel",
 	} {
