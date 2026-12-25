@@ -1,5 +1,28 @@
 # Changelog
 
+## [24.7.0](https://github.com/alrayyes/forge-dashboard/compare/v24.6.0...v24.7.0) (2026-12-25)
+
+
+### Features
+
+* **web:** add the Account page ([#8570](https://github.com/alrayyes/forge-dashboard/issues/8570)) ([0fb8985](https://github.com/alrayyes/forge-dashboard/commit/0fb89856b14983835b476a30ba86ef3a260945ba))
+
+## [24.6.0](https://github.com/alrayyes/forge-dashboard/compare/v24.5.1...v24.6.0) (2026-12-25)
+
+
+### Features
+
+* ask for a setup code after a reset ([#8589](https://github.com/alrayyes/forge-dashboard/issues/8589)) ([bf6675d](https://github.com/alrayyes/forge-dashboard/commit/bf6675d71e23ec089564f0938d16385d09587750))
+* **web:** draw filter author avatars at 24px in a ring ([#8600](https://github.com/alrayyes/forge-dashboard/issues/8600)) ([755cf13](https://github.com/alrayyes/forge-dashboard/commit/755cf13c484a577c4966095a6e2a663dc4989318))
+* **web:** tint the current page number, step, theme and filter count ([#8591](https://github.com/alrayyes/forge-dashboard/issues/8591)) ([9659f31](https://github.com/alrayyes/forge-dashboard/commit/9659f31cabaef7b28b918de2f34fc406177a5d9d))
+
+
+### Bug Fixes
+
+* notify about new secret and code scanning alerts ([#8598](https://github.com/alrayyes/forge-dashboard/issues/8598)) ([5990a75](https://github.com/alrayyes/forge-dashboard/commit/5990a75b5d7eb0ed1266c24ca31b9367af8215e1))
+* **web:** drop the pop-up's Auto-update chip beside its switch ([#8590](https://github.com/alrayyes/forge-dashboard/issues/8590)) ([51b55ec](https://github.com/alrayyes/forge-dashboard/commit/51b55ec49955beee67dedd7ee89c7035e6983483))
+* **web:** say on the privacy page what notifications store and send ([#8594](https://github.com/alrayyes/forge-dashboard/issues/8594)) ([55d20a4](https://github.com/alrayyes/forge-dashboard/commit/55d20a413a7800707971cd567a01917e53c81ab2))
+
 ## [24.5.1](https://github.com/alrayyes/forge-dashboard/compare/v24.5.0...v24.5.1) (2026-12-25)
 
 

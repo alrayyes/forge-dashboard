@@ -152,9 +152,7 @@ test('a board with no owner offers a passkey or Forgejo', async () => {
   await expect.element(forgejo()).toBeEnabled();
   await expect
     .element(
-      page.getByText(
-        'One is enough. You can add the others later in Settings.',
-      ),
+      page.getByText('One is enough. You can add the others later in Account.'),
     )
     .toBeVisible();
   expect(document.querySelectorAll('.auth-card button')).toHaveLength(2);

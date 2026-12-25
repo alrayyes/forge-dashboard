@@ -17,7 +17,7 @@ network, [create a passkey](sign-in-with-a-passkey.md) and then
 4. Press **Sign in with Forgejo** and approve.
 
 The account you approve with owns the board, and you can sign in with it from
-then on. You can add a passkey later in Settings.
+then on. You can add a passkey later on the Account page.
 
 ## One browser at a time
 

@@ -20,6 +20,8 @@ const PAGES = new Map<string, string | null>([
   ['/milestones.html', 'Milestones'],
   ['/audit-log.html', 'Audit log'],
   ['/settings.html', 'Settings'],
+  ['/account', 'Account'],
+  ['/account.html', 'Account'],
   ['/changelog.html', 'Release history'],
   ['/setup', 'board setup'],
   ['/setup.html', 'board setup'],

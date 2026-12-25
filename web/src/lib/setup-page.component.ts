@@ -320,12 +320,14 @@ test('nothing linked: Skip for now goes to the board and says either can wait', 
   expect(document.querySelector('.setup-foot')?.textContent).not.toContain(
     'Continue',
   );
-  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  await expect.element(button('Link GitHub')).toBeVisible();
 });
 
-test('authorized, not installed: the account row and the install link', async () => {
+test('linked, not installed: the account row and the install link', async () => {
   await open(installApp);
-  await expect.element(text('octo-demo')).toBeVisible();
+  expect(document.querySelector('.install-row strong')?.textContent).toBe(
+    'octo-demo',
+  );
   await expect.element(text('Not installed')).toBeVisible();
   const install = page.getByRole('link', {
     name: 'Install on GitHub (opens in a new tab)',
@@ -334,6 +336,56 @@ test('authorized, not installed: the account row and the install link', async ()
   expect(attr(install, 'target')).toBe('_blank');
   expect(attr(install, 'rel')).toMatch(/noopener/);
   await expect.element(button('Check again')).toBeVisible();
+});
+
+const NOTHING = 'The board has nothing to read yet';
+const forgejoLinked = {
+  ...installApp,
+  forgejo: { ...installApp.forgejo, linked: true, account: 'octo-demo' },
+};
+
+test('step 2 says it links an account, and that signing in with it is off', async () => {
+  await open(base);
+  await expect
+    .element(page.getByRole('heading', { name: 'Link your GitHub account' }))
+    .toBeVisible();
+  expect(stepText(2)).toContain(
+    'Signing in to the board with GitHub is optional: it stays off until you allow it in Account.',
+  );
+  const forgejo = document.querySelectorAll('.setup-card')[1];
+  const words = forgejo.textContent?.replace(/\s+/g, ' ');
+  expect(words).toContain('Link your Forgejo account');
+  expect(words).toContain(
+    'the board reads your repositories with this account. Signing in to the board with it is optional',
+  );
+});
+
+test('a finished link reads Linked as the account, on both forges', async () => {
+  await open(forgejoLinked);
+  const done = () =>
+    [...document.querySelectorAll('.step p')]
+      .map((p) => p.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .filter((words) => words.startsWith('Linked as'));
+  await expect
+    .poll(done)
+    .toEqual([
+      'Linked as octo-demo.',
+      'Linked as octo-demo. The board reads your Forgejo repositories with this account.',
+    ]);
+});
+
+test('linked, not installed: the install step warns there is nothing to read', async () => {
+  await open(installApp);
+  await expect
+    .element(page.getByRole('group', { name: NOTHING }))
+    .toBeVisible();
+  expect(await violations()).toEqual([]);
+});
+
+test('a linked Forgejo gives the board something to read, so no warning', async () => {
+  await open(forgejoLinked);
+  await expect.element(text('Not installed')).toBeVisible();
+  expect(document.body.textContent).not.toContain(NOTHING);
 });
 
 test('a suspended installation says so and does not count (#5316)', async () => {
@@ -582,7 +634,7 @@ async function submitForgejo() {
     'https://git.example.com',
   );
   await userEvent.fill(page.getByLabelText('Client ID'), 'demo-client');
-  await userEvent.click(button(/^Authorize with Forgejo/));
+  await userEvent.click(button(/^Link Forgejo/));
 }
 
 const refused =
@@ -592,7 +644,7 @@ const refused =
       setTimeout(() => done(json({ error }, 400)), delayMs),
     );
 
-test('Forgejo: a refused Authorize shows an alert and moves focus to it', async () => {
+test('Forgejo: a refused link shows an alert and moves focus to it', async () => {
   forgejoAnswer = refused('That address is not a Forgejo instance.');
   await open(base);
   await submitForgejo();
@@ -606,15 +658,15 @@ test('Forgejo: a refused Authorize shows an alert and moves focus to it', async 
   );
 });
 
-test('Forgejo: while Authorize is starting the form is busy and the button says so', async () => {
+test('Forgejo: while linking is starting the form is busy and the button says so', async () => {
   forgejoAnswer = refused('slow', 600);
   await open(base);
   await submitForgejo();
-  const busy = button('Authorizing…');
+  const busy = button('Linking…');
   await expect.element(busy).toBeDisabled();
   expect(document.querySelectorAll('form[aria-busy="true"]')).toHaveLength(1);
   // Once the refusal arrives the form is idle again under its own name.
-  await expect.element(button('Authorize with Forgejo')).toBeEnabled();
+  await expect.element(button('Link Forgejo')).toBeEnabled();
   expect(document.querySelectorAll('form[aria-busy="true"]')).toHaveLength(0);
 });
 
@@ -816,7 +868,7 @@ test('no app: GitHub has four steps and the later ones say what comes first (#53
     ),
   ).toEqual([
     'Set up the GitHub App',
-    'Authorize with GitHub',
+    'Link your GitHub account',
     'Install the app',
     'Repositories',
   ]);
@@ -838,21 +890,21 @@ test('no app: GitHub has four steps and the later ones say what comes first (#53
     .toBeVisible();
 });
 
-test('an app saved here waits for authorizing and says so (#5343)', async () => {
+test('an app saved here waits for linking and says so (#5343)', async () => {
   await open(base, '', 1280, savedApp);
   await expect
-    .element(text('App saved. Now authorize with GitHub.'))
+    .element(text('App saved. Now link your GitHub account.'))
     .toBeVisible();
   await expect.element(button('Use a different app')).toBeVisible();
-  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  await expect.element(button('Link GitHub')).toBeVisible();
   expect(stepOf(2).getAttribute('aria-current')).toBe('step');
   expect(await violations()).toEqual([]);
 });
 
-test('an app saved here and already authorized stops saying so', async () => {
+test('an app saved here and already linked stops saying so', async () => {
   await open(installApp, '', 1280, savedApp);
   await expect.element(button('Use a different app')).toBeVisible();
-  expect(document.body.textContent).not.toContain('App saved. Now authorize');
+  expect(document.body.textContent).not.toContain('App saved. Now link');
 });
 
 test('starting the creation from here asks to come back here and notes it', async () => {
@@ -883,7 +935,7 @@ test('starting the creation from here asks to come back here and notes it', asyn
 test('back from creating the app: the confirmation is announced and step 1 has focus', async () => {
   rememberAppCreation();
   await open(base, '', 1280, savedApp);
-  const line = text('App saved. Now authorize with GitHub.');
+  const line = text('App saved. Now link your GitHub account.');
   await expect.element(line).toBeVisible();
   expect(line.element().closest('[aria-live="polite"]')).not.toBeNull();
   await expect
@@ -910,10 +962,10 @@ test('entering an app by hand saves it, reads the page again and says it is save
   await userEvent.click(button('Save GitHub App'));
   await expect.poll(() => reads).toBe(before + 1);
   await expect
-    .element(text('App saved. Now authorize with GitHub.'))
+    .element(text('App saved. Now link your GitHub account.'))
     .toBeVisible();
   expect(stepOf(1).getAttribute('data-state')).toBe('done');
-  await expect.element(button('Authorize with GitHub')).toBeVisible();
+  await expect.element(button('Link GitHub')).toBeVisible();
   expect(await violations()).toEqual([]);
 });
 

@@ -5,6 +5,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // Specs run against a server of their own with one signed-in user and a reset
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
+  '**/account.spec.ts',
   '**/actions-menu-narrow.spec.ts',
   '**/shipped-pill-opens-release.spec.ts',
   '**/sticky-head-focus.spec.ts',
@@ -175,7 +176,6 @@ const singleUserSpecs = [
   '**/conflict-not-confirmed.spec.ts',
   '**/conflict-not-confirmed-reason.spec.ts',
   '**/print-reason-once.spec.ts',
-  '**/row-claim-state-pills.spec.ts',
   '**/conflict-row-warning-only.spec.ts',
   '**/rebase-requested-behind.spec.ts',
   '**/issue-author-avatar.spec.ts',

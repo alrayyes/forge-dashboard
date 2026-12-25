@@ -40,8 +40,8 @@ const GROUPS = [
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    cards: ['Passkeys', 'API tokens'],
+    label: 'Integrations',
+    cards: ['API tokens'],
     absent: ['Issues', 'Appearance'],
   },
   {
@@ -228,8 +228,8 @@ test('360px: all five groups are reachable, 44px high, with no sideways scroll',
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeLessThanOrEqual(window.innerWidth);
   }
-  await userEvent.click(groupLink('Integrations and security'));
-  await expect.poll(headings).toContain('Passkeys');
+  await userEvent.click(groupLink('Integrations'));
+  await expect.poll(headings).toContain('API tokens');
   expect(
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   ).toBeLessThanOrEqual(0);

@@ -552,6 +552,9 @@ func NewMux(deps Deps) http.Handler {
 	// are more specific than the catch-all "/" below and win for them.
 	mux.Handle("GET /{$}", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /settings.html", requireAuthPage(deps.AuthStore, privateFiles))
+	// Who is signed in, their passkeys and linked accounts (#8449).
+	mux.Handle("GET /account", requireAuthPage(deps.AuthStore, servePage("/account.html", privateFiles)))
+	mux.Handle("GET /account.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The first-login setup page. The connect callbacks send the browser to
 	// the bare /setup (#4026); the build writes setup.html.
 	mux.Handle("GET /setup", setupPage(deps, servePage("/setup.html", privateFiles)))

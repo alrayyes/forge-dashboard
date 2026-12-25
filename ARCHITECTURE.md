@@ -552,9 +552,17 @@ One Go binary serves all of it. `web/` builds to static files that
   pull request its Restore. The page hands it the count, the read that follows a
   hide, the open details dialog and how to open a pull request from the list.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
-  the Passkeys and API tokens cards with their requests and styles
-  (`IntegrationsSection.svelte`) and the passkey ceremony's base64url handling
-  (`webauthn.ts`). The page only shows or hides it.
+  the API tokens card (`IntegrationsSection.svelte`), which the page only shows
+  or hides.
+- **The Account page** (`routes/(app)/account/`) puts three cards together:
+  who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
+  `lib/LinkedAccounts.svelte`, built from `features/connections/`), and
+  the passkeys (`PasskeysCard.svelte` and `webauthn.ts`, from
+  `features/integrations/`). `connections/account.ts` says when there is only
+  one way in. Those two cards stay out of the feature:
+  the login page reads its `index.ts`, and their styles would take that
+  stylesheet past Vite's inline limit, so it would block the first paint. The
+  card styles it shares with Settings are `lib/ui/CardStyles.svelte`.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -677,9 +685,12 @@ open dependency advisories, or a worse worst one, becomes a `SecurityAlert`
 (how many, and the severity when the row can tell). The rows must both carry a
 known, whole answer, and the repository must have an earlier row, so the first
 read after a start announces nothing. Code scanning and secret scanning alerts
-are read live, never kept in a snapshot, and have no trigger yet. A notice
-never carries a title, a description or any text a forge sent: severity is one
-of four fixed words.
+are read live and never kept in a snapshot, so their trigger is the delivery:
+one that says an alert was `created` (for code scanning, on the default branch)
+carries its kind and number and nothing else. The process remembers which it
+has told, so a redelivery or a second hook sends nothing more; after a restart a
+redelivery is told again. A notice never carries a title, a description or any
+text a forge sent: severity is one of four fixed words.
 
 ### Server events
 

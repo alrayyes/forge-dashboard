@@ -20,7 +20,7 @@ describe('parseSignInReturn', () => {
     expect(parseSignInReturn('?error=access_denied&forge=forgejo')).toEqual({
       forge: 'forgejo',
       message:
-        'Authorization was cancelled or denied, so nothing was saved. Start again when you are ready.',
+        'Linking was cancelled or denied, so nothing was saved. Start again when you are ready.',
       installRequested: false,
       installationsUnreadable: false,
     });

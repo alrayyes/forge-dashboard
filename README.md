@@ -89,8 +89,10 @@ The pages:
   failed, the reason the server gave, and jump to its pull
   request; copy one event, or all the results with the query that asked, as JSON.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
-  integrations and security, and repositories (per-repo auto-update, rebase bots
+  integrations, and repositories (per-repo auto-update, rebase bots
   and ignore).
+- **Account**. Who is signed in, the passkeys, and the linked forge accounts
+  with their sign-in switch and Disconnect.
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
   and ignore as icon toggles, one default each for auto-update and rebase bots,
   filters, and a notice for repos that refresh on a schedule.
@@ -100,8 +102,8 @@ The pages:
   linking to Settings.
 - **Login**. Passkey sign-in.
 - **First-login setup**. Opens once, after the first passkey. For GitHub or
-  Forgejo: authorize, install, then see the repositories. Shown waiting on the
-  GitHub install.
+  Forgejo: link your account, install, then see the repositories.
+  Shown waiting on the GitHub install.
 - **First-login setup, ready**. The same page once GitHub shows its repositories
   and Continue opens, at 390px.
 

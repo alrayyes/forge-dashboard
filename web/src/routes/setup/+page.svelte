@@ -10,11 +10,13 @@
     APP_CREATION_ERRORS,
     type CardView,
     takeAppCreation,
+    WarningNote,
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import {
     awaitsApproval,
+    boardHasNothingToRead,
     continueState,
     forgejoAppsUrl,
     forgejoView,
@@ -89,7 +91,6 @@
       ? (["done", "current", "upcoming"] as const)
       : (["current", "upcoming", "upcoming"] as const);
   });
-  const signInVerb = $derived(holding ? "Sign in with" : "Authorize with");
 
   async function readOwner(account: string) {
     try {
@@ -128,6 +129,9 @@
       : false,
   );
   const rows = $derived(facts ? installRows(facts.github, awaiting) : []);
+  const nothingToRead = $derived(
+    facts !== null && boardHasNothingToRead(facts, awaiting),
+  );
   const next = $derived(facts ? continueState(facts) : null);
 
   let installHeading = $state<HTMLElement>();
@@ -574,7 +578,7 @@
               </h3>
               <div class="step-body app-card">
                 <p class="saved-line" aria-live="polite">
-                  {appSaved ? "App saved. Now authorize with GitHub." : ""}
+                  {appSaved ? "App saved. Now link your GitHub account." : ""}
                 </p>
                 <GitHubAppCard
                   embedded
@@ -591,16 +595,21 @@
             >
               <span class="step-num" aria-hidden="true">2</span>
               <div>
-                <h3>Authorize with GitHub</h3>
+                <h3>Link your GitHub account</h3>
                 {#if gh.steps[1] === "done"}
-                  <p>Authorized.</p>
+                  <p>
+                    Linked{#if facts.github.account}{" "}as
+                      <strong>{facts.github.account}</strong>{/if}.
+                  </p>
                 {:else if gh.steps[0] === "done"}
                   <p>
-                    Sign in on GitHub so the board can see your installations.
+                    The board uses it to find where you install the app. Signing
+                    in to the board with GitHub is optional: it stays off until
+                    you allow it in Account.
                   </p>
                   <GitHubSignIn
-                    label="Authorize with GitHub"
-                    busyLabel="Authorizing…"
+                    label="Link GitHub"
+                    busyLabel="Linking…"
                     onstart={() => (failure = "")}
                     onfail={(message) => (failure = message)}
                   />
@@ -663,6 +672,14 @@
                   <p>
                     Your installations could not be read from GitHub just now.
                   </p>
+                {/if}
+                {#if nothingToRead}
+                  <WarningNote title="The board has nothing to read yet">
+                    <p>
+                      Install the app on the account or organization whose
+                      repositories you want on the board.
+                    </p>
+                  </WarningNote>
                 {/if}
                 {#if gh.steps[2] !== "done" && gh.steps[1] === "done"}
                   <div class="actions">
@@ -757,7 +774,9 @@
           >
             <span class="step-num" aria-hidden="true">2</span>
             <div>
-              <h3>{signInVerb} Forgejo</h3>
+              <h3>
+                {holding ? "Sign in with Forgejo" : "Link your Forgejo account"}
+              </h3>
               {#if holding}
                 <p>
                   This makes you the owner. The board also reads your Forgejo
@@ -766,17 +785,24 @@
               {/if}
               {#if forgejoSteps[1] === "done"}
                 <p>
-                  Linked{facts.forgejo.account
-                    ? ` as ${facts.forgejo.account}`
-                    : ""}.
+                  Linked{#if facts.forgejo.account}{" "}as
+                    <strong>{facts.forgejo.account}</strong>{/if}. The board
+                  reads your Forgejo repositories with this account.
                 </p>
               {:else}
+                {#if !holding}
+                  <p>
+                    Forgejo has no App, so the board reads your repositories
+                    with this account. Signing in to the board with it is
+                    optional: it stays off until you allow it in Account.
+                  </p>
+                {/if}
                 <ForgejoSignIn
                   asForm
                   bind:instanceUrl
                   bind:clientId
-                  label={`${signInVerb} Forgejo`}
-                  busyLabel={holding ? "Signing in…" : "Authorizing…"}
+                  label={holding ? "Sign in with Forgejo" : "Link Forgejo"}
+                  busyLabel={holding ? "Signing in…" : "Linking…"}
                   confirm={mayAuthorize}
                   onstart={() => (failure = "")}
                 />

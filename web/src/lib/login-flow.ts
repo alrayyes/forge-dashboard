@@ -160,7 +160,7 @@ export function loginFailure(
     return {
       action: 'show',
       message: repeated
-        ? 'This device may have no passkey saved for this site. If every passkey is lost, run forge-dashboard reset-passkeys on the server. Otherwise add a new passkey in Settings from a device that is signed in.'
+        ? 'This device may have no passkey saved for this site. If every passkey is lost, run forge-dashboard reset-passkeys on the server. Otherwise add a new passkey on the Account page from a device that is signed in.'
         : 'Sign-in was cancelled or timed out. Try again.',
     };
   }

@@ -7,9 +7,9 @@ Forgejo](set-up-with-forgejo.md) starts with it on.
 
 ## Turn it on
 
-On a connected forge's card in Settings, then Connections, tick "Allow signing
-in to the dashboard with this GitHub (or Forgejo) account". It saves as soon as
-you press it, apart from **Save**.
+On a linked forge's card on the Account page, or in Settings, then Connections,
+tick "Allow signing in to the dashboard with this GitHub (or Forgejo) account".
+It saves as soon as you press it, apart from **Save**.
 
 - A link made before the dashboard recorded the account's id can't turn it on.
   Connect the forge again.

@@ -1,4 +1,5 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
+account.spec.ts,,17,4,C,web/src/lib/features/connections/account.test.ts,0.0
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
@@ -19,7 +20,7 @@ auto-merge-focus.spec.ts,6.204,5,3,A,,2.5
 auto-merge-inert-while-merging.spec.ts,11.016,3,1,C,,7.3
 auto-merge-switch-steady.spec.ts,11.26,3,3,A,,0.0
 avatar-placeholder-edge.spec.ts,21.994,7,2,C,web/src/lib/avatar.test.ts,15.7
-avatar-sizes.spec.ts,5.925,2,1,A,web/src/lib/avatar.test.ts,3.0
+avatar-sizes.spec.ts,5.925,4,3,A,web/src/lib/avatar.test.ts,1.5
 awaiting-approval.spec.ts,4.992,5,3,A,,2.0
 back-closes-dialog.spec.ts,5.202,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.3
 behind-chip.spec.ts,12.317,9,3,C,,8.2
@@ -107,7 +108,7 @@ filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 filter-single-option.spec.ts,5.078,5,3,A,,2.0
 filter-stale-forge-pick.spec.ts,3.061,6,0,C,,3.1
-first-login-setup.spec.ts,7.655,10,4,C,,4.6
+first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
 fixed-action-slots.spec.ts,14.028,10,10,A,,0.0
@@ -319,7 +320,6 @@ root-font-size.spec.ts,17.045,7,7,A,,0.0
 route-teardown.spec.ts,0.223,1,1,A,,0.0
 row-action-left-edge.spec.ts,3.839,2,2,A,,0.0
 row-auto-update-switch.spec.ts,22.302,11,8,A,,6.1
-row-claim-state-pills.spec.ts,11.195,7,1,C,web/src/lib/row-claim.test.ts,9.6
 row-failure-lines.spec.ts,6.004,8,1,C,,5.3
 row-feedback-persistence.spec.ts,1.993,2,0,C,,2.0
 row-layout-fractional-width.spec.ts,3.378,3,2,A,,1.1
@@ -355,7 +355,7 @@ settings-repositories-status-line.spec.ts,1.772,3,0,C,,1.8
 settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
 settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
-settings.spec.ts,23.131,40,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,17.3
+settings.spec.ts,23.131,26,7,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,16.9
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
 shipped-pill-opens-release.spec.ts,,6,4,A,,0.0
 show-drafts-by-page.spec.ts,7.094,2,2,A,,0.0

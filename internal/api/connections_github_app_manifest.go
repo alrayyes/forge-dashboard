@@ -283,7 +283,7 @@ func redirectAppCreated(w http.ResponseWriter, r *http.Request, to oauth.ReturnT
 		query.Set("webhook", webhookNotSet)
 	}
 
-	if to == oauth.ReturnSettings {
+	if to != oauth.ReturnSetup {
 		addRevokeWarning(query, applied)
 		redirectSettings(w, r, query)
 
@@ -303,7 +303,7 @@ func redirectAppCreated(w http.ResponseWriter, r *http.Request, to oauth.ReturnT
 // applying it failed. The old sign-in may be gone already, so Settings is still
 // told about its grant.
 func redirectAppNotApplied(w http.ResponseWriter, r *http.Request, to oauth.ReturnTo, applied GitHubAppApplied) {
-	if to != oauth.ReturnSettings {
+	if to == oauth.ReturnSetup {
 		redirectSetupError(w, r, setupErrApplyFailed)
 
 		return

@@ -1548,7 +1548,9 @@ paths:
         can change it. A sign-in started for `setup` goes to `/setup`, or
         `/setup?error=<code>`. One started for `settings` goes to
         `/settings.html#connections`, or
-        `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+        `/settings.html?error=<code>&forge=forgejo#connections`. One started
+        for `account` goes to `/account.html`, or
+        `/account.html?error=<code>&forge=forgejo`. `<code>` is a
         `SetupErrorCode`. Every answer uses up the `state`, a denied consent
         included. When `state` is missing, unknown, used or older than ten
         minutes (or the server restarted, or the forge was disconnected,
@@ -1572,8 +1574,8 @@ paths:
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
         token), the session still starts, and the redirect goes to
-        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
-        instead of `next`, so Settings can say to sign in again. A sign-in's
+        `/account.html?error=needs_reconnect&forge=<forge>`
+        instead of `next`, so the Account page can say to sign in again. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -1809,7 +1811,9 @@ paths:
         can change it. A sign-in started for `setup` goes to `/setup`, or
         `/setup?error=<code>`. One started for `settings` goes to
         `/settings.html#connections`, or
-        `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+        `/settings.html?error=<code>&forge=github#connections`. One started
+        for `account` goes to `/account.html`, or
+        `/account.html?error=<code>&forge=github`. `<code>` is a
         `SetupErrorCode`. Every answer uses up the `state`, a denied consent
         included. When `state` is missing, unknown, used or older than ten
         minutes (or the server restarted, or the forge was disconnected,
@@ -1833,8 +1837,8 @@ paths:
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
         token), the session still starts, and the redirect goes to
-        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
-        instead of `next`, so Settings can say to sign in again. A sign-in's
+        `/account.html?error=needs_reconnect&forge=<forge>`
+        instead of `next`, so the Account page can say to sign in again. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -2337,7 +2341,8 @@ paths:
 
         Where the browser goes was fixed when the attempt started
         (`returnTo`); nothing in this request can change it. A `setup` attempt
-        goes to `/setup`, a `settings` one to `/settings.html#connections`.
+        goes to `/setup`, a `settings` or `account` one to
+        `/settings.html#connections`.
         `error=last_way_in` means the new app would end the only way to sign
         in, so it was not stored: it exists on GitHub only.
         A state that is missing, unknown, used, expired or another session's
@@ -9225,9 +9230,11 @@ components:
       description: |
         The page a sign-in comes back to: `setup` is the first-login page
         (`/setup`), `settings` is Settings, Connections
-        (`/settings.html#connections`). Omitted means `setup`. A name from this
+        (`/settings.html#connections`), `account` is the Account page
+        (`/account.html`). Creating a GitHub App is Settings' job, so there
+        `account` ends as `settings` does. Omitted means `setup`. A name from this
         list, never an address; any other value is refused with 400.
-      enum: [setup, settings]
+      enum: [setup, settings, account]
       maxLength: 8
     ConnectionSignInRequest:
       type: object
@@ -9516,8 +9523,8 @@ components:
       type: string
       description: |
         Why a sign-in or an install came back with something not stored, as the
-        `error` query of the redirect to `/setup`, or to `/settings.html` for a
-        sign-in started there. Nothing was stored, except that a sign-in ending
+        `error` query of the redirect to `/setup`, or to `/settings.html` or
+        `/account.html` for a sign-in started there. Nothing was stored, except that a sign-in ending
         in `installations_unavailable` did link the account, and one ending in
         `apply_failed` (from creating the GitHub App) did store the app, which
         may already be in effect. `needs_reconnect` is no failure: a sign-in to

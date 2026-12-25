@@ -176,7 +176,7 @@ const choice = (page: Page, key: 'author' | 'repo', name: string) =>
 // Which pixels of a screenshot of the element show the picture (IMAGE's red):
 // the middle of each side, then the top left corner. A box measurement can't
 // tell, since a clipped image keeps its box.
-async function picturePaint(page: Page, target: Locator) {
+async function picturePaint(page: Page, target: Locator, inset: number) {
   // Clipped to whole pixels, where the box is painted: an element screenshot
   // of a box at a fraction of a pixel comes out a pixel wider.
   const box = await target.boundingBox();
@@ -188,41 +188,51 @@ async function picturePaint(page: Page, target: Locator) {
     height: Math.round(box.height),
   };
   const shot = (await page.screenshot({ clip })).toString('base64');
-  return page.evaluate(async (data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const bitmap = await createImageBitmap(
-      new Blob([bytes], { type: 'image/png' }),
-    );
-    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
-      '2d',
-    );
-    if (!context) return null;
-    context.drawImage(bitmap, 0, 0);
-    const red = (x: number, y: number) => {
-      const [r, g, b] = context.getImageData(x, y, 1, 1).data;
-      return Math.abs(r - 192) < 45 && Math.abs(g - 57) < 45 && b < 90;
-    };
-    const mid = Math.floor(bitmap.width / 2);
-    const end = bitmap.width - 1;
-    return {
-      width: bitmap.width,
-      left: red(0, mid),
-      right: red(end, mid),
-      top: red(mid, 0),
-      bottom: red(mid, end),
-      corner: red(0, 0),
-    };
-  }, shot);
+  return page.evaluate(
+    async ({ data, inset }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(
+        new Blob([bytes], { type: 'image/png' }),
+      );
+      const context = new OffscreenCanvas(
+        bitmap.width,
+        bitmap.height,
+      ).getContext('2d');
+      if (!context) return null;
+      context.drawImage(bitmap, 0, 0);
+      const red = (x: number, y: number) => {
+        const [r, g, b] = context.getImageData(x, y, 1, 1).data;
+        return Math.abs(r - 192) < 45 && Math.abs(g - 57) < 45 && b < 90;
+      };
+      const mid = Math.floor(bitmap.width / 2);
+      const end = bitmap.width - 1;
+      return {
+        width: bitmap.width,
+        left: red(inset, mid),
+        right: red(end - inset, mid),
+        top: red(mid, inset),
+        bottom: red(mid, end - inset),
+        corner: red(0, 0),
+      };
+    },
+    { data: shot, inset },
+  );
 }
 
-const FULL_DISC = {
-  width: 16,
+// An author's picture is 24px inside its own 1px ring (#6856), so it is sampled
+// a step in from each side; a logo fills its 16px to the edge.
+const PICTURE = {
+  author: { size: 24, inset: 2 },
+  repo: { size: 16, inset: 0 },
+} as const;
+const fullDisc = (key: keyof typeof PICTURE) => ({
+  width: PICTURE[key].size,
   left: true,
   right: true,
   top: true,
   bottom: true,
   corner: false,
-};
+});
 
 const size = async (target: Locator) => {
   const box = await target.boundingBox();
@@ -287,14 +297,15 @@ for (const theme of ['light', 'dark'] as const) {
         const image = pickPanel(page, key)
           .locator('.label-filter-option', { hasText: name })
           .locator('.pick-image');
-        await expect.poll(() => size(image)).toEqual([16, 16]);
+        const side = PICTURE[key].size;
+        await expect.poll(() => size(image)).toEqual([side, side]);
         await expectVisibleEdge(image);
         await expectNoViolations(page);
         await pickButton(page, key).click();
       }
     });
 
-    test('a filter choice paints its picture to the same 16px as a placeholder (#5013)', async ({
+    test('a filter choice paints its picture over the whole of its placeholder (#5013)', async ({
       page,
     }) => {
       await openRows(page);
@@ -306,7 +317,9 @@ for (const theme of ['light', 'dark'] as const) {
         const image = choice(page, key, name).locator('.pick-image');
         // Retries until the picture has loaded and painted. The corner stays
         // unpainted: the avatar is a disc and the logo keeps rounded corners.
-        await expect.poll(() => picturePaint(page, image)).toEqual(FULL_DISC);
+        await expect
+          .poll(() => picturePaint(page, image, PICTURE[key].inset))
+          .toEqual(fullDisc(key));
         await expectNoViolations(page);
         await pickButton(page, key).click();
       }

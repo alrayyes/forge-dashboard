@@ -695,7 +695,7 @@
         onpick={setUpWith}
       />
       <p class="auth-note">
-        One is enough. You can add the others later in Settings.
+        One is enough. You can add the others later in Account.
       </p>
     {:else if mode === "held"}
       <div class="auth-actions">
