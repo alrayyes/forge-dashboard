@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.5.1](https://github.com/alrayyes/forge-dashboard/compare/v24.5.0...v24.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **web:** explain a locked Rerun failed button from the info button ([#8588](https://github.com/alrayyes/forge-dashboard/issues/8588)) ([6b0788a](https://github.com/alrayyes/forge-dashboard/commit/6b0788a59e211a515dac5756c6f0ab96233b1907))
+
 ## [24.5.0](https://github.com/alrayyes/forge-dashboard/compare/v24.4.0...v24.5.0) (2026-12-25)
 
 
