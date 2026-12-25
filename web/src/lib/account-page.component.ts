@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Account from '../routes/(app)/account/+page.svelte';
@@ -86,6 +86,7 @@ afterEach(() => {
   session.kind = null;
   session.signedInWith = '';
   session.hasPasskey = null;
+  session.picture = null;
   window.fetch = realFetch;
   history.replaceState(history.state, '', window.location.pathname);
 });
@@ -177,6 +178,28 @@ test('the only linked account that signs in can neither be turned off nor discon
   expect(document.body.textContent).not.toContain('Confirm disconnect');
   expect(sent.filter((s) => s.method !== 'GET')).toEqual([]);
   await accessible();
+});
+
+// The header's account button draws the same picture from the session (#8450).
+test('it keeps the picture for the account button, through a disconnect', async () => {
+  const url = 'https://avatars.example.test/page.png';
+  await open({
+    settings: { ...GITHUB, githubAvatarUrl: url },
+  });
+  await expect.poll(() => session.picture).toEqual({ forge: 'github', url });
+  const read = window.fetch;
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE')
+      return Promise.resolve(new Response(null, { status: 204 }));
+    return input === '/api/v1/settings' ? json(NOTHING) : read(input, init);
+  }) as typeof fetch;
+  await page.getByRole('button', { name: 'Disconnect from GitHub' }).click();
+  // Past the guard against a double click on Disconnect.
+  const later = Date.now() + 5000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+  await page.getByRole('button', { name: /^Confirm disconnect/ }).click();
+  await expect.poll(() => session.picture).toBeNull();
+  clock.mockRestore();
 });
 
 test('nothing is locked for that with two ways in', async () => {
