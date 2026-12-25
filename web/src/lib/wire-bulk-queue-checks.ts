@@ -13,6 +13,7 @@ import { readOnlyBecauseRateLimited } from '#lib/features/actions/index.js';
 import {
   type BulkButtons,
   type BulkDialogs,
+  createPageKeep,
   probeRerunnable,
   wireBulkActions,
 } from '#lib/features/bulk-actions/index.js';
@@ -81,6 +82,9 @@ export type BulkQueueChecksPage = {
     readonly forges: ReturnType<BulkPage['forges']>;
     readonly pulls: readonly PullRequestItem[];
     readonly offlineRunners: Parameters<typeof pullRunnerNotice>[2];
+    readonly pageAutoUpdate?: Parameters<
+      typeof createPageKeep
+    >[0]['dashboard']['pageAutoUpdate'];
   };
   // Read when used: the page's own state, or made later by the page.
   bulkButtons: () => BulkButtons | undefined;
@@ -144,6 +148,7 @@ export function wireBulkQueueChecks(page: BulkQueueChecksPage) {
       dependabot: () => dependabotActionState,
     },
     queue: (rows) => queueForResets(rows),
+    keep: createPageKeep({ dashboard, feed: () => feed }),
     rebase: {
       requested: rebaseRequested,
       askDependabot: (item) =>

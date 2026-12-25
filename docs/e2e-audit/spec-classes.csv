@@ -29,7 +29,7 @@ behind-chip.spec.ts,12.317,9,3,C,,8.2
 behind-fix-button.spec.ts,7.998,8,4,A,,4.0
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
-bot-rebase-all.spec.ts,26.146,26,15,A,web/src/lib/bot-rebase-all.test.ts,11.1
+bot-rebase-all.spec.ts,26.146,25,14,A,web/src/lib/bot-rebase-all.test.ts,11.5
 bot-rebase-pickup.spec.ts,13.135,12,2,C,,10.9
 bot-row-rebase.spec.ts,7.886,8,2,C,,5.9
 bots-page.spec.ts,15.531,9,4,C,,8.6
@@ -42,7 +42,7 @@ branch-pipeline-panel-live.spec.ts,9.261,13,7,A,,4.3
 branch-rerun-checks.spec.ts,12.43,23,9,C,,7.6
 branches-insights-from-snapshot.spec.ts,1.665,1,1,A,,0.0
 branches-load-failure.spec.ts,2.014,3,1,C,,1.3
-bulk-actions-header.spec.ts,23.003,14,14,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
+bulk-actions-header.spec.ts,23.003,13,13,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancelled-only-row.spec.ts,7.04,5,1,C,,5.6
 changelog-reference-dialogs.spec.ts,15.406,8,7,A,,1.9
 changelog.spec.ts,44.537,21,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,23.3
@@ -307,7 +307,7 @@ repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,37.074,18,8,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,20.6
+rerun-all.spec.ts,37.074,19,9,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,19.5
 restarting-banner.spec.ts,14.765,7,2,C,,10.5
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
@@ -388,7 +388,7 @@ transient-failure-clears.spec.ts,6.209,9,3,C,,4.1
 unknown-check-pill.spec.ts,6.089,5,2,C,,3.7
 unreachable-forge.spec.ts,3.191,6,1,C,,2.7
 unreachable-fresh-read.spec.ts,1.141,2,0,C,,1.1
-update-all.spec.ts,11.268,23,8,C,web/src/lib/update-all.test.ts,7.3
+update-all.spec.ts,11.268,22,8,C,web/src/lib/update-all.test.ts,7.2
 update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 update-branch-one-place.spec.ts,9.327,5,3,A,web/src/lib/features/actions/update-branch.test.ts,3.7
 update-branch-request.spec.ts,5.629,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.5

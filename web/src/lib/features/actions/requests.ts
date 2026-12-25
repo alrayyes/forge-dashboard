@@ -8,6 +8,8 @@ export function imposeChoice(
   au: AutoUpdate,
   enabled: boolean | null,
 ): AutoUpdate {
+  // The page's own setting outranks the choice until it is turned off.
+  if (au.source === 'page') return au;
   return enabled === null
     ? { ...au, source: 'repo' }
     : { ...au, enabled, source: 'pullRequest' };

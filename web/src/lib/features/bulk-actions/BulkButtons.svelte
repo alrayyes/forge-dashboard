@@ -8,10 +8,13 @@ answered through `onpress`.
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { pageSwitchLabel } from "#lib/auto-update.js";
   import StripChips from "#lib/ui/StripChips.svelte";
+  import Switch from "#lib/ui/Switch.svelte";
   import type {
     BulkButtonState,
     BulkKind,
+    KeepKind,
     RebaseSummary,
   } from "./bulk-actions.js";
 
@@ -51,11 +54,19 @@ answered through `onpress`.
       block.contains(document.activeElement)
     )
       focusElsewhere();
+    const held = block?.contains(document.activeElement);
     if (kind === "update") update = state;
     else if (kind === "rebase") rebase = state;
     else rerun = state;
     // The page reads and focuses the buttons as soon as this returns.
     flushSync();
+    // The button gave way to the switch, or the switch back to the button.
+    if (held && state.show && !block?.contains(document.activeElement))
+      focus(kind);
+  }
+
+  export function focus(kind: BulkKind) {
+    blocks[kind]?.querySelector("button")?.focus();
   }
 
   export function summarise(next: RebaseSummary) {
@@ -68,6 +79,17 @@ answered through `onpress`.
   }
 </script>
 
+{#snippet kept(kind: KeepKind, state: BulkButtonState)}
+  <Switch
+    label={pageSwitchLabel(kind === "rebase")}
+    checked
+    busy={state.busy}
+    onpress={() => press(kind, state)}
+    id="{kind}-all-button"
+    class="bulk-kept-switch"
+  />
+{/snippet}
+
 <!-- aria-disabled, not disabled: a pending button keeps focus (#690). -->
 <div class="bulk-actions">
   {#if view === "pulls"}
@@ -76,17 +98,21 @@ answered through `onpress`.
       hidden={!update?.show}
       bind:this={blocks.update}
     >
-      <button
-        type="button"
-        class="update-all-button"
-        id="update-all-button"
-        aria-haspopup="dialog"
-        aria-disabled={update?.pending ? "true" : undefined}
-        data-busy={update?.busy ? "" : undefined}
-        onclick={() => press("update", update)}
-      >
-        {update?.label ?? "Update all"}
-      </button>
+      {#if update?.kept}
+        {@render kept("update", update)}
+      {:else}
+        <button
+          type="button"
+          class="update-all-button"
+          id="update-all-button"
+          aria-haspopup="dialog"
+          aria-disabled={update?.pending ? "true" : undefined}
+          data-busy={update?.busy ? "" : undefined}
+          onclick={() => press("update", update)}
+        >
+          {update?.label ?? "Update all"}
+        </button>
+      {/if}
     </div>
   {/if}
   {#if view === "bots"}
@@ -104,18 +130,22 @@ answered through `onpress`.
       <ul class="strip-chips rebase-all-chips sr-only">
         <StripChips chips={summary?.chips ?? []} />
       </ul>
-      <button
-        type="button"
-        class="rebase-all-button"
-        id="rebase-all-button"
-        aria-haspopup="dialog"
-        aria-describedby="rebase-all-summary"
-        aria-disabled={rebase?.pending ? "true" : undefined}
-        data-busy={rebase?.busy ? "" : undefined}
-        onclick={() => press("rebase", rebase)}
-      >
-        {rebase?.label ?? "Rebase all"}
-      </button>
+      {#if rebase?.kept}
+        {@render kept("rebase", rebase)}
+      {:else}
+        <button
+          type="button"
+          class="rebase-all-button"
+          id="rebase-all-button"
+          aria-haspopup="dialog"
+          aria-describedby="rebase-all-summary"
+          aria-disabled={rebase?.pending ? "true" : undefined}
+          data-busy={rebase?.busy ? "" : undefined}
+          onclick={() => press("rebase", rebase)}
+        >
+          {rebase?.label ?? "Rebase all"}
+        </button>
+      {/if}
     </div>
   {/if}
   {#if view === "bots" || view === "pulls"}

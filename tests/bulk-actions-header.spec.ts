@@ -301,7 +301,8 @@ for (const width of [1280, 1440]) {
     const quiet = pr(1, { ci: 'success', behind: false, allowedActions: [] });
     await open(page, '/pull-requests.html', [quiet, { ...quiet, number: 2 }]);
     await expect(page.locator('#result-count')).toHaveText(/pull requests/);
-    await expect(page.locator('.bulk-action:not([hidden])')).toHaveCount(0);
+    // Update all stays, without a count, while any pull request is listed.
+    await expect(page.locator('.bulk-action:not([hidden])')).toHaveCount(1);
     const without = (await page.locator('.board-head').boundingBox())?.height;
     const rowTop = (await page.locator('.row').first().boundingBox())?.y;
 
@@ -314,76 +315,6 @@ for (const width of [1280, 1440]) {
     expect(withIt).toBe(without);
     expect((await other.locator('.row').first().boundingBox())?.y).toBe(rowTop);
     await other.close();
-  });
-}
-
-for (const scheme of ['light', 'dark'] as const) {
-  test(`an unavailable Rebase all looks unavailable and stays readable, ${scheme}`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    // Out of date, but no rebase is offered: shown and unavailable.
-    await open(page, '/bots.html', [
-      pr(1, {
-        author: 'dependabot[bot]',
-        allowedActions: [{ action: 'rerun_checks' }],
-      }),
-    ]);
-    const button = page.locator('#rebase-all-button');
-    await expect(button).toBeVisible();
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
-    const read = () =>
-      button.evaluate((el) => {
-        const c = getComputedStyle(el);
-        return {
-          color: c.color,
-          bg: c.backgroundColor,
-          border: c.borderTopColor,
-          style: c.borderTopStyle,
-          accent: getComputedStyle(document.documentElement)
-            .getPropertyValue('--accent')
-            .trim(),
-          // The tokens, resolved, so the test names the colours and not only
-          // a ratio any grey could pass.
-          ink2: resolve('--ink-2'),
-          ink3: resolve('--ink-3'),
-        };
-        function resolve(token: string) {
-          const probe = document.createElement('i');
-          probe.style.color = `var(${token})`;
-          document.body.append(probe);
-          const value = getComputedStyle(probe).color;
-          probe.remove();
-          return value;
-        }
-      });
-    // Re-read until the dashed, tokened button settles, so a late theme
-    // paint doesn't fail it on one read.
-    await expect
-      .poll(async () => {
-        const m = await read();
-        const checks: [string, boolean][] = [
-          ['border not dashed', m.style === 'dashed'],
-          ['text is not ink-2', m.color === m.ink2],
-          ['border is not ink-3', m.border === m.ink3],
-          ['text contrast under 4.5', ratio(m.color, m.bg) >= 4.5],
-          ['border contrast under 3', ratio(m.border, m.bg) >= 3],
-        ];
-        return checks
-          .filter(([, ok]) => !ok)
-          .map(([what]) => `${what} (${JSON.stringify(m)})`);
-      })
-      .toEqual([]);
-    // Not the accent of an available button.
-    const live = page.locator('#rerun-all-button');
-    await expect(live).toBeVisible();
-    const accent = await live.evaluate((el) => getComputedStyle(el).color);
-    await expect.poll(async () => (await read()).color !== accent).toBe(true);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
   });
 }
 
@@ -637,9 +568,7 @@ for (const width of [820, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, '/pull-requests.html', [
-      pr(1, { ci: 'success', behind: false, allowedActions: [] }),
-    ]);
+    await open(page, '/pull-requests.html', []);
     await expect(page.locator('.live-control')).toBeVisible();
     await expect(page.locator('.bulk-action:not([hidden])')).toHaveCount(0);
     const line = await page.evaluate(() =>

@@ -37,6 +37,7 @@ export type BulkWiring<Row extends BulkRow> = {
     dependabot: () => Locks;
   };
   queue: BulkPage<Row>['queue'];
+  keep: BulkPage<Row>['keep'];
   rebase: {
     requested: (item: Row) => boolean;
     askDependabot: (item: Row) => Promise<boolean>;
@@ -75,6 +76,7 @@ export function wireBulkActions<Row extends BulkRow>(w: BulkWiring<Row>) {
     budget: (forge) => restBudgetOf(w.forges(), forge),
     lock: lockOf,
     queue: w.queue,
+    keep: w.keep,
     rebase: {
       requested: w.rebase.requested,
       ask: (item, bot: Bot) =>

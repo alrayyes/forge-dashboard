@@ -132,9 +132,10 @@ test('Rebase all counts the rows behind and asks each bot to rebase', async ({
     ['bot-rebase', 4],
   ]);
   expect(posts.find((p) => p.body.number === 1)?.body.action).toBe('rebase');
+  // Nothing left to ask: the button stays, without a count (#8611).
   await expect(
-    page.getByRole('button', { name: 'Rebase all' }),
-  ).toHaveAttribute('aria-disabled', 'true');
+    page.getByRole('button', { name: 'Rebase all', exact: true }),
+  ).toBeVisible();
 });
 
 test('Cancel in the dialog asks for nothing', async ({ page }) => {
@@ -161,13 +162,12 @@ test('a refused request stays on its row and the others go through', async ({
   );
 });
 
-test('Rebase all shows only while something is out of date', async ({
+test('Rebase all drops its count once nothing listed is out of date', async ({
   page,
 }) => {
   await open(page, [pr(1, { behind: false }), renovate(4)]);
   const button = page.locator('#rebase-all-button');
-  await expect(button).toBeVisible();
-  await expectNoAxeViolations(page);
+  await expect(button).toHaveText('Rebase all (1)');
 
   // The filter hides the one row that is behind, while the button has focus.
   await button.focus();
@@ -176,21 +176,9 @@ test('Rebase all shows only while something is out of date', async ({
     .evaluate((el) => {
       (el as HTMLElement).click();
     });
-  await expect(button).toBeHidden();
-  await expect(page.locator('#rebase-all-summary')).toBeHidden();
-  await expect(
-    page.locator(
-      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[data-pill="all"]',
-    ),
-  ).toBeFocused();
+  await expect(button).toHaveText('Rebase all');
+  await expect(button).toBeFocused();
   await expectNoAxeViolations(page);
-
-  await page
-    .locator(
-      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[data-pill="all"]',
-    )
-    .click();
-  await expect(button).toBeVisible();
 });
 
 test('Rebase all is hidden from the moment it is rendered', async ({
@@ -212,7 +200,7 @@ test('Rebase all is hidden from the moment it is rendered', async ({
     () => (window as unknown as { rebaseAllHidden: boolean[] }).rebaseAllHidden,
   );
   expect(seen).toEqual([true]);
-  await expect(page.locator('#rebase-all-button')).toBeHidden();
+  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
   await expectNoAxeViolations(page);
 });
 
@@ -248,7 +236,7 @@ test('Rebase all shows its progress through a run, then goes', async ({
   // The snapshot that follows finds nothing behind: no reload needed.
   for (const row of rows) row.behind = false;
   await page.locator('#force-refresh-button').click();
-  await expect(page.locator('#rebase-all-button')).toBeHidden();
+  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
 });
 
 test('Dependabot rows on a GitHub App with no token are not counted', async ({
@@ -415,7 +403,7 @@ test('the reason is its own line and a narrower view narrows the chips and the b
   await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
 });
 
-test('with nothing rebasable the reason sits under the headline and the button says why', async ({
+test('with nothing rebasable the reason sits under the headline and describes the button', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -423,7 +411,7 @@ test('with nothing rebasable the reason sits under the headline and the button s
     'Dependabot commands need a personal token on this forge, so these pull requests cannot be asked to rebase from here, and this sentence is long enough to wrap.';
   await open(page, [pr(1, noToken(reason))], [forgeHealth('github')]);
   const button = page.locator('#rebase-all-button');
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).toHaveText('Rebase all');
   await expect(button).toHaveAttribute(
     'aria-describedby',
     'rebase-all-summary',
@@ -522,10 +510,13 @@ test('on a phone the chips keep their words and the button fills the strip', asy
     .toEqual([]);
 });
 
-test('the chip list is hidden with the strip', async ({ page }) => {
+test('with nothing out of date the chips say so', async ({ page }) => {
   await open(page, [pr(1, { behind: false })]);
-  await expect(page.locator('.rebase-all-chips')).toBeHidden();
-  await expect(page.locator('.rebase-all')).toBeHidden();
+  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('.rebase-all-chips > li')).toHaveText([
+    '0 out of date',
+    '0 failing',
+  ]);
 });
 
 test('the chips follow a run, one snapshot at a time', async ({ page }) => {
@@ -559,8 +550,11 @@ test('the chips follow a run, one snapshot at a time', async ({ page }) => {
   );
   for (const row of rows) row.behind = false;
   await page.locator('#force-refresh-button').click();
-  await expect(page.locator('.rebase-all')).toBeHidden();
-  await expect(page.locator('.rebase-all-chips')).toBeHidden();
+  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('.rebase-all-chips > li')).toHaveText([
+    '0 out of date',
+    '0 failing',
+  ]);
 });
 
 test(`the strip passes axe in light and dark with every chip tint`, async ({
@@ -747,34 +741,6 @@ test('the tab stop follows the root font size while open', async ({ page }) => {
     document.documentElement.style.fontSize = '';
   });
   await expect(list).not.toHaveAttribute('tabindex', /.*/);
-});
-
-test('focus moves to the All quick filter when the strip hides under it', async ({
-  page,
-}) => {
-  const rows = [pr(1), pr(2, { behind: false })];
-  await open(page, rows);
-  const button = page.locator('#rebase-all-button');
-  await expect(button).toBeVisible();
-  // The page may still be settling after load and take focus back, so retry.
-  await expect(async () => {
-    await button.focus();
-    await expect(button).toBeFocused({ timeout: 500 });
-  }).toPass();
-  rows[0].behind = false;
-  // A script click, so the refresh button doesn't take focus first.
-  await page
-    .locator('#force-refresh-button')
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator('.rebase-all')).toBeHidden();
-  // Two rows, since the bar is not drawn over one (#3670). Every pill group is
-  // drawn (#6171), so focus lands in the first, Forge, on the pill that is
-  // checked: the forge these rows share, shown in place of All (#8585).
-  await expect(
-    page.locator(
-      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[aria-checked="true"]',
-    ),
-  ).toBeFocused();
 });
 
 // The count follows a row's own rebase while the forge has yet to answer

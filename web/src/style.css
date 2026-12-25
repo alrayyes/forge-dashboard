@@ -6793,20 +6793,28 @@ footer a[aria-current="page"] {
   border-radius: 6px;
   cursor: pointer;
 }
-/* Running keeps the accent and full contrast. Unavailable (Rebase all with
-   nothing it can ask) goes quiet: grey text and a dashed grey border, both
-   still clear of 4.5:1 and 3:1. */
+/* Kept on (#8611), a switch stands where the button was, in the same box. */
+.bulk-kept-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+/* Running keeps the accent and full contrast. */
 .rebase-all-button[aria-disabled="true"],
 .update-all-button[aria-disabled="true"],
 .rerun-all-button[aria-disabled="true"] {
   cursor: default;
-}
-.rebase-all-button[aria-disabled="true"]:not([data-busy]),
-.update-all-button[aria-disabled="true"]:not([data-busy]),
-.rerun-all-button[aria-disabled="true"]:not([data-busy]) {
-  color: var(--ink-2);
-  border-color: var(--ink-3);
-  border-style: dashed;
 }
 .rebase-all-button[data-busy]::before,
 .update-all-button[data-busy]::before,
@@ -6829,26 +6837,31 @@ footer a[aria-current="page"] {
   }
 }
 /* Between a phone and a wide desktop the Pull requests header has "N hidden"
-   as well, and the buttons that come and go don't fit on one line with it.
-   The controls sit beside the heading, and the bulk actions and Live always
-   take the second line of them, so a button appearing doesn't change the
-   header's height. */
+   as well, and the Bots header has Rebase all beside the failed checks button
+   that comes and goes; neither fits on one line. The controls sit beside the
+   heading, and the bulk actions and Live always take the second line of them,
+   so a button appearing doesn't change the header's height. */
 @media (761px <= width < 1000px) {
-  .board-head-controls:has(#hidden-prs-toggle) {
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden])) {
     /* Beside the heading, as in the mockups, and not wrapping under it. The
        break below is a line of its own, so the gap under the first line
        comes from the second line's margin instead. */
     flex: 1 1 0;
     row-gap: 0;
   }
-  .board-head-controls:has(#hidden-prs-toggle)::after {
+  .board-head-controls:has(
+    #hidden-prs-toggle,
+    .rebase-all:not([hidden])
+  )::after {
     content: "";
     order: 1;
     flex: 1 1 100%;
     height: 0;
   }
-  .board-head-controls:has(#hidden-prs-toggle) > .bulk-actions,
-  .board-head-controls:has(#hidden-prs-toggle) > .live-control {
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden]))
+    > .bulk-actions,
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden]))
+    > .live-control {
     order: 2;
     margin-top: 12px;
   }
@@ -6923,8 +6936,12 @@ footer a[aria-current="page"] {
   .board-head-controls:has(.board-sorting) {
     display: contents;
   }
+  /* Narrow enough for two buttons to share the selects' line. */
   .board-sorting {
-    flex: 1 1 21.5rem;
+    flex: 1 1 17rem;
+  }
+  .board-head-controls .board-sorting select.group-select {
+    flex: 1 1 8rem;
   }
   /* The title box gives way, so it shares a line with Live. */
   .board-head-controls .text-filter {
@@ -6943,6 +6960,8 @@ footer a[aria-current="page"] {
   }
   .bulk-action > button {
     min-height: 30px;
+    /* So both selects keep their labels beside two buttons. */
+    min-width: 6rem;
   }
   /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
      Sort, Group and the buttons, so Live doesn't take a line of its own and

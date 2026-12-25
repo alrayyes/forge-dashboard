@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { cues } from '#lib/motion.js';
 import { createTitleHover } from '#lib/title-hover.js';
-import { markChanges } from './change-cue.js';
+import { markChanges, markLanded } from './change-cue.js';
 import { createRowCells } from './index.js';
 import { pullRow } from './pull-row-fixture.js';
 
@@ -71,6 +71,35 @@ test('a CI-only change rings the CI pill and leaves the row alone', () => {
   expect(
     row.querySelector('.ci-pill > [data-cue-pill], .ci-pill [data-cue-pill]'),
   ).not.toBeNull();
+});
+
+const kept = { autoUpdate: { enabled: true, source: 'page' } };
+const free = { autoUpdate: { enabled: false, source: 'repo' } };
+
+// A page-wide switch moves every row at once, which the switch already says
+// (#8611).
+test.each([
+  { turned: 'on', before: free, after: kept },
+  { turned: 'off', before: kept, after: free },
+])('a page-wide switch turned $turned marks no row', ({ before, after }) => {
+  const row = drawPull();
+  markLanded([{ key: KEY, fields: ['autoUpdate'], before, after }]);
+  expect(row.hasAttribute('data-cue-row')).toBe(false);
+});
+
+test('a row that changed otherwise is still marked under a page-wide switch', () => {
+  const row = drawPull();
+  markLanded([
+    { key: KEY, fields: ['autoUpdate', 'title'], before: free, after: kept },
+  ]);
+  expect(row.hasAttribute('data-cue-row')).toBe(true);
+});
+
+test("a row's own auto-update choice still marks it", () => {
+  const row = drawPull();
+  const own = { autoUpdate: { enabled: true, source: 'pullRequest' } };
+  markLanded([{ key: KEY, fields: ['autoUpdate'], before: free, after: own }]);
+  expect(row.hasAttribute('data-cue-row')).toBe(true);
 });
 
 test('the cue tint is a shadow layer, so a hover background is not overridden', () => {

@@ -1,4 +1,4 @@
-import { auditSubject } from './audit-event-label';
+import { auditSubject, otherSubjectLabel } from './audit-event-label';
 import { outcomeView } from './audit-log-view';
 import type { Schema } from './data/api';
 import { forgeLabelOf } from './forges';
@@ -53,6 +53,12 @@ const row = (label: string, value: string, code?: string): FieldRow => ({
   code,
 });
 
+function subjectRow(type: string, subject: string): FieldRow {
+  if (type === 'request') return row('Route', subject);
+  const words = otherSubjectLabel(subject);
+  return row('Subject', words ?? subject, words && subject);
+}
+
 function operationRows(e: ServerEvent): FieldRow[] {
   if (e.type === 'forge_call') {
     if (!e.subject) return [];
@@ -61,8 +67,7 @@ function operationRows(e: ServerEvent): FieldRow[] {
   }
   const out: FieldRow[] = [];
   if (e.method) out.push(row('Method', e.method));
-  if (e.subject)
-    out.push(row(e.type === 'request' ? 'Route' : 'Subject', e.subject));
+  if (e.subject) out.push(subjectRow(e.type, e.subject));
   return out;
 }
 

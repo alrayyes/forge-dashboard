@@ -29,6 +29,7 @@ const made = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/features/bulk-actions/index.js', () => ({
+  createPageKeep: (page: Rec) => ({ pageKeep: page }),
   wireBulkActions: (page: Rec) => {
     made.order.push('bulk');
     made.bulk = page;
