@@ -44,7 +44,10 @@ export function wireColumnFilters(page: ColumnFiltersPage): void {
       page.save(col);
       page.render();
     };
-    c.addEventListener('input', apply);
+    // A select fires input and then change. Applying on input would redraw the
+    // value shared by every result in between, and change would then read that
+    // and save it as a pick (#8585).
+    if (!(c instanceof HTMLSelectElement)) c.addEventListener('input', apply);
     if (c.dataset.col === 'title') c.addEventListener('input', flashMarks);
     c.addEventListener('change', apply);
   }

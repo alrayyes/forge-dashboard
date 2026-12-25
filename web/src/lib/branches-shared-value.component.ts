@@ -142,6 +142,18 @@ test('the forge of the Unknown rows is shown in place of All', async () => {
   expect(committed().value).toBe('');
 });
 
+test('picking Any on the date filter keeps the shared range', async () => {
+  await open();
+  await userEvent.click(pill('mb-advisories', 'Unknown'));
+  await expect.poll(() => committed().value).toBe('43200');
+  saved = [];
+
+  await userEvent.selectOptions(committed(), '');
+
+  await expect.poll(() => committed().value).toBe('43200');
+  expect(saved.join()).not.toContain('43200');
+});
+
 test('a status every row has is shown from the start, and is no pick', async () => {
   await open();
   expect(shown(pill('mb-status', 'All'))).toBe(false);

@@ -15,6 +15,7 @@ const table = generated as { forges: Record<string, object> };
 const realFetch = window.fetch;
 let unstubbed: string[] = [];
 let answer: unknown = {};
+let saved: string[] = [];
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -51,8 +52,10 @@ beforeEach(() => {
     if (path === '/api/v1/dashboard') return Promise.resolve(json(answer));
     if (path === '/api/v1/status')
       return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
-    if (path === '/api/v1/settings/filter-state')
+    if (path === '/api/v1/settings/filter-state') {
+      if (init?.body) saved.push(String(init.body));
       return Promise.resolve(json({}));
+    }
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
     return Promise.resolve(json({ error: 'not stubbed' }, 404));
   }) as typeof fetch;
@@ -148,9 +151,11 @@ beforeEach(async () => {
     readIntervalSeconds: 30,
   };
   await page.viewport(1280, 900);
-  await render(Dashboard, { view: 'pulls' });
+  screen = await render(Dashboard, { view: 'pulls' });
   await expect.poll(rows, { timeout: 5000 }).toBe(2);
 });
+
+let screen: Awaited<ReturnType<typeof render>>;
 
 const rows = () => document.querySelectorAll('#pr-rows > .row').length;
 const bar = () => document.querySelector('.filter-bar') as HTMLElement;
@@ -211,6 +216,35 @@ test('the Label picker and a date filter name it, with nothing picked', async ()
   await expect.poll(rows).toBe(2);
   expect(labelPicker().textContent).not.toContain('infra');
   expect(select('created').value).toBe('');
+});
+
+test('picking Any on a date filter keeps the shared range and saves none', async () => {
+  // Over one row the date filters are hidden, so two share the range.
+  const again = pr({
+    number: 3,
+    title: 'Another conflict',
+    forge: 'forgejo',
+    repo: 'ryan/infra',
+    mergeStatus: 'conflicting',
+    createdAt: daysAgo(10),
+    updatedAt: daysAgo(10),
+  });
+  screen.unmount();
+  sessionStorage.clear();
+  answer = { ...(answer as object), pullRequests: [...PRS, again] };
+  await render(Dashboard, { view: 'pulls' });
+  await expect.poll(rows, { timeout: 5000 }).toBe(3);
+  await userEvent.click(pill('merge', 'conflicting'));
+  await expect.poll(rows).toBe(2);
+  saved = [];
+
+  await userEvent.selectOptions(select('created'), '');
+
+  await expect.poll(() => select('created').value).toBe('43200');
+  await userEvent.click(pill('merge', 'all'));
+  await expect.poll(rows).toBe(3);
+  expect(select('created').value).toBe('');
+  expect(saved.join()).not.toContain('43200');
 });
 
 test('a reset leaves focus on the value shown in place of All', async () => {

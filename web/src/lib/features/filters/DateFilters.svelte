@@ -5,6 +5,7 @@
   //
   // Main branches draws its one Committed filter with it (#6163), and drives
   // it: `value` is the pick, `offered` the ranges to show.
+  import { tick } from "svelte";
   import { AGE_RANGES } from "./offers.js";
 
   let {
@@ -29,8 +30,14 @@
           value,
           // No range any row is in, and none picked: nothing to choose.
           hidden: offered?.size === 0,
-          onchange: (e: Event) =>
-            onchange((e.currentTarget as HTMLSelectElement).value),
+          onchange: async (e: Event) => {
+            const select = e.currentTarget as HTMLSelectElement;
+            onchange(select.value);
+            // A pick that leaves `value` as it was redraws nothing: the
+            // label picked under a shared range has to give way again (#8585).
+            await tick();
+            select.value = value ?? "";
+          },
         }
       : {},
   );
