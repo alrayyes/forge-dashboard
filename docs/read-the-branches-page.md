@@ -41,7 +41,7 @@ pipeline. See [Read the pipeline panel](read-the-pipeline-panel.md).
 
 ## Order and paging
 
-**Sort**, in the list's header, picks the order, and the choice is kept for your
+**Sort**, beside the search box, picks the order, and the choice is kept for your
 next visit.
 
 - **Latest commit** is the default.

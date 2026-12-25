@@ -10,6 +10,7 @@ const singleUserSpecs = [
   '**/shipped-pill-opens-release.spec.ts',
   '**/sticky-head-focus.spec.ts',
   '**/section-header.spec.ts',
+  '**/search-row-order.spec.ts',
   '**/install-app.spec.ts',
   '**/safe-areas.spec.ts',
   '**/header-widths.spec.ts',

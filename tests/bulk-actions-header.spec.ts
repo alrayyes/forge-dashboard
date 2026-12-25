@@ -436,10 +436,11 @@ for (const size of [
 }
 
 // From 761px to 999px the Pull requests header lays out as in the #5896
-// mockups: the heading shares the first line with the count, "N hidden", Sort
-// and Group, and the second holds the bulk actions with the live control.
+// mockups: the heading shares the first line with the count and "N hidden",
+// and the second holds the bulk actions with the live control. Sort and Group
+// are on the search row under the header.
 for (const width of [768, 820]) {
-  test(`the heading and Sort share a line, and Live shares the next with the bulk actions at ${width}px`, async ({
+  test(`the heading and the count share a line, and Live shares the next with the bulk actions at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -460,6 +461,8 @@ for (const width of [768, 820]) {
       return b;
     };
     const h1 = await box('.board-head h1');
+    const count = await box('.board-head .result-count');
+    const hidden = await box('#hidden-prs-toggle');
     const sort = await box('select.result-sort');
     const update = await box('#update-all-button');
     const rerun = await box('#rerun-all-button');
@@ -467,17 +470,25 @@ for (const width of [768, 820]) {
     const head = await box('.board-head');
     const overlap = (a: { y: number; height: number }, b: typeof a) =>
       a.y < b.y + b.height && b.y < a.y + a.height;
-    // First line: the heading with Sort.
-    expect(overlap(h1, sort)).toBe(true);
-    expect(sort.x).toBeGreaterThan(h1.x + h1.width);
-    // Second line: the buttons and Live, below Sort, side by side.
+    // First line: the heading with the count and "N hidden".
+    expect(overlap(h1, count)).toBe(true);
+    expect(overlap(h1, hidden)).toBe(true);
+    expect(count.x).toBeGreaterThan(h1.x + h1.width);
+    // Second line: the buttons and Live, below the heading, side by side.
     expect(overlap(update, live)).toBe(true);
     expect(overlap(rerun, live)).toBe(true);
-    expect(update.y).toBeGreaterThanOrEqual(sort.y + sort.height);
+    const firstLine = Math.max(
+      h1.y + h1.height,
+      count.y + count.height,
+      hidden.y + hidden.height,
+    );
+    expect(update.y).toBeGreaterThanOrEqual(firstLine);
+    // Sort is under the header, on the search row.
+    expect(sort.y).toBeGreaterThanOrEqual(head.y + head.height);
     expect(live.x).toBeGreaterThan(rerun.x + rerun.width - 1);
     // No taller than the two lines need: the gap between them is the
     // controls' own 12px, and the header's padding is all that is left.
-    expect(update.y - (sort.y + sort.height)).toBeLessThanOrEqual(16);
+    expect(update.y - firstLine).toBeLessThanOrEqual(16);
     expect(head.y + head.height - (live.y + live.height)).toBeLessThanOrEqual(
       20,
     );

@@ -131,10 +131,10 @@ for (const [name, width, height] of [
       expect(where.inBar).toBe(true);
     });
 
-    test('the sort select sits in the header, 32px high, 44px on a phone, and reads "Sorted by <choice>"', async ({
+    test('the sort select sits on the search row, 32px high, 44px on a phone, and reads "Sorted by <choice>"', async ({
       page,
     }) => {
-      const sort = page.locator('.board-head #pr-sort-select');
+      const sort = page.locator('.filter-bar-top #pr-sort-select');
       await expect(sort).toBeVisible();
       await expect(sort).toHaveAccessibleName(/sort/i);
       await expect(sort.locator('option:checked')).toHaveText(

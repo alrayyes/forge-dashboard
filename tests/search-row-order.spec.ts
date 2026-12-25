@@ -1,0 +1,159 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, type Route } from '@playwright/test';
+import { forgeHealth } from './forge-health-helper';
+import { mainBranchesBody } from './main-branches-body-helper';
+import { branchFields } from './nav-counts-helper';
+import { fullDashboard } from './server-fields-helper';
+import { test } from './server-fixture';
+
+// #5896: each overview page is one panel, read top down: the header, then the
+// search row (Search, Sort, Group), then the rows. Main branches has no Group.
+// https://github.com/alrayyes/forge-dashboard/issues/5896
+
+const now = () => new Date().toISOString();
+
+const pr = (number: number, kind?: string) => ({
+  forge: 'github',
+  repo: `example-org/repo-${number}`,
+  number,
+  title: `Pull request ${number}`,
+  url: `https://example.com/${number}`,
+  author: 'sam-example',
+  draft: false,
+  ci: 'success',
+  labels: [],
+  createdAt: now(),
+  updatedAt: now(),
+  mergeStatus: 'mergeable',
+  allowedActions: [{ action: 'merge' }, { action: 'close' }],
+  kind: kind ?? 'regular',
+  behind: false,
+});
+
+const issue = (number: number) => ({
+  forge: number === 1 ? 'github' : 'forgejo',
+  repo: `example-org/repo-${number}`,
+  number,
+  title: `Issue ${number}`,
+  url: `https://example.com/issues/${number}`,
+  author: 'sam-example',
+  labels: [],
+  createdAt: now(),
+  updatedAt: now(),
+});
+
+const branch = (name: string) => ({
+  forge: 'github',
+  fullName: `example-org/${name}`,
+  url: `https://example.com/${name}`,
+  branch: 'main',
+  status: 'passed',
+  commit: {
+    sha: 'd98f3c2',
+    subject: 'fix: a change',
+    author: 'sam-example',
+    committedAt: now(),
+  },
+  failingJobs: [],
+  finishedAt: now(),
+  durationSeconds: 60,
+  runUrl: `https://example.com/${name}/runs/1`,
+  queuedOnly: false,
+  checks: {
+    passed: 0,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  },
+  latestRelease: null,
+  staleSince: null,
+});
+
+async function serve(page: Page, kind?: string) {
+  const prs = [pr(1, kind), pr(2, kind)];
+  const issues = [issue(1), issue(2)];
+  const branches = mainBranchesBody({
+    generatedAt: now(),
+    forges: [forgeHealth('github', { repoCount: 2 })],
+    counts: { failed: 0, running: 0, none: 0, passed: 2, total: 2 },
+    branches: [branch('shop'), branch('docs')],
+  });
+  const answer = (route: Route) =>
+    route.fulfill({
+      json: {
+        ...fullDashboard(prs, issues),
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        ...branchFields(branches),
+      },
+    });
+  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
+  await page.route('**/api/v1/dashboard*', answer);
+  await page.route('**/api/v1/dashboard/refresh*', answer);
+  await page.route('**/api/v1/main-branches*', (r: Route) =>
+    r.fulfill({ json: branches }),
+  );
+}
+
+const LIST = ['#title-filter', '#pr-sort-select', '#shared-group-select'];
+const PAGES = [
+  { path: '/pull-requests.html', parts: LIST },
+  { path: '/issues.html', parts: LIST },
+  { path: '/releases.html', kind: 'release', parts: LIST },
+  { path: '/bots.html', kind: 'dependency', parts: LIST },
+  { path: '/', parts: ['#mb-search', '#mb-sort-select'] },
+];
+
+for (const p of PAGES) {
+  for (const width of [390, 768, 1280]) {
+    test(`${p.path} at ${width}px: header, then ${p.parts.join(', ')}, then rows`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serve(page, p.kind);
+      await page.goto(p.path);
+      for (const part of p.parts) {
+        await expect(page.locator(part)).toBeVisible();
+      }
+
+      // DOM order is the Tab and reading order. Each control sits below the
+      // heading, on the search row and in none of the header's.
+      const found = await page.evaluate(
+        (parts) =>
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              ['h1', ...parts].join(', '),
+            ),
+          ].map((el) => ({
+            name: el.id ? `#${el.id}` : el.tagName.toLowerCase(),
+            inHeader: el.closest('.board-head') !== null,
+          })),
+        p.parts,
+      );
+      expect(found.map((f) => f.name)).toEqual(['h1', ...p.parts]);
+      expect(found.slice(1).filter((f) => f.inHeader)).toEqual([]);
+
+      // Where the eye meets them: top to bottom, then left to right.
+      const boxes = [];
+      for (const part of p.parts) {
+        boxes.push(await page.locator(part).boundingBox());
+      }
+      for (let i = 1; i < boxes.length; i++) {
+        const before = boxes[i - 1] as { x: number; y: number; height: number };
+        const box = boxes[i] as { x: number; y: number };
+        const sameLine = Math.abs(box.y - before.y) < before.height / 2;
+        expect(sameLine ? box.x > before.x : box.y > before.y).toBe(true);
+      }
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+}

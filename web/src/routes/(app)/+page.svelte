@@ -1894,15 +1894,6 @@
           <p class="result-count">
             <strong>{result.number}</strong>{result.rest}
           </p>
-          <div class="board-sorting">
-            <SortSelect
-              id="mb-sort-select"
-              noun="branches"
-              options={MAIN_SORT_OPTIONS}
-              value={sort}
-              onchange={setSort}
-            />
-          </div>
         {/if}
         <LiveControl
           forges={healthFacts(data?.forges, data?.generatedAt)}
@@ -2090,6 +2081,15 @@
               </svg>
             </button>
           </span>
+          <div class="board-sorting">
+            <SortSelect
+              id="mb-sort-select"
+              noun="branches"
+              options={MAIN_SORT_OPTIONS}
+              value={sort}
+              onchange={setSort}
+            />
+          </div>
         </div>
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">

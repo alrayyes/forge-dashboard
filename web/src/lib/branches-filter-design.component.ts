@@ -94,7 +94,7 @@ const barLabel = (text: string) => {
   return el.getBoundingClientRect();
 };
 
-test('at 1280px search leads the bar and every control shares one column', async () => {
+test('at 1280px search leads the bar and the filters share one column', async () => {
   await page.viewport(1280, 844);
   await mount();
   const status = box('#mb-status-label');
@@ -105,7 +105,9 @@ test('at 1280px search leads the bar and every control shares one column', async
   expect(box('#mb-search').bottom).toBeLessThan(status.top);
   expect(barLabel('Search').left).toBeCloseTo(status.left, 0);
   expect(barLabel('Narrow to').left).toBeCloseTo(status.left, 0);
-  expect(box('#mb-search').left).toBeCloseTo(pills.left, 0);
+  // The search row is not held to the column: the box starts after its label
+  // and takes what Sort leaves (#5896).
+  expect(box('#mb-search').left - barLabel('Search').right).toBeCloseTo(10, 0);
   expect(box('#mb-author-filter').left).toBeCloseTo(pills.left, 0);
   // A pick holds a short name, as wide as the Committed select at most.
   expect(box('#mb-author-filter').width).toBeLessThanOrEqual(180);
@@ -137,4 +139,21 @@ test('at 390px the sheet names the Author filter', async () => {
         .map((label) => label.textContent?.trim()),
     )
     .toEqual(['Author']);
+});
+
+test('Sort follows the search box on its row, out of the header (#5896)', async () => {
+  await page.viewport(1280, 900);
+  await mount();
+
+  const row = document.querySelector(
+    '.mb-bar > .filter-bar-top',
+  ) as HTMLElement;
+  expect(
+    [...row.querySelectorAll('#mb-search, #mb-sort-select')].map((e) => e.id),
+  ).toEqual(['mb-search', 'mb-sort-select']);
+  expect(document.querySelector('.mb-header select')).toBeNull();
+  const search = row.querySelector('#mb-search')!.getBoundingClientRect();
+  const sort = row.querySelector('#mb-sort-select')!.getBoundingClientRect();
+  expect(sort.left).toBeGreaterThan(search.right);
+  expect(Math.abs(sort.top - search.top)).toBeLessThan(2);
 });

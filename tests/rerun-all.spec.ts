@@ -539,8 +539,8 @@ for (const [name, path] of [
 }
 
 // Rebase all stays with nothing to do (#8611), so from 761px to 999px the Bots
-// header lays out on two lines, as #5896 does for Pull requests: the bulk
-// actions share the second with Live. One line more than before, never two.
+// header lays out on two lines, as Pull requests does: the bulk actions share
+// the second with Live.
 test('Bots: at 820px the header wraps to two lines with nothing overlapping', async ({
   page,
 }) => {
@@ -556,7 +556,7 @@ test('Bots: at 820px the header wraps to two lines with nothing overlapping', as
     if (!b) throw new Error(`${selector} is not drawn`);
     return b;
   };
-  const sort = await box('select.result-sort');
+  const count = await box('.board-head .result-count');
   const line = [
     await box('#rebase-all-button'),
     await box('#rerun-all-button'),
@@ -567,9 +567,9 @@ test('Bots: at 820px the header wraps to two lines with nothing overlapping', as
   expect(rerun.x).toBeGreaterThanOrEqual(rebase.x + rebase.width);
   expect(live.x).toBeGreaterThanOrEqual(rerun.x + rerun.width - 1);
   for (const b of line) {
-    // Below Sort, the controls' own 12px away, and nothing below them.
-    expect(b.y).toBeGreaterThanOrEqual(sort.y + sort.height);
-    expect(b.y - (sort.y + sort.height)).toBeLessThanOrEqual(16);
+    // Under the count, near it, and nothing below them.
+    expect(b.y).toBeGreaterThanOrEqual(count.y + count.height);
+    expect(b.y - (count.y + count.height)).toBeLessThanOrEqual(24);
     expect(head.y + head.height - (b.y + b.height)).toBeLessThanOrEqual(20);
   }
 });

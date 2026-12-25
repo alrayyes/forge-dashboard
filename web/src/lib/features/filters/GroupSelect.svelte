@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HTMLSelectAttributes } from "svelte/elements";
 
-  // The grouping select in a list card's header. The page finds it by id, hides
+  // The grouping select on a list's search row. The page finds it by id, hides
   // it when no option would split the rows, and fills in its saved value
   // (#4680).
   let rest: Omit<HTMLSelectAttributes, "class" | "id" | "aria-label"> =

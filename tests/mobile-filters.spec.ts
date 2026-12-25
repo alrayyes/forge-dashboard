@@ -102,12 +102,12 @@ for (const size of [
       // Visible without scrolling: its top is well inside the viewport.
       expect(first?.y ?? 9999).toBeLessThan(size.height - 60);
 
-      // The search row, then one result-bar line with Filters, the count and
-      // the sort (#4288). Two pixels of slack, so a wrapped line fails. At
-      // 360px the sort wraps to a second 44px line, so that width gets one.
+      // Three lines: the search box, Sort and Group (#5896), then Filters and
+      // Clear filters. Two pixels of slack, so a wrapped or stretched line
+      // fails. At 360px Group goes under Sort, so that width gets one more.
       const bar = await page.locator('.filter-bar').boundingBox();
       expect(bar?.height ?? 9999).toBeLessThanOrEqual(
-        size.width >= 390 ? 120 : 172,
+        size.width >= 390 ? 171 : 223,
       );
     });
 
@@ -281,8 +281,8 @@ for (const size of [
         });
       });
       // A new sort re-renders the board without changing the count. The sort
-      // sits in the list header, not in the sheet (#5896).
-      const sort = page.locator('.board-head #pr-sort-select');
+      // sits on the search row, not in the sheet (#5896).
+      const sort = page.locator('.filter-bar-top #pr-sort-select');
       const other = await sort.evaluate(
         (el: HTMLSelectElement) =>
           Array.from(el.options).find((o) => o.value !== el.value)?.value,
