@@ -71,4 +71,19 @@ app's tap floor (style.css).
     margin: 0;
     accent-color: var(--accent);
   }
+  /* The app's theme doesn't set color-scheme, so an unpicked radio stayed
+     white in dark. Scoped to these two. */
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"]) .keep-mode input):where(*) {
+      color-scheme: dark;
+    }
+  }
+  :global(:root[data-theme="dark"] .keep-mode input):where(*) {
+    color-scheme: dark;
+  }
+  /* Both confirms' refused save, in the red of every other failed action. */
+  /* Outranks each dialog's own paragraph colour. */
+  :global(dialog p.keep-failed) {
+    color: var(--critical);
+  }
 </style>

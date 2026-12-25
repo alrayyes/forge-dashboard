@@ -187,6 +187,44 @@ test('opening again starts on Once, now', () => {
   expect(view.radios()[0].checked).toBe(true);
 });
 
+const SCHEMED = (['update', 'rebase'] as const).flatMap((kind) =>
+  (['light', 'dark'] as const).map((scheme) => ({ kind, scheme })),
+);
+
+test.each(SCHEMED)(
+  '$kind: a refused save is said in the error red, readable in $scheme',
+  async ({ kind, scheme }) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const view = open(kind, [1], offer(false));
+    view.pick(1);
+    view.confirm().click();
+    await vi.waitFor(() => view.find('[role="alert"]').textContent);
+
+    const probe = view.dialog.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--critical)';
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(view.find('[role="alert"]')).color).toBe(red);
+
+    const axeFor = dialogAxe(() => view.dialog);
+    expect(await axeFor.clean()).toEqual([]);
+    expect(await axeFor.contrastClean()).toEqual([]);
+  },
+);
+
+test.each(SCHEMED)(
+  '$kind: the radios are drawn for the $scheme theme',
+  ({ kind, scheme }) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const view = open(kind, [1]);
+
+    for (const radio of view.radios())
+      expect(getComputedStyle(radio).colorScheme).toBe(
+        scheme === 'dark' ? 'dark' : 'normal',
+      );
+  },
+);
+
 const CASES = (['update', 'rebase'] as const).flatMap((kind) =>
   (['light', 'dark'] as const).flatMap((scheme) =>
     [320, 390, 768, 1280].map((width) => ({ kind, scheme, width })),
