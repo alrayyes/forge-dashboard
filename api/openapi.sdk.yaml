@@ -11097,7 +11097,7 @@ components:
         `behindBase` and `inConflict` are not parts of `total`. They are facts
         about the same pull requests, so a client can mark the group that holds
         one. A draft, a hidden pull request and an empty one (behind only) are
-        counted nowhere. All ten are always present.
+        counted nowhere. All ten are always present; `failedRunning` is left out when zero.
       properties:
         total:
           type: integer
@@ -11124,6 +11124,12 @@ components:
             (`awaitingWorkflowApproval`) is counted in `total` and not here,
             as nothing failed; one with a job that really failed beside a
             held run still counts.
+        failedRunning:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the `failed` ones still have a check running or waiting.
+            Not a part of `total`. Left out when there are none.
         passed:
           type: integer
           minimum: 0
