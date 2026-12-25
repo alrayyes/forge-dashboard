@@ -113,24 +113,6 @@ for (const width of [768, 820, 900]) {
   });
 }
 
-// The audit log icon waits for 820px, like Help: the header has no room for it
-// at 768px with three digit counts, and the phone reaches the page through the
-// More sheet (#7072). From 761 to 819px the page has no link yet.
-for (const [width, shown] of [
-  [819, false],
-  [820, true],
-] as const) {
-  test(`at ${width}px the audit log icon is ${shown ? 'shown' : 'left out'}`, async ({
-    page,
-  }) => {
-    await open(page, width);
-
-    await expect(page.locator('.app-nav .audit-link')).toBeVisible({
-      visible: shown,
-    });
-  });
-}
-
 // The Milestones icon is in the header at every width from 761px, with the
 // navigation still on one row beside the mark (#8259). A phone has it in the
 // More sheet.
@@ -188,7 +170,7 @@ test('above the range the name shows', async ({ page }) => {
   expect((await box(page, '.brand-name')).width).toBeGreaterThan(50);
 });
 
-for (const width of [768, 820]) {
+for (const width of [761, 768, 820, 1280]) {
   test(`at ${width}px with 200% text the header does not scroll sideways`, async ({
     page,
   }) => {
@@ -250,12 +232,12 @@ const sizes = (page: Page) =>
           (e) => size(e).height,
         ),
       ),
-      iconOnly: unique(
-        all(
-          '.app-nav .theme-toggle:not(:has(.nav-pills)), #account-button',
-        ).map(size),
+      account: unique(all('#account-button').map(size)),
+      icons: unique(
+        all('.app-nav .theme-toggle > svg')
+          .filter((e) => e.getBoundingClientRect().width > 0)
+          .map(size),
       ),
-      icons: unique(all('.app-nav .theme-toggle > svg').map(size)),
       pillHeights: unique(
         all('.app-nav .nav-pills').map((e) => size(e).height),
       ),
@@ -275,9 +257,10 @@ for (const width of [1024, 1280]) {
     await open(page, width);
 
     expect(await sizes(page)).toEqual({
-      // With its label under the numbers a counter is taller (from 1280px).
-      linkHeights: width < 1280 ? [36] : [expect.any(Number), 36],
-      iconOnly: [{ width: 36, height: 36 }],
+      // A button with its name is taller than the avatar: counted ones by
+      // their pills, Insights by its icon.
+      linkHeights: [expect.any(Number), 40, 36],
+      account: [{ width: 36, height: 36 }],
       icons: [{ width: 18, height: 18 }],
       pillHeights: [24],
       numbers: ['13px'],
@@ -301,8 +284,8 @@ for (const width of [820, 1023]) {
     await open(page, width);
 
     expect(await sizes(page)).toEqual({
-      linkHeights: [30],
-      iconOnly: [{ width: 30, height: 30 }],
+      linkHeights: [40, 30],
+      account: [{ width: 30, height: 30 }],
       icons: [{ width: 16, height: 16 }],
       pillHeights: [20],
       numbers: ['11px'],
@@ -337,8 +320,9 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// Each counter says what it counts, after its numbers so the link's name still
-// contains the text on screen. https://github.com/alrayyes/forge-dashboard/issues/5869
+// Each button in the menu says what it opens, at every width that has the menu
+// (#5869, #8491).
+// https://github.com/alrayyes/forge-dashboard/issues/8491
 const LABELS = [
   'Branches',
   'Pull requests',
@@ -346,10 +330,11 @@ const LABELS = [
   'Bots',
   'Issues',
   'Milestones',
+  'Insights',
 ];
 
-for (const width of [1280, 1440]) {
-  test(`at ${width}px every counter has a visible label on one row`, async ({
+for (const width of [761, 768, 820, 1023, 1024, 1280, 1440]) {
+  test(`at ${width}px every button in the menu shows its name`, async ({
     page,
   }) => {
     await open(page, width);
@@ -357,28 +342,63 @@ for (const width of [1280, 1440]) {
     await expect(
       page.locator('.app-nav .nav-label').filter({ visible: true }),
     ).toHaveText(LABELS);
-    const brand = await box(page, 'header .brand');
+    await expect(page.locator('.app-nav a')).toHaveCount(LABELS.length);
+    // Below 1024px a counted button has no room for its icon.
+    await expect(
+      page
+        .locator('.app-nav a:has(.nav-pills) > svg')
+        .filter({ visible: true }),
+    ).toHaveCount(width < 1024 ? 0 : 6);
+    await expect(
+      page.locator('.app-nav a[href="/insights.html"] > svg'),
+    ).toBeVisible();
     const nav = await box(page, '.app-nav');
-    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
     expect(nav.height).toBeLessThanOrEqual(44);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
 
-test('below 1280px the counters have no label', async ({ page }) => {
-  await open(page, 1279);
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [768, 820, 1024, 1280]) {
+    test(`the labelled header at ${width}px has no axe violations, ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, width);
+      await page.locator('#account-button').click();
+      // Settings is the open page.
+      await expect(
+        page.locator('.account-panel [aria-current="page"]'),
+      ).toHaveText('Settings');
 
-  await expect(
-    page.locator('.app-nav .nav-label').filter({ visible: true }),
-  ).toHaveCount(0);
-});
+      const results = await new AxeBuilder({ page })
+        .include('header')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+}
 
-test('the labelled header has no axe violations', async ({ page }) => {
+// Forced colours drop the row's tint and recolour the ring, so both need a
+// mark that does not rest on the accent colour (#8491).
+test('the current page shows in the account menu under forced colours', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
   await open(page, 1280);
+  await page.locator('#account-button').click();
 
-  const results = await new AxeBuilder({ page })
-    .include('header')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect(results.violations).toEqual([]);
+  await expect(page.locator('#account-button')).toHaveCSS(
+    'border-top-width',
+    '2px',
+  );
+  await expect(page.locator('.account-row[aria-current="page"]')).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+  await expect(page.locator('.account-row[href="/help"]')).toHaveCSS(
+    'outline-style',
+    'none',
+  );
 });

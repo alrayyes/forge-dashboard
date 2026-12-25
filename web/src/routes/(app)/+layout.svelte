@@ -26,7 +26,6 @@
     setNavCounts,
   } from "#lib/nav-counts.svelte.js";
   import { currentFooterLink } from "#lib/footer-links.js";
-  import HeaderHelpLink from "#lib/HeaderHelpLink.svelte";
   import { navLinkShown, releasesLinkShown } from "#lib/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
@@ -103,9 +102,17 @@
   // tolerant matching: no child-to-parent signaling needed.
   const PUBLIC_ROUTES = ["/disclaimer", "/licence", "/privacy"];
 
-  // Help and its docs: the header icon and the More sheet's row are current
-  // on both, and the page needs no session.
+  // Help and its docs: the account menu's row and the More sheet's row are
+  // current on both, and the page needs no session.
   const onHelp = $derived(currentFooterLink(currentPath) === "help");
+  // The open page of the account menu (#8491). Help covers its docs.
+  const accountPage = $derived(
+    onHelp
+      ? "help"
+      : ((["account", "settings", "audit-log"] as const).find((page) =>
+          isCurrentRoute(`/${page}`),
+        ) ?? null),
+  );
 
   function isPublicRoute(): boolean {
     return PUBLIC_ROUTES.some((route) => isCurrentRoute(route)) || onHelp;
@@ -692,56 +699,10 @@
             >
               <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
             </svg>
+            <span class="nav-label">Insights</span>
           </a>
-          <a
-            class="theme-toggle audit-link"
-            href="/audit-log.html"
-            aria-label="Audit log"
-            title="Audit log"
-            aria-current={isCurrentRoute("/audit-log") ? "page" : undefined}
-            style="text-decoration:none;"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M8 6h13M8 12h13M8 18h13" /><path
-                d="M3 6h.01M3 12h.01M3 18h.01"
-              />
-            </svg>
-          </a>
-          <a
-            class="theme-toggle"
-            href="/settings.html"
-            aria-label="Settings"
-            title="Settings"
-            aria-current={isCurrentRoute("/settings") ? "page" : undefined}
-            style="text-decoration:none;"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="3" /><path
-                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-              />
-            </svg>
-          </a>
-          <HeaderHelpLink current={onHelp} />
         </nav>
-        <AccountMenu {identity} onsignout={signOut} />
+        <AccountMenu {identity} current={accountPage} onsignout={signOut} />
       </div>
     {/if}
   </header>
