@@ -155,7 +155,6 @@ issues-page.spec.ts,15.025,8,2,C,,11.3
 issues-steady.spec.ts,9.798,18,7,C,,6.0
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
-label-chips-row.spec.ts,31.468,6,5,A,,5.2
 label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
 label-in-name.spec.ts,2.31,7,6,A,,0.3
 label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/label-multi-select.component.ts (proven),3.4
