@@ -53,6 +53,14 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   list_checks: { label: 'Checks list read', ...runs },
 };
 
+// The subjects of other events that are internal codes a reader shouldn't have
+// to decode. Undefined is "show it as stored".
+const OTHER_SUBJECTS = new Map([
+  ['page_auto_update', 'Keep a page up to date'],
+]);
+export const otherSubjectLabel = (subject: string) =>
+  OTHER_SUBJECTS.get(subject);
+
 const isKnown = (subject: string): subject is Subject =>
   Object.hasOwn(subjects, subject);
 

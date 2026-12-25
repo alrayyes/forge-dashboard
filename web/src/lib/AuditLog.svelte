@@ -11,6 +11,7 @@
     auditGroups,
     auditSubject,
     auditDialogTitle,
+    otherSubjectLabel,
     subjectsInGroup,
   } from "./audit-event-label";
   import {
@@ -399,7 +400,7 @@
       return { label: s.label, icon: s.icon };
     }
     return {
-      label: e.subject ?? e.type,
+      label: otherSubjectLabel(e.subject ?? "") ?? e.subject ?? e.type,
       icon: e.type === "request" ? "code" : "tag",
     } as const;
   }
