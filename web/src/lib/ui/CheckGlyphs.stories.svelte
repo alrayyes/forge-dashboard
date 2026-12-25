@@ -21,7 +21,14 @@
     };
   }
 
-  const STATES = ["success", "failure", "running", "queued", "unknown"];
+  const STATES = [
+    "success",
+    "failure",
+    "failing",
+    "running",
+    "queued",
+    "unknown",
+  ];
 </script>
 
 {#each STATES as state}

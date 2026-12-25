@@ -695,6 +695,16 @@ header,
     animation: nav-spin 1.1s linear infinite;
   }
 }
+/* A failure still going (#8599): only the arc turns, the mark stays put. Still
+   with reduced motion, where the open arc tells it from a finished failure. */
+.nav-failed-arc {
+  transform-origin: 12px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-failed-arc {
+    animation: nav-spin 1.2s linear infinite;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .nav-running .glyph-spin {
     display: none;

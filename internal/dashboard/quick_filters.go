@@ -39,6 +39,12 @@ func (c CheckCounts) queuedOnly() bool {
 	return c.Running == 0 && c.Passed == c.Skipped && c.Failed == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
 }
 
+// Going says whether a check is still running or waiting, so the pipeline has
+// not finished whatever it already says.
+func (c CheckCounts) Going() bool {
+	return c.Running+c.Waiting > 0
+}
+
 // IsOutOfDate is the Out of date rule (#4993): the base branch has moved on and
 // something is left to merge. An empty pull request has nothing to update, so
 // the row draws no badge and the quick filter skips it. It is the field each

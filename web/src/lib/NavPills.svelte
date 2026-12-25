@@ -59,12 +59,18 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="10" /><line
+            {#if count.failedRunning}
+              <!-- A failure with a check still going (#8599): the mark stays
+                 still inside a turning arc, as on the CI pill. -->
+              <path class="nav-failed-arc" d="M21 12a9 9 0 1 1-6.22-8.56" />
+            {:else}
+              <circle cx="12" cy="12" r="10" />
+            {/if}<line x1="12" x2="12" y1="8" y2="12" /><line
               x1="12"
-              x2="12"
-              y1="8"
-              y2="12"
-            /><line x1="12" x2="12.01" y1="16" y2="16" />
+              x2="12.01"
+              y1="16"
+              y2="16"
+            />
           </svg>{part.n}
         </span>
       {:else if part.kind === "passed"}

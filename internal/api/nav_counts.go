@@ -15,7 +15,11 @@ type kindCount struct {
 	// runner, which the pages file apart from the running ones (#7306).
 	Queued int `json:"queued"`
 	Failed int `json:"failed"`
-	Passed int `json:"passed"`
+	// FailedRunning counts the failed pull requests with a check still running
+	// or waiting (#8599), so the client can say the failure isn't finished. A
+	// fact beside the parts, left out at zero.
+	FailedRunning int `json:"failedRunning,omitempty"`
+	Passed        int `json:"passed"`
 	// Cancelled counts the pull requests whose only non-passing runs were
 	// cancelled, so they show beside the other states (#3967).
 	Cancelled int `json:"cancelled"`
@@ -122,6 +126,9 @@ func (count *kindCount) addState(pr pullRequestView) {
 		// job that really failed beside a held run still counts as failed.
 		if dashboard.IsFailingCI(pr.PullRequest) {
 			count.Failed++
+			if pr.Checks.Going() {
+				count.FailedRunning++
+			}
 		} else {
 			count.AwaitingApproval++
 		}

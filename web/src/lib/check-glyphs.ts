@@ -8,7 +8,10 @@
 export type CheckGlyph = { name: string; body: string };
 
 const RING = '<circle cx="8" cy="8" r="6.25"/>';
-const CROSS = `${RING}<path d="m5.8 5.8 4.4 4.4m0-4.4-4.4 4.4"/>`;
+const X = '<path d="m5.8 5.8 4.4 4.4m0-4.4-4.4 4.4"/>';
+const CROSS = `${RING}${X}`;
+// Three quarters of the ring: the running arc.
+const ARC = 'M8 1.75a6.25 6.25 0 1 1-6.25 6.25';
 
 const HOURGLASS =
   '<circle cx="8" cy="8" r="6.25" stroke-dasharray="2 2"/>' +
@@ -31,8 +34,17 @@ export const CHECK_GLYPHS: Record<string, CheckGlyph[]> = {
   failure: [{ name: 'cross', body: CROSS }],
   timed_out: [{ name: 'cross', body: CROSS }],
   running: [
-    { name: 'arc', body: '<path d="M8 1.75a6.25 6.25 0 1 1-6.25 6.25"/>' },
+    { name: 'arc', body: `<path d="${ARC}"/>` },
     { name: 'clock', body: `${RING}<path d="M8 4.6V8l2.3 1.4"/>` },
+  ],
+  // A failure with checks still going (#8599): one icon, the cross still inside
+  // the arc. CheckGlyphs.svelte turns the arc alone, and holds it still for
+  // reduced motion, where its gap tells it from a finished failure's ring.
+  failing: [
+    {
+      name: 'failing',
+      body: `<path class="check-glyph-spin" d="${ARC}"/>${X}`,
+    },
   ],
   queued: [{ name: 'hourglass', body: HOURGLASS }],
   awaiting_approval: [

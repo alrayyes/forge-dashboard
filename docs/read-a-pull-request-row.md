@@ -4,6 +4,9 @@ Each row shows its check results without a hover.
 
 ## Checks
 
+A Failing pill's cross sits in a turning arc until the run ends. With reduced
+motion it holds still.
+
 Under the CI pill (beside it on a phone) a row shows a glyph and a number for
 each state that has checks, most urgent first: failed, running, waiting, passed
 and skipped. Waiting covers queued jobs and checks nothing has reported yet.

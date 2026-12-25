@@ -194,16 +194,21 @@ test.describe('Main branches pill', () => {
     );
   });
 
-  test('a failing branch with a job still running carries the live marker', async ({
+  test('a failing branch with a job still running draws the failing glyph', async ({
     page,
   }) => {
     await open(page, BRANCH_PILLS);
 
     await expect(
-      pill(page, 'acme/red').locator('.ci-label:not(.ci-label-over) .ci-live'),
+      pill(page, 'acme/red').locator(
+        '.ci-label:not(.ci-label-over) svg[data-glyph="failing"]',
+      ),
     ).toBeVisible();
-    await expect(pill(page, 'acme/going').locator('.ci-live')).toHaveCount(0);
-    await expect(pill(page, 'acme/older').locator('.ci-live')).toHaveCount(0);
+    for (const repo of ['acme/going', 'acme/older']) {
+      await expect(
+        pill(page, repo).locator('svg[data-glyph="failing"]'),
+      ).toHaveCount(0);
+    }
   });
 
   test('on a phone nothing scrolls sideways', async ({ page }) => {

@@ -45,6 +45,14 @@ const CHECK_KINDS: readonly CheckKind[] = [
 
 export type CheckSegment = { kind: CheckKind; n: number };
 
+// Whether a check is still running or waiting: the pipeline hasn't finished,
+// whatever it already says.
+export function stillGoing(
+  counts: Pick<CheckCounts, 'running' | 'waiting'> | undefined,
+): boolean {
+  return !!counts && counts.running + counts.waiting > 0;
+}
+
 // Whether a pass was only skipped checks: the pill's state is the passed one
 // and the one segment it draws is the skipped one.
 export function onlySkipped(cls: string, segments: CheckSegment[]): boolean {
