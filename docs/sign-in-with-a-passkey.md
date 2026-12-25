@@ -20,8 +20,8 @@ name you will recognise, such as "laptop" or "YubiKey", with 1 to 64 characters.
 **Rename** and **Remove** sit beside each name. A passkey that never had a name
 shows the date it was added.
 
-The header's round button opens this page, **Settings**, **Audit log**, **Help**
-and **Sign out**.
+The header's round button, or **More** on a phone, has this page, **Settings**,
+**Audit log**, **Help** and **Sign out**.
 
 You can remove your last passkey, from a passkey session, while a [forge
 account is allowed to sign in](sign-in-with-a-forge-account.md).
@@ -37,8 +37,8 @@ section.
 
 ## You lost every passkey
 
-There is no email or SMS recovery, so the fix is on the host. Whoever runs the
-dashboard runs:
+There is no email or SMS recovery. Whoever runs the dashboard fixes it on the
+host:
 
 ```sh
 forge-dashboard reset-passkeys
