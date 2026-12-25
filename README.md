@@ -387,6 +387,8 @@ checks it).
   and
   [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
 - Insights: [read the age charts](docs/read-the-age-charts.md).
+- [Keep a whole page up to date](docs/keep-a-page-up-to-date.md): one setting
+  for every pull request on the Pull requests or Bots page.
 - Accounts and sign-in:
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
   [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),

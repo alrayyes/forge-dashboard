@@ -31,6 +31,7 @@ var mcpToolOperations = map[string]string{
 
 	"set_pull_request_auto_update": "setPullRequestAutoUpdate",
 	"set_repo_default":             "setRepoDefault",
+	"set_page_auto_update":         "setPageAutoUpdate",
 
 	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
 	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",

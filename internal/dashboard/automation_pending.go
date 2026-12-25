@@ -3,7 +3,6 @@ package dashboard
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"time"
 )
 
@@ -65,7 +64,8 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 	prs, _ := a.withAutoMergeIntents(ctx, snap.PullRequests)
 	enabled := setting.among(prs)
 	rebaseBots := a.rebaseBotsSetting(ctx).LockedBy(snap.Forges).among(prs)
-	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
+	page := a.pageSetting(ctx)
+	if nothingToAutoUpdate(page, enabled, rebaseBots, overrides, prs) {
 		return false
 	}
 	renovateAuthors, err := cfg.lister.RenovateAuthors(ctx)
@@ -76,7 +76,9 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 	}
 
 	for _, pr := range prs {
-		if !pr.Behind || pr.Draft || !autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
+		wanted := page.Covers(pr, renovateAuthors, snap.Forges) ||
+			autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors)
+		if !pr.Behind || pr.Draft || !wanted {
 			continue
 		}
 		if a.updateWouldBeTried(pr) {

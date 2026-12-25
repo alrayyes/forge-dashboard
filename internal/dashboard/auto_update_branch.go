@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,16 +76,17 @@ type RebaseBotsLister interface {
 type autoUpdateBranchConfig struct {
 	lister AutoUpdateBranchLister
 
-	// dependabotWatch holds the key (see dependabotPRKey) of every open
+	// dependabotWatch holds, by key (see dependabotPRKey), every open
 	// Dependabot pull request this hook has posted DependabotRebaseComment
-	// on and is still waiting to see the outcome of — cleared once its CI
+	// on and is still waiting to see the outcome of, with the head it was
+	// asked about — cleared once a new head's CI
 	// resolves (success: the rebase held; failure: DependabotRecreateComment
 	// gets posted) or it drops out of the snapshot entirely (closed/merged).
 	// In-memory only: losing it on a process restart just means that one
 	// pull request doesn't get auto-recreated, which the manual Dependabot:
 	// Recreate button still covers — not worth a persisted table for (#540).
 	dependabotWatchMu sync.Mutex
-	dependabotWatch   map[string]struct{}
+	dependabotWatch   map[string]string
 
 	// dependabotAttempted holds every Dependabot pull request this hook has
 	// already sent a rebase to and that hasn't yet stopped being Behind (or
@@ -155,7 +157,7 @@ const (
 // enable/disable endpoints don't trigger a rebuild the way most other
 // settings changes do.
 func (a *Aggregator) EnableAutoUpdateBranch(lister AutoUpdateBranchLister) {
-	a.autoUpdate = &autoUpdateBranchConfig{lister: lister, dependabotWatch: make(map[string]struct{}), dependabotAttempted: make(map[string]struct{}), updateAttempts: make(map[string]updateAttempt)}
+	a.autoUpdate = &autoUpdateBranchConfig{lister: lister, dependabotWatch: make(map[string]string), dependabotAttempted: make(map[string]struct{}), updateAttempts: make(map[string]updateAttempt)}
 }
 
 // runAutoUpdateBranch is the post-refresh hook itself — a no-op if
@@ -201,7 +203,8 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 	// Without the armed list a choice auto-merge is keeping would look stale,
 	// so none is dropped.
 	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, onlyIf(armedKnown, overrides), botRebaseKeys(snap, rebaseBots, renovateAuthors), releaseKeys(snap))
-	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
+	page := a.pageSetting(ctx)
+	if nothingToAutoUpdate(page, enabled, rebaseBots, overrides, prs) {
 		return
 	}
 
@@ -223,13 +226,21 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 		if !pr.Behind || pr.Draft {
 			continue
 		}
-		// autoUpdateWanted leaves a release-please pull request to its own switch.
-		if !autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
+		// Both leave a release-please pull request to its own switch.
+		if !page.Covers(pr, renovateAuthors, snap.Forges) &&
+			!autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
 			continue
 		}
 
 		a.updateBehindPR(ctx, pr, renovateLabel, renovateAuthors)
 	}
+}
+
+// nothingToAutoUpdate is whether no switch at all asks for an update to any of
+// prs, so a pass can stop before it reads anything else.
+func nothingToAutoUpdate(page PageAutoUpdate, enabledRepos, rebaseBots map[string]struct{}, overrides map[string]bool, prs []PullRequest) bool {
+	return !page.On() && len(enabledRepos) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 &&
+		!slices.ContainsFunc(prs, autoMergeNeedsUpdate)
 }
 
 // withAutoMergeIntents is prs with auto-merge marked on for the ones the
@@ -535,13 +546,15 @@ func (a *Aggregator) rebaseDependabotPR(ctx context.Context, pr PullRequest) {
 	}
 
 	a.autoUpdate.dependabotWatchMu.Lock()
-	a.autoUpdate.dependabotWatch[dependabotPRKey(pr)] = struct{}{}
+	a.autoUpdate.dependabotWatch[dependabotPRKey(pr)] = pr.HeadSHA
 	a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = struct{}{}
 	a.autoUpdate.dependabotWatchMu.Unlock()
 }
 
 // reconcileDependabotRebaseWatch resolves every pull request rebaseDependabotPR
-// is currently watching, against snap's own view of it: CIFailure posts
+// is currently watching, against snap's own view of it. Until Dependabot has
+// pushed, the checks are the old head's and say nothing about the rebase, so
+// an unmoved head is left watched. After that, CIFailure posts
 // DependabotRecreateComment once and stops watching it, CISuccess just stops
 // watching it (the rebase held, nothing further to do), and CIPending/CINone
 // leaves it watched for the next refresh to check again. A pull request that
@@ -557,10 +570,7 @@ func (a *Aggregator) reconcileDependabotRebaseWatch(ctx context.Context, snap Sn
 
 		return
 	}
-	watched := make(map[string]struct{}, len(a.autoUpdate.dependabotWatch))
-	for key := range a.autoUpdate.dependabotWatch {
-		watched[key] = struct{}{}
-	}
+	watched := maps.Clone(a.autoUpdate.dependabotWatch)
 	a.autoUpdate.dependabotWatchMu.Unlock()
 
 	byKey := make(map[string]PullRequest, len(snap.PullRequests))
@@ -568,7 +578,7 @@ func (a *Aggregator) reconcileDependabotRebaseWatch(ctx context.Context, snap Sn
 		byKey[dependabotPRKey(pr)] = pr
 	}
 
-	for key := range watched {
+	for key, asked := range watched {
 		pr, stillOpen := byKey[key]
 		if !stillOpen {
 			a.clearDependabotWatch(key)
@@ -577,6 +587,7 @@ func (a *Aggregator) reconcileDependabotRebaseWatch(ctx context.Context, snap Sn
 		}
 
 		switch {
+		case asked != "" && (pr.HeadSHA == "" || pr.HeadSHA == asked):
 		case IsFailingCI(pr):
 			a.recreateDependabotPR(ctx, pr)
 			a.clearDependabotWatch(key)

@@ -67,8 +67,11 @@ Connectors. See the
 | `get_version`, `get_settings`                                                                   | The release tag, and your settings.                          |
 | `set_pull_request_auto_update`                                                                  | Turns branch update on or off for one pull request.          |
 | `set_repo_default`                                                                              | Sets the Auto-update or Rebase bots default.                 |
+| `set_page_auto_update`                                                                          | Keeps every pull request on a page up to date.               |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                             | Asks Dependabot or Renovate to rebase, or takes it back.     |
 
-Four tools write. The first two change only this app's own settings. The two bot
-rebase tools write to the forge and take the same checks as the buttons. Several
-of the reads spend forge request budget.
+Five tools write. The first two change only this app's own settings.
+`set_page_auto_update` changes a setting too, and turning it on writes to the
+forge for every pull request it covers. The two bot rebase tools write to the
+forge and take the same checks as the buttons. Several of the reads spend forge
+request budget.

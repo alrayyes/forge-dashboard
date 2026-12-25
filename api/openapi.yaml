@@ -2659,6 +2659,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/pull-requests/auto-update/pages:
+    put:
+      operationId: setPageAutoUpdate
+      summary: Keep every pull request on one page up to date
+      description: |
+        Turns one page's auto-update setting on or off: `pullRequests` for the
+        pull requests people opened, `bots` for Dependabot's and Renovate's.
+        While it is on, the server updates a pull request on that page when it
+        falls behind its base branch, or asks its bot to rebase it, new ones
+        too and whatever a client filters on. It overrides repositories whose
+        auto-update is off and each pull request's own choice, and turning it
+        off leaves both as they were. Drafts, release-please pull requests,
+        ignored repositories and Dependabot pull requests without commands are
+        still left alone. Turning it on starts a pass at once, without waiting
+        for the next refresh. A covered pull request says `page` in
+        `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+        settings. Both start off. Idempotent.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageAutoUpdateRequest"
+      responses:
+        "204":
+          description: The setting is saved.
+        "400":
+          description: The request body wasn't valid JSON, `page` wasn't a known page, or `enabled` was missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't write its own settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/repos/auto-update-branch/enable:
     post:
       operationId: enableAutoUpdateBranch
@@ -7588,7 +7635,7 @@ paths:
         `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
         `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
         `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-        `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+        `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
         `invalid` (a saved pattern that no longer compiles). The error's own
         text is left out. Each `subject` and `code` is recorded once every five
         minutes at most, and the next one says how many it left out in
@@ -7674,6 +7721,9 @@ paths:
         merge-stack `job`. No error text is kept. A wait or failure that goes on
         is recorded once an hour, and one that comes back after clearing up at
         once.
+        An `automation` event with `page_auto_update` as its `subject` is
+        somebody turning a page's auto-update setting on or off: its `code` is
+        `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
 
         A `request` event is one request the server answered, with the route
         pattern as its `subject`, never the path or query. When somebody signed
@@ -11839,6 +11889,29 @@ components:
         rebaseBots:
           type: boolean
 
+    PageAutoUpdate:
+      type: object
+      description: |
+        Which pages keep every pull request up to date
+        (PUT /api/v1/pull-requests/auto-update/pages).
+      required: [pullRequests, bots]
+      properties:
+        pullRequests:
+          type: boolean
+        bots:
+          type: boolean
+    PageAutoUpdateRequest:
+      type: object
+      required: [page, enabled]
+      properties:
+        page:
+          type: string
+          enum: [pullRequests, bots]
+          maxLength: 32
+          description: Which page.
+        enabled:
+          type: boolean
+
     RepoDefaultRequest:
       type: object
       required: [setting, enabled]
@@ -11871,6 +11944,7 @@ components:
           countsByKind,
           repos,
           repoDefaults,
+          pageAutoUpdate,
           hiddenDrafts,
           hiddenDraftsByPage,
           hiddenDraftsByKind,
@@ -11905,6 +11979,8 @@ components:
           $ref: "#/components/schemas/Dashboard/properties/repos"
         repoDefaults:
           $ref: "#/components/schemas/RepoDefaults"
+        pageAutoUpdate:
+          $ref: "#/components/schemas/PageAutoUpdate"
         webhookOriginProblem:
           $ref: "#/components/schemas/Dashboard/properties/webhookOriginProblem"
         hiddenDrafts:
@@ -13908,12 +13984,13 @@ components:
             false when `unavailable` is set.
         source:
           type: string
-          enum: [repo, pullRequest, autoMerge]
+          enum: [repo, pullRequest, autoMerge, page]
           description: |
             `repo` when the pull request follows its repo's setting,
             `pullRequest` when the user chose for this one, `autoMerge` when
             nothing else turned it on but auto-merge is waiting for the branch
-            to be up to date.
+            to be up to date, `page` when its page's setting covers it, whatever
+            the other two say (PUT /api/v1/pull-requests/auto-update/pages).
         unavailable:
           oneOf:
             - type: "null"
@@ -15177,6 +15254,7 @@ components:
           mainBranches,
           repos,
           repoDefaults,
+          pageAutoUpdate,
           hiddenDrafts,
           hiddenDraftsByPage,
           hiddenDraftsByKind,
@@ -15348,6 +15426,8 @@ components:
             $ref: "#/components/schemas/RepoStatus"
         repoDefaults:
           $ref: "#/components/schemas/RepoDefaults"
+        pageAutoUpdate:
+          $ref: "#/components/schemas/PageAutoUpdate"
         webhookOriginProblem:
           type: string
           description: |
