@@ -46,10 +46,12 @@ function wire(over: Partial<BulkWiring<Row>> = {}) {
         drawn[kind] = state.label;
       },
       summarise: () => {},
+      focus: () => {},
     }),
     dialogs: () =>
       ({
         focusSummary: () => {},
+        keptLine: () => {},
         openRebaseAll: (_lines: unknown, yes: () => void) => {
           confirm.rebase = yes;
         },
@@ -86,6 +88,11 @@ function wire(over: Partial<BulkWiring<Row>> = {}) {
       dependabot: () => locks.dependabot,
     },
     queue: async (rows) => rows.map(() => false),
+    keep: {
+      on: () => false,
+      listed: () => 0,
+      save: async () => true,
+    },
     rebase: {
       requested: () => false,
       askDependabot: async (item) => {

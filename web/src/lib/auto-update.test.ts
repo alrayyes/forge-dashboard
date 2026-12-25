@@ -58,6 +58,32 @@ describe('autoUpdateControl', () => {
   test('a server that sends nothing draws no control', () => {
     expect(autoUpdateControl(undefined)).toBeNull();
   });
+
+  test('a page that keeps it up to date locks the switch on, and says which switch', () => {
+    expect(autoUpdateControl(state({ source: 'page' }))).toEqual({
+      checked: true,
+      disabled: true,
+      note: 'Auto-update all set it. Turn that off to change this.',
+      canReset: false,
+      keptBy: 'Auto-update all',
+    });
+    expect(
+      autoUpdateControl(state({ source: 'page' }), 'dependency')?.note,
+    ).toBe('Auto-rebase all set it. Turn that off to change this.');
+  });
+
+  test('a failed update is still told while the page keeps it up to date', () => {
+    const control = autoUpdateControl(
+      state({
+        source: 'page',
+        failure: { reason: 'It conflicts.' } as AutoUpdate['failure'],
+      }),
+    );
+
+    expect(control?.note).toBe(
+      'Auto-update all set it. Turn that off to change this. The last update failed: It conflicts.',
+    );
+  });
 });
 
 describe('autoUpdateBadge', () => {

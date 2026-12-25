@@ -965,16 +965,19 @@ the Pull requests, Bots and Issues links are not in the header or the phone's
 tab bar while their total is 0. Branches always shows. Releases joins it once
 its count is known, with no number at zero. A count that isn't known yet is not
 drawn either: until the first snapshot answers, the header holds only Branches,
-Insights, Settings and the page you are on, and the tab bar only Branches and
+Milestones, Insights and the page you are on, and the tab bar only Branches and
 More, and the other links come in as their counts arrive. On a phone (760px and
 below) the bar is Branches, PRs, Bots, Releases (Issues when nothing is waiting,
 unless you are on Releases) and More; Bots comes and goes with its count. More
 opens a sheet with an account row, Releases or Issues (whichever is off the
-bar), Insights, Help, Settings and Sign out, last. In the header Sign out sits
-in the account button's panel. From 820px wide the header has a help icon
-beside Settings; on narrower screens the footer link covers it, and on a phone
-the More sheet's Help row. Every page's footer links to Help beside Disclaimer
-and Privacy. On Help or one of its docs no control on the phone's bar is
+bar), Insights, Help, Settings and Sign out, last. Above 760px the account
+button's panel lists Account, Settings, Audit log, Help and Sign out, and none
+of those four pages has a button in the bar. The avatar button has an accent ring
+on each of them, and the page's row is marked current. Every menu button in the
+bar shows its name: below 1024px the counted ones drop their icon, and from 901px
+to 1023px the menu keeps the compact spacing. On a phone the More sheet's Help
+row covers Help. Every page's footer links to Help beside Disclaimer and Privacy.
+On Help or one of its docs no control on the phone's bar is
 current: More is deliberately not lit, and the sheet's Help row and the footer
 link mark the page. The menus grow as counts arrive, and a count that reaches 0
 removes its link. The page you are on keeps its own link until you leave it. A

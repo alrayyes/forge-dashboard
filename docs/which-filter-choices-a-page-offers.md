@@ -13,8 +13,7 @@ that basis.
 
 - **Created** and **Updated** list only ranges that have results, plus the one
   you picked. With neither, the dropdown isn't drawn.
-- On Insights, **Forge** shows the one forge left once the repo filter (and the
-  title) leave repos on one forge.
+- Insights [answers for the tab you're on](what-the-filters-on-insights-offer.md).
 - On Pull requests, the repo, author, label and age choices also follow the
   quick pills, **Auto-merge** and the closing-issue choice. On Issues, they
   follow the closing-pull-request choice. An author with nothing on screen

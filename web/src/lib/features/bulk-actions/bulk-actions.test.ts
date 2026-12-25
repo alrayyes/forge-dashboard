@@ -1,7 +1,11 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { NoticeInput } from '../../feedback';
-import { type BulkKind, createBulkActions } from './bulk-actions';
+import {
+  type BulkButtonState,
+  type BulkKind,
+  createBulkActions,
+} from './bulk-actions';
 
 // The bulk actions with the page stood in for: what each header button is told
 // to show, what a press opens, and what a run asks for.
@@ -49,7 +53,7 @@ function setup(
   const queuedActions: string[] = [];
   let inFlight = 0;
   let widest = 0;
-  const drawn: Partial<Record<BulkKind, { label: string; show: boolean }>> = {};
+  const drawn: Partial<Record<BulkKind, BulkButtonState>> = {};
   const said: string[] = [];
   const asked: string[] = [];
   // The rows a refusal has locked, which the lock reads only after the ask.
@@ -63,6 +67,13 @@ function setup(
   let probes = 0;
   let refusal: string | null = null;
   const focused: string[] = [];
+  const kept = new Set<BulkKind>();
+  const saves: string[] = [];
+  const keptLines: string[] = [];
+  let listed: number | undefined;
+  let saveWorks = true;
+  let keeper: { save: () => Promise<boolean>; done: () => void } | undefined;
+  let offered: number[] = [];
   const notices: NoticeInput[] = [];
   const bulk = createBulkActions<Row>({
     buttons: () => ({
@@ -75,16 +86,26 @@ function setup(
       summarise: (summary) => {
         headline = summary.headline;
       },
+      focus: (kind) => {
+        focused.push(`${kind} control`);
+      },
     }),
     dialogs: () => ({
       focusSummary: (kind) => {
         focused.push(`${kind} summary: ${said.at(-1)}`);
       },
-      openRebaseAll: (_lines, yes) => {
+      openRebaseAll: (lines, yes, keep) => {
         confirm.rebase = yes;
+        offered = lines.eligible.map(({ item }) => item.number);
+        keeper = keep;
       },
-      openUpdateAll: (rows, yes) => {
+      openUpdateAll: (rows, yes, keep) => {
         confirm.update = () => yes([...rows], [rows[0] as (typeof rows)[0]]);
+        offered = rows.map((item) => item.number);
+        keeper = keep;
+      },
+      keptLine: (kind, on) => {
+        keptLines.push(`${kind} ${on}`);
       },
       rerunDialog: () => ({
         isOpen: () => open,
@@ -114,6 +135,17 @@ function setup(
     },
     focusElsewhere: () => {
       focused.push('filters');
+    },
+    keep: {
+      on: (kind) => kept.has(kind),
+      listed: () => listed ?? 0,
+      save: async (kind, on) => {
+        saves.push(`${kind} ${on}`);
+        if (!saveWorks) return false;
+        if (on) kept.add(kind);
+        else kept.delete(kind);
+        return true;
+      },
     },
     redraw: () => {},
     budget: () => forge.budget,
@@ -171,6 +203,17 @@ function setup(
   return {
     focused,
     notices,
+    kept,
+    saves,
+    keptLines,
+    offered: () => offered,
+    keeper: () => keeper,
+    list: (count: number) => {
+      listed = count;
+    },
+    failSaves: () => {
+      saveWorks = false;
+    },
     queuedRows,
     queueCalls: () => queueCalls,
     unqueueable,
@@ -280,6 +323,84 @@ describe('bulk actions', () => {
     t.bulk.press('rerun');
     await settle();
     expect(t.probes()).toBe(1);
+  });
+});
+
+describe('keeping a page up to date', () => {
+  test('with nothing to update the button stays, without a count, and opens', () => {
+    const t = setup(['update', 'rebase']);
+    t.list(1);
+    t.bulk.setRows([row(1, { outOfDate: false, allowedActions: [] })]);
+    t.bulk.draw();
+    expect(t.drawn.update).toMatchObject({
+      show: true,
+      label: 'Update all',
+      pending: false,
+    });
+    expect(t.drawn.rebase).toMatchObject({
+      show: true,
+      label: 'Rebase all',
+      pending: false,
+    });
+    t.bulk.press('update');
+    expect(t.offered()).toEqual([]);
+    expect(t.keeper()).toBeDefined();
+  });
+
+  test('a page with no pull requests has no button', () => {
+    const t = setup(['update']);
+    t.bulk.draw();
+    expect(t.drawn.update?.show).toBe(false);
+  });
+
+  test('saving from the dialog turns it on and moves focus to the switch', async () => {
+    const t = setup(['update']);
+    t.list(2);
+    t.bulk.setRows([row(1)]);
+    t.bulk.press('update');
+    expect(await t.keeper()?.save()).toBe(true);
+    t.keeper()?.done();
+    expect(t.saves).toEqual(['update true']);
+    expect(t.drawn.update).toMatchObject({ show: true, kept: true });
+    expect(t.keptLines.at(-1)).toBe('update true');
+    expect(t.focused).toEqual(['update control']);
+  });
+
+  test('a refused save leaves it off', async () => {
+    const t = setup(['rebase']);
+    t.failSaves();
+    t.list(1);
+    t.bulk.setRows([row(1)]);
+    t.bulk.press('rebase');
+    expect(await t.keeper()?.save()).toBe(false);
+    expect(t.drawn.rebase?.kept).toBe(false);
+  });
+
+  test('while on, a press turns it off, with no dialog', async () => {
+    const t = setup(['update']);
+    t.kept.add('update');
+    t.bulk.draw();
+    // With no rows listed at all the switch is still there to turn off.
+    expect(t.drawn.update).toMatchObject({ show: true, kept: true });
+    t.bulk.press('update');
+    expect(t.drawn.update?.busy).toBe(true);
+    await settle();
+    expect(t.saves).toEqual(['update false']);
+    expect(t.keeper()).toBeUndefined();
+    expect(t.drawn.update?.kept).toBe(false);
+  });
+
+  test('a refused turn off says so and stays on', async () => {
+    const t = setup(['rebase']);
+    t.kept.add('rebase');
+    t.failSaves();
+    t.bulk.draw();
+    t.bulk.press('rebase');
+    await settle();
+    expect(t.drawn.rebase).toMatchObject({ kept: true, busy: false });
+    expect(t.said).toEqual([
+      "Couldn't turn off Auto-rebase all. It's still on.",
+    ]);
   });
 });
 

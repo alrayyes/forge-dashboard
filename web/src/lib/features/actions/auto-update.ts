@@ -2,7 +2,11 @@
 // write behind it, and the accepted choice drawn over reads that predate it.
 // The page passes its lists and what redraws them.
 import { mount } from 'svelte';
-import { type AutoUpdateControl, autoUpdateControl } from '#lib/auto-update.js';
+import {
+  type AutoUpdateControl,
+  autoUpdateControl,
+  PAGE_LINE_ID,
+} from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { AutoUpdateOffer } from '#lib/offers.js';
@@ -172,7 +176,7 @@ export function createAutoUpdate(page: {
   // stays in the keyboard order and its reason is read with it.
   function autoUpdateOption(item: PullRequestItem): HTMLElement | null {
     if (page.isSettled(item)) return null;
-    const control = autoUpdateControl(item.autoUpdate);
+    const control = autoUpdateControl(item.autoUpdate, item.kind);
     if (!control) return null;
     const id = `${page.scope()}auto-update-${domSafeId(prKey(item))}`;
     const saving = autoUpdateWrites[prKey(item)];
@@ -218,12 +222,14 @@ export function createAutoUpdate(page: {
   // the dialog's, drawn by the row's own component. It shows the press at once.
   function autoUpdateRowOffer(item: PullRequestItem): AutoUpdateOffer | null {
     if (page.isSettled(item)) return null;
-    const control = autoUpdateControl(item.autoUpdate);
+    const control = autoUpdateControl(item.autoUpdate, item.kind);
     if (!control) return null;
     const saving = autoUpdateWrites[prKey(item)];
     return {
       on: saving && saving.latest !== null ? saving.latest : control.checked,
-      title: control.note,
+      // Locked by the page, the line above the rows says why for all of them.
+      title: control.keptBy ? undefined : control.note,
+      describedBy: control.keptBy ? PAGE_LINE_ID : undefined,
       unavailable: control.disabled ? control.note : undefined,
       press: (to) => void doSetAutoUpdate(item, to),
     };

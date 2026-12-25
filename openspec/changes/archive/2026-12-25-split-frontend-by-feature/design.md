@@ -2,7 +2,7 @@
 
 See the proposal. Releases are continuous, so every pull request has to ship on
 its own. Business rules already live behind the API
-([ADR 0001](../../../docs/adr/0001-business-rules-live-behind-the-api.md)), and
+([ADR 0001](../../../../docs/adr/0001-business-rules-live-behind-the-api.md)), and
 forges already report capabilities as data (#3969, #3972, #4073).
 
 ## Goals

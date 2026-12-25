@@ -162,6 +162,7 @@ export function createSnapshotPage(
       botChanged,
       reachabilityChanged,
       issueSettingsChanged,
+      pageKeptChanged,
     }) {
       const issues = deps.store.issues;
       deps.updateSharedFilterOptions();
@@ -174,7 +175,9 @@ export function createSnapshotPage(
       deps.ingestPulls(pulls, userAsked, botChanged);
       // Rows that didn't change aren't redrawn, but their controls follow
       // whether the forge can be reached (#1199).
-      if (reachabilityChanged) deps.renderPRBoard();
+      // Nor does a row change when its page is kept up to date, while the
+      // header's button and every switch do (#8611).
+      if (reachabilityChanged || pageKeptChanged) deps.renderPRBoard();
       if (!firstRefreshPending(data.firstRefreshDone))
         deps.openAddressed(pulls);
       // A bot request changing state (picked up, finished, expired) changes

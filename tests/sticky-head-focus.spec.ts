@@ -10,25 +10,23 @@ import { test } from './server-fixture';
 //
 // 200% zoom is a window half as wide: 640px wide here, tall enough that the
 // header still sticks (a screen 480px tall or less releases it).
+//
+// It runs on the Issues page: on a phone a header carrying a bulk button or
+// switch is far taller than 64px and isn't sticky at all.
 
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
-const pullRequests = Array.from({ length: 25 }, (_, i) => ({
+const issues = Array.from({ length: 25 }, (_, i) => ({
   forge: 'github',
   repo: 'alrayyes/forge-dashboard',
   number: i + 1,
   title: `Change number ${i + 1} with a reasonably long title that wraps`,
-  url: `https://example.com/pulls/${i + 1}`,
+  url: `https://example.com/issues/${i + 1}`,
   author: 'ryankes',
-  draft: false,
-  ci: i % 2 ? 'failure' : 'success',
   labels: [{ name: 'bug', color: 'd73a4a' }],
   createdAt: ago(60 + i),
   updatedAt: ago(i),
-  mergeStatus: 'mergeable',
-  behind: false,
-  kind: 'regular',
 }));
 
 async function mock(page: Page) {
@@ -37,7 +35,7 @@ async function mock(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard(pullRequests)),
+      body: JSON.stringify(fullDashboard([], issues)),
     }),
   );
 }
@@ -53,14 +51,14 @@ for (const { name, width, height } of SIZES) {
   }) => {
     await page.setViewportSize({ width, height });
     await mock(page);
-    await page.goto('/pull-requests.html');
-    await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
+    await page.goto('/issues.html');
+    await expect(page.locator('#issue-rows > .row').first()).toBeVisible();
     const head = page.locator('section.board > .board-head');
     await expect(head).toHaveCSS('position', 'sticky');
 
     // Start from the last row's control so every move is upward.
     await page
-      .locator('#pr-rows > .row')
+      .locator('#issue-rows > .row')
       .last()
       .locator('a, button')
       .last()
@@ -73,7 +71,7 @@ for (const { name, width, height } of SIZES) {
       const hit = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         const bar = document.querySelector('section.board > .board-head');
-        if (!el || !bar || !el.closest('#pr-rows > .row')) return null;
+        if (!el || !bar || !el.closest('#issue-rows > .row')) return null;
         return {
           label: `${el.tagName} ${(el.textContent ?? '').trim().slice(0, 30)}`,
           top: el.getBoundingClientRect().top,

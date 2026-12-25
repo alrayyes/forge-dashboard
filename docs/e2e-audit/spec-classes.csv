@@ -29,7 +29,7 @@ behind-chip.spec.ts,12.317,9,3,C,,8.2
 behind-fix-button.spec.ts,7.998,8,4,A,,4.0
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
-bot-rebase-all.spec.ts,26.146,26,15,A,web/src/lib/bot-rebase-all.test.ts,11.1
+bot-rebase-all.spec.ts,26.146,25,14,A,web/src/lib/bot-rebase-all.test.ts,11.5
 bot-rebase-pickup.spec.ts,13.135,12,2,C,,10.9
 bot-row-rebase.spec.ts,7.886,8,2,C,,5.9
 bots-page.spec.ts,15.531,9,4,C,,8.6
@@ -42,7 +42,7 @@ branch-pipeline-panel-live.spec.ts,9.261,13,7,A,,4.3
 branch-rerun-checks.spec.ts,12.43,23,9,C,,7.6
 branches-insights-from-snapshot.spec.ts,1.665,1,1,A,,0.0
 branches-load-failure.spec.ts,2.014,3,1,C,,1.3
-bulk-actions-header.spec.ts,23.003,14,14,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
+bulk-actions-header.spec.ts,23.003,13,13,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancelled-only-row.spec.ts,7.04,5,1,C,,5.6
 changelog-reference-dialogs.spec.ts,15.406,8,7,A,,1.9
 changelog.spec.ts,44.537,21,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,23.3
@@ -52,7 +52,6 @@ ci-counts.spec.ts,22.917,9,9,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
 ci-pill-actions.spec.ts,2.923,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-fill.spec.ts,23.685,14,6,C,web/src/lib/ui/ci-pill-model.test.ts,13.5
 ci-pill-tap-opens.spec.ts,7.783,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
-ci-status-pulldown-gone.spec.ts,1.987,3,0,C,,2.0
 client-side-navigation.spec.ts,17.333,12,7,A,,7.2
 close-neutral.spec.ts,4.579,6,5,A,,0.8
 closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
@@ -96,7 +95,6 @@ filter-control-border.spec.ts,5.256,2,2,A,,0.0
 filter-cookie-trimmed.spec.ts,3.795,3,3,A,,0.0
 filter-dropped-pick-notice.spec.ts,1.297,2,1,A,,0.6
 filter-every-control.spec.ts,13.834,2,0,C,web/src/lib/filters-cookie-roundtrip.test.ts (proven);internal/api/filter_state_test.go (proven),13.8
-filter-forge-pills.spec.ts,1.066,2,0,C,,1.1
 filter-held-pick-note.spec.ts,6.679,7,5,A,,1.9
 filter-hide-dependency-dashboard-restore.spec.ts,3.839,2,0,C,,3.8
 filter-no-match-edge.spec.ts,,4,4,A,,0.0
@@ -121,14 +119,13 @@ footer-consistency.spec.ts,10.598,6,4,A,web/src/lib/features/hidden-pulls/footer
 forced-colors-current-page.spec.ts,5.084,2,2,A,,0.0
 forced-colors-pressed-pills.spec.ts,3.597,2,2,A,,0.0
 forced-colors-pressed-toggles.spec.ts,2.452,1,1,A,,0.0
-foreign-relation-pill.spec.ts,4.831,5,0,C,,4.8
 forge-cause.spec.ts,9.112,6,2,C,,6.1
 forge-filter-single-forge.spec.ts,6.343,7,3,C,,3.6
 forge-health-budgets.spec.ts,8.901,7,4,A,ForgeHealth.stories.svelte (proven),3.8
 forge-mark-rows.spec.ts,3.901,5,2,C,,2.3
 forge-odd-ids.spec.ts,2.478,6,0,C,,2.5
 forgejo-auto-merge.spec.ts,8.091,13,2,C,,6.8
-header-widths.spec.ts,11.872,16,3,C,,9.6
+header-widths.spec.ts,11.872,15,4,C,,8.7
 help.spec.ts,62.187,15,11,A,,16.6
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
@@ -276,7 +273,6 @@ pull-request-close.spec.ts,18.025,18,8,C,,10.0
 pull-request-confirm.spec.ts,14.054,21,15,A,,4.0
 pull-request-dependabot-action.spec.ts,11.558,18,3,C,,9.6
 pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
-pull-request-merge-states.spec.ts,8.009,8,3,C,,5.0
 pull-request-merge.spec.ts,16.258,24,5,C,,12.9
 pull-request-number-filter.spec.ts,7.722,11,2,C,,6.3
 pull-request-reopen.spec.ts,8.375,9,4,C,,4.7
@@ -308,7 +304,7 @@ repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,37.074,18,8,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,20.6
+rerun-all.spec.ts,37.074,19,9,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,19.5
 restarting-banner.spec.ts,14.765,7,2,C,,10.5
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
@@ -389,7 +385,7 @@ transient-failure-clears.spec.ts,6.209,9,3,C,,4.1
 unknown-check-pill.spec.ts,6.089,5,2,C,,3.7
 unreachable-forge.spec.ts,3.191,6,1,C,,2.7
 unreachable-fresh-read.spec.ts,1.141,2,0,C,,1.1
-update-all.spec.ts,11.268,23,8,C,web/src/lib/update-all.test.ts,7.3
+update-all.spec.ts,11.268,22,8,C,web/src/lib/update-all.test.ts,7.2
 update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 update-branch-one-place.spec.ts,9.327,5,3,A,web/src/lib/features/actions/update-branch.test.ts,3.7
 update-branch-request.spec.ts,5.629,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.5

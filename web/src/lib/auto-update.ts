@@ -23,11 +23,24 @@ export type AutoUpdateControl = {
   note: string;
   // Show "Use the repo's setting": the pull request has a choice of its own.
   canReset: boolean;
+  // The page-wide switch that locks this one, by its label, where one does.
+  keptBy?: PageSwitchLabel;
 };
 
+export type PageSwitchLabel = 'Auto-update all' | 'Auto-rebase all';
+
+// The line above the rows that describes every switch a page-wide one locks.
+export const PAGE_LINE_ID = 'page-auto-update-line';
+
+// The Bots page rebases, so its page-wide switch says so.
+export const pageSwitchLabel = (bots: boolean): PageSwitchLabel =>
+  bots ? 'Auto-rebase all' : 'Auto-update all';
+
 // The switch's state, or null where the server sent none (an older server).
+// `kind` is the pull request's, which says which page's switch can lock it.
 export function autoUpdateControl(
   state: AutoUpdate | undefined,
+  kind?: string,
 ): AutoUpdateControl | null {
   if (!state) return null;
   if (state.unavailable) {
@@ -38,6 +51,7 @@ export function autoUpdateControl(
       canReset: false,
     };
   }
+  if (state.source === 'page') return keptControl(state, kind);
   const own = state.source === 'pullRequest';
   return {
     checked: state.enabled,
@@ -47,13 +61,28 @@ export function autoUpdateControl(
   };
 }
 
+// The page keeps every pull request up to date, so this one can't be changed on
+// its own until that is turned off.
+function keptControl(state: AutoUpdate, kind?: string): AutoUpdateControl {
+  const keptBy = pageSwitchLabel(kind === 'dependency');
+  const set = `${keptBy} set it. Turn that off to change this.`;
+  return {
+    checked: true,
+    disabled: true,
+    note: state.failure ? `${set} ${failed(state.failure.reason)}` : set,
+    canReset: false,
+    keptBy,
+  };
+}
+
+const failed = (reason: string) => `The last update failed: ${reason}`;
+
 const HERE = 'Changing it here applies to this pull request only.';
 
 // Why the switch stands where it does, or what stopped the last update.
 function noteOf(state: AutoUpdate): string {
   // A switch just turned off keeps the last failure until the next snapshot.
-  if (state.failure && state.enabled)
-    return `The last update failed: ${state.failure.reason}`;
+  if (state.failure && state.enabled) return failed(state.failure.reason);
   if (state.source === 'pullRequest')
     return `Set for this pull request. ${HERE}`;
   if (state.source === 'autoMerge')

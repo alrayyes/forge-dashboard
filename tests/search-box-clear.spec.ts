@@ -162,7 +162,8 @@ const BOXES = [
         });
         await expect(forge).toBeVisible();
         await forge
-          .getByRole('radio', { name: 'Forgejo', exact: true })
+          // The pill's name carries the tab's count (#8418).
+          .getByRole('radio', { name: /^Forgejo/ })
           .click();
       });
     },
@@ -171,7 +172,7 @@ const BOXES = [
         expect(
           page
             .getByRole('radiogroup', { name: 'Forge', exact: true })
-            .getByRole('radio', { name: 'Forgejo', exact: true }),
+            .getByRole('radio', { name: /^Forgejo/ }),
         ).toHaveAttribute('aria-checked', 'true'),
       );
     },

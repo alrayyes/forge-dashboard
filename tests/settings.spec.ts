@@ -351,7 +351,8 @@ test.describe('settings page', () => {
     page,
   }) => {
     await page.goto('/pull-requests.html');
-    await page.click('a[href="/settings.html"]');
+    await page.locator('#account-button').click();
+    await page.locator('.account-panel a[href="/settings.html"]').click();
     await expect(page).toHaveURL(/\/settings\.html$/);
     await expect(page.locator('.settings-header h1')).toHaveText('Settings');
   });

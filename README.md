@@ -76,10 +76,12 @@ The pages:
 - **Insights**. Three tabs. **Issues** charts the open backlog with what opened
   and closed each day, how long issues take to close, their age and the busiest
   repos. **Pull requests** charts its own open backlog, how long pull requests
-  take to merge, their age, CI state and busiest repos. The **API limits** tab
-  shows each forge's rate limits. A link such as `/insights.html#pull-requests`
-  opens a tab. All charts but the rate limits grow their bars and count their
-  numbers up, unless your device asks for reduced motion.
+  take to merge, their age, CI state and busiest repos. Both tabs share one set
+  of filters, and the forge counts and dropdown choices follow the tab you're
+  on. The **API limits** tab shows each forge's rate limits. A link such as
+  `/insights.html#pull-requests` opens a tab. All charts but the rate limits grow
+  their bars and count their numbers up, unless your device asks for reduced
+  motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
   who asked for each. Filter by action, outcome, target, who asked and time;
@@ -134,6 +136,7 @@ the history of `main`.
 | Settings                                 | ![Screenshot of Settings in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/settings-light.png)                                      | ![Screenshot of Settings in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/settings-dark.png)                                      |
 | Repositories                             | ![Screenshot of Repositories in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/repositories-light.png)                              | ![Screenshot of Repositories in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/repositories-dark.png)                              |
 | Repositories on a phone                  | ![Screenshot of Repositories on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/repositories-phone-light.png)             | ![Screenshot of Repositories on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/repositories-phone-dark.png)             |
+| Account                                  | ![Screenshot of Account in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/account-light.png)                                        | ![Screenshot of Account in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/account-dark.png)                                        |
 | Login                                    | ![Screenshot of Login in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/login-light.png)                                            | ![Screenshot of Login in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/login-dark.png)                                            |
 | First-login setup                        | ![Screenshot of First-login setup in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-install-app-light.png)                    | ![Screenshot of First-login setup in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-install-app-dark.png)                    |
 | First-login setup, ready, on a phone     | ![Screenshot of First-login setup, ready, on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-ready-phone-light.png) | ![Screenshot of First-login setup, ready, on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-ready-phone-dark.png) |
@@ -320,8 +323,8 @@ binary, so the pages themselves fetch nothing from GitHub. A new page is 500
 words or fewer ([how to add one](CONTRIBUTING.md#add-a-help-page)); the longer
 pages below are being rewritten as short ones. A link in them to another site
 opens in a new tab, and says so with an icon and, for a screen reader, "(opens
-in a new tab)". The footer, the phone More sheet and (on a desktop) the header
-link to it, and so do Privacy, Settings and the board's notices: nothing in
+in a new tab)". The footer, the phone More sheet and (on a desktop) the account
+menu link to it, and so do Privacy, Settings and the board's notices: nothing in
 `web/src` links to a docs file on a code host (`web/src/help-links.test.ts`
 checks it).
 

@@ -25,6 +25,22 @@ const rows = (e: Parameters<typeof eventSections>[0], title: string) =>
   eventSections(e, fmt).find((s) => s.title === title)?.rows ?? [];
 
 describe('eventSections', () => {
+  test('switching a whole page reads as words, with the stored subject', () => {
+    const e = {
+      ...merge,
+      type: 'automation' as const,
+      subject: 'page_auto_update',
+      code: 'enabled',
+      attrs: {},
+    };
+
+    expect(rows(e, 'What')).toContainEqual({
+      label: 'Subject',
+      value: 'Keep a page up to date',
+      code: 'page_auto_update',
+    });
+  });
+
   test('a forge action has When, What, Target and Who', () => {
     expect(eventSections(merge, fmt).map((s) => s.title)).toEqual([
       'When',

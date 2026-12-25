@@ -2,9 +2,23 @@
 
 There are two settings on top of the
 [per-repository and per-pull-request switches](update-branches-automatically.md),
-one for the Pull requests page and one for the Bots page. Neither has a switch in
-the browser yet: set them with `PUT /api/v1/pull-requests/auto-update/pages` or
-the `set_page_auto_update` MCP tool, with `page` as `pullRequests` or `bots`.
+one for the Pull requests page and one for the Bots page.
+
+## Turn it on and off
+
+Press **Update all** (**Rebase all** on Bots), choose **Keep updating** (**Keep
+rebasing**) and confirm. An **Auto-update all** (**Auto-rebase all**) switch
+takes the button's place. Turn the switch off to get the button back.
+
+While it is on, each row's **Auto-update** switch shows on and is locked, and a
+line above the list says why. Rows it leaves alone keep their own switch. A
+save the server refuses is said on the page, and the switch shows what is still
+true.
+
+You can also use `PUT /api/v1/pull-requests/auto-update/pages` or the
+`set_page_auto_update` MCP tool, with `page` as `pullRequests` or `bots`.
+
+## What it covers
 
 While a page's setting is on, every pull request on that page that falls behind
 is updated, or its bot is asked to rebase it. That includes new ones, ones your

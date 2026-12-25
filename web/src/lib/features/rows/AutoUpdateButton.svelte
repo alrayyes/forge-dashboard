@@ -35,4 +35,5 @@ board draws the saved state when the write has landed. The widget is the shared
   data-focus-slot="auto-update"
   data-own-focus-slot=""
   title={offer.title}
+  aria-describedby={offer.describedBy}
 />

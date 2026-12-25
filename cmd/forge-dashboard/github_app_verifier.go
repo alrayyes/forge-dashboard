@@ -12,13 +12,21 @@ import (
 type githubAppVerifier struct {
 	inner interface {
 		Verify(ctx context.Context, appID int64, privateKeyPEM string) (github.AppIdentity, error)
+		VerifyClientID(ctx context.Context, clientID, privateKeyPEM string) (github.AppIdentity, error)
 		InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (github.InstallationGrant, error)
 	}
 }
 
 func (v githubAppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM string) (api.GitHubAppIdentity, error) {
-	got, err := v.inner.Verify(ctx, appID, privateKeyPEM)
+	return apiIdentity(v.inner.Verify(ctx, appID, privateKeyPEM))
+}
 
+// VerifyClientID asks who an App is when only its client ID is known.
+func (v githubAppVerifier) VerifyClientID(ctx context.Context, clientID, privateKeyPEM string) (api.GitHubAppIdentity, error) {
+	return apiIdentity(v.inner.VerifyClientID(ctx, clientID, privateKeyPEM))
+}
+
+func apiIdentity(got github.AppIdentity, err error) (api.GitHubAppIdentity, error) {
 	switch {
 	case errors.Is(err, github.ErrAppKeyInvalid):
 		return api.GitHubAppIdentity{}, api.ErrGitHubAppKeyInvalid

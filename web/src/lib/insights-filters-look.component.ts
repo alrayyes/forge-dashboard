@@ -31,14 +31,16 @@ const pull = (forge: string, repo: string, author: string, label: string) => ({
 async function open(width: number, scheme: 'light' | 'dark' = 'light') {
   document.documentElement.setAttribute('data-theme', scheme);
   await page.viewport(width, 900);
+  const items = [
+    pull('github', 'acme/widgets', 'alex', 'bug'),
+    pull('forgejo', 'acme/gadgets', 'sam', 'docs'),
+  ];
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [],
-    pullRequests: [
-      pull('github', 'acme/widgets', 'alex', 'bug'),
-      pull('forgejo', 'acme/gadgets', 'sam', 'docs'),
-    ],
-    issues: [],
+    pullRequests: items,
+    // The dropdowns list what the shown tab has, so both tabs have the two.
+    issues: items,
     repos: [],
     firstRefreshDone: true,
   } as never);

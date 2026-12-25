@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { auditSubject } from './audit-event-label';
+import { auditSubject, otherSubjectLabel } from './audit-event-label';
 import type { components } from './data/api-schema';
 
 type Subject = components['schemas']['ForgeCallSubject'];
@@ -133,4 +133,17 @@ test('every known label is at most three words', () => {
 
 test('refresh reads Forge refreshed', () => {
   expect(auditSubject('refresh').label).toBe('Forge refreshed');
+});
+
+describe('otherSubjectLabel', () => {
+  test('switching a whole page is said in words', () => {
+    expect(otherSubjectLabel('page_auto_update')).toBe(
+      'Keep a page up to date',
+    );
+  });
+
+  test('any other subject stays as stored', () => {
+    expect(otherSubjectLabel('/api/v1/dashboard')).toBeUndefined();
+    expect(otherSubjectLabel('constructor')).toBeUndefined();
+  });
 });

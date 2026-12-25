@@ -30,6 +30,7 @@ export type Snapshot<F, P, I> = {
   settingsHiddenIssueCount?: number;
   hiddenDraftsByKind?: Partial<Schema<'HiddenDraftsByKind'>>;
   hiddenPullRequests?: number;
+  pageAutoUpdate?: Schema<'PageAutoUpdate'>;
 };
 
 // What the page does around the writes, in the order it is called. The store
@@ -60,6 +61,8 @@ export type SnapshotPage<F, P, I, S extends Snapshot<F, P, I>> = {
     // The viewer's issue settings differ from those the rows on screen were
     // drawn under, so rows that didn't change need filtering again.
     issueSettingsChanged: boolean;
+    // A page was switched to be kept up to date, or back.
+    pageKeptChanged: boolean;
   }): void;
 };
 
@@ -81,6 +84,8 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
   // The offline self-hosted runners. Never in a snapshot: the pull request
   // pages ask for them once a row's checks are queued (#8058).
   offlineRunners = $state.raw<Schema<'OfflineRunner'>[]>([]);
+  // The pages the server keeps up to date; absent from an older server.
+  pageAutoUpdate = $state.raw<Schema<'PageAutoUpdate'>>();
   // The server's word that it restarted in the last few minutes.
   recentlyStarted = $state.raw(false);
   // What every forge failing together says about where the fault is; absent
@@ -145,6 +150,12 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     this.issueSettingsKnown = true;
     this.settingsHiddenIssues = data.settingsHiddenIssueCount ?? 0;
 
+    const before = this.pageAutoUpdate;
+    this.pageAutoUpdate = data.pageAutoUpdate;
+    const pageKeptChanged =
+      before?.pullRequests !== data.pageAutoUpdate?.pullRequests ||
+      before?.bots !== data.pageAutoUpdate?.bots;
+
     // Release and dependency pull requests have their own pages; the server
     // says which are which.
     const kind = page.kind();
@@ -181,6 +192,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
       botChanged,
       reachabilityChanged,
       issueSettingsChanged,
+      pageKeptChanged,
     });
     return true;
   }

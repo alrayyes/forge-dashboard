@@ -472,3 +472,40 @@ test('an unavailable row offer is inert and says why', () => {
     unavailable: 'Not allowed here.',
   });
 });
+
+// The page keeps every pull request up to date (#8611): the switches are
+// locked on, and the line above the rows says why, so there is no hover title.
+const kept: AutoUpdate = { enabled: true, source: 'page', unavailable: null };
+
+test('a row kept by the page is on, locked and described by the line above the rows', () => {
+  const { item, update } = setUp(pull(kept));
+  const offer = update.rowOffer(item);
+
+  expect(offer).toMatchObject({
+    on: true,
+    unavailable: 'Auto-update all set it. Turn that off to change this.',
+    describedBy: 'page-auto-update-line',
+  });
+  expect(offer?.title).toBeUndefined();
+});
+
+test('the dialog switch kept by the page is locked on, with its own note', () => {
+  const forge = server();
+  const { item, update } = setUp({
+    ...pull(kept),
+    kind: 'dependency',
+  } as PullRequestItem);
+  const option = update.option(item) as HTMLElement;
+  const box = draw(option);
+
+  expect(box.checked).toBe(true);
+  expect(box.getAttribute('aria-disabled')).toBe('true');
+  const note = option.querySelector('.auto-update-note') as HTMLElement;
+  expect(note.textContent).toBe(
+    'Auto-rebase all set it. Turn that off to change this.',
+  );
+  expect(box.getAttribute('aria-describedby')).toBe(note.id);
+  expect(option.querySelector('.auto-update-reset')).toBeNull();
+  box.click();
+  expect(forge.sent).toEqual([]);
+});

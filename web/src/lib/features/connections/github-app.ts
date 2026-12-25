@@ -2,7 +2,7 @@
 // uses, and removing the one saved in the board. The server states facts
 // (GET and DELETE /api/v1/connections/github/app) and this decides the
 // wording. Anything it does not recognise renders nothing rather than a guess.
-import type { Schema, Unchecked } from '#lib/data/api.js';
+import type { Retyped, Schema, Unchecked } from '#lib/data/api.js';
 import { hasKeyHeader } from './pem-file';
 import { wayInRefusal } from './refusal';
 
@@ -480,14 +480,17 @@ export function differentAppConfirmation(name: string): Confirmation {
 
 // Saving an app entered by hand (#5338). The form holds text; the server's
 // limits are the OpenAPI ones (GitHubAppInput).
-export type AppFields = {
-  appId: string;
-  clientId: string;
-  clientSecret: string;
-  privateKey: string;
-  // Ask the board to set the app's webhook on GitHub. Off unless ticked.
-  webhook: boolean;
-};
+export type AppFields = Retyped<
+  'GitHubAppInput',
+  {
+    appId: string;
+    clientId: string;
+    clientSecret: string;
+    privateKey: string;
+    // Ask the board to set the app's webhook on GitHub. Off unless ticked.
+    webhook: boolean;
+  }
+>;
 export type AppField = Exclude<keyof AppFields, 'webhook'>;
 const APP_FIELDS: readonly AppField[] = [
   'appId',
@@ -556,13 +559,16 @@ export function appFormProblems(
 // The request body for a form that has no problems.
 // `webhook` is sent only when ticked: left out, nothing changes on GitHub.
 export function appBody(f: AppFields) {
-  return {
+  // The generated type requires `webhook`, which has a default.
+  const body: Omit<Schema<'GitHubAppInput'>, 'webhook'> &
+    Partial<Pick<Schema<'GitHubAppInput'>, 'webhook'>> = {
     appId: Number(f.appId.trim()),
     clientId: f.clientId.trim(),
     clientSecret: f.clientSecret.trim(),
     privateKey: f.privateKey.trim(),
-    ...(f.webhook ? { webhook: true } : {}),
   };
+  if (f.webhook) body.webhook = true;
+  return body;
 }
 
 export type SaveResult =

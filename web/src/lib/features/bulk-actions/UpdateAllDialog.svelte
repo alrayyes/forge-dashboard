@@ -19,6 +19,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import type { KeepOffer } from "./bulk-actions.js";
+  import { createKeepChoice } from "./keep-choice.svelte.js";
+  import ModeChoice from "./ModeChoice.svelte";
 
   type Line = { item: Row; unticked: boolean };
 
@@ -27,6 +30,8 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   // Raw, so the rows handed back are the ones handed in.
   let lines = $state.raw<Line[]>([]);
   let confirmed: (shown: Row[], unticked: Row[]) => void = () => {};
+
+  const keep = createKeepChoice();
 
   const ticked = $derived(lines.filter((line) => !line.unticked).length);
   const noun = $derived(`pull request${ticked === 1 ? "" : "s"}`);
@@ -37,8 +42,10 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   export function open(
     rows: readonly Row[],
     onconfirm: (shown: Row[], unticked: Row[]) => void,
+    keepOffer?: KeepOffer,
   ) {
     confirmed = onconfirm;
+    keep.reset(keepOffer, rows.length === 0);
     // New lines each time, so every box is drawn anew and ticked.
     lines = rows.map((item) => ({ item, unticked: false }));
     flushSync();
@@ -63,14 +70,41 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   aria-labelledby="update-all-title"
 >
   <h2 id="update-all-title">
-    {lines.length
-      ? bulkConfirmTitle("Update", ticked)
-      : "Update pull requests?"}
+    {#if keep.keeping}
+      Keep pull requests up to date?
+    {:else}
+      {lines.length
+        ? bulkConfirmTitle("Update", ticked)
+        : "Update pull requests?"}
+    {/if}
   </h2>
-  <p id="update-all-intro">
+  {#if keep.offered}
+    <ModeChoice
+      name="update-all-mode"
+      keeping={keep.keeping}
+      keepLabel="Keep updating"
+      nothing={lines.length ? undefined : "update"}
+      onpick={keep.pick}
+    />
+  {/if}
+  {#if keep.keeping}
+    <div class="keep-text">
+      <p>
+        Keeps every pull request on this page up to date, including new ones,
+        whatever the filters show. This includes repositories where Auto-update
+        is off and pull requests you switched off yourself. Drafts,
+        release-please pull requests and ignored repositories are left alone.
+      </p>
+      <p>
+        Each merge puts the other branches behind, so this can start many CI
+        runs. Turn it off with the Auto-update all switch.
+      </p>
+    </div>
+  {/if}
+  <p id="update-all-intro" hidden={keep.keeping}>
     Brings each ticked branch up to date with its base branch.
   </p>
-  <ul class="update-all-list" id="update-all-list">
+  <ul class="update-all-list" id="update-all-list" hidden={keep.keeping}>
     {#each groups as [key, group] (key)}
       {@const { forge, repo } = group[0].item}
       <li>
@@ -101,6 +135,11 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       </li>
     {/each}
   </ul>
+  {#if keep.failed}
+    <p class="keep-failed" role="alert">
+      Couldn't turn on Auto-update all. It's still off.
+    </p>
+  {/if}
   <div class="update-all-actions">
     <button
       bind:this={cancel}
@@ -113,10 +152,12 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
     <button
       type="button"
       id="update-all-confirm"
-      disabled={ticked === 0}
-      onclick={confirm}
+      disabled={!keep.keeping && ticked === 0}
+      aria-disabled={keep.saving ? "true" : undefined}
+      onclick={() =>
+        keep.keeping ? keep.save(() => dialog.close()) : confirm()}
     >
-      {`Update ${ticked} ${noun}`}
+      {keep.keeping ? "Keep updating" : `Update ${ticked} ${noun}`}
     </button>
   </div>
   <p class="update-all-hint keyboard-only">Esc closes this.</p>

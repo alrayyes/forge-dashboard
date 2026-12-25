@@ -302,7 +302,9 @@ const EXPECTED: Record<
   // The header is one row here, not two: Releases and Bots draw 2 passing
   // without a repeated total (#3489), so the nav pills fit beside the brand.
   '820x1180': {
-    header: 82,
+    // Six pixels taller than 82: every counted button's name sits under its
+    // numbers from 761px, where it was from 1280px (#8491).
+    header: 88,
     toolbar: 0,
     // One row shorter since the page offers no Show drafts when no draft
     // exists (#3680): the mock holds none. A row taller again, since the

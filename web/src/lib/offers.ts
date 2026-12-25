@@ -65,6 +65,8 @@ export type AutoUpdateOffer = {
   title?: string;
   /** Why it cannot be used now. Inert, still focusable. */
   unavailable?: string;
+  /** The id of the line that says why, where one line covers every row. */
+  describedBy?: string;
   /** Sets it to where the press is taking it. */
   press(to: boolean): void;
 };

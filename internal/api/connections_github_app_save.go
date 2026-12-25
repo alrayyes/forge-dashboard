@@ -36,9 +36,11 @@ type GitHubAppIdentity struct {
 	Permissions map[string]string
 }
 
-// GitHubAppVerifier asks GitHub who an App is, signing as appID with the key.
+// GitHubAppVerifier asks GitHub who an App is, signing with the key as appID,
+// or as the client ID when the App ID is not known.
 type GitHubAppVerifier interface {
 	Verify(ctx context.Context, appID int64, privateKeyPEM string) (GitHubAppIdentity, error)
+	VerifyClientID(ctx context.Context, clientID, privateKeyPEM string) (GitHubAppIdentity, error)
 }
 
 // InstallationGrant is what GitHub says about one installation of the App.
@@ -58,12 +60,24 @@ type InstallationPermissionReader interface {
 
 // GitHubAppInput matches components.schemas.GitHubAppInput.
 type GitHubAppInput struct {
-	AppID        int64  `json:"appId"`
-	ClientID     string `json:"clientId"`
-	ClientSecret string `json:"clientSecret"`
-	PrivateKey   string `json:"privateKey"`
+	// AppID is nil when GitHub is to be asked for it.
+	AppID    *int64 `json:"appId"`
+	ClientID string `json:"clientId"`
+	// ClientSecret is nil when none was sent.
+	ClientSecret *string `json:"clientSecret"`
+	PrivateKey   string  `json:"privateKey"`
 	// Webhook asks the board to point the App's webhook at itself.
-	Webhook bool `json:"webhook"`
+	Webhook *bool `json:"webhook"`
+}
+
+// wantsWebhook defaults to true for a save without an App ID, where the client
+// ID and key are all the person gives, and to false with one.
+func (in GitHubAppInput) wantsWebhook() bool {
+	if in.Webhook != nil {
+		return *in.Webhook
+	}
+
+	return in.AppID == nil
 }
 
 const (
@@ -77,7 +91,7 @@ const (
 func (in GitHubAppInput) missingFields() []string {
 	var fields []string
 
-	if in.AppID < 1 {
+	if in.AppID != nil && *in.AppID < 1 {
 		fields = append(fields, "appId")
 	}
 
@@ -85,7 +99,7 @@ func (in GitHubAppInput) missingFields() []string {
 		fields = append(fields, "clientId")
 	}
 
-	if strings.TrimSpace(in.ClientSecret) == "" || len(in.ClientSecret) > 1024 {
+	if in.ClientSecret != nil && (strings.TrimSpace(*in.ClientSecret) == "" || len(*in.ClientSecret) > 1024) {
 		fields = append(fields, "clientSecret")
 	}
 
@@ -118,7 +132,7 @@ func handleGitHubAppSave(deps Deps) http.HandlerFunc {
 		}
 
 		// Before the save: another App ends the GitHub sign-in.
-		if writeWayInRefusal(ctx, w, deps, githubForge, checkAppChange(ctx, deps, in.AppID)) {
+		if writeWayInRefusal(ctx, w, deps, githubForge, checkAppChange(ctx, deps, identity.ID)) {
 			return
 		}
 
@@ -206,11 +220,13 @@ func appRefusalCode(ctx context.Context, deps Deps, appID int64) string {
 // verifyGitHubApp checks the input against GitHub and writes the refusal when
 // it doesn't hold. It reports whether the caller may go on.
 func verifyGitHubApp(ctx context.Context, w http.ResponseWriter, deps Deps, in GitHubAppInput) (GitHubAppIdentity, bool) {
-	identity, err := deps.GitHubAppVerifier.Verify(ctx, in.AppID, in.PrivateKey)
+	identity, err := askWhoTheAppIs(ctx, deps.GitHubAppVerifier, in)
 
 	switch {
 	case errors.Is(err, ErrGitHubAppKeyInvalid):
 		writeJSON(w, http.StatusBadRequest, fieldErrorBody("privateKey", "privateKey is not a private key: paste the whole .pem file"))
+	case errors.Is(err, ErrGitHubAppKeyRejected) && in.AppID == nil:
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("privateKey", "GitHub did not accept privateKey for this clientId: check both belong to the same App"))
 	case errors.Is(err, ErrGitHubAppKeyRejected):
 		writeJSON(w, http.StatusBadRequest, fieldErrorBody("privateKey", "GitHub did not accept privateKey for this appId: check that the key belongs to this App"))
 	case err != nil:
@@ -225,20 +241,44 @@ func verifyGitHubApp(ctx context.Context, w http.ResponseWriter, deps Deps, in G
 	return GitHubAppIdentity{}, false
 }
 
-// storeGitHubApp saves the checked app. The same app keeps the webhook secret
-// it has. It also says why GitHub did not take the webhook, when it did not.
-func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity GitHubAppIdentity) (WebhookFailure, error) {
-	next := settings.GitHubApp{
-		ID: in.AppID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
-		ClientSecret: in.ClientSecret, PrivateKeyPEM: in.PrivateKey,
+// askWhoTheAppIs signs as the App ID when one was sent, else as the client ID.
+// The identity it answers always carries the App ID.
+func askWhoTheAppIs(ctx context.Context, verifier GitHubAppVerifier, in GitHubAppInput) (GitHubAppIdentity, error) {
+	if in.AppID != nil {
+		identity, err := verifier.Verify(ctx, *in.AppID, in.PrivateKey)
+		identity.ID = *in.AppID
+
+		return identity, err //nolint:wrapcheck // matched by the caller
 	}
 
-	if prev, found, err := deps.SettingsStore.GitHubApp(ctx); err == nil && found && prev.ID == in.AppID {
+	identity, err := verifier.VerifyClientID(ctx, in.ClientID, in.PrivateKey)
+	if err == nil && identity.ID < 1 {
+		err = ErrGitHubAppUnreachable
+	}
+
+	return identity, err
+}
+
+// storeGitHubApp saves the checked app. The same app keeps the webhook secret
+// it has, and the client secret when none was sent. It also says why GitHub did not take the webhook, when it did not.
+func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity GitHubAppIdentity) (WebhookFailure, error) {
+	next := settings.GitHubApp{
+		ID: identity.ID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
+		PrivateKeyPEM: in.PrivateKey,
+	}
+
+	if prev, found, err := deps.SettingsStore.GitHubApp(ctx); err == nil && found && prev.ID == identity.ID {
+		next.ClientSecret = prev.ClientSecret
 		next.WebhookSecret = prev.WebhookSecret
 		next.WebhookRequested = prev.WebhookRequested
 	}
 
-	if in.Webhook {
+	if in.ClientSecret != nil {
+		next.ClientSecret = *in.ClientSecret
+	}
+
+	webhook := in.wantsWebhook()
+	if webhook {
 		next.WebhookRequested = true
 		next.WebhookSecret = ""
 	}
@@ -247,7 +287,7 @@ func storeGitHubApp(ctx context.Context, deps Deps, in GitHubAppInput, identity 
 	// GitHub pointing at the board with nothing stored. If the second save fails
 	// after GitHub took the hook, the status reads not_set and a repeat retries;
 	// the board's webhook secret is its own and is kept either way.
-	if err := deps.SettingsStore.SaveGitHubApp(ctx, next); err != nil || !in.Webhook {
+	if err := deps.SettingsStore.SaveGitHubApp(ctx, next); err != nil || !webhook {
 		return "", err //nolint:wrapcheck // the caller logs it
 	}
 
