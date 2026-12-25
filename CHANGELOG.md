@@ -1,5 +1,17 @@
 # Changelog
 
+## [24.15.0](https://github.com/alrayyes/forge-dashboard/compare/v24.14.0...v24.15.0) (2026-12-25)
+
+
+### Features
+
+* **api:** set up a new board with GitHub ([#8651](https://github.com/alrayyes/forge-dashboard/issues/8651)) ([0b0cffa](https://github.com/alrayyes/forge-dashboard/commit/0b0cffa724b6684c48337f5e36f67c563ac56301))
+
+
+### Bug Fixes
+
+* **forgejo:** stop false differences between run deliveries and reads ([#8659](https://github.com/alrayyes/forge-dashboard/issues/8659)) ([a10d970](https://github.com/alrayyes/forge-dashboard/commit/a10d970e4b355ebf08417dc4871b7614f3724da4))
+
 ## [24.14.0](https://github.com/alrayyes/forge-dashboard/compare/v24.13.0...v24.14.0) (2026-12-25)
 
 
