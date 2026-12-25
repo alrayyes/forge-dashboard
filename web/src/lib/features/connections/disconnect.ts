@@ -1,5 +1,7 @@
 // Disconnecting a forge, and what the Settings form believes of the server.
 
+import type { Unchecked } from '#lib/data/api.js';
+import type { paths } from '#lib/data/api-schema.js';
 import { wayInRefusal } from './refusal.js';
 import {
   FORGE_NAMES,
@@ -33,7 +35,7 @@ async function readSettings<S extends SavedConnection>(
       signal,
     });
     if (!res.ok) return null;
-    const body = await res.json();
+    const body = (await res.json()) as Unchecked<'SettingsResponse'> | null;
     return typeof body?.githubOAuthConnected === 'boolean' ? (body as S) : null;
   } catch {
     return null;
@@ -46,6 +48,14 @@ function without<S extends SavedConnection>(forge: Forge, before: S): S {
     : { ...before, forgejoOAuthConnected: false };
 }
 
+// What a disconnect that left the grant standing answers with.
+type Unrevoked = Partial<
+  Record<
+    keyof paths['/api/v1/connections/github']['delete']['responses'][200]['content']['application/json'],
+    unknown
+  >
+>;
+
 // Whether GitHub confirmed the revocation, or null when what came back does
 // not say that anything happened.
 async function readAnswer(
@@ -53,7 +63,7 @@ async function readAnswer(
 ): Promise<{ revokeUnconfirmed: boolean } | null> {
   if (res.status === 204) return { revokeUnconfirmed: false };
   if (res.status !== 200) return null;
-  const body = await res.json().catch(() => null);
+  const body: Unrevoked | null = await res.json().catch(() => null);
   return body?.revoked === false ? { revokeUnconfirmed: true } : null;
 }
 
@@ -67,7 +77,7 @@ function refused(res: Response | null): boolean {
 // Why the server said no, when its own words are the ones to show.
 async function refusalReason(res: Response | null): Promise<string | null> {
   if (!res || res.ok) return null;
-  const body = await res
+  const body: Unchecked<'Error'> | null = await res
     .clone()
     .json()
     .catch(() => null);

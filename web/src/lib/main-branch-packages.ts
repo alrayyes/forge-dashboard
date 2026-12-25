@@ -3,7 +3,7 @@
 // how many pills fit, is decided here. The Releases page uses the same
 // function, so a pill reads alike wherever it shows.
 
-import type { Schema } from '#lib/data/api.js';
+import type { Retyped, Schema } from '#lib/data/api.js';
 import { httpHref } from './main-branches';
 
 export type PublishedPackage = Schema<'PublishedPackage'>;
@@ -21,13 +21,18 @@ type PackagePill = {
 
 export type PackagePills = { pills: PackagePill[]; more: number };
 
-type Subject = {
-  forge: string;
-  fullName: string;
-  latestRelease?: { tag: string } | null;
-  // Releases the server infers from deployments to PyPI or Packagist (#8442).
-  registryReleases?: readonly PublishedPackage[];
-};
+type Release = NonNullable<Schema<'MainBranch'>['latestRelease']>;
+
+type Subject = Retyped<
+  'MainBranch',
+  {
+    forge: string;
+    fullName: string;
+    latestRelease?: Pick<Release, 'tag'> | null;
+    // Releases the server infers from deployments to PyPI or Packagist (#8442).
+    registryReleases?: readonly PublishedPackage[];
+  }
+>;
 
 const bare = (v: string) => v.replace(/^v/i, '');
 

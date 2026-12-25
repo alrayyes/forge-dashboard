@@ -160,6 +160,12 @@
     // The releases that name it, oldest first (#8393).
     shippedIn?: ShippedRelease[];
   };
+  // How far a kept answer can be trusted, on either kind of details.
+  type Freshness = Retyped<
+    "PullRequestDetails",
+    { current?: boolean; partial?: boolean }
+  > &
+    Retyped<"IssueDetails", { current?: boolean; partial?: boolean }>;
   type Details = Retyped<"PullRequestDetails", SharedDetails> &
     Retyped<"IssueDetails", SharedDetails> &
     Retyped<
@@ -922,8 +928,8 @@
       });
       if (!res.ok) return false;
       const data = await res.json();
-      const vouched = (data as { current?: boolean }).current === true;
-      const partial = (data as { partial?: boolean }).partial === true;
+      const vouched = (data as Freshness).current === true;
+      const partial = (data as Freshness).partial === true;
       const loaded = toDetails(current, data, mine);
       // The live read has found it to be a pull request: it decides that.
       if (loaded.kind === "pullRequest" && !isReleaseTarget(current))

@@ -4,6 +4,7 @@
 // server, which saves the app and returns here. The server states facts and
 // this decides the wording. No secret passes through the browser: the manifest
 // holds addresses and permissions only.
+import type { Retyped, Unchecked } from '#lib/data/api.js';
 import { signInSentence } from './github-app';
 import { wayInRefusal } from './refusal';
 
@@ -58,19 +59,23 @@ export function manifestPermissions(): string[] {
   ];
 }
 
-export type ManifestStart = {
-  postUrl: string;
-  manifest: Record<string, unknown>;
-  expiresAt: string;
-};
+export type ManifestStart = Retyped<
+  'GitHubAppManifestStart',
+  {
+    postUrl: string;
+    manifest: Record<string, unknown>;
+    expiresAt: string;
+  }
+>;
 
 export type StartResult =
   | { kind: 'started'; start: ManifestStart }
   | { kind: 'failed'; message: string; field?: 'owner' }
   | { kind: 'signed-out' };
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = <T extends object = Record<string, unknown>>(
+  v: unknown,
+): v is T => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const NOTHING = 'Nothing was changed on GitHub.';
 
@@ -151,7 +156,7 @@ export async function startManifest(
   }
   const answer: unknown = await res.json().catch(() => null);
   if (
-    !isObject(answer) ||
+    !isObject<Unchecked<'GitHubAppManifestStart'>>(answer) ||
     !isGitHubPost(answer.postUrl) ||
     !isObject(answer.manifest)
   ) {

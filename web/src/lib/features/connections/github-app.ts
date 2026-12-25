@@ -2,6 +2,7 @@
 // uses, and removing the one saved in the board. The server states facts
 // (GET and DELETE /api/v1/connections/github/app) and this decides the
 // wording. Anything it does not recognise renders nothing rather than a guess.
+import type { Schema, Unchecked } from '#lib/data/api.js';
 import { hasKeyHeader } from './pem-file';
 import { wayInRefusal } from './refusal';
 
@@ -69,8 +70,11 @@ export type CardView = {
 
 export type AppUrls = { homepage: string; callback: string; setup: string };
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+// The type says which names a body may be read by, checked against the
+// contract; the values stay unknown until checked.
+const isObject = <T extends object = Record<string, unknown>>(
+  v: unknown,
+): v is T => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -94,7 +98,8 @@ function missingOf(raw: unknown): MissingPermission[] {
   if (!Array.isArray(raw)) return [];
   const out: MissingPermission[] = [];
   for (const p of raw) {
-    if (!isObject(p) || p.optional !== false) continue;
+    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== false)
+      continue;
     if (typeof p.name !== 'string' || !p.name) continue;
     if (p.required !== 'read' && p.required !== 'write') continue;
     if (p.granted !== 'none' && p.granted !== 'read') continue;
@@ -109,7 +114,8 @@ function optionalNamesOf(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const out: string[] = [];
   for (const p of raw) {
-    if (!isObject(p) || p.optional !== true) continue;
+    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== true)
+      continue;
     if (typeof p.name !== 'string' || !p.name) continue;
     if (p.granted !== 'none' && p.granted !== 'read') continue;
     out.push(p.name);
@@ -127,7 +133,8 @@ function installationsOf(
   if (!Array.isArray(raw)) return [];
   const out: InstallationView[] = [];
   for (const i of raw) {
-    if (!isObject(i) || typeof i.id !== 'number') continue;
+    if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) continue;
+    if (typeof i.id !== 'number') continue;
     const read = i.missingPermissions;
     if (read !== null && !Array.isArray(read)) continue;
     const missing = read === null ? null : missingOf(read);
@@ -141,7 +148,8 @@ function installationsOf(
 }
 
 function appOf(raw: unknown): AppView | null {
-  if (!isObject(raw) || typeof raw.appId !== 'number') return null;
+  if (!isObject<Unchecked<'GitHubApp'>>(raw) || typeof raw.appId !== 'number')
+    return null;
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
@@ -285,7 +293,8 @@ export function webhookNotice(
 
 // What to draw from a GitHubAppStatus, or null when it is not one.
 export function viewOf(body: unknown): CardView | null {
-  if (!isObject(body) || typeof body.savedUnreadable !== 'boolean') return null;
+  if (!isObject<Unchecked<'GitHubAppStatus'>>(body)) return null;
+  if (typeof body.savedUnreadable !== 'boolean') return null;
   if (body.app !== null && !isObject(body.app)) return null;
   const app = body.app === null ? null : appOf(body.app);
   // An app that is there but has no ID is not one to show.
@@ -300,7 +309,8 @@ export function viewOf(body: unknown): CardView | null {
 }
 
 function urlsOf(v: unknown): AppUrls {
-  const u = isObject(v) ? v : {};
+  const u: Partial<Record<keyof Schema<'GitHubAppStatus'>['urls'], unknown>> =
+    isObject(v) ? v : {};
   return {
     homepage: text(u.homepage),
     callback: text(u.callback),
@@ -354,7 +364,7 @@ function revocationOf(revoked: unknown): Revocation {
 function changeOf(
   body: unknown,
 ): { view: CardView; signInRemoved: boolean; revoked: Revocation } | null {
-  if (!isObject(body)) return null;
+  if (!isObject<Unchecked<'GitHubAppChange'>>(body)) return null;
   const view = viewOf(body.status);
   if (!view) return null;
   return {
@@ -599,7 +609,7 @@ export async function saveGitHubApp(
       kind: 'saved',
       ...change,
       webhookFailure: webhookFailureOf(
-        isObject(body) ? body.webhookFailure : '',
+        isObject<Unchecked<'GitHubAppChange'>>(body) ? body.webhookFailure : '',
       ),
     };
   }
@@ -618,10 +628,11 @@ function saveFailure(status: number | undefined, body: unknown): SaveResult {
     };
   }
   if (status === 400) {
-    const message = isObject(body) ? text(body.error) : '';
+    const refusal: Unchecked<'Error'> = isObject(body) ? body : {};
+    const message = text(refusal.error);
     return {
       kind: 'invalid',
-      field: isObject(body) && isField(body.field) ? body.field : null,
+      field: isField(refusal.field) ? refusal.field : null,
       message:
         labelled(message) ||
         `The server did not accept these details. ${NOTHING}`,

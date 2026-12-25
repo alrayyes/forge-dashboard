@@ -3,7 +3,7 @@
 // the hidden ones with a Restore. Hiding is reversible, so there is no confirm
 // step (#841).
 import { flushSync } from 'svelte';
-import type { Loose, Schema } from '../../data/api.js';
+import type { Loose, Retyped, Schema } from '../../data/api.js';
 import { prKey } from '../../data/pull-key.js';
 import { goToSignIn } from '../../data/sign-in.js';
 import { applyHidden, type StreamSnapshot } from '../../data/subject-events.js';
@@ -283,10 +283,12 @@ export class HiddenPulls {
   // The hidden ones come from the same endpoint, asked for with includeHidden,
   // so there is no second list to keep in step.
   async #load() {
-    const data: { pullRequests?: HiddenPull[] | null } | null = await fetch(
-      '/api/v1/dashboard?includeHidden=true',
-      { headers: { Accept: 'application/json' } },
-    )
+    const data: Retyped<
+      'Dashboard',
+      { pullRequests?: HiddenPull[] | null }
+    > | null = await fetch('/api/v1/dashboard?includeHidden=true', {
+      headers: { Accept: 'application/json' },
+    })
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
     if (!data) return;

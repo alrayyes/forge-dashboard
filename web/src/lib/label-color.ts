@@ -1,3 +1,4 @@
+import type { Retyped } from './data/api.js';
 import { labelKey } from './label-name';
 
 const HEX = /^[0-9a-f]{6}$/i;
@@ -28,7 +29,9 @@ export function labelChipStyle(color: string | undefined): string | undefined {
 // takes after the other filters, so a colour can change as those filters narrow
 // the list. A copy with no usable colour takes no part in the vote.
 export function labelChipColors(
-  items: readonly { labels?: { name: string; color?: string }[] }[],
+  items: readonly {
+    labels?: Retyped<'Label', { name: string; color?: string }>[];
+  }[],
 ): Map<string, string> {
   const seen = new Map<string, string | null>();
   for (const item of items) {

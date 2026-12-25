@@ -294,9 +294,7 @@ export function dependabotBlockedReason(
 // absent or empty is no block, and a code this page doesn't know never locks.
 // Returns the server's message (possibly empty), or undefined for no block.
 export function dependabotBlockedForForge(
-  forges:
-    | readonly { forge: string; blocks?: readonly ForgeBlock[] }[]
-    | undefined,
+  forges: readonly BlockedForge[] | undefined,
   forge: string,
 ): string | undefined {
   for (const entry of forges ?? []) {
@@ -308,7 +306,14 @@ export function dependabotBlockedForForge(
   return undefined;
 }
 
-type ForgeBlock = { code: string; message?: string };
+type WireBlock = NonNullable<Schema<'ForgeHealth'>['blocks']>[number];
+type ForgeBlock = Pick<WireBlock, 'code'> & Partial<Pick<WireBlock, 'message'>>;
+
+/** A forge's entry as far as its blocks are read. */
+export type BlockedForge = Retyped<
+  'ForgeHealth',
+  { forge: string; blocks?: readonly ForgeBlock[] }
+>;
 
 // The lock for a rerun on a forge with no rerun route, or nothing. Not part of
 // forgeLockReason: only the rerun controls ask it.

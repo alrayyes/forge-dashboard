@@ -2,6 +2,7 @@
 // the page's active filters let through, in the page's sort, as the main list
 // treats its own rows. It sits beside hidden-list-rows.ts because a feature
 // may not import another feature, and the filters are one.
+import type { Retyped } from './data/api.js';
 import type { FilterableItem } from './data/filterable-item.js';
 import { sortItems } from './data/stable-rows.js';
 import { matchesFilters } from './features/filters/index.js';
@@ -12,16 +13,19 @@ type Filters = {
   view: Record<string, string>;
 };
 
-type Hidden = {
-  forge: string;
-  repo: string;
-  number: number;
-  title: string;
-  author?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  labels?: { name: string; color?: string }[];
-};
+type Hidden = Retyped<
+  'PullRequest',
+  {
+    forge: string;
+    repo: string;
+    number: number;
+    title: string;
+    author?: string;
+    createdAt?: string;
+    updatedAt?: string;
+    labels?: Retyped<'Label', { name: string; color?: string }>[];
+  }
+>;
 
 // The row a hidden pull request is filtered as: what the server holds, with
 // the fields a filter reads given an empty value when it holds none.

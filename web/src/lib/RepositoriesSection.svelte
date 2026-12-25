@@ -20,7 +20,10 @@
   import { firstRefresh } from "./first-refresh.svelte.js";
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
-  import { dependabotBlockedForForge } from "./forge-lock.js";
+  import {
+    type BlockedForge,
+    dependabotBlockedForForge,
+  } from "./forge-lock.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import { createMarkFlash } from "#lib/mark-flash.js";
@@ -92,9 +95,7 @@
 
   let repos = $state<Repo[]>([]);
   // The pull requests, for the Dependabot block their actions carry.
-  let forges = $state<
-    { forge: string; blocks?: { code: string; message?: string }[] }[]
-  >([]);
+  let forges = $state<BlockedForge[]>([]);
   let defaults = $state<Automations>({
     autoUpdateBranch: false,
     rebaseBots: false,

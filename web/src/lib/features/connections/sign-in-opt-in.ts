@@ -1,3 +1,4 @@
+import type { Unchecked } from '#lib/data/api.js';
 import type { Forge } from './state.js';
 
 // The owner's opt-in to sign in to the dashboard with a connected account.
@@ -20,7 +21,7 @@ async function readEnabled(
       credentials: 'same-origin',
     });
     if (!res.ok) return null;
-    const body = await res.json();
+    const body = (await res.json()) as Unchecked<'SettingsSummary'>;
     return body[`${forge}SignInEnabled`] === true;
   } catch {
     return null;
@@ -47,7 +48,7 @@ export async function setSignIn(
   if (res?.status === 401) return { kind: 'signed-out' };
   const reason = await res
     ?.json()
-    .then((body) => String(body.error ?? ''))
+    .then((body: Unchecked<'Error'>) => String(body.error ?? ''))
     .catch(() => '');
 
   const now = await readEnabled(forge, fetcher);

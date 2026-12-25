@@ -4,38 +4,47 @@
 // single subject. The backend only reports facts: this is where the page
 // decides what they change. Entries the event doesn't name stay the very
 // same objects, so the board's row diff finds nothing to redraw for them.
-import type { Schema } from './api.js';
+import type { Retyped, Schema } from './api.js';
 
-type Subject = {
+type ItemFields = {
   forge: string;
   repo?: string;
-  fullName?: string;
   number?: number;
-  branch?: string;
   updatedAt?: string;
-  [field: string]: unknown;
 };
+type Subject = Retyped<'PullRequest', ItemFields> &
+  Retyped<'Issue', ItemFields> &
+  Retyped<
+    'MainBranch',
+    { forge: string; fullName?: string; branch?: string }
+  > & { [field: string]: unknown };
 
 // The part of a dashboard snapshot the events touch.
-export type StreamSnapshot = {
-  generatedAt: string;
-  pullRequests?: Subject[];
-  issues?: Subject[];
-  mainBranches?: { branches?: Subject[] };
-  [fact: string]: unknown;
-};
+export type StreamSnapshot = Retyped<
+  'Dashboard',
+  {
+    generatedAt: string;
+    pullRequests?: Subject[];
+    issues?: Subject[];
+    mainBranches?: Retyped<'MainBranches', { branches?: Subject[] }>;
+  }
+> & { [fact: string]: unknown };
 
 // A `subject` event as the stream sends it. `kind` is left a string: a kind
 // this page doesn't know is ignored, not rejected.
 export type SubjectEvent = Pick<
   Schema<'SubjectEvent'>,
   'forge' | 'repo' | 'number' | 'branch' | 'removed'
-> & {
-  kind: string;
-  pullRequest?: unknown;
-  issue?: unknown;
-  mainBranch?: unknown;
-};
+> &
+  Retyped<
+    'SubjectEvent',
+    {
+      kind: string;
+      pullRequest?: unknown;
+      issue?: unknown;
+      mainBranch?: unknown;
+    }
+  >;
 
 // Every field of the dashboard that is not a subject list, by the contract's
 // own names, so a field added to it fails the type check until it is here.

@@ -444,7 +444,8 @@ export function branchPillModel(
 type PillRow = Pick<
   MainBranch,
   'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued' | 'queuedOnly'
-> & { rechecking?: unknown };
+> &
+  Retyped<'MainBranch', { rechecking?: unknown }>;
 
 // The pill a Main branches row draws from the snapshot it holds.
 export const branchRowModel = (row: PillRow): CiPillModel | null =>

@@ -1,15 +1,17 @@
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import type { Fetcher } from './milestone-issues.js';
 
 // The reads behind the Backlog, Time to close and Time to merge cards:
 // `GET /api/v1/issues/closed` and `GET /api/v1/pull-requests/closed`. Neither
 // reads a forge, so asking again is cheap (#7420, #8504).
 
-type ClosedReply<Item> = {
+type ReplyFields<Item> = {
   windowDays: number;
   filling: boolean;
   items: Item[];
 };
+type ClosedReply<Item> = Retyped<'ClosedIssues', ReplyFields<Item>> &
+  Retyped<'ClosedPullRequests', ReplyFields<Item>>;
 
 export type ClosedRead<Item> =
   | { kind: 'ready'; reply: ClosedReply<Item> }

@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import { hasTimestamp } from './first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
@@ -34,31 +34,37 @@ export function updatedText(iso: string | null, nowMs: number): string {
 }
 
 // The forges' health as far as this control reads it.
-export type CausedForges = readonly {
-  cause?: ForgeCause;
-  forge?: string;
-  reachable?: boolean;
-  starting?: boolean;
-  errorKind?: string;
-  // The outage is the first refresh after a restart still running.
+type CausedForge = Retyped<
+  'ForgeHealth',
+  {
+    cause?: ForgeCause;
+    forge?: string;
+    reachable?: boolean;
+    starting?: boolean;
+    errorKind?: string;
+    // A spent budget makes the forge read-only without making it unreachable.
+    rateLimits?: readonly RateLimitBudget[];
+    // The last complete read before the outage, when the server says.
+    staleSince?: string;
+    // What the details of an outage say (#6350), each absent when the server
+    // doesn't send it.
+    error?: string;
+    upstreamStatus?: number;
+    failure?: Schema<'ForgeFailure'>;
+    providerStatus?: Schema<'ProviderStatus'>;
+    repoCount?: number;
+    staleRepoCount?: number;
+    freshestReadAt?: string;
+    // Background refreshes wait until then, to keep a budget for the person.
+    // Forge-wide, and possibly already past.
+    refreshHeldUntil?: string;
+  }
+> & {
+  // The outage is the first refresh after a restart still running. The page's
+  // own, not a field of the contract.
   startupGap?: boolean;
-  // A spent budget makes the forge read-only without making it unreachable.
-  rateLimits?: readonly RateLimitBudget[];
-  // The last complete read before the outage, when the server says.
-  staleSince?: string;
-  // What the details of an outage say (#6350), each absent when the server
-  // doesn't send it.
-  error?: string;
-  upstreamStatus?: number;
-  failure?: Schema<'ForgeFailure'>;
-  providerStatus?: Schema<'ProviderStatus'>;
-  repoCount?: number;
-  staleRepoCount?: number;
-  freshestReadAt?: string;
-  // Background refreshes wait until then, to keep a budget for the person.
-  // Forge-wide, and possibly already past.
-  refreshHeldUntil?: string;
-}[];
+};
+export type CausedForges = readonly CausedForge[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
 // acting, then what is degraded. A rate limit is never "unreachable".

@@ -10,6 +10,7 @@ out.
 
 - [x] 1.1 Generate types from `api/openapi.yaml` in the type check, uncommitted, and make an `api/` change run the web type check; verify `scripts/test-changed-areas.sh` covers it and a renamed field fails CI
 - [x] 1.2 Replace the hand-written API types, one pull request per group of consumers; verify no hand copy of a schema is left
+      (an audit found hand-written shapes of responses left; #8626 tied them)
 
 ## 2. Data store
 
@@ -19,9 +20,9 @@ out.
 
 ## 3. Components
 
-- [ ] 3.1 Extract keyed row components, in as many pull requests as keeps each
+- [x] 3.1 Extract keyed row components, in as many pull requests as keeps each
       reviewable; verify focus stays on a row across an update and page screenshots match
-- [ ] 3.2 Extract each further area on the list; verify its tests pass unchanged and
+- [x] 3.2 Extract each further area on the list; verify its tests pass unchanged and
       page screenshots match
 - [x] 3.3 Remove `initDashboard`; verify the name no longer appears
 - [x] 3.4 Delete unused classes from the global stylesheet; verify no source names them and page screenshots match
@@ -38,4 +39,4 @@ out.
       defaults and is not saved back
 - [x] 5.2 Split `filters.ts` by job; verify its tests pass unchanged
 - [x] 5.3 Split the details dialog into header, description, comments and image viewer, one pull request each; verify its tests pass unchanged
-- [ ] 5.4 After #5069, split Settings into one component per section, one pull request per section; verify its tests pass unchanged
+- [x] 5.4 After #5069, split Settings into one component per section, one pull request per section; verify its tests pass unchanged
