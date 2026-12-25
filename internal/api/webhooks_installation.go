@@ -29,10 +29,12 @@ type installationHandler struct {
 	buildSources func(settings.Credentials) []dashboard.Source
 	// lister is nil when no GitHub account can be linked on this deployment.
 	lister userInstallationLister
+	// acceptance is what installations accepted, which a delivery may change.
+	acceptance *installationGrants
 }
 
 func newInstallationHandler(deps Deps) *installationHandler {
-	h := &installationHandler{store: deps.SettingsStore, service: deps.Service, buildSources: deps.BuildSources}
+	h := &installationHandler{store: deps.SettingsStore, service: deps.Service, buildSources: deps.BuildSources, acceptance: deps.acceptance}
 	if deps.GitHubOAuth != nil {
 		h.lister = deps.GitHubOAuth
 	}
@@ -97,6 +99,7 @@ func (h *installationHandler) apply(ctx context.Context, ev dashboard.Installati
 	if ev.ID <= 0 {
 		return nil
 	}
+	h.acceptance.forget()
 
 	known, err := h.knows(ctx, ev.ID)
 	if err != nil {

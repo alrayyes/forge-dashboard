@@ -35,7 +35,7 @@ type installationHook struct {
 	builds [][]int64
 }
 
-func newInstallationHook(t *testing.T, connected bool) *installationHook {
+func newInstallationHook(t *testing.T, connected bool, opts ...func(*api.Deps)) *installationHook {
 	t.Helper()
 
 	h := &installationHook{calls: &atomic.Int64{}}
@@ -53,6 +53,9 @@ func newInstallationHook(t *testing.T, connected bool) *installationHook {
 	srv, service, _, store, db := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 			oauth.GitHubURLs{Web: gh.server.URL, API: gh.server.URL})
+		for _, opt := range opts {
+			opt(d)
+		}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	h.conn = &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db}

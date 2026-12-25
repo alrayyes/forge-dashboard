@@ -173,7 +173,10 @@ const installationGrantWindow = time.Minute
 // installationGrants keeps what installations accepted. A nil one, as in Deps
 // built without NewMux, keeps nothing.
 type installationGrants struct {
-	now     func() time.Time
+	now func() time.Time
+	// keep is how long an answer GitHub gave is reused; zero means
+	// installationGrantWindow, which a failure always gets.
+	keep    time.Duration
 	mu      sync.Mutex
 	entries map[installationGrantKey]*installationGrant
 }
@@ -210,6 +213,18 @@ func (g *installationGrants) entry(key installationGrantKey) *installationGrant 
 	return e
 }
 
+// forget drops every kept answer, so the next read asks again.
+func (g *installationGrants) forget() {
+	if g == nil {
+		return
+	}
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	clear(g.entries)
+}
+
 // read is the kept answer, or else what ask says.
 func (g *installationGrants) read(app, installation int64, ask func() (map[string]string, bool)) (map[string]string, bool) {
 	if g == nil {
@@ -223,7 +238,11 @@ func (g *installationGrants) read(app, installation int64, ask func() (map[strin
 
 	if !g.now().Before(e.until) {
 		e.granted, e.known = ask()
-		e.until = g.now().Add(installationGrantWindow)
+		window := installationGrantWindow
+		if e.known && g.keep > 0 {
+			window = g.keep
+		}
+		e.until = g.now().Add(window)
 	}
 
 	return e.granted, e.known

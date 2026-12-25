@@ -24,3 +24,14 @@ export {
 } from './sign-in-fixture.js';
 export { signInIconPath } from './sign-in-icons.js';
 export { warnForgejoChoices } from './state.js';
+export {
+  acceptHref,
+  accountFor,
+  dialogNote,
+  dismissedNotices,
+  dismissNotice,
+  noticeKey,
+  permissionsIntro,
+  readUnaccepted,
+  type UnacceptedAccount,
+} from './unaccepted-permissions.js';
