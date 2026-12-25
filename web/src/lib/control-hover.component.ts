@@ -120,6 +120,12 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
       }
     });
 
+    // .wait-chip-action overrides the filled look .row-action starts with.
+    test("a waiting chip's button rests on the surface, not the accent", async () => {
+      await go(INERT);
+      expect(same(bg(el('#queued')), 'var(--surface)')).toBe(true);
+    });
+
     test('the bulk buttons take a 22% accent tint and --accent-text', async () => {
       await go(BULK);
       for (const b of host.querySelectorAll<HTMLElement>(

@@ -27,6 +27,7 @@
     "lint:pkg": "sort-package-json --check package.json web/package.json",
     "lint:prose": "./scripts/lint-prose.sh",
     "lint:refs": "bun scripts/check-doc-ticket-refs.ts",
+    "lint:roles": "bun scripts/check-control-roles.ts",
     "lint:specs": "bun scripts/check-spec-api-routes.ts",
     "prepare": "lefthook install",
     "storybook:screenshots": "bun scripts/storybook-screenshots.ts",

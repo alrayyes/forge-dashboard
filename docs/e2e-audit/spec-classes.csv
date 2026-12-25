@@ -58,9 +58,7 @@ closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
 comment-pill-newest.spec.ts,30.609,24,21,A,,3.8
 comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comments.test.ts,5.6
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
-conflict-not-confirmed.spec.ts,18.355,4,1,C,,13.8
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
-conflicting-bot-row.spec.ts,21.22,4,1,C,,15.9
 conflicts-filter.spec.ts,5.131,5,1,C,,4.1
 copy-failure.spec.ts,17.694,18,5,C,CopyDetails.stories.svelte (proven),12.8
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
@@ -95,7 +93,6 @@ filter-control-border.spec.ts,5.256,2,2,A,,0.0
 filter-cookie-trimmed.spec.ts,3.795,3,3,A,,0.0
 filter-dropped-pick-notice.spec.ts,1.297,2,1,A,,0.6
 filter-every-control.spec.ts,13.834,2,0,C,web/src/lib/filters-cookie-roundtrip.test.ts (proven);internal/api/filter_state_test.go (proven),13.8
-filter-forge-pills.spec.ts,1.066,2,0,C,,1.1
 filter-held-pick-note.spec.ts,6.679,7,5,A,,1.9
 filter-hide-dependency-dashboard-restore.spec.ts,3.839,2,0,C,,3.8
 filter-no-match-edge.spec.ts,,4,4,A,,0.0
@@ -108,7 +105,6 @@ filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 filter-single-option.spec.ts,5.078,5,3,A,,2.0
-filter-stale-forge-pick.spec.ts,3.061,6,0,C,,3.1
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
@@ -126,7 +122,7 @@ forge-health-budgets.spec.ts,8.901,7,4,A,ForgeHealth.stories.svelte (proven),3.8
 forge-mark-rows.spec.ts,3.901,5,2,C,,2.3
 forge-odd-ids.spec.ts,2.478,6,0,C,,2.5
 forgejo-auto-merge.spec.ts,8.091,13,2,C,,6.8
-header-widths.spec.ts,11.872,16,3,C,,9.6
+header-widths.spec.ts,11.872,15,4,C,,8.7
 help.spec.ts,62.187,15,11,A,,16.6
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
@@ -141,7 +137,7 @@ insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/insights.test.ts;
 insights.spec.ts,28.096,26,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.4
 install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
-issue-close.spec.ts,25.376,22,12,A,,11.5
+issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
@@ -192,7 +188,6 @@ main-branches-forge-mark.spec.ts,4.746,2,1,A,,2.4
 main-branches-header-400.spec.ts,7.516,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,14.944,1,1,A,,0.0
 main-branches-page.spec.ts,47.359,37,15,C,,28.2
-main-branches-refetch-on-flag.spec.ts,7.25,4,0,C,,7.2
 main-branches-server-copy.spec.ts,6.505,7,0,B,,6.5
 main-branches-stream.spec.ts,1.633,4,0,C,,1.6
 mentioned-tickets.spec.ts,25.535,20,13,A,,8.9
@@ -247,7 +242,6 @@ polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-auto-update.spec.ts,20.546,13,5,C,,12.6
-pr-details-cache.spec.ts,32.246,13,12,A,,2.5
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,42.13,38,26,A,,13.3
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
@@ -267,7 +261,6 @@ presence-hidden-tab.spec.ts,0.359,1,0,C,web/src/lib/presence.test.ts,0.4
 print-reason-once.spec.ts,11.716,3,3,A,,0.0
 profile-links.spec.ts,12.221,20,6,C,,8.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
-pull-request-action-refusals.spec.ts,26.871,11,6,A,,12.2
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
 pull-request-checks.spec.ts,29.969,38,17,C,,16.6
 pull-request-close.spec.ts,18.025,18,8,C,,10.0

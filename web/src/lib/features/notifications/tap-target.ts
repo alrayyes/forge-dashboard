@@ -1,0 +1,23 @@
+import { isKnownForge } from '../../forges';
+
+/** The dialog a tapped notification asked for, and the repository it is of. */
+export type TapTarget = {
+  open: 'alerts' | 'pipeline';
+  forge: string;
+  fullName: string;
+};
+
+/**
+ * Reads `?open=alerts|pipeline&repo=forge:owner/name`, the address a
+ * notification about a security alert or a held run opens. Anything else asks
+ * for nothing.
+ */
+export function parseTapTarget(search: string): TapTarget | null {
+  const params = new URLSearchParams(search);
+  const open = params.get('open');
+  if (open !== 'alerts' && open !== 'pipeline') return null;
+  const [forge, ...rest] = (params.get('repo') ?? '').split(':');
+  const fullName = rest.join(':');
+  if (!isKnownForge(forge) || !fullName) return null;
+  return { open, forge, fullName };
+}

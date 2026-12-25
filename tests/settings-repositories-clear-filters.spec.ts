@@ -64,7 +64,7 @@ const clearButton = (page: Page) =>
 const filterToTwo = (page: Page) =>
   page
     .getByRole('radiogroup', { name: 'Setting', exact: true })
-    .getByRole('radio', { name: 'Default', exact: true })
+    .getByRole('radio', { name: /^Default \d+$/ })
     .click();
 
 const look = (button: Locator) =>

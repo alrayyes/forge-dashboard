@@ -136,8 +136,9 @@ async function expectAccessible() {
 }
 
 const forgejo = () => page.getByRole('button', { name: 'Set up with Forgejo' });
+const github = () => page.getByRole('button', { name: 'Set up with GitHub' });
 
-test('a board with no owner offers a passkey or Forgejo', async () => {
+test('a board with no owner offers a passkey, GitHub or Forgejo', async () => {
   await render(LoginPage);
 
   await expect.element(heading()).toHaveTextContent('Set up Forge Board');
@@ -149,13 +150,14 @@ test('a board with no owner offers a passkey or Forgejo', async () => {
     )
     .toBeVisible();
   await expect.element(create()).toBeEnabled();
+  await expect.element(github()).toBeEnabled();
   await expect.element(forgejo()).toBeEnabled();
   await expect
     .element(
       page.getByText('One is enough. You can add the others later in Account.'),
     )
     .toBeVisible();
-  expect(document.querySelectorAll('.auth-card button')).toHaveLength(2);
+  expect(document.querySelectorAll('.auth-card button')).toHaveLength(3);
   expect(document.querySelectorAll('.auth-card input')).toHaveLength(0);
   expect(document.title).toBe('Set up — Forge Board');
   await expectAccessible();
@@ -214,8 +216,9 @@ test('a browser with no passkey support is told so', async () => {
   await expect
     .element(create())
     .toHaveAccessibleDescription(
-      "This browser doesn't support passkeys. Use Forgejo instead.",
+      "This browser doesn't support passkeys. Use GitHub or Forgejo instead.",
     );
+  await expect.element(github()).toBeEnabled();
   await expect.element(forgejo()).toBeEnabled();
   await expectAccessible();
 });
@@ -243,6 +246,16 @@ test('somebody else finishing first leads to sign in', async () => {
   await expect
     .element(page.getByRole('button', { name: 'Sign in with a passkey' }))
     .toHaveFocus();
+});
+
+test('choosing GitHub takes the hold', async () => {
+  await render(LoginPage);
+  await github().click();
+
+  await expect.poll(() => holds).toEqual([{ forge: 'github' }]);
+  await expect
+    .poll(() => vi.mocked(leaveSignIn).mock.calls)
+    .toEqual([['/setup']]);
 });
 
 test('choosing Forgejo takes the hold', async () => {

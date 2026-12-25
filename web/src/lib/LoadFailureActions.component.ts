@@ -29,6 +29,31 @@ function clipboard(writeText: (text: string) => Promise<void>) {
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
 }
 
+// Retry, where there is one, is the action that finishes the job; Copy never is
+// (#6851). The default look is the row button's, so it must be the outlined one.
+test.each(['light', 'dark'])(
+  'Copy is not a solid accent button, %s',
+  async (scheme) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    try {
+      const screen = await render(LoadFailureActions, {
+        retry,
+        failure: FAILURE,
+      });
+      const copy = screen
+        .getByRole('button', { name: 'Copy error details' })
+        .element();
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.backgroundColor = 'var(--accent)';
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      expect(getComputedStyle(copy).backgroundColor).not.toBe(accent);
+    } finally {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  },
+);
+
 test('a new failure on the same panel gets its own time', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-15T10:00:00.000Z'));

@@ -9,6 +9,7 @@ import type { SignInForge } from './login-oauth.js';
 
 // What a board with no owner can be set up with instead of a passkey.
 export const SETUP_FORGES: SignInForge[] = [
+  { forge: 'github', label: 'GitHub', icon: 'github' },
   { forge: 'forgejo', label: 'Forgejo', icon: 'forgejo' },
 ];
 export const SETUP_LABELS = SETUP_FORGES.map((f) => f.label).join(' or ');

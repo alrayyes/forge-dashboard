@@ -233,6 +233,12 @@
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
+  import type { AdvisoryRead } from "#lib/advisories-dialog.js";
+  import { dropFromAddress } from "#lib/features/details/index.js";
+  import {
+    parseTapTarget,
+    type TapTarget,
+  } from "#lib/features/notifications/index.js";
   import {
     advisoriesReadInFlight,
     type WarmedChecks,
@@ -716,7 +722,32 @@
     });
   });
 
-  function openPipeline(b: MainBranch, opener: HTMLElement, job?: string) {
+  // A row's security alerts. With no control behind it (a tapped
+  // notification), closing puts focus near the list.
+  function openAlerts(
+    b: MainBranch,
+    opener: HTMLElement | null,
+    warm?: Promise<AdvisoryRead>,
+  ) {
+    advisories?.open({
+      forge: b.forge,
+      fullName: b.fullName,
+      branch: b.branch,
+      advisories: b.advisories,
+      warm,
+      secrets: secretsOf(secretAlerts, b.forge, b.fullName),
+      reports: reportsOf(vulnerabilityReports, b.forge, b.fullName),
+      codeAlerts: codeAlertsOf(codeAlerts, b.forge, b.fullName),
+      opener,
+      onClose: () => (opener ? leftList(opener) : focusNearList()),
+    });
+  }
+
+  function openPipeline(
+    b: MainBranch,
+    opener: HTMLElement | null,
+    job?: string,
+  ) {
     openRow = b;
     // Any other hold goes before the dialog watches; this row's own hold hands
     // over what it read and goes once the dialog has its watch.
@@ -775,7 +806,8 @@
       job,
       opener,
       onClose: () => {
-        leftList(opener);
+        if (opener) leftList(opener);
+        else focusNearList();
         openRow = null;
         dialogNote = null;
         liveChecks = null;
@@ -1311,6 +1343,27 @@
       : null;
   }
 
+  // The dialog a tapped notification asked for (#8043), until its row is drawn.
+  // The rows can still be coming while the first refresh runs; after it, a row
+  // that isn't there has gone, and nothing pops up later.
+  let tapped = $state<TapTarget | null>(null);
+  $effect(() => {
+    const target = tapped;
+    const rows = data?.branches;
+    if (!target || !rows) return;
+    const row = rows.find(
+      (b) => b.forge === target.forge && b.fullName === target.fullName,
+    );
+    if (!row && (!rows.length || firstRefresh.done === false)) return;
+    untrack(() => {
+      tapped = null;
+      dropFromAddress("open");
+      if (!row) return;
+      if (target.open === "alerts") openAlerts(row, null);
+      else openPipeline(row, null);
+    });
+  });
+
   // Read again when the first refresh finishes, instead of showing the empty
   // list (#1729, #8619). A failed read keeps the rows on screen.
   let lastDone: boolean | undefined;
@@ -1328,6 +1381,7 @@
     filter = filterFromState(saved.branches);
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
+    tapped = parseTapTarget(window.location.search);
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {
@@ -2410,19 +2464,7 @@
                     data-testid="main-branch-secrets"
                     aria-haspopup="dialog"
                     aria-label="{pillText} (opens the security alerts)"
-                    onclick={(e) => {
-                      advisories?.open({
-                        forge: b.forge,
-                        fullName: b.fullName,
-                        branch: b.branch,
-                        advisories: b.advisories,
-                        secrets: leaked,
-                        reports: reported,
-                        codeAlerts: scanned,
-                        opener: e.currentTarget,
-                        onClose: leftList.bind(null, e.currentTarget),
-                      });
-                    }}
+                    onclick={(e) => openAlerts(b, e.currentTarget)}
                   >
                     {pillText}
                   </button>
@@ -2446,18 +2488,11 @@
                         ? `. ${adv.hint}`
                         : ''}"
                       onclick={(e) => {
-                        advisories?.open({
-                          forge: b.forge,
-                          fullName: b.fullName,
-                          branch: b.branch,
-                          advisories: b.advisories,
-                          warm: advisoriesReadInFlight(b),
-                          secrets: leaked,
-                          reports: reported,
-                          codeAlerts: scanned,
-                          opener: e.currentTarget,
-                          onClose: leftList.bind(null, e.currentTarget),
-                        });
+                        openAlerts(
+                          b,
+                          e.currentTarget,
+                          advisoriesReadInFlight(b),
+                        );
                         advisoryWarmer.opened(rowKey(b));
                       }}
                     >

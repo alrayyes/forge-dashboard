@@ -8,8 +8,7 @@ through, without the Dependency Dashboard while it's hidden.
 ## Choices that follow the others
 
 A repo whose only issue is the Dependency Dashboard isn't offered until you
-clear **Hide Dependency Dashboard**. Hiding it again clears a repo picked on
-that basis.
+clear **Hide Dependency Dashboard**, and hiding it again clears that pick.
 
 - **Created** and **Updated** list only ranges that have results, plus the one
   you picked. With neither, the dropdown isn't drawn.
@@ -23,15 +22,16 @@ See [what replaces **All**](what-a-filter-shows-with-nothing-picked.md).
 
 ## Dimmed choices
 
-The quick pills and the **Auto-merge** and **Refs** groups never change shape,
-and neither do the groups on the Branches page apart from **Forge**: every choice
-is drawn. One that matches nothing with the other filters is
-dimmed, and its tooltip and a screen reader say why. The picked one is never
-dimmed, so you can take it off.
+The quick pills and the **Auto-merge**, **Refs**, **From** and **Blocked**
+groups never change shape, and neither do the groups on the Branches page apart
+from **Forge**: every choice is drawn. One that matches nothing with the other
+filters is dimmed, and its tooltip and a screen reader say why. The picked one
+is never dimmed, so you can take it off.
 
 You can still press a dimmed choice, except a **Forge** pill, which takes focus
 and shows the reason instead. Each pill keeps a count from the same pool, so it
-moves with every filter. There's no **Forge** group when only one forge is
+moves with every filter. **All**, **Any** and **Anyone** have no count, except
+the **Any** of **Refs**. There's no **Forge** group when only one forge is
 configured.
 
 ## Filters that leave the bar
@@ -55,8 +55,9 @@ button on Bots and dims it on Releases.
 
 ## Settings, Repositories
 
-This list offers only what would change it. A choice in the **Forge**,
-**Ignored** or **Setting** group appears only if picking it gives a different,
-non-empty list, or it's the active one. The default stays beside what's offered.
+A **Forge**, **Ignored** or **Setting** choice appears only if picking it gives
+a different, non-empty list, or it's active. The default stays beside it.
+Choices but **All** count the repos they'd list. A zero one dims unless
+picked.
 The search box goes while one repo or fewer is listed. The whole bar goes when
 only one repo is tracked, unless it's ignored or a filter is set.

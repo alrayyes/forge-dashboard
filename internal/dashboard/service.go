@@ -1068,6 +1068,14 @@ func (s *Service) Republish() {
 	}
 }
 
+// RetryAutoUpdate delegates to the Aggregator, see Aggregator.RetryAutoUpdate.
+// With none running there is no failure to retry.
+func (s *Service) RetryAutoUpdate(ctx context.Context, forge Forge, repo string, number int) bool {
+	agg := s.aggregator()
+
+	return agg != nil && agg.RetryAutoUpdate(ctx, forge, repo, number)
+}
+
 // WriteSoon delegates to the Aggregator — see Aggregator.WriteSoon.
 func (s *Service) WriteSoon(ctx context.Context) {
 	if agg := s.aggregator(); agg != nil {

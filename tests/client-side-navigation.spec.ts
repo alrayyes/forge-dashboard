@@ -68,6 +68,12 @@ async function serve(page: Page) {
 
 const header = (page: Page, href: string) =>
   page.locator(`header .app-nav a[href="${href}"]`);
+// Settings is a row of the account menu, not a link in the bar (#8491).
+async function follow(page: Page, href: string) {
+  if (href !== '/settings.html') return header(page, href).click();
+  await page.locator('#account-button').click();
+  await page.locator(`.account-panel a[href="${href}"]`).click();
+}
 const documentRequests = (page: Page) => {
   const seen: string[] = [];
   page.on('request', (req) => {
@@ -235,13 +241,15 @@ test.describe('client-side navigation', () => {
       '/privacy.html',
     ];
     for (const href of links) {
-      const link =
+      if (
         href === '/changelog.html' ||
         href === '/disclaimer.html' ||
         href === '/privacy.html'
-          ? page.locator(`footer a[href="${href}"]`)
-          : header(page, href);
-      await link.click();
+      ) {
+        await page.locator(`footer a[href="${href}"]`).click();
+      } else {
+        await follow(page, href);
+      }
       await expect(page).toHaveURL(
         new RegExp(`${href === '/' ? '/$' : href.replace('.', '\\.') + '$'}`),
       );
@@ -255,10 +263,7 @@ test.describe('client-side navigation', () => {
   }) => {
     const reads = await serve(page);
     await page.goto('/settings.html');
-    await expect(header(page, '/settings.html')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(page.locator('#account-button')).toHaveClass(/current/);
     const anchors = page.locator('a[href^="#"]');
     await expect(anchors.first()).toBeVisible();
     // Let the reads the page load started finish.
@@ -276,7 +281,7 @@ test.describe('client-side navigation', () => {
     expect(reads).toEqual(before);
 
     // The link to the page already open is a navigation to the same path.
-    await header(page, '/settings.html').click();
+    await follow(page, '/settings.html');
     await page.evaluate(() => fetch('/api/version').then((r) => r.text()));
     await page.evaluate(() => fetch('/api/version').then((r) => r.text()));
     expect(reads).toEqual(before);
@@ -321,7 +326,7 @@ test.describe('client-side navigation', () => {
       await moved.goto('/pull-requests.html');
       await expect(header(moved, '/')).toBeVisible();
       for (const href of via) {
-        await header(moved, href).click();
+        await follow(moved, href);
         await expect(moved).toHaveURL(
           new RegExp(`${href.replace('.', '\\.')}$`),
         );
@@ -351,7 +356,7 @@ test.describe('client-side navigation and the session', () => {
     await expect(pulls).toContainText('1');
 
     for (const href of ['/settings.html', '/insights.html']) {
-      await header(page, href).click();
+      await follow(page, href);
       await expect(page).toHaveURL(new RegExp(`${href.replace('.', '\\.')}$`));
       await expect(pulls).toContainText('1');
       await expect(page.locator('header .nav-pending')).toHaveCount(0);
@@ -380,7 +385,7 @@ test.describe('client-side navigation and the session', () => {
     await expect.poll(() => reads.session).toBe(1);
 
     for (const href of ['/insights.html', '/settings.html', '/releases.html']) {
-      await header(page, href).click();
+      await follow(page, href);
       await expect(page).toHaveURL(new RegExp(`${href.replace('.', '\\.')}$`));
     }
     await page.evaluate(() => fetch('/api/version').then((r) => r.text()));

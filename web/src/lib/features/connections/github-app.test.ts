@@ -879,6 +879,16 @@ describe('saveGitHubApp', () => {
 });
 
 describe('savedNotice', () => {
+  test('an app held until the board has an owner is not called in effect', () => {
+    const n = savedNotice(
+      'demo-forge-board',
+      { signInRemoved: false, revoked: 'not-tried' },
+      true,
+    );
+    expect(n).toContain('Saved demo-forge-board.');
+    expect(n).not.toContain('in effect');
+  });
+
   test('says the app is in effect and what GitHub cannot check', () => {
     const n = savedNotice('demo-forge-board', {
       signInRemoved: false,

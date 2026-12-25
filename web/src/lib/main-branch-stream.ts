@@ -6,7 +6,7 @@
 // change in the gap would stay unseen.
 
 import { checkFeed, type FeedSource } from './check-feed';
-import type { Retyped } from './data/api.js';
+import type { Retyped, Schema } from './data/api.js';
 import {
   applySubjectEvent,
   type StreamSnapshot,
@@ -130,11 +130,13 @@ function holdPages(source: StreamSource, onPage: (page: MainBranches) => void) {
   );
   source.addEventListener(
     'board',
-    follow((page, data: { generatedAt: string; forges: unknown }) => ({
-      ...page,
-      generatedAt: data.generatedAt,
-      forges: data.forges as MainBranches['forges'],
-    })),
+    follow(
+      (page, data: Pick<Schema<'BoardFacts'>, 'generatedAt' | 'forges'>) => ({
+        ...page,
+        generatedAt: data.generatedAt,
+        forges: data.forges as MainBranches['forges'],
+      }),
+    ),
   );
 }
 

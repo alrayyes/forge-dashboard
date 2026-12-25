@@ -728,14 +728,17 @@ row counts a cancelled job. The **No checks** pill shows the pull requests that
 have no CI configured. A CI status saved from when the dropdown existed is
 ignored, and the next save leaves it out. The **Out of date** pill, on this page
 and on Bots, keeps the pull requests whose base branch has moved on, the same
-`outOfDate` answer the server sends, though no row draws
-a badge for it. An empty pull request is left out. The
-choice is saved like the other pills. Next to them an **Auto-merge** control has
-Any, On, and Off. On shows only pull requests that have auto-merge armed, Off
-only those without. It combines with the pill groups, so Failing with Auto-merge
-On finds armed pull requests whose checks have since failed. In the phone
-Filters sheet its choices are 44px targets at their own width, and a pressed
-choice keeps its size when high-contrast mode swaps the fill for a border.
+`outOfDate` answer the server sends, though no row draws a badge for it. An
+empty pull request is left out. The choice is saved like the other pills. Next
+to them an **Auto-merge** control has Any, On, and Off. On shows only pull
+requests that have auto-merge armed, Off only those without. On and Off each
+carry the count the other filters leave, as the pills do, and a **From** control
+does the same for **Outside contributors**; Any and Anyone carry none. The
+longer words, such as "Auto-merge on", are each button's tooltip. It combines
+with the pill groups, so Failing with Auto-merge On finds armed pull requests
+whose checks have since failed. In the phone Filters sheet its choices are 44px
+targets at their own width, and a pressed choice keeps its size when
+high-contrast mode swaps the fill for a border.
 
 A **Refs issue** control beside it has Any, **Has issue**, **Closes**, **Refs
 only** and **No issue**, each with its count. The full wording, such as
@@ -795,6 +798,20 @@ release-please pull requests, ignored repositories and Dependabot pull requests
 that only a refused command could rebase are left alone. It goes by the page a
 pull request belongs to, never by the filters. Turning it on runs the pass on the
 board as it stands. Who turned it on or off is kept in the server events.
+
+## A failed automatic update
+
+A row whose last automatic branch update failed says so on a full-width line:
+"The last automatic update failed." and the reason from
+`autoUpdate.failure.reason`, with **Retry**. It shows wherever
+`autoUpdate.enabled` is true and a `failure` is sent, whether or not the row
+draws the switch. There is no **Dismiss**: the line stands for as long as the
+server records the failure.
+
+**Retry** posts `/api/v1/pull-requests/auto-update/retry`, which ends the wait
+and tries again. It reads **Retrying…** until a new `failedAt` arrives, the
+failure goes, or a minute passes. A rebase asked of Dependabot or Renovate
+records no failure, so it has no line.
 
 ## Hiding one pull request
 

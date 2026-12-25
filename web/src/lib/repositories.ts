@@ -187,13 +187,15 @@ export function settingOffered(
   );
 }
 
-// All three are always drawn; one with no rows behind it is dimmed (#7363).
-export function settingNoMatch(
+// How many repos the list would hold with `over` picked in place of what its
+// group has: the number on a pill, and none dims it (#7363, #8673). Rows kept
+// after a toggle are left out, since a pick lets go of them.
+export function repoPickCount(
   repos: RepoRow[],
   filter: RepositoriesFilter,
-  view: SettingView,
-): boolean {
-  return filterRepos(repos, { ...filter, setting: view }).length === 0;
+  over: Partial<RepositoriesFilter>,
+): number {
+  return filterRepos(repos, { ...filter, ...over }).length;
 }
 
 // What Forge and Setting draw as pressed. Ignored starts on Active, not All,
@@ -203,7 +205,7 @@ export function repoChoiceGroups(
   filter: RepositoriesFilter,
 ): { forge: ChoiceGroup<string>; setting: ChoiceGroup<SettingView> } {
   const count = (over: Partial<RepositoriesFilter>) =>
-    filterRepos(repos, { ...filter, ...over }).length;
+    repoPickCount(repos, filter, over);
   return {
     forge: forgeChoice(filter.forge, filterRepos(repos, filter)),
     setting: choiceGroup<SettingView>(filter.setting ?? 'all', 'all', {

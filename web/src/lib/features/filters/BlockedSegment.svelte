@@ -24,17 +24,20 @@
     id="blocked-{sheet ? 'sheet' : 'bar'}"
   >
     <FilterPill data-blocked="any" pressed={true}>Any</FilterPill>
+    <!-- The page writes the numbers in. -->
     <FilterPill
+      count={0}
       data-blocked="can-start"
       pressed={false}
-      aria-label="Can start, nothing open blocks it"
+      title="Can start, nothing open blocks it"
     >
       Can start
     </FilterPill>
     <FilterPill
+      count={0}
       data-blocked="blocked"
       pressed={false}
-      aria-label="Blocked, something open blocks it"
+      title="Blocked, something open blocks it"
     >
       Blocked
     </FilterPill>

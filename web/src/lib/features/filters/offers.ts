@@ -337,7 +337,7 @@ export function offerPills(
     const pill = button.dataset.pill ?? '';
     if (!pill) continue;
     const group = groupOfPill(button, pill);
-    writePillCount(button, counts[group], pill);
+    writeCount(button, pillCount(counts[group], pill));
     const holder = holderOfPills(button);
     const entry: Drawn = (holder && groups.get(holder)) || {
       group,
@@ -386,13 +386,9 @@ function groupOfPill(button: HTMLElement, pill: string): PillGroup {
     'forge') as PillGroup;
 }
 
-function writePillCount(
-  button: HTMLElement,
-  pool: FilterableItem[],
-  pill: string,
-): void {
+function writeCount(button: HTMLElement, n: number): void {
   const count = button.querySelector?.('.filter-pill-count');
-  if (count) count.textContent = String(pillCount(pool, pill));
+  if (count) count.textContent = String(n);
 }
 
 // A forge pill matches the items on that forge, any other pill its own rule.
@@ -425,7 +421,8 @@ export function pickGroup(
 // A segmented control is always drawn, and so are its choices: one that no
 // item in the pool backs is dimmed unless it is the pick (#6171, #7363). `attr`
 // names the data attribute on its buttons; `counts` says how many pool items
-// back each choice.
+// back each choice. A choice with a count pill is told its number, and Any the
+// whole pool where it has one.
 function offerSegment(
   groups: Iterable<HTMLElement>,
   attr: string,
@@ -441,6 +438,7 @@ function offerSegment(
       );
       if (!button) continue;
       drawn.push([value, button]);
+      writeCount(button, value === 'any' ? total : counts[value]);
       if (value !== 'any')
         setOffered(button, picked === value || counts[value] > 0);
     }
@@ -591,16 +589,7 @@ export function offerRefs(
     refs: count('refs'),
     no: count('no'),
   };
-  const drawn = [...groups];
-  offerSegment(drawn, 'ref', counts, pool.length, picked);
-  for (const group of drawn) {
-    for (const [value, n] of Object.entries({ any: pool.length, ...counts })) {
-      const shown = group
-        .querySelector<HTMLElement>(`[data-ref="${value}"]`)
-        ?.querySelector?.('.filter-pill-count');
-      if (shown) shown.textContent = String(n);
-    }
-  }
+  offerSegment(groups, 'ref', counts, pool.length, picked);
 }
 
 // The Blocked segment's Can start and Blocked, on the Issues page (#8047).
