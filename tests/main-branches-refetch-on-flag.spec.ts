@@ -93,6 +93,17 @@ async function serve(page: Page, server: Server) {
   });
 }
 
+// Loads the page and waits until it has both answers from before the first
+// refresh: its empty list and the false flag. The skeleton alone says neither,
+// as the show delay draws it before any answer.
+async function loadWhileRefreshing(page: Page, server: Server) {
+  const flag = page.waitForResponse('**/api/v1/dashboard');
+  await page.goto('/');
+  await flag;
+  await expect.poll(() => server.branchRequests).toBe(1);
+  await expect(page.locator('.list-region[aria-busy="true"]')).toBeVisible();
+}
+
 const rows = (page: Page) => page.locator('[data-testid="main-branch-row"]');
 const empty = (page: Page) => page.locator('[data-testid="no-repos"]');
 
@@ -114,8 +125,7 @@ test.describe('Branches refetches when the first refresh finishes (#1729)', () =
       branchRequests: 0,
     };
     await serve(page, server);
-    await page.goto('/');
-    await expect(page.locator('.list-region[aria-busy="true"]')).toBeVisible();
+    await loadWhileRefreshing(page, server);
     await expect(empty(page)).toHaveCount(0);
 
     server.branches = ['acme/one', 'acme/two'];
@@ -156,9 +166,7 @@ test.describe('Branches refetches when the first refresh finishes (#1729)', () =
       branchRequests: 0,
     };
     await serve(page, server);
-    await page.goto('/');
-    await expect(page.locator('.list-region[aria-busy="true"]')).toBeVisible();
-    await expect.poll(() => server.branchRequests).toBe(1);
+    await loadWhileRefreshing(page, server);
     server.branches = ['acme/one'];
     server.done = true;
     await expect(rows(page)).toHaveCount(1);
