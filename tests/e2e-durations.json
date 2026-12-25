@@ -317,7 +317,6 @@
   "route-teardown.spec.ts": 0.223,
   "row-action-left-edge.spec.ts": 3.839,
   "row-auto-update-switch.spec.ts": 22.302,
-  "row-claim-state-pills.spec.ts": 11.195,
   "row-failure-lines.spec.ts": 6.004,
   "row-feedback-persistence.spec.ts": 1.993,
   "row-layout-fractional-width.spec.ts": 3.378,

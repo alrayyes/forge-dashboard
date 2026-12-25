@@ -102,8 +102,8 @@ The pages:
   linking to Settings.
 - **Login**. Passkey sign-in.
 - **First-login setup**. Opens once, after the first passkey. For GitHub or
-  Forgejo: authorize, install, then see the repositories. Shown waiting on the
-  GitHub install.
+  Forgejo: link your account, install, then see the repositories.
+  Shown waiting on the GitHub install.
 - **First-login setup, ready**. The same page once GitHub shows its repositories
   and Continue opens, at 390px.
 

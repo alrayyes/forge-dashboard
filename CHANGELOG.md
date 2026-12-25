@@ -1,5 +1,19 @@
 # Changelog
 
+## [24.8.0](https://github.com/alrayyes/forge-dashboard/compare/v24.7.0...v24.8.0) (2026-12-25)
+
+
+### Features
+
+* **web:** say linking instead of authorizing on the setup page ([#8614](https://github.com/alrayyes/forge-dashboard/issues/8614)) ([460ff3c](https://github.com/alrayyes/forge-dashboard/commit/460ff3c7b308285bdaee2155f40e7b2204f32e1c))
+
+## [24.7.0](https://github.com/alrayyes/forge-dashboard/compare/v24.6.0...v24.7.0) (2026-12-25)
+
+
+### Features
+
+* **web:** add the Account page ([#8570](https://github.com/alrayyes/forge-dashboard/issues/8570)) ([0fb8985](https://github.com/alrayyes/forge-dashboard/commit/0fb89856b14983835b476a30ba86ef3a260945ba))
+
 ## [24.6.0](https://github.com/alrayyes/forge-dashboard/compare/v24.5.1...v24.6.0) (2026-12-25)
 
 
