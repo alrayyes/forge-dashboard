@@ -17,7 +17,7 @@ import RepositoriesSection from './RepositoriesSection.svelte';
 // in the card the Settings page gives it proves the same things.
 
 const LOCK_TEXT =
-  'Dependabot ignores commands from a GitHub App. Connect your GitHub account in Settings to send them as you.';
+  'Dependabot ignores commands from a GitHub App. Connect your GitHub account on the Account page to send them as you.';
 
 const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   forge: 'github',

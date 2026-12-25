@@ -500,14 +500,24 @@ for (const scheme of SCHEMES) {
 
 // --- The Connections card -------------------------------------------------
 
-// Dependabot commands go out as the signed-in account, and the card says so in
-// one line (#8125).
+// The card names the linked account. Its note about Dependabot commands is on
+// the Account page (#8451).
 for (const width of [320, 390, 1280]) {
   for (const scheme of SCHEMES) {
-    test(`the Connections card names the signed-in account at ${width}px, ${scheme}`, async () => {
-      await open({ width, scheme, group: 'connections' });
+    test(`the Connections card names the linked account at ${width}px, ${scheme}`, async () => {
+      await open({
+        width,
+        scheme,
+        group: 'connections',
+        answers: {
+          '/api/v1/settings': {
+            githubOAuthConnected: true,
+            githubLogin: 'octo-demo',
+          },
+        },
+      });
       expect(document.getElementById('connections')?.textContent).toMatch(
-        /signed-in\s+GitHub account/,
+        /Linked GitHub account:\s+octo-demo/,
       );
       expect(await violations(document.body, WCAG)).toEqual([]);
     });

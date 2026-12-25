@@ -93,7 +93,7 @@ export function pageDescription(view: PageView): string {
 export function appConnectionCopy(forge: string) {
   const n = name(forge);
   return {
-    dependabotNeedsAccount: `Dependabot ignores commands from a ${n} App. Connect your ${n} account in Settings to send them as you.`,
+    dependabotNeedsAccount: `Dependabot ignores commands from a ${n} App. Connect your ${n} account on the Account page to send them as you.`,
   };
 }
 

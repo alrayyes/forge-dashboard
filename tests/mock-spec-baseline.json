@@ -12496,9 +12496,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
-  "tests/settings-connect.spec.ts": [
-    "GET /api/v1/settings 401 schema /error required"
-  ],
   "tests/settings-repositories-clear-filters.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",

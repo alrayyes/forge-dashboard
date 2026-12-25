@@ -450,7 +450,7 @@ test.describe('settings, repositories', () => {
     });
     await expect(toggle).toBeDisabled();
     await expect(toggle).toHaveAccessibleDescription(
-      /Connect your GitHub account in Settings/,
+      /Connect your GitHub account on the Account page/,
     );
     await expectNoAxeViolations(page);
   });

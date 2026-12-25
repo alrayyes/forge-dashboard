@@ -6,75 +6,12 @@ import { installationName, type SetupInstallation } from '#lib/setup.js';
 
 type Settings = Schema<'SettingsResponse'>;
 
-export type ConnectionStatus = { connected: boolean; text: string };
-
-const NOT_CONNECTED: ConnectionStatus = {
-  connected: false,
-  text: 'Not connected.',
-};
-
-// The forge refused the saved sign-in (revoked, expired or access removed).
-// The link is still on file and the card still offers Sign in again.
-const rejected = (who: string) =>
-  `${who} rejected the saved sign-in, so the board cannot read with it. Use Sign in again.`;
-
-export function githubStatus(
-  settings: Pick<
-    Settings,
-    | 'githubOAuthConnected'
-    | 'githubOAuthNeedsSignIn'
-    | 'githubLogin'
-    | 'githubAppInstalled'
-  >,
-  setupAccount: string,
-): ConnectionStatus {
-  if (settings.githubOAuthConnected) {
-    // githubLogin is empty when GitHub could not be asked just now.
-    const account = settings.githubLogin || setupAccount;
-    const text = account ? `Connected as ${account}` : 'Connected';
-    return {
-      connected: true,
-      text: settings.githubOAuthNeedsSignIn
-        ? `${text}. ${rejected('GitHub')}`
-        : text,
-    };
-  }
-  return settings.githubAppInstalled
-    ? {
-        connected: false,
-        text: 'Not signed in. Using a saved GitHub App installation.',
-      }
-    : NOT_CONNECTED;
-}
-
-function hostOf(address: string): string {
+export function hostOf(address: string): string {
   try {
     return new URL(address).host;
   } catch {
     return address;
   }
-}
-
-export function forgejoStatus(
-  settings: Pick<
-    Settings,
-    | 'forgejoOAuthConnected'
-    | 'forgejoOAuthNeedsSignIn'
-    | 'forgejoLogin'
-    | 'forgejoUrl'
-  >,
-): ConnectionStatus {
-  if (!settings.forgejoOAuthConnected) return NOT_CONNECTED;
-  const as = settings.forgejoLogin ? ` as ${settings.forgejoLogin}` : '';
-  const on = settings.forgejoUrl ? ` on ${hostOf(settings.forgejoUrl)}` : '';
-  const text = `Connected${as}${on}`;
-  const host = settings.forgejoUrl ? hostOf(settings.forgejoUrl) : 'Forgejo';
-  return {
-    connected: true,
-    text: settings.forgejoOAuthNeedsSignIn
-      ? `${text}. ${rejected(host)}`
-      : text,
-  };
 }
 
 export type Forge = 'github' | 'forgejo';

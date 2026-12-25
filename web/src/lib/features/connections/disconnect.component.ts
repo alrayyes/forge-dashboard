@@ -5,10 +5,12 @@ import {
   type MockRoute,
   mockFetch,
 } from '../../../../.storybook/mock-fetch.js';
+import LinkedAccounts from '../../LinkedAccounts.svelte';
+import ConnectionDisconnect from './ConnectionDisconnect.svelte';
 import { ForgejoConnection, GitHubConnection } from './index.js';
 
-// Disconnecting from a Connections card: the confirmation, what the person is
-// told afterwards, and what the page is handed. What the answers mean is
+// Disconnecting a linked account: the confirmation, what the person is told
+// afterwards, and what the page is handed. What the answers mean is
 // disconnect.test.ts.
 
 const nothing = {
@@ -68,9 +70,6 @@ afterEach(() => {
 function answer(del: Omit<MockRoute, 'match'>, after: object = nothing) {
   const sent: string[] = [];
   restore = mockFetch([
-    // The GitHub App card above the sign-in reads its own status; it is not
-    // a disconnect, so it must not count as one.
-    { match: /\/api\/v1\/connections\/github\/app$/, hang: true },
     {
       match: /\/api\/v1\/connections\//,
       status: 204,
@@ -82,16 +81,13 @@ function answer(del: Omit<MockRoute, 'match'>, after: object = nothing) {
   return sent;
 }
 
-// The card as the page holds it: what comes back replaces its settings.
+// The control as the page holds it: what comes back replaces its settings.
 async function card(forge: Forge, settings: object = signedIn, over = {}) {
-  const component = (
-    forge === 'GitHub' ? GitHubConnection : ForgejoConnection
-  ) as typeof GitHubConnection;
   const seen: { kind: string; revokeUnconfirmed?: boolean }[] = [];
   const busy: boolean[] = [];
   const props = {
+    forge: forge === 'GitHub' ? ('github' as const) : ('forgejo' as const),
     settings: settings as typeof signedIn,
-    facts,
     onbusy: (value: boolean) => busy.push(value),
     ondisconnected: async (result: {
       kind: string;
@@ -107,14 +103,38 @@ async function card(forge: Forge, settings: object = signedIn, over = {}) {
     },
     ...over,
   };
-  const screen = await render(component, props);
-  return { screen, seen, busy };
+  const screen = await render(ConnectionDisconnect, props);
+  return { screen, seen, busy, props };
 }
 
-const button = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
+// The Account page's list, which says what a disconnect leaves behind.
+async function accounts(settings: object = signedIn) {
+  const props = {
+    settings: settings as never,
+    onsettings: async (next: unknown) => {
+      await screen.rerender({ ...props, settings: next as never });
+    },
+  };
+  const screen = await render(LinkedAccounts, props);
+  return screen;
+}
+
+// A Settings card.
+async function connection(forge: Forge, settings: object, over = {}) {
+  const component = (
+    forge === 'GitHub' ? GitHubConnection : ForgejoConnection
+  ) as typeof GitHubConnection;
+  return render(component, {
+    settings: settings as typeof signedIn,
+    facts,
+    ...over,
+  });
+}
+
+const button = (screen: Screen, name: string) =>
   screen.getByRole('button', { name, exact: true });
 
-type Screen = Awaited<ReturnType<typeof card>>['screen'];
+type Screen = Pick<Awaited<ReturnType<typeof render>>, 'getByRole'>;
 
 // Opens the confirmation and gets past the double-click guard.
 async function arm(screen: Screen, forge: Forge) {
@@ -131,7 +151,6 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     forge === 'GitHub'
       ? { githubOAuthConnected: true }
       : { forgejoOAuthConnected: true };
-  const beside = `Sign in again to ${forge}`;
 
   test(`${forge}: Disconnect is there only when something is saved`, async () => {
     const { screen } = await card(forge, nothing);
@@ -144,7 +163,6 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await expect
       .element(button(saved.screen, `Disconnect from ${forge}`))
       .toHaveTextContent('Disconnect');
-    await expect.element(button(saved.screen, beside)).toBeVisible();
   });
 
   test(`${forge}: confirming is described, focused, and can be cancelled`, async () => {
@@ -156,10 +174,6 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await expect.element(confirm).toHaveFocus();
     await expect.element(confirm).toHaveTextContent('Confirm disconnect');
     await expect.element(confirm).toHaveAccessibleDescription(/This unlinks /);
-    await expect
-      .element(button(screen, `Sign in again to ${forge}`))
-      .toBeVisible();
-
     await button(screen, `Cancel disconnect from ${forge}`).click();
     await expect
       .element(button(screen, `Disconnect from ${forge}`))
@@ -201,26 +215,22 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await expect
       .element(button(screen, `Cancel disconnect from ${forge}`))
       .toBeDisabled();
-    expect(
-      button(screen, `Sign in again to ${forge}`).element().closest('[inert]'),
-    ).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect.element(working).toBeVisible();
     expect(busy).toEqual([true]);
   });
 
-  test(`${forge}: disconnected, with focus on what the card now says`, async () => {
+  test(`${forge}: disconnected, and the page is handed what is left`, async () => {
     const sent = answer({});
     const { screen, seen, busy } = await card(forge);
     await (await arm(screen, forge)).click();
 
-    await expect.element(screen.getByText('Not connected.')).toHaveFocus();
+    await expect
+      .element(button(screen, `Disconnect from ${forge}`))
+      .not.toBeInTheDocument();
     expect(sent).toEqual(['DELETE']);
     expect(seen).toMatchObject([{ kind: 'removed', revokeUnconfirmed: false }]);
     expect(busy).toEqual([true, false]);
-    await expect
-      .element(screen.getByText(/did not confirm/))
-      .not.toBeInTheDocument();
   });
 
   test(`${forge}: a failure is announced, and Disconnect is offered again`, async () => {
@@ -243,14 +253,12 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
     await button(screen, `Disconnect from ${forge}`).click();
 
     const boxes = [
-      `Sign in again to ${forge}`,
       `Confirm disconnect from ${forge}`,
       `Cancel disconnect from ${forge}`,
     ].map((name) => button(screen, name).element().getBoundingClientRect());
     for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
     expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1);
     expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
-    expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
     await page.viewport(1280, 800);
   });
 
@@ -262,28 +270,9 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       .toBeDisabled();
   });
 
-  // Leaving for the forge would lose what the other write has to say.
-  test(`${forge}: while the page is writing, no sign-in can start`, async () => {
-    for (const [settings, name] of [
-      [signedIn, `Sign in again to ${forge}`],
-      [nothing, `Connect ${forge}`],
-    ] as const) {
-      const { screen } = await card(forge, settings, { blocked: true });
-      await expect.element(button(screen, name)).toBeDisabled();
-      await screen.unmount();
-    }
-  });
-
   test(`${forge}: a confirmation left open cannot be confirmed while the page is writing`, async () => {
     const sent = answer({});
-    const props = {
-      settings: signedIn,
-      facts,
-    };
-    const component = (
-      forge === 'GitHub' ? GitHubConnection : ForgejoConnection
-    ) as typeof GitHubConnection;
-    const screen = await render(component, props);
+    const { screen, props } = await card(forge);
     await button(screen, `Disconnect from ${forge}`).click();
 
     await screen.rerender({ ...props, blocked: true });
@@ -331,11 +320,7 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
 
   test(`${forge}: a failure is dropped once nothing is saved`, async () => {
     answer({ status: 500 }, signedIn);
-    const props = { settings: signedIn, facts };
-    const component = (
-      forge === 'GitHub' ? GitHubConnection : ForgejoConnection
-    ) as typeof GitHubConnection;
-    const screen = await render(component, props);
+    const { screen, props } = await card(forge);
     await (await arm(screen, forge)).click();
     await expect.element(screen.getByRole('alert')).toBeVisible();
 
@@ -358,7 +343,7 @@ const warning =
 
 test('GitHub: an unconfirmed revocation is said where it was already listening', async () => {
   answer({ status: 200, body: { revoked: false } });
-  const { screen, seen } = await card('GitHub');
+  const screen = await accounts();
   const region = screen.getByRole('status').first();
   await expect.element(region).toHaveTextContent('');
   const before = region.element();
@@ -372,26 +357,19 @@ test('GitHub: an unconfirmed revocation is said where it was already listening',
       /Revoke the app yourself under GitHub's Settings, Applications, Authorized GitHub Apps\./,
     );
   expect(region.element()).toBe(before);
-  expect(seen).toMatchObject([{ revokeUnconfirmed: true }]);
-
-  // Starting to connect again leaves it behind.
-  restore();
-  answer({ hang: true });
-  restore = mockFetch([{ match: /\/api\/v1\/connections\//, hang: true }]);
-  await button(screen, 'Connect GitHub').click();
-  await expect.element(screen.getByText(warning)).not.toBeInTheDocument();
 });
 
-// The page found a disconnect had happened after all.
-test('GitHub: the page can say the revocation is unconfirmed', async () => {
-  const screen = await render(GitHubConnection, {
-    settings: nothing,
-    facts,
-    unconfirmed: true,
+for (const forge of ['GitHub', 'Forgejo'] as const) {
+  test(`${forge}: disconnected, with focus on the account it was`, async () => {
+    answer({});
+    const screen = await accounts();
+    await (await arm(screen, forge)).click();
+
+    await expect
+      .poll(() => document.activeElement?.getAttribute('data-forge'))
+      .toBe(forge.toLowerCase());
   });
-
-  await expect.element(screen.getByText(warning)).toBeVisible();
-});
+}
 
 // Enter in a field is not stopped by the inert button beside it.
 test('Forgejo: Enter in a sign-in field starts nothing while the page is writing', async () => {
@@ -403,7 +381,7 @@ test('Forgejo: Enter in a sign-in field starts nothing while the page is writing
       onCall: () => sent.push('sign-in'),
     },
   ]);
-  const { screen } = await card(
+  const screen = await connection(
     'Forgejo',
     { ...nothing, forgejoUrl: 'https://git.example.com' },
     { blocked: true },
@@ -428,25 +406,8 @@ const keptFacts = {
   },
 };
 
-test('Forgejo: disconnecting leaves the form ready to connect again', async () => {
-  answer({}, kept);
+test('Forgejo: a disconnect leaves the form ready to connect again', async () => {
   const sent: unknown[] = [];
-  const { screen } = await card('Forgejo', signedIn, {
-    facts: { ...keptFacts, forgejo: { ...keptFacts.forgejo, linked: true } },
-  });
-  await (await arm(screen, 'Forgejo')).click();
-
-  await expect
-    .element(screen.getByLabelText('Instance address'))
-    .toHaveValue('https://git.example.com');
-  await expect
-    .element(screen.getByLabelText('Client ID'))
-    .toHaveValue('demo-client');
-  await expect
-    .element(button(screen, 'Disconnect from Forgejo'))
-    .not.toBeInTheDocument();
-
-  restore();
   restore = mockFetch([
     {
       match: /\/api\/v1\/connections\//,
@@ -454,6 +415,14 @@ test('Forgejo: disconnecting leaves the form ready to connect again', async () =
       onCall: (body) => sent.push(JSON.parse(String(body))),
     },
   ]);
+  const screen = await connection('Forgejo', kept, { facts: keptFacts });
+
+  await expect
+    .element(screen.getByLabelText('Instance address'))
+    .toHaveValue('https://git.example.com');
+  await expect
+    .element(screen.getByLabelText('Client ID'))
+    .toHaveValue('demo-client');
   await button(screen, 'Connect Forgejo').click();
 
   await expect
@@ -465,7 +434,7 @@ test('Forgejo: disconnecting leaves the form ready to connect again', async () =
 
 test('Forgejo: the kept Client ID can be replaced, and only that is unsaved', async () => {
   const pending: boolean[] = [];
-  const { screen } = await card('Forgejo', kept, {
+  const screen = await connection('Forgejo', kept, {
     facts: keptFacts,
     onpending: (value: boolean) => pending.push(value),
   });
@@ -480,7 +449,7 @@ test('Forgejo: the kept Client ID can be replaced, and only that is unsaved', as
 });
 
 test('GitHub: with no login known "Connected" is said once', async () => {
-  const { screen } = await card(
+  const screen = await connection(
     'GitHub',
     { ...signedIn, githubLogin: '' },
     { facts: { ...facts, github: { ...facts.github, account: '' } } },
@@ -511,12 +480,10 @@ test('GitHub: an installation alone offers no Disconnect', async () => {
 });
 
 test('GitHub: the confirmation follows the sign-in opt-in as it is changed', async () => {
-  restore = mockFetch([
-    { match: /\/api\/v1\/connections\/github\/app$/, hang: true },
-    { match: /sign-in/, status: 204 },
-  ]);
-  const { screen } = await card('GitHub', {
+  restore = mockFetch([{ match: /sign-in/, status: 204 }]);
+  const screen = await accounts({
     ...signedIn,
+    forgejoOAuthConnected: false,
     githubSignInEnabled: false,
   });
   const lost = screen.getByText(/you can't sign in with GitHub/);

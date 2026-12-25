@@ -99,7 +99,7 @@ describe('appConnectionCopy', () => {
   test('keeps the GitHub wording for GitHub', () => {
     expect(appConnectionCopy('github')).toEqual({
       dependabotNeedsAccount:
-        'Dependabot ignores commands from a GitHub App. Connect your GitHub account in Settings to send them as you.',
+        'Dependabot ignores commands from a GitHub App. Connect your GitHub account on the Account page to send them as you.',
     });
   });
 
@@ -109,7 +109,7 @@ describe('appConnectionCopy', () => {
     ]);
     const copy = appConnectionCopy('gitea');
     expect(copy.dependabotNeedsAccount).toContain(
-      'Connect your Gitea account in Settings',
+      'Connect your Gitea account on the Account page',
     );
     expect(JSON.stringify(copy)).not.toContain('GitHub');
   });

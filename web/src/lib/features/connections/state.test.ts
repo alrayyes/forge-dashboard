@@ -2,9 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   disconnectConfirmation,
   forgejoIdentity,
-  forgejoStatus,
   githubInstall,
-  githubStatus,
   hasSaved,
   signInWarnings,
   warnForgejoChoices,
@@ -98,100 +96,6 @@ const gh = {
   githubLogin: '',
   githubAppInstalled: false,
 };
-
-const fj = {
-  forgejoOAuthConnected: false,
-  forgejoLogin: '',
-  forgejoUrl: '',
-};
-
-describe('githubStatus', () => {
-  test.each([
-    ['nothing saved', gh, 'Not connected.'],
-    [
-      'an installation',
-      { ...gh, githubAppInstalled: true },
-      'Not signed in. Using a saved GitHub App installation.',
-    ],
-  ])('not signed in, %s', (_, settings, text) => {
-    expect(githubStatus(settings, '')).toEqual({ connected: false, text });
-  });
-
-  test('signed in names the account', () => {
-    const signedIn = {
-      ...gh,
-      githubOAuthConnected: true,
-      githubLogin: 'octo-demo',
-    };
-    expect(githubStatus(signedIn, '')).toEqual({
-      connected: true,
-      text: 'Connected as octo-demo',
-    });
-  });
-
-  test('signed in falls back to the setup account, then to no name', () => {
-    const signedIn = { ...gh, githubOAuthConnected: true };
-    expect(githubStatus(signedIn, 'octo-demo').text).toBe(
-      'Connected as octo-demo',
-    );
-    expect(githubStatus(signedIn, '').text).toBe('Connected');
-  });
-
-  test('a link GitHub rejected says to sign in again, and stays connected', () => {
-    const stale = {
-      ...gh,
-      githubOAuthConnected: true,
-      githubOAuthNeedsSignIn: true,
-      githubLogin: 'octo-demo',
-    };
-    expect(githubStatus(stale, '')).toEqual({
-      connected: true,
-      text: 'Connected as octo-demo. GitHub rejected the saved sign-in, so the board cannot read with it. Use Sign in again.',
-    });
-  });
-
-  test('an unset or false flag adds nothing', () => {
-    const ok = {
-      ...gh,
-      githubOAuthConnected: true,
-      githubOAuthNeedsSignIn: false,
-    };
-    expect(githubStatus(ok, '').text).toBe('Connected');
-  });
-});
-
-describe('forgejoStatus', () => {
-  test('not connected', () => {
-    expect(forgejoStatus(fj)).toEqual({
-      connected: false,
-      text: 'Not connected.',
-    });
-  });
-
-  test('signed in names the account and the instance host', () => {
-    expect(
-      forgejoStatus({
-        ...fj,
-        forgejoOAuthConnected: true,
-        forgejoLogin: 'octo-demo',
-        forgejoUrl: 'https://git.example.com',
-      }),
-    ).toEqual({
-      connected: true,
-      text: 'Connected as octo-demo on git.example.com',
-    });
-  });
-
-  test('signed in with an address that does not parse shows it as saved', () => {
-    expect(
-      forgejoStatus({
-        ...fj,
-        forgejoOAuthConnected: true,
-        forgejoUrl: 'git.example.com',
-      }).text,
-    ).toBe('Connected on git.example.com');
-  });
-});
 
 describe('githubInstall', () => {
   const app = {

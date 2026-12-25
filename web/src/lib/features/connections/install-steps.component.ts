@@ -41,7 +41,7 @@ const card = (over = {}, factsOver = {}, props = {}) =>
 
 type Screen = Awaited<ReturnType<typeof card>>;
 const steps = (screen: Screen) =>
-  screen.getByRole('list', { name: 'Setup, step 3 of 3' });
+  screen.getByRole('list', { name: 'Setup, step 2 of 2' });
 
 async function expectNoAxeViolations(node: Element) {
   const result = await axe.run(node, {
@@ -55,21 +55,20 @@ test('not installed: install is the next step, under a warning, as the solid but
 
   await expect.element(steps(screen)).toHaveAttribute('role', 'list');
   const items = steps(screen).getByRole('listitem');
-  await expect.poll(() => items.elements().length).toBe(3);
+  await expect.poll(() => items.elements().length).toBe(2);
   await expect
     .element(items.nth(0))
     .toMatchTextContent(/Set up the app\s+\(done\)/);
+  await expect.element(items.nth(1)).toHaveAttribute('aria-current', 'step');
   await expect
     .element(items.nth(1))
-    .toMatchTextContent(/Sign in with GitHub\s+\(done\)/);
-  await expect.element(items.nth(2)).toHaveAttribute('aria-current', 'step');
-  await expect
-    .element(items.nth(2))
     .toMatchTextContent(/Install the app\s+Next/);
   await expect
-    .element(screen.getByRole('note'))
+    .element(
+      screen.getByRole('group', { name: 'The board has nothing to read yet' }),
+    )
     .toMatchTextContent(
-      /The app is not installed yet\.\s+Until it is, the board reads with your account\./,
+      /Install the app on the account or organisation whose repositories you want on the board\./,
     );
   await expect
     .element(screen.getByRole('link', { name: /Install on an organization/ }))
@@ -91,13 +90,15 @@ test('waiting for an owner: the step says so, with no warning and no install lin
   const screen = await card({}, {}, { installRequested: true });
 
   await expect
-    .element(steps(screen).getByRole('listitem').nth(2))
+    .element(steps(screen).getByRole('listitem').nth(1))
     .toMatchTextContent(/Install the app\s+Waiting for an owner/);
   await expect
     .element(screen.getByRole('button', { name: 'Check again' }))
     .toBeVisible();
-  await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
-  await expect.element(screen.getByRole('link')).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('group')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('link', { name: /Install/ }))
+    .not.toBeInTheDocument();
   await expectNoAxeViolations(screen.container);
 });
 
@@ -122,57 +123,8 @@ for (const [name, over, factsOver, props] of noList) {
   test(`no step list: ${name}`, async () => {
     const screen = await card(over, factsOver, props);
 
-    await expect.element(screen.getByText(/connected/i).first()).toBeVisible();
     await expect
-      .element(screen.getByRole('list', { name: /Setup, step/ }))
-      .not.toBeInTheDocument();
-  });
-}
-
-const signedOut = { githubOAuthConnected: false, githubLogin: '' };
-
-test('not connected: sign in is the next step, with Connect GitHub as the solid button', async () => {
-  const screen = await card(signedOut);
-
-  const list = screen.getByRole('list', { name: 'Setup, step 2 of 3' });
-  const items = list.getByRole('listitem');
-  await expect.poll(() => items.elements().length).toBe(3);
-  await expect
-    .element(items.nth(0))
-    .toMatchTextContent(/Set up the app\s+\(done\)/);
-  await expect.element(items.nth(1)).toHaveAttribute('aria-current', 'step');
-  await expect
-    .element(items.nth(1))
-    .toMatchTextContent(/Sign in with GitHub\s+Next/);
-  await expect
-    .element(items.nth(2))
-    .toMatchTextContent(/Install the app\s+\(not done yet\)/);
-  await expect.element(items.nth(2)).not.toHaveAttribute('aria-current');
-  await expect
-    .element(
-      screen.getByText(
-        'Sign in with GitHub, then install the app on your account or organisation so the board can read your repositories.',
-      ),
-    )
-    .toBeVisible();
-  await expect
-    .element(screen.getByRole('button', { name: 'Connect GitHub' }))
-    .toBeVisible();
-  await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
-  await expectNoAxeViolations(screen.container);
-});
-
-const noListSignedOut = [
-  ['sign-in not set up', { githubOAuthConfigured: false }],
-  ['a saved installation', { githubAppInstalled: true }],
-] as const;
-
-for (const [name, over] of noListSignedOut) {
-  test(`not connected, no step list: ${name}`, async () => {
-    const screen = await card({ ...signedOut, ...over });
-
-    await expect
-      .element(screen.getByText(/not (connected|signed in)/i))
+      .element(screen.getByText(/Linked GitHub account/))
       .toBeVisible();
     await expect
       .element(screen.getByRole('list', { name: /Setup, step/ }))
