@@ -69,14 +69,16 @@ export function pillCause(
 // more rather than less (drafts) cannot have emptied the list.
 export function causesFromChips(
   chips: FilterChip[],
-  allPill: (group: PillGroup) => HTMLElement | null,
+  selectedPill: (group: PillGroup) => HTMLElement | null,
 ): EmptyCause[] {
   const causes: EmptyCause[] = [];
   for (const chip of chips) {
     if (chip.narrows === false) continue;
     if (chip.pill) {
       const { group, pick } = chip.pill;
-      causes.push(pillCause(group, pick, chip.clear, () => allPill(group)));
+      causes.push(
+        pillCause(group, pick, chip.clear, () => selectedPill(group)),
+      );
     } else
       causes.push({
         label: chip.label,

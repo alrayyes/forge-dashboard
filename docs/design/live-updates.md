@@ -1102,10 +1102,10 @@ Dashboard** is unchecked. Hiding it again clears a repo picked on that basis.
 The Created and Updated ranges and the forge buttons on Insights follow the
 same rule: a range or a button appears only when something in the results is in
 it. A picked date range stays listed, and a picked forge that nothing matches
-any more is cleared. On Insights the Forge filter as a whole goes once the repo
-filter (and the title) leave repos on one forge, and a forge picked at that
-moment is cleared. The quick pills, the Auto-merge and the Refs controls are
-the exception, and are described below. On the pull request page the repo,
+any more is cleared. On Insights, once the repo filter (and the title) leave one
+forge, its pill is drawn in place of All and a forge picked at that moment is
+cleared. The quick pills, the Auto-merge and the Refs controls are the
+exception, and are described below. On the pull request page the repo,
 author and label choices and the age choices also follow the board's own
 filters (the quick pills, Auto-merge and the closing-issue choice; on the issue
 page, the closing-pull-request choice), so an author with nothing in the list
@@ -1126,15 +1126,28 @@ it would give a different, non-empty list, or it is the active one, and a group
 with nothing to offer is not drawn, label and all. So Auto-update is missing
 while every repo the other filters leave has it the same way. The default
 (**All**, or **Hide** for Ignored) stays beside whatever is offered, so a pick
-can be undone. Forge needs two forges or a picked one. The search box goes
-while at most one repo is listed, counting a row kept after a toggle, and it
-holds no text. The whole bar goes when only one repo is tracked, unless that
-repo is ignored or a filter is set. Toggling a row can add or remove a group or
-a bulk button above the list. The page scrolls to make up for it, so the
-control you pressed stays where it was. At the top of the page, or where the
-page is too short to scroll that far, blank space is added above or below the
-list instead, until you change a filter or the toggle is undone. If the control
-you are on goes, focus moves to another one.
+can be undone, unless a shared value takes its place (below). Forge needs two
+forges or a picked one. The search box goes while at most one repo is listed,
+counting a row kept after a toggle, and it holds no text. The whole bar goes
+when only one repo is tracked, unless that repo is ignored or a filter is set.
+Toggling a row can add or remove a group or a bulk button above the list. The
+page scrolls to make up for it, so the control you pressed stays where it was.
+At the top of the page, or where the page is too short to scroll that far,
+blank space is added above or below the list instead, until you change a filter
+or the toggle is undone. If the control you are on goes, focus moves to another
+one.
+
+## The value every result shares
+
+With nothing picked, a filter whose resting choice is All, Any or Anyone shows
+the value every listed item has in that choice's place: a pill group hides the
+resting pill and marks the shared one, and a dropdown names it in its trigger.
+Exactly one value has to hold every item. Where choices overlap, as the age
+ranges or "has a leak" do, two that both hold everything leave All. Nothing is
+written to the saved filters, the address or the counts, so the resting choice
+returns as soon as the results differ. A group with no resting choice, such as
+Ignored on Settings, is left alone. On a board with two forges narrowed to one,
+the Forge group is drawn to say which.
 
 ## The Label filter
 

@@ -506,6 +506,7 @@ function fakeChoice(dataset: Record<string, string> = {}) {
       delete attrs[name];
     },
     getAttribute: (name: string) => attrs[name] ?? null,
+    closest: () => null,
   };
 }
 type FakeChoice = ReturnType<typeof fakeChoice>;
@@ -606,10 +607,12 @@ describe('offerPills draws every pill', () => {
 
   test("counts an All pill from the pool of the group it's in", () => {
     const count = { textContent: '' };
+    const holder = { hidden: false, dataset: {}, getAttribute: () => 'ci' };
     const all = {
-      dataset: { pill: 'all' },
+      ...fakeChoice({ pill: 'all' }),
       hidden: false,
-      closest: () => ({ hidden: false, getAttribute: () => 'ci' }),
+      closest: (selector: string) =>
+        selector === '[data-group]' ? holder : null,
       querySelector: () => count,
     };
     offerPills(
@@ -907,6 +910,7 @@ function fakeSegment(attr: string, names: string[]) {
   );
   const group = {
     hidden: true,
+    dataset: {} as Record<string, string>,
     querySelector: (selector: string) => {
       const value = new RegExp(`\\[data-${attr}="([\\w-]+)"\\]`).exec(
         selector,
@@ -1075,6 +1079,8 @@ describe('the Closes and Refs only choices', () => {
               title: '',
               setAttribute() {},
               removeAttribute() {},
+              getAttribute: () => null,
+              closest: () => null,
               querySelector: () => count,
             },
           ];
@@ -1082,6 +1088,7 @@ describe('the Closes and Refs only choices', () => {
       );
       const group = {
         hidden: true,
+        dataset: {},
         querySelector: (selector: string) =>
           buttons.get(/"(.*)"/.exec(selector)?.[1] ?? '') ?? null,
       } as unknown as HTMLElement;

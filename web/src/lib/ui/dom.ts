@@ -65,10 +65,17 @@ export function focusFirstDrawn(preferred: (Element | null | undefined)[]) {
     el instanceof HTMLElement && el.getClientRects().length > 0;
   [
     ...preferred,
-    ...document.querySelectorAll(
-      // Main branches names its own fallback (BRANCH_ROW_CANDIDATES), and
-      // its bar holds the page heading's controls too.
-      '.filter-bar:not(.mb-bar) :is(button, select, input):not(:disabled)',
+    ...[
+      ...document.querySelectorAll(
+        // Main branches names its own fallback (BRANCH_ROW_CANDIDATES), and
+        // its bar holds the page heading's controls too.
+        '.filter-bar:not(.mb-bar) :is(button, select, input):not(:disabled)',
+      ),
+      // A pill group is entered on All or, with All hidden, on the value shown
+      // in its place (#8585), never on one of its other pills.
+    ].filter(
+      (el) =>
+        !el.matches('.quick-pill[aria-checked="false"]:not([data-pill="all"])'),
     ),
     ...document.querySelectorAll(
       ':is(#pr-rows, #issue-rows) .row button.title',

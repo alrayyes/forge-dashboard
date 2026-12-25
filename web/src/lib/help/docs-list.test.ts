@@ -118,8 +118,8 @@ describe('the old issues address', () => {
 });
 
 describe('the old live updates address', () => {
-  test('moves to the eleven live update pages', () => {
-    expect(replacementsFor('live-updates')).toHaveLength(11);
+  test('moves to the twelve live update pages', () => {
+    expect(replacementsFor('live-updates')).toHaveLength(12);
   });
 
   test('opens the list of its replacements, not a page', () => {

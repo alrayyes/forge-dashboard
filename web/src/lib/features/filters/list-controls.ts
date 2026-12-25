@@ -94,7 +94,11 @@ export function drawListControls(
     if (select)
       showOnly(
         select,
-        select.options.length > 1 && dateFilterOffered(rows, select.value),
+        select.options.length > 1 &&
+          dateFilterOffered(
+            rows,
+            select.hasAttribute('data-shared') ? '' : select.value,
+          ),
       );
   }
 }

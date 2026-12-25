@@ -13,12 +13,14 @@ that basis.
 
 - **Created** and **Updated** list only ranges that have results, plus the one
   you picked. With neither, the dropdown isn't drawn.
-- On Insights, the **Forge** filter goes once the repo filter (and the title)
-  leave repos on one forge.
+- On Insights, **Forge** shows the one forge left once the repo filter (and the
+  title) leave repos on one forge.
 - On Pull requests, the repo, author, label and age choices also follow the
   quick pills, **Auto-merge** and the closing-issue choice. On Issues, they
   follow the closing-pull-request choice. An author with nothing on screen
   isn't offered.
+
+See [what replaces **All**](what-a-filter-shows-with-nothing-picked.md).
 
 ## Dimmed choices
 
@@ -55,8 +57,7 @@ button on Bots and dims it on Releases.
 ## Settings, Repositories
 
 This list offers only what would change it. A choice in the **Forge**,
-**Ignored** or **Setting** group appears only if picking
-it gives a different, non-empty list, or it's the active one. The default
-stays beside what's offered. The search box goes while one repo or fewer is
-listed. The whole bar goes when only one repo is tracked, unless it's ignored
-or a filter is set.
+**Ignored** or **Setting** group appears only if picking it gives a different,
+non-empty list, or it's the active one. The default stays beside what's offered.
+The search box goes while one repo or fewer is listed. The whole bar goes when
+only one repo is tracked, unless it's ignored or a filter is set.

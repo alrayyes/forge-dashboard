@@ -59,6 +59,7 @@
     repoKey,
     NO_FILTER,
     type RepoSortKey,
+    repoChoiceGroups,
     repoCountText,
     repoScope,
     ownFlag,
@@ -192,6 +193,7 @@
   );
   const pollingCount = $derived(pollingOnlyCount(repos));
   const offeredForges = $derived(forgeChoices(repos, filter));
+  const groups = $derived(repoChoiceGroups(repos, filter));
   const offeredIgnored = $derived(ignoredChoices(repos, filter));
   const offerSetting = $derived(settingOffered(repos, filter));
   const offerSearch = $derived(searchShown(repos, filter, kept));
@@ -837,17 +839,18 @@
           <div class="forge-scroll">
             <FilterGroup label="Forge" id="repositories-forge">
               <FilterPill
-                pressed={filter.forge === ""}
+                pressed={groups.forge.pressed("")}
+                hidden={groups.forge.shared !== undefined}
                 onclick={() => pickForge("")}
               >
                 All
               </FilterPill>
               {#each offeredForges as forge (forge)}
                 <FilterPill
-                  pressed={filter.forge === forge}
+                  pressed={groups.forge.pressed(forge)}
                   data-forge={forge}
                   {forge}
-                  onclick={() => pickForge(forge)}
+                  onclick={() => groups.forge.press(forge, pickForge)}
                 >
                   {forgeLabelOf(forge)}
                 </FilterPill>
@@ -874,12 +877,13 @@
           <div class="forge-scroll">
             <FilterGroup label="Setting" id="repositories-setting-filter">
               {#each SETTING_VIEWS as { view, label } (view)}
-                {@const picked = (filter.setting ?? "all") === view}
+                {@const picked = groups.setting.pressed(view)}
                 <FilterPill
+                  hidden={view === "all" && groups.setting.shared !== undefined}
                   pressed={picked}
                   noMatch={!picked && settingNoMatch(repos, filter, view)}
                   data-view={view}
-                  onclick={() => pickSetting(view)}
+                  onclick={() => groups.setting.press(view, pickSetting)}
                 >
                   {label}
                 </FilterPill>

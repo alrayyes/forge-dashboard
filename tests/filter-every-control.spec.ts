@@ -154,22 +154,23 @@ const PULLS = [
 // request rows: after the repo the author pool holds sam and tess, and after
 // sam the label pool holds docs and bug, so no pick filter is hidden (#3517)
 // when the combined round reaches it.
-const INFRA = new Set([1, 2, 3]);
+const INFRA = new Set([1, 2, 3, 4]);
 const ISSUES = Array.from({ length: 32 }, (_, i) => ({
   forge: INFRA.has(i) ? 'forgejo' : 'github',
   repo: INFRA.has(i) ? 'acme/infra' : 'acme/app',
   number: i + 1,
   title: `Issue ${i + 1}`,
   url: `https://example.com/issues/${i + 1}`,
-  author: i === 1 || i === 3 ? 'sam' : i === 2 ? 'tess' : 'ryan',
+  author: [1, 3, 4].includes(i) ? 'sam' : i === 2 ? 'tess' : 'ryan',
   labels: [
-    i === 1 || i === 2
+    [1, 2, 4].includes(i)
       ? { name: 'docs', color: '0366d6' }
       : { name: 'bug', color: 'd73a4a' },
   ],
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
-  // Row 1 survives the combined narrowing, so the Blocked choice is offered.
+  // Rows 1 and 4 survive the combined narrowing and only row 1 is blocked, so
+  // Blocked is a choice to press, not the value every row shares (#8585).
   ...(i === 1
     ? { blockedBy: { open: 1, blockers: [{ repo: 'acme/infra', number: 99 }] } }
     : {}),

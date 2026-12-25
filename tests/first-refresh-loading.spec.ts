@@ -257,7 +257,8 @@ test.describe('first refresh loading state (#1672)', () => {
     );
     await page.goto('/');
 
-    const pill = page.locator('.mb-bar .filter-pill').first();
+    // All gives way to the value every row shares (#8585).
+    const pill = page.locator('.mb-bar .filter-pill:not([hidden])').first();
     await expect(pill).toBeVisible();
     // Well past the 200ms show delay, with the dashboard read still open.
     await page.waitForTimeout(600);

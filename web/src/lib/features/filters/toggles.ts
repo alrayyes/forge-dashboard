@@ -2,6 +2,7 @@
 // segmented filters (#1455).
 import { isPicked, setPicked } from '#lib/pill-radio.js';
 import { isLocked, showChoiceReason } from './choice-reason.js';
+import { shownPick } from './offers.js';
 import type { PillGroup } from './pill-groups.js';
 
 export type TogglesPage = {
@@ -15,28 +16,38 @@ export type TogglesPage = {
   render: () => void;
 };
 
+// Whether `value` is only shown, standing in for All with nothing picked.
+const isShared = (
+  holder: HTMLElement | null,
+  value: string | undefined,
+  picked: string,
+  all: string,
+): boolean => picked === all && value === holder?.dataset.shared;
+
 export function createToggles(page: TogglesPage) {
   // Read each time: a forge a read adds draws a pill after mount (#3978).
   function syncQuickPills() {
     // The issues page has no pull-request-only pills, and they don't
     // filter issues, so they are not what's in effect there (#827).
     const picks = page.pillPicks();
-    for (const b of document.querySelectorAll<HTMLButtonElement>('.quick-pill'))
-      setPicked(
-        b,
-        b.dataset.pill ===
-          picks[
-            b.closest<HTMLElement>('[data-group]')?.dataset.group as PillGroup
-          ],
-      );
+    for (const b of document.querySelectorAll<HTMLButtonElement>(
+      '.quick-pill',
+    )) {
+      const holder = b.closest<HTMLElement>('[data-group]');
+      const pick = picks[holder?.dataset.group as PillGroup];
+      setPicked(b, b.dataset.pill === shownPick(holder, pick, 'all'));
+    }
   }
 
   function pressPill(b: HTMLButtonElement) {
     // A choice that matches nothing and can't be picked says why instead
     // (#7341).
     if (isLocked(b)) return showChoiceReason(b);
-    const group = b.closest<HTMLElement>('[data-group]')?.dataset
-      .group as PillGroup;
+    const holder = b.closest<HTMLElement>('[data-group]');
+    const group = holder?.dataset.group as PillGroup;
+    // The value shown in place of All is no pick: pressing it saves nothing.
+    if (isShared(holder, b.dataset.pill, page.pillPicks()[group], 'all'))
+      return;
     // The behind chip is a switch: pressing it again clears it (#4624).
     const off = b.dataset.pill === 'behind-base' && isPicked(b);
     page.setPill(group, off ? 'all' : (b.dataset.pill ?? 'all'));
@@ -62,12 +73,17 @@ export function createToggles(page: TogglesPage) {
         `.${groupClass} [data-${attr}]`,
       ),
     );
+    const holderOf = (b: HTMLElement) =>
+      b.closest<HTMLElement>(`.${groupClass}`);
     function sync() {
       const picked = get() || 'any';
-      for (const b of buttons) setPicked(b, b.dataset[attr] === picked);
+      for (const b of buttons)
+        setPicked(b, b.dataset[attr] === shownPick(holderOf(b), picked, 'any'));
     }
     for (const b of buttons) {
       b.addEventListener('click', () => {
+        const picked = get() || 'any';
+        if (isShared(holderOf(b), b.dataset[attr], picked, 'any')) return;
         set(b.dataset[attr] ?? 'any');
         reset();
         page.updateOptions();

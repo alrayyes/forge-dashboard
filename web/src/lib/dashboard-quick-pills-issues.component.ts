@@ -147,10 +147,13 @@ test('the pull-request-only pill is not drawn, and the held pick filters nothing
 
 test('a forge with no issue is disabled, the others are not', async () => {
   // The one issue is on GitHub, so Forgejo matches nothing.
-  await expect.element(pill('forge', 'all')).toBeVisible();
-  await expect.element(pill('forge', 'all')).toBeEnabled();
+  // GitHub is the one forge left, so it stands where All was (#8585).
+  await expect.element(pill('forge', 'all')).not.toBeVisible();
   await expect.element(pill('forge', 'github')).toBeVisible();
   await expect.element(pill('forge', 'github')).toBeEnabled();
+  await expect
+    .element(pill('forge', 'github'))
+    .toHaveAttribute('aria-checked', 'true');
   await expect.element(pill('forge', 'forgejo')).toBeVisible();
   await expect.element(pill('forge', 'forgejo')).toBeDisabled();
 });
