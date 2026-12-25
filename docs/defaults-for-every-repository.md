@@ -45,7 +45,7 @@ it is on: [Keep a whole page up to date](keep-a-page-up-to-date.md).
 A repository with its own choice says so under its name, for example
 **Own setting: auto-update on**. **Use the default** there drops the choice.
 Once any repository has one, the **Setting** filter shows **All**, **Default**
-or **Own** repositories.
+or **Own** repositories, with a count on **Default** and **Own**.
 
 Moving to another Forgejo instance forgets the choices made for its
 repositories. The defaults stay and apply to the new ones.

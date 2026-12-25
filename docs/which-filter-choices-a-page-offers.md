@@ -8,8 +8,7 @@ through, without the Dependency Dashboard while it's hidden.
 ## Choices that follow the others
 
 A repo whose only issue is the Dependency Dashboard isn't offered until you
-clear **Hide Dependency Dashboard**. Hiding it again clears a repo picked on
-that basis.
+clear **Hide Dependency Dashboard**, and hiding it again clears that pick.
 
 - **Created** and **Updated** list only ranges that have results, plus the one
   you picked. With neither, the dropdown isn't drawn.
@@ -56,8 +55,9 @@ button on Bots and dims it on Releases.
 
 ## Settings, Repositories
 
-This list offers only what would change it. A choice in the **Forge**,
-**Ignored** or **Setting** group appears only if picking it gives a different,
-non-empty list, or it's the active one. The default stays beside what's offered.
+A **Forge**, **Ignored** or **Setting** choice appears only if picking it gives
+a different, non-empty list, or it's active. The default stays beside it.
+Choices but **All** count the repos they'd list. A zero one dims unless
+picked.
 The search box goes while one repo or fewer is listed. The whole bar goes when
 only one repo is tracked, unless it's ignored or a filter is set.
