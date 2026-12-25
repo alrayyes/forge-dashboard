@@ -115,9 +115,10 @@ test.describe('pull request merge button', () => {
   });
 
   // A Merge that can't be clicked yet for a reason a person can act on stays
-  // on the row, locked, with its reason; a plain wait on CI is one line of text. Which states lock it, and the words for each, are the server's and
+  // on the row, locked, with its reason; a plain wait on CI is one line of text. Which
+  // states lock it, and the words for each, are the server's and
   // are pinned in Go (TestAllowedActions_BlockedMergeReasonPerState); how a
-  // locked Merge renders is pull-request-merge-states.spec.ts.
+  // locked Merge renders is web/src/lib/dashboard-merge-states.component.ts.
   test('the Merge button unlocks once CI resolves, without a page reload', async ({
     page,
   }) => {
