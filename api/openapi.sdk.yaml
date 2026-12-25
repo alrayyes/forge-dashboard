@@ -619,7 +619,9 @@ paths:
         started in that hold, and no other: the account becomes the owner, the
         app kept aside is saved and applied, sign-in by GitHub is turned on,
         a session starts and the hold ends. On an error the board still has no
-        owner and the hold stays.
+        owner and the hold stays. If the app kept aside was asked to have a
+        webhook, it is set then; when that fails the browser goes to
+        `/setup?webhook=not_set`.
 
         The same address finishes a sign-in to the dashboard begun with
         `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -889,9 +891,10 @@ paths:
         A signed-in browser session only: a personal API token is refused
         with 403. The exception is the browser holding setup for `github`,
         which needs no session. It can enter an app only while the board has
-        none, saved or entered in this hold, else 409. The app is checked the
-        same way, then kept aside until the sign-in makes its account the
-        owner.
+        none it can use, saved or entered in this hold, else 409. A saved app
+        that can't be read does not count. The app is checked the same way,
+        then kept aside until the sign-in makes its account the owner, or the
+        hold ends. A webhook asked for is set once the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -1014,7 +1017,8 @@ paths:
         with 403. The exception is the browser holding setup for `github`,
         which needs no session. Its `state` belongs to the hold instead, its
         attempt goes back to `setup`, and it is refused with 409 while the
-        board has an app, saved or created in this hold.
+        board has an app it can use, saved or created in this hold. The
+        manifest's webhook address is a placeholder until the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:

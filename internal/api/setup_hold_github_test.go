@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -28,6 +29,8 @@ type storeRuntime struct {
 	mu   sync.Mutex
 	cur  api.GitHubAppInUse
 	fail error
+	// unreadable is a saved App that couldn't be opened when last read.
+	unreadable bool
 }
 
 func (r *storeRuntime) Current() api.GitHubAppInUse {
@@ -44,6 +47,13 @@ func (r *storeRuntime) Apply(ctx context.Context) (api.GitHubAppApplied, error) 
 	app, found, err := r.store.GitHubApp(ctx)
 	if err != nil || !found {
 		return api.GitHubAppApplied{}, fmt.Errorf("read the saved app: %w", err)
+	}
+	// As the real runtime does: what an unreadable App granted goes.
+	if r.unreadable {
+		if err := r.store.ForgetGitHubAppGrants(ctx, app.ID); err != nil {
+			return api.GitHubAppApplied{}, fmt.Errorf("forget the old grants: %w", err)
+		}
+		r.unreadable = false
 	}
 	r.github.Reconfigure(app.ClientID, app.ClientSecret)
 
@@ -120,6 +130,163 @@ func (g *githubHoldBoard) startManifest(t *testing.T, hold *http.Cookie) string 
 	require.NoError(t, json.Unmarshal([]byte(body), &got))
 
 	return stateOf(t, got.PostURL)
+}
+
+// saveBodyWithHook is saveBody asking for a webhook.
+var saveBodyWithHook = strings.TrimSuffix(saveBody, "}") + `,"webhook":true}`
+
+// enterOrCreate gives the hold an App that asked for a webhook.
+var enterOrCreate = map[string]func(*testing.T, *githubHoldBoard, *http.Cookie){
+	"entered": func(t *testing.T, g *githubHoldBoard, hold *http.Cookie) {
+		t.Helper()
+
+		resp, body := g.send(t, http.MethodPut, "/api/v1/connections/github/app", saveBodyWithHook, hold)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	},
+	"created": func(t *testing.T, g *githubHoldBoard, hold *http.Cookie) {
+		t.Helper()
+
+		resp, body := g.send(t, http.MethodPost, manifestURL, `{"webhook":true}`, hold)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		var got startedManifest
+		require.NoError(t, json.Unmarshal([]byte(body), &got))
+		require.Equal(t, http.StatusSeeOther, g.created(t, stateOf(t, got.PostURL), hold).StatusCode)
+	},
+}
+
+func (g *githubHoldBoard) webhookRows(t *testing.T) int {
+	t.Helper()
+
+	var n int
+	require.NoError(t, g.db.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM settings WHERE webhook_token != '' OR webhook_secret != ''`).Scan(&n))
+
+	return n
+}
+
+func TestSetupHoldGitHub_NoWebhookUntilTheBoardIsClaimed(t *testing.T) {
+	t.Parallel()
+	for name, give := range enterOrCreate {
+		for end, stop := range map[string]func(*testing.T, *githubHoldBoard, *http.Cookie){
+			"released": func(t *testing.T, g *githubHoldBoard, hold *http.Cookie) { t.Helper(); g.release(t, hold) },
+			"lapsed":   func(t *testing.T, g *githubHoldBoard, _ *http.Cookie) { t.Helper(); g.lapse(t) },
+		} {
+			t.Run(name+" then "+end, func(t *testing.T) {
+				t.Parallel()
+				g := newGitHubHoldBoard(t)
+				hold := g.take(t)
+
+				give(t, g, hold)
+				stop(t, g, hold)
+
+				assert.Empty(t, g.creator.hookCalls())
+				assert.Zero(t, g.webhookRows(t))
+			})
+		}
+	}
+}
+
+func TestSetupHoldGitHub_TheWebhookIsSetOnceTheBoardIsClaimed(t *testing.T) {
+	t.Parallel()
+	for name, give := range enterOrCreate {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newGitHubHoldBoard(t)
+			hold := g.take(t)
+			give(t, g, hold)
+
+			resp := g.finish(t, goodCode(g.signIn(t, hold)), hold)
+
+			assert.Equal(t, "/setup", resp.Header.Get("Location"))
+			require.Len(t, g.creator.hookCalls(), 1)
+			app, found := g.savedApp(t)
+			require.True(t, found)
+			assert.NotEmpty(t, app.WebhookSecret)
+		})
+	}
+}
+
+func TestSetupHoldGitHub_AWebhookGitHubRefusesStillLeavesTheBoardClaimed(t *testing.T) {
+	t.Parallel()
+	g := newGitHubHoldBoard(t)
+	g.creator.hookErr = errors.New("refused")
+	hold := g.take(t)
+	enterOrCreate["entered"](t, g, hold)
+
+	resp := g.finish(t, goodCode(g.signIn(t, hold)), hold)
+
+	assert.Equal(t, "/setup?webhook=not_set", resp.Header.Get("Location"))
+	assert.True(t, g.owned(t))
+}
+
+// The manifest goes through the visitor's browser, so it names no address the
+// board takes deliveries on.
+func TestSetupHoldGitHub_TheManifestNamesNoWebhookAddressOfTheBoards(t *testing.T) {
+	t.Parallel()
+	g := newGitHubHoldBoard(t)
+	hold := g.take(t)
+
+	_, body := g.send(t, http.MethodPost, manifestURL, `{"webhook":true}`, hold)
+
+	assert.Contains(t, body, boardOrigin+"/api/webhooks/github/pending")
+	assert.Zero(t, g.webhookRows(t))
+}
+
+func (g *githubHoldBoard) breakSavedApp(t *testing.T) {
+	t.Helper()
+
+	_, err := g.db.ExecContext(t.Context(), `UPDATE github_app SET client_secret = 'unreadable'`)
+	require.NoError(t, err)
+	// What a server that started on it would hold.
+	g.runtime.unreadable, g.runtime.cur = true, api.GitHubAppInUse{}
+	g.runtime.github.Reconfigure("", "")
+}
+
+// A reset board keeps the last owner's link, which is no way in once its App
+// can't be read.
+func TestSetupHoldGitHub_AResetBoardsUnreadableAppIsReplaced(t *testing.T) {
+	t.Parallel()
+	g := newGitHubHoldBoard(t)
+	first := g.take(t)
+	g.enter(t, first)
+	g.finish(t, goodCode(g.signIn(t, first)), first)
+	require.True(t, g.owned(t))
+	_, err := g.db.ExecContext(t.Context(), `DELETE FROM users`)
+	require.NoError(t, err)
+	g.breakSavedApp(t)
+	hold := g.take(t)
+
+	enterOrCreate["created"](t, g, hold)
+	g.finish(t, goodCode(g.signIn(t, hold)), hold)
+
+	assert.True(t, g.owned(t))
+	app, found := g.savedApp(t)
+	require.True(t, found)
+	assert.Equal(t, int64(333), app.ID)
+}
+
+// An App saved under another key can't be used, so the holder can give one.
+func TestSetupHoldGitHub_AnAppThatCannotBeReadIsReplaced(t *testing.T) {
+	t.Parallel()
+	for name, give := range enterOrCreate {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newGitHubHoldBoard(t)
+			require.NoError(t, g.settings.SaveGitHubApp(t.Context(), settingspkg.GitHubApp{
+				ID: 99, ClientID: "Iv1.before", Slug: "before-app", ClientSecret: "s", PrivateKeyPEM: "k",
+			}))
+			g.breakSavedApp(t)
+			hold := g.take(t)
+
+			give(t, g, hold)
+			g.finish(t, goodCode(g.signIn(t, hold)), hold)
+
+			assert.True(t, g.owned(t))
+			app, found := g.savedApp(t)
+			require.True(t, found)
+			assert.NotEqual(t, int64(99), app.ID)
+		})
+	}
 }
 
 func (g *githubHoldBoard) created(t *testing.T, state string, cookies ...*http.Cookie) codeReply {

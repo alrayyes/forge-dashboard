@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
@@ -31,8 +32,9 @@ func orHeldForGitHub(deps Deps, held heldHandler, otherwise http.Handler) http.H
 	}, otherwise)
 }
 
-// boardHasApp says whether the board has an App of its own, usable or not. A
-// hold neither replaces nor removes it.
+// boardHasApp says whether the board has an App it can use. A hold neither
+// replaces nor removes one. A saved App that can't be read signs nobody in, so
+// the holder may give another.
 func boardHasApp(ctx context.Context, deps Deps) (bool, error) {
 	if deps.githubAppInUse().Configured {
 		return true, nil
@@ -41,7 +43,7 @@ func boardHasApp(ctx context.Context, deps Deps) (bool, error) {
 	_, found, err := deps.SettingsStore.GitHubApp(ctx)
 	switch {
 	case errors.Is(err, settings.ErrGitHubAppUnreadable):
-		return true, nil
+		return false, nil
 	case err != nil:
 		return false, fmt.Errorf("api: read the saved GitHub App: %w", err)
 	default:
@@ -120,13 +122,13 @@ func heldAppGet(deps Deps) heldHandler {
 
 // heldAppSave is PUT /api/v1/connections/github/app for the holder.
 func heldAppSave(deps Deps) heldHandler {
-	return func(w http.ResponseWriter, r *http.Request, secret string, _ auth.SetupHold) {
+	return func(w http.ResponseWriter, r *http.Request, secret string, hold auth.SetupHold) {
 		limitAuthAttempts(deps, deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess,
-			handleHeldAppSave(deps, secret))).ServeHTTP(w, r)
+			handleHeldAppSave(deps, secret, hold.ExpiresAt))).ServeHTTP(w, r)
 	}
 }
 
-func handleHeldAppSave(deps Deps, secret string) http.HandlerFunc {
+func handleHeldAppSave(deps Deps, secret string, until time.Time) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
@@ -146,11 +148,7 @@ func handleHeldAppSave(deps Deps, secret string) http.HandlerFunc {
 			ID: in.AppID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
 			ClientSecret: in.ClientSecret, PrivateKeyPEM: in.PrivateKey, WebhookRequested: in.Webhook,
 		}
-		var hookFailure WebhookFailure
-		if in.Webhook {
-			_, hookFailure = setAppWebhook(ctx, deps, &app)
-		}
-		if !deps.heldApp.add(secret, app) {
+		if !deps.heldApp.add(secret, app, until) {
 			writeJSON(w, http.StatusConflict, errorBody(messageAppAlready))
 
 			return
@@ -163,7 +161,7 @@ func handleHeldAppSave(deps Deps, secret string) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status, WebhookFailure: hookFailure})
+		writeJSON(w, http.StatusOK, GitHubAppChange{Status: status})
 	}
 }
 
@@ -182,13 +180,13 @@ func heldManifestStart(deps Deps) heldHandler {
 
 // heldAppCreated is GET /api/v1/connections/github/app/created for the holder.
 func heldAppCreated(deps Deps) heldHandler {
-	return func(w http.ResponseWriter, r *http.Request, secret string, _ auth.SetupHold) {
+	return func(w http.ResponseWriter, r *http.Request, secret string, hold auth.SetupHold) {
 		deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess,
-			handleHeldAppCreated(deps, secret)).ServeHTTP(w, r)
+			handleHeldAppCreated(deps, secret, hold.ExpiresAt)).ServeHTTP(w, r)
 	}
 }
 
-func handleHeldAppCreated(deps Deps, secret string) http.HandlerFunc {
+func handleHeldAppCreated(deps Deps, secret string, until time.Time) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
@@ -222,18 +220,14 @@ func handleHeldAppCreated(deps Deps, secret string) http.HandlerFunc {
 			ClientSecret: created.ClientSecret, PrivateKeyPEM: created.PrivateKeyPEM,
 			WebhookRequested: attempt.webhook,
 		}
-		hookSet := true
-		if attempt.webhook {
-			hookSet, _ = setAppWebhook(ctx, deps, &app)
-		}
-		if has, err := boardHasApp(ctx, deps); err != nil || has || !deps.heldApp.add(secret, app) {
+		if has, err := boardHasApp(ctx, deps); err != nil || has || !deps.heldApp.add(secret, app, until) {
 			slog.Warn("github app: created on GitHub, but not kept")
 			redirectSetupError(w, r, setupErrAppSaveFailed)
 
 			return
 		}
 
-		redirectAppCreated(w, r, oauth.ReturnSetup, hookSet, GitHubAppApplied{})
+		redirectAppCreated(w, r, oauth.ReturnSetup, true, GitHubAppApplied{})
 	}
 }
 
@@ -302,9 +296,13 @@ func handleHeldGitHubCallback(deps Deps, secret string) http.HandlerFunc {
 			return
 		}
 
+		var claimed *settings.GitHubApp
 		_, err := deps.GitHubOAuth.FinishHeld(r.Context(), state, code,
 			func(ctx context.Context, _ string, save func(context.Context) error) error {
-				return claimBoardForGitHub(ctx, deps, secret, save)
+				var err error
+				claimed, err = claimBoardForGitHub(ctx, deps, secret, save)
+
+				return err
 			})
 		if err != nil {
 			slog.Warn("setup: the GitHub sign-in did not finish", "error", errorChain(err))
@@ -314,11 +312,11 @@ func handleHeldGitHubCallback(deps Deps, secret string) http.HandlerFunc {
 		}
 
 		ctx := context.WithoutCancel(r.Context())
-		deps.heldApp.drop(secret)
 		if !signInClaimedOwner(ctx, w, r, deps, githubForge) {
 			return
 		}
 
+		hookSet := claimed == nil || !claimed.WebhookRequested || setClaimedAppWebhook(ctx, deps, *claimed)
 		err = saveSignInInstallations(ctx, deps, deps.GitHubOAuth.Epoch())
 		_ = rebuildSources(ctx, deps)
 		if err != nil {
@@ -327,27 +325,41 @@ func handleHeldGitHubCallback(deps Deps, secret string) http.HandlerFunc {
 			return
 		}
 
-		redirectSignedIn(w, r, oauth.ReturnSetup)
+		redirectAppCreated(w, r, oauth.ReturnSetup, hookSet, GitHubAppApplied{})
 	}
 }
 
+// setClaimedAppWebhook points the webhook of the App that came with the claim
+// at this board and saves its secret, and reports whether it is set.
+func setClaimedAppWebhook(ctx context.Context, deps Deps, app settings.GitHubApp) bool {
+	if set, _ := setAppWebhook(ctx, deps, &app); !set {
+		return false
+	}
+	if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
+		slog.Warn("setup: the webhook was set but could not be saved", "error", errorChain(err))
+
+		return false
+	}
+
+	return true
+}
+
 // claimBoardForGitHub makes the holder the owner, saves the App kept aside for
-// the hold, stores the sign-in and turns sign-in by GitHub on. On an error the
-// board has no owner and no new App.
-func claimBoardForGitHub(ctx context.Context, deps Deps, secret string, save func(context.Context) error) error {
+// the hold, stores the sign-in and turns sign-in by GitHub on. It returns that
+// App, nil when the board used one it had. On an error the board has no owner
+// and no new App.
+func claimBoardForGitHub(ctx context.Context, deps Deps, secret string, save func(context.Context) error) (*settings.GitHubApp, error) {
 	// The board may be claimed by now: the browser leaving mustn't stop halfway.
 	ctx = context.WithoutCancel(ctx)
 
 	userID, err := deps.AuthService.ClaimByForge(ctx, secret)
 	if err != nil {
-		return fmt.Errorf("api: claim the board: %w", err)
+		return nil, fmt.Errorf("api: claim the board: %w", err)
 	}
 
 	app, entered := deps.heldApp.get(secret)
 	if entered {
-		if err = deps.SettingsStore.SaveGitHubApp(ctx, app); err == nil {
-			_, err = ApplyGitHubApp(ctx, deps)
-		}
+		err = replaceWithHeldApp(ctx, deps, app)
 	}
 	stored := false
 	if err == nil {
@@ -359,8 +371,11 @@ func claimBoardForGitHub(ctx context.Context, deps Deps, secret string, save fun
 	}
 	if err == nil {
 		setAuthActor(ctx, "owner")
+		if !entered {
+			return nil, nil
+		}
 
-		return nil
+		return &app, nil
 	}
 
 	undo := []error{err, deps.AuthStore.UndoForgeClaim(ctx, userID)}
@@ -373,5 +388,24 @@ func claimBoardForGitHub(ctx context.Context, deps Deps, secret string, save fun
 		undo = append(undo, removeErr)
 	}
 
-	return fmt.Errorf("api: claim the board: %w", errors.Join(undo...))
+	return nil, fmt.Errorf("api: claim the board: %w", errors.Join(undo...))
+}
+
+// replaceWithHeldApp saves and applies app. A link granted to a saved App that
+// can't be read is no way in, so it goes first and does not stand in the way.
+func replaceWithHeldApp(ctx context.Context, deps Deps, app settings.GitHubApp) error {
+	_, _, err := deps.SettingsStore.GitHubApp(ctx)
+	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
+		if err := deps.SettingsStore.DeleteOAuthToken(ctx, githubForge); err != nil {
+			return fmt.Errorf("api: remove the old sign-in: %w", err)
+		}
+	}
+	if err := deps.SettingsStore.SaveGitHubApp(ctx, app); err != nil {
+		return fmt.Errorf("api: save the GitHub App: %w", err)
+	}
+	if _, err := ApplyGitHubApp(ctx, deps); err != nil {
+		return fmt.Errorf("api: apply the GitHub App: %w", err)
+	}
+
+	return nil
 }

@@ -349,6 +349,7 @@ func signInClaimedOwner(ctx context.Context, w http.ResponseWriter, r *http.Requ
 	if err := deps.AuthStore.FinishForgeClaim(ctx); err != nil {
 		slog.Warn("setup: the hold outlived the claim", "error", errorChain(err))
 	}
+	deps.heldApp.dropAll()
 	auth.ClearHoldCookie(w, auth.IsHTTPS(r))
 	if auth.SetupPass(r) != "" {
 		auth.ClearSetupCookie(w, auth.IsHTTPS(r))
