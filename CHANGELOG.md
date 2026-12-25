@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.18.1](https://github.com/alrayyes/forge-dashboard/compare/v24.18.0...v24.18.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **web:** stop counting grouping as a filter ([#8690](https://github.com/alrayyes/forge-dashboard/issues/8690)) ([ebe0510](https://github.com/alrayyes/forge-dashboard/commit/ebe051012b32df0ec498b1422b255b64208b3d59))
+
 ## [24.18.0](https://github.com/alrayyes/forge-dashboard/compare/v24.17.0...v24.18.0) (2026-12-25)
 
 
