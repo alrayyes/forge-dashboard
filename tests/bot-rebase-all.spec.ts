@@ -768,11 +768,11 @@ test('focus moves to the All quick filter when the strip hides under it', async 
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('.rebase-all')).toBeHidden();
   // Two rows, since the bar is not drawn over one (#3670). Every pill group is
-  // drawn (#6171), so focus lands on the All of the first: these rows'
-  // forges are both configured, so that is Forge.
+  // drawn (#6171), so focus lands in the first, Forge, on the pill that is
+  // checked: the forge these rows share, shown in place of All (#8585).
   await expect(
     page.locator(
-      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[data-pill="all"]',
+      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[aria-checked="true"]',
     ),
   ).toBeFocused();
 });
