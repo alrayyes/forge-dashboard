@@ -59,7 +59,6 @@ test('returns every name the page reads, from the four factories', () => {
     'conflictFacts',
     'mergeFacts',
     'stoppedFacts',
-    'conflictBlockShown',
     'autoMergePill',
     'attributeChips',
     'statusShown',

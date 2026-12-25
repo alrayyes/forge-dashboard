@@ -20,8 +20,6 @@ export type MergeFacts = {
   earlier: string;
   /** The wait chip already says "Checking for conflicts" (#4663). */
   lineSaysChecking?: boolean;
-  /** The status block already says "Merge conflict" (#4655). */
-  blockSaysConflict?: boolean;
   /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
    * #6482). Its reason is drawn as text and named by the switch. */
   stopped?: { reason: string; id: string };
@@ -104,7 +102,6 @@ function labelledParts(
   status: MergeFacts['status'],
   conflict: MergeFacts['conflict'],
   earlier: MergeFacts['earlier'],
-  blockSaysConflict: boolean,
   conflictText?: MergeFacts['conflictText'],
 ): MergeParts | null {
   const label = LABELS[status];
@@ -112,9 +109,6 @@ function labelledParts(
   const text =
     status === 'conflicting' ? conflictWhere(conflict.files ?? []) : '';
   const where = text ? { text } : undefined;
-  // The block says the conflict; only the files it adds stay (#4655).
-  if (status === 'conflicting' && blockSaysConflict)
-    return where ? { where } : null;
   const pill = { status, label, earlier };
   return conflictText ? { pill, where, hidden: conflictText } : { pill, where };
 }
@@ -125,7 +119,6 @@ export function mergeParts({
   conflict,
   earlier,
   lineSaysChecking = false,
-  blockSaysConflict = false,
   stopped,
   behind,
   conflictText,
@@ -138,11 +131,5 @@ export function mergeParts({
   if (status === 'checking' && lineSaysChecking) return null;
   const unconfirmed = unconfirmedParts(status, conflict);
   if (unconfirmed) return unconfirmed;
-  return labelledParts(
-    status,
-    conflict,
-    earlier,
-    blockSaysConflict,
-    conflictText,
-  );
+  return labelledParts(status, conflict, earlier, conflictText);
 }

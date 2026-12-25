@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { rowClaim } from '#lib/row-claim.js';
+import { mergeParts } from '#lib/ui/merge-state.js';
 import { updateRequestedIn } from '../../behind-signals.js';
 import { createRowChips, type RowChipsPage } from './row-chips.js';
 
@@ -218,6 +219,22 @@ describe('the status block', () => {
   test('a stale CI wait hides it', () => {
     const c = chips({ ciWaitIsStale: () => true });
     expect(c.statusShown(behind, false)).toBeNull();
+  });
+});
+
+describe('a confirmed conflict', () => {
+  const conflicted = pr({
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    status: { code: 'conflict', message: 'Merge conflict', next: 'Resolve it' },
+  });
+
+  test.each([
+    ['the row', true],
+    ["the dialog's header", false],
+  ])('draws the Conflict chip on %s', (_, onRow) => {
+    const parts = mergeParts(chips().mergeFacts(conflicted, onRow));
+    expect(parts?.pill?.label).toBe('Conflict');
   });
 });
 
