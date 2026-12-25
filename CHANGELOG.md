@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.10.0](https://github.com/alrayyes/forge-dashboard/compare/v24.9.0...v24.10.0) (2026-12-25)
+
+
+### Features
+
+* link the permission notes to GitHub ([#8628](https://github.com/alrayyes/forge-dashboard/issues/8628)) ([b8474e8](https://github.com/alrayyes/forge-dashboard/commit/b8474e8471100d94bb70e877a10ef9593d49f3e6))
+
 ## [24.9.0](https://github.com/alrayyes/forge-dashboard/compare/v24.8.0...v24.9.0) (2026-12-25)
 
 
