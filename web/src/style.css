@@ -757,18 +757,21 @@ header,
   .header-status {
     flex-wrap: nowrap;
     min-width: 0;
-    gap: 4px;
   }
   .app-nav {
     justify-content: flex-end;
     min-width: 0;
-    gap: 0;
   }
-  /* Tight enough for three digit counts and the Milestones icon on one row at
-     768px. */
-  .app-nav .theme-toggle:has(.nav-pills) {
-    gap: 3px;
-    padding: 0 3px;
+}
+
+/* Below 1024px the menu closes up: tight enough for three digit counts on one
+   row at 768px, every button named (#8491). */
+@media (420px < width < 1024px) {
+  .header-status {
+    gap: 4px;
+  }
+  .app-nav {
+    gap: 0;
   }
   .app-nav .nav-count,
   .app-nav .nav-total {
@@ -777,16 +780,6 @@ header,
   }
   .app-nav .nav-marker {
     padding: 0 2px;
-  }
-}
-
-/* Three digit counts fill the header's one row at 768px with nothing to
-   spare, so the help and audit log icons wait for 820px. Below that every
-   footer links to Help, and a phone has it in the More sheet (#6852). */
-@media (width < 820px) {
-  .app-nav .help-link,
-  .app-nav .audit-link {
-    display: none;
   }
 }
 
@@ -822,10 +815,6 @@ header,
   .app-nav {
     gap: 0;
   }
-  .app-nav .theme-toggle:has(.nav-pills) {
-    gap: 3px;
-    padding: 0 3px;
-  }
   .app-nav .nav-count,
   .app-nav .nav-total {
     gap: 2px;
@@ -836,40 +825,53 @@ header,
   }
 }
 
-/* A label says which page each counter opens, where there is room for the
-   words. Below that the link's name and tooltip say it. */
+/* Every button in the menu says what it opens (#5869, #8491): its name under
+   the numbers, or under the icon where it has none. The phone's bar replaces
+   the whole menu, so no width hides the word. */
 .nav-label {
-  display: none;
   font-size: 0.75rem;
   white-space: nowrap;
 }
-@media (width >= 1280px) {
-  /* Six labelled counters fill the header's one row at 1280px, so the items
-     sit closer and carry less padding. */
-  .app-nav {
-    gap: 4px;
+.app-nav .theme-toggle:has(.nav-label) {
+  display: inline-grid;
+  grid-template-columns: auto;
+  align-content: center;
+  justify-items: center;
+  gap: 0;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  padding: 1px 3px;
+  border-radius: 12px;
+  line-height: 1.15;
+}
+/* No room for a counted button's icon beside its numbers yet. */
+@media (width < 1024px) {
+  .app-nav .theme-toggle:has(.nav-pills) > svg {
+    display: none;
   }
-  .app-nav .nav-label {
-    display: block;
+}
+@media (width >= 1024px) {
+  .app-nav .theme-toggle:has(.nav-pills) {
+    grid-template-columns: auto auto;
+    column-gap: 6px;
+  }
+  .app-nav .theme-toggle:has(.nav-pills) > svg {
+    grid-row: span 2;
+  }
+  .app-nav .theme-toggle:has(.nav-pills) > .nav-label {
     grid-column: 2;
   }
-  /* The word sits under the numbers, as on the phone's tabs: beside them,
-     three digit counts would not fit on the brand's row. */
+}
+@media (width >= 1140px) {
   .app-nav .theme-toggle:has(.nav-label) {
-    display: inline-grid;
-    grid-template-columns: auto auto;
-    align-content: center;
-    justify-items: center;
-    gap: 0 6px;
-    width: auto;
-    height: auto;
-    min-height: 40px;
     padding: 1px 5px 1px 4px;
-    border-radius: 12px;
-    line-height: 1.15;
   }
-  .app-nav .theme-toggle:has(.nav-label) > svg {
-    grid-row: span 2;
+}
+/* The items sit closer at 1280px, so the labelled menu fills one row. */
+@media (width >= 1280px) {
+  .app-nav {
+    gap: 4px;
   }
 }
 

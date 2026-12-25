@@ -45,7 +45,10 @@ known, with no number at zero. The page you're on keeps its link until you leave
 it, and a typed address still opens an empty page.
 
 Until the first snapshot, the header holds only Branches, Milestones,
-Insights, Settings and the current page.
+Insights and the current page.
+
+Each header button is named. Settings, Audit log and Help are under your
+picture.
 
 On a phone (760px and below) the bar is Branches, PRs, Bots, Releases and
 **More**. With nothing waiting, Issues takes the Releases slot (unless you're on
