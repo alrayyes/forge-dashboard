@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -76,6 +77,10 @@ func newRefusingGitHub(t *testing.T, granted string) *refusingGitHub {
 // installationVerifier reads installations from the fake through the real client.
 type installationVerifier struct {
 	real *github.AppVerifier
+}
+
+func (installationVerifier) VerifyClientID(context.Context, string, string) (api.GitHubAppIdentity, error) {
+	return api.GitHubAppIdentity{}, errors.New("not asked in this test")
 }
 
 func (installationVerifier) Verify(context.Context, int64, string) (api.GitHubAppIdentity, error) {

@@ -146,10 +146,10 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     // Releases stays at zero, in the header and in the phone's More sheet.
     await expect(header(page, RELEASES)).toHaveCount(1);
     await expect(tab(page, RELEASES)).toHaveCount(1);
-    for (const href of ['/', '/insights.html', '/settings.html']) {
+    for (const href of ['/', '/insights.html'])
       await expect(header(page, href)).toHaveCount(1);
+    for (const href of ['/', '/insights.html', '/settings.html'])
       await expect(tab(page, href)).toHaveCount(1);
-    }
     expect(
       (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations,
     ).toEqual([]);
@@ -173,10 +173,10 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     }
     await expect(header(page, RELEASES)).toBeVisible();
     await expect(tab(page, RELEASES)).toHaveCount(1);
-    for (const href of ['/', '/insights.html', '/settings.html']) {
+    for (const href of ['/', '/insights.html'])
       await expect(header(page, href)).toHaveCount(1);
+    for (const href of ['/', '/insights.html', '/settings.html'])
       await expect(tab(page, href)).toHaveCount(1);
-    }
     await page.setViewportSize({ width: 390, height: 844 });
     expect(
       (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations,
@@ -245,7 +245,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
         await expect(header(page, href)).toHaveCount(0);
         await expect(tab(page, href)).toHaveCount(0);
       }
-      for (const href of ['/', '/insights.html', '/settings.html'])
+      for (const href of ['/', '/insights.html'])
         await expect(header(page, href)).toHaveCount(1);
 
       open();
@@ -284,7 +284,7 @@ test.describe('empty pages leave the navigation (#1228)', () => {
     await page.goto('/settings.html');
     await expect.poll(() => reads).toBeGreaterThan(0);
     await expect(header(page, PULLS)).toHaveCount(0);
-    await expect(header(page, '/settings.html')).toHaveCount(1);
+    await expect(header(page, '/insights.html')).toHaveCount(1);
 
     await page.clock.runFor(31_000);
     await expect(header(page, PULLS)).toHaveCount(1);

@@ -7,11 +7,37 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // An Actions run delivery is Forgejo's ActionPayload (modules/structs/hook.go):
 // it says how a whole run ended, and nothing of its jobs. Its run fact is held
 // to be compared with later reads of the run (#8233).
+
+// Forgejo sends the action "failure" for every run that did not succeed, and
+// the run's own status says which ending it was.
+func TestReadDelivery_ARunsStatusSaysHowItEnded(t *testing.T) {
+	t.Parallel()
+
+	const sha = "3333333333333333333333333333333333333333"
+	for _, status := range []dashboard.CheckConclusion{
+		dashboard.CheckConclusionFailure, dashboard.CheckConclusionCancelled, dashboard.CheckConclusionSkipped,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			body := `{"action":"failure","prior_status":"running","run":{"id":9,"commit_sha":"` + sha + `","status":"` + string(status) +
+				`","repository":{"name":"r","full_name":"o/r","owner":{"login":"o"}}}}`
+			h := http.Header{}
+			h.Set("X-Forgejo-Event", "action_run_failure")
+
+			d := forgejo.ReadDelivery(h, []byte(body))
+
+			require.NotNil(t, d.Run)
+			assert.Equal(t, status, d.Run.Conclusion)
+		})
+	}
+}
+
 func TestReadDelivery_ARunDeliveryBecomesARunFact(t *testing.T) {
 	t.Parallel()
 

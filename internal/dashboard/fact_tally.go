@@ -62,6 +62,13 @@ type FactCountStore interface {
 // 0. Raising FactPush, FactReview or FactComment covers their subsets too.
 var comparisonRevisions = map[FactKind]int{}
 
+// forgeComparisonRevisions is the same for a change to how one forge's facts of
+// a kind are compared, which leaves the other forge's counts standing.
+var forgeComparisonRevisions = map[comparisonKey]int{
+	// A run started again is no longer a difference (#8233).
+	{ForgeForgejo, FactCheck}: 1,
+}
+
 type comparisonKey struct {
 	forge Forge
 	kind  FactKind
@@ -99,16 +106,17 @@ func newComparisonLog(started time.Time, store FactCountStore) *comparisonLog {
 	return &comparisonLog{started: started, store: store, revisions: comparisonRevisions}
 }
 
-func (l *comparisonLog) rule(kind FactKind) int {
-	switch kind {
+func (l *comparisonLog) rule(key comparisonKey) int {
+	own := l.revisions[key.kind] + forgeComparisonRevisions[key]
+	switch key.kind {
 	case factPushHead, factPushBase:
-		return l.revisions[kind] + l.revisions[FactPush]
+		return own + l.revisions[FactPush]
 	case factReviewVerdict:
-		return l.revisions[kind] + l.revisions[FactReview]
+		return own + l.revisions[FactReview]
 	case factIssueComment:
-		return l.revisions[kind] + l.revisions[FactComment]
+		return own + l.revisions[FactComment]
 	default:
-		return l.revisions[kind]
+		return own
 	}
 }
 
@@ -141,7 +149,7 @@ func (l *comparisonLog) use(ctx context.Context, connections map[Forge]string) {
 			continue
 		}
 		for _, c := range saved {
-			if c.Rule == l.rule(c.Kind) {
+			if c.Rule == l.rule(comparisonKey{forge, c.Kind}) {
 				l.putLocked(comparisonKey{forge, c.Kind}, c)
 			}
 		}
@@ -177,7 +185,7 @@ func (l *comparisonLog) add(credential string, key comparisonKey, field string, 
 	}
 	n := l.counts[key]
 	c := FactCount{
-		Kind: key.kind, Rule: l.rule(key.kind), Agreed: n.Agreed, Differed: n.Differed,
+		Kind: key.kind, Rule: l.rule(key), Agreed: n.Agreed, Differed: n.Differed,
 		Fields: maps.Clone(l.fields[key]), Since: l.since[key],
 	}
 	if c.Since.IsZero() {
@@ -218,7 +226,7 @@ func (l *comparisonLog) retract(credential string, key comparisonKey, field stri
 	}
 	n := l.counts[key]
 	c := FactCount{
-		Kind: key.kind, Rule: l.rule(key.kind), Agreed: n.Agreed, Differed: n.Differed - 1,
+		Kind: key.kind, Rule: l.rule(key), Agreed: n.Agreed, Differed: n.Differed - 1,
 		Fields: maps.Clone(l.fields[key]), Since: l.since[key],
 	}
 	if field != "" && c.Fields[field] > 0 {

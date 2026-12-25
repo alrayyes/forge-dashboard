@@ -411,6 +411,38 @@ Asking Forgejo for the branch would answer every push, and was turned down. It
 sends no ETag, so that read can't be cached or made conditional, and each one is
 a full request. The runs list is read anyway, so this check costs none.
 
+### The push differences that are left
+
+The record read on 2026-12-25 covered pushes compared since 2026-12-20:
+
+| Forge   | Agreed | Differed | Counted under               | Cause                            |
+| ------- | ------ | -------- | --------------------------- | -------------------------------- |
+| GitHub  | 2321   | 1        | `main commit behind`        | the read trailed the delivery    |
+| Forgejo | 832    | 12       | `main commit behind`        | the runs list trailed the branch |
+| Forgejo | -      | 53       | `commit`, the earlier label | unknown, and can't be recovered  |
+
+- **GitHub, behind.** The read still held the commit the branch was at before
+  the push. A newer push doesn't look like that, so this isn't one that landed
+  between the delivery and the read. Either GitHub answered the read with the
+  old tip, or the branch was force pushed back and that push's delivery had not
+  arrived. The record can't say which.
+- **Forgejo, behind.** The default branch's commit comes from the Actions runs,
+  and either the pushed commit's run didn't exist yet, or the branch was force
+  pushed back to a commit that ran earlier. Such a read now counts as nothing, as
+  described above, so this class no longer grows.
+- **Forgejo, `commit`.** Counted before a difference named its row and whether
+  the read was behind. The logs that named the commits are gone.
+
+A newer push that lands between a delivery and its read, and whose own delivery
+arrives later, is taken back and so appears in no count. How often that happened
+is not recorded.
+
+Both forges' push counts hold a difference, and proof allows none, so no push
+tip is proven: a push sets no commit on any row, and its rows are still read.
+The counts last as long as the connection, so more agreements don't change that.
+Marking a pull request rests on its own head and base counts, described under
+[The rechecking cue](#the-rechecking-cue).
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
@@ -511,11 +543,14 @@ Forgejo sends no event per check. It sends `action_run_success` or
 rerun or a job moves. The dashboard keeps each as a run fact and, when it next
 reads that commit's checks, sets it against what the read says of the run. A run
 that agrees counts once towards the `check` row of `get_webhook_fact_stats` for
-Forgejo. A run the read finds still going, or ended another way, counts as a
-difference. Nothing is shown from these deliveries, and Forgejo's checks are
+Forgejo. A run the read finds ended another way counts as a difference, and so
+does a first attempt the read finds still going after its delivery. A rerun
+keeps the run's id, so a read that finds the run unfinished with a job past its
+first attempt counts nothing, and the held run is forgotten until a delivery says
+it ended again. Nothing is shown from these deliveries, and Forgejo's checks are
 still read from the forge: they are not applied to the snapshot and CI polling
 is unchanged. The record exists to show whether those deliveries can be
-believed, including after a rerun, before anything relies on them.
+believed, including how a rerun ends, before anything relies on them.
 
 ## Targeted fetches
 

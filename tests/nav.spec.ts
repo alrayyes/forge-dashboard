@@ -38,7 +38,7 @@ const NAV_PAGES = [
 // (#1228, #1415), and Releases stays once its count is known (#8066). Before
 // any count is known, as on the pages with no session, only these three are
 // there; the page you are on keeps its own link.
-const ALWAYS_THERE = ['Branches', 'Milestones', 'Insights', 'Settings'];
+const ALWAYS_THERE = ['Branches', 'Milestones', 'Insights'];
 const linksOn = (label: string) =>
   NAV_PAGES.filter((p) => ALWAYS_THERE.includes(p.label) || p.label === label);
 
@@ -113,12 +113,21 @@ test.describe('persistent top nav', () => {
     }) => {
       await page.goto(path);
 
-      for (const other of linksOn(label)) {
+      // Settings is a row of the account menu, not an icon in the bar (#8491).
+      const inHeader = linksOn(label).filter((p) => p.label !== 'Settings');
+      for (const other of inHeader) {
         await expect(navLink(page, other.path)).toBeVisible();
       }
 
-      await expect(navLink(page, path)).toHaveAttribute('aria-current', 'page');
-      for (const other of linksOn(label)) {
+      if (label === 'Settings') {
+        await page.locator('#account-button').click();
+      }
+      const current =
+        label === 'Settings'
+          ? page.locator(`.account-panel a[href="${path}"]`)
+          : navLink(page, path);
+      await expect(current).toHaveAttribute('aria-current', 'page');
+      for (const other of inHeader) {
         if (other.label === label) continue;
         await expect(navLink(page, other.path)).not.toHaveAttribute(
           'aria-current',
@@ -138,7 +147,6 @@ test.describe('persistent top nav', () => {
     'Issues',
     'Milestones',
     'Insights',
-    'Settings',
   ];
 
   test('the header menu runs Branches, Pull requests, Releases, Bots, Issues (#1321)', async ({
@@ -152,11 +160,8 @@ test.describe('persistent top nav', () => {
       .locator('.app-nav a[aria-label]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
 
-    // The audit log sits between Insights and Settings; Help (#6852) is the
-    // last icon, after Settings.
-    const order = MENU_ORDER.map(pathOf);
-    order.splice(order.indexOf('/settings.html'), 0, '/audit-log.html');
-    expect(hrefs).toEqual([...order, '/help']);
+    // Settings, the audit log and Help are in the account menu (#8491).
+    expect(hrefs).toEqual(MENU_ORDER.map(pathOf));
   });
 
   test('the phone tab bar keeps that order, and More holds the rest (#1321, #6170)', async ({
@@ -203,7 +208,7 @@ test.describe('persistent top nav', () => {
   }) => {
     await page.goto('/settings.html');
     await expect(
-      page.locator('.app-nav a[href="/settings.html"]'),
+      page.locator('.app-nav a[href="/insights.html"]'),
     ).toBeVisible();
     await expect(page.locator('a[aria-label="Webhooks"]')).toHaveCount(0);
 

@@ -12,7 +12,7 @@ import {
 // The row's settled badge (#750, #4406). `bun test` has no DOM, so the nodes
 // are small fakes that hold what the badge code writes. The painted colours
 // are pinned in merged-pill-contrast.test.ts and the page in
-// pull-request-action-refusals.spec.ts.
+// dashboard-action-refusals.component.ts.
 
 class FakeNode {
   children: (FakeNode | string)[] = [];

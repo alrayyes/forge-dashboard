@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -84,6 +85,10 @@ func TestGitHubApp_WhenGitHubCannotBeAsked_PermissionsAreUnchecked(t *testing.T)
 // hangingVerifier answers nothing until the context it is handed is done, like
 // a GitHub that never replies.
 type hangingVerifier struct{}
+
+func (hangingVerifier) VerifyClientID(context.Context, string, string) (api.GitHubAppIdentity, error) {
+	return api.GitHubAppIdentity{}, errors.New("not asked in this test")
+}
 
 func (hangingVerifier) Verify(ctx context.Context, _ int64, _ string) (api.GitHubAppIdentity, error) {
 	<-ctx.Done()

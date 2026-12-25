@@ -96,7 +96,7 @@ test('a picture that fails to load leaves the initial', async () => {
   expect(text(button())).toBe('D');
 });
 
-test('it opens a panel with who is signed in, Account and Sign out', async () => {
+test('it opens a panel with who is signed in, the account rows and Sign out', async () => {
   show();
   await openPanel();
   expect(button().getAttribute('aria-expanded')).toBe('true');
@@ -112,6 +112,70 @@ test('it opens a panel with who is signed in, Account and Sign out', async () =>
   expect(text(panel()?.querySelector('button') ?? null)).toBe('Sign out');
 });
 
+// Settings, the audit log and Help left the header bar for these rows (#8491).
+const rows = () => [
+  ...(panel()?.querySelectorAll<HTMLElement>('.account-row') ?? []),
+];
+
+test('the rows are Account, Settings, Audit log, Help and Sign out, each with an icon', async () => {
+  show();
+  await openPanel();
+  expect(rows().map((row) => text(row))).toEqual([
+    'Account',
+    'Settings',
+    'Audit log',
+    'Help',
+    'Sign out',
+  ]);
+  expect(rows().map((row) => row.getAttribute('href'))).toEqual([
+    '/account.html',
+    '/settings.html',
+    '/audit-log.html',
+    '/help',
+    null,
+  ]);
+  for (const row of rows()) {
+    expect(row.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  }
+});
+
+const ring = () => {
+  const style = getComputedStyle(button());
+  return [style.borderTopWidth, style.borderTopColor];
+};
+
+for (const [current, name] of [
+  ['account', 'Account'],
+  ['settings', 'Settings'],
+  ['audit-log', 'Audit log'],
+  ['help', 'Help'],
+] as const) {
+  test(`on the ${name} page its row is current and the button is ringed`, async () => {
+    show();
+    const plain = ring();
+    for (const p of parts.splice(0)) void unmount(p);
+    root.replaceChildren();
+    document.body.replaceChildren();
+
+    show({ current });
+    expect(ring()).not.toEqual(plain);
+    expect(ring()[0]).toBe('2px');
+    await openPanel();
+    expect(
+      rows()
+        .filter((row) => row.getAttribute('aria-current') === 'page')
+        .map((row) => text(row)),
+    ).toEqual([name]);
+  });
+}
+
+test('on any other page no row is current and the button has no ring', async () => {
+  show({ current: null });
+  expect(ring()[0]).toBe('1px');
+  await openPanel();
+  expect(panel()?.querySelector('[aria-current]')).toBeNull();
+});
+
 test('a forge session says so', async () => {
   show({
     identity: { name: 'Demo Owner', login: 'demo-owner', kind: 'forge' },
@@ -120,11 +184,11 @@ test('a forge session says so', async () => {
   expect(text(panel())).toContain('Signed in with a forge account');
 });
 
-test('before the session has answered, it still offers Account and Sign out', async () => {
+test('before the session has answered, it still offers every row', async () => {
   show({ identity: null });
   expect(button().getAttribute('aria-label')).toBe('Account');
   await openPanel();
-  expect(text(panel())).toBe('Account Sign out');
+  expect(text(panel())).toBe('Account Settings Audit log Help Sign out');
 });
 
 test('the button closes it again', async () => {
@@ -147,8 +211,8 @@ test('Escape closes it and returns focus to the button', async () => {
 test('tabbing through it and out closes it', async () => {
   show();
   await openPanel();
-  await userEvent.tab();
-  await userEvent.tab();
+  // Five rows to tab through, then one more to leave.
+  for (let row = 0; row < 5; row++) await userEvent.tab();
   expect(panel()).not.toBeNull();
   await userEvent.tab();
   await vi.waitFor(() => expect(panel()).toBeNull());
@@ -183,7 +247,7 @@ test('Sign out signs out', async () => {
 for (const theme of ['light', 'dark']) {
   test(`the open panel has 44px rows and no axe violations, ${theme}`, async () => {
     document.documentElement.dataset.theme = theme;
-    show();
+    show({ current: 'settings' });
     await openPanel();
     for (const row of panel()?.querySelectorAll('.account-row') ?? []) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

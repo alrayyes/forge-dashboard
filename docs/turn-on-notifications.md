@@ -11,7 +11,7 @@ for approval. Each device has a switch.
    send notifications. Choose **Allow**.
 3. Press **Send a test**.
 
-The board never asks until you press the switch. Press it again to stop.
+The board asks only when you press the switch. Press again to stop.
 
 ## Choose what you hear about
 
@@ -30,15 +30,16 @@ Under **Tell me when**, each switch saves as you press it:
 
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that
-repository on **Branches**, or the pull request to review.
+repository on **Branches**, with its alerts or pipeline open if that's the
+news, or the pull request to review.
 
-**The dashboard estimates this.** It compares one read with the next to spot a
-change, so one that reverts in between can be missed. A webhook
-redelivered after a restart notifies again.
+**The dashboard estimates this.** It compares one read with the next, so a
+change that reverts in between can be missed. A webhook redelivered after a
+restart notifies again.
 
 ## On an iPhone or iPad
 
-An iPhone or iPad only notifies from a web app on the Home Screen.
+Both only notify from a web app on the Home Screen.
 
 1. In Safari, choose Share, then **Add to Home Screen**.
 2. Open Forge Board from the Home Screen and sign in. It signs in separately
@@ -68,4 +69,4 @@ card shows the steps.
   Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch on
   again there.
-- Your system settings can silence a browser too.
+- System settings can silence browsers.

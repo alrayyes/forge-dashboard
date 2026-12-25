@@ -55,7 +55,8 @@ export type FeedbackUIOptions = {
   onCheckAgain?: () => void;
   // Where to speak while a modal dialog holds the page: its own live region.
   liveTarget?: () => HTMLElement | null;
-  // Lines the store doesn't hold, drawn with the row's own: a refused rerun.
+  // Lines the store doesn't hold, drawn with the row's own: a refused rerun,
+  // a failed automatic update.
   rowLines?: (key: string) => HTMLElement[];
 };
 
@@ -430,7 +431,10 @@ export function mountFeedbackUI(
     const chip = wait
       ? `${wait.entry.id}|${wait.entry.phase}|${wait.chip.state}|${wait.entry.bot?.acknowledged ?? ''}`
       : '';
-    return `${lines}#${chip}`;
+    const own = (options.rowLines?.(key) ?? [])
+      .map((line) => line.textContent)
+      .join(';');
+    return `${lines}#${chip}#${own}`;
   }
 
   // The failure is dismissed, so its toast goes with it.
@@ -520,7 +524,12 @@ export function mountFeedbackUI(
     row.dataset.prKey = key;
     row.tabIndex = -1;
     row.dataset.feedbackSig = signature(key);
-    row.querySelector(':scope > .row-feedback')?.remove();
+    const old = row.querySelector(':scope > .row-feedback');
+    // The lines are rebuilt, so note which button in them held the focus.
+    const held = old?.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset.focusSlot
+      : null;
+    old?.remove();
     let inline = buildInline(key);
     const own = options.rowLines?.(key) ?? [];
     if (own.length > 0) {
@@ -528,6 +537,12 @@ export function mountFeedbackUI(
       inline.append(...own);
     }
     if (inline) row.appendChild(inline);
+    if (held) {
+      const again = inline?.querySelector<HTMLElement>(
+        `[data-focus-slot="${held}"]`,
+      );
+      (again ?? row).focus({ preventScroll: true });
+    }
     decorateChip(row, key);
   }
 

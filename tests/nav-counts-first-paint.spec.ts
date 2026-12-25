@@ -123,7 +123,8 @@ test('the pills keep their numbers while the next page waits for its first answe
   await expect(pullsLink(page)).toContainText('3');
 
   state.held = hold();
-  await page.locator('header nav a[href="/settings.html"]').click();
+  await page.locator('#account-button').click();
+  await page.locator('.account-panel a[href="/settings.html"]').click();
   await expectNumberNotDash(page, state.held);
   state.held.release();
 

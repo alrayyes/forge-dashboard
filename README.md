@@ -323,8 +323,8 @@ binary, so the pages themselves fetch nothing from GitHub. A new page is 500
 words or fewer ([how to add one](CONTRIBUTING.md#add-a-help-page)); the longer
 pages below are being rewritten as short ones. A link in them to another site
 opens in a new tab, and says so with an icon and, for a screen reader, "(opens
-in a new tab)". The footer, the phone More sheet and (on a desktop) the header
-link to it, and so do Privacy, Settings and the board's notices: nothing in
+in a new tab)". The footer, the phone More sheet and (on a desktop) the account
+menu link to it, and so do Privacy, Settings and the board's notices: nothing in
 `web/src` links to a docs file on a code host (`web/src/help-links.test.ts`
 checks it).
 
@@ -347,6 +347,8 @@ checks it).
   pill, with a comment if you like, and undo it.
 - [Pull request pages: how they work](docs/design/pull-request-pages.md): the
   long reference behind those pages.
+- [What every control is for, and how it looks](docs/design/control-roles.md):
+  which one button in a row is solid accent, and what the rest look like.
 - [Read the Issues page](docs/read-the-issues-page.md),
   [read an issue's pop-up](docs/read-an-issue-pop-up.md),
   [close an issue](docs/close-an-issue.md),

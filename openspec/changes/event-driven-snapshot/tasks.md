@@ -51,7 +51,10 @@ each; their specs are written when the ticket starts.
 - [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
       First half done (#8233): `action_run_success` and `action_run_failure` become run
       facts, compared with later reads of the run and counted as `check` comparisons.
-      Nothing is shown from them. Still open: a recorded real delivery through a rerun.
+      Nothing is shown from them. A run run again keeps its id and sends nothing
+      as it starts, so a read showing a later job attempt still unfinished is not
+      counted as a difference. Still open: a recorded real delivery through a
+      rerun, and `check` proven before anything is applied.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
@@ -101,7 +104,9 @@ each; their specs are written when the ticket starts.
       too. Once proven, on a count each, a push marks the pull requests with the
       branch as head or as base doubtful. The recorded pushes (#8234) differ
       from the read on the `commit` field, so the kind is not proven and a push
-      still has its rows read. Left: show a tip from a push once proven. A
+      still has its rows read. The differences left are classified in
+      `docs/design/webhooks.md` (#8310): none is allowed, and both forges have
+      some, so no tip is proven. Left: show a tip from a push once proven. A
       repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an

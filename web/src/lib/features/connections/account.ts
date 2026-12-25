@@ -6,6 +6,16 @@ import { FORGE_NAMES, type Forge } from './state.js';
 
 type Settings = Partial<Schema<'SettingsResponse'>>;
 
+// What the picture is read from, as the settings summary names it. pictureOf
+// reads the same names from the full settings, so both are checked.
+export type PictureSummary = Pick<
+  Schema<'SettingsSummary'>,
+  | 'githubOAuthConnected'
+  | 'githubAvatarUrl'
+  | 'forgejoOAuthConnected'
+  | 'forgejoAvatarUrl'
+>;
+
 export type Picture = { forge: Forge; url: string };
 
 // The picture to show: GitHub's, else Forgejo's, else the initial.

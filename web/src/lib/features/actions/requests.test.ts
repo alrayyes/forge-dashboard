@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { AutoUpdate } from '#lib/auto-update.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { imposeChoice, postAutoUpdate } from './requests.js';
+import {
+  imposeChoice,
+  postAutoUpdate,
+  postAutoUpdateRetry,
+} from './requests.js';
 
 const realFetch = globalThis.fetch;
 const item = { forge: 'github', repo: 'o/r', number: 3 } as PullRequestItem;
@@ -38,5 +42,39 @@ describe('the automatic update choice', () => {
     });
     status = 200;
     expect(await postAutoUpdate(item, null)).toBe(false);
+  });
+});
+
+describe('retrying a failed automatic update', () => {
+  const item = { forge: 'f', repo: 'o/n', number: 7 } as PullRequestItem;
+
+  test('is accepted by a 202', async () => {
+    const sent: [string, unknown][] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sent.push([url, JSON.parse(init.body as string)]);
+      return new Response(null, { status: 202 });
+    }) as unknown as typeof fetch;
+    await postAutoUpdateRetry(item);
+    expect(sent).toEqual([
+      [
+        '/api/v1/pull-requests/auto-update/retry',
+        { forge: 'f', fullName: 'o/n', number: 7 },
+      ],
+    ]);
+  });
+
+  test('is refused with what the server said', async () => {
+    globalThis.fetch = (async () =>
+      Response.json(
+        {
+          error: 'no failed automatic update',
+          code: 'unknown',
+          message: 'no failed automatic update',
+        },
+        { status: 409 },
+      )) as unknown as typeof fetch;
+    await expect(postAutoUpdateRetry(item)).rejects.toThrow(
+      'no failed automatic update',
+    );
   });
 });

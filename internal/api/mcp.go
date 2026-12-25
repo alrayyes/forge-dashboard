@@ -206,6 +206,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addPullRequestTools(server, deps)
 	addPullRequestWriteTools(server, deps)
 	addBotRebaseTools(server, deps)
+	addRetryAutoUpdateTool(server, deps)
 	addRepoDefaultTool(server, deps)
 	addPageAutoUpdateTool(server, deps)
 

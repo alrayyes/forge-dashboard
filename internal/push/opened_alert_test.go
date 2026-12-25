@@ -25,7 +25,7 @@ func TestService_ALeakedSecretNoticeSaysASecretWasFoundAndNoMore(t *testing.T) {
 	require.Equal(t, 1, sender.count())
 	assert.Equal(t, push.Payload{
 		Title: "octo-demo/widgets: a new security alert", Body: "A secret was found",
-		Tag: "alert:secret:github:octo-demo/widgets", URL: "/?repo=github%3Aocto-demo%2Fwidgets",
+		Tag: "alert:secret:github:octo-demo/widgets", URL: "/?open=alerts&repo=github%3Aocto-demo%2Fwidgets",
 	}, sender.sent[0].payload)
 }
 

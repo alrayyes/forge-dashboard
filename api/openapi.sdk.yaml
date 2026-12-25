@@ -464,6 +464,11 @@ paths:
         `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
         the callback sends the browser back to (`SignInReturnTo`). The body is
         optional.
+
+        The browser holding setup for `github`
+        (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+        App it entered or one saved before. The sign-in goes back to `setup`
+        whatever `returnTo` says.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -487,6 +492,18 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The browser holding setup started too many sign-ins. See `Retry-After`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The sign-in could not be started.
           content:
             application/json:
               schema:
@@ -597,6 +614,14 @@ paths:
         was started. A disconnect that lands while the code is being exchanged
         wins too: nothing is stored, and the browser goes to the page the
         sign-in was started from with `invalid_state`.
+
+        For the browser holding setup for `github`, it finishes the sign-in
+        started in that hold, and no other: the account becomes the owner, the
+        app kept aside is saved and applied, sign-in by GitHub is turned on,
+        a session starts and the hold ends. On an error the board still has no
+        owner and the hold stays. If the app kept aside was asked to have a
+        webhook, it is set then; when that fails the browser goes to
+        `/setup?webhook=not_set`.
 
         The same address finishes a sign-in to the dashboard begun with
         `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -828,33 +853,40 @@ paths:
       x-mcp-excluded: "Carries the app's client secret and private key; the owner's own action in a browser session."
       summary: Save a GitHub App entered by hand
       description: |
-        Saves an app the owner already has on GitHub, with its App ID, client
-        ID, client secret and private key, and makes it the app in effect with
-        no restart. The three secrets are stored encrypted with
-        `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-        returns them.
+        Saves an app the owner already has on GitHub and makes it the app in
+        effect with no restart. `clientId` and `privateKey` are enough;
+        `appId` and `clientSecret` are optional. The secrets are stored
+        encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+        line or error returns them.
 
         Nothing changes unless the app checks out. The server asks GitHub for
         the app the key signs for (`GET /app`) and takes the slug, name and
-        owner from the answer. A key that doesn't belong to `appId`, or a
+        owner from the answer. It signs that request as `appId` when one is
+        sent. Without it, it signs as the client ID ([GitHub accepts either as
+        the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+        and takes the App ID from the answer. A key GitHub does not accept, or a
         `clientId` that is not the app's, is a 400 naming the field, and so is
         a missing or malformed field. GitHub can't check the client secret
         from here: a wrong one shows up at sign-in.
 
-        With `webhook: true` and a public board address, the server then
+        Without `clientSecret`, the secret already saved for the same app is
+        kept. For another app, or a first save, none is stored and signing in
+        with GitHub is not available until a save sends one.
+
+        With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
         sends the webhook URL, its secret and `content_type: json` to
         `PATCH /app/hook/config`. If that fails the app stays saved and in
         effect, and the answer reports `webhook: not_set` until a repeat
         request succeeds.
 
-        The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+        The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
         from the app in use, the linked GitHub sign-in and the installations
         belonged to the old app and are removed with it, after GitHub is asked
         to revoke the sign-in's grant with the old app's secret. A refused
         revocation still makes the change (`revoked: false`). Saving the same
         `appId` again, with a new secret or key, keeps the sign-in and the
         installations. The webhook secret already saved for the same app is
-        kept. Another `appId` is refused with 409 while the GitHub sign-in is
+        kept. Another app is refused with 409 while the GitHub sign-in is
         the only way in.
 
         A 500 means the change may already be applied: the app can be saved
@@ -864,7 +896,12 @@ paths:
         already removed the sign-in.
 
         A signed-in browser session only: a personal API token is refused
-        with 403.
+        with 403. The exception is the browser holding setup for `github`,
+        which needs no session. It can enter an app only while the board has
+        none it can use, saved or entered in this hold, else 409. A saved app
+        that can't be read does not count. The app is checked the same way,
+        then kept aside until the sign-in makes its account the owner, or the
+        hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -882,9 +919,10 @@ paths:
                 $ref: "#/components/schemas/GitHubAppChange"
         "400":
           description: |
-            Nothing was saved. A field is missing or malformed, the private key
-            does not belong to the App ID, or the client ID is not the app's;
-            `field` names the first one and the message names them all.
+            Nothing was saved. A field is missing or malformed, GitHub did not
+            accept the private key for the App ID or client ID, or the client
+            ID is not the app's; `field` names the first one and the message
+            names them all.
           content:
             application/json:
               schema:
@@ -904,8 +942,14 @@ paths:
         "409":
           description: |
             The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
-            another app would end the only way to sign in (`code` `last_way_in`).
-            Nothing was saved.
+            another app would end the only way to sign in (`code` `last_way_in`),
+            or the browser holding setup already has an app. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The browser holding setup saved too many times. See `Retry-After`.
           content:
             application/json:
               schema:
@@ -978,7 +1022,11 @@ paths:
 
         Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
         A signed-in browser session only: a personal API token is refused
-        with 403.
+        with 403. The exception is the browser holding setup for `github`,
+        which needs no session. Its `state` belongs to the hold instead, its
+        attempt goes back to `setup`, and it is refused with 409 while the
+        board has an app it can use, saved or created in this hold. The
+        manifest's webhook address is a placeholder until the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -1016,7 +1064,7 @@ paths:
           description: |
             The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
             stored, or a new app would end the only way to sign in (`code`
-            `last_way_in`).
+            `last_way_in`), or the browser holding setup already has an app.
           content:
             application/json:
               schema:
@@ -1043,8 +1091,9 @@ paths:
       description: |
         The manifest's `redirect_url`. GitHub sends the browser here with a
         temporary `code` and the `state` it was given. The state is checked
-        first: it must be one this server issued, to this browser session,
-        unused and under an hour old. It is used up by the check, so a replay
+        first: it must be one this server issued, to this browser session (or
+        to this browser's setup hold, and then the app is kept aside until the
+        sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
         fails. Then the server exchanges the code
         (`POST /app-manifests/{code}/conversions`,
         [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -1146,8 +1195,10 @@ paths:
         false while a forge's first read is still running.
 
         The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-        without a session. It holds only what the Forgejo step needs: nothing
-        is read from a forge, and nothing names a linked account.
+        without a session. It holds only what the setup steps need: nothing
+        is read from a forge, and nothing names a linked account. Its
+        `github.configured` is true once there is an app to sign in with,
+        saved before or entered in this hold.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -2280,6 +2331,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/pull-requests/auto-update/retry:
+    post:
+      operationId: retryPullRequestAutoUpdate
+      summary: Retry a failed automatic branch update
+      description: |
+        Ends the wait that follows a failed automatic branch update and runs
+        the automatic update again at once. The 202 comes back before the forge
+        has answered. The outcome arrives on the dashboard stream:
+        `autoUpdate.failure` goes when the update is accepted, and carries the
+        new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+        updates have been turned off for the pull request meanwhile. A rebase
+        asked of Dependabot or Renovate records no failure, so there is nothing
+        to retry for it (409).
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PullRequestActionRequest"
+      responses:
+        "202":
+          description: The update is being tried again.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `forge` wasn't a known forge,
+            `fullName` wasn't "owner/repo", or `number` wasn't positive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The dashboard doesn't hold that pull request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: The pull request has no failed automatic update to retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
   /api/v1/pull-requests/auto-update:
     post:
       operationId: setPullRequestAutoUpdate
@@ -6253,16 +6354,16 @@ components:
           type: boolean
     GitHubAppInput:
       type: object
-      required: [appId, clientId, clientSecret, privateKey]
+      required: [clientId, privateKey]
       additionalProperties: false
       properties:
         webhook:
           type: boolean
-          default: false
           description: |
             Whether to point the app's webhook at this board
             (`PATCH /app/hook/config`) with the board's own webhook secret.
-            Left out or false, nothing changes on GitHub. With a board
+            Left out, it is true when `appId` is left out too, and false when
+            `appId` is sent. False changes nothing on GitHub. With a board
             address GitHub can't reach (`publicAddress` false) nothing is
             sent and the app reports `webhook: not_set`. The app's "Active"
             switch is not part of that API: the person ticks it on GitHub.
@@ -6271,7 +6372,9 @@ components:
           format: int64
           minimum: 1
           maximum: 9007199254740991
-          description: The numeric App ID from the app's settings page.
+          description: |
+            The numeric App ID from the app's settings page. Left out, it is
+            read from GitHub.
         clientId:
           type: string
           maxLength: 255
@@ -6280,6 +6383,9 @@ components:
           type: string
           maxLength: 1024
           writeOnly: true
+          description: |
+            Left out, the secret saved for the same app is kept. An empty
+            string is refused.
         privateKey:
           type: string
           maxLength: 16384

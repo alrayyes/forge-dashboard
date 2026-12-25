@@ -13,6 +13,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/bradleyfalzon/ghinstallation/v2"
+	jwt "github.com/golang-jwt/jwt/v4"
 )
 
 // ErrAppKeyInvalid is what Verify answers for a private key that is not a PEM
@@ -26,6 +27,11 @@ var ErrAppKeyRejected = errors.New("github: the app private key was refused for 
 // ErrAppUnreachable is what Verify answers when GitHub could not be asked or
 // answered something unexpected.
 var ErrAppUnreachable = errors.New("github: the app could not be checked")
+
+var errUnexpectedClaims = errors.New("github: unexpected claims to sign")
+
+// errAppNotFound is a 404, which only VerifyClientID reads as a refusal.
+var errAppNotFound = errors.New("status 404")
 
 // AppIdentity is what GitHub says about an App.
 type AppIdentity struct {
@@ -60,6 +66,72 @@ func NewAppVerifier(baseURL string) *AppVerifier {
 // GitHub that changes anything, and the key never leaves this process: only a
 // short-lived signed token does.
 func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM string) (AppIdentity, error) {
+	transport, err := appTransport(appID, privateKeyPEM)
+	if err != nil {
+		return AppIdentity{}, err
+	}
+
+	return v.identity(ctx, transport)
+}
+
+// VerifyClientID is Verify for an App known only by its client ID, which GitHub
+// accepts as the token's issuer. The answer says what the App ID is. GitHub
+// does not say whether an unknown issuer or a wrong key was the trouble, so
+// both are ErrAppKeyRejected.
+func (v *AppVerifier) VerifyClientID(ctx context.Context, clientID, privateKeyPEM string) (AppIdentity, error) {
+	key, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(privateKeyPEM))
+	if err != nil {
+		return AppIdentity{}, ErrAppKeyInvalid
+	}
+
+	signer := clientIDSigner{clientID: clientID, inner: ghinstallation.NewRSASigner(jwt.SigningMethodRS256, key)}
+
+	transport, err := ghinstallation.NewAppsTransportWithOptions(http.DefaultTransport, 0, ghinstallation.WithSigner(signer))
+	if err != nil {
+		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
+	}
+
+	got, err := v.identity(ctx, transport)
+
+	switch {
+	case errors.Is(err, errAppNotFound):
+		return AppIdentity{}, ErrAppKeyRejected
+	case err == nil && got.ID < 1:
+		return AppIdentity{}, fmt.Errorf("%w: the answer has no App ID", ErrAppUnreachable)
+	}
+
+	return got, err
+}
+
+// clientIDSigner signs ghinstallation's claims with the client ID as issuer in
+// place of the numeric App ID, the only one it writes itself.
+type clientIDSigner struct {
+	clientID string
+	inner    ghinstallation.Signer
+}
+
+func (s clientIDSigner) Sign(claims jwt.Claims) (string, error) {
+	registered, ok := claims.(*jwt.RegisteredClaims)
+	if !ok {
+		return "", errUnexpectedClaims
+	}
+
+	registered.Issuer = s.clientID
+
+	return s.inner.Sign(registered) //nolint:wrapcheck // ghinstallation wraps it
+}
+
+func appTransport(appID int64, privateKeyPEM string) (http.RoundTripper, error) {
+	transport, err := ghinstallation.NewAppsTransport(http.DefaultTransport, appID, []byte(privateKeyPEM))
+	if err != nil {
+		return nil, ErrAppKeyInvalid
+	}
+
+	return transport, nil
+}
+
+// identity reads GET /app over a transport that signs as the App.
+func (v *AppVerifier) identity(ctx context.Context, transport http.RoundTripper) (AppIdentity, error) {
 	var body struct {
 		ID       int64  `json:"id"`
 		ClientID string `json:"client_id"`
@@ -72,7 +144,7 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 		Permissions map[string]string `json:"permissions"`
 	}
 
-	if err := v.get(ctx, appID, privateKeyPEM, "/app", &body); err != nil {
+	if err := v.get(ctx, transport, "/app", &body); err != nil {
 		return AppIdentity{}, err
 	}
 
@@ -97,20 +169,21 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 		Permissions map[string]string `json:"permissions"`
 	}
 
-	if err := v.get(ctx, appID, privateKeyPEM, "/app/installations/"+strconv.FormatInt(installationID, 10), &body); err != nil {
+	transport, err := appTransport(appID, privateKeyPEM)
+	if err != nil {
+		return InstallationGrant{}, err
+	}
+
+	if err := v.get(ctx, transport, "/app/installations/"+strconv.FormatInt(installationID, 10), &body); err != nil {
 		return InstallationGrant{}, err
 	}
 
 	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL}, nil
 }
 
-// get signs as the App, asks GitHub for path and decodes the answer into out.
-func (v *AppVerifier) get(ctx context.Context, appID int64, privateKeyPEM, path string, out any) error {
-	transport, err := ghinstallation.NewAppsTransport(http.DefaultTransport, appID, []byte(privateKeyPEM))
-	if err != nil {
-		return ErrAppKeyInvalid
-	}
-
+// get asks GitHub for path over transport, which signs as the App, and decodes
+// the answer into out.
+func (v *AppVerifier) get(ctx context.Context, transport http.RoundTripper, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.baseURL+path, nil)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAppUnreachable, err)
@@ -127,6 +200,8 @@ func (v *AppVerifier) get(ctx context.Context, appID int64, privateKeyPEM, path 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return ErrAppKeyRejected
+	case resp.StatusCode == http.StatusNotFound:
+		return fmt.Errorf("%w: %w", ErrAppUnreachable, errAppNotFound)
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("%w: status %d", ErrAppUnreachable, resp.StatusCode)
 	}
