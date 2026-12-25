@@ -27,7 +27,6 @@ const singleUserSpecs = [
   '**/dashboard-teardown.spec.ts',
   '**/page-tops.spec.ts',
   '**/page-landmarks.spec.ts',
-  '**/filter-stale-forge-pick.spec.ts',
   '**/ci-pill-tap-opens.spec.ts',
   '**/checks-incomplete-pill.spec.ts',
   '**/rechecking-pill.spec.ts',

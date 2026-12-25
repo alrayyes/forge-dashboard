@@ -104,7 +104,6 @@
   "filter-sheet-forced-colors.spec.ts": 5.704,
   "filter-sheet-layout.spec.ts": 12.392,
   "filter-single-option.spec.ts": 5.078,
-  "filter-stale-forge-pick.spec.ts": 3.061,
   "first-login-setup.spec.ts": 7.655,
   "first-refresh-first-paint.spec.ts": 18.228,
   "first-refresh-loading.spec.ts": 25.289,
