@@ -65,6 +65,7 @@
     ci,
     merge,
     review,
+    runnerWait,
     term = "",
     ...title
   }: Omit<TitleProps, "item"> &
@@ -105,6 +106,8 @@
       release: boolean;
       /** A stacked row's lines; null where the pull request is in no stack. */
       stack: ComponentProps<typeof StackLines> | null;
+      /** Why the queued checks don't start: no runner is online (#8058). */
+      runnerWait?: string;
     } = $props();
 </script>
 
@@ -139,7 +142,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}{#if runnerWait}<p class="runner-wait">{runnerWait}</p>{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
@@ -171,3 +174,14 @@
     /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
         class="stack-info"
       ><StackLines {...stack} /></div></div>{/if}</div>{/if}
+
+<style>
+  /* A line of its own under the title and its chips. */
+  .runner-wait {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -217,7 +217,10 @@
     createVulnerabilityReports,
     NeedsYou,
     isWaitingForRunner,
+    noRunnerNotice,
+    pollWhileVisible,
     runnerHolding,
+    waitedFor,
     waitingRunCount,
     waitingSince,
     type AccessChange,
@@ -726,7 +729,7 @@
       }),
       notice: () =>
         isWaitingForRunner(latest(b), offlineRunners)
-          ? "No runner is online to take this run."
+          ? noRunnerNotice
           : undefined,
       failureUrl: () => {
         const row = latest(b);
@@ -1207,25 +1210,7 @@
     };
   });
 
-  // A runner going offline sends no event and has no webhook, so the page asks
-  // again about every minute while it is visible, and when it becomes visible
-  // after at least a minute away. Never faster than a minute.
-  $effect(() => {
-    const every = 60_000;
-    let readAt = Date.now();
-    const again = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - readAt < every) return;
-      readAt = Date.now();
-      readOfflineRunners();
-    };
-    const timer = setInterval(again, every);
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
-    };
-  });
+  $effect(() => pollWhileVisible(readOfflineRunners));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
@@ -1283,11 +1268,6 @@
   // the age in a <time>, and a tip with the exact times. A finished run is
   // dated by when it finished; a branch with checks still going, or no run, by
   // its commit. Null where there is no time to show.
-  // "3h" from "3h ago"; a minute or less has no age to give.
-  const waitedFor = (iso: string) => {
-    const since = ago(iso)?.replace(/ ago$/, "");
-    return !since || since === "just now" ? "under a minute" : since;
-  };
   function whenLine(b: MainBranch) {
     const { unfinished, committed, finished } = branchTimes(b);
     const exact = (label: string, iso: string | null) =>
@@ -2503,7 +2483,7 @@
                   {@const holder = runnerHolding(b, offlineRunners)}
                   {#if holder}
                     <p class="mb-waiting">
-                      No runner is online to take this run. Waiting for {waitedFor(
+                      {noRunnerNotice} Waiting for {waitedFor(
                         waitingSince(b, holder),
                       )}.
                     </p>

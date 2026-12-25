@@ -9,7 +9,11 @@ export {
 } from './code-scanning-alerts.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
-export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
+export {
+  createOfflineRunners,
+  type OfflineRunner,
+  pollWhileVisible,
+} from './offline-runners.js';
 export {
   createPushMirrors,
   type PushMirror,
@@ -29,7 +33,11 @@ export {
 } from './vulnerability-reports.js';
 export {
   isWaitingForRunner,
+  noRunnerNotice,
+  pullRunnerNotice,
+  pullRunnerWait,
   runnerHolding,
+  waitedFor,
   waitingRunCount,
   waitingSince,
 } from './waiting-runs.js';

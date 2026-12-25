@@ -30,6 +30,11 @@ type ChecksPage = {
   folds: ReturnType<typeof createRowFolds>;
   // The pill a row draws for a fold, from features/rows, which this can't import.
   pillFor: (item: PullRequestItem, fold: PullRequestFold | null) => CiPillModel;
+  // The line under the header's pill, from features/needs-you (#8058).
+  notice: (
+    item: PullRequestItem,
+    pill: CiPillModel | null,
+  ) => string | undefined;
   rerunState: Record<string, RerunState>;
   rerunQueued: (item: PullRequestItem) => boolean;
   sendRerun: (item: PullRequestItem, announce: boolean) => unknown;
@@ -220,6 +225,7 @@ export function createPullChecks(page: ChecksPage) {
         number: item.number,
       }),
       paused: page.paused,
+      notice: (pill) => page.notice(pipelineItem ?? item, pill),
       // The row's own pill, read from the jobs the dialog lists, held-for-
       // approval runs included.
       pill: (checks, runs) => {

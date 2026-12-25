@@ -19,7 +19,7 @@ function parts() {
       openDetailsDialog,
       openIssueDialog,
       view: () => 'pulls',
-      ciPillProps: () => ({ status: 'none' }),
+      ciPillProps: () => ({ status: 'none', model: {} }),
     },
     {
       get: (target, name) =>
@@ -71,7 +71,7 @@ function mergeRow(
       rowAutoUpdateOffer: () => switchOffer,
       rowCloseOffer: () => null,
       rowUpdateBranch: () => null,
-      ciPillProps: () => ({ status }),
+      ciPillProps: () => ({ status, model: {} }),
       attributeChips: () => [],
       mergeState: {},
       closeState: {},
