@@ -275,7 +275,6 @@
   "pull-request-merge-states.spec.ts": 8.009,
   "pull-request-merge.spec.ts": 16.258,
   "pull-request-number-filter.spec.ts": 7.722,
-  "pull-request-renovate-rebase.spec.ts": 5.003,
   "pull-request-reopen.spec.ts": 8.375,
   "pull-request-rows-live.spec.ts": 21.157,
   "pull-request-status-area.spec.ts": 6.363,

@@ -205,7 +205,6 @@ const singleUserSpecs = [
   '**/pull-request-merge-refusal.spec.ts',
   '**/pull-request-merge.spec.ts',
   '**/pull-request-merge-states.spec.ts',
-  '**/pull-request-renovate-rebase.spec.ts',
   '**/pull-request-status-area.spec.ts',
   '**/merge-wait-chip.spec.ts',
   '**/pull-request-update-branch.spec.ts',
