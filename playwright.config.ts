@@ -176,7 +176,6 @@ const singleUserSpecs = [
   '**/conflict-not-confirmed.spec.ts',
   '**/conflict-not-confirmed-reason.spec.ts',
   '**/print-reason-once.spec.ts',
-  '**/row-claim-state-pills.spec.ts',
   '**/conflict-row-warning-only.spec.ts',
   '**/rebase-requested-behind.spec.ts',
   '**/issue-author-avatar.spec.ts',
