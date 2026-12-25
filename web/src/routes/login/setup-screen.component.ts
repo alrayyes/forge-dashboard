@@ -14,25 +14,53 @@ const realCreate = navigator.credentials.create;
 let open = true;
 let beginStatus = 200;
 let begins = 0;
+// What a reset board holds: the code it printed, and whether this browser has
+// entered it.
+let reset = false;
+let passed = false;
+let codeAnswer: { status: number; body: unknown; retryAfter?: string };
+let beginBody: unknown;
+let codes: string[] = [];
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
+
+function answerCode(init?: RequestInit) {
+  codes.push((JSON.parse(String(init?.body)) as { code: string }).code);
+  if (codeAnswer.status === 204) {
+    passed = true;
+    return new Response(null, { status: 204 });
+  }
+  return new Response(JSON.stringify(codeAnswer.body), {
+    status: codeAnswer.status,
+    headers: codeAnswer.retryAfter
+      ? { 'Retry-After': codeAnswer.retryAfter }
+      : {},
+  });
+}
 
 beforeEach(() => {
   history.replaceState(null, '', '/');
   open = true;
   beginStatus = 200;
   begins = 0;
-  window.fetch = (async (input: RequestInfo | URL) => {
+  reset = false;
+  passed = false;
+  codes = [];
+  codeAnswer = { status: 204, body: null };
+  beginBody = { error: 'registration is closed' };
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes('registration-status')) return reply({ open });
+    if (url.includes('registration-status'))
+      return reply({ open, reset, setupCodeRequired: reset && !passed });
+    if (url.includes('auth/setup-code')) return answerCode(init);
     if (url.includes('auth/methods'))
       return reply({ passkey: !open, registrationOpen: open, oauth: [] });
     if (url.includes('register/begin')) {
       begins++;
       if (beginStatus !== 200) {
-        open = false;
-        return reply({ error: 'registration is closed' }, beginStatus);
+        open = reset;
+        return reply(beginBody, beginStatus);
       }
       return reply({ publicKey: { challenge: 'AA', user: { id: 'AA' } } });
     }
@@ -168,4 +196,114 @@ test('somebody else finishing first leads to sign in', async () => {
   await expect
     .element(page.getByRole('button', { name: 'Sign in with a passkey' }))
     .toHaveFocus();
+});
+
+const codeField = () => page.getByRole('textbox', { name: 'Setup code' });
+const submitCode = () => page.getByRole('button', { name: 'Continue' });
+
+test('a reset board asks for the code before anything else', async () => {
+  reset = true;
+  await render(LoginPage);
+
+  await expect.element(heading()).toHaveTextContent('Enter your setup code');
+  await expect
+    .element(
+      page.getByText(
+        'This board was reset. The reset command printed a code on the server when it ran.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(codeField()).toHaveValue('');
+  await expect
+    .element(codeField())
+    .toHaveAccessibleDescription('It works once');
+  expect(create().elements()).toHaveLength(0);
+  expect(document.title).toBe('Set up — Forge Board');
+  await expectAccessible();
+});
+
+test('a wrong code empties the field, focuses it and says so', async () => {
+  reset = true;
+  codeAnswer = {
+    status: 403,
+    body: { error: "that code didn't work", code: 'setup_code_refused' },
+  };
+  await render(LoginPage);
+  await codeField().fill('AAAA-AAAA-AAAA-AAAA');
+  await submitCode().click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent(
+      "That code didn't work. Check it, or run the reset command again for a new one.",
+    );
+  await expect.element(codeField()).toHaveValue('');
+  await expect.element(codeField()).toHaveFocus();
+  await expect.element(codeField()).toHaveAttribute('aria-invalid', 'true');
+  expect(codes).toEqual(['AAAA-AAAA-AAAA-AAAA']);
+  await expectAccessible();
+});
+
+test('too many tries says how long to wait', async () => {
+  reset = true;
+  codeAnswer = {
+    status: 429,
+    body: { error: 'too many tries, try again in 5 minutes' },
+    retryAfter: '300',
+  };
+  await render(LoginPage);
+  await codeField().fill('AAAA-AAAA-AAAA-AAAA');
+  await submitCode().click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Too many tries. Try again in 5 minutes.');
+});
+
+test('an empty field sends nothing, so it costs no try', async () => {
+  reset = true;
+  await render(LoginPage);
+  await submitCode().click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Enter the code first.');
+  expect(codes).toEqual([]);
+});
+
+test('the right code leads to creating a passkey', async () => {
+  reset = true;
+  await render(LoginPage);
+  await codeField().fill('AAAA-AAAA-AAAA-AAAA');
+  await submitCode().click();
+
+  await expect.element(heading()).toHaveTextContent('Set up Forge Board');
+  await expect
+    .element(
+      page.getByText(
+        "Your settings are still here. Choose how you'll sign in from now on.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(create()).toHaveFocus();
+  await expectAccessible();
+});
+
+test('a browser whose code ran out is asked for a new one', async () => {
+  reset = true;
+  passed = true;
+  beginStatus = 403;
+  beginBody = {
+    error: 'enter the setup code first',
+    code: 'setup_code_required',
+  };
+  await render(LoginPage);
+  await create().click();
+
+  await expect.element(heading()).toHaveTextContent('Enter your setup code');
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent(
+      'This browser needs a new code. Run the reset command again to get one.',
+    );
 });

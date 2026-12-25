@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 )
@@ -50,8 +51,11 @@ func forgeLabel(forge string) string {
 
 func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		creation, err := svc.BeginRegistration(r.Context())
+		creation, err := svc.BeginRegistration(r.Context(), auth.SetupPass(r))
 		if err != nil {
+			if writeSetupRequired(w, err) {
+				return
+			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {
 				writeJSON(w, http.StatusForbidden, errorBody("registration is closed"))
 
@@ -71,12 +75,16 @@ type registrationStatusResponse struct {
 	// moment POST /api/v1/auth/register/begin is allowed at all. The login page
 	// uses this to decide whether to show the setup screen.
 	Open bool `json:"open"`
+	// Reset is true while a reset board waits for its new owner.
+	Reset bool `json:"reset"`
+	// SetupCodeRequired is true while this browser still has to enter the code.
+	SetupCodeRequired bool `json:"setupCodeRequired"`
 }
 
 // handleRegistrationStatus is unauthenticated — a visitor deciding
 // whether to show the setup screen has no session yet by
 // definition.
-func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
+func handleRegistrationStatus(svc *auth.Service, store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		owned, err := svc.HasOwner(r.Context())
 		if err != nil {
@@ -84,14 +92,29 @@ func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
 
 			return
 		}
-		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !owned})
+		reset, err := store.AwaitingSetup(r.Context())
+		if err != nil {
+			serverError(w, r, err, "could not check registration status")
+
+			return
+		}
+		passed, err := store.HasSetupPass(r.Context(), auth.SetupPass(r), time.Now())
+		if err != nil {
+			serverError(w, r, err, "could not check registration status")
+
+			return
+		}
+		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !owned, Reset: reset, SetupCodeRequired: reset && !passed})
 	}
 }
 
 func handleRegisterFinish(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, err := deps.AuthService.FinishRegistration(r.Context(), r)
+		u, err := deps.AuthService.FinishRegistration(r.Context(), r, auth.SetupPass(r))
 		if err != nil {
+			if writeSetupRequired(w, err) {
+				return
+			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {
 				writeJSON(w, http.StatusForbidden, errorBody("registration is closed"))
 
@@ -102,6 +125,9 @@ func handleRegisterFinish(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		if auth.SetupPass(r) != "" {
+			auth.ClearSetupCookie(w, auth.IsHTTPS(r))
+		}
 		startSession(w, r, deps, u)
 	}
 }

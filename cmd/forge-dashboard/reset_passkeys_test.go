@@ -9,6 +9,8 @@ import (
 	"encoding/base64"
 	"log/slog"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,11 +81,47 @@ func TestResetPasskeys_WithYes_BacksUpClearsAndKeepsTheOwnersRow(t *testing.T) {
 	owner, err := f.store.Owner(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, f.owner.ID, owner.ID)
-	assert.Contains(t, out.String(), "Registration is open")
 }
 
-// The forge link is another way to the same owner, so the operator's reset
-// leaves it, and the sign-in opt-in, as they were.
+// codeIn is the setup code the command printed.
+func codeIn(t *testing.T, out string) string {
+	t.Helper()
+	m := regexp.MustCompile(`Setup code: (\S+)`).FindStringSubmatch(out)
+	require.Len(t, m, 2, out)
+
+	return m[1]
+}
+
+func TestResetPasskeys_WithYes_PrintsAWorkingCodeAndNeverLogsIt(t *testing.T) {
+	f := newResetFixture(t, true)
+	var out, logged bytes.Buffer
+
+	err := resetPasskeys(t.Context(), f.db, f.path, resetOptions{Yes: true}, &out, slog.New(slog.NewTextHandler(&logged, nil)))
+
+	require.NoError(t, err)
+	code := codeIn(t, out.String())
+	assert.NotContains(t, logged.String(), code)
+	assert.NotContains(t, logged.String(), strings.ReplaceAll(code, "-", ""))
+	_, err = f.store.AcceptSetupCode(t.Context(), code, time.Now())
+	require.NoError(t, err)
+}
+
+func TestResetPasskeys_RunAgainBeforeTheNewOwner_PrintsANewCodeWithoutYes(t *testing.T) {
+	f := newResetFixture(t, true)
+	var first, second bytes.Buffer
+	require.NoError(t, resetPasskeys(t.Context(), f.db, f.path, resetOptions{Yes: true}, &first, slog.Default()))
+
+	err := resetPasskeys(t.Context(), f.db, f.path, resetOptions{}, &second, slog.Default())
+
+	require.NoError(t, err)
+	_, err = f.store.AcceptSetupCode(t.Context(), codeIn(t, first.String()), time.Now())
+	require.ErrorIs(t, err, auth.ErrSetupCodeRefused)
+	_, err = f.store.AcceptSetupCode(t.Context(), codeIn(t, second.String()), time.Now())
+	require.NoError(t, err)
+}
+
+// The forge link and its token stay, but an old linked account must not be a
+// way in without the code, so its sign-in opt-in goes.
 func TestResetPasskeys_WithYesAndTokens_KeepsTheForgeLink(t *testing.T) {
 	f := newResetFixture(t, true)
 	cipher, err := settings.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
@@ -106,7 +144,7 @@ func TestResetPasskeys_WithYesAndTokens_KeepsTheForgeLink(t *testing.T) {
 	assert.Equal(t, "refresh", kept.RefreshToken)
 	on, err := links.SignInEnabled(t.Context(), "github")
 	require.NoError(t, err)
-	assert.True(t, on)
+	assert.False(t, on)
 }
 
 func TestResetPasskeys_NoPasskeyToClear_SaysSoAndSucceedsWithoutYes(t *testing.T) {

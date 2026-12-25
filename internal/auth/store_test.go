@@ -275,7 +275,7 @@ func TestStore_AddFirstCredential_NobodyRegisteredYet_AttachesThePasskey(t *test
 	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
@@ -289,9 +289,9 @@ func TestStore_AddFirstCredential_AnotherUserHoldsAPasskey_ReturnsErrRegistratio
 	require.NoError(t, err)
 	loser, err := store.CreateUser(t.Context(), "loser", "Loser")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
-	err = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	err = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	assert.ErrorIs(t, err, auth.ErrRegistrationClosed)
 }
@@ -303,9 +303,9 @@ func TestStore_AddFirstCredential_Refused_RemovesThePendingUser(t *testing.T) {
 	require.NoError(t, err)
 	loser, err := store.CreateUser(t.Context(), "loser", "Loser")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
-	_ = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	_ = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	_, err = store.GetUserByUsername(t.Context(), "loser")
 	assert.ErrorIs(t, err, auth.ErrNotFound)
@@ -317,7 +317,7 @@ func TestStore_AddFirstCredential_KeepsTheRowsUsername(t *testing.T) {
 	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
 	got, err := store.GetUserByUsername(t.Context(), "ryan")
 	require.NoError(t, err)
@@ -842,6 +842,8 @@ func TestStore_ResetPasskeys_ClearsPasskeysAndSessionsAndKeepsTheRowAndTokens(t 
 	res, err := store.ResetPasskeys(t.Context(), false)
 	require.NoError(t, err)
 
+	assert.NotEmpty(t, res.SetupCode)
+	res.SetupCode = ""
 	assert.Equal(t, auth.ResetResult{Username: "ryan", Passkeys: 1, Sessions: 1}, res)
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err, "the row, and so its id, is what the settings hang off")
@@ -889,11 +891,11 @@ func TestStore_AddFirstCredential_PendingRowCreatedAfterAnotherRegistered_Return
 	store := newTestStore(t)
 	first, err := store.CreateUser(t.Context(), "first", "First")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), first.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), first.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 	late, err := store.CreateUser(t.Context(), "late", "Late")
 	require.NoError(t, err)
 
-	err = store.AddFirstCredential(t.Context(), late.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	err = store.AddFirstCredential(t.Context(), late.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	assert.ErrorIs(t, err, auth.ErrRegistrationClosed)
 }

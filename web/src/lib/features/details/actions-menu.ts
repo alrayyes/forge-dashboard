@@ -17,9 +17,8 @@ export function menuFromCells(groups: HTMLElement[][]): ActionsMenu {
           return control.getAttribute('aria-disabled') === 'true';
         },
         reason: (
-          cell.querySelector(
-            '.row-action-note-reason, .row-action-reason, .row-action-reason-text',
-          )?.textContent ?? ''
+          cell.querySelector('.row-action-note-reason, .row-action-reason-text')
+            ?.textContent ?? ''
         ).trim(),
         run: () => control.click(),
       };

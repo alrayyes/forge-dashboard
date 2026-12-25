@@ -65,6 +65,49 @@ func SessionToken(r *http.Request) (string, bool) {
 	return c.Value, true
 }
 
+// SetupCookieName carries the pass of the browser that entered a reset board's
+// setup code. It is sent to the sign-in endpoints only.
+const SetupCookieName = "forge_dashboard_setup"
+
+const setupCookiePath = "/api/v1/auth"
+
+// SetSetupCookie keeps the pass AcceptSetupCode returned in the browser.
+func SetSetupCookie(w http.ResponseWriter, pass string, secure bool) {
+	// #nosec G124 -- see SetSessionCookie.
+	http.SetCookie(w, &http.Cookie{
+		Name:     SetupCookieName,
+		Value:    pass,
+		Path:     setupCookiePath,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(SetupPassTTL.Seconds()),
+	})
+}
+
+// ClearSetupCookie drops the pass once setup is done.
+func ClearSetupCookie(w http.ResponseWriter, secure bool) {
+	// #nosec G124 -- see SetSessionCookie.
+	http.SetCookie(w, &http.Cookie{
+		Name:     SetupCookieName,
+		Path:     setupCookiePath,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   -1,
+	})
+}
+
+// SetupPass reads the setup cookie from r, "" without one.
+func SetupPass(r *http.Request) string {
+	c, err := r.Cookie(SetupCookieName)
+	if err != nil {
+		return ""
+	}
+
+	return c.Value
+}
+
 // BearerToken reads an "Authorization: Bearer <token>" header from r, if
 // any — a personal API token, checked by RequireAuth as a fallback when
 // there's no session cookie, so a script can authenticate the same way a

@@ -132,10 +132,9 @@ const row = (page: Page, title: string) =>
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
 
-// Nothing to reveal: no "i" hint, no tooltip bubble, no info button.
+// Nothing to reveal: no tooltip bubble, no info button.
 async function expectNoHoverOnly(scope: Locator) {
-  await expect(scope.locator('.row-action-locked-hint')).toHaveCount(0);
-  await expect(scope.locator('.row-action-reason')).toHaveCount(0);
+  await expect(scope.getByRole('tooltip')).toHaveCount(0);
   await expect(scope.locator('.info')).toHaveCount(0);
 }
 

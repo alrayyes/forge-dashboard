@@ -16,7 +16,13 @@ function serve(beginStatus: number, thenOpen = false) {
   let asked = 0;
   window.fetch = (async (input: RequestInfo | URL) =>
     String(input).includes('registration-status')
-      ? new Response(JSON.stringify({ open: thenOpen && asked++ > 0 }))
+      ? new Response(
+          JSON.stringify({
+            open: thenOpen && asked++ > 0,
+            reset: false,
+            setupCodeRequired: false,
+          }),
+        )
       : new Response(JSON.stringify({ error: 'refused' }), {
           status: beginStatus,
         })) as unknown as typeof fetch;

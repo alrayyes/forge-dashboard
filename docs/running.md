@@ -293,8 +293,8 @@ An instance has one owner. Whoever finishes the first passkey registration on
 an empty instance becomes its owner, so register yours as soon as a new instance
 is up.
 
-An instance has no email or SMS recovery. Whoever controls the host can reopen
-registration with a command of the same binary, run with the same `DB_PATH`
+An instance has no email or SMS recovery. Whoever controls the host can reset
+the owner with a command of the same binary, run with the same `DB_PATH`
 as the server. It needs only the database, so `ENCRYPTION_KEY` is not required
 for this command. This is also the way back in when the only passkey is one
 kept on a security key from before sign-in went discoverable: no device offers
@@ -313,6 +313,7 @@ DB_PATH=./data/forge-dashboard.db ./forge-dashboard reset-passkeys --yes
 The command:
 
 - clears the owner's passkeys and signs every session out;
+- turns forge sign-in off and prints a setup code;
 - keeps the user row, so every saved setting and the webhook token stay, and the
   passkey you register next attaches to that same user;
 - keeps API tokens, unless you add `--tokens`;
@@ -331,12 +332,22 @@ If the instance has an owner, with or without a passkey, the command refuses
 until you pass `--yes`. With no owner it changes nothing and says registration
 is already open.
 
-**Registration is open to anyone who can reach the site until the owner
-finishes a passkey.** Run the command when you are ready to register, open the
-site straight away, and register. If a stranger finishes first, they become the
-owner of your settings. Run the command again, then register yours.
-Restrict who can reach the instance while the window is open if it is exposed
-to the internet.
+A reset prints a **setup code** on the terminal. The server keeps only a hash of
+it and never logs it. Until a new passkey is registered, `/login` asks for the
+code and the server refuses a registration without it. A stranger who finds the
+site meanwhile can't take the board.
+
+- A code works once. The browser that entered it has 15 minutes to create the
+  passkey, and no other browser can.
+- Five wrong tries from one address, then one more every 5 minutes. The count
+  is per address, so a stranger's tries don't lock you out.
+- A lost, used or expired code: run the command again. It prints a new one, which
+  is the only one that works, and needs no `--yes`.
+- Forge sign-in is turned off. Turn it on again in Settings once you're back in,
+  so an account linked before the reset can't get in without the code.
+
+A new instance nobody has owned asks for no code. Whoever registers first owns
+it, so register as soon as it's up.
 
 ## Schema upgrades
 

@@ -37,10 +37,10 @@ func TestBeginRegistration_AbandonedRegistration_CanBeReclaimed(t *testing.T) {
 	t.Parallel()
 	svc, _ := newTestService(t)
 
-	_, err := svc.BeginRegistration(t.Context())
+	_, err := svc.BeginRegistration(t.Context(), "")
 	require.NoError(t, err)
 
-	_, err = svc.BeginRegistration(t.Context())
+	_, err = svc.BeginRegistration(t.Context(), "")
 
 	assert.NoError(t, err)
 }
@@ -53,7 +53,7 @@ func TestBeginLogin_AbandonedRegistration_ReturnsErrNotFound(t *testing.T) {
 	t.Parallel()
 	svc, _ := newTestService(t)
 
-	_, err := svc.BeginRegistration(t.Context())
+	_, err := svc.BeginRegistration(t.Context(), "")
 	require.NoError(t, err)
 
 	_, err = svc.BeginLogin(t.Context())
@@ -65,7 +65,7 @@ func TestBeginRegistration_FirstUser_Succeeds(t *testing.T) {
 	t.Parallel()
 	svc, store := newTestService(t)
 
-	_, err := svc.BeginRegistration(t.Context())
+	_, err := svc.BeginRegistration(t.Context(), "")
 	require.NoError(t, err)
 
 	_, err = store.GetUserByUsername(t.Context(), "owner")
@@ -82,7 +82,7 @@ func TestBeginRegistration_AfterAUserHoldsAPasskey_IsClosed(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	_, err = svc.BeginRegistration(t.Context())
+	_, err = svc.BeginRegistration(t.Context(), "")
 
 	require.ErrorIs(t, err, auth.ErrRegistrationClosed)
 
@@ -102,7 +102,7 @@ func TestBeginRegistration_PasskeyLessUser_KeepsTheRowAndItsID(t *testing.T) {
 	require.NoError(t, err)
 
 	for range 2 {
-		_, err = svc.BeginRegistration(t.Context())
+		_, err = svc.BeginRegistration(t.Context(), "")
 		require.NoError(t, err)
 	}
 
@@ -133,7 +133,7 @@ func TestBeginRegistration_ClearsExpiredAbandonedRowsOfOtherUsernames(t *testing
 	_, err = db.ExecContext(t.Context(), `UPDATE users SET created_at = ? WHERE username = 'stale'`, time.Now().UTC().Add(-time.Hour))
 	require.NoError(t, err)
 
-	_, err = svc.BeginRegistration(t.Context())
+	_, err = svc.BeginRegistration(t.Context(), "")
 	require.NoError(t, err)
 
 	_, err = store.GetUserByUsername(t.Context(), "owner")

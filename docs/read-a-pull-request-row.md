@@ -46,9 +46,9 @@ same host and scheme as the saved instance, or on Gravatar or Libravatar. Any
 other host, a missing image or one that can't load shows the author's initial
 on a neutral circle. A screen reader hears the name once.
 
-A locked Merge, Update branch, Close pull request or bot rebase button has an
-info button beside it. Tap it, or press Enter or Space, to read why. Escape
-closes it.
+A locked Merge, Update branch, Rerun failed, Close pull request or bot rebase
+button has an info button beside it. Tap it, or press Enter or Space, to read
+why. Escape closes it.
 
 ## On a phone
 

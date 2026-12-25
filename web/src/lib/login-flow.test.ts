@@ -2,11 +2,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
   ApiError,
-  checkRegistrationOpen,
+  checkRegistration,
   failedRequest,
   loginFailure,
   loginFailureTracker,
   registrationFailure,
+  setupCodeFailure,
 } from './login-flow';
 
 describe('loginFailure', () => {
@@ -125,28 +126,61 @@ describe('loginFailureTracker', () => {
   });
 });
 
-describe('checkRegistrationOpen', () => {
+describe('checkRegistration', () => {
   const answer = (body: unknown, ok = true) =>
     (async () =>
       ({ ok, json: async () => body }) as Response) as unknown as typeof fetch;
+  const closed = { open: false, reset: false, codeRequired: false };
 
-  test('is true when the server says registration is open', async () => {
-    expect(await checkRegistrationOpen(answer({ open: true }))).toBe(true);
+  test('says an unowned board is open and needs no code', async () => {
+    const got = await checkRegistration(
+      answer({ open: true, reset: false, setupCodeRequired: false }),
+    );
+    expect(got).toEqual({ open: true, reset: false, codeRequired: false });
   });
 
-  test('is false when the server says it is closed', async () => {
-    expect(await checkRegistrationOpen(answer({ open: false }))).toBe(false);
+  test('says a reset board asks this browser for the code', async () => {
+    const got = await checkRegistration(
+      answer({ open: true, reset: true, setupCodeRequired: true }),
+    );
+    expect(got).toEqual({ open: true, reset: true, codeRequired: true });
   });
 
-  test('is false on a failed response', async () => {
-    expect(await checkRegistrationOpen(answer({}, false))).toBe(false);
+  test('reads a failed response as closed', async () => {
+    expect(await checkRegistration(answer({}, false))).toEqual(closed);
   });
 
-  test('is false when the request throws', async () => {
+  test('reads a request that throws as closed', async () => {
     const down = (async () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
-    expect(await checkRegistrationOpen(down)).toBe(false);
+    expect(await checkRegistration(down)).toEqual(closed);
+  });
+});
+
+describe('setupCodeFailure', () => {
+  test('words a refused code', () => {
+    const err = new ApiError(
+      "that code didn't work",
+      403,
+      undefined,
+      'setup_code_refused',
+    );
+    expect(setupCodeFailure(err)).toBe(
+      "That code didn't work. Check it, or run the reset command again for a new one.",
+    );
+  });
+
+  test('says how long to wait after too many tries', () => {
+    const err = new ApiError('too many tries', 429, 300);
+    expect(setupCodeFailure(err)).toBe(
+      'Too many tries. Try again in 5 minutes.',
+    );
+  });
+
+  test('does not call a server fault a wrong code', () => {
+    const err = new ApiError('could not check the setup code', 500);
+    expect(setupCodeFailure(err)).toBe("Couldn't check the code. Try again.");
   });
 });
 

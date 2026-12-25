@@ -63,6 +63,9 @@ type Store struct {
 	// forgeSignIns says whether a connected forge account may sign in. Nil
 	// means none can, which refuses the removal of the last passkey.
 	forgeSignIns func(context.Context, *sql.Tx) (bool, error)
+
+	// onReset is what else ResetPasskeys changes, in its transaction.
+	onReset func(context.Context, *sql.Tx) error
 }
 
 // SetForgeSignIns wires up what RemoveCredential asks before it removes the
@@ -70,6 +73,12 @@ type Store struct {
 // read through the one it is given. Call it before serving.
 func (s *Store) SetForgeSignIns(allowed func(context.Context, *sql.Tx) (bool, error)) {
 	s.forgeSignIns = allowed
+}
+
+// SetOnReset wires up what else a reset changes. It runs inside the reset's own
+// transaction, so it must write through the one it is given.
+func (s *Store) SetOnReset(onReset func(context.Context, *sql.Tx) error) {
+	s.onReset = onReset
 }
 
 // inTx runs do in one transaction. The database's transactions take the write
@@ -136,6 +145,13 @@ const schema = `
 		credential_id TEXT PRIMARY KEY,
 		label TEXT NOT NULL,
 		created_at TIMESTAMP NOT NULL
+	);
+
+	CREATE TABLE IF NOT EXISTS setup_codes (
+		id INTEGER PRIMARY KEY CHECK (id = 1),
+		code_hash TEXT NOT NULL,
+		browser_hash TEXT NOT NULL DEFAULT '',
+		browser_expires_at TIMESTAMP
 	);
 
 	CREATE TABLE IF NOT EXISTS request_log (
@@ -423,16 +439,19 @@ type ResetResult struct {
 	Passkeys int
 	Sessions int
 	Tokens   int
+	// SetupCode is what the new owner types to set the board up. Only its hash
+	// is stored, so this is the one time it can be read.
+	SetupCode string
 }
 
 // ResetPasskeys is the operator's way back in after the only passkey is lost.
-// It clears the owner's passkeys and signs every session out, in one
-// transaction, gives up the owner's claim and keeps the user row, so the
+// It clears the owner's passkeys, signs every session out and asks the next
+// owner for a setup code, in one transaction, gives up the owner's claim and keeps the user row, so the
 // passkey registered next attaches to it. The settings tables hold no user and are untouched. API tokens stay
 // unless withTokens, since they are separate secrets the lost authenticator
 // never protected. With no passkey the instance is open to the first
 // registration again (ClaimUnregisteredUser
-// attaches it to this row).
+// attaches it to this row), for whoever has the setup code.
 func (s *Store) ResetPasskeys(ctx context.Context, withTokens bool) (ResetResult, error) {
 	owner, err := s.Owner(ctx)
 	if err != nil {
@@ -466,6 +485,15 @@ func (s *Store) ResetPasskeys(ctx context.Context, withTokens bool) (ResetResult
 	if withTokens {
 		if res.Tokens, err = deleteCount(ctx, tx, `DELETE FROM api_tokens`); err != nil {
 			return ResetResult{}, fmt.Errorf("auth: clear API tokens: %w", err)
+		}
+	}
+
+	if res.SetupCode, err = issueSetupCode(ctx, tx); err != nil {
+		return ResetResult{}, err
+	}
+	if s.onReset != nil {
+		if err := s.onReset(ctx, tx); err != nil {
+			return ResetResult{}, fmt.Errorf("auth: reset: %w", err)
 		}
 	}
 
@@ -522,6 +550,10 @@ func scanUser(row rowScanner) (*User, error) {
 // passkey, from a just-finished registration ceremony.
 func (s *Store) AddCredential(ctx context.Context, cred webauthn.Credential) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
+		// A reset board is claimed with its setup code, in AddFirstCredential.
+		if err := requireSetupPass(ctx, tx, "", time.Now()); err != nil {
+			return err
+		}
 		u, err := ownerFrom(ctx, tx)
 		if err != nil {
 			return err
@@ -536,8 +568,10 @@ func (s *Store) AddCredential(ctx context.Context, cred webauthn.Credential) err
 // instance nobody owns. It is first-wins: the write happens only while no user
 // owns the board, decided by the same statement that
 // writes it, so two ceremonies finishing together cannot both succeed. The
-// loser gets ErrRegistrationClosed and its pending user row is removed.
-func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred webauthn.Credential) error {
+// loser gets ErrRegistrationClosed and its pending user row is removed. On a
+// reset board setupPass must be the one AcceptSetupCode returned, or the claim
+// is refused with ErrSetupCodeRequired.
+func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred webauthn.Credential, setupPass string) error {
 	credsJSON, err := json.Marshal([]webauthn.Credential{cred})
 	if err != nil {
 		return fmt.Errorf("auth: encode credentials: %w", err)
@@ -551,6 +585,10 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 		return fmt.Errorf("auth: begin first registration: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if err := requireSetupPass(ctx, tx, setupPass, time.Now()); err != nil {
+		return err
+	}
 
 	id := encodeID(userID)
 	// Passkey-less rows other than this one are abandoned attempts. They go
@@ -585,6 +623,9 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 
 		return ErrRegistrationClosed
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setup_codes`); err != nil {
+		return fmt.Errorf("auth: retire the setup code: %w", err)
+	}
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("auth: commit first registration: %w", err)
@@ -602,21 +643,27 @@ func (s *Store) AddOnlyPasskey(ctx context.Context, userID []byte, cred webauthn
 	if err != nil {
 		return fmt.Errorf("auth: encode credentials: %w", err)
 	}
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE users SET credentials_json = ?, claimed = 1 WHERE id = ? AND credentials_json = '[]'`,
-		string(credsJSON), encodeID(userID))
-	if err != nil {
-		return fmt.Errorf("auth: save the only passkey: %w", err)
-	}
-	saved, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("auth: save the only passkey: %w", err)
-	}
-	if saved == 0 {
-		return ErrPasskeyRegistered
-	}
 
-	return nil
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := requireSetupPass(ctx, tx, "", time.Now()); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx,
+			`UPDATE users SET credentials_json = ?, claimed = 1 WHERE id = ? AND credentials_json = '[]'`,
+			string(credsJSON), encodeID(userID))
+		if err != nil {
+			return fmt.Errorf("auth: save the only passkey: %w", err)
+		}
+		saved, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("auth: save the only passkey: %w", err)
+		}
+		if saved == 0 {
+			return ErrPasskeyRegistered
+		}
+
+		return nil
+	})
 }
 
 // UpdateCredential replaces the stored credential sharing cred's ID —
