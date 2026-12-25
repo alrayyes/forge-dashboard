@@ -571,7 +571,7 @@ test.describe('insights page', () => {
       );
     });
 
-    test('repo, author, and label options are populated from the combined pull request and issue data', async ({
+    test('repo, author, and label options come from the shown tab (#8418)', async ({
       page,
     }) => {
       await mockDashboard(page, {
@@ -581,21 +581,30 @@ test.describe('insights page', () => {
             author: 'alice',
             labels: [{ name: 'bug', color: 'd73a4a' }],
           }),
+          pr('success', { repo: 'alrayyes/three', author: 'carol' }),
         ],
-        issues: [issue({ repo: 'alrayyes/two', author: 'bob' })],
+        issues: [
+          issue({ repo: 'alrayyes/two', author: 'bob' }),
+          issue({ repo: 'alrayyes/four', author: 'dan' }),
+        ],
       });
 
       await page.goto('/insights.html');
-      await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
-        1,
-      );
 
       await expect
         .poll(() => pickTexts(page, 'repo'))
-        .toEqual(['alrayyes/one', 'alrayyes/two']);
+        .toEqual(['alrayyes/four', 'alrayyes/two']);
       await expect
         .poll(() => pickTexts(page, 'author'))
-        .toEqual(['alice', 'bob']);
+        .toEqual(['bob', 'dan']);
+
+      await showTab(page, 'Pull requests');
+      await expect
+        .poll(() => pickTexts(page, 'repo'))
+        .toEqual(['alrayyes/one', 'alrayyes/three']);
+      await expect
+        .poll(() => pickTexts(page, 'author'))
+        .toEqual(['alice', 'carol']);
       await expect(
         page.locator('#shared-label-filter-panel .label-filter-option'),
       ).toHaveText(['bug']);

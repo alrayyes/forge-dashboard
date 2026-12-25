@@ -152,12 +152,14 @@ test.describe('forge buttons on Insights (#1427)', () => {
       ],
     );
     await expect(forgePill(page, 'gitea')).toBeVisible();
+    // No issues here, so every forge counts none on this tab (#8418).
     await expect(forgeGroup(page).getByRole('radio')).toHaveText([
-      'All',
-      'GitHub',
-      'Codeberg',
-      'Gitea',
+      /^All\s*$/,
+      /^GitHub\s*0$/,
+      /^Codeberg\s*0$/,
+      /^Gitea\s*0$/,
     ]);
+    await page.getByRole('tab', { name: 'Pull requests' }).click();
     await forgePill(page, 'gitea').click();
     await expect(forgePill(page, 'gitea')).toHaveAttribute(
       'aria-checked',
