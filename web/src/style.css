@@ -6947,9 +6947,10 @@ footer a[aria-current="page"] {
       padding-inline: 6px 20px;
     }
     /* A list's search row keeps them side by side whatever their widest
-       option measures (#5896). */
+       option measures (#5896). The basis is in rem, so under enlarged text
+       they stack instead of running a label under its arrow (#4849). */
     .filter-bar-top .board-sorting select.group-select {
-      flex: 1 1 0;
+      flex: 1 1 9rem;
       min-width: 0;
     }
   }
