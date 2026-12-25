@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.12.0](https://github.com/alrayyes/forge-dashboard/compare/v24.11.0...v24.12.0) (2026-12-25)
+
+
+### Features
+
+* **web:** choose once or keep updating from Update all and Rebase all ([#8627](https://github.com/alrayyes/forge-dashboard/issues/8627)) ([626452c](https://github.com/alrayyes/forge-dashboard/commit/626452ca1a476d9dc683445299bbcef831a09027))
+
 ## [24.11.0](https://github.com/alrayyes/forge-dashboard/compare/v24.10.0...v24.11.0) (2026-12-25)
 
 
