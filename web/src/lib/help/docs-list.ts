@@ -283,7 +283,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     slug: 'install-the-github-app',
     title: 'Install the GitHub App',
     description:
-      'Authorize the App and install it on an account or organization.',
+      'Link your account and install the App there or on an organization.',
     group: 'connect',
   },
   {

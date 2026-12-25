@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Snippet, tick } from "svelte";
+  import { tick } from "svelte";
   import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
   import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
@@ -18,13 +18,11 @@
     session,
   } from "#lib/session-state.svelte.js";
 
-  // A card's row of actions: what the card offers, then Disconnect and its
-  // confirmation. Only the saved-data facts decide whether there is one.
+  // Disconnect and its confirmation. Only the saved-data facts decide whether
+  // there is one.
   let {
     forge,
     settings,
-    connected,
-    children,
     error = $bindable(""),
     blocked = false,
     onlyWay,
@@ -33,11 +31,9 @@
   }: {
     forge: Forge;
     settings: Confirming;
-    connected: boolean;
-    children?: Snippet;
     // Why the last disconnect did not happen.
     error?: string;
-    // The page is writing: a Save, or the other forge's disconnect.
+    // Something else is writing: the other forge's disconnect.
     blocked?: boolean;
     // The id of the words saying this is the only way in, when it is (#8449).
     onlyWay?: string;
@@ -115,9 +111,7 @@
   }}
 />
 
-{#if !saved}
-  {@render children?.()}
-{:else}
+{#if saved}
   <div class="scope" bind:this={scope}>
     {#if confirming}
       <div class="confirmation" id={`disconnect-${forge}-text`}>
@@ -126,10 +120,7 @@
         {/each}
       </div>
     {/if}
-    <ConnectionActions stacked={confirming || !connected}>
-      {#if children}
-        <span class="others" inert={busy}>{@render children()}</span>
-      {/if}
+    <ConnectionActions stacked={confirming}>
       {#if confirming}
         <ConnectionButton
           variant="warning"
@@ -180,8 +171,7 @@
   .confirmation {
     margin-top: 12px;
   }
-  .scope,
-  .others {
+  .scope {
     display: contents;
   }
 </style>

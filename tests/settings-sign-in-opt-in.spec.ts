@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
-import { linkedSetupFacts } from './fixtures';
 import { test } from './server-fixture';
 
 // The opt-in to sign in with a connected account. What the toggle does with
@@ -22,10 +21,6 @@ for (const [width, scheme] of [
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
     // The test server has no connection, so one is laid over its answers.
-    await page.route(
-      (url) => url.pathname === '/api/v1/setup',
-      (route) => route.fulfill({ json: linkedSetupFacts }),
-    );
     await page.route(
       (url) => url.pathname === '/api/v1/settings',
       async (route) => {
@@ -49,7 +44,7 @@ for (const [width, scheme] of [
         return route.fulfill({ status: 204 });
       },
     );
-    await page.goto('/settings.html#connections');
+    await page.goto('/account.html');
 
     const box = page.getByRole('checkbox', {
       name: 'Allow signing in to the dashboard with this GitHub account',

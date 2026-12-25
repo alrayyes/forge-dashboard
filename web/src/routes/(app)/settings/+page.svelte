@@ -652,6 +652,12 @@
       padding-bottom: 16px;
       margin-bottom: 16px;
     }
+    /* Nothing under it to divide it from. */
+    .connection:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
     .connection p,
     .connection li {
       margin: 0 0 8px;

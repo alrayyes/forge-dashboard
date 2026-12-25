@@ -6,10 +6,10 @@
 [![coverage](https://codecov.io/gh/alrayyes/forge-dashboard/branch/main/graph/badge.svg)](https://codecov.io/gh/alrayyes/forge-dashboard)
 [![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/forge-dashboard.svg)](https://pkg.go.dev/github.com/alrayyes/forge-dashboard)
 
-A dashboard of open pull requests, issues, and CI status across
-every repository you have write access to on **GitHub** and a **Forgejo**
-instance — one page instead of two forge UIs. It has passwordless login
-and you connect each forge by signing in.
+A dashboard of open pull requests, issues, and CI status across every repository
+you have write access to on **GitHub** and a **Forgejo** instance — one page
+instead of two forge UIs. It has passwordless login and you connect each forge
+by signing in.
 
 ## Quick start
 
@@ -24,15 +24,16 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
   ghcr.io/alrayyes/forge-dashboard:latest
 ```
 
-Open <http://localhost:8080>, create a passkey, then link GitHub or Forgejo
-on the setup page that opens, or skip that and do it later in Settings ([set up
-your board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
-instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs a GitHub
-App first, and [creating one](docs/create-a-github-app-from-settings.md) asks
-for an HTTPS address. Settings keeps the other options. On the next run, export
-the same key again: a new one can't decrypt the credentials saved in the
-volume. The full command with hardening flags, building from source and the
-health check are in [Running it](docs/running.md).
+Open <http://localhost:8080>, create a passkey, then link GitHub or Forgejo on
+the setup page that opens, or skip that and do it later in Settings
+([set up your board](docs/set-up-your-board.md)). Forgejo needs only an OAuth
+app on your instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs
+a GitHub App first, and
+[creating one](docs/create-a-github-app-from-settings.md) asks for an HTTPS
+address. Settings keeps the other options. On the next run, export the same key
+again: a new one can't decrypt the credentials saved in the volume. The full
+command with hardening flags, building from source and the health check are in
+[Running it](docs/running.md).
 
 `RP_ID` and `RP_ORIGIN` default to `localhost` and `http://localhost:8080`. For
 any other deployment, set them to your real domain and its `https://` origin;
@@ -43,21 +44,21 @@ The pages:
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet.
 - **Pull requests**. Open pull requests across both forges, with CI status,
-  filters, sorting, and an update-all action. A row someone else wrote is
-  marked "Outside contributor" or "First-time contributor", and so is its
-  details pop-up. On GitHub the mark adds how long they have waited for a reply.
+  filters, sorting, and an update-all action. A row someone else wrote is marked
+  "Outside contributor" or "First-time contributor", and so is its details
+  pop-up. On GitHub the mark adds how long they have waited for a reply.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
-- **Pipeline checks**. A pull request's checks grouped by status, those
-  needing attention first, skipped ones hidden until asked for and passed ones
-  folded while the run isn't done. Each has its time, failure excerpt, a Copy
-  log button for the whole log of a failed or timed-out check and each run's
-  output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
-  step. It opens from a row's CI pill.
+- **Pipeline checks**. A pull request's checks grouped by status, those needing
+  attention first, skipped ones hidden until asked for and passed ones folded
+  while the run isn't done. Each has its time, failure excerpt, a Copy log
+  button for the whole log of a failed or timed-out check and each run's output
+  with a Copy button. Rerun failed checks, or Cancel run behind a confirm step.
+  It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
-  commenting if you like. Someone else's issue is marked the same way as a
-  pull request. A Forgejo issue with a due date says when, or since when it's
+  commenting if you like. Someone else's issue is marked the same way as a pull
+  request. A Forgejo issue with a due date says when, or since when it's
   overdue. Group by milestone for each one's progress and due date, overdue
   first.
 - **Milestone details**. A milestone's progress and issues: those with an open
@@ -65,9 +66,9 @@ The pages:
   milestone chip on an issue or pull request row. On an issue the chip fills
   green to the share of closed issues, with the count beside it.
 - **Milestones**. Every milestone of your tracked repositories in one list, with
-  its progress and due date. Open ones by due date, an amber edge on the
-  overdue and a green one on those with everything closed. Filter by state, due
-  date, forge and search.
+  its progress and due date. Open ones by due date, an amber edge on the overdue
+  and a green one on those with everything closed. Filter by state, due date,
+  forge and search.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
@@ -77,22 +78,20 @@ The pages:
   repos. **Pull requests** charts its own open backlog, how long pull requests
   take to merge, their age, CI state and busiest repos. Both tabs share one set
   of filters, and the forge counts and dropdown choices follow the tab you're
-  on. The
-  **API limits** tab shows each forge's rate limits. A link such as
-  `/insights.html#pull-requests` opens a tab. All charts but the rate limits
-  grow their bars and count their numbers up, unless your device asks for
-  reduced motion.
+  on. The **API limits** tab shows each forge's rate limits. A link such as
+  `/insights.html#pull-requests` opens a tab. All charts but the rate limits grow
+  their bars and count their numbers up, unless your device asks for reduced
+  motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
-  who asked for each. Filter by action, outcome, target, who asked and time; each
-  choice shows how many events it would keep with the other filters on (new rows
-  arriving on their own don't change the counts until you change a filter or
-  refresh). Open an event to see every field it holds, and for a request that
-  failed, the reason the server gave, and jump to its pull
-  request; copy one event, or all the results with the query that asked, as JSON.
+  who asked for each. Filter by action, outcome, target, who asked and time;
+  each choice shows how many events it would keep with the other filters on (new
+  rows arriving on their own don't change the counts until you change a filter
+  or refresh). Open an event to see every field it holds, and for a request that
+  failed, the reason the server gave, and jump to its pull request; copy one
+  event, or all the results with the query that asked, as JSON.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
-  integrations, and repositories (per-repo auto-update, rebase bots
-  and ignore).
+  integrations, and repositories (per-repo auto-update, rebase bots and ignore).
 - **Account**. Who is signed in, the passkeys, and the linked forge accounts
   with their sign-in switch and Disconnect.
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
@@ -104,8 +103,8 @@ The pages:
   linking to Settings.
 - **Login**. Passkey sign-in.
 - **First-login setup**. Opens once, after the first passkey. For GitHub or
-  Forgejo: authorize, install, then see the repositories. Shown waiting on the
-  GitHub install.
+  Forgejo: link your account, install, then see the repositories.
+  Shown waiting on the GitHub install.
 - **First-login setup, ready**. The same page once GitHub shows its repositories
   and Continue opens, at 390px.
 
@@ -142,20 +141,20 @@ the history of `main`.
 | First-login setup, ready, on a phone     | ![Screenshot of First-login setup, ready, on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-ready-phone-light.png) | ![Screenshot of First-login setup, ready, on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/setup-ready-phone-dark.png) |
 
 Images embedded in a description, a comment, or release notes load through the
-server, from the item's own forge only. The server holds the token for a
-private repository, so the browser never gets it, and no third party sees the
-page open. A GitHub image linked by its `raw.githubusercontent.com` address in a
-private repository the app can read loads too: when GitHub refuses the link as
-written, the server reads the file through the API with the installation's
-token. So does a `github.com/owner/repo/blob/<commit>/path.webp?raw=true`
-link (or `/raw/`) to a file in the repository the request names, which must
-match the link. It never uses the `token` in the link, which belongs to your
-browser session. A file the app can't read, or one that isn't a PNG, JPEG, GIF
-or WebP image, shows its alt text. Any other image shows as a link. Clicking an
-image opens it larger in a viewer over the dialog, with a Close button,
-Escape, and a link to open the original in a new tab; a tall image is capped in
-height in the text, with a "View larger" button under it that opens the same
-viewer, and holds its space with a placeholder while it loads.
+server, from the item's own forge only. The server holds the token for a private
+repository, so the browser never gets it, and no third party sees the page open.
+A GitHub image linked by its `raw.githubusercontent.com` address in a private
+repository the app can read loads too: when GitHub refuses the link as written,
+the server reads the file through the API with the installation's token. So does
+a `github.com/owner/repo/blob/<commit>/path.webp?raw=true` link (or `/raw/`) to
+a file in the repository the request names, which must match the link. It never
+uses the `token` in the link, which belongs to your browser session. A file the
+app can't read, or one that isn't a PNG, JPEG, GIF or WebP image, shows its alt
+text. Any other image shows as a link. Clicking an image opens it larger in a
+viewer over the dialog, with a Close button, Escape, and a link to open the
+original in a new tab; a tall image is capped in height in the text, with a
+"View larger" button under it that opens the same viewer, and holds its space
+with a placeholder while it loads.
 
 ## Install it on a phone or desktop
 
@@ -165,8 +164,8 @@ menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
 installed iOS app keeps its own sign-in, so you sign in there once even if
 Safari already has a session. Where it can help, Settings shows an Install the
 app card under Display: an Install button when your browser offers one, or the
-steps for an iPhone, iPad or Android. Other browsers, and the installed app,
-get no card.
+steps for an iPhone, iPad or Android. Other browsers, and the installed app, get
+no card.
 
 There is no offline mode: a cached page would show stale pull request state, so
 the app needs the server to be reachable. The one service worker only shows
@@ -176,101 +175,98 @@ notifications; it caches nothing. To turn them on, see
 ## Requirements
 
 - **Go 1.27 or newer**, to build.
-- **[bun](https://bun.sh)**, to build from source — `bun run build:web`
-  has to run before `go build` picks up its output (see
+- **[bun](https://bun.sh)**, to build from source — `bun run build:web` has to
+  run before `go build` picks up its output (see
   [Architecture](ARCHITECTURE.md#design)). Not needed to run a pre-built release
   binary or the Docker image, both of which already have that step baked in.
 - **256 MiB of memory** for the container (`--memory=256m`). A 64 MiB limit can
   be too little for an instance tracking many repos. See
   [Memory](docs/running.md#memory) for why this is a recommendation and how to
-  measure your own peak, and `GET /api/v1/stats/memory` to see what the
-  process holds.
-- **A passkey-capable browser** to sign in at all — any current Chrome,
-  Safari, Firefox or Edge; a phone counts too. Nothing else to install.
+  measure your own peak, and `GET /api/v1/stats/memory` to see what the process
+  holds.
+- **A passkey-capable browser** to sign in at all — any current Chrome, Safari,
+  Firefox or Edge; a phone counts too. Nothing else to install.
 - **Somewhere writable for the database** (`DB_PATH`, default
-  `/data/forge-dashboard.db`) that survives a restart — registered
-  passkeys, sessions, and the owner's encrypted forge credentials live
-  there. In Docker that means a mounted volume at `/data`; see
-  [Docker](docs/running.md#docker).
-- **`ENCRYPTION_KEY`**, a base64-encoded 32-byte key the process refuses
-  to start without — see [Configuration](docs/configuration.md) for how to
-  generate one.
-  It's what encrypts the forge tokens at rest; there's no
-  sensible default for a secret like this one.
+  `/data/forge-dashboard.db`) that survives a restart — registered passkeys,
+  sessions, and the owner's encrypted forge credentials live there. In Docker
+  that means a mounted volume at `/data`; see [Docker](docs/running.md#docker).
+- **`ENCRYPTION_KEY`**, a base64-encoded 32-byte key the process refuses to
+  start without — see [Configuration](docs/configuration.md) for how to generate
+  one. It's what encrypts the forge tokens at rest; there's no sensible default
+  for a secret like this one.
 - You link your forges by signing in to them on the setup page, after
-  registering, or later in Settings. See
+  registering, or later on the Account page (Forgejo also in Settings). See
   [Connect GitHub](docs/connect-github.md) and
   [Connect Forgejo](docs/connect-forgejo.md). GitHub sign-in needs a GitHub App:
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
-- **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**, the
-  Branches page lists open secret scanning alerts under **Needs you**. The
+- **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**,
+  the Branches page lists open secret scanning alerts under **Needs you**. The
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
-- **Optional: vulnerability reports.** With **`Repository security advisories:
-Read-only`**, a vulnerability someone reported to you privately and that
-  awaits your answer shows under **Needs you** with its repository, severity
-  and age, never its title or description. See
-  [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
-- **Optional: code scanning alerts.** With **`Code scanning alerts:
-  Read-only`**, the server can read a repository's open code scanning alerts.
-  It keeps the rule, severity and link, never the code or the message. The
-  Security alerts dialog lists them and the pill counts them.
+- **Optional: vulnerability reports.** With
+  **`Repository security advisories: Read-only`**, a vulnerability someone
+  reported to you privately and that awaits your answer shows under **Needs
+  you** with its repository, severity and age, never its title or description.
+  See [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: code scanning alerts.** With
+  **`Code scanning alerts: Read-only`**, the server can read a repository's open
+  code scanning alerts. It keeps the rule, severity and link, never the code or
+  the message. The Security alerts dialog lists them and the pill counts them.
 - **Optional: failing push mirrors.** A Forgejo repository whose push mirror
   fails shows under **Needs you** with the mirror's host, the reason and how
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to
   sync it. Your account must own or administer the repository. See
   [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
-  on GitHub or Forgejo, that two checks in a row saw offline shows under
-  **Needs you**. GitHub needs **Administration: Read-only**, which the App
-  already asks for. For an organization's runners, add the optional
-  **Self-hosted runners: Read-only** organization permission, as
+  on GitHub or Forgejo, that two checks in a row saw offline shows under **Needs
+  you**. GitHub needs **Administration: Read-only**, which the App already asks
+  for. For an organization's runners, add the optional **Self-hosted runners:
+  Read-only** organization permission, as
   [Which runners it checks](docs/running.md#which-runners-it-checks) explains.
   When no runner of the repository or its organization is online, the line also
   counts the runs waiting for it, and those rows say so. See
   [Offline runners under Needs you](docs/offline-runners-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
   repository made public shows under **Needs you** with an **Open** link. On
-  GitHub these come from the webhook and need the
-  **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
-  permissions for the first two. On Forgejo they come from an hourly read of
-  repositories the account owns or administers. Nothing of a key is stored. See
+  GitHub these come from the webhook and need the **`Deployments: Read-only`**
+  and **`Members: Read-only`** (organization) permissions for the first two. On
+  Forgejo they come from an hourly read of repositories the account owns or
+  administers. Nothing of a key is stored. See
   [Review new access](docs/review-new-access.md).
 - **Optional: package pills.** A repo's row shows a small pill beside its
   release tag for each kind of package (npm, container, …) published for that
   version, linked to the package. These come from the webhook, on GitHub and on
-  Forgejo, and need the **`Packages`** event ticked on GitHub; there is no
-  extra permission. A package published before the webhook was set up shows
-  after the next release. See
-  [Read the package pill](docs/read-the-package-pill.md).
+  Forgejo, and need the **`Packages`** event ticked on GitHub; there is no extra
+  permission. A package published before the webhook was set up shows after the
+  next release. See [Read the package pill](docs/read-the-package-pill.md).
 - **Shipped in.** An issue or pull request that a release's notes name shows a
   **Shipped in v1.4.0** pill that opens the release dialog; a modified click
   goes to the forge. See
   [Read the shipped-in pill](docs/read-the-shipped-in-pill.md).
-- **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub
-  repo's row gets a **Deployed** line with each environment, what it runs and
-  how long ago, and a failed deploy shows what is still live, also under
-  **Needs you** until the next one succeeds. Without the
-  permission nothing is drawn. An App created from Settings asks for it. See
-  [Read the Branches page](docs/read-the-branches-page.md) and [Read the
-Deployed line](docs/read-the-deployed-line.md).
-- **Optional: advisories.** Read-only access is enough. The GitHub App
-  reads Dependabot alerts with **`Dependabot alerts: Read-only`**.
-  Alerts must also be switched on for the repo. Without access the page shows
-  advisories as unknown, not zero; a rate limit or a GitHub error does the same.
-  Answers are cached for fifteen minutes, so a fix can take that long to show
-  unless you click Refresh now. A GitHub App can take longer. See
+- **Optional: deployments.** With **`Deployments: Read-only`**, a GitHub repo's
+  row gets a **Deployed** line with each environment, what it runs and how long
+  ago, and a failed deploy shows what is still live, also under **Needs you**
+  until the next one succeeds. Without the permission nothing is drawn. An App
+  created from Settings asks for it. See
+  [Read the Branches page](docs/read-the-branches-page.md) and
+  [Read the Deployed line](docs/read-the-deployed-line.md).
+- **Optional: advisories.** Read-only access is enough. The GitHub App reads
+  Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be
+  switched on for the repo. Without access the page shows advisories as unknown,
+  not zero; a rate limit or a GitHub error does the same. Answers are cached for
+  fifteen minutes, so a fix can take that long to show unless you click Refresh
+  now. A GitHub App can take longer. See
   [When advisories can't be read](docs/fix-advisories-that-cant-be-read.md).
   Forgejo has no alerts of its own. Its advisories come from the repo's lock
   files, matched against [OSV](https://osv.dev), and only if you switch that on:
-  see [Privacy](#privacy). If OSV can't be reached or a lock file can't be
-  read, the Branches page says so instead of showing nothing. When some
-  packages were left out for not being public, the count reads "at least".
+  see [Privacy](#privacy). If OSV can't be reached or a lock file can't be read,
+  the Branches page says so instead of showing nothing. When some packages were
+  left out for not being public, the count reads "at least".
 
 ## Privacy
 
@@ -300,17 +296,17 @@ When it is on, **the package names and versions in each Forgejo repo's lock
 files, in the root or any subdirectory (`package-lock.json`, `bun.lock`,
 `composer.lock`, `poetry.lock`, `uv.lock`, `Cargo.lock` and `go.mod`) are sent
 to `api.osv.dev`**, private repos included. Only some things are kept out,
-namely Go
-modules on the Forgejo host itself, and packages that a lock file shows don't
-come from the public registry of their ecosystem (Composer's doesn't say, so its
-packages are all sent). A private Go module on another host, or a private scoped
-package on the public npm registry, is still sent by name, which is why this is
-off by default, so think before enabling it on a server that holds private
-repos. Nothing else is sent: no repo name, URL, or token. The dashboard logs a
-line at startup when it is on, and a warning when the value is neither `on` nor
-`off`, which leaves it off. While it is off, Forgejo rows say the repo was not
-checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
-See [Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
+namely Go modules on the Forgejo host itself, and packages that a lock file
+shows don't come from the public registry of their ecosystem (Composer's doesn't
+say, so its packages are all sent). A private Go module on another host, or a
+private scoped package on the public npm registry, is still sent by name, which
+is why this is off by default, so think before enabling it on a server that
+holds private repos. Nothing else is sent: no repo name, URL, or token. The
+dashboard logs a line at startup when it is on, and a warning when the value is
+neither `on` nor `off`, which leaves it off. While it is off, Forgejo rows say
+the repo was not checked. GitHub repos are not affected: they read Dependabot
+alerts from GitHub. See
+[Check advisories on Forgejo](docs/check-advisories-on-forgejo.md).
 
 Images in descriptions and comments, and avatars, come from the forge's own
 hosts through the server. The app's Privacy page lists what it stores, seals,
@@ -321,76 +317,77 @@ logs and sends.
 The app shows the pages for people who use it at `/help`, signed in or not: an
 index of task groups (Get connected, Merge pull requests, Fix a problem,
 Understand the board), then the full docs on GitHub. The pages are the files
-below that [`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into
-the binary, so the pages themselves fetch nothing from GitHub. A new page is
-500 words or fewer ([how to add one](CONTRIBUTING.md#add-a-help-page)); the
-longer pages below are being rewritten as short ones. A link in them to another
-site opens in a new tab, and says so with an icon and, for a screen reader,
-"(opens in a new tab)".
-The footer, the phone More sheet and (on a desktop) the header link to it, and
-so do Privacy, Settings and the board's notices: nothing in `web/src` links to
-a docs file on a code host (`web/src/help-links.test.ts` checks it).
+below that [`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into the
+binary, so the pages themselves fetch nothing from GitHub. A new page is 500
+words or fewer ([how to add one](CONTRIBUTING.md#add-a-help-page)); the longer
+pages below are being rewritten as short ones. A link in them to another site
+opens in a new tab, and says so with an icon and, for a screen reader, "(opens
+in a new tab)". The footer, the phone More sheet and (on a desktop) the header
+link to it, and so do Privacy, Settings and the board's notices: nothing in
+`web/src` links to a docs file on a code host (`web/src/help-links.test.ts`
+checks it).
 
-- [Who is marked as an outside
-contributor](docs/who-is-marked-as-an-outside-contributor.md)
-- [Read a pull request row](docs/read-a-pull-request-row.md), [open a pull
-request pop-up](docs/open-a-pull-request-pop-up.md), [read the pull request
-details](docs/read-the-pull-request-details.md), [when the pop-up can't reach
-the forge](docs/when-the-pop-up-cant-reach-the-forge.md), [labels on a
-row](docs/labels-on-a-row.md), [repositories on a
-row](docs/repositories-on-a-row.md), [find a pull request by
-number](docs/find-a-pull-request-by-number.md), [read the result
-bar](docs/read-the-result-bar.md), [see which issues a pull request
-closes](docs/see-which-issues-a-pull-request-closes.md), [how references and
-mentions are read](docs/how-references-and-mentions-are-read.md), [use the
-Releases and Bots pages](docs/use-the-releases-and-bots-pages.md), [filter pull
-requests by status](docs/filter-pull-requests-by-status.md), [when no pull
-request matches](docs/when-no-pull-request-matches.md) and [hide a pull
-request](docs/hide-a-pull-request.md).
+- [Who is marked as an outside contributor](docs/who-is-marked-as-an-outside-contributor.md)
+- [Read a pull request row](docs/read-a-pull-request-row.md),
+  [open a pull request pop-up](docs/open-a-pull-request-pop-up.md),
+  [read the pull request details](docs/read-the-pull-request-details.md),
+  [when the pop-up can't reach the forge](docs/when-the-pop-up-cant-reach-the-forge.md),
+  [labels on a row](docs/labels-on-a-row.md),
+  [repositories on a row](docs/repositories-on-a-row.md),
+  [find a pull request by number](docs/find-a-pull-request-by-number.md),
+  [read the result bar](docs/read-the-result-bar.md),
+  [see which issues a pull request closes](docs/see-which-issues-a-pull-request-closes.md),
+  [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
+  [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
+  [filter pull requests by status](docs/filter-pull-requests-by-status.md),
+  [when no pull request matches](docs/when-no-pull-request-matches.md) and
+  [hide a pull request](docs/hide-a-pull-request.md).
 - [Close a pull request](docs/close-a-pull-request.md): from the pop-up's state
   pill, with a comment if you like, and undo it.
 - [Pull request pages: how they work](docs/design/pull-request-pages.md): the
   long reference behind those pages.
-- [Read the Issues page](docs/read-the-issues-page.md), [read an issue's
-pop-up](docs/read-an-issue-pop-up.md), [close an issue](docs/close-an-issue.md),
-  [find an issue](docs/find-an-issue.md), [hide issues you don't
-want](docs/hide-issues-you-dont-want.md), [read a milestone
-dialog](docs/read-a-milestone-dialog.md) and [which pull requests fix an
-issue](docs/which-pull-requests-fix-an-issue.md).
+- [Read the Issues page](docs/read-the-issues-page.md),
+  [read an issue's pop-up](docs/read-an-issue-pop-up.md),
+  [close an issue](docs/close-an-issue.md),
+  [find an issue](docs/find-an-issue.md),
+  [hide issues you don't want](docs/hide-issues-you-dont-want.md),
+  [read a milestone dialog](docs/read-a-milestone-dialog.md) and
+  [which pull requests fix an issue](docs/which-pull-requests-fix-an-issue.md).
 - [Issues: how the page works](docs/design/issues.md): the long reference for
   the Issues page and its API.
 - [Read the Milestones page](docs/read-the-milestones-page.md), and
   [Milestones: how the page works](docs/design/milestones.md).
-- [Read the Branches page](docs/read-the-branches-page.md), [filter
-it](docs/filter-the-branches-page.md), [read the advisory
-dialog](docs/read-the-advisory-dialog.md), [check advisories on
-Forgejo](docs/check-advisories-on-forgejo.md), [fix advisories that can't be
-read](docs/fix-advisories-that-cant-be-read.md) and [rerun or cancel a branch
-pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
+- [Read the Branches page](docs/read-the-branches-page.md),
+  [filter it](docs/filter-the-branches-page.md),
+  [read the advisory dialog](docs/read-the-advisory-dialog.md),
+  [check advisories on Forgejo](docs/check-advisories-on-forgejo.md),
+  [fix advisories that can't be read](docs/fix-advisories-that-cant-be-read.md)
+  and
+  [rerun or cancel a branch pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
 - [Main branches: how the page works](docs/design/main-branches.md): the
   reference behind the page and `GET /api/v1/main-branches`.
-- [How the board stays current](docs/how-the-board-stays-current.md), [read the
-live control](docs/read-the-live-control.md), [when a forge is slow or can't
-be reached](docs/when-a-forge-is-slow-or-cant-be-reached.md), [after a
-restart](docs/after-a-restart.md), [read the navigation
-counts](docs/read-the-navigation-counts.md) and [follow a pipeline
-live](docs/follow-a-pipeline-live.md).
-- Filters: [which choices a page offers](docs/which-filter-choices-a-page-offers.md),
-  [what a filter shows with nothing
-picked](docs/what-a-filter-shows-with-nothing-picked.md),
-  [the label, repo and author
-filters](docs/use-the-label-repo-and-author-filters.md), [remember your
-filters](docs/remember-your-filters.md), [link to a filtered
-page](docs/link-to-a-filtered-page.md) and [filter on a
-phone](docs/filter-on-a-phone.md).
+- [How the board stays current](docs/how-the-board-stays-current.md),
+  [read the live control](docs/read-the-live-control.md),
+  [when a forge is slow or can't be reached](docs/when-a-forge-is-slow-or-cant-be-reached.md),
+  [after a restart](docs/after-a-restart.md),
+  [read the navigation counts](docs/read-the-navigation-counts.md) and
+  [follow a pipeline live](docs/follow-a-pipeline-live.md).
+- Filters:
+  [which choices a page offers](docs/which-filter-choices-a-page-offers.md),
+  [the label, repo and author filters](docs/use-the-label-repo-and-author-filters.md),
+  [remember your filters](docs/remember-your-filters.md),
+  [link to a filtered page](docs/link-to-a-filtered-page.md) and
+  [filter on a phone](docs/filter-on-a-phone.md).
 - [Live updates and filters: how it works](docs/design/live-updates.md): the
   long reference, with the stream, the status endpoint and the failure rules.
 - [API](docs/api.md): the HTTP endpoints, the OpenAPI contract, and the MCP
   endpoint.
-- Rate limits: [why a forge limits your requests](docs/why-the-forge-limits-your-requests.md),
+- Rate limits:
+  [why a forge limits your requests](docs/why-the-forge-limits-your-requests.md),
   [how to read the gauges](docs/read-the-rate-limit-gauges.md),
   [what to do when the limit is reached](docs/when-the-rate-limit-is-reached.md)
-  and [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
+  and
+  [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
 - Insights: [read the age charts](docs/read-the-age-charts.md).
 - Accounts and sign-in:
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
@@ -403,27 +400,28 @@ phone](docs/filter-on-a-phone.md).
   [sign in with a forge account](docs/sign-in-with-a-forge-account.md),
   [use an API token](docs/use-an-api-token.md) and
   [connect an AI client](docs/connect-an-ai-client.md).
-- [Configuration](docs/configuration.md): every environment variable, how repositories
-  are discovered and the GitHub App option.
+- [Configuration](docs/configuration.md): every environment variable, how
+  repositories are discovered and the GitHub App option.
 - [Create a GitHub App from Settings](docs/create-a-github-app-from-settings.md)
   and [by hand](docs/create-a-github-app-by-hand.md): make the App, then
   [set its permissions](docs/set-the-github-app-permissions.md),
   [save it in the board](docs/use-a-github-app-you-already-have.md),
   [install it](docs/install-the-github-app.md),
-  [replace or reset it](docs/replace-or-reset-a-github-app.md) and fix what
-  goes wrong ([creation](docs/fix-github-app-creation-errors.md),
+  [replace or reset it](docs/replace-or-reset-a-github-app.md) and fix what goes
+  wrong ([creation](docs/fix-github-app-creation-errors.md),
   [sign-in](docs/fix-github-app-sign-in-errors.md)).
 - [Running it](docs/running.md): building and starting the app, and running the
   Docker image with its health check.
 - [Deployment](docs/deployment.md): where the project's own instance runs.
 - [The changelog page](docs/changelog-page.md): the page the footer version
   links to.
-- [Why a repo has no webhook](docs/why-a-repo-has-no-webhook.md), [let the
-dashboard manage webhooks](docs/let-the-dashboard-manage-webhooks.md),
+- [Why a repo has no webhook](docs/why-a-repo-has-no-webhook.md),
+  [let the dashboard manage webhooks](docs/let-the-dashboard-manage-webhooks.md),
   [which events they listen for](docs/which-events-the-webhook-listens-for.md),
   [how the dashboard looks after them](docs/how-the-dashboard-looks-after-its-webhooks.md),
   [how fast the board reacts](docs/how-fast-the-board-reacts-to-a-webhook.md)
-  and [fixing one that isn't updating](docs/fix-a-webhook-that-isnt-updating.md).
+  and
+  [fixing one that isn't updating](docs/fix-a-webhook-that-isnt-updating.md).
 - [Webhooks: how deliveries are used](docs/design/webhooks.md): the reference
   for how the dashboard reads each delivery.
 - [What works differently on each forge](docs/what-works-differently-on-each-forge.md):
@@ -432,31 +430,30 @@ dashboard manage webhooks](docs/let-the-dashboard-manage-webhooks.md),
   neither forge states, and where a guess can be wrong.
 - [When a Forgejo conflict isn't confirmed](docs/when-a-forgejo-conflict-isnt-confirmed.md):
   why Forgejo can only guess at a conflict, and what settles it.
-- [Error pages](docs/error-pages.md): the app's own 404 and 500 pages and what they
-  show.
+- [Error pages](docs/error-pages.md): the app's own 404 and 500 pages and what
+  they show.
 - [Component catalogue](docs/storybook.md): the Storybook stories, and the
   screenshots and accessibility scan that run over them, and the component tests
   (`bun run test:components`). `bun run storybook:screenshots` writes a desktop,
   a phone and a dark PNG per story to `docs/storybook/`. CI keeps the same
   pictures from every push to `main`.
-- [Reports](docs/reports.md): the test, coverage, and Lighthouse reports published
-  after every green push to `main`.
-- [Architecture](ARCHITECTURE.md#design): the design choices behind the app, from
-  passkey login to the MCP endpoint and the single binary.
+- [Reports](docs/reports.md): the test, coverage, and Lighthouse reports
+  published after every green push to `main`.
+- [Architecture](ARCHITECTURE.md#design): the design choices behind the app,
+  from passkey login to the MCP endpoint and the single binary.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain, the hooks, and
-how a change gets reviewed and released. [ARCHITECTURE.md](ARCHITECTURE.md)
-is the one-page map of how the pieces fit, and
-[the decision records](docs/adr/) record why the big choices went the way
-they did.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain, the hooks, and how a
+change gets reviewed and released. [ARCHITECTURE.md](ARCHITECTURE.md) is the
+one-page map of how the pieces fit, and [the decision records](docs/adr/) record
+why the big choices went the way they did.
 
 ## Licence
 
-[AGPL-3.0](LICENSE). Chosen over the plain GPL-3.0 this project started
-under because AGPL's network-use clause also covers running a modified
-copy as a hosted service, which GPL alone doesn't.
+[AGPL-3.0](LICENSE). Chosen over the plain GPL-3.0 this project started under
+because AGPL's network-use clause also covers running a modified copy as a
+hosted service, which GPL alone doesn't.
 
 ### Fonts
 

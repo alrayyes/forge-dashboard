@@ -3,13 +3,10 @@
   import WarningNote from "./WarningNote.svelte";
   // What comes next on the GitHub card until the App is installed (#7358).
   let {
-    stage = "install",
     waiting = false,
     url = "",
     onfollow,
   }: {
-    // Which step is next: signing in, or installing the app.
-    stage?: "sign-in" | "install";
     // An organization owner still has to approve the install.
     waiting?: boolean;
     // The App's page on GitHub, "" when the server has none to give.
@@ -18,20 +15,14 @@
   } = $props();
 
   const ORG_GUIDE = "/help/install-the-github-app#install-on-an-organization";
-  const signIn = $derived(stage === "sign-in");
-  const steps = $derived([
+  const steps = [
     { name: "Set up the app", state: "done" },
-    { name: "Sign in with GitHub", state: signIn ? "current" : "done" },
-    { name: "Install the app", state: signIn ? "todo" : "current" },
-  ]);
+    { name: "Install the app", state: "current" },
+  ];
 </script>
 
 <!-- The role stays: Safari drops list semantics with list-style: none. -->
-<ol
-  class="install-steps"
-  role="list"
-  aria-label={`Setup, step ${signIn ? 2 : 3} of 3`}
->
+<ol class="install-steps" role="list" aria-label="Setup, step 2 of 2">
   {#each steps as { name, state }, i (name)}
     <li class={state} aria-current={state === "current" ? "step" : undefined}>
       <span class="marker" aria-hidden="true">
@@ -51,8 +42,6 @@
       <span>{name}</span>
       {#if state === "done"}
         <span class="sr-only">(done)</span>
-      {:else if state === "todo"}
-        <span class="sr-only">(not done yet)</span>
       {:else}
         <span class="tag">{waiting ? "Waiting for an owner" : "Next"}</span>
       {/if}
@@ -60,16 +49,12 @@
   {/each}
 </ol>
 
-{#if signIn}
-  <p>
-    Sign in with GitHub, then install the app on your account or organisation so
-    the board can read your repositories.
-  </p>
-{:else if !waiting}
-  <WarningNote>
-    <strong>The app is not installed yet.</strong>
-    Until it is, the board reads with your account. For an organization, the app must
-    be public.
+{#if !waiting}
+  <WarningNote title="The board has nothing to read yet">
+    <p>
+      Install the app on the account or organisation whose repositories you want
+      on the board. For an organization, the app must be public.
+    </p>
     <a class="org-link" href={ORG_GUIDE} target="_blank" rel="noopener">
       Install on an organization (opens in a new tab)
     </a>
@@ -119,13 +104,6 @@
     .current .marker {
       outline: 2px solid Highlight;
     }
-  }
-  .todo {
-    color: var(--ink-2);
-  }
-  .todo .marker {
-    border-color: var(--control-border);
-    color: var(--ink-2);
   }
   .org-link {
     color: var(--accent-text);
