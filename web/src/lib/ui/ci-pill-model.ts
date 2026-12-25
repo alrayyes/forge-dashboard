@@ -14,6 +14,7 @@ import {
   type CheckKind,
   checkSegments,
   onlySkipped,
+  stillGoing,
 } from '../check-counts';
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
@@ -198,10 +199,7 @@ function unknownShape(input: CiPillInput): Shape {
 // list is complete.
 function incompleteShape(input: CiPillInput): Shape {
   const said = asideAlone(input);
-  const going =
-    input.cls === 'failure' &&
-    !!input.counts &&
-    input.counts.running + input.counts.waiting > 0;
+  const going = input.cls === 'failure' && stillGoing(input.counts);
 
   return {
     ...plainShape(input),
@@ -237,8 +235,8 @@ function failedShape(
   counts: CheckCounts,
   fill: Filled,
 ): Shape {
-  const { running, waiting, failed } = counts;
-  if (running + waiting === 0) {
+  const { failed } = counts;
+  if (!stillGoing(counts)) {
     const summary = `${failed} of ${checks(fill.total)} failed`;
     const { skipped } = splitPassed(counts);
     const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;

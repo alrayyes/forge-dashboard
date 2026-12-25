@@ -69,6 +69,36 @@ const live = (...entries: [number, PullRequestFold][]) =>
   new Map(entries.map(([n, f]) => [`github:acme/app#${n}`, f]));
 
 describe('applyLiveCi', () => {
+  // The failed icon turns while something it counts is still going (#8599).
+  test('a row that fails with jobs still going is counted as failed and still running', () => {
+    const failing = fold('failure', { failed: 1 });
+    failing.counts.running = 1;
+
+    const after = applyLiveCi(nav(), [pr(1), pr(2)], live([1, failing]));
+
+    expect(after?.pullRequests).toEqual(
+      page({ total: 2, passed: 1, failed: 1, failedRunning: 1 }),
+    );
+  });
+
+  test('a failure whose last job ends stops being still running', () => {
+    const after = applyLiveCi(
+      nav({
+        pullRequests: page({ total: 1, failed: 1, failedRunning: 1 }),
+      }),
+      [
+        pr(1, {
+          ci: 'failure',
+          failingCi: true,
+          checks: { ...jobs, failed: 1, waiting: 1 },
+        }),
+      ],
+      live([1, fold('failure', { failed: 2 })]),
+    );
+
+    expect(after?.pullRequests).toEqual(page({ total: 1, failed: 1 }));
+  });
+
   test('a row whose jobs all wait for a runner moves to the queued number', () => {
     const queued = fold('pending');
     queued.reportsQueued = true;

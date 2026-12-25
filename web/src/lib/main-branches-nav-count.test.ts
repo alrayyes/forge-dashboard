@@ -41,6 +41,29 @@ describe('branchNavCount', () => {
     expect(pillParts(nav).map((p) => p.words)).toEqual(['queued']);
   });
 
+  // The failed icon turns while a failed branch still has jobs going (#8599).
+  test('counts the failed branches that still have checks going', () => {
+    const checks = {
+      passed: 1,
+      skipped: 0,
+      running: 0,
+      waiting: 0,
+      failed: 1,
+      unknown: 0,
+    };
+    const nav = branchNavCount(
+      countMainBranches([
+        { status: 'failed', checks: { ...checks, running: 1 } },
+        { status: 'failed', checks: { ...checks, waiting: 2 } },
+        { status: 'failed', checks },
+        { status: 'running', checks: { ...checks, failed: 0, running: 1 } },
+      ]),
+    );
+
+    expect(nav.failed).toBe(3);
+    expect(nav.failedRunning).toBe(2);
+  });
+
   test('carries every chip of the page into the pill', () => {
     expect(branchNavCount(counts)).toEqual({
       total: 76,

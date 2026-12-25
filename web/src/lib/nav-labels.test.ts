@@ -212,6 +212,14 @@ const ifSet = (mask: number, bit: number, n: number) => (mask & bit ? n : 0);
 // The pill, the header name and the tab name all take their counts from
 // pillParts, so the order and the zero rule cannot drift between them (#1944).
 describe('pillParts', () => {
+  // The turning icon says something the number does not, so the name says it
+  // too (#8599, WCAG 1.1.1).
+  test('says how many of the failing ones are still running', () => {
+    expect(
+      pillParts({ total: 4, failed: 2, failedRunning: 1 }).map((p) => p.words),
+    ).toEqual(['failing (1 still running)']);
+  });
+
   test('lists the counts in the order the pill draws them, without the total', () => {
     expect(
       pillParts({ total: 20, failed: 2, passed: 10, running: 3, none: 5 }),

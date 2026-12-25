@@ -9,7 +9,8 @@ never the only signal.
 - A neutral **total**, left out when it would only repeat the single count
   (2 running of 2 shows "2 running").
 - The outcomes: failing in red, then passing in green, then a stop glyph in
-  neutral ink for cancelled.
+  neutral ink for cancelled. An arc turns round failing's cross while any still
+  run (still with reduced motion).
 - After a thin divider (not on a phone), the state: running in amber with a
   spinner, and queued with an hourglass, for what only waits for a runner.
 - A neutral count with a dashed circle, worded "without checks", for pull
@@ -57,5 +58,4 @@ Dashboard pages set the counts from each snapshot. Other signed-in pages ask
 every 30 seconds while visible. The tab keeps the last counts, so nothing
 blanks between pages or after a failed read. Signing out forgets them.
 
-A pull request whose live jobs say something new about CI moves from one
-number to the other at once.
+Live jobs update them at once.
