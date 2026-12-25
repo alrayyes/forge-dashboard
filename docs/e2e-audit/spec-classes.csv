@@ -55,7 +55,6 @@ ci-pill-tap-opens.spec.ts,7.783,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
 client-side-navigation.spec.ts,17.333,12,7,A,,7.2
 close-neutral.spec.ts,4.579,6,5,A,,0.8
 closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
-comment-pill-newest.spec.ts,30.609,24,21,A,,3.8
 comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comments.test.ts,5.6
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
