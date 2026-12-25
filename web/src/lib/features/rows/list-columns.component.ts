@@ -822,3 +822,47 @@ for (const width of [1280, 768, 390]) {
     expect(await clean()).toEqual([]);
   });
 }
+
+// 1024px, between the desktop line and the phone card (#4578): with a red or
+// running CI pill, the merge state is one line and covers nothing. A behind row
+// draws no chip (#8472), only its Update branch button.
+const BESIDE_ROWS = [
+  pr(100, 'Conflict with a failed pill', {
+    ci: 'failure',
+    counts: LONG_PILL,
+    comments: true,
+    conflicting: true,
+  }),
+  pr(101, 'Conflict with a running pill', {
+    ci: 'pending',
+    comments: true,
+    conflicting: true,
+  }),
+  pr(102, 'Behind with a failed pill', { ci: 'failure', actions: 'update' }),
+  pr(103, 'Behind with a running pill', { ci: 'pending', actions: 'update' }),
+];
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`merge state with a red or running pill, ${theme}, 1024px: nothing overlaps or wraps`, async () => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const list = await open(1024, BESIDE_ROWS);
+    const chips = [
+      ...list.querySelectorAll<HTMLElement>('.status-flags .merge-pill'),
+    ];
+    expect(chips.map((c) => c.textContent?.trim())).toEqual([
+      'Conflict',
+      'Conflict',
+    ]);
+    for (const chip of chips) {
+      // One line of the label: a wrapped one would draw two boxes.
+      const label = chip.querySelector('.merge-label') as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      expect(range.getClientRects()).toHaveLength(1);
+      expect(chip.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+    }
+    expect(overlaps(measure(list))).toEqual([]);
+    expect(sideways(list).every((n) => n <= 0)).toBe(true);
+    expect(await clean()).toEqual([]);
+  });
+}
