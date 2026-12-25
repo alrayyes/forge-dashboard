@@ -283,7 +283,7 @@ one block per forge. **Continue** takes the place of **Skip for now** once a
 forge has repositories to show, or is still counting them, and Sign out is
 always there, even when the page cannot load its details.
 
-- **GitHub**: authorize with GitHub, install the App on your account or an
+- **GitHub**: link your GitHub account, install the App on your account or an
   organization you belong to, then see the repositories it can reach. If an
   organization owner has to approve the installation, GitHub sends you back
   without naming the account, so the page says one is waiting and asks you to

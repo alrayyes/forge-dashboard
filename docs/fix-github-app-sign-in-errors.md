@@ -11,7 +11,7 @@ have](use-a-github-app-you-already-have.md).
   which, and the log does too.
 - **GitHub's own page refuses the sign-in over the redirect address.** Make
   **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.
-- **"Authorization was cancelled or denied, so nothing was saved."** Start again
+- **"Linking was cancelled or denied, so nothing was saved."** Start again
   when you're ready.
 - **"That sign-in link had expired or was not started here."** Start again. A
   link lasts ten minutes and works once.
@@ -23,8 +23,8 @@ have](use-a-github-app-you-already-have.md).
 
 ## Installing
 
-- **"Authorize first, then install the app."** Choose **Authorize with GitHub**
-  on the setup page, or **Connect GitHub** in Settings.
+- **"Link your GitHub account first, then install the app."** Choose **Link
+  GitHub** on the setup page, or **Connect GitHub** in Settings.
 - **"That installation could not be matched to your account."** Install the App
   on your own account or an organization you belong to.
 - **"Your installations could not be read from GitHub just now."** Press
