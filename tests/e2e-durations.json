@@ -42,7 +42,7 @@
   "bulk-actions-header.spec.ts": 23.003,
   "cancelled-only-row.spec.ts": 7.04,
   "changelog-reference-dialogs.spec.ts": 15.406,
-  "changelog.spec.ts": 44.537,
+  "changelog.spec.ts": 23.6,
   "checking-for-conflicts.spec.ts": 13.162,
   "checks-incomplete-pill.spec.ts": 2.933,
   "ci-counts.spec.ts": 22.917,
