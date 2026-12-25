@@ -350,7 +350,6 @@ settings-repositories-failing.spec.ts,8.475,4,1,C,,6.4
 settings-repositories-ignore.spec.ts,24.959,6,3,A,,12.5
 settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/RepositoriesSection.component.ts (proven),1.1
 settings-repositories-one-line.spec.ts,18.658,11,8,A,,5.1
-settings-repositories-status-line.spec.ts,1.772,3,0,C,,1.8
 settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
 settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0

@@ -114,7 +114,6 @@ const singleUserSpecs = [
   '**/bottom-nav-tap.spec.ts',
   '**/polling-only.spec.ts',
   '**/settings-repositories.spec.ts',
-  '**/settings-repositories-status-line.spec.ts',
   '**/settings-repositories-failing.spec.ts',
   '**/settings-repositories-one-line.spec.ts',
   '**/settings-repositories-ignore.spec.ts',
