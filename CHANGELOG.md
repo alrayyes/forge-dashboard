@@ -1,5 +1,26 @@
 # Changelog
 
+## [24.11.0](https://github.com/alrayyes/forge-dashboard/compare/v24.10.0...v24.11.0) (2026-12-25)
+
+
+### Features
+
+* keep every pull request on a page up to date ([#8617](https://github.com/alrayyes/forge-dashboard/issues/8617)) ([93783f3](https://github.com/alrayyes/forge-dashboard/commit/93783f34d9ce4ed4811d5d8b2884f18e6ca57c43))
+* set up a new board with Forgejo ([#8605](https://github.com/alrayyes/forge-dashboard/issues/8605)) ([95c7466](https://github.com/alrayyes/forge-dashboard/commit/95c74664017277201e508bdce9495bf6054cea70))
+* **web:** animate the failing icon while a failed pipeline is still running ([#8604](https://github.com/alrayyes/forge-dashboard/issues/8604)) ([71d64db](https://github.com/alrayyes/forge-dashboard/commit/71d64dbfddcaef93def1c3e9a29c92ebca832d0d))
+* **web:** mark what matched when searching Issues and Milestones ([#8596](https://github.com/alrayyes/forge-dashboard/issues/8596)) ([a38dc73](https://github.com/alrayyes/forge-dashboard/commit/a38dc7319315638c53db6b9aafaee9400a1c6b09))
+* **web:** put an account button in the header ([#8523](https://github.com/alrayyes/forge-dashboard/issues/8523)) ([33fef18](https://github.com/alrayyes/forge-dashboard/commit/33fef1850605c67d959db2ba19ec991dc329481b))
+* **web:** ring boxed buttons and pills on hover ([#8618](https://github.com/alrayyes/forge-dashboard/issues/8618)) ([af7abaa](https://github.com/alrayyes/forge-dashboard/commit/af7abaa5114f306a35e7ecc203efc01f57d41775))
+* **web:** set the sections of the issue and pull request dialogs apart ([#8616](https://github.com/alrayyes/forge-dashboard/issues/8616)) ([1d0e759](https://github.com/alrayyes/forge-dashboard/commit/1d0e759e25e3397111c7d009d3a20ea26540fd0b))
+* **web:** show the value every result shares instead of All ([#8601](https://github.com/alrayyes/forge-dashboard/issues/8601)) ([c53cd20](https://github.com/alrayyes/forge-dashboard/commit/c53cd20b9160ab99c144bf389ed6b85e158c7e8e))
+
+
+### Bug Fixes
+
+* link a PyPI or Packagist pill by its manifest name ([#8602](https://github.com/alrayyes/forge-dashboard/issues/8602)) ([311e0b2](https://github.com/alrayyes/forge-dashboard/commit/311e0b2132bfdd52518d1182c13fb0675d95cbc7))
+* **web:** read Branches again when its empty list predates the first flag ([#8621](https://github.com/alrayyes/forge-dashboard/issues/8621)) ([a47017d](https://github.com/alrayyes/forge-dashboard/commit/a47017df0141761b15797182fc3fdcc2157be776))
+* **web:** tie API reads to contract types ([#8634](https://github.com/alrayyes/forge-dashboard/issues/8634)) ([21956eb](https://github.com/alrayyes/forge-dashboard/commit/21956eb23a8624a67a22f468303d800c0c196200))
+
 ## [24.10.0](https://github.com/alrayyes/forge-dashboard/compare/v24.9.0...v24.10.0) (2026-12-25)
 
 
