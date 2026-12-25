@@ -1,5 +1,14 @@
 # Changelog
 
+## [24.14.0](https://github.com/alrayyes/forge-dashboard/compare/v24.13.0...v24.14.0) (2026-12-25)
+
+
+### Features
+
+* open a tapped notification's alerts or pipeline details ([#8654](https://github.com/alrayyes/forge-dashboard/issues/8654)) ([dff84f3](https://github.com/alrayyes/forge-dashboard/commit/dff84f392828f816c876916427f65132423910c8))
+* show a failed automatic update on its row, with Retry ([#8656](https://github.com/alrayyes/forge-dashboard/issues/8656)) ([c1c97cd](https://github.com/alrayyes/forge-dashboard/commit/c1c97cd09f79dbb97d630d1fd0f70a1f1c3ab686))
+* **web:** name every header menu button ([#8643](https://github.com/alrayyes/forge-dashboard/issues/8643)) ([a91e1e8](https://github.com/alrayyes/forge-dashboard/commit/a91e1e829c749e2b7e91b3930d0c92a505e527c4))
+
 ## [24.13.0](https://github.com/alrayyes/forge-dashboard/compare/v24.12.1...v24.13.0) (2026-12-25)
 
 
