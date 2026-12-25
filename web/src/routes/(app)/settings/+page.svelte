@@ -5,6 +5,7 @@
   import { decideLeave } from "#lib/settings-leave.js";
   import { settingsDescription } from "#lib/forge-copy.js";
   import DisplaySection from "#lib/DisplaySection.svelte";
+  import CardStyles from "#lib/ui/CardStyles.svelte";
   import InstallHelp from "#lib/InstallHelp.svelte";
   import IssuesSection from "#lib/IssuesSection.svelte";
   import PullRequestBehaviorSection from "#lib/PullRequestBehaviorSection.svelte";
@@ -15,6 +16,7 @@
   import {
     DEFAULT_GROUP,
     groupFromHash,
+    movedAnchorPath,
     type SettingsGroupId,
   } from "#lib/settings-groups.js";
   import {
@@ -368,6 +370,12 @@
   });
 
   async function openFromHash() {
+    const moved = movedAnchorPath(window.location.hash);
+    if (moved) {
+      // Replaced, so Back doesn't return here and be sent on again.
+      window.location.replace(moved);
+      return;
+    }
     const target = groupFromHash(window.location.hash);
     group = target.group;
     if (!target.anchor) return;
@@ -446,6 +454,8 @@
   });
 </script>
 
+<CardStyles />
+
 <svelte:head>
   <title>Settings — Forge Board</title>
   <meta name="description" content={metaDescription} />
@@ -478,35 +488,6 @@
     .settings-header h1 {
       font-size: 1.1875rem;
       margin: 0;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 22px 22px 20px;
-      margin-bottom: var(--card-gap);
-    }
-    .card h2 {
-      font-size: 0.8125rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--ink-2);
-      margin: 0 0 4px;
-    }
-    .card .hint {
-      font-size: 0.78125rem;
-      color: var(--ink-3);
-      margin: 0 0 16px;
-    }
-    /* Nothing hangs below the last thing in a card (#1109). */
-    .card > :last-child,
-    .card .field:last-of-type,
-    .card .field:last-of-type > :last-child {
-      margin-bottom: 0;
-    }
-    .card .hint a {
-      color: var(--accent);
     }
     .field {
       margin-bottom: 14px;
@@ -632,15 +613,6 @@
          under it as the cards' margin (#4851). */
       margin: 4px 0 var(--card-gap);
     }
-    .btn {
-      font-family: inherit;
-      font-size: 0.84375rem;
-      font-weight: 500;
-      padding: 10px 16px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      cursor: pointer;
-    }
     .save-bar {
       display: flex;
       flex-wrap: wrap;
@@ -668,18 +640,6 @@
       margin: 0;
       font-size: 0.84375rem;
       color: var(--ink-2);
-    }
-    .btn-secondary {
-      background: transparent;
-      color: var(--ink);
-      border-color: var(--border);
-    }
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-ink);
-    }
-    .btn-primary:hover {
-      filter: brightness(1.05);
     }
     .field input[readonly] {
       background: var(--surface-sunken);
@@ -731,7 +691,7 @@
     }
     /* The card's last field has no margin of its own, but the sign-in's last
        field has its button after it. */
-    .connection .field:last-of-type {
+    .card .connection .field:last-of-type {
       margin-bottom: 14px;
     }
     .connection .problem:focus {
@@ -743,29 +703,6 @@
         width: 100%;
         justify-content: center;
       }
-    }
-    .btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-    .status {
-      font-size: 0.78125rem;
-      min-height: 1.4em;
-    }
-    /* The live region stays in the page for screen readers, but an empty one
-       takes no room (#1109). */
-    .status:empty {
-      min-height: 0;
-      margin: 0;
-    }
-    .status:not(:empty) {
-      margin: 8px 0 0;
-    }
-    .status.error {
-      color: var(--critical);
-    }
-    .status.ok {
-      color: var(--good);
     }
     .check-row {
       display: flex;
@@ -867,59 +804,6 @@
     }
     .field input[aria-invalid="true"] {
       border-color: var(--critical);
-    }
-    .entry-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .entry-list li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 0;
-      gap: 8px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.84375rem;
-    }
-    .entry-list li > :first-child {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .entry-list li:last-child {
-      border-bottom: none;
-    }
-    .entry-list .btn-remove,
-    .entry-list .btn-small,
-    .rename-form .btn-small {
-      font-family: inherit;
-      font-size: 0.75rem;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-sunken);
-      color: var(--ink);
-      cursor: pointer;
-    }
-    .entry-list .btn-remove {
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-    .entry-list .btn-remove:hover,
-    .entry-list .btn-small:hover {
-      filter: brightness(1.05);
-    }
-    .entry-list .btn-remove[aria-disabled="true"] {
-      opacity: 0.6;
-      cursor: default;
-      filter: none;
-    }
-    .empty-state {
-      font-size: 0.78125rem;
-      color: var(--ink-3);
-      margin: 0;
-      padding: 4px 0;
-      text-align: left;
     }
   </style>
 </svelte:head>

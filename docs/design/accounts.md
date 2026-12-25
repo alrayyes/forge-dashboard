@@ -81,19 +81,19 @@ forge's `code` nor its `state` is put in the address.
   left is still the owner: registration stays closed and a connected forge
   account signs them in. A database from before the mark gets it at start, for
   the user who holds a passkey.
-- **Passkeys can be renamed.** Settings lists each passkey by name, with a
-  Rename button next to Remove, so a password manager and a security key can
-  be told apart. A name is trimmed and 1 to 64 characters, whether it is
-  given when adding a passkey or when renaming one, and is always shown as
-  plain text. A passkey that never had a name is listed by the date it was
-  added. For one with no stored record at all, from before names existed,
-  that date is the account's creation time. The API route is
-  `PATCH /api/v1/auth/credentials/{id}`.
+- **Passkeys can be renamed.** The Account page lists each passkey by name, with
+  a Rename button next to Remove, so a password manager and a security key can
+  be told apart. A name is trimmed and 1 to 64 characters, whether it is given
+  when adding a passkey or when renaming one, and is always shown as plain text.
+  A passkey that never had a name is listed by the date it was added. For one
+  with no stored record at all, from before names existed, that date is the
+  account's creation time. The API route is `PATCH
+  /api/v1/auth/credentials/{id}`.
 - **A security key may hold a passkey that sign-in can't use.** Registered
   before sign-in dropped the username, a key such as a YubiKey stored a
   credential that isn't discoverable, which the browser can't offer without
   being told its ID. Sign in on a device with a saved passkey, then add the
-  key again from Settings: it is now registered as a discoverable passkey.
+  key again on the Account page: it is now registered as a discoverable passkey.
   If the old key was the only passkey, no device offers one, and the way back
   in is `forge-dashboard reset-passkeys` below.
   The login page points to this after a second failed prompt in a row, since
@@ -416,7 +416,7 @@ Forge Board can't revoke the access you granted.
 Set from the Settings page (`/settings.html`, linked from the dashboard
 header) once you're signed in — nothing forge-related is configured by
 the process itself. The page has five groups (Display, Connections,
-Behaviour, Integrations and security, Repositories), one shown at a time; the
+Behaviour, Integrations, Repositories), one shown at a time; the
 group is in the URL hash, so `/settings.html#connections` opens Connections.
 
 Each forge is read through a linked account, or on GitHub an App

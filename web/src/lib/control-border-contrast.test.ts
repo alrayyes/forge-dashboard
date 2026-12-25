@@ -20,6 +20,14 @@ const settings = readFileSync(
   'utf8',
 );
 
+const cardStyles = readFileSync(
+  new URL('./ui/CardStyles.svelte', import.meta.url),
+  'utf8',
+);
+const passkeys = readFileSync(
+  new URL('./features/integrations/PasskeysCard.svelte', import.meta.url),
+  'utf8',
+);
 const integrations = readFileSync(
   new URL(
     './features/integrations/IntegrationsSection.svelte',
@@ -138,8 +146,8 @@ describe('--control-border', () => {
 
   for (const [selector, source] of [
     ['.field input', settings],
-    ['.entry-form input', integrations],
-    ['.rename-row input', integrations],
+    ['.entry-form input', cardStyles],
+    ['.rename-row input', passkeys],
     ['#token-form select', integrations],
   ]) {
     test(`${selector} on the Settings page draws its border from the token`, () => {

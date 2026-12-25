@@ -27,6 +27,7 @@
     children,
     error = $bindable(""),
     blocked = false,
+    onlyWay,
     onbusy,
     ondisconnected,
   }: {
@@ -38,6 +39,8 @@
     error?: string;
     // The page is writing: a Save, or the other forge's disconnect.
     blocked?: boolean;
+    // The id of the words saying this is the only way in, when it is (#8449).
+    onlyWay?: string;
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
@@ -56,6 +59,11 @@
   // is locked until that is known.
   const locked = $derived(
     session.kind === "forge" && session.hasPasskey !== false,
+  );
+  const why = $derived(
+    [locked ? `disconnect-${forge}-locked` : undefined, onlyWay]
+      .filter(Boolean)
+      .join(" "),
   );
   $effect(() => {
     if (saved && session.kind === "forge" && session.hasPasskey === null) {
@@ -148,8 +156,8 @@
           busyLabel="Disconnect"
           name={`Disconnect from ${name}`}
           disabled={blocked}
-          {locked}
-          describedby={locked ? `disconnect-${forge}-locked` : undefined}
+          locked={why !== ""}
+          describedby={why || undefined}
           bind:element={disconnectButton}
           onclick={open}
         />

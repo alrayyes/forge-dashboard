@@ -33,8 +33,8 @@ export const SETTINGS_GROUPS: {
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    caption: () => 'Passkeys, API tokens, MCP',
+    label: 'Integrations',
+    caption: () => 'API tokens, MCP',
   },
   {
     id: 'repositories',
@@ -48,11 +48,15 @@ export const DEFAULT_GROUP: SettingsGroupId = 'display';
 // Card and field ids that existing links use, and the group each lives in.
 const ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
   'issue-settings': 'behaviour',
-  passkeys: 'integrations',
   'api-tokens': 'integrations',
   'forgejo-url': 'connections',
   'timezone-select': 'display',
 };
+
+// Where a link to a card that left Settings goes now, or null.
+export function movedAnchorPath(hash: string): string | null {
+  return hash === '#passkeys' ? '/account.html' : null;
+}
 
 export function groupFromHash(hash: string): {
   group: SettingsGroupId;

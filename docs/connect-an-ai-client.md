@@ -7,7 +7,7 @@ only.
 
 ## The address
 
-Settings, then Integrations and security, has a "Use with an AI client" section
+Settings, then Integrations, has a "Use with an AI client" section
 with the address for the page you are on and a copy button. It is your
 dashboard's own origin plus `/api/v1/mcp`:
 

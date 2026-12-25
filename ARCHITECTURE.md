@@ -552,9 +552,17 @@ One Go binary serves all of it. `web/` builds to static files that
   pull request its Restore. The page hands it the count, the read that follows a
   hide, the open details dialog and how to open a pull request from the list.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
-  the Passkeys and API tokens cards with their requests and styles
-  (`IntegrationsSection.svelte`) and the passkey ceremony's base64url handling
-  (`webauthn.ts`). The page only shows or hides it.
+  the API tokens card (`IntegrationsSection.svelte`), which the page only shows
+  or hides.
+- **The Account page** (`routes/(app)/account/`) puts three cards together:
+  who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
+  `lib/LinkedAccounts.svelte`, built from `features/connections/`), and
+  the passkeys (`PasskeysCard.svelte` and `webauthn.ts`, from
+  `features/integrations/`). `connections/account.ts` says when there is only
+  one way in. Those two cards stay out of the feature:
+  the login page reads its `index.ts`, and their styles would take that
+  stylesheet past Vite's inline limit, so it would block the first paint. The
+  card styles it shares with Settings are `lib/ui/CardStyles.svelte`.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
