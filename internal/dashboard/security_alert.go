@@ -5,9 +5,30 @@ import (
 	"time"
 )
 
-// SecurityAlert is dependency alerts newly opened on one repository (#8043). It
-// names where and how bad, never what the alert is about: the push service
-// shows it on a lock screen.
+// SecurityAlertKind is which list an alert belongs to.
+type SecurityAlertKind string
+
+const (
+	// SecurityAlertDependency is a dependency alert, found by comparing reads.
+	SecurityAlertDependency SecurityAlertKind = ""
+	// SecurityAlertSecret is a secret scanning alert. The kind says only that,
+	// never which sort of secret.
+	SecurityAlertSecret SecurityAlertKind = "secret"
+	// SecurityAlertCodeScanning is a code scanning alert.
+	SecurityAlertCodeScanning SecurityAlertKind = "codeScanning"
+)
+
+// OpenedAlert is a delivery saying an alert that is read live, never kept in a
+// snapshot, was just opened. It has a kind and the forge's number and no field
+// for anything the alert says.
+type OpenedAlert struct {
+	Kind   SecurityAlertKind
+	Number int
+}
+
+// SecurityAlert is security alerts newly opened on one repository (#8043,
+// #8595). It names where and how bad, never what the alert is about: the push
+// service shows it on a lock screen.
 type SecurityAlert struct {
 	At    time.Time
 	Forge Forge
@@ -17,6 +38,10 @@ type SecurityAlert struct {
 	// Severity is the worst of the new alerts, empty when the read can't say:
 	// a repository's row holds only the worst of all that are open.
 	Severity AdvisorySeverity
+	Kind     SecurityAlertKind
+	// Number is the forge's number of the one alert a delivery opened, so the
+	// same one delivered again is known. It is 0 for dependency alerts.
+	Number int
 }
 
 // SecurityAlertRecorder is where new security alerts are handed. It must not
@@ -59,6 +84,17 @@ func securityAlertsBetween(before, after Snapshot, at time.Time) []SecurityAlert
 	}
 
 	return out
+}
+
+// recordOpenedAlert hands the recorder the alert a delivery says was opened.
+// These alerts are read live, so no comparison of reads would ever find one.
+func (a *Aggregator) recordOpenedAlert(c RepoChange) {
+	if a.securityAlerts == nil || c.Opened == nil {
+		return
+	}
+	a.securityAlerts.RecordSecurityAlert(context.Background(), SecurityAlert{
+		At: a.now(), Forge: c.Forge, Repo: c.Repo, New: 1, Kind: c.Opened.Kind, Number: c.Opened.Number,
+	})
 }
 
 // comparableAdvisories says two answers can be set against each other.

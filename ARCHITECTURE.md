@@ -677,9 +677,12 @@ open dependency advisories, or a worse worst one, becomes a `SecurityAlert`
 (how many, and the severity when the row can tell). The rows must both carry a
 known, whole answer, and the repository must have an earlier row, so the first
 read after a start announces nothing. Code scanning and secret scanning alerts
-are read live, never kept in a snapshot, and have no trigger yet. A notice
-never carries a title, a description or any text a forge sent: severity is one
-of four fixed words.
+are read live and never kept in a snapshot, so their trigger is the delivery:
+one that says an alert was `created` (for code scanning, on the default branch)
+carries its kind and number and nothing else. The process remembers which it
+has told, so a redelivery or a second hook sends nothing more; after a restart a
+redelivery is told again. A notice never carries a title, a description or any
+text a forge sent: severity is one of four fixed words.
 
 ### Server events
 

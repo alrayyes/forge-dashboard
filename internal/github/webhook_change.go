@@ -246,12 +246,21 @@ func (p *webhookBody) addAnyAlert(c *dashboard.RepoChange) bool {
 	case p.Alert.SecretType != "":
 		p.addSecretAlert(c)
 	case p.Alert.Rule != nil:
-		addFact(c, dashboard.FactCodeScanningAlert, "", "")
+		p.addCodeScanningAlert(c)
 	default:
 		return false
 	}
 
 	return true
+}
+
+// addCodeScanningAlert records a code scanning alert. Only one raised on the
+// default branch, or naming no ref, is opened: the board lists no other.
+func (p *webhookBody) addCodeScanningAlert(c *dashboard.RepoChange) {
+	addFact(c, dashboard.FactCodeScanningAlert, "", "")
+	if p.Action == "created" && (p.Ref == "" || p.Ref == "refs/heads/"+c.DefaultBranch) {
+		c.Opened = &dashboard.OpenedAlert{Kind: dashboard.SecurityAlertCodeScanning, Number: p.Alert.Number}
+	}
 }
 
 // addPush records a push to a branch, and nothing for one to a tag.
@@ -348,6 +357,9 @@ func (p *webhookBody) addSecretAlert(c *dashboard.RepoChange) {
 	}
 	addFact(c, dashboard.FactSecretAlert, "", "")
 	c.Facts[len(c.Facts)-1].Number = p.Alert.Number
+	if p.Action == "created" {
+		c.Opened = &dashboard.OpenedAlert{Kind: dashboard.SecurityAlertSecret, Number: p.Alert.Number}
+	}
 }
 
 // alertSeverity is the dashboard's word for one of GitHub's, empty for any
