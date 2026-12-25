@@ -110,7 +110,7 @@ func TestComparisonLog_TheBaseCountIsNotReportedAndStartsOverWithPushes(t *testi
 	log := comparisonLog{counts: baseReads(1, 0), revisions: map[FactKind]int{FactPush: 1}}
 
 	assert.Empty(t, log.report().Comparisons, "a subset only trust uses")
-	assert.Equal(t, 1, log.rule(factPushBase))
+	assert.Equal(t, 1, log.rule(comparisonKey{ForgeGitHub, factPushBase}))
 }
 
 func TestApply_APushProvenForHeadsAndBasesMarksBoth(t *testing.T) {
