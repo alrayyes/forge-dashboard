@@ -865,10 +865,11 @@ export function branchChoiceGroups(
   return {
     status: choiceGroup<StatusPill>(filter.status, 'all', status),
     forge: choiceGroup<ForgeFilter>(filter.forge, 'all', forge),
+    // Unread alert lists make rows Unknown for now, which is no answer to show.
     advisories: choiceGroup<AdvisoryFilter>(
       filter.advisories,
       'all',
-      chips.advisories,
+      branches.some((b) => b.alertsUnread) ? {} : chips.advisories,
     ),
     release: choiceGroup<ReleaseFilter>(filter.release, 'all', chips.release),
     package: choiceGroup<string>(filter.package, 'all', {

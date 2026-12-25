@@ -70,6 +70,13 @@ describe('branchChoiceGroups', () => {
     expect(groups(two, { committed: '43200' }).committed).toBe('');
   });
 
+  test('names no alerts choice while an alert list is unread', () => {
+    const unread = two.map((b) => ({ ...b, alertsUnread: true }));
+    expect(groups(unread).advisories.shared).toBeUndefined();
+    const read = two.map((b) => ({ ...b, alertsUnread: false }));
+    expect(groups(read).advisories.shared).toBe('unknown');
+  });
+
   test('shows nothing without rows', () => {
     const g = groups(two, { query: 'no such repository' });
     expect([g.status.shared, g.release.shared, g.advisories.shared]).toEqual([
