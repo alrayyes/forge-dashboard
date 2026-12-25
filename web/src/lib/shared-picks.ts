@@ -46,6 +46,37 @@ export interface PickHosts {
 // applied but its own.
 export type PickPools = (key: PickKey) => FilterableItem[];
 
+// For a page that draws one kind of item at a time (#8418): every kind it
+// draws, so that a pick the shown one has nothing for is kept and stays listed.
+// `settled` is false while some of those items are still being read, and then
+// no pick is set aside.
+export interface PickElsewhere {
+  pools: PickPools;
+  settled: boolean;
+}
+
+// What a control draws, the shown choices and any picked one that is only
+// elsewhere, and every value a saved pick may still name.
+function withElsewhere(
+  state: SharedFilterState,
+  key: PickKey,
+  pools: PickPools,
+  choicesOf: (pool: FilterableItem[]) => PickChoice[],
+  elsewhere: PickElsewhere | undefined,
+) {
+  const shown = choicesOf(pools(key));
+  const other = elsewhere ? choicesOf(elsewhere.pools(key)) : [];
+  const have = new Set(shown.map((c) => labelKey(c.value)));
+  const picked = parsePick(state.shared[key]);
+  const missing = other.filter(
+    (c) => !have.has(labelKey(c.value)) && picked.includes(labelKey(c.value)),
+  );
+  return {
+    drawn: [...shown, ...missing],
+    known: [...shown, ...other].map((c) => c.value),
+  };
+}
+
 // A pick filter earns its place in the bar when it can narrow the list, or
 // when it holds a pick the reader may want to clear (#3496). Over a single row
 // it can only empty the list, so it goes unless it holds a pick (#3886).
@@ -167,45 +198,60 @@ export class SharedPicks {
     pools: PickPools,
     hold: boolean,
     milestones = false,
+    elsewhere?: PickElsewhere,
   ): boolean {
-    const repoOffered = repoChoices(pools('repo'), this.logoFor);
-    const staleRepo = reconcilePick(
+    const settled = elsewhere?.settled ?? true;
+    const reconcile = (key: PickKey, known: string[]) =>
+      settled && reconcilePick(state, key, known, hold);
+
+    const repo = withElsewhere(
       state,
       'repo',
-      repoOffered.map((c) => c.value),
-      hold,
+      pools,
+      (pool) => repoChoices(pool, this.logoFor),
+      elsewhere,
     );
-    this.repoChoices = repoOffered;
-    this.draw('repo', repoOffered, state, pools('repo').length);
+    const staleRepo = reconcile('repo', repo.known);
+    this.repoChoices = repo.drawn;
+    this.draw('repo', repo.drawn, state, pools('repo').length);
 
-    const authorOffered = authorChoices(pools('author'));
-    const staleAuthor = reconcilePick(
+    const author = withElsewhere(
       state,
       'author',
-      authorOffered.map((c) => c.value),
-      hold,
+      pools,
+      authorChoices,
+      elsewhere,
     );
-    this.authorChoices = authorOffered;
-    this.draw('author', authorOffered, state, pools('author').length);
+    const staleAuthor = reconcile('author', author.known);
+    this.authorChoices = author.drawn;
+    this.draw('author', author.drawn, state, pools('author').length);
 
     const labelPool = pools('label');
-    const labels = distinctValues(
-      (item) => (item.labels || []).map((l) => l.name),
-      labelPool,
+    const colors = labelChipColors([
+      ...labelPool,
+      ...(elsewhere?.pools('label') ?? []),
+    ]);
+    const label = withElsewhere(
+      state,
+      'label',
+      pools,
+      (pool) =>
+        labelNames(pool).map((name) => ({
+          value: name,
+          text: name,
+          chip: { color: colors.get(labelKey(name)) },
+        })),
+      elsewhere,
     );
-    const staleLabel = reconcilePick(state, 'label', labels, hold);
-    this.labelColors = labelChipColors(labelPool);
-    this.labelChoices = labels.map((name) => ({
-      value: name,
-      text: name,
-      chip: { color: this.labelColors.get(labelKey(name)) },
-    }));
+    const staleLabel = reconcile('label', label.known);
+    this.labelColors = elsewhere ? colors : labelChipColors(labelPool);
+    this.labelChoices = label.drawn;
     this.draw(
       'label',
       this.labelChoices,
       state,
       labelPool.length,
-      sharedLabel(labels, labelPool),
+      sharedLabel(labelNames(labelPool), labelPool),
     );
     let staleMilestone = false;
     if (this.milestone && !milestones) {
@@ -261,6 +307,9 @@ export class SharedPicks {
     );
   }
 }
+
+const labelNames = (pool: FilterableItem[]) =>
+  distinctValues((item) => (item.labels || []).map((l) => l.name), pool);
 
 // The one label every row carries. Only a row's labels can be shared while
 // there are other choices: a repo, author or milestone every row has is the

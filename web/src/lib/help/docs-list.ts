@@ -540,6 +540,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'what-the-filters-on-insights-offer',
+    title: 'What the filters on Insights offer',
+    description: 'How the choices and forge counts follow the tab.',
+    group: 'understand',
+  },
+  {
     slug: 'what-a-filter-shows-with-nothing-picked',
     title: 'What a filter shows with nothing picked',
     description: 'Why a filter can show one value in place of All.',

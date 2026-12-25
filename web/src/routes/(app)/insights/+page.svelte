@@ -345,6 +345,22 @@
         : [...issueItems, ...closedIssueItems],
     ),
   );
+  // Each Forge pill counts the shown tab's open items on it, with every filter
+  // but the Forge pick applied. Undefined until there is a read to count.
+  const forgeCounts = $derived.by(() => {
+    if (awaiting || readFailedEmpty) return undefined;
+    const pulls = tab === "pull-requests";
+    const counts: Record<string, number> = {};
+    for (const { forge } of Filters.optionPool(
+      pulls ? lastSnapshot.pullRequests : lastSnapshot.issues,
+      pulls,
+      chartFilters(),
+      "forge",
+      pulls ? undefined : issueFilters(),
+    ))
+      counts[forge] = (counts[forge] ?? 0) + 1;
+    return counts;
+  });
   // A card's state: the dashboard read's while that has nothing, then its own.
   const cardRead = (own: "loading" | "ready" | "failed") =>
     readFailedEmpty ? "failed" : awaiting ? "loading" : own;
@@ -352,25 +368,28 @@
   // What the charts can show, for the filters' own choices (#1427): the pull
   // requests and issues that every other shared filter lets through, and the
   // issues without the Dependency Dashboard while it is hidden.
-  function optionPool(excludeKey: Filters.PoolKey) {
-    const shared = chartFilters();
-    return [
-      ...Filters.optionPool(
-        lastSnapshot.pullRequests,
-        false,
-        shared,
-        excludeKey,
-        undefined,
-      ),
-      ...Filters.optionPool(
-        lastSnapshot.issues,
-        false,
-        shared,
-        excludeKey,
-        issueFilters(),
-      ),
-    ];
+  // The repo, author and label choices are those of the shown tab's cards
+  // (#8418): its open items, and the closed ones its Backlog and time cards
+  // count.
+  function optionPool(
+    excludeKey: Filters.PoolKey,
+    kind: "issues" | "pulls",
+  ): FilterableItem[] {
+    const pulls = kind === "pulls";
+    const closed = (pulls ? closedPulls : closedIssues).current.items;
+    return Filters.optionPool(
+      [
+        ...(pulls ? lastSnapshot.pullRequests : lastSnapshot.issues),
+        ...closed.map((item) => ({ ...item, updatedAt: item.closedAt })),
+      ],
+      pulls,
+      chartFilters(),
+      excludeKey,
+      pulls ? undefined : issueFilters(),
+    );
   }
+  // API limits has no bar, so it reads as Issues.
+  const shownKind = () => (tab === "pull-requests" ? "pulls" : "issues");
 
   let repoHost: HTMLDivElement | undefined = $state();
   let authorHost: HTMLDivElement | undefined = $state();
@@ -421,17 +440,34 @@
   // here only and stays in the saved copy for the page that does (#1620).
   function updateSharedFilterOptions(
     skipTitleSuggestions = false,
-    holdPicks = !sharedControlsRestored,
+    holdPicks = !picksReconciled,
   ) {
+    // A pick may name a closed item only, so none is set aside until both
+    // closed reads have answered.
+    const settled =
+      closedIssues.current.state !== "loading" &&
+      closedPulls.current.state !== "loading";
     const stalePicks = picks.refresh(
       sharedState,
-      (key) => optionPool(key),
+      (key) => optionPool(key, shownKind()),
       holdPicks,
+      false,
+      {
+        pools: (key) => [
+          ...optionPool(key, "issues"),
+          ...optionPool(key, "pulls"),
+        ],
+        settled,
+      },
     );
+    if (settled) picksReconciled = true;
     if (!skipTitleSuggestions)
       Filters.populateDatalist(
         sharedTitleDatalist ?? null,
-        Filters.distinctValues((item) => item.title, optionPool("")),
+        Filters.distinctValues(
+          (item) => item.title,
+          optionPool("", shownKind()),
+        ),
       );
     // The Forge filter is offered only while the repos in scope span several
     // forges, and a pick it would leave active out of sight is dropped (#4273).
@@ -495,6 +531,18 @@
   }
 
   let sharedControlsRestored = false;
+  // Whether the saved picks have been held against everything the page draws.
+  let picksReconciled = false;
+
+  // Another tab, or a closed read that answered, changes what is on offer.
+  $effect(() => {
+    void tab;
+    void closedIssues.current;
+    void closedPulls.current;
+    untrack(() => {
+      if (sharedControlsRestored) updateSharedFilterOptions();
+    });
+  });
 
   function applyPicks(key: PickKey, next: string[]) {
     savePick(sharedState, key, next);
@@ -1136,9 +1184,12 @@
               All
             </FilterPill>
             {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
+              {@const open = forgeCounts && (forgeCounts[forge.id] ?? 0)}
               <FilterPill
                 data-forge-pill={forge.id}
                 forge={forge.id}
+                count={open}
+                noMatch={open === 0 && !forgeGroup.pressed(forge.id)}
                 pressed={forgeGroup.pressed(forge.id)}
                 onclick={() => forgeGroup.press(forge.id, pickForge)}
               >
