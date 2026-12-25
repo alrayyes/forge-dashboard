@@ -39,13 +39,15 @@ test('its Help links point at the guides about each claim', async () => {
     ['Connect an AI client', '/help/connect-an-ai-client'],
     ['After a restart', '/help/after-a-restart'],
     ['Check advisories on Forgejo', '/help/check-advisories-on-forgejo'],
+    ['Turn on notifications', '/help/turn-on-notifications'],
   ] as const)
     await expect
       .element(page.getByRole('link', { name }))
       .toHaveAttribute('href', href);
 });
 
-test('has no axe violations', async () => {
+test.each([390, 768, 1280])('has no axe violations at %ipx', async (width) => {
+  await page.viewport(width, 900);
   const { container } = await render(Privacy);
 
   const results = await axe.run(container);

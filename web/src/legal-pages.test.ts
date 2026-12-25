@@ -202,3 +202,36 @@ describe('the privacy page matches what the app does', () => {
     }
   });
 });
+
+// Push notifications hand a message to a service this project does not run.
+// https://github.com/alrayyes/forge-dashboard/issues/8043
+describe('the privacy page on notifications', () => {
+  const text = page('privacy');
+
+  test('says what the server keeps to reach a device', () => {
+    expect(text).toMatch(
+      /the address its browser's push service gave it and two keys/,
+    );
+    expect(text).toMatch(/not encrypted at rest/);
+    expect(text).toMatch(/signing key .*is encrypted at rest/);
+  });
+
+  test('says who the message goes through and what they see', () => {
+    expect(text).toMatch(/push service run by the browser's maker/);
+    expect(text).toMatch(/encrypted for your device/);
+    expect(text).toMatch(/server's IP address/);
+    expect(text).toContain('RP_ORIGIN');
+  });
+
+  test('says what a notice carries', () => {
+    expect(text).toMatch(/repository, branch or pull request number/);
+  });
+
+  test('says when a device is forgotten', () => {
+    expect(text).toMatch(/turn notifications off/);
+  });
+
+  test('does not say the browser talks to nothing else', () => {
+    expect(text).not.toContain('Your browser only talks to this dashboard');
+  });
+});

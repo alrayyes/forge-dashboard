@@ -10,7 +10,7 @@
   />
 </svelte:head>
 
-<TextPage title="Privacy" updated="2026-12-21">
+<TextPage title="Privacy" updated="2026-12-25">
   <p>
     This describes what forge-dashboard's own code stores or sends anywhere, not
     the policy of a company running it for you — this repository has no hosted
@@ -54,6 +54,28 @@
     called it, how long it took and whether it worked, never the arguments. See
     <a href="/help/use-an-api-token">Use an API token</a> and
     <a href="/help/connect-an-ai-client">Connect an AI client</a> in Help.
+  </p>
+
+  <h2>Notifications</h2>
+  <p>
+    Nothing here happens until you turn notifications on in Settings. For each
+    device the server then keeps the address its browser's push service gave it
+    and two keys, not encrypted at rest, plus one set of choices shared by every
+    device. The signing key the server makes for itself is encrypted at rest. A
+    device is forgotten when you turn notifications off on it, or when its push
+    service says the address is gone.
+  </p>
+  <p>
+    Each notice goes to the push service run by the browser's maker, such as
+    Google, Mozilla or Apple, encrypted for your device, so the service can't
+    read it. It does see the device's address, when a notice is sent, the
+    server's IP address and the address the dashboard is served at (<span
+      class="mono"
+    >
+      RP_ORIGIN
+    </span>). A notice names a repository, branch or pull request number and
+    says what happened, and can show on your lock screen. See
+    <a href="/help/turn-on-notifications">Turn on notifications</a> in Help.
   </p>
 
   <h2>What your browser keeps</h2>
@@ -139,8 +161,9 @@
   <h2>Third-party services</h2>
   <ul>
     <li>
-      Your browser only talks to this dashboard. The fonts and images are served
-      by this app itself, so a page makes no request to any other host.
+      The fonts and images are served by this app itself, so a page makes no
+      request to any other host. Once you turn notifications on, your browser
+      also talks to its maker's push service.
     </li>
     <li>
       The server fetches avatars, logos and images embedded in forge
