@@ -9,8 +9,8 @@ The repo, author and label dropdowns list what the tab's cards would show
 results for: its open items, plus the closed ones that **Backlog** and **Time to
 close** (or **Time to merge**) count.
 
-A filter you picked stays when you switch tabs. It stays listed, so you can
-clear it, even where the tab has nothing for it.
+A filter you picked stays when you switch tabs. It stays listed for you to
+clear, even where the tab has nothing for it.
 
 ## Forge
 
