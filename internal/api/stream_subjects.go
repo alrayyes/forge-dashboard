@@ -48,6 +48,7 @@ type boardEvent struct {
 	CountsByKind             countsByKind             `json:"countsByKind"`
 	Repos                    []repoStatus             `json:"repos"`
 	RepoDefaults             repoDefaults             `json:"repoDefaults"`
+	PageAutoUpdate           pageAutoUpdateState      `json:"pageAutoUpdate"`
 	WebhookOriginProblem     string                   `json:"webhookOriginProblem,omitempty"`
 	HiddenDrafts             int                      `json:"hiddenDrafts"`
 	HiddenDraftsByPage       hiddenDraftCounts        `json:"hiddenDraftsByPage"`
@@ -65,7 +66,7 @@ func boardOf(r dashboardResponse) boardEvent {
 		FirstRefreshDone: r.FirstRefreshDone, OpenIssueCount: r.OpenIssueCount,
 		SettingsHiddenIssueCount: r.SettingsHiddenIssueCount,
 		HideDependencyDashboard:  r.HideDependencyDashboard, IgnoredTitlesSet: r.IgnoredTitlesSet,
-		NavCounts: r.NavCounts, CountsByKind: r.CountsByKind, Repos: r.Repos, RepoDefaults: r.RepoDefaults, WebhookOriginProblem: r.WebhookOriginProblem,
+		NavCounts: r.NavCounts, CountsByKind: r.CountsByKind, Repos: r.Repos, RepoDefaults: r.RepoDefaults, PageAutoUpdate: r.PageAutoUpdate, WebhookOriginProblem: r.WebhookOriginProblem,
 		HiddenDrafts: r.HiddenDrafts, HiddenDraftsByPage: r.HiddenDraftsByPage,
 		HiddenDraftsByKind: r.HiddenDraftsByKind,
 		HiddenPullRequests: r.HiddenPullRequests, AutoMerged: r.AutoMerged,

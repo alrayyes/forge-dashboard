@@ -57,6 +57,13 @@ type fakeAutoUpdateBranchLister struct {
 	// The two defaults, off unless a test sets one.
 	enabledDefault    bool
 	rebaseBotsDefault bool
+	page              dashboard.PageAutoUpdate // the two page settings
+	pageErr           error
+}
+
+// PageAutoUpdate makes the fake a dashboard.PageAutoUpdateLister too.
+func (f *fakeAutoUpdateBranchLister) PageAutoUpdate(_ context.Context) (dashboard.PageAutoUpdate, error) {
+	return f.page, f.pageErr
 }
 
 // RebaseBotsSetting makes the fake a dashboard.RebaseBotsLister too.

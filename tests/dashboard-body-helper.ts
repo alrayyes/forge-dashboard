@@ -30,6 +30,7 @@ export const dashboardBody = <
   openIssueCount: ((over.issues ?? []) as Row[]).filter((i) => !i.housekeeping)
     .length,
   repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
+  pageAutoUpdate: { pullRequests: false, bots: false },
   ...over,
   ...(Array.isArray(over.repos) && {
     repos: over.repos.map((r) => ({

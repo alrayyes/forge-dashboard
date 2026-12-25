@@ -24,6 +24,7 @@ const (
 	degradedIssueSettings         = "issue_settings"
 	degradedIgnoredTitles         = "ignored_title_patterns"
 	degradedMilestones            = "milestones"
+	degradedPageAutoUpdate        = "page_auto_update"
 )
 
 // degradedEventWindow is how often one failing part is recorded. Every page

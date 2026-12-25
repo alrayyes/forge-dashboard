@@ -119,6 +119,31 @@ func TestAggregator_Run_WhileIdle_StillRefreshesForABehindPullRequestNotYetUpdat
 	require.NotEmpty(t, src.updatedBranches(), "a behind pull request the hook has not yet tried is updated while idle")
 }
 
+// A page setting counts as something waiting on the schedule, as a
+// repository's switch does.
+func TestAggregator_Run_WhileIdle_StillRefreshesForABehindPullRequestOnAPageThatIsOn(t *testing.T) {
+	t.Parallel()
+
+	src := &fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // see auto_update_branch_test.go
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true}},
+	}}}
+	lister := &switchableLister{}
+	clock := newActivityClock()
+	act := dashboard.NewActivity(15*time.Minute, clock.now)
+	timer := newFakeRunTimer()
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, timer.option(), dashboard.WithActivity(act))
+	agg.EnableAutoUpdateBranch(lister)
+
+	runIdle(t, agg, act, clock, timer)
+	require.Empty(t, src.updatedBranches())
+
+	lister.turnPagesOn()
+
+	timer.tick(t)
+	require.NotEmpty(t, src.updatedBranches())
+}
+
 // conflictingUpdater is a source whose forge refuses every branch update with a
 // conflict.
 type conflictingUpdater struct {
@@ -158,6 +183,20 @@ type switchableLister struct {
 	mu      sync.Mutex
 	enabled map[string]struct{}
 	choices map[string]bool
+	page    dashboard.PageAutoUpdate
+}
+
+func (l *switchableLister) turnPagesOn() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.page = dashboard.PageAutoUpdate{PullRequests: true, Bots: true}
+}
+
+func (l *switchableLister) PageAutoUpdate(context.Context) (dashboard.PageAutoUpdate, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.page, nil
 }
 
 func (l *switchableLister) choose(key string) {

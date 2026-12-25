@@ -15,6 +15,9 @@ const (
 	// AutoUpdateFromRepo means the pull request has no choice of its own and
 	// follows its repo's setting.
 	AutoUpdateFromRepo AutoUpdateSource = "repo"
+	// AutoUpdateFromPage means the setting for the page the pull request is
+	// on turns it on, over the repository and the pull request's own choice.
+	AutoUpdateFromPage AutoUpdateSource = "page"
 	// AutoUpdateFromPullRequest means the user set it for this pull request.
 	AutoUpdateFromPullRequest AutoUpdateSource = "pullRequest"
 	// AutoUpdateFromAutoMerge means nothing else turned updates on, but

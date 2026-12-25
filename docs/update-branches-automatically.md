@@ -26,6 +26,11 @@ Each switch also has a default, under **Default for all repos** above the list.
 A repository follows it until you choose otherwise on its row:
 [Defaults for every repository](defaults-for-every-repository.md).
 
+## Keep a whole page up to date
+
+One setting can also cover every pull request on the Pull requests or Bots page:
+[Keep a whole page up to date](keep-a-page-up-to-date.md).
+
 ## Choose for one pull request
 
 In the details pop-up, the switch **Auto-update** is the second row of the

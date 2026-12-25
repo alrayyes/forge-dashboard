@@ -104,6 +104,35 @@ func addRepoDefaultTool(server *mcp.Server, deps Deps) {
 	})
 }
 
+// setPageAutoUpdateInput is set_page_auto_update's argument shape, the body of
+// PUT /api/v1/pull-requests/auto-update/pages.
+type setPageAutoUpdateInput struct {
+	Page    string `json:"page" jsonschema:"pullRequests or bots"`
+	Enabled bool   `json:"enabled" jsonschema:"true to keep every pull request on the page up to date"`
+}
+
+// addPageAutoUpdateTool registers set_page_auto_update.
+func addPageAutoUpdateTool(server *mcp.Server, deps Deps) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "set_page_auto_update",
+		Description: "Keep every pull request on one page up to date: pullRequests for the ones " +
+			"people opened, bots for Dependabot's and Renovate's, which are asked to rebase. " +
+			"While on, it covers new ones too and overrides repositories whose auto-update is " +
+			"off and each pull request's own choice; turning it off leaves both as they were. " +
+			"Drafts, release-please pull requests, ignored repositories and Dependabot pull " +
+			"requests without commands are left alone. Turning it on writes to the forges " +
+			"straight away, for every covered pull request that is behind. Idempotent. Read " +
+			"the current values from pageAutoUpdate in get_dashboard; a covered pull request " +
+			"has autoUpdate.source page.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input setPageAutoUpdateInput) (*mcp.CallToolResult, setPageAutoUpdateInput, error) {
+		if err := setPageAutoUpdateFor(ctx, deps, dashboard.Page(input.Page), input.Enabled); err != nil {
+			return nil, setPageAutoUpdateInput{}, err
+		}
+
+		return nil, input, nil
+	})
+}
+
 // newMCPHandler returns an http.Handler serving the MCP Streamable HTTP
 // transport (https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#streamable-http)
 // at whatever path server.go mounts it under. It's meant to sit behind
@@ -178,6 +207,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addPullRequestWriteTools(server, deps)
 	addBotRebaseTools(server, deps)
 	addRepoDefaultTool(server, deps)
+	addPageAutoUpdateTool(server, deps)
 
 	addStoreTools(server, deps)
 	addSettingsTool(server, deps)

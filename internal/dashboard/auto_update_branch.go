@@ -203,7 +203,8 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 	// Without the armed list a choice auto-merge is keeping would look stale,
 	// so none is dropped.
 	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, onlyIf(armedKnown, overrides), botRebaseKeys(snap, rebaseBots, renovateAuthors), releaseKeys(snap))
-	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
+	page := a.pageSetting(ctx)
+	if nothingToAutoUpdate(page, enabled, rebaseBots, overrides, prs) {
 		return
 	}
 
@@ -225,13 +226,21 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 		if !pr.Behind || pr.Draft {
 			continue
 		}
-		// autoUpdateWanted leaves a release-please pull request to its own switch.
-		if !autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
+		// Both leave a release-please pull request to its own switch.
+		if !page.Covers(pr, renovateAuthors, snap.Forges) &&
+			!autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
 			continue
 		}
 
 		a.updateBehindPR(ctx, pr, renovateLabel, renovateAuthors)
 	}
+}
+
+// nothingToAutoUpdate is whether no switch at all asks for an update to any of
+// prs, so a pass can stop before it reads anything else.
+func nothingToAutoUpdate(page PageAutoUpdate, enabledRepos, rebaseBots map[string]struct{}, overrides map[string]bool, prs []PullRequest) bool {
+	return !page.On() && len(enabledRepos) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 &&
+		!slices.ContainsFunc(prs, autoMergeNeedsUpdate)
 }
 
 // withAutoMergeIntents is prs with auto-merge marked on for the ones the

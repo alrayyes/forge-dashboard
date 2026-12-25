@@ -134,6 +134,7 @@ async function open(page: Page, url: string, width: number) {
         repos: [],
         hiddenDrafts: 0,
         repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
+        pageAutoUpdate: { pullRequests: false, bots: false },
         ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
         ...branchFields({
           generatedAt: new Date().toISOString(),
