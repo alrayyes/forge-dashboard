@@ -14,8 +14,8 @@ import {
   GitHubSignIn,
 } from './index.js';
 
-// The two Connections cards' sign-in area. What each state says is
-// state.test.ts; here it is what the person can press and what that sends.
+// The two Connections cards' sign-in area: what each state says, what the
+// person can press and what that sends.
 
 const settings = {
   githubOAuthConfigured: true,
@@ -91,52 +91,11 @@ const forgejo = (over = {}, props = {}) =>
     ...props,
   });
 
-test('GitHub: Connect asks to come back to Settings and follows the answer', async () => {
-  const sent = answer({});
-  const screen = await github();
-
-  await expect.element(screen.getByText('Not connected.')).toBeVisible();
-  const button = screen.getByRole('button', { name: 'Connect GitHub' });
-  await expect.element(button).toHaveAttribute('type', 'button');
-  await button.click();
-
-  await expect.poll(() => location.hash).toBe('#authorize');
-  expect(sent).toEqual([{ returnTo: 'settings' }]);
-});
-
-test('GitHub: while it starts the button is busy', async () => {
-  answer({ hang: true });
-  const screen = await github();
-  await screen.getByRole('button', { name: 'Connect GitHub' }).click();
-
-  const busy = screen.getByRole('button', { name: 'Connecting…' });
-  await expect.element(busy).toBeDisabled();
-  await expect.element(busy).toHaveAttribute('aria-busy', 'true');
-});
-
-test('GitHub: a start that fails says so and can be tried again', async () => {
-  answer({ status: 500, body: { error: 'boom' } });
-  const screen = await github();
-  await screen.getByRole('button', { name: 'Connect GitHub' }).click();
-
-  await expect
-    .element(screen.getByRole('alert'))
-    .toMatchTextContent(/GitHub could not be reached from here\./);
-  await expect
-    .element(screen.getByRole('button', { name: 'Connect GitHub' }))
-    .toBeEnabled();
-});
-
-test('GitHub: without sign-in set up it names what is missing and offers no button', async () => {
-  const screen = await github({ githubOAuthConfigured: false });
-
-  await expect
-    .element(screen.getByText(/Sign-in with GitHub needs a GitHub App/))
-    .toHaveTextContent(
-      'Sign-in with GitHub needs a GitHub App. Add one under GitHub App.',
-    );
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
-});
+// What both cards' screens have in common.
+type Screen = Pick<
+  Awaited<ReturnType<typeof forgejo>>,
+  'getByRole' | 'getByText' | 'container'
+>;
 
 test('GitHub: the failed sign-in it came back from is announced and focused', async () => {
   const screen = await github({}, {}, { error: 'It was cancelled.' });
@@ -148,26 +107,104 @@ test('GitHub: the failed sign-in it came back from is announced and focused', as
 
 const signedIn = { githubOAuthConnected: true, githubLogin: 'octo-demo' };
 
-test('GitHub connected and installed: the account and a way to change it', async () => {
-  const screen = await github(signedIn, {
-    installations: [
-      { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
-    ],
-  });
+const installedOn = {
+  installations: [
+    { id: 1, accountLogin: 'octo-org', saved: true, suspended: false },
+  ],
+};
+
+// Everything a card could offer to sign in or out with lives on Account.
+async function expectNoSignInControls(screen: Screen) {
+  await expect.element(screen.getByRole('checkbox')).not.toBeInTheDocument();
+  await expect
+    .element(
+      screen.getByRole('button', { name: /Sign in|Connect GitHub|Disconnect/ }),
+    )
+    .not.toBeInTheDocument();
+}
+
+const inAccount = async (screen: Screen, name: string) =>
+  expect
+    .element(screen.getByRole('link', { name }))
+    .toHaveAttribute('href', '/account.html#linked-accounts');
+
+test('GitHub linked and installed: the installations, then where the link is managed', async () => {
+  const screen = await github(signedIn, installedOn);
 
   await expect
-    .element(screen.getByText('Connected as octo-demo'))
+    .element(screen.getByRole('heading', { name: 'Installations', level: 3 }))
     .toBeVisible();
   await expect.element(screen.getByText('App installed on')).toBeVisible();
-  await expect.element(screen.getByText('octo-org')).toBeVisible();
+  await expect
+    .element(screen.getByRole('listitem'))
+    .toMatchTextContent(/octo-org\s+Connected/);
   const manage = screen.getByRole('link', {
     name: 'Add or change repositories on GitHub',
   });
   // GitHub comes back to Settings, so it stays in this tab.
   await expect.element(manage).not.toHaveAttribute('target');
   await expect
-    .element(screen.getByRole('button', { name: 'Connect GitHub' }))
+    .element(screen.getByText(/Linked GitHub account:/))
+    .toMatchTextContent(
+      /Linked GitHub account:\s+octo-demo\.\s+Manage it in Account/,
+    );
+  await inAccount(screen, 'Manage it in Account');
+  await expectNoSignInControls(screen);
+  await expectNoAxeViolations(screen.container);
+});
+
+test('GitHub with an installation and no linked account lists it and points to Account', async () => {
+  const screen = await github({ githubAppInstalled: true }, installedOn);
+
+  await expect.element(screen.getByText('octo-org')).toBeVisible();
+  await expect
+    .element(screen.getByText(/No GitHub account linked\./))
+    .toMatchTextContent(/The board still reads through the App\./);
+  await inAccount(screen, 'Link one in Account');
+  await expectNoSignInControls(screen);
+  await expectNoAxeViolations(screen.container);
+});
+
+test('GitHub with no installation and no linked account asks to link first', async () => {
+  const screen = await github();
+
+  await expect
+    .element(
+      screen.getByRole('group', { name: 'The board has nothing to read yet' }),
+    )
+    .toMatchTextContent(/Link your GitHub account first/);
+  await inAccount(screen, 'Link GitHub in Account');
+  await expect
+    .element(screen.getByText(/No GitHub account linked\./))
+    .toBeVisible();
+  await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('link', { name: /Install the app/ }))
     .not.toBeInTheDocument();
+  await expectNoSignInControls(screen);
+  await expectNoAxeViolations(screen.container);
+});
+
+test('GitHub with no App set up offers nothing about installations', async () => {
+  const screen = await github({ githubOAuthConfigured: false });
+
+  await expect
+    .element(screen.getByRole('heading', { name: 'Installations' }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText(/Account/)).not.toBeInTheDocument();
+});
+
+test('GitHub: a rejected sign-in is said beside the linked account', async () => {
+  const screen = await github(
+    { ...signedIn, githubOAuthNeedsSignIn: true },
+    installedOn,
+  );
+
+  await expect
+    .element(screen.getByText(/GitHub rejected its sign-in\./))
+    .toBeVisible();
+  await inAccount(screen, 'Sign in again in Account');
+  await expectNoSignInControls(screen);
 });
 
 test('GitHub connected, not installed: the install link stays in this tab', async () => {
@@ -351,13 +388,59 @@ const forgejoSignedIn = {
   forgejoUrl: 'https://git.example.com',
 };
 
-test('Forgejo connected: the account and instance, and no sign-in fields', async () => {
+// The Forgejo card says nothing of GitHub's App or its installations.
+const APP_WORDS = /\bApp\b|installation/i;
+
+test('Forgejo connected: the instance, who reads it, and nothing to sign in with', async () => {
   const screen = await forgejo(forgejoSignedIn);
 
   await expect
-    .element(screen.getByText('Connected as octo-demo on git.example.com'))
+    .element(screen.getByText('Connected to git.example.com'))
     .toBeVisible();
+  await expect
+    .element(screen.getByText(/The board reads it as/))
+    .toMatchTextContent(
+      /The board reads it as\s+octo-demo\.\s+Manage or disconnect it in Account/,
+    );
+  await inAccount(screen, 'Manage or disconnect it in Account');
   await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+  await expectNoSignInControls(screen);
+  expect(screen.container.textContent).not.toMatch(APP_WORDS);
+  await expectNoAxeViolations(screen.container);
+});
+
+test('Forgejo rejected: the board cannot read it, and Account signs in again', async () => {
+  const screen = await forgejo({
+    ...forgejoSignedIn,
+    forgejoOAuthNeedsSignIn: true,
+  });
+
+  await expect
+    .element(
+      screen.getByRole('group', { name: "The board can't read Forgejo" }),
+    )
+    .toMatchTextContent(
+      /git\.example\.com rejected the saved sign-in\. Sign in again to start reading it\./,
+    );
+  await inAccount(screen, 'Sign in again in Account');
+  await expect
+    .element(screen.getByText(/Linked account:/))
+    .toMatchTextContent(/Linked account:\s+octo-demo\./);
+  await expect
+    .element(screen.getByText('Connected to git.example.com'))
+    .not.toBeInTheDocument();
+  await expectNoSignInControls(screen);
+  expect(screen.container.textContent).not.toMatch(APP_WORDS);
+  await expectNoAxeViolations(screen.container);
+});
+
+test('Forgejo not connected: the form says nothing of an App', async () => {
+  const screen = await forgejo();
+
+  await expect
+    .element(screen.getByRole('button', { name: 'Connect Forgejo' }))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toMatch(APP_WORDS);
 });
 
 test('without the setup details the sign-in still works and offers a retry', async () => {
@@ -413,10 +496,7 @@ function insideForm(container: HTMLElement) {
   return { form, seen };
 }
 
-for (const [name, mount] of [
-  ['Connect GitHub', () => github()],
-  ['Connect Forgejo', () => forgejo()],
-] as const) {
+for (const [name, mount] of [['Connect Forgejo', () => forgejo()]] as const) {
   test(`${name} does not submit the form around it`, async () => {
     const sent = answer({});
     const screen = await mount();
@@ -484,28 +564,6 @@ for (const [forge, mount] of [
   });
 }
 
-test('GitHub: trying again drops the failure it came back with', async () => {
-  answer({ hang: true });
-  const screen = await github({}, {}, { error: 'It was cancelled.' });
-
-  await screen.getByRole('button', { name: 'Connect GitHub' }).click();
-
-  await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
-});
-
-test('GitHub: a second start drops the failure of the first', async () => {
-  answer({ status: 500 });
-  const screen = await github();
-  await screen.getByRole('button', { name: 'Connect GitHub' }).click();
-  await expect.element(screen.getByRole('alert')).toBeVisible();
-
-  restore();
-  answer({ hang: true });
-  await screen.getByRole('button', { name: 'Connect GitHub' }).click();
-
-  await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
-});
-
 const unreadable = 'Your installations could not be read from GitHub just now.';
 
 test('GitHub: unreadable installations are said once, with a way to check again', async () => {
@@ -530,9 +588,7 @@ test('GitHub: after a sign-in that could not read them, checking again clears th
   await screen.getByRole('button', { name: 'Check again' }).click();
 
   await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
-  await expect
-    .element(screen.getByText('Connected as octo-demo'))
-    .toHaveFocus();
+  expect(document.activeElement?.textContent).toContain('Installations');
 });
 
 const listed = {
@@ -561,7 +617,7 @@ test('GitHub: the message waits for the installations before it is announced', a
   );
 
   await expect
-    .element(screen.getByText('Connected as octo-demo'))
+    .element(screen.getByText(/Linked GitHub account:/))
     .toBeVisible();
   await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
 });
@@ -586,7 +642,6 @@ test('GitHub: a running check is busy and keeps focus, and one that still fails 
   // A second press while it runs asks nothing more.
   await userEvent.keyboard('{Enter}');
   expect(answers).toHaveLength(1);
-  // The card's other status region, first on the card, is Disconnect's.
   const said = screen.getByRole('status').last();
   await expect.element(said).toHaveTextContent('');
 
@@ -761,154 +816,6 @@ test('GitHub: a saved suspended installation that was listed clears the unreadab
   await expect.element(screen.getByText(unreadable)).not.toBeInTheDocument();
 });
 
-const again = {
-  GitHub: 'Sign in again to GitHub',
-  Forgejo: 'Sign in again to Forgejo',
-};
-
-test('GitHub connected: sign in again asks to come back to Settings', async () => {
-  const sent = answer({});
-  const screen = await github(signedIn, listed);
-
-  const button = screen.getByRole('button', { name: again.GitHub });
-  await expect.element(button).toHaveTextContent('Sign in again');
-  await expect.element(button).toHaveAttribute('type', 'button');
-  await button.click();
-
-  await expect.poll(() => location.hash).toBe('#authorize');
-  expect(sent).toEqual([{ returnTo: 'settings' }]);
-});
-
-test('Forgejo connected: sign in again names the same instance and no client', async () => {
-  const sent = answer({});
-  const screen = await forgejo(forgejoSignedIn);
-
-  const button = screen.getByRole('button', { name: again.Forgejo });
-  await expect.element(button).toHaveTextContent('Sign in again');
-  await expect.element(button).toHaveAttribute('type', 'button');
-  await button.click();
-
-  await expect.poll(() => location.hash).toBe('#authorize');
-  expect(sent).toEqual([
-    { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
-  ]);
-});
-
-test('GitHub connected: offered when not installed and without the setup details', async () => {
-  const screen = await github(signedIn);
-  await expect
-    .element(screen.getByRole('button', { name: again.GitHub }))
-    .toBeVisible();
-
-  await screen.rerender({
-    settings: { ...settings, ...signedIn },
-    facts: null,
-    factsFailed: true,
-  });
-  await expect
-    .element(screen.getByRole('button', { name: again.GitHub }))
-    .toBeVisible();
-});
-
-test('GitHub connected: a server without a GitHub App offers no sign in again', async () => {
-  const screen = await github(
-    { ...signedIn, githubOAuthConfigured: false },
-    listed,
-  );
-
-  await expect.element(screen.getByText('octo-org')).toBeVisible();
-  // What is saved can still be removed.
-  expect(screen.getByRole('button').elements()).toHaveLength(1);
-  await expect
-    .element(screen.getByRole('button', { name: 'Disconnect from GitHub' }))
-    .toBeVisible();
-});
-
-for (const [forge, mount, status, refusal] of [
-  [
-    'GitHub',
-    (props = {}) => github(signedIn, listed, props),
-    'Connected as octo-demo',
-    'GitHub could not be reached from here. Nothing was saved. Try again.',
-  ],
-  [
-    'Forgejo',
-    (props = {}) => forgejo(forgejoSignedIn, props),
-    'Connected as octo-demo on git.example.com',
-    'The sign-in could not be started. Nothing was changed. Try again.',
-  ],
-] as const) {
-  test(`${forge} connected: the failed sign-in it came back from stands beside the connection`, async () => {
-    answer({ hang: true });
-    const screen = await mount({ error: 'It was cancelled.' });
-
-    const alert = screen.getByRole('alert');
-    await expect.element(alert).toHaveTextContent('It was cancelled.');
-    await expect.element(alert).toHaveFocus();
-    await expect.element(screen.getByText(status)).toBeVisible();
-
-    await screen.getByRole('button', { name: again[forge] }).click();
-
-    await expect.element(alert).not.toBeInTheDocument();
-  });
-
-  test(`${forge} connected: while signing in again the button is busy, and Back frees it`, async () => {
-    answer({ hang: true });
-    const screen = await mount();
-    await screen.getByRole('button', { name: again[forge] }).click();
-
-    const busy = screen.getByRole('button', { name: 'Signing in…' });
-    await expect.element(busy).toBeDisabled();
-    await expect.element(busy).toHaveAttribute('aria-busy', 'true');
-
-    window.dispatchEvent(
-      new PageTransitionEvent('pageshow', { persisted: true }),
-    );
-
-    await expect
-      .element(screen.getByRole('button', { name: again[forge] }))
-      .toBeEnabled();
-  });
-
-  test(`${forge} connected: a start that fails says so and keeps the connection`, async () => {
-    answer({ status: 500 });
-    const screen = await mount();
-    await screen.getByRole('button', { name: again[forge] }).click();
-
-    const alert = screen.getByRole('alert');
-    await expect.element(alert).toHaveTextContent(refusal);
-    await expect.element(alert).toHaveFocus();
-    await expect.element(screen.getByText(status)).toBeVisible();
-    await expect
-      .element(screen.getByRole('button', { name: again[forge] }))
-      .toBeEnabled();
-  });
-
-  test(`${forge} connected: on a phone the button is 44px high and leaves room beside it`, async () => {
-    await page.viewport(390, 800);
-    const screen = await mount();
-    const button = screen.getByRole('button', { name: again[forge] });
-    await expect.element(button).toBeVisible();
-
-    const box = button.element().getBoundingClientRect();
-    const row = button.element().closest('.actions')?.getBoundingClientRect();
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeLessThanOrEqual((row?.width ?? 0) / 2);
-    expect(box.width).toBeGreaterThan((row?.width ?? 0) / 2 - 8);
-    await page.viewport(1280, 800);
-  });
-}
-
-test('Forgejo connected: the server refusal to sign in again is shown', async () => {
-  answer({ status: 400, body: { error: 'clientId is the Client ID' } });
-  const screen = await forgejo(forgejoSignedIn);
-  await screen.getByRole('button', { name: again.Forgejo }).click();
-
-  await expect
-    .element(screen.getByRole('alert'))
-    .toHaveTextContent('clientId is the Client ID');
-});
-
 for (const [forge, component] of [
   ['GitHub', GitHubConnection],
   ['Forgejo', ForgejoConnection],
@@ -927,6 +834,7 @@ for (const [forge, component] of [
       .getByRole('button', { name: `Try again: ${forge} setup details` })
       .click();
 
-    await expect.element(screen.getByText('Not connected.')).toHaveFocus();
+    await expect.poll(() => document.activeElement).not.toBe(document.body);
+    expect(screen.container.contains(document.activeElement)).toBe(true);
   });
 }

@@ -334,7 +334,7 @@ search-single-row.spec.ts,29.579,8,4,A,web/src/lib/help/search.test.ts,14.8
 section-header.spec.ts,16.201,4,3,A,,4.1
 segment-single-choice.spec.ts,27.173,16,12,A,,6.8
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
-settings-connect.spec.ts,26.269,24,12,A,,13.1
+settings-connect.spec.ts,26.269,14,7,A,,13.1
 settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4

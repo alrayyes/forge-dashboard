@@ -201,6 +201,19 @@ test('a forge session may not disconnect while a passkey exists', async () => {
   );
 });
 
+test('a forge session may disconnect while there is no passkey', async () => {
+  await open({ settings: GITHUB, kind: 'forge', passkeys: [] });
+  const disconnect = () => button('Disconnect from GitHub');
+  // Locked until the list of passkeys has been read.
+  await expect
+    .poll(() => disconnect()?.getAttribute('aria-disabled'))
+    .toBeNull();
+  disconnect().click();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Confirm disconnect');
+});
+
 test('a forge session with no passkey is told how it signs in', async () => {
   await open({
     settings: { ...GITHUB, githubSignInEnabled: true },
@@ -334,4 +347,38 @@ test('a failed link says why in that forge, once', async () => {
     )
     .toBeTruthy();
   expect(window.location.search).toBe('');
+});
+
+// Disconnect moved here from Settings (#8451).
+for (const width of [390, 768, 1280]) {
+  test(`a forge session sees Disconnect locked with a reason at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await open({ kind: 'forge', settings: GITHUB });
+    const disconnect = () => button('Disconnect from GitHub');
+    await expect
+      .poll(() => disconnect()?.getAttribute('aria-disabled'))
+      .toBe('true');
+    expect(disconnect().disabled).toBe(false);
+    if (width === 390)
+      expect(
+        disconnect().getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(44);
+    disconnect().focus();
+    expect(document.activeElement).toBe(disconnect());
+    disconnect().click();
+    expect(document.body.textContent).not.toContain('Confirm disconnect');
+    expect(described(disconnect())).toContain(PASSKEY_REQUIRED);
+    await accessible();
+  });
+}
+
+test('a linked GitHub account says it posts the Dependabot commands', async () => {
+  await open({ settings: GITHUB });
+  await expect
+    .element(
+      page.getByText('because Dependabot ignores a GitHub App', {
+        exact: false,
+      }),
+    )
+    .toBeVisible();
 });
