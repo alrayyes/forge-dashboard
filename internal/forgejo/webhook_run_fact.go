@@ -8,7 +8,9 @@ import (
 )
 
 // readRunFact is what an Actions run delivery says of its run: that it ended,
-// and how (Forgejo's ActionPayload, modules/structs/hook.go). It says nothing
+// and how (Forgejo's ActionPayload, modules/structs/hook.go). The action is
+// "failure" for a cancelled or skipped run too, so the run's own status decides
+// when it names an ending. It says nothing
 // of the run's jobs, so it can't stand for a check. The body's own keys decide,
 // not the event header: the signature covers the body only. Nil unless the body
 // names the repository, the run, its commit and an ending it knows.
@@ -18,6 +20,7 @@ func readRunFact(body []byte, fullName string) *dashboard.RunFact {
 		Run    *struct {
 			ID        int64  `json:"id"`
 			CommitSHA string `json:"commit_sha"`
+			Status    string `json:"status"`
 		} `json:"run"`
 	}
 	if fullName == "" || json.Unmarshal(body, &p) != nil || p.Run == nil || p.Run.ID <= 0 || !isCommitSHA(p.Run.CommitSHA) {
@@ -31,6 +34,11 @@ func readRunFact(body []byte, fullName string) *dashboard.RunFact {
 		conclusion = dashboard.CheckConclusionFailure
 	default:
 		return nil
+	}
+	switch ended := dashboard.CheckConclusion(p.Run.Status); ended {
+	case dashboard.CheckConclusionSuccess, dashboard.CheckConclusionFailure,
+		dashboard.CheckConclusionCancelled, dashboard.CheckConclusionSkipped:
+		conclusion = ended
 	}
 
 	return &dashboard.RunFact{
