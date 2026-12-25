@@ -36,6 +36,43 @@ describe('findControls', () => {
   });
 });
 
+describe('findControls in feedback-style helpers', () => {
+  const built = (source: string) => findControls(source, 'lib/a.ts');
+
+  test("finds a local button() helper's buttons, however the call wraps", () => {
+    expect(
+      built(
+        "function button(className: string) {}\nconst retry = button(\n  'row-action row-action-outlined', verb);\nbutton('feedback-link', 'Retry');",
+      ),
+    ).toEqual([
+      'lib/a.ts · button · row-action row-action-outlined',
+      'lib/a.ts · button · feedback-link',
+    ]);
+  });
+
+  test("leaves a button() that doesn't take classes first", () => {
+    expect(
+      built("function button(kind: Kind) {}\nbutton('rebase', state);"),
+    ).toEqual([]);
+  });
+
+  test('finds the links drawn as buttons, and leaves prose links', () => {
+    expect(
+      built(
+        "node(\n  'a',\n  'row-action row-feedback-open',\n  'Open');\nnode('a', 'repo-name', x);",
+      ),
+    ).toEqual(['lib/a.ts · a · row-action row-feedback-open']);
+  });
+
+  test("finds the classes a caller hands copyButton, not the helper's signature", () => {
+    expect(
+      built(
+        "copyButton(\n  entry.details,\n  'row-action row-feedback-copy',\n);\nexport function copyButton(details: D, className: string) {}",
+      ),
+    ).toEqual(['lib/a.ts · button · row-action row-feedback-copy']);
+  });
+});
+
 describe('parseTable', () => {
   test('reads a class written with a backtick from a doubled code span', () => {
     expect(

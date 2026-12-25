@@ -4,11 +4,14 @@ Solid accent marks a row's or toolbar's primary action and nothing else. This
 table says, for each control on every route and pop-up, what it's for and how it's
 drawn. `bun run lint:roles` reads the controls from the source and fails on a
 control with no row, a row with no control, or a solid treatment on anything
-that isn't a primary action.
+that isn't a primary action. It doesn't read the stylesheet, so whether the
+treatment column matches what's on the screen is for review.
 
 Add a row in the same change as the control. The columns are the file under
 `web/src`, the element (with its `role`), and the `class` as written, with
-`-` for none.
+`-` for none. Buttons in one file with the same element and classes share a
+row, as do a class added after the button is built and the classes it was
+built with.
 
 ## Roles
 
@@ -129,6 +132,7 @@ beside Merge, lists the loudest look it can take.
 | `lib/RepositoriesSection.svelte`                         | select                                    | `-`                                                                                                    | field       | native    |
 | `lib/Tabs.svelte`                                        | `button[tab]`                             | `tab`                                                                                                  | selection   | quiet     |
 | `lib/branch-rerun.ts`                                    | button                                    | `createElement`                                                                                        | secondary   | outlined  |
+| `lib/branch-rerun.ts`                                    | button                                    | `row-action row-action-outlined pipeline-rerun-copy`                                                   | secondary   | outlined  |
 | `lib/copy-details.ts`                                    | button                                    | `createElement`                                                                                        | secondary   | outlined  |
 | `lib/features/actions/action-locks.ts`                   | button                                    | `row-action`                                                                                           | primary     | solid     |
 | `lib/features/actions/auto-merge-requests.ts`            | button                                    | `row-action`                                                                                           | primary     | solid     |
@@ -140,6 +144,7 @@ beside Merge, lists the loudest look it can take.
 | `lib/features/actions/renovate.ts`                       | button                                    | `row-action`                                                                                           | primary     | solid     |
 | `lib/features/actions/rerun-cells.ts`                    | button                                    | `row-action`                                                                                           | primary     | solid     |
 | `lib/features/actions/rerun-run.ts`                      | button                                    | `row-action row-action-outlined row-feedback-dismiss`                                                  | secondary   | outlined  |
+| `lib/features/actions/rerun-run.ts`                      | button                                    | `row-action row-action-outlined row-feedback-copy`                                                     | secondary   | outlined  |
 | `lib/features/actions/row-queued-chip.ts`                | button                                    | `row-action`                                                                                           | secondary   | outlined  |
 | `lib/features/actions/update-branch.ts`                  | button                                    | `row-action`                                                                                           | primary     | solid     |
 | `lib/features/actions/update-branch.ts`                  | button                                    | `row-action row-action-update`                                                                         | primary     | solid     |
@@ -206,9 +211,10 @@ beside Merge, lists the loudest look it can take.
 | `lib/features/needs-you/NeedsYou.svelte`                 | button                                    | `needs-you-more`                                                                                       | disclosure  | quiet     |
 | `lib/features/notifications/NotificationsSection.svelte` | button                                    | `btn btn-secondary notice-test`                                                                        | secondary   | outlined  |
 | `lib/features/pipeline/pull-checks.ts`                   | button                                    | `row-action`                                                                                           | primary     | solid     |
+| `lib/features/pipeline/pull-checks.ts`                   | button                                    | `row-action row-action-outlined pipeline-rerun-copy`                                                   | secondary   | outlined  |
 | `lib/features/rows/AuthorAndTimes.svelte`                | a                                         | `author-link`                                                                                          | link        | quiet     |
 | `lib/features/rows/CloseButton.svelte`                   | button                                    | `row-action close`                                                                                     | destructive | danger    |
-| `lib/features/rows/CloseButton.svelte`                   | button                                    | `row-action`                                                                                           | secondary   | outlined  |
+| `lib/features/rows/CloseButton.svelte`                   | button                                    | `row-action`                                                                                           | primary     | solid     |
 | `lib/features/rows/DependabotButton.svelte`              | `button[{item ? "menuitem" : undefined}]` | `{openLook}`                                                                                           | primary     | solid     |
 | `lib/features/rows/DependabotButton.svelte`              | `button[{item ? "menuitem" : undefined}]` | `{look}`                                                                                               | primary     | solid     |
 | `lib/features/rows/DependabotButton.svelte`              | button                                    | `row-action confirm`                                                                                   | destructive | danger    |
@@ -228,6 +234,13 @@ beside Merge, lists the loudest look it can take.
 | `lib/features/rows/StatusCell.svelte`                    | a                                         | `row-action row-action-resolve`                                                                        | primary     | solid     |
 | `lib/features/rows/TitleAndLabels.svelte`                | button                                    | `title`                                                                                                | disclosure  | quiet     |
 | `lib/features/rows/TitleAndLabels.svelte`                | button                                    | `label-more`                                                                                           | disclosure  | chip      |
+| `lib/feedback-ui.ts`                                     | button                                    | `row-action wait-chip-action`                                                                          | secondary   | outlined  |
+| `lib/feedback-ui.ts`                                     | button                                    | `row-action row-action-outlined row-feedback-retry`                                                    | secondary   | outlined  |
+| `lib/feedback-ui.ts`                                     | a                                         | `row-action row-action-outlined row-feedback-open`                                                     | link        | outlined  |
+| `lib/feedback-ui.ts`                                     | button                                    | `row-action row-action-outlined row-feedback-dismiss`                                                  | secondary   | outlined  |
+| `lib/feedback-ui.ts`                                     | button                                    | `row-action row-action-outlined row-feedback-copy`                                                     | secondary   | outlined  |
+| `lib/feedback-ui.ts`                                     | button                                    | `feedback-link`                                                                                        | secondary   | quiet     |
+| `lib/feedback-ui.ts`                                     | button                                    | `feedback-toast-dismiss`                                                                               | secondary   | quiet     |
 | `lib/help/HelpSearch.svelte`                             | button                                    | `search-clear`                                                                                         | secondary   | quiet     |
 | `lib/help/HelpSearch.svelte`                             | a                                         | `snippet-link`                                                                                         | link        | quiet     |
 | `lib/help/Outline.svelte`                                | summary                                   | `-`                                                                                                    | disclosure  | quiet     |

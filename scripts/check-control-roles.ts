@@ -6,6 +6,7 @@
 // Controls are read from the source, so a page needs no registering: buttons,
 // switches, tabs, menu items, fields that press, disclosures and links drawn as
 // buttons in the .svelte files, and the buttons the TypeScript modules build.
+// The stylesheet isn't read: "solid" is what a row says it is.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -43,8 +44,11 @@ const INPUTS = /^(submit|button|checkbox|radio)$/;
 const WIDGETS =
   /^(switch|tab|radio|button|menuitem|menuitemradio|menuitemcheckbox|option|checkbox)$/;
 const BUTTON_LINK = /btn|action|primary|button|toggle|nav|link/;
+// What a module builds: an element helper (buttonEl, node, el), a local
+// button(classes, ...) helper, the classes handed to copyButton, or a bare
+// createElement. The first group is the element, the second the classes.
 const BUILT =
-  /(?:buttonEl\(\s*|(?:\bnode|\bel)(?:<[^>]*>)?\(\s*'button',\s*)'([^']*)'|createElement\('button'\)/g;
+  /(?:\bbuttonEl\(|(?<![.\w])button\(|\bcopyButton\(\s*[\w.]+,|(?:\bnode|\bel)(?:<[^>]*>)?\(\s*'(button|a)',)\s*'([^']*)'|createElement\('button'\)/g;
 
 type Node = {
   type?: string;
@@ -105,12 +109,23 @@ function svelteControls(source: string, file: string): string[] {
   return found;
 }
 
+function moduleControls(source: string, file: string): string[] {
+  // Some modules' button() takes something else first, so it only counts
+  // where the helper says it takes the classes.
+  const helper = /function button\(\s*className\b/.test(source);
+  return [...source.matchAll(BUILT)].flatMap(
+    ([call, element = 'button', classes = 'createElement']) =>
+      (element === 'a' && !BUTTON_LINK.test(classes)) ||
+      (call.startsWith('button(') && !helper)
+        ? []
+        : [key(file, element, classes)],
+  );
+}
+
 export function findControls(source: string, file: string): string[] {
   const found = file.endsWith('.svelte')
     ? svelteControls(source, file)
-    : [...source.matchAll(BUILT)].map((m) =>
-        key(file, 'button', m[1] ?? 'createElement'),
-      );
+    : moduleControls(source, file);
   return [...new Set(found)];
 }
 

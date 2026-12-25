@@ -149,7 +149,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # web/src names no forge outside the listed exceptions
-bun run lint:roles         # every control has a role; only a primary one is solid
+bun run lint:roles         # every control has a role row; only a primary row says solid
 bun run lint:effective-ci  # a pull request's CI is read through effective-ci.ts only
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run lint:dead          # Knip: unused files, exports and dependencies in web/
