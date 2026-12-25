@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   awaitsApproval,
+  boardHasNothingToRead,
   continueState,
   forgejoAppsUrl,
   forgejoView,
@@ -82,6 +83,15 @@ describe('error codes', () => {
     ]) {
       expect(setupErrorMessage(code)).not.toBe(UNKNOWN_ERROR_MESSAGE);
     }
+  });
+
+  test('a cancelled link and an early install speak of linking', () => {
+    expect(setupErrorMessage('access_denied')).toBe(
+      'Linking was cancelled or denied, so nothing was saved. Start again when you are ready.',
+    );
+    expect(setupErrorMessage('not_connected')).toBe(
+      'Link your GitHub account first, then install the app. Nothing was saved.',
+    );
   });
 
   test('creating the app says nothing was saved and what to do next', () => {
@@ -480,5 +490,46 @@ describe('the installations outage notice clearing (#6830)', () => {
   test('leaves any other failure alone', () => {
     const gh = withGitHub({ installations: [saved] }).github;
     expect(installationsFailureOver(gh, UNKNOWN_ERROR_MESSAGE)).toBe(false);
+  });
+});
+
+describe('a linked account with no installation', () => {
+  const linked = withGitHub(authorized);
+
+  test('leaves the board nothing to read', () => {
+    expect(boardHasNothingToRead(linked, false)).toBe(true);
+  });
+
+  test('says nothing before the link', () => {
+    expect(boardHasNothingToRead(withGitHub({}), false)).toBe(false);
+  });
+
+  test('says nothing while an owner has yet to approve the install', () => {
+    expect(boardHasNothingToRead(linked, true)).toBe(false);
+  });
+
+  test('says nothing when GitHub could not be asked', () => {
+    const unread = withGitHub({
+      ...authorized,
+      installationsUnavailable: true,
+    });
+    expect(boardHasNothingToRead(unread, false)).toBe(false);
+  });
+
+  test('says nothing when the app is installed, suspended or not', () => {
+    for (const suspended of [false, true]) {
+      const installed = withGitHub({
+        ...authorized,
+        installations: [
+          { id: 1, accountLogin: 'octo-demo', saved: true, suspended },
+        ],
+      });
+      expect(boardHasNothingToRead(installed, false)).toBe(false);
+    }
+  });
+
+  test('says nothing when a linked Forgejo gives the board something to read', () => {
+    const both = { ...linked, forgejo: { ...linked.forgejo, linked: true } };
+    expect(boardHasNothingToRead(both, false)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 // The first-login setup page's own reading of GET /api/v1/setup. The server
-// states facts (who is authorized, which installations exist, how many
+// states facts (who has linked, which installations exist, how many
 // repositories the board sees) and this module decides what they mean: which
 // step is current, which state a row is in, whether Continue is enabled, and
 // what a failure says. The facts are never turned into a verdict on the
@@ -16,7 +16,7 @@ export type SetupFacts = Schema<'SetupResponse'>;
 // own text: the redirect carries a code and no more.
 const ERROR_MESSAGES: Record<string, string> = {
   access_denied:
-    'Authorization was cancelled or denied, so nothing was saved. Start again when you are ready.',
+    'Linking was cancelled or denied, so nothing was saved. Start again when you are ready.',
   invalid_state:
     'That sign-in link had expired or was not started here, so nothing was saved. Start again.',
   exchange_failed:
@@ -31,7 +31,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Saving that would have left no way to sign in, so it was not saved. Add a passkey or allow another account first, then try again. A GitHub App just created for this can be deleted on GitHub.',
   save_failed:
     'Something went wrong saving the link. Nothing was saved. Try again.',
-  not_connected: 'Authorize first, then install the app. Nothing was saved.',
+  not_connected:
+    'Link your GitHub account first, then install the app. Nothing was saved.',
   installation_unverified:
     'That installation could not be matched to your account, so it was not saved. Install the app on your own account or an organization you belong to.',
   installations_unavailable:
@@ -92,7 +93,7 @@ type RepoState =
   'counting' | 'none' | 'ready' | 'blocked';
 
 export type ForgeView = {
-  // GitHub has four steps (the app, authorizing, installing, repositories),
+  // GitHub has four steps (the app, linking, installing, repositories),
   // Forgejo three.
   steps: StepState[];
   // The step the person acts on next, counting from 1, or the last one when
@@ -223,6 +224,23 @@ export function installRows(gh: SetupGitHub, awaiting: boolean): InstallRow[] {
     });
   }
   return rows;
+}
+
+// Linked, with no installation anywhere and no Forgejo to read instead. A
+// suspended installation has its own words, and while an owner has yet to
+// approve one the page says to wait.
+export function boardHasNothingToRead(
+  facts: SetupFacts,
+  awaiting: boolean,
+): boolean {
+  const gh = facts.github;
+  return (
+    gh.authorized &&
+    !awaiting &&
+    !gh.installationsUnavailable &&
+    !gh.installations.some((i) => i.saved) &&
+    !facts.forgejo.linked
+  );
 }
 
 export function githubView(facts: SetupFacts): ForgeView {
