@@ -66,19 +66,15 @@
 </DetailsSection>
 
 <style>
-  /* A section row like the Related band's head: a chevron, then the name in
-     small uppercase (#7284). The native marker is replaced by the chevron. */
+  /* A section row like the Related band's head: a chevron, then the name
+     (#7284), in the heading type DetailsSection sets. The native marker is
+     replaced by the chevron. */
   .details-collapsed summary {
     display: flex;
     align-items: center;
     gap: 8px;
     list-style: none;
     cursor: pointer;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-2);
     /* 24px tall (2.5.8). The margin gives back what the height took. */
     min-height: 24px;
     margin-bottom: 2px;
