@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -124,10 +125,11 @@ type rateLimitedBody struct {
 }
 
 // lookupForgeSource finds the user's source for forge, with the settings it was
-// built from. The *statusError is a 500 or 400, nil on success.
+// built from. Nothing saved yet is empty settings, not a failure. The
+// *statusError is a 500 or 400, nil on success.
 func lookupForgeSource(ctx context.Context, deps Deps, forge string) (dashboard.Source, settings.Credentials, *statusError) {
 	creds, err := deps.SettingsStore.Get(ctx)
-	if err != nil {
+	if err != nil && !errors.Is(err, settings.ErrNotFound) {
 		return nil, settings.Credentials{}, &statusError{status: http.StatusInternalServerError, message: "could not load settings", cause: err}
 	}
 
