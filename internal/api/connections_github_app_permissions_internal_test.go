@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,11 +11,19 @@ import (
 
 type failingVerifier struct{}
 
+func (failingVerifier) VerifyClientID(context.Context, string, string) (GitHubAppIdentity, error) {
+	return GitHubAppIdentity{}, errors.New("not asked in this test")
+}
+
 func (failingVerifier) Verify(context.Context, int64, string) (GitHubAppIdentity, error) {
 	return GitHubAppIdentity{}, ErrGitHubAppUnreachable
 }
 
 type okVerifier struct{}
+
+func (okVerifier) VerifyClientID(context.Context, string, string) (GitHubAppIdentity, error) {
+	return GitHubAppIdentity{}, errors.New("not asked in this test")
+}
 
 func (okVerifier) Verify(context.Context, int64, string) (GitHubAppIdentity, error) {
 	return GitHubAppIdentity{}, nil
@@ -54,6 +63,10 @@ func TestCheckSavedAppPermissions_WithoutNewMux_AFailedReadDoesNotPanic(t *testi
 // liveContextVerifier fails when the context it is handed is already done, like
 // a GitHub client that honours the bound.
 type liveContextVerifier struct{}
+
+func (liveContextVerifier) VerifyClientID(context.Context, string, string) (GitHubAppIdentity, error) {
+	return GitHubAppIdentity{}, errors.New("not asked in this test")
+}
 
 func (liveContextVerifier) Verify(ctx context.Context, _ int64, _ string) (GitHubAppIdentity, error) {
 	if ctx.Err() != nil {
