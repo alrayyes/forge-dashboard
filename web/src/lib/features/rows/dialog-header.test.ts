@@ -184,6 +184,21 @@ describe('the dialog header', () => {
     expect(settled.drawn.chips).toEqual(['auto-merge']);
   });
 
+  test('leaves the auto-update chip to the switch in the Automation card', () => {
+    const attributeChips = () => [
+      { name: 'auto-update', label: 'Auto-update on' } as never,
+      { name: 'bot', label: 'bot' } as never,
+    ];
+    const item = pr({ autoUpdate: { enabled: true, source: 'pullRequest' } });
+    const open = header({ attributeChips });
+    open.detailsStatus(item);
+    expect(open.drawn.chips).toEqual(['bot']);
+    // A settled pull request has no switch, so the chip is the one statement.
+    const settled = header({ attributeChips, isSettled: () => true });
+    settled.detailsStatus(item);
+    expect(settled.drawn.chips).toEqual(['auto-update', 'bot']);
+  });
+
   test('drops only the auto-merge chip, and keeps the others', () => {
     const attributeChips = () => [
       { name: 'auto-merge', label: 'on' } as never,
