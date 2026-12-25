@@ -12,9 +12,10 @@ pages. The button counts the filters that are on, as in "Filters (2)".
 
 - With no filter it reads "42 pull requests", with no **Filtered** tag, and
   **Clear filters** is disabled, so nothing moves when a filter goes on.
+- **Group** and **Sort** aren't filters.
 - With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
-  and enables the button, which resets every group. The tag is text, so the
-  state is never colour alone.
+  and enables the button, which resets every group. The state is never
+  colour alone.
 - On Issues the count also reads "12 of 42 issues" when a hide rule leaves some
   out, with no filter of your own on.
 - The sort select reads "Sorted by Last activity", "Sorted by Created" or
