@@ -169,6 +169,21 @@ test.describe('filter the Issues page by ticket number (2155)', () => {
     await expect(rows(page)).toHaveCount(3);
   });
 
+  test('typing marks what matched in each row, and clearing unmarks it (8469)', async ({
+    page,
+  }) => {
+    const marks = page.locator('#issue-rows mark');
+    await box(page).pressSequentially('188');
+    await expect(marks).toHaveText(['188', '188', '188']);
+    await expect(box(page)).toBeFocused();
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+    await box(page).fill('');
+    await expect(marks).toHaveCount(0);
+  });
+
   test('has no axe violations with a number filter applied', async ({
     page,
   }) => {

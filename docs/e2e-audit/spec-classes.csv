@@ -154,7 +154,7 @@ issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9
 issues-dialog-close-focus.spec.ts,14.473,11,9,A,,2.6
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
-issues-number-filter.spec.ts,5.607,8,2,C,,4.2
+issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,15.025,8,2,C,,11.3
 issues-steady.spec.ts,9.798,18,7,C,,6.0
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0

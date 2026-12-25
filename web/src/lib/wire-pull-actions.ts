@@ -28,7 +28,7 @@ import {
 import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
 import type { createIdScope } from '#lib/id-scope.js';
 import { keepCancelFocus } from '#lib/list-announcer.js';
-import { watchRows } from '#lib/row-fit-watch.js';
+import { watchRowFits, watchRows } from '#lib/row-fit-watch.js';
 import { onPhone } from '#lib/ui/dom.js';
 import type { wireActionFeedback } from '#lib/wire-action-feedback.js';
 import type { wireBoardReads } from '#lib/wire-board-reads.js';
@@ -211,6 +211,11 @@ export function wirePullActions(page: PullActionsPage) {
     });
     merge.dropWithItsRow(prRowsEl);
   }
+  // The issue list has nothing else to fit: a cut that hides a search's match
+  // still opens there (#8469).
+  const issueRowsEl = document.getElementById('issue-rows');
+  if (issueRowsEl)
+    signal.addEventListener('abort', watchRowFits(issueRowsEl, fitMarkedCuts));
 
   // Update branch, the Dependabot and Renovate rebases and the record of what
   // each asked of the server, in features/actions. The board, bulk buttons and

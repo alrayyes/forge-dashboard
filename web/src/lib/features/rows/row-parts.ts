@@ -185,13 +185,14 @@ export function createRowParts(page: RowPartsPage) {
     unarmedWaitChip,
   } = page;
   // ---- stacked pull requests (#861) ----
-  function stackLines(item: PullRequestItem) {
+  function stackLines(item: PullRequestItem, term: string) {
     const { stack } = item;
     if (!stack) return null;
     return {
       item: { ...item, stack },
       listId: `stack-members-${domSafeId(prKey(item))}`,
       members: Stacks.stackMembers(item, dashboard.pulls),
+      term,
     };
   }
 
@@ -534,7 +535,7 @@ export function createRowParts(page: RowPartsPage) {
         // (#5886). A row with no switch keeps the chip.
         chips: withoutAutoUpdateChip(chips, autoUpdate !== null),
         status,
-        stack: stackLines(pr),
+        stack: stackLines(pr, page.searchTerm()),
         closeLock,
         queue,
         mergeAction: merge,
@@ -564,6 +565,7 @@ export function createRowParts(page: RowPartsPage) {
     const key = prKey(issue);
     const row = {
       rowKey: key,
+      term: page.searchTerm(),
       item: issue,
       fields: page.issueFields(),
       logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
