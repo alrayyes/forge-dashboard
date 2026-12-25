@@ -319,7 +319,6 @@ const singleUserSpecs = [
   '**/pill-prefetch.spec.ts',
   '**/main-branch-advisories-forgejo-dialog.spec.ts',
   '**/main-branches-advisory-filter.spec.ts',
-  '**/ci-status-pulldown-gone.spec.ts',
   '**/nav-branches-pill-matches-page.spec.ts',
   '**/branch-pipeline-panel-live.spec.ts',
   '**/branch-rerun-checks.spec.ts',
