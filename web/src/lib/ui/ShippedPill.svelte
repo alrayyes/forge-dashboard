@@ -109,11 +109,7 @@ Nothing is drawn when no release shipped it.
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
-    text-decoration: underline;
-  }
-  .shipped-pill:hover {
-    border-color: var(--border-strong);
-    color: var(--ink);
+    text-decoration: none;
   }
   .shipped-more {
     font-variant-numeric: tabular-nums;

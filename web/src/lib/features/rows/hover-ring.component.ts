@@ -6,14 +6,18 @@ import '../../../../.storybook/app-styles.ts';
 // For their styles: the pills below are drawn from static markup.
 import './ReviewPill.svelte';
 import './StackLines.svelte';
-import '../../ui/RefChip.svelte';
+import { shippedModel } from '../../shipped-in.js';
 import CiPill from '../../ui/CiPill.svelte';
 import { ciPillModel } from '../../ui/ci-pill-model.js';
 import MilestoneChip from '../../ui/MilestoneChip.svelte';
+import PackagePill from '../../ui/PackagePill.svelte';
+import RefChip from '../../ui/RefChip.svelte';
+import ShippedPill from '../../ui/ShippedPill.svelte';
 
 // One hover cue for every boxed button and pill that acts: a ring around the
-// whole shape, and nothing inside it underlines (#8613, reversing the underline
-// of #7002 and #8251). A text link still underlines. Keyboard focus stays a
+// whole shape, and nothing inside it underlines, at rest or hovered (#8613,
+// reversing the underlines of #7002 and #8251 on hover and of #8180 and #8252
+// at rest). A text link still underlines. Keyboard focus stays a
 // different ring. Computed styles on the real stylesheet, in a real browser.
 
 let host: HTMLElement;
@@ -98,19 +102,69 @@ const BOXED: {
     html: '<button type="button" class="filters-trigger">Filters</button>',
     width: 390,
   },
-  ...['linked-pr', 'pkg-pill', 'shipped-pill', 'mb-advisory'].map((cls) => ({
+  // The package, shipped and ref chips are drawn from their components below:
+  // their styles are scoped.
+  ...['linked-pr', 'mb-advisory'].map((cls) => ({
     name: `a.${cls}`,
     html: `<a class="${cls}" href="#x">v1.4</a>`,
   })),
+];
+
+/** The boxed pills that carry styles of their own, drawn for real. */
+const DRAWN = [
   {
-    name: 'ref chip',
-    html: '<button type="button" class="ref-chip-button"><span class="ref-chip action"><span class="ref-chip-text">main</span></span></button>',
+    name: 'package pill',
+    sel: 'a.pkg-pill',
+    draw: () =>
+      render(PackagePill, {
+        props: {
+          packages: {
+            pills: [{ type: 'npm', href: '#x', label: 'npm package v1, open' }],
+            more: 0,
+          },
+        },
+        target: host,
+      }),
+  },
+  {
+    name: 'shipped-in pill',
+    sel: 'a.shipped-pill',
+    draw: () =>
+      render(ShippedPill, {
+        props: {
+          model: shippedModel([
+            {
+              tag: 'v1.4.0',
+              name: '',
+              url: 'https://example.com/o/a/releases/tag/v1.4.0',
+              publishedAt: '2026-12-01T00:00:00Z',
+              prerelease: false,
+            },
+          ]),
+        },
+        target: host,
+      }),
+  },
+  {
+    name: 'version chip',
+    sel: '.ref-chip-button',
     ringed: '.ref-chip',
+    draw: () =>
+      render(RefChip, {
+        props: { icon: 'tag', text: 'v1.4.2', onclick: () => {} },
+        target: host,
+      }),
   },
 ];
 
-// The underlines these carry at rest are how they read as links; hover adds
-// none, which is what is counted.
+/** What a hover must leave alone: the ring is the whole cue. */
+const paint = (e: Element) => {
+  const s = getComputedStyle(e);
+  return [s.color, s.borderTopColor, s.backgroundColor].join(' / ');
+};
+
+// The underlines these text shapes carry are their own; hover adds none, which
+// is what is counted.
 const INERT = `
   <span class="linked-pr">closes o/a#1</span>
   <span class="label-chip">bug</span>
@@ -136,17 +190,50 @@ describe.each(['light', 'dark'])('in the %s theme', (theme) => {
   };
 
   test.each(BOXED)(
-    'hovering $name rings it and underlines nothing new',
+    'hovering $name rings it and underlines nothing',
     async ({ html, ringed, width }) => {
       await go(html, width);
       const control = el(':scope > *');
       const shape = ringed ? el(ringed) : control;
-      const before = underlined(control);
+      expect(underlined(control)).toBe(0);
       expect(ring(shape)).toBe('none');
       await userEvent.hover(control);
       await expect.poll(() => ring(shape)).toBe(hoverRing());
-      expect(underlined(control)).toBe(before);
+      expect(underlined(control)).toBe(0);
       if (ringed) expect(ring(control)).toBe('none');
+    },
+  );
+
+  test.each(DRAWN)(
+    'the $name underlines nothing and hover only rings it',
+    async ({ sel, ringed, draw }) => {
+      await go('');
+      await draw();
+      const control = el(sel);
+      const shape = ringed ? el(ringed) : control;
+      const before = paint(shape);
+      expect(underlined(control)).toBe(0);
+      await userEvent.hover(control);
+      await expect.poll(() => ring(shape)).toBe(hoverRing());
+      // Past the 120 ms fade, so a colour change would have landed.
+      await new Promise((done) => setTimeout(done, 200));
+      expect(underlined(control)).toBe(0);
+      expect(paint(shape)).toBe(before);
+    },
+  );
+
+  test.each([1280, 768, 390, 320])(
+    'a hovered package, shipped or version pill passes axe at %ipx without scrolling sideways',
+    async (width) => {
+      await go('', width);
+      for (const { draw } of DRAWN) await draw();
+      await userEvent.hover(el('a.pkg-pill'));
+      await new Promise((done) => setTimeout(done, 200));
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const result = await axe.run(host, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'],
+      });
+      expect(result.violations.map((v) => v.id)).toEqual([]);
     },
   );
 

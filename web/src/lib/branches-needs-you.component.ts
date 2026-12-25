@@ -280,6 +280,8 @@ test('a repository with a leaked secret gets one pill that opens the security al
   await expect
     .poll(() => pill.element().textContent?.trim())
     .toBe('1 leaked secret');
+  // A boxed pill that acts carries no underline (#8613).
+  expect(getComputedStyle(pill.element()).textDecorationLine).toBe('none');
 
   await pill.click();
   await expect

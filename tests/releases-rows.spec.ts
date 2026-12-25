@@ -103,12 +103,12 @@ test.describe('Releases rows in the pull request row language (#5894)', () => {
     });
     await expect(version).toHaveText('v4.81.0');
     await expect(version.locator('svg')).toBeVisible();
-    // The version is a ref chip (#8252): the pill is the button, and the
-    // tag inside it is underlined, as on the Branches page.
+    // The version is a ref chip (#8252): the pill is the button. Its box is
+    // the cue, so the tag inside it is not underlined (#8613).
     await expect(version.locator('.ref-chip')).toBeVisible();
     await expect(version.locator('.ref-chip-text')).toHaveCSS(
       'text-decoration-line',
-      'underline',
+      'none',
     );
     await expect(shop.locator('.title')).toHaveCSS(
       'text-decoration-line',

@@ -288,17 +288,17 @@ Controls that act react to the pointer. Their rest looks don't change.
 - Every boxed button and pill that acts gets one 2px ring in
   `--control-border` around its whole shape, 1px outside it, and no colour of
   its own changes. On the CI pill and a ref chip the ring follows the drawn
-  capsule. Nothing inside a ringed control underlines. A text link underlines
-  and gets no ring.
+  capsule. Nothing inside a ringed control underlines, at rest or under the
+  pointer. A text link underlines and gets no ring.
 - Keyboard focus keeps its own 2px `--accent` outline, which wins over the hover
   ring. In forced colours, where both rings take a system colour, the hover ring
   is 1px wide.
 - A field (a text box or a sort select) is not a button: its edge darkens and it
   gets no ring.
 - A changed fill or edge fades in over 120 ms, ease-out; the ring appears at
-  once. Letting go is instant, so a state
-  change under a resting pointer never shows a half-faded colour. Under
-  `prefers-reduced-motion: reduce` the hover is instant too.
+  once. Letting go is instant, so a state change under a resting pointer never
+  shows a half-faded colour. Under `prefers-reduced-motion: reduce` the hover
+  is instant too.
 - A control that is switched off or locked, the confirm and cancel step, and
   the Auto-merge and Auto-update switches (which keep their own wash) don't
   take those fills and edges. All but the switched-off and locked ones still get

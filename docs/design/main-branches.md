@@ -64,9 +64,10 @@ the Releases page, showing the release's title and notes, with the repository
 and tag in its header as one link to the release itself. The notes are read when
 the dialog opens, not with the page. Escape or Close puts focus back on the tag.
 A screen reader hears it as "Latest release v1.2.3, open details", and on a
-phone it is 44 pixels tall. It is underlined like the repo name, and a tag too
-long for the row is cut to one line, with the whole tag on hover. A repo with no
-release, or only drafts and pre-releases, shows no tag.
+phone it is 44 pixels tall. It is a boxed chip, so it isn't underlined; a
+pointer over it rings it. A tag too long for the row is cut to one line, with
+the whole tag on hover. A repo with no release, or only drafts and
+pre-releases, shows no tag.
 
 A branch name, the latest release tag, the tag in "N commits since" and a
 deployed version are one **ref chip** (`RefChip`), in the package pill's shape:
@@ -74,10 +75,10 @@ a round outline with a faint fill, fixed-width type, 20px tall so a line of text
 doesn't grow, with a small icon. The branch gets a branch icon and a screen
 reader hears "Branch main"; a tag gets the tag icon; a deployed commit, where no
 tag was deployed, has no icon. The latest release tag is the one chip that is a
-button: 24px tall, 44px as a tap target on a phone, and still underlined. A
-long name is cut to one line inside its chip. The Releases page draws a row's
-version with the same chip. The CI checks dialog and the release dialog header
-show no branch, tag or version of their own, so they have no chip.
+button: 24px tall, 44px as a tap target on a phone. A long name is cut to one
+line inside its chip. The Releases page draws a row's version with the same
+chip. The CI checks dialog and the release dialog header show no branch, tag or
+version of their own, so they have no chip.
 A GitHub
 repo with open Dependabot alerts on its default branch also shows a pill with
 the count and the highest severity in words, for example "3 advisories,

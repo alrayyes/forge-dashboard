@@ -7675,6 +7675,10 @@ footer a[aria-current="page"] {
   outline: var(--hover-ring-width, 2px) solid var(--control-border);
   outline-offset: 1px;
 }
+/* The advisory and secret pills: a boxed link is not underlined (#8613). */
+a.mb-advisory {
+  text-decoration: none;
+}
 /* The live control's segments touch each other and its edge: inset. */
 .live-control
   :is(.live-refresh, .live-switch):hover:not(

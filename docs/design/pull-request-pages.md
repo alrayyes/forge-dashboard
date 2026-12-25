@@ -668,7 +668,7 @@ same filters, rows, and actions as the main page. The main pull request page
 lists none of them, and doesn't count them. Each row leads with its forge's
 logo (its name is hidden text for a screen reader, and a forge with no logo keeps
 its name tag) and shows the version being released next to the title, drawn as
-the Main branches rows draw theirs: a tag icon and the version, underlined, as a
+the Main branches rows draw theirs: a tag icon and the version, as a
 button named "Release v1.2.3, open details". It opens the pull request's details,
 as the title does. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base

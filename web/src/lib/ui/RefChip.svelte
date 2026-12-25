@@ -104,9 +104,6 @@ reader hears "Branch main" where a sighted reader sees the icon.
     min-height: 24px;
     color: var(--ink);
   }
-  .ref-chip.action .ref-chip-text {
-    text-decoration: underline;
-  }
   /* The button is the tap target: 24px, and 44px on a phone, around a chip
      that keeps its drawn size. Above the row's stretched link. */
   .ref-chip-button {
@@ -125,9 +122,6 @@ reader hears "Branch main" where a sighted reader sees the icon.
     color: inherit;
     font: inherit;
     cursor: pointer;
-  }
-  .ref-chip-button:hover .ref-chip {
-    border-color: var(--border-strong);
   }
   .ref-chip-button:focus-visible {
     outline: 2px solid var(--accent);
