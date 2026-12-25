@@ -37,10 +37,10 @@ no comment, doesn't count as an answer.
 ## Show only these
 
 Pull requests and Issues have a choice named **From**: **Anyone** or **Outside
-contributors**. The second keeps the rows that carry either mark. It is saved
-with your other filters, applies on both pages, shows in the Filters sheet on a
-phone, and **Clear filters** resets it. A choice no row has is dimmed with a
-reason.
+contributors**. The second keeps the rows that carry either mark, and shows how
+many it would list. It is saved with your other filters, applies on both pages,
+shows in the Filters sheet on a phone, and **Clear filters** resets it. A choice
+no row has is dimmed with a reason.
 
 ## On Forgejo
 

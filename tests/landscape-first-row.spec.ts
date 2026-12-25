@@ -297,12 +297,15 @@ const EXPECTED: Record<
     toolbar: 0,
     // The result bar adds one 44px line with Filters, the count and the sort
     // (#4288).
-    filterBar: 118,
+    // Sort and Group take a line of their own under the search box (#5896).
+    filterBar: 169,
   },
   // The header is one row here, not two: Releases and Bots draw 2 passing
   // without a repeated total (#3489), so the nav pills fit beside the brand.
   '820x1180': {
-    header: 82,
+    // Six pixels taller than 82: every counted button's name sits under its
+    // numbers from 761px, where it was from 1280px (#8491).
+    header: 88,
     toolbar: 0,
     // One row shorter since the page offers no Show drafts when no draft
     // exists (#3680): the mock holds none. A row taller again, since the
@@ -319,7 +322,9 @@ const EXPECTED: Record<
     // with the dropdowns' "Narrow to" row after the pill groups (#5870).
     // Eight more: every filter control is one 32px size (#8331), where the
     // title box and the selects were 29 and 30px, over the bar's rows.
-    filterBar: 432,
+    // 41px taller: Sort and Group are on the search row, which at this width
+    // wraps them under the box (#5896).
+    filterBar: 473,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).

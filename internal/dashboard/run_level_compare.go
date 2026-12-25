@@ -26,7 +26,9 @@ type runVerdict struct {
 // held for the commit, and says what differed. A run held less than finished
 // says nothing to compare, a run delivered since the read began may be newer
 // than what it saw, and a read that gives no state for its run proves nothing.
-// A run that agrees is counted once, however many reads meet it again.
+// A run that agrees is counted once, however many reads meet it again. A run
+// the read shows was started again is forgotten, so that only the delivery of
+// its new ending is compared.
 func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check, began, at time.Time) []runVerdict {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -36,6 +38,7 @@ func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check,
 	if c == nil {
 		return nil
 	}
+	rerun := rerunRuns(read)
 	seen := map[int64]bool{}
 	var out []runVerdict
 	for _, chk := range read {
@@ -47,6 +50,11 @@ func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check,
 			continue
 		}
 		seen[chk.RunID] = true
+		if rerun[chk.RunID] && chk.Run.Status.rank() < held.Status.rank() {
+			delete(c.runs, chk.RunID)
+
+			continue
+		}
 		v, counted := judgeRun(chk.RunID, held, chk.Run)
 		if !counted {
 			continue
@@ -58,6 +66,20 @@ func (l *runLedger) compareWhole(forge Forge, repo, commit string, read []Check,
 		out = append(out, v)
 	}
 	slices.SortFunc(out, func(a, b runVerdict) int { return int(a.runID - b.runID) })
+
+	return out
+}
+
+// rerunRuns are the runs of read with a job past its first attempt. Forgejo
+// runs a run again under the same id and sends nothing when it starts, and a
+// job run again alone leaves the others at their old attempt.
+func rerunRuns(read []Check) map[int64]bool {
+	out := map[int64]bool{}
+	for _, chk := range read {
+		if chk.JobAttempt > 1 {
+			out[chk.RunID] = true
+		}
+	}
 
 	return out
 }

@@ -21,10 +21,11 @@
   id="am-{sheet ? 'sheet' : 'bar'}"
 >
   <FilterPill data-am="any" pressed={true}>Any</FilterPill>
-  <FilterPill data-am="on" aria-label="Auto-merge on" pressed={false}>
+  <!-- The page writes the numbers in. -->
+  <FilterPill count={0} data-am="on" pressed={false} title="Auto-merge on">
     On
   </FilterPill>
-  <FilterPill data-am="off" aria-label="Auto-merge off" pressed={false}>
+  <FilterPill count={0} data-am="off" pressed={false} title="Auto-merge off">
     Off
   </FilterPill>
 </FilterGroup>

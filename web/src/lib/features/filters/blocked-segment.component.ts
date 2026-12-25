@@ -42,8 +42,18 @@ test('is a labelled group of three buttons, Any pressed', () => {
   ]);
   expect(buttons().map((b) => b.textContent?.trim())).toEqual([
     'Any',
-    'Can start',
-    'Blocked',
+    'Can start 0',
+    'Blocked 0',
+  ]);
+  expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
+    null,
+    null,
+    null,
+  ]);
+  expect(buttons().map((b) => b.title)).toEqual([
+    '',
+    'Can start, nothing open blocks it',
+    'Blocked, something open blocks it',
   ]);
   expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',

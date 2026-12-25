@@ -31,7 +31,9 @@
     suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
+  import type { Schema } from "#lib/data/api.js";
   import { goToSignIn, leaveSignIn, signOut } from "#lib/data/sign-in.js";
+  import { checkRegistration } from "#lib/login-flow.js";
 
   // Outside the (app) group: this is where a board with nothing linked lands,
   // so none of the dashboard chrome (nav, counts, polling) applies. The server
@@ -77,10 +79,15 @@
   // True for a board with no owner, seen by the browser holding its setup:
   // one forge, and signing in there is what makes the owner.
   const holding = $derived(facts?.holding === true);
+  // Which forge that is, as the registration status names it.
+  let heldForge = $state<"" | "github" | "forgejo">("");
+  const heldName = $derived(heldForge === "github" ? "GitHub" : "Forgejo");
+  const showGitHub = $derived(!holding || heldForge === "github");
+  const showForgejo = $derived(!holding || heldForge === "forgejo");
   const banner = $derived.by(() => {
     if (!failure || failedCode !== "access_denied") return failure;
     if (holding && failure === setupErrorMessage(failedCode)) {
-      return "Signing in with Forgejo was cancelled or denied, so this board has no owner yet. Try step 2 again when you're ready.";
+      return `Signing in with ${heldName} was cancelled or denied, so this board has no owner yet. Try step 2 again when you're ready.`;
     }
     // Not said until the facts tell which sentence it is.
     return facts || loadFailed ? failure : "";
@@ -92,14 +99,20 @@
       : (["current", "upcoming", "upcoming"] as const);
   });
 
-  async function readOwner(account: string) {
+  async function readOwner(read: SetupFacts) {
     try {
       const res = await fetch("/api/v1/auth/session", {
         headers: { Accept: "application/json" },
       });
       if (!res.ok) return;
-      const session = (await res.json()) as { signedInWith?: string };
-      owner = session.signedInWith === "Forgejo" ? account : "";
+      const session = (await res.json()) as Pick<
+        Schema<"SessionUser">,
+        "signedInWith"
+      >;
+      if (session.signedInWith === "GitHub") owner = read.github.account;
+      else if (session.signedInWith === "Forgejo" && read.forgejo.linked)
+        owner = read.forgejo.account;
+      else owner = "";
     } catch {
       // The line is a nicety; the page works without it.
     }
@@ -161,8 +174,18 @@
     // That one failure is over once a read lists them, all saved.
     if (installationsFailureOver(read.github, failure)) failure = "";
     prefill(read.forgejo);
-    const { linked, account } = read.forgejo;
-    if (!read.holding && linked && account) void readOwner(account);
+    if (!read.holding && (read.github.account || read.forgejo.account))
+      void readOwner(read);
+  }
+
+  // False when the board is held but which forge it is for can't be read: a
+  // page that guessed would offer the wrong one.
+  async function learnHeldForge(read: SetupFacts) {
+    if (!read.holding) return true;
+    const forge = (await checkRegistration(fetch)).holding;
+    if (forge !== "github" && forge !== "forgejo") return false;
+    heldForge = forge;
+    return true;
   }
 
   async function load() {
@@ -177,7 +200,7 @@
         return;
       }
       const read = res.ok ? readSetupFacts(await res.json()) : null;
-      if (read) {
+      if (read && (await learnHeldForge(read))) {
         apply(read);
       } else {
         loadFailed = true;
@@ -532,7 +555,7 @@
     <h1>Set up your board</h1>
     <p class="lede">
       {#if holding}
-        Sign in with Forgejo in step 2 and this board is yours. You'll sign in
+        Sign in with {heldName} in step 2 and this board is yours. You'll sign in
         with that account from now on.
       {:else}
         Connect GitHub, Forgejo, both or neither. The board shows the
@@ -563,7 +586,7 @@
     {/if}
 
     {#if facts && gh && fj && next}
-      {#if !holding}
+      {#if showGitHub}
         <section class="setup-card" aria-labelledby="github-heading">
           <h2 id="github-heading">GitHub</h2>
           <ol class="steps">
@@ -578,10 +601,15 @@
               </h3>
               <div class="step-body app-card">
                 <p class="saved-line" aria-live="polite">
-                  {appSaved ? "App saved. Now link your GitHub account." : ""}
+                  {#if appSaved}
+                    App saved. Now {holding
+                      ? "sign in with GitHub"
+                      : "link your GitHub account"}.
+                  {/if}
                 </p>
                 <GitHubAppCard
                   embedded
+                  locked={holding}
                   onheading={() => appHeading?.focus()}
                   onapp={(view) => (appView = view)}
                   onchange={load}
@@ -595,7 +623,9 @@
             >
               <span class="step-num" aria-hidden="true">2</span>
               <div>
-                <h3>Link your GitHub account</h3>
+                <h3>
+                  {holding ? "Sign in with GitHub" : "Link your GitHub account"}
+                </h3>
                 {#if gh.steps[1] === "done"}
                   <p>
                     Linked{#if facts.github.account}{" "}as
@@ -603,13 +633,18 @@
                   </p>
                 {:else if gh.steps[0] === "done"}
                   <p>
-                    The board uses it to find where you install the app. Signing
-                    in to the board with GitHub is optional: it stays off until
-                    you allow it in Account.
+                    {#if holding}
+                      This makes you the owner. The board also uses this account
+                      to find where you install the app.
+                    {:else}
+                      The board uses it to find where you install the app.
+                      Signing in to the board with GitHub is optional: it stays
+                      off until you allow it in Account.
+                    {/if}
                   </p>
                   <GitHubSignIn
-                    label="Link GitHub"
-                    busyLabel="Linking…"
+                    label={holding ? "Sign in with GitHub" : "Link GitHub"}
+                    busyLabel={holding ? "Signing in…" : "Linking…"}
                     onstart={() => (failure = "")}
                     onfail={(message) => (failure = message)}
                   />
@@ -744,99 +779,103 @@
         </section>
       {/if}
 
-      <section class="setup-card" aria-labelledby="forgejo-heading">
-        <h2 id="forgejo-heading">Forgejo</h2>
-        <ol class="steps">
-          <li
-            class="step"
-            data-state={forgejoSteps[0]}
-            aria-current={forgejoSteps[0] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">1</span>
-            <div>
-              <h3>Register an OAuth app on your Forgejo</h3>
-              {#if forgejoSteps[0] === "done"}
-                <p>Registered.</p>
-              {:else}
-                <ForgejoAppGuide
-                  {appsUrl}
-                  redirectUri={facts.forgejo.redirectUri}
-                  scopes={facts.forgejo.scopes}
-                  hint="Enter your instance address below to get a link to its applications page."
-                />
-              {/if}
-            </div>
-          </li>
-          <li
-            class="step"
-            data-state={forgejoSteps[1]}
-            aria-current={forgejoSteps[1] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">2</span>
-            <div>
-              <h3>
-                {holding ? "Sign in with Forgejo" : "Link your Forgejo account"}
-              </h3>
-              {#if holding}
-                <p>
-                  This makes you the owner. The board also reads your Forgejo
-                  repositories with this account.
-                </p>
-              {/if}
-              {#if forgejoSteps[1] === "done"}
-                <p>
-                  Linked{#if facts.forgejo.account}{" "}as
-                    <strong>{facts.forgejo.account}</strong>{/if}. The board
-                  reads your Forgejo repositories with this account.
-                </p>
-              {:else}
-                {#if !holding}
+      {#if showForgejo}
+        <section class="setup-card" aria-labelledby="forgejo-heading">
+          <h2 id="forgejo-heading">Forgejo</h2>
+          <ol class="steps">
+            <li
+              class="step"
+              data-state={forgejoSteps[0]}
+              aria-current={forgejoSteps[0] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">1</span>
+              <div>
+                <h3>Register an OAuth app on your Forgejo</h3>
+                {#if forgejoSteps[0] === "done"}
+                  <p>Registered.</p>
+                {:else}
+                  <ForgejoAppGuide
+                    {appsUrl}
+                    redirectUri={facts.forgejo.redirectUri}
+                    scopes={facts.forgejo.scopes}
+                    hint="Enter your instance address below to get a link to its applications page."
+                  />
+                {/if}
+              </div>
+            </li>
+            <li
+              class="step"
+              data-state={forgejoSteps[1]}
+              aria-current={forgejoSteps[1] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">2</span>
+              <div>
+                <h3>
+                  {holding
+                    ? "Sign in with Forgejo"
+                    : "Link your Forgejo account"}
+                </h3>
+                {#if holding}
                   <p>
-                    Forgejo has no App, so the board reads your repositories
-                    with this account. Signing in to the board with it is
-                    optional: it stays off until you allow it in Account.
+                    This makes you the owner. The board also reads your Forgejo
+                    repositories with this account.
                   </p>
                 {/if}
-                <ForgejoSignIn
-                  asForm
-                  bind:instanceUrl
-                  bind:clientId
-                  label={holding ? "Sign in with Forgejo" : "Link Forgejo"}
-                  busyLabel={holding ? "Signing in…" : "Linking…"}
-                  confirm={mayAuthorize}
-                  onstart={() => (failure = "")}
-                />
-                <SignInCheck
-                  bind:this={check}
-                  forge="forgejo"
-                  warnings={choicesWarning}
-                />
-              {/if}
-            </div>
-          </li>
-          <li
-            class="step"
-            data-state={forgejoSteps[2]}
-            aria-current={forgejoSteps[2] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">3</span>
-            <div>
-              <h3>Repositories</h3>
-              <p>{repoLine(facts.forgejo.repositoryCount, fj.repos)}</p>
-              {#if fj.repos === "none"}
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  disabled={checking}
-                  onclick={load}
-                >
-                  Check again
-                </button>
-              {/if}
-            </div>
-          </li>
-        </ol>
-      </section>
+                {#if forgejoSteps[1] === "done"}
+                  <p>
+                    Linked{#if facts.forgejo.account}{" "}as
+                      <strong>{facts.forgejo.account}</strong>{/if}. The board
+                    reads your Forgejo repositories with this account.
+                  </p>
+                {:else}
+                  {#if !holding}
+                    <p>
+                      Forgejo has no App, so the board reads your repositories
+                      with this account. Signing in to the board with it is
+                      optional: it stays off until you allow it in Account.
+                    </p>
+                  {/if}
+                  <ForgejoSignIn
+                    asForm
+                    bind:instanceUrl
+                    bind:clientId
+                    label={holding ? "Sign in with Forgejo" : "Link Forgejo"}
+                    busyLabel={holding ? "Signing in…" : "Linking…"}
+                    confirm={mayAuthorize}
+                    onstart={() => (failure = "")}
+                  />
+                  <SignInCheck
+                    bind:this={check}
+                    forge="forgejo"
+                    warnings={choicesWarning}
+                  />
+                {/if}
+              </div>
+            </li>
+            <li
+              class="step"
+              data-state={forgejoSteps[2]}
+              aria-current={forgejoSteps[2] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">3</span>
+              <div>
+                <h3>Repositories</h3>
+                <p>{repoLine(facts.forgejo.repositoryCount, fj.repos)}</p>
+                {#if fj.repos === "none"}
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    disabled={checking}
+                    onclick={load}
+                  >
+                    Check again
+                  </button>
+                {/if}
+              </div>
+            </li>
+          </ol>
+        </section>
+      {/if}
     {:else if !loadFailed}
       <p class="hint" role="status">Loading…</p>
     {/if}

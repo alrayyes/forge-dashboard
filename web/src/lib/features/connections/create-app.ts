@@ -4,7 +4,7 @@
 // server, which saves the app and returns here. The server states facts and
 // this decides the wording. No secret passes through the browser: the manifest
 // holds addresses and permissions only.
-import type { Retyped, Unchecked } from '#lib/data/api.js';
+import type { Retyped, Schema, Unchecked } from '#lib/data/api.js';
 import { signInSentence } from './github-app';
 import { wayInRefusal } from './refusal';
 
@@ -100,11 +100,11 @@ export async function startManifest(
   fetcher: Fetcher = fetch,
 ): Promise<StartResult> {
   const owner = choice.owner.trim();
-  const body = {
-    ...(owner ? { owner } : {}),
+  const body: Schema<'GitHubAppManifestRequest'> = {
     webhook: choice.webhook,
     returnTo: choice.returnTo ?? 'settings',
   };
+  if (owner) body.owner = owner;
   let res: Response;
   try {
     res = await fetcher(START_URL, {

@@ -2,10 +2,10 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
-import ListHeaderControls from '../../ListHeaderControls.svelte';
 import DateFilters from './DateFilters.svelte';
 import GroupSelect from './GroupSelect.svelte';
 import { drawListControls } from './list-controls.js';
+import SearchRow from './SearchRow.svelte';
 import SortSelect from './SortSelect.svelte';
 
 // The sort and grouping selects and the Created and Updated filters, drawn
@@ -326,18 +326,13 @@ for (const [state, rows] of Object.entries(states)) {
 // the "Sorted by Last activity" label never runs under it (#4849). Moved from
 // sort-select-arrow.spec.ts (#5931).
 
-// The list header as the page draws it, so the sort select can be measured.
-function listHeader(noun: 'issues' | 'pull requests') {
-  const root = document.body.appendChild(document.createElement('div'));
-  const header = root.appendChild(document.createElement('div'));
-  header.className = 'board-head';
-  const controls = header.appendChild(document.createElement('div'));
-  controls.className = 'board-head-controls';
-  mounted.push(
-    mount(ListHeaderControls, { target: controls, props: { noun } }),
-  );
+// The search row as the page draws it, so the sort select can be measured.
+function searchRow(noun: 'issues' | 'pull requests') {
+  const filters = document.body.appendChild(document.createElement('div'));
+  filters.className = 'filter-bar';
+  mounted.push(mount(SearchRow, { target: filters, props: { noun } }));
   flushSync();
-  return { root, header };
+  return filters;
 }
 
 async function media(name: string, value: string) {
@@ -351,7 +346,7 @@ async function media(name: string, value: string) {
 function overlap(): string[] {
   const out: string[] = [];
   for (const sel of document.querySelectorAll<HTMLSelectElement>(
-    '.board-head-controls select.group-select',
+    '.filter-bar-top select.group-select',
   )) {
     const r = sel.getBoundingClientRect();
     if (r.width === 0) continue;
@@ -393,7 +388,7 @@ for (const noun of ['pull requests', 'issues'] as const) {
     await page.viewport(390, 900);
     await media('forced-colors', 'active');
     try {
-      listHeader(noun);
+      searchRow(noun);
       draw(MANY);
       expect(
         parseFloat(getComputedStyle(select('pr-sort-select')).paddingRight),
@@ -414,11 +409,11 @@ for (const noun of ['pull requests', 'issues'] as const) {
             `${text}%`,
             'important',
           );
-          const { header } = listHeader(noun);
+          const filters = searchRow(noun);
           draw(MANY);
           expect(select('pr-sort-select').hidden).toBe(false);
           expect(overlap()).toEqual([]);
-          const result = await axe.run(header);
+          const result = await axe.run(filters);
           expect(result.violations).toEqual([]);
         });
       }

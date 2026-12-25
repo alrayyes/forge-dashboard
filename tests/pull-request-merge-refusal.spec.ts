@@ -11,7 +11,7 @@ import { test } from './server-fixture';
 // code decisions themselves are tested in Go (internal/dashboard).
 //
 // What Merge shares with every other action is not repeated here: it relies on
-// Close's full set in pull-request-action-refusals.spec.ts for already_closed,
+// Close's full set in web/src/lib/dashboard-action-refusals.component.ts for already_closed,
 // permission, a refusal with no code, an earlier failure line clearing, and the
 // axe scan of a Merged row. A settled row is item-level, not action-level, so
 // that scan sees the same markup; if it ever becomes action-specific, scan it

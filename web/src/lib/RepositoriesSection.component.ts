@@ -92,8 +92,16 @@ afterEach(() => {
 
 const group = (name: string) =>
   page.getByRole('radiogroup', { name, exact: true });
+// A pill's name, with the count that follows it where it has one (#8673).
 const pill = (groupName: string, name: string) =>
-  group(groupName).getByRole('radio', { name, exact: true });
+  group(groupName).getByRole('radio', {
+    name: new RegExp(`^${name}( \\d+)?$`),
+  });
+// What each pill of a group reads, in the order drawn: its words and count.
+const reads = (name: string) =>
+  [...(group(name).elements()[0]?.querySelectorAll('button') ?? [])]
+    .filter((b) => !b.hidden)
+    .map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
 const toggle = (label: string, name: string) =>
   page.getByRole('button', { name: `${label} on owner/${name}`, exact: true });
 const ignoreMenu = (name: string) =>
@@ -129,6 +137,28 @@ const clean = async () =>
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
     })
   ).violations.map((v) => `${v.id}: ${v.help}`);
+
+// An ignored row's Ignore icon is a tint, not the solid accent a row's primary
+// action has (#6851); the badge still says which scope, so colour is not alone.
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: an ignored repo's Ignore control is tinted, not solid accent`, async () => {
+    await open(1280, four({ ignored: true, ignoredPRs: true }), 800, theme);
+    // Ignored repos are hidden until asked for.
+    await pill('Ignored', 'All').click();
+    const select = ignoreMenu('a').element();
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.backgroundColor = 'var(--accent)';
+    const accent = getComputedStyle(probe).backgroundColor;
+    probe.style.backgroundColor = 'var(--accent-tint)';
+    const tint = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    expect(getComputedStyle(select).backgroundColor).not.toBe(accent);
+    expect(getComputedStyle(select).backgroundColor).toBe(tint);
+    expect(
+      select.closest('.ignore-control')?.querySelector('.repo-check'),
+    ).not.toBeNull();
+  });
+}
 
 const press = async (control: { element(): Element }) => {
   (control.element() as HTMLElement).focus();
@@ -457,9 +487,9 @@ for (const width of [390, 768, 1280]) {
         .elements()[0]
         .querySelectorAll('button')
         .values()
-        .map((b) => b.textContent?.trim())
+        .map((b) => b.textContent?.replace(/\s+/g, ' ').trim())
         .toArray(),
-    ).toEqual(['All', 'Hide', 'Only']);
+    ).toEqual(['All', 'Hide 1', 'Only 1']);
     await expect
       .element(pill('Ignored', 'Hide'))
       .toHaveAttribute('aria-checked', 'true');
@@ -605,4 +635,51 @@ test('a phone shows a name whole when the match is past its cut', async () => {
       );
     })
     .toBe(true);
+});
+
+// Each choice says how many repos it would list, All says nothing (#8673).
+const counted = () => [
+  repo('a', { autoUpdateBranch: true, autoUpdateBranchOwn: true }),
+  repo('b'),
+  repo('c', { forge: 'beta' }),
+  repo('owl', { ignored: true, ignoredPRs: true, ignoredIssues: true }),
+];
+
+for (const width of [320, 1280]) {
+  test(`${width}px: the Forge, Ignored and Setting pills count and follow the search`, async () => {
+    await open(width, counted());
+
+    expect(reads('Forge')).toEqual(['All', 'alpha 2', 'beta 1']);
+    expect(reads('Ignored')).toEqual(['All', 'Hide 3', 'Only 1']);
+    expect(reads('Setting')).toEqual(['All', 'Default 2', 'Own 1']);
+
+    await searchbox().fill('owl');
+
+    await expect
+      .poll(() => reads('Ignored'))
+      .toEqual(['All', 'Hide 0', 'Only 1']);
+    await expect
+      .element(pill('Ignored', 'Only'))
+      .not.toHaveAttribute('data-no-match');
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(await clean()).toEqual([]);
+  });
+}
+
+test('a count of nothing dims its pill with the reason, and a toggle recounts', async () => {
+  await open(1280, counted());
+  await searchbox().fill('owl');
+  await pill('Ignored', 'All').click();
+
+  const hide = pill('Ignored', 'Hide');
+  await expect.element(hide).toHaveTextContent('Hide 0');
+  await expect.element(hide).toHaveAttribute('data-no-match', 'true');
+  await expect.element(hide).toHaveAccessibleDescription(/.+/);
+
+  await searchbox().fill('');
+  await toggle('Auto-update', 'b').click();
+
+  await expect
+    .poll(() => reads('Setting'))
+    .toEqual(['All', 'Default 2', 'Own 2']);
 });

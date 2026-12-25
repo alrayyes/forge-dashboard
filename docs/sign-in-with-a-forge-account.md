@@ -2,8 +2,9 @@
 
 A connected GitHub or Forgejo account can open the dashboard too, once you allow
 it. It is off for every new link, per forge, so that it never widens who can get
-in without you choosing it. A board [set up with
-Forgejo](set-up-with-forgejo.md) starts with it on.
+in without you choosing it. A board set up with
+[GitHub](set-up-with-github.md) or [Forgejo](set-up-with-forgejo.md) starts
+with it on.
 
 ## Turn it on
 

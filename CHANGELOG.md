@@ -1,5 +1,74 @@
 # Changelog
 
+## [24.18.1](https://github.com/alrayyes/forge-dashboard/compare/v24.18.0...v24.18.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **web:** stop counting grouping as a filter ([#8690](https://github.com/alrayyes/forge-dashboard/issues/8690)) ([ebe0510](https://github.com/alrayyes/forge-dashboard/commit/ebe051012b32df0ec498b1422b255b64208b3d59))
+
+## [24.18.0](https://github.com/alrayyes/forge-dashboard/compare/v24.17.0...v24.18.0) (2026-12-25)
+
+
+### Features
+
+* **web:** put Sort and Group on the search row ([#8653](https://github.com/alrayyes/forge-dashboard/issues/8653)) ([5e691d2](https://github.com/alrayyes/forge-dashboard/commit/5e691d22e04bcc03ff3b93689db4ae8e9857e69a))
+
+## [24.17.0](https://github.com/alrayyes/forge-dashboard/compare/v24.16.0...v24.17.0) (2026-12-25)
+
+
+### Features
+
+* **web:** show counts on the Settings, Repositories filter pills ([#8677](https://github.com/alrayyes/forge-dashboard/issues/8677)) ([9f2e955](https://github.com/alrayyes/forge-dashboard/commit/9f2e955c0280ab5f1885cd9abc65f1601b0aba90))
+
+## [24.16.0](https://github.com/alrayyes/forge-dashboard/compare/v24.15.0...v24.16.0) (2026-12-25)
+
+
+### Features
+
+* **web:** set up a new board with GitHub ([#8670](https://github.com/alrayyes/forge-dashboard/issues/8670)) ([4d97433](https://github.com/alrayyes/forge-dashboard/commit/4d97433cacd5749ee66b6af82e81a376ddffaa09))
+
+
+### Bug Fixes
+
+* **forgejo:** show the newest comment as the last one, not the oldest ([#8669](https://github.com/alrayyes/forge-dashboard/issues/8669)) ([90f58d7](https://github.com/alrayyes/forge-dashboard/commit/90f58d7c1730ce8c3af61c61211114d479bc2a46))
+* **web:** keep solid accent for primary actions ([#8640](https://github.com/alrayyes/forge-dashboard/issues/8640)) ([6cc67ea](https://github.com/alrayyes/forge-dashboard/commit/6cc67ea98c3303200e1748a334f5ad50f52bc603))
+
+## [24.15.0](https://github.com/alrayyes/forge-dashboard/compare/v24.14.0...v24.15.0) (2026-12-25)
+
+
+### Features
+
+* **api:** set up a new board with GitHub ([#8651](https://github.com/alrayyes/forge-dashboard/issues/8651)) ([0b0cffa](https://github.com/alrayyes/forge-dashboard/commit/0b0cffa724b6684c48337f5e36f67c563ac56301))
+
+
+### Bug Fixes
+
+* **forgejo:** stop false differences between run deliveries and reads ([#8659](https://github.com/alrayyes/forge-dashboard/issues/8659)) ([a10d970](https://github.com/alrayyes/forge-dashboard/commit/a10d970e4b355ebf08417dc4871b7614f3724da4))
+
+## [24.14.0](https://github.com/alrayyes/forge-dashboard/compare/v24.13.0...v24.14.0) (2026-12-25)
+
+
+### Features
+
+* open a tapped notification's alerts or pipeline details ([#8654](https://github.com/alrayyes/forge-dashboard/issues/8654)) ([dff84f3](https://github.com/alrayyes/forge-dashboard/commit/dff84f392828f816c876916427f65132423910c8))
+* show a failed automatic update on its row, with Retry ([#8656](https://github.com/alrayyes/forge-dashboard/issues/8656)) ([c1c97cd](https://github.com/alrayyes/forge-dashboard/commit/c1c97cd09f79dbb97d630d1fd0f70a1f1c3ab686))
+* **web:** name every header menu button ([#8643](https://github.com/alrayyes/forge-dashboard/issues/8643)) ([a91e1e8](https://github.com/alrayyes/forge-dashboard/commit/a91e1e829c749e2b7e91b3930d0c92a505e527c4))
+
+## [24.13.0](https://github.com/alrayyes/forge-dashboard/compare/v24.12.1...v24.13.0) (2026-12-25)
+
+
+### Features
+
+* **api:** connect a GitHub App from its client ID and private key ([#8650](https://github.com/alrayyes/forge-dashboard/issues/8650)) ([abccdd4](https://github.com/alrayyes/forge-dashboard/commit/abccdd43af04022395a7305d9a5c6b6caf8545cf))
+
+## [24.12.1](https://github.com/alrayyes/forge-dashboard/compare/v24.12.0...v24.12.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **api:** serve empty alert lists before any settings are saved ([#8644](https://github.com/alrayyes/forge-dashboard/issues/8644)) ([5617c7e](https://github.com/alrayyes/forge-dashboard/commit/5617c7e67917ba7ce8fc3962f43ae0a0bf058ad3))
+
 ## [24.12.0](https://github.com/alrayyes/forge-dashboard/compare/v24.11.0...v24.12.0) (2026-12-25)
 
 

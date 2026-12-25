@@ -1,15 +1,16 @@
 # Read the result bar
 
-The count, whether a filter is on, and the **Sort** and **Group** selects sit in
-the list's header, above the rows. The **Clear filters** button sits on a line of
-its own, under the filters.
+The count and whether a filter is on sit in the list's header, above the rows.
+The **Sort** and **Group** selects sit beside the search box, under the header.
+The **Clear filters** button sits on a line of its own, under the filters.
 
 - With no filter it reads "42 pull requests", with no **Filtered** tag. The
   **Clear filters** button is still drawn, dimmed and disabled, so the bar
   doesn't move when a filter goes on or off.
+- **Group** and **Sort** aren't filters.
 - With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
-  and enables the button, which resets every group. The tag is text, so the
-  state is never colour alone.
+  and enables the button, which resets every group. The state is never
+  colour alone.
 - On Issues the count also reads "12 of 42 issues" when a hide rule leaves some
   out, with no filter of your own on.
 - The sort select reads "Sorted by Last activity", "Sorted by Created" or
@@ -22,9 +23,9 @@ pages draw the same header and bar with their own noun. That's the one count on
 screen.
 
 On a phone the rest of the filters fold into the Filters sheet, whose
-**Filters** button sits under the search field. **Sort** and **Group** take a row
-of their own in the list's header. Pressing **Clear filters** from the keyboard
-moves focus to the filter bar, since the button turns off.
+**Filters** button sits under the search field, **Sort** and **Group**. Pressing
+**Clear filters** from the keyboard moves focus to the filter bar, since the
+button turns off.
 
 ## Short lists
 

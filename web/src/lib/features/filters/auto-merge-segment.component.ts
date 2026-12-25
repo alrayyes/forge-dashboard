@@ -41,8 +41,8 @@ test('is a pill group of three buttons, Any pressed, named by its visible label'
   expect(buttons().map((b) => b.dataset.am)).toEqual(['any', 'on', 'off']);
   expect(buttons().map((b) => b.textContent?.trim())).toEqual([
     'Any',
-    'On',
-    'Off',
+    'On 0',
+    'Off 0',
   ]);
   expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
@@ -52,11 +52,17 @@ test('is a pill group of three buttons, Any pressed, named by its visible label'
   expect(buttons().every((b) => b.type === 'button')).toBe(true);
 });
 
-test('On and Off say what they set, Any is named by its text', () => {
+// The name is the text, so it carries the count; the longer words are a tooltip.
+test('On and Off say what they set in a tooltip, and are named by their text', () => {
   const { buttons } = draw();
 
   expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
     null,
+    null,
+    null,
+  ]);
+  expect(buttons().map((b) => b.title)).toEqual([
+    '',
     'Auto-merge on',
     'Auto-merge off',
   ]);

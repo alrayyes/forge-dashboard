@@ -124,10 +124,8 @@ const BOTS: Entry[] = [
       autoMergeEnabled: true,
       mergeStatus: 'blocked',
     }),
-    // Its rebase is the armed row's secondary button (#6380), whose border is
-    // only about 1.5:1 against the row. That look is older than this rule and
-    // not measured here.
     solid: [], // Update is outlined, so unfilled (#8472)
+    outlined: ['Renovate: Rebase'], // the armed row's secondary button
   },
   {
     pr: bot(17, 'dependabot', { behind: true }),

@@ -1,5 +1,9 @@
 import type { Schema } from './data/api.js';
-import { type Picture, pictureOf } from './features/connections/index.js';
+import {
+  type Picture,
+  type PictureSummary,
+  pictureOf,
+} from './features/connections/index.js';
 
 // Whether the session check found a session: null until it answers. The app
 // layout writes it; a public page reads it to word what it offers a visitor.
@@ -40,7 +44,10 @@ export async function readPicture(): Promise<void> {
     const res = await fetch('/api/v1/settings/summary', {
       headers: { Accept: 'application/json' },
     });
-    if (res.ok) keepPicture(await res.json());
+    if (res.ok) {
+      const summary: PictureSummary = await res.json();
+      keepPicture(summary);
+    }
   } catch {
     // The initial stands in.
   }

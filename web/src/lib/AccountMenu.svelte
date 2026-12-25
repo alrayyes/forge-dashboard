@@ -1,17 +1,27 @@
 <script lang="ts">
   import AccountAvatar from "#lib/AccountAvatar.svelte";
-  import { ACCOUNT_HREF, type Identity, signedInWith } from "#lib/account.js";
+  import HelpIcon from "#lib/HelpIcon.svelte";
+  import {
+    ACCOUNT_HREF,
+    type AccountPage,
+    type Identity,
+    signedInWith,
+  } from "#lib/account.js";
 
   // The header's account button (#8450). A disclosure and not a menu: the
-  // panel holds a link and a button, reached with Tab.
+  // panel holds links and a button, reached with Tab. Settings, the audit log
+  // and Help are rows here and not icons in the bar (#8491).
   // https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/
   let {
     identity,
     onsignout,
+    current = null,
   }: {
     // Null until the session check answers.
     identity: Identity | null;
     onsignout: () => void;
+    // The page of this menu that is open, if any.
+    current?: AccountPage | null;
   } = $props();
 
   const id = $props.id();
@@ -47,6 +57,7 @@
   <button
     bind:this={button}
     class="theme-toggle account-button"
+    class:current={current !== null}
     id="account-button"
     type="button"
     aria-label={identity ? `Account: ${identity.name}` : "Account"}
@@ -75,7 +86,12 @@
           </div>
         </div>
       {/if}
-      <a class="account-row" href={ACCOUNT_HREF} onclick={() => (open = false)}>
+      <a
+        class="account-row"
+        href={ACCOUNT_HREF}
+        aria-current={current === "account" ? "page" : undefined}
+        onclick={() => (open = false)}
+      >
         <svg
           width="16"
           height="16"
@@ -90,6 +106,61 @@
           <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
         Account
+      </a>
+      <a
+        class="account-row"
+        href="/settings.html"
+        aria-current={current === "settings" ? "page" : undefined}
+        onclick={() => (open = false)}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="3" /><path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+          />
+        </svg>
+        Settings
+      </a>
+      <a
+        class="account-row"
+        href="/audit-log.html"
+        aria-current={current === "audit-log" ? "page" : undefined}
+        onclick={() => (open = false)}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 6h13M8 12h13M8 18h13" /><path
+            d="M3 6h.01M3 12h.01M3 18h.01"
+          />
+        </svg>
+        Audit log
+      </a>
+      <a
+        class="account-row"
+        href="/help"
+        aria-current={current === "help" ? "page" : undefined}
+        onclick={() => (open = false)}
+      >
+        <HelpIcon size={16} />
+        Help
       </a>
       <button class="account-row" type="button" onclick={onsignout}>
         <svg
@@ -120,6 +191,10 @@
   }
   .account-button[aria-expanded="true"] {
     border-color: var(--accent);
+  }
+  /* On a page of this menu (#8491): a thicker accent ring. */
+  .account-button.current {
+    border: 2px solid var(--accent);
   }
   .account-panel {
     position: absolute;
@@ -173,11 +248,16 @@
     text-decoration: none;
     cursor: pointer;
   }
-  .account-row + .account-row {
+  button.account-row {
     border-top: 1px solid var(--border);
   }
   .account-row:hover {
     background: var(--surface-sunken);
+  }
+  .account-row[aria-current="page"] {
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    font-weight: 600;
   }
   .account-row:focus-visible {
     outline: 2px solid var(--accent);
@@ -186,6 +266,16 @@
   @media (forced-colors: active) {
     .account-panel {
       border-color: CanvasText;
+    }
+    .account-button.current {
+      border-color: Highlight;
+    }
+    .account-row[aria-current="page"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .account-row[aria-current="page"]:focus-visible {
+      outline-width: 4px;
     }
   }
 </style>
