@@ -174,6 +174,8 @@ test.describe('insights page', () => {
       '/api/v1/auth/session',
       '/api/version',
       '/api/v1/settings/theme',
+      // The header's account picture (#8450).
+      '/api/v1/settings/summary',
       '/api/v1/settings/timezone',
       '/api/v1/settings/filter-state',
       // The layout's heartbeat saying the tab is visible: plumbing, not a data read.
