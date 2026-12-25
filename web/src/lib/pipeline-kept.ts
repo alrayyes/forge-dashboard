@@ -1,6 +1,7 @@
 // The checks the server kept of a pull request's last read, for a dialog to
 // open on at once. No DOM here.
 import type { Subject } from './check-feed';
+import type { Retyped } from './data/api.js';
 import type { Check } from './pipeline-checks';
 
 type Fetcher = (
@@ -32,7 +33,10 @@ export async function readKeptChecks(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) return;
-    const body = (await response.json()) as { checks?: Check[] | null };
+    const body = (await response.json()) as Retyped<
+      'PullRequestChecks',
+      { checks?: Check[] | null }
+    >;
 
     return body.checks ?? [];
   } catch {

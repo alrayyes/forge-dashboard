@@ -17,7 +17,7 @@ type SharedFields = Authorship & {
   authorAvatarUrl?: string;
   createdAt: string;
   updatedAt: string;
-  labels?: { name: string; color?: string }[];
+  labels?: Retyped<'Label', { name: string; color?: string }>[];
 };
 
 type PullRequestFields = {
@@ -38,7 +38,10 @@ type PullRequestFields = {
   // request behind its base with something left to merge, not a draft or
   // hidden. The same rule counts the Bots menu pill.
   greenBehindBase?: boolean;
-  review?: { decision: string; requestedReviewers: number };
+  review?: Retyped<
+    'ReviewState',
+    { decision: string; requestedReviewers: number }
+  >;
   // What sort of pull request this is, from the server (#716).
   kind?: 'release' | 'dependency' | 'regular';
   // The server's own answers for the Ready and Needs Review quick filters
@@ -65,13 +68,16 @@ type IssueFields = {
   // The milestone the issue is in, or null for none; the chip shows its title
   // and opens the milestone's dialog by its number.
   // The counts and state are what the Milestone filter offers it by.
-  milestone?: {
-    number: number;
-    title: string;
-    state?: 'open' | 'closed';
-    openCount?: number;
-    closedCount?: number;
-  } | null;
+  milestone?: Retyped<
+    'Milestone',
+    {
+      number: number;
+      title: string;
+      state?: 'open' | 'closed';
+      openCount?: number;
+      closedCount?: number;
+    }
+  > | null;
   // The pull requests that will close the issue, and those that only
   // reference it.
   linkedPullRequests?: unknown[];

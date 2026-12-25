@@ -16,6 +16,7 @@ import {
   onlySkipped,
   stillGoing,
 } from '../check-counts';
+import type { Retyped } from '../data/api.js';
 export type CiPillInput = {
   // The status class the colours hang on: success, failure, pending, ...
   cls: string;
@@ -79,7 +80,10 @@ const RECHECKING_NOTE = 'The checks are being read again.';
  * anything else says nothing. A missing flag is not false, and neither is a
  * claim about the checks, so no caller words it as passing or failing.
  */
-export function isRechecking(item: { rechecking?: unknown }): boolean {
+export function isRechecking(
+  item: Retyped<'PullRequest', { rechecking?: unknown }> &
+    Retyped<'MainBranch', { rechecking?: unknown }>,
+): boolean {
   return item.rechecking === true;
 }
 

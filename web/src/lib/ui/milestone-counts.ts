@@ -1,9 +1,10 @@
+import type { Retyped } from '../data/api.js';
+
 /** A milestone's issues, pull requests not counted. Absent where the data
  * holds none, as on a pull request's milestone: the pill then draws no fill. */
-export type MilestoneCounts = {
-  openCount?: number;
-  closedCount?: number | null;
-};
+type CountFields = { openCount?: number; closedCount?: number | null };
+export type MilestoneCounts = Retyped<'Milestone', CountFields> &
+  Retyped<'PullRequestMilestone', CountFields>;
 
 /**
  * What a milestone pill draws from its counts: how much it fills, the count

@@ -1,3 +1,4 @@
+import type { Retyped } from '../data/api.js';
 import { labelChipStyle } from '../label-color';
 
 // What AttrChip.svelte draws: an attribute chip on a row, or one of the chips
@@ -45,7 +46,10 @@ export type AttrChipModel = {
 
 /** A chip for each of an item's labels. The server sends none as null. */
 export function labelChips(
-  labels: readonly { name: string; color?: string }[] | null | undefined,
+  labels:
+    | readonly Retyped<'Label', { name: string; color?: string }>[]
+    | null
+    | undefined,
 ): AttrChipModel[] {
   return (labels ?? []).map(({ name, color }) => {
     const style = labelChipStyle(color);

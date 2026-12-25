@@ -3,6 +3,7 @@
 // one repository, so one name in several repositories is one group, as it is
 // one choice in the Milestone filter.
 
+import type { Retyped } from '#lib/data/api.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import { labelKey } from '#lib/label-name.js';
 import { dueFacts } from '#lib/milestone-issues.js';
@@ -12,14 +13,17 @@ export interface MilestoneRow {
   forge: string;
   repo: string;
   number: number;
-  milestone?: {
-    number: number;
-    title: string;
-    state?: 'open' | 'closed';
-    dueOn?: string | null;
-    openCount?: number;
-    closedCount?: number;
-  } | null;
+  milestone?: Retyped<
+    'Milestone',
+    {
+      number: number;
+      title: string;
+      state?: 'open' | 'closed';
+      dueOn?: string | null;
+      openCount?: number;
+      closedCount?: number;
+    }
+  > | null;
 }
 
 export interface MilestoneFacts {

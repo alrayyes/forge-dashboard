@@ -1,15 +1,11 @@
+import type { Schema } from './data/api.js';
+
 // Which releases shipped an issue or pull request. The server lists them
 // oldest first, empty when none has (#8357). This is the one place that turns
 // the list into words, so a row, a dialog and a test read the same thing.
 // The web never looks at which forge a release came from.
 
-export type ShippedRelease = {
-  tag: string;
-  name: string;
-  url: string;
-  publishedAt: string;
-  prerelease: boolean;
-};
+export type ShippedRelease = Schema<'ShippedRelease'>;
 
 /** Where the releases live: enough to open one in the dashboard. */
 export type ShippedWhere = { forge: string; repo: string };
