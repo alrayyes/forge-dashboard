@@ -58,7 +58,6 @@ closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
 comment-pill-newest.spec.ts,30.609,24,21,A,,3.8
 comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comments.test.ts,5.6
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
-conflict-not-confirmed.spec.ts,18.355,4,1,C,,13.8
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
 conflicts-filter.spec.ts,5.131,5,1,C,,4.1
 copy-failure.spec.ts,17.694,18,5,C,CopyDetails.stories.svelte (proven),12.8
