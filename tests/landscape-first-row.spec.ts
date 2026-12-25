@@ -270,9 +270,8 @@ for (const size of UNCHANGED) {
         };
       });
     // The bar's height is a fractional sum of wrapped rows rounded to a pixel,
-    // and the mock here has one repo, so Group is not drawn (#4680). That
-    // can land on either side of the integer, so the bar is checked to a
-    // pixel and every other height exactly.
+    // which can land on either side of the integer, so the bar is checked to
+    // a pixel and every other height exactly.
     const expected = EXPECTED[`${size.width}x${size.height}`];
     await expect
       .poll(async () => {
@@ -326,7 +325,8 @@ const EXPECTED: Record<
     // wraps them under the box (#5896).
     // Shorter by the result bar: Filters and Clear filters end the search
     // row (#5896).
-    filterBar: 431,
+    // 42px taller: Group is drawn over the mock's one repo (#6171).
+    filterBar: 473,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).

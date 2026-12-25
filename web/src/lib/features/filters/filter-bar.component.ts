@@ -3,8 +3,8 @@ import { afterEach, expect, test } from 'vitest';
 import { createFilterBar, type FilterBarPage } from './filter-bar.js';
 import TitleSearch from './TitleSearch.svelte';
 
-// The search box and the word "Search" beside it on a wide screen are siblings,
-// so whatever hides the box has to hide the word too (#5896).
+// The search box and the word "Search" beside it are drawn however short the
+// list is (#6171).
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -23,7 +23,7 @@ function drawSearch() {
   };
 }
 
-function barOver(titles: { count: number }) {
+function barOver(count: number) {
   return createFilterBar({
     sharedState: { shared: {}, pr: {}, issue: {}, view: {} },
     pulls: () => false,
@@ -32,26 +32,15 @@ function barOver(titles: { count: number }) {
       settingsIgnoreTitles: false,
     }),
     listKnown: () => true,
-    rowsOnScreen: () => 2,
-    titlePool: () => Array.from({ length: titles.count }),
-    visibleCount: () => titles.count,
+    visibleCount: () => count,
     visibleRows: () => [],
-    draftsButton: null,
   } as unknown as FilterBarPage);
 }
 
-test('hides the Search label with the box, and brings both back', () => {
+test('draws the Search box and its label over one row', () => {
   const { label, wrap } = drawSearch();
-  const titles = { count: 1 };
-  const bar = barOver(titles);
 
-  bar.syncFilterBar();
-
-  expect(wrap.hidden).toBe(true);
-  expect(label.hidden).toBe(true);
-
-  titles.count = 2;
-  bar.syncFilterBar();
+  barOver(1).syncFilterBar();
 
   expect(wrap.hidden).toBe(false);
   expect(label.hidden).toBe(false);

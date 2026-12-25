@@ -225,7 +225,7 @@ test.describe('the address of an issue', () => {
     expect(closed.violations, 'pop-up closed').toEqual([]);
   });
 
-  test('closing it when the filters leave the row out puts focus on the first drawn control, not the page', async ({
+  test('closing it when the filters leave the row out puts focus on the title box, not the page', async ({
     page,
     context,
     baseURL,
@@ -254,16 +254,13 @@ test.describe('the address of an issue', () => {
     await page.keyboard.press('Escape');
 
     await expect(issueDialog(page)).toBeHidden();
-    // The cookie's pick leaves one row, so the title box is hidden (#3823):
-    // focus lands on the first enabled control still drawn (the sort box is
-    // not drawn over one row, #4680, so the Filters button, #5896), not the page.
-    await expect(page.getByLabel('Filter by title')).toBeHidden();
-    await expect(page.getByLabel('Sort issues by')).toBeHidden();
-    await expect(page.locator('#filters-button')).toBeFocused();
+    // The row is filtered out, so focus lands on a control of the bar, which
+    // is drawn over one row too (#6171), not on the page.
+    await expect(page.getByLabel('Filter by title')).toBeFocused();
     await context.clearCookies({ name: 'forge-board-filters' });
   });
 
-  test('closing it onto a hidden title box on a phone puts focus on the Filters button', async ({
+  test('closing it over one filtered row on a phone puts focus on the Filters button', async ({
     page,
     context,
     baseURL,
@@ -290,7 +287,6 @@ test.describe('the address of an issue', () => {
     await page.keyboard.press('Escape');
 
     await expect(issueDialog(page)).toBeHidden();
-    await expect(page.getByLabel('Filter by title')).toBeHidden();
     await expect(page.locator('#filters-button')).toBeFocused();
     await context.clearCookies({ name: 'forge-board-filters' });
   });

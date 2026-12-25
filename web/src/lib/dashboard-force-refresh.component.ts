@@ -126,24 +126,16 @@ const locked = () => button().getAttribute('aria-disabled') === 'true';
 
 test('clicking it calls the endpoint and updates the dashboard from its response', async () => {
   await mountPulls([]);
-  // A list with no rows draws no filter bar; the empty state says it.
   await expect
     .element(document.querySelector<HTMLElement>('#pr-empty'))
     .toBeVisible();
-  await expect
-    .element(document.querySelector<HTMLElement>('.filter-bar'))
-    .not.toBeVisible();
 
   refresh = () => Promise.resolve(json(snapshot([FRESH_PR])));
   await page.elementLocator(button()).click();
 
   expect(refreshCalls).toBe(1);
-  // One unfiltered row draws no filter bar; the row itself is the count.
   await expect.poll(() => prRows().length).toBe(1);
   expect(prRows()[0].textContent).toContain('A fresh PR');
-  await expect
-    .element(document.querySelector<HTMLElement>('.filter-bar'))
-    .not.toBeVisible();
 });
 
 test('disables itself immediately, and re-enables after the Retry-After the server gave once the response has landed', async () => {

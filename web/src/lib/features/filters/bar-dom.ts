@@ -36,7 +36,7 @@ export function focusFilterBar(from: Element | null = null) {
   // the first control in the bar that is drawn and enabled. A disabled
   // select can't take focus, so it is never the answer.
   if (from?.closest('#filter-sheet')) return;
-  // Over one row the whole bar is hidden, so the row takes the focus.
+  // Where nothing in the bar takes focus, the first row's button does.
   [
     ...document.querySelectorAll<HTMLElement>(
       '.filter-bar button, .filter-bar select, .filter-bar input, #pr-rows button',

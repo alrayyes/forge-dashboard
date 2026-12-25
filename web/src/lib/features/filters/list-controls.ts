@@ -1,22 +1,13 @@
 import { repoKey } from '../../data/repo-ref.js';
-import {
-  dateFilterOffered,
-  groupChoices,
-  groupOffered,
-  milestoneGroupOffered,
-  sortChoices,
-  sortOffered,
-} from './offers.js';
+import { groupChoices, milestoneGroupOffered, sortChoices } from './offers.js';
 
-// The sort and grouping selects, and the Created and Updated filters, are
-// drawn only while they have something to offer over the rows in view (#4680).
-// A set date filter stays so it can be undone, and a chosen sort or grouping
-// is kept for when the select is back. Focus a control held moves to one still
-// drawn, through `focusFilterBar`.
+// The sort and grouping selects are always drawn (#6171), each option offered
+// only where it makes a difference over the rows in view (#4680). The Created
+// and Updated filters go while they have no range to list (#8494); focus one
+// held moves to a control still drawn, through `focusFilterBar`.
 export function drawListControls(
   doc: Document,
   input: {
-    rows: number;
     visibleRows: { forge: string; repo: string; milestone?: unknown }[];
     /** Whether the page lists pull requests. */
     pulls: boolean;
@@ -24,19 +15,21 @@ export function drawListControls(
     focusFilterBar: (from: Element) => void;
   },
 ): void {
-  const { rows, visibleRows, saved } = input;
+  const { visibleRows, saved } = input;
   const choices = groupChoices(visibleRows);
   const repos = new Set(visibleRows.map((r) => repoKey(r.forge, r.repo))).size;
   const sortOptions = sortChoices(repos);
+  const onlyOne = (what: string) =>
+    visibleRows.length ? `Only one ${what} in view` : 'No rows in view';
   const showOnly = (select: HTMLSelectElement, offered: boolean) => {
     if (select.hidden === !offered) return;
     const hadFocus = doc.activeElement === select;
     select.hidden = !offered;
     if (hadFocus && !offered) input.focusFilterBar(select);
   };
-  // Every option is drawn (#6171). One that would change nothing is disabled,
-  // reads "(none)" and says why; `absent` options belong to another page and
-  // stay out.
+  // Every option is drawn (#6171). The Repository sort and a grouping that
+  // would change nothing are disabled, read "(none)" and say why; `absent`
+  // options belong to another page and stay out.
   const optionsOf = (
     select: HTMLSelectElement,
     allowed: Record<string, boolean>,
@@ -66,9 +59,9 @@ export function drawListControls(
   ) as HTMLSelectElement | null;
   if (sortSelect) {
     optionsOf(sortSelect, { repo: sortOptions.repo }, saved.sort, {
-      repo: 'Only one repository in view',
+      repo: onlyOne('repository'),
     });
-    showOnly(sortSelect, sortOffered(rows));
+    showOnly(sortSelect, true);
   }
   const groupSelect = doc.getElementById(
     'shared-group-select',
@@ -80,25 +73,17 @@ export function drawListControls(
       { repo: choices.repo, forge: choices.forge, milestone: byMilestone },
       saved.group,
       {
-        repo: 'Only one repository in view',
-        forge: 'Only one forge in view',
+        repo: onlyOne('repository'),
+        forge: onlyOne('forge'),
         milestone: 'No row is in a milestone',
       },
       { milestone: input.pulls },
     );
-    showOnly(groupSelect, groupOffered(choices) || byMilestone);
+    showOnly(groupSelect, true);
   }
   for (const id of ['created-filter', 'updated-filter']) {
     const select = doc.getElementById(id) as HTMLSelectElement | null;
     // Only the placeholder left: no range to list (#8494).
-    if (select)
-      showOnly(
-        select,
-        select.options.length > 1 &&
-          dateFilterOffered(
-            rows,
-            select.hasAttribute('data-shared') ? '' : select.value,
-          ),
-      );
+    if (select) showOnly(select, select.options.length > 1);
   }
 }

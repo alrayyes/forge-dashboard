@@ -32,27 +32,21 @@ focus to the filter bar, since the button turns off.
 
 ## Short lists
 
-A page with one row, or none, has nothing to search or sort, so it draws no
-filter bar, no **Filters** button and no sort control. Nor is the bar drawn
-before the first snapshot arrives.
+A page with one row, or none, draws the same filter bar as a long list, so a
+live update doesn't remove a control under you. The bar isn't drawn before the
+first snapshot arrives.
 
-- The count is the list before any filter, so a filter that narrows a longer list
-  to one row keeps the bar and **Clear filters**.
-- A single row also keeps the bar while a filter is picked, and while **Show
-  drafts** has drafts to reveal. **Show drafts** itself is always drawn, and
-  dimmed when there's no draft to show.
-- With one row or none after filtering, **Sort**, **Group**, **Created** and
-  **Updated** go too. A **Created** or **Updated** value that's set stays drawn
-  so you can undo it.
-- **Group by repository** needs two repositories, **forge** two forges and
-  **milestone** (Issues only) a row in a milestone. As with **Sorted by
-  Repository**, every option is drawn while its select is, and one that
-  would change nothing is disabled and marked "(none)". When no grouping
-  qualifies, the **Group** select goes.
+- **Sort** and **Group** are always drawn. **Group by repository** needs two
+  repositories, **forge** two forges and **milestone** (Issues only) a row in a
+  milestone. A grouping that would change nothing is disabled, marked "(none)",
+  and says why in its tooltip, as is **Sorted by Repository** over one
+  repository. The other sorts stay enabled.
 - A saved sort or grouping that doesn't apply isn't used. It comes back when it
   applies again.
-- The repo, author and **Labels** filters hide over one row unless something is
-  picked in them.
+- The repo, author and **Labels** filters are drawn while they have a value to
+  list, even only one. A value every row has shows in place of **All**.
+- **Created** and **Updated** are drawn while some row is in one of their
+  ranges, or one is picked.
 
 If a control held focus when it went, focus moves to the first control still
 drawn, or on a phone to the **Filters** button. All of this holds for Issues,

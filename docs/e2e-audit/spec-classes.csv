@@ -5,7 +5,7 @@ account.spec.ts,,17,4,C,web/src/lib/account.test.ts;web/src/lib/features/connect
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
-address-open-focus.spec.ts,2.206,3,3,A,,0.0
+address-open-focus.spec.ts,2.206,2,2,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.4
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
@@ -78,8 +78,6 @@ failure-line-stays.spec.ts,7.506,9,3,C,,5.0
 filter-address.spec.ts,5.905,3,2,A,,2.0
 filter-bar-one-control.spec.ts,10.048,6,5,A,,1.7
 filter-bar-overlap.spec.ts,3.478,1,1,A,,0.0
-filter-bar-short-list.spec.ts,30.373,8,7,A,,3.8
-filter-bar-single-row.spec.ts,55.284,14,11,A,web/src/lib/features/filters/list-controls.component.ts (proven),11.8
 filter-bar-widths.spec.ts,1.735,1,1,A,,0.0
 filter-choices-edges.spec.ts,1.809,4,2,A,,0.9
 filter-choices-held.spec.ts,5.33,7,7,A,,0.0
@@ -100,7 +98,6 @@ filter-pill-shared.spec.ts,5.449,5,4,A,,1.1
 filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
-filter-single-option.spec.ts,5.078,5,3,A,,2.0
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
@@ -142,7 +139,7 @@ issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6
 issue-rows-references.spec.ts,3.099,2,1,A,,1.5
 issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9.2
-issues-dialog-close-focus.spec.ts,14.473,11,9,A,,2.6
+issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
@@ -312,7 +309,6 @@ row-status-grammar.spec.ts,6.493,10,8,A,,1.3
 safe-areas.spec.ts,3.263,3,3,A,,0.0
 search-box-clear.spec.ts,19.933,6,5,A,web/src/lib/help/search.test.ts,3.3
 search-row-order.spec.ts,,5,5,A,web/src/lib/help/search.test.ts,0.0
-search-single-row.spec.ts,29.579,8,4,A,web/src/lib/help/search.test.ts,14.8
 section-header.spec.ts,16.201,4,3,A,,4.1
 segment-single-choice.spec.ts,27.173,16,12,A,,6.8
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7

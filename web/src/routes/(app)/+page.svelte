@@ -152,6 +152,7 @@
     offeredForges,
     offeredStatuses,
     authorOptions,
+    sharedAuthor,
     branchChoiceGroups,
     committedOffered,
     isFiltered,
@@ -507,8 +508,8 @@
       ]),
     ].sort((a, z) => a.localeCompare(z)),
   );
-  // The Author pick is the list pages' own control (#6163). With one author
-  // there is nothing to narrow, so it hides unless one is picked.
+  // The Author pick is the list pages' own control (#6163). It hides only with
+  // no author to list and none picked (#6171).
   const authors = $derived(authorOptions(scoped, filter));
   const ages = $derived(committedOffered(scoped, filter));
   let authorControl = $state.raw<PickFilterControl>();
@@ -536,10 +537,10 @@
   $effect(() => {
     if (!authorControl || !authorHost) return;
     const picked = parsePick(filter.author);
-    authorControl.render(authors, picked);
+    authorControl.render(authors, picked, sharedAuthor(scoped, filter));
     authorHost.hidden = !(
       picked.length > 0 ||
-      (authors.length > 1 && scoped.length > 1) ||
+      authors.length > 0 ||
       authorHost.contains(document.activeElement)
     );
   });

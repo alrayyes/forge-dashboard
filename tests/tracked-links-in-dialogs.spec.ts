@@ -273,7 +273,7 @@ test('every link in the milestone dialog is handled as it should (#7205)', async
   const open = async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Milestone: v2.0' }).click();
+    await page.getByRole('button', { name: /^Milestone: v2\.0/ }).click();
     await expect(dialog).toContainText('Closed');
     await dialog
       .getByRole('button', { name: /closed/i })

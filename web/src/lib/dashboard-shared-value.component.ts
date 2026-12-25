@@ -219,7 +219,7 @@ test('the Label picker and a date filter name it, with nothing picked', async ()
 });
 
 test('picking Any on a date filter keeps the shared range and saves none', async () => {
-  // Over one row the date filters are hidden, so two share the range.
+  // Two rows share the range.
   const again = pr({
     number: 3,
     title: 'Another conflict',

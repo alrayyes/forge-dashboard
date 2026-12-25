@@ -8,6 +8,7 @@ import {
   filterToState,
   isFiltered,
   type MainBranch,
+  sharedAuthor,
 } from './main-branches';
 
 // The author and commit date filters on Main branches (#6163).
@@ -83,6 +84,17 @@ describe('author and commit date', () => {
       ['github:ann', '1'],
       ['github:gone', '0'],
     ]);
+  });
+
+  const at = new Date(NOW).toISOString();
+  const only = [row('a', 'Ann', at), row('b', 'Ann', at)];
+  const unsigned = row('c', '', at);
+
+  test('names the one author every row left is by, else none', () => {
+    expect(sharedAuthor(only, DEFAULT_FILTER)).toBe('github:ann');
+    expect(sharedAuthor(ROWS, DEFAULT_FILTER)).toBeUndefined();
+    expect(sharedAuthor([...only, unsigned], DEFAULT_FILTER)).toBeUndefined();
+    expect(sharedAuthor([], DEFAULT_FILTER)).toBeUndefined();
   });
 
   test('offers the ranges some row is in, and the picked one', () => {

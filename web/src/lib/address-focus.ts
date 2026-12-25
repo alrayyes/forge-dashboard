@@ -3,12 +3,12 @@
 // candidates, in order, and focusFallback picks the first one drawn. The last
 // is the answer when none is, so it is the one a page always draws.
 
-// A pull request opened from its address, its row filtered out. The title box
-// hides over one row (#3823) and a hidden control can't take focus, so this
+// A pull request opened from its address, its row filtered out. A hidden
+// control can't take focus, so this
 // names the first drawn and enabled of: the Filters button, which counts only
 // on a phone, where it opens the sheet (the title box would open its
 // suggestion list there, #4360), the title box, the sort and group boxes
-// (disabled over one row, #3886), the age filters, then Clear filters. Callers
+// (skipped while disabled, #3886), the age filters, then Clear filters. Callers
 // pass drawnFallback,
 // which skips a disabled control, so Clear filters (always drawn, disabled
 // with nothing picked) is the answer only when nothing before it can take

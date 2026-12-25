@@ -2,8 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { searchOffered } from './filters';
 
-// The title search hides when the other filters leave one row, since it has
-// nothing to narrow, but never while it holds text (#3823).
+// The search box of Settings' repository list hides when the other filters
+// leave one row, since it has nothing to narrow, but never while it holds text
+// (#3823). The list pages always draw theirs (#6171).
 // https://github.com/alrayyes/forge-dashboard/issues/3823
 
 describe('searchOffered', () => {

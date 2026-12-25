@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { HTMLSelectAttributes } from "svelte/elements";
 
-  // The grouping select on a list's search row. The page finds it by id, hides
-  // it when no option would split the rows, and fills in its saved value
-  // (#4680).
+  // The grouping select on a list's search row. The page finds it by id,
+  // disables the options that would not split the rows, and fills in its saved
+  // value (#6171).
   let rest: Omit<HTMLSelectAttributes, "class" | "id" | "aria-label"> =
     $props();
 </script>
