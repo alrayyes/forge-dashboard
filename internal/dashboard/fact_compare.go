@@ -354,8 +354,11 @@ func (p pendingFact) comparePush(prs []PullRequest, mains []MainBranch) []Compar
 }
 
 // compareMain sets the push against the default branch's row: its Tip, or the
-// commit it shows when the source didn't say the tip. Nothing is compared when
-// neither can answer.
+// commit it shows when the source didn't say the tip. A row that may trail its
+// branch disproves a push only when the pushed commit has a run there, and not
+// by showing the commit the branch was at before, which a force push back to a
+// commit that ran earlier does until its new run exists. Nothing is compared
+// when neither can answer.
 func (p pendingFact) compareMain(m MainBranch) []Comparison {
 	if m.Tip != "" {
 		return []Comparison{p.compared(ItemMainBranch, 0, m.Tip)}
@@ -364,7 +367,8 @@ func (p pendingFact) compareMain(m MainBranch) []Comparison {
 		return nil
 	}
 	c := p.compared(ItemMainBranch, 0, m.Commit.SHA)
-	if c.Differs && m.CommitMayTrail {
+	ran := func(sha string) bool { return sameCommit(p.fact.Commit, sha) }
+	if c.Differs && m.CommitMayTrail && (c.Behind || !slices.ContainsFunc(m.RunCommits, ran)) {
 		return nil
 	}
 
