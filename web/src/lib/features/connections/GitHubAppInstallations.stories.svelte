@@ -19,7 +19,13 @@
   name="Missing permissions"
   args={{
     installations: [
-      { id: 1, name: "acme-demo", missing: [contents], optional: [] },
+      {
+        id: 1,
+        name: "acme-demo",
+        missing: [contents],
+        optional: [],
+        settingsUrl: "https://github.com/settings/installations/1",
+      },
       {
         id: 2,
         name: "an-organization-with-a-very-long-demo-name",
@@ -28,6 +34,7 @@
           contents,
         ],
         optional: ["deployments"],
+        settingsUrl: "",
       },
     ],
   }}
@@ -44,7 +51,13 @@
   name="Not checked"
   args={{
     installations: [
-      { id: 3, name: "globex-demo", missing: null, optional: [] },
+      {
+        id: 3,
+        name: "globex-demo",
+        missing: null,
+        optional: [],
+        settingsUrl: "",
+      },
     ],
   }}
   play={async ({ canvasElement }) => {

@@ -12,7 +12,7 @@ import (
 type githubAppVerifier struct {
 	inner interface {
 		Verify(ctx context.Context, appID int64, privateKeyPEM string) (github.AppIdentity, error)
-		InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error)
+		InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (github.InstallationGrant, error)
 	}
 }
 
@@ -28,21 +28,21 @@ func (v githubAppVerifier) Verify(ctx context.Context, appID int64, privateKeyPE
 		return api.GitHubAppIdentity{}, errors.Join(api.ErrGitHubAppUnreachable, err)
 	}
 
-	return api.GitHubAppIdentity{ID: got.ID, ClientID: got.ClientID, Slug: got.Slug, Name: got.Name, Owner: got.Owner, Permissions: got.Permissions}, nil
+	return api.GitHubAppIdentity{ID: got.ID, ClientID: got.ClientID, Slug: got.Slug, Name: got.Name, Owner: got.Owner, OwnerType: got.OwnerType, Permissions: got.Permissions}, nil
 }
 
 // InstallationPermissions reads what one installation has accepted.
-func (v githubAppVerifier) InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error) {
+func (v githubAppVerifier) InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (api.InstallationGrant, error) {
 	got, err := v.inner.InstallationPermissions(ctx, appID, privateKeyPEM, installationID)
 
 	switch {
 	case errors.Is(err, github.ErrAppKeyInvalid):
-		return nil, api.ErrGitHubAppKeyInvalid
+		return api.InstallationGrant{}, api.ErrGitHubAppKeyInvalid
 	case errors.Is(err, github.ErrAppKeyRejected):
-		return nil, api.ErrGitHubAppKeyRejected
+		return api.InstallationGrant{}, api.ErrGitHubAppKeyRejected
 	case err != nil:
-		return nil, errors.Join(api.ErrGitHubAppUnreachable, err)
+		return api.InstallationGrant{}, errors.Join(api.ErrGitHubAppUnreachable, err)
 	}
 
-	return got, nil
+	return api.InstallationGrant{Permissions: got.Permissions, SettingsURL: got.SettingsURL}, nil
 }

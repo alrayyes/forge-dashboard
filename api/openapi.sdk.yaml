@@ -6097,6 +6097,7 @@ components:
           name,
           owner,
           settingsUrl,
+          permissionsUrl,
           missingPermissions,
           installations,
           webhook,
@@ -6124,6 +6125,9 @@ components:
         settingsUrl:
           type: string
           description: The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown.
+        permissionsUrl:
+          type: string
+          description: Where the app's owner changes its permissions on GitHub, under the organization when one owns the app; empty when the slug or the kind of owner is unknown.
         missingPermissions:
           description: Null means they could not be checked; an empty list means nothing is missing.
           type: [array, "null"]
@@ -6155,7 +6159,7 @@ components:
             `webhook` keeps the state.
     GitHubAppInstallation:
       type: object
-      required: [id, accountLogin, missingPermissions]
+      required: [id, accountLogin, settingsUrl, missingPermissions]
       properties:
         id:
           type: integer
@@ -6163,6 +6167,9 @@ components:
         accountLogin:
           type: string
           description: The account or organization; empty when never recorded.
+        settingsUrl:
+          type: string
+          description: The installation's settings page on GitHub, where a permission change is accepted; empty when the installation could not be read.
         missingPermissions:
           description: Null means they could not be checked; an empty list means nothing is missing.
           type: [array, "null"]

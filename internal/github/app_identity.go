@@ -34,6 +34,8 @@ type AppIdentity struct {
 	Slug     string
 	Name     string
 	Owner    string
+	// OwnerType is GitHub's "User" or "Organization"; empty when unsaid.
+	OwnerType string
 	// Permissions are the levels the App has been granted, by GitHub's name.
 	Permissions map[string]string
 }
@@ -65,6 +67,7 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 		Name     string `json:"name"`
 		Owner    struct {
 			Login string `json:"login"`
+			Type  string `json:"type"`
 		} `json:"owner"`
 		Permissions map[string]string `json:"permissions"`
 	}
@@ -73,23 +76,32 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 		return AppIdentity{}, err
 	}
 
-	return AppIdentity{ID: body.ID, ClientID: body.ClientID, Slug: body.Slug, Name: body.Name, Owner: body.Owner.Login, Permissions: body.Permissions}, nil
+	return AppIdentity{ID: body.ID, ClientID: body.ClientID, Slug: body.Slug, Name: body.Name, Owner: body.Owner.Login, OwnerType: body.Owner.Type, Permissions: body.Permissions}, nil
+}
+
+// InstallationGrant is what GitHub says about one installation of the App.
+type InstallationGrant struct {
+	// Permissions are the levels the installation has accepted.
+	Permissions map[string]string
+	// SettingsURL is the installation's own settings page; empty when unsaid.
+	SettingsURL string
 }
 
 // InstallationPermissions reads what one installation of the App has
 // accepted (GET /app/installations/{id}). It can be less than the App was
 // granted: GitHub holds a permission the App gained later until an owner of
 // the installation accepts it. Like Verify, it only reads.
-func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error) {
+func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (InstallationGrant, error) {
 	var body struct {
+		HTMLURL     string            `json:"html_url"`
 		Permissions map[string]string `json:"permissions"`
 	}
 
 	if err := v.get(ctx, appID, privateKeyPEM, "/app/installations/"+strconv.FormatInt(installationID, 10), &body); err != nil {
-		return nil, err
+		return InstallationGrant{}, err
 	}
 
-	return body.Permissions, nil
+	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL}, nil
 }
 
 // get signs as the App, asks GitHub for path and decodes the answer into out.

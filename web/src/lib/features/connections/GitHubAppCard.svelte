@@ -750,6 +750,17 @@
             The board works without them. To turn one on, add it in the app's
             settings on GitHub, then accept it where the app is installed.
           </p>
+          {#if view.app.permissionsUrl}
+            <p class="guide-link">
+              <a
+                href={view.app.permissionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                App permissions on GitHub (opens in a new tab)
+              </a>
+            </p>
+          {/if}
         </div>
       {/if}
       {#if !embedded}

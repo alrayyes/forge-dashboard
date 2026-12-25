@@ -339,7 +339,7 @@ settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
-settings-github-app.spec.ts,29.389,9,7,A,,6.5
+settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
 settings-ignore-issues.spec.ts,15.653,19,5,C,,11.5
