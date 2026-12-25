@@ -172,11 +172,6 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
   :global(.milestone-over .milestone-chip-name::after) {
     content: attr(data-name);
   }
-  /* The underline of a hovered pill: the copy is out of flow, so it takes none
-     from the button and draws its own. */
-  :global(.milestone-chip:hover .milestone-over) {
-    text-decoration: underline;
-  }
   :global(.milestone-over) {
     position: absolute;
     inset: 0;

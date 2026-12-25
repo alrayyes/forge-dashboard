@@ -66,12 +66,13 @@ test('the button holds the name once, with no whitespace between nodes', async (
   expect(chipOf(plain).textContent).toBe('v2.0');
 });
 
-test('hovering underlines the name on the fill too', async () => {
+// #8613: the chip gets a ring on hover, so neither copy of the name underlines.
+test('hovering underlines neither copy of the name', async () => {
   const chip = chipOf(await pill({ openCount: 5, closedCount: 3 }));
   const over = chip.querySelector('.milestone-over') as HTMLElement;
   await userEvent.hover(chip);
-  expect(css(over, 'text-decoration-line')).toBe('underline');
-  expect(css(chip, 'text-decoration-line')).toBe('underline');
+  expect(css(over, 'text-decoration-line')).toBe('none');
+  expect(css(chip, 'text-decoration-line')).toBe('none');
 });
 
 test('a milestone with no issues has no fill and no count', async () => {

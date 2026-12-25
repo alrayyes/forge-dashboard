@@ -182,15 +182,6 @@ its tooltip.
     pointer-events: none;
   }
 
-  /* A pill that opens something underlines on hover rather than dimming
-     (#7002, #8251): a filter would take the failed pill's text from 4.68:1 to
-     about 4.53:1, and the underline leaves the colours, and so the contrast, as
-     they are. A disabled button is not a pill that opens anything. */
-  :global(a.ci-pill:hover),
-  :global(button.ci-pill:not(:disabled):hover) {
-    text-decoration: underline;
-  }
-
   :global(.ci-pill:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
