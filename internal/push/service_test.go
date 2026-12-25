@@ -252,6 +252,7 @@ func TestService_ARunHeldForApprovalIsAnnouncedOnce(t *testing.T) {
 	require.Equal(t, 1, sender.count())
 	assert.Equal(t, "demo-lab/portal: a run needs your approval", sender.sent[0].payload.Title)
 	assert.Equal(t, "A run on main is waiting to start", sender.sent[0].payload.Body)
+	assert.Equal(t, "/?open=pipeline&repo=github%3Ademo-lab%2Fportal", sender.sent[0].payload.URL)
 }
 
 func TestService_AGoneSubscriptionIsRemoved(t *testing.T) {
